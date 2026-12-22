@@ -307,23 +307,6 @@ export function buildTowers(random, live) {
     tower.body.add(sign);
   }
 
-  // the biggest loudspeaker of each tower, for a view that fills itself with it
-  for (const tower of list) {
-    tower.pivot.updateMatrixWorld(true);
-    const mesh = tower.body.children.find((child) => child.isInstancedMesh && child.geometry === driver);
-    const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), turned = new THREE.Quaternion(), grown = new THREE.Vector3();
-    let best = 0;
-    for (let i = 0; i < mesh.count; i += 1) {
-      mesh.getMatrixAt(i, matrix);
-      matrix.premultiply(mesh.matrixWorld).decompose(place, turned, grown);
-      // the lowest of the big ones is in no poster's shadow and near the eye
-      const worth = grown.x - place.y * 0.02;
-      if (worth <= best) continue;
-      best = worth;
-      tower.cone = {at: place.clone(), way: new THREE.Vector3(0, 0, 1).applyQuaternion(turned), radius: grown.x};
-    }
-  }
-
   // cables: from tower to tower, and down onto the plain; the blast drags them out and down
   const rubber = new THREE.MeshStandardMaterial({color: 0x17151f, roughness: 0.4, metalness: 0.25});
   rubber.onBeforeCompile = (shader) => {
@@ -370,7 +353,7 @@ export function buildTowers(random, live) {
         tower.punch.value = Math.pow(own, 1.6) * (0.35 + kick * 1.1) + Math.sin(t * 47 + n) * 0.06 * own;
         const lit = Math.round(clamp(Math.pow(own, 1.25) * 1.12) * 18);
         for (let i = 0; i < 18; i += 1) {
-          colour.copy(i < 7 ? live.toneB.value : i < 14 ? live.toneA.value : WHITE).multiplyScalar(i < lit ? 2.1 + beat * 1.2 : 0.06);
+          colour.copy(i < 7 ? live.toneB.value : i < 14 ? live.toneA.value : WHITE).multiplyScalar(i < lit ? (i < 14 ? 0.85 : 0.6) + beat * 0.35 : 0.04);
           tower.column.setColorAt(i, colour);
         }
         tower.column.instanceColor.needsUpdate = true;
@@ -388,14 +371,27 @@ export function buildTowers(random, live) {
   };
 }
 
-const HAIR = [0xff1f7a, 0xffd200, 0x22d3ee, 0x8b5cf6, 0xd9d4e8, 0xe4572e];
-const JACKETS = [0x7a1230, 0x1c3d7a, 0x4b2170, 0x0f5c58, 0x8a6a12, 0x4a4c58];
+const HAIR = [0x5c1236, 0x4e400c, 0x0d424a, 0x2a1d52, 0x34323e, 0x4a2010];
+const JACKETS = [0x26101a, 0x111a2c, 0x1b1028, 0x0c201f, 0x201a10, 0x17181f];
+
+// cloth hangs in folds: the surface is pushed in and out round it and along it
+function fold(geometry, deep, round = 9, along = 11) {
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const turn = Math.atan2(z, x);
+    const share = 1 + deep * (Math.sin(turn * round + y * along) * 0.7 + Math.sin(turn * (round * 2 - 1) - y * along * 2.3) * 0.3);
+    p.setXYZ(i, x * share, y, z * share);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 // One punk: legs apart in boots, an open jacket with shoulders and a flaring hem, a pale face, hair of one of four cuts, fists
 function buildPunk(random, kind) {
   const parts = [];
   const jacket = JACKETS[kind % JACKETS.length], hair = HAIR[kind % HAIR.length];
-  const skin = 0xc9b8b0, cloth = 0x23222e, boot = 0x0e0d12;
+  const skin = 0x54423e, cloth = 0x121218, boot = 0x08080b;
   const add = (geometry, colour) => parts.push(paint(geometry, colour));
   const limb = (from, to, thick, thin, colour) => {
     const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
@@ -405,7 +401,7 @@ function buildPunk(random, kind) {
     add(geometry.translate(...a.clone().lerp(b, 0.5).toArray()), colour);
     add(new THREE.SphereGeometry(thin * 1.04, 8, 6).translate(...b.toArray()), colour);
   };
-  const turned = (points, colour, deep) => add(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 16).scale(1, 1, deep), colour);
+  const turned = (points, colour, deep) => add(fold(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 22), 0.07).scale(1, 1, deep), colour);
   for (const s of [-1, 1]) {
     limb([s * 0.11, 0.98, 0], [s * 0.21, 0.52, 0.03], 0.11, 0.075, cloth);
     limb([s * 0.21, 0.52, 0.03], [s * 0.27, 0.1, 0], 0.08, 0.06, cloth);
@@ -415,7 +411,7 @@ function buildPunk(random, kind) {
   turned([[0.001, 0.9], [0.2, 0.92], [0.19, 1.05], [0.15, 1.16]], cloth, 0.66);
   // the jacket: a flaring hem, a narrow waist, a broad back
   turned([[0.235, 1.04], [0.17, 1.17], [0.2, 1.38], [0.27, 1.53], [0.24, 1.6], [0.09, 1.66], [0.001, 1.66]], jacket, 0.68);
-  add(new THREE.BoxGeometry(0.09, 0.4, 0.04).translate(0, 1.38, 0.165), 0xd8d5e0);
+  add(new THREE.BoxGeometry(0.09, 0.4, 0.04).translate(0, 1.38, 0.165), 0x3a3844);
   for (const s of [-1, 1]) {
     add(new THREE.BoxGeometry(0.07, 0.36, 0.05).rotateZ(-s * 0.3).translate(s * 0.09, 1.45, 0.165), jacket);
     add(new THREE.SphereGeometry(0.115, 10, 8).scale(1.15, 0.8, 0.9).translate(s * 0.25, 1.55, 0), jacket);
@@ -451,16 +447,23 @@ function buildPunk(random, kind) {
 }
 
 export function buildPunkMaterial(live) {
-  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.62, metalness: 0.1, envMapIntensity: 0.4, side: THREE.DoubleSide});
+  // dark figures in the rain: the light catches their edges and the wet streaks running down them
+  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.36, metalness: 0.15, envMapIntensity: 0.3, side: THREE.DoubleSide});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, live);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float beat, loud; uniform vec3 toneA, toneB;")
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOwn;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvOwn = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float beat, loud, flash, now; uniform vec3 toneA, toneB; varying vec3 vOwn;\n${NOISE}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float wet = smoothstep(0.62, 0.8, noise3(vec3(vOwn.x * 46.0, vOwn.y * 6.0 + now * 2.2, vOwn.z * 46.0)));
+        diffuseColor.rgb *= 0.55 + 0.9 * noise3(vOwn * vec3(17.0, 7.0, 17.0));`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - wet * 0.3, 0.08, 1.0);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
-          float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);
+          float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.4);
           vec3 world = (vec4(normal, 0.0) * viewMatrix).xyz;
-          vec3 tint = mix(toneA, toneB, smoothstep(-0.3, 0.3, world.x));
-          totalEmissiveRadiance += tint * rim * (0.25 + 0.6 * beat * loud) + diffuseColor.rgb * 0.08;
+          vec3 tint = mix(mix(toneA, toneB, smoothstep(-0.3, 0.3, world.x)), vec3(0.55, 0.68, 1.0), 0.35);
+          totalEmissiveRadiance += tint * rim * (0.38 + 0.55 * beat * loud + 1.2 * flash) + vec3(0.4, 0.5, 0.75) * wet * (0.05 + rim * 0.35);
         }`);
   };
   material.customProgramCacheKey = () => "scream punk";
@@ -512,4 +515,4 @@ export function buildCrowd(random, live, count = 660) {
   };
 }
 
-export {buildPunk, smooth};
+export {fold};

@@ -150,7 +150,7 @@ function prism(random, radius, high, sides = 6, isLevel = false) {
   return flat;
 }
 
-function buildRock(uniforms, {colour = 0x14131c, roughness = 0.42, glow = 0.0, haze = false, key}) {
+export function buildRock(uniforms, {colour = 0x14131c, roughness = 0.42, glow = 0.0, haze = false, key}) {
   const material = new THREE.MeshStandardMaterial({color: colour, roughness, metalness: 0.08, flatShading: true, envMapIntensity: 0.5});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -180,30 +180,6 @@ function buildRock(uniforms, {colour = 0x14131c, roughness = 0.42, glow = 0.0, h
   };
   material.customProgramCacheKey = () => `scream rock ${key}`;
   return material;
-}
-
-// The broken white stone her bust stands on
-export function buildPlinth(random, uniforms) {
-  const group = new THREE.Group();
-  const material = buildRock(uniforms, {colour: 0x84808c, roughness: 0.72, glow: 0.8, key: "plinth"});
-  const add = (x, z, radius, high, sink, tilt = 0.3) => {
-    const mesh = new THREE.Mesh(prism(random, radius, high, 5 + Math.floor(random() * 3)), material);
-    mesh.position.set(x, high / 2 - sink, z);
-    mesh.rotation.set((random() - 0.5) * tilt, random() * 6, (random() - 0.5) * tilt);
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-  };
-  add(0, -2.5, 12.5, 14, 2.5, 0.06);
-  for (const x of [-13, 13]) add(x, -3, 7.5, 13, 3, 0.16);
-  for (let i = 0; i < 34; i += 1) {                  // close round the middle stone, rising to the broken breast
-    const turn = random() * Math.PI * 2;
-    add(Math.sin(turn) * (11 + random() * 9), Math.cos(turn) * (6 + random() * 6) - 2, 2 + random() * 3, 5 + random() * 7, 2);
-  }
-  for (let i = 0; i < 100; i += 1) {                  // pieces that fell from her
-    const turn = random() * Math.PI * 2, far = 22 + random() * random() * 24;
-    add(Math.sin(turn) * far * 1.15, Math.cos(turn) * far * 0.8, 0.5 + random() * 1.7, 1 + random() * random() * 6, 0.5, 1.2);
-  }
-  return group;
 }
 
 // The plain as slabs with edges, which the earth's wave lifts and tips; it is seen only while the earth shakes
@@ -299,7 +275,7 @@ export function buildMountains(random, uniforms) {
     const mountain = new THREE.Group(), head = new THREE.Group(), faces = [];
     mountain.position.set(Math.sin(turn) * far, 0, Math.cos(turn) * far);
     mountain.rotation.y = turn;
-    const cut = 30 + random() * 5;
+    const cut = 21 + random() * 8;                    // low, so that what comes off is large
     for (let k = 0; k < 9; k += 1) {
       const radius = 8 + random() * 14, own = k ? high * (0.25 + random() * 0.6) : high;
       const x = k ? (random() - 0.5) * 54 : 0, z = k ? (random() - 0.5) * 24 : 0;
@@ -322,9 +298,18 @@ export function buildMountains(random, uniforms) {
     }
     mountain.add(head);
     group.add(mountain);
-    list.push({turn, head, faces, side: random() < 0.5 ? -1 : 1, cut});
+    list.push({turn, far, head, faces, side: random() < 0.5 ? -1 : 1, cut});
   }
-  return {group, list, show(t, cutAt, tone) {
+  const CRASH = 1.9;                                  // seconds from the cut until the top hits the ground
+  return {group, list,
+    // where tops are hitting the ground now: [{x, z, age}]
+    crashes(t, cutAt) {
+      return list.map(({turn, far, side, cut}) => {
+        const age = t - cutAt(turn) - CRASH, x = Math.sin(turn) * far, z = Math.cos(turn) * far;
+        return {x: x + Math.cos(turn) * side * 34, z: z - Math.sin(turn) * side * 34, age, cut};
+      }).filter(({age}) => age > -0.15 && age < 2.6);
+    },
+    show(t, cutAt, tone) {
     // `cutAt(turn)` gives the second the blade passed the mountain, or Infinity
     hot.color.copy(tone).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(2.2);
     for (const {turn, head, faces, side, cut} of list) {
@@ -333,10 +318,9 @@ export function buildMountains(random, uniforms) {
       for (const face of faces) face.visible = on;
       if (!on) { head.position.set(0, 0, 0); head.rotation.set(0, 0, 0); continue; }
       // it hangs a moment, then slides off along the cut and tips over
-      const slide = Math.min(Math.max(0, age - 0.12), 4.5);
-      const tip = Math.max(0, slide - 1.1);
-      head.rotation.z = -side * tip * tip * 0.06;
-      head.position.set(side * (slide * 9 + slide * slide * 2.2), -tip * tip * 3.4 - slide * 1.6 - cut * (1 - Math.cos(head.rotation.z)), 0);
+      const slide = clamp((age - 0.1) / 0.9), fall = clamp((age - 0.8) / (CRASH - 0.8)) ** 2;
+      head.rotation.z = -side * (fall * 0.75 + slide * 0.06);
+      head.position.set(side * (slide * slide * 15 + fall * 20), -slide * slide * 4 - fall * (cut - 5), 0);
     }
   }};
 }

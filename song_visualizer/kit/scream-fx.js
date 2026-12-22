@@ -7,7 +7,7 @@ import {RenderPass} from "three/addons/postprocessing/RenderPass.js";
 import {ShaderPass} from "three/addons/postprocessing/ShaderPass.js";
 import {UnrealBloomPass} from "three/addons/postprocessing/UnrealBloomPass.js";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
-import {buildPunkMaterial} from "./scream-gang.js";
+import {buildPunkMaterial, fold} from "./scream-gang.js";
 import {NOISE} from "./scream-glsl.js";
 import {clamp, mix, smooth} from "./song.js";
 
@@ -365,12 +365,27 @@ export function buildDust(random, count = 420) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   const list = Array.from({length: count}, () => [random(), random(), random(), random()]);
-  return {mesh, show(t, {blast, way, ridges, quake, tone}) {
+  return {mesh, show(t, {blast, way, ridges, quake, tone, crashes, mist, from, ahead}) {
     // `way` is the angle atan2(x, z) the blast runs to, `ridges` the radii of the rolling crests
     uniforms.tone.value.copy(tone);
     list.forEach(([a, b, c, d], i) => {
       let x = 0, y = -20, z = 0, size = 0.001, alpha = 0;
-      if (i < count * 0.55) {
+      if (i >= count * 0.92) {
+        // his breath, white in the cold, out of the nose while the mouth is shut
+        const run = (t * (0.45 + b * 0.2) + a * 3) % 1;
+        size = 1 + run * 7 + d * 2;
+        [x, y, z] = [from.x + ahead.x * run * 15 + (c - 0.5) * run * 6, from.y + ahead.y * run * 15 + run * run * 4 + (d - 0.5) * 2, from.z + ahead.z * run * 15 + (b - 0.5) * run * 5];
+        alpha = mist * smoothstepped(0, 0.2, run) * smoothstepped(1, 0.3, run) * 0.6;
+      } else if (i >= count * 0.75) {
+        // where a mountain top comes down
+        const crash = crashes.length ? crashes[i % crashes.length] : null;
+        if (crash && crash.age > 0) {
+          const spread = crash.age * (14 + b * 16), angle = a * Math.PI * 2;
+          size = (14 + d * 26) * (0.4 + Math.min(1, crash.age));
+          [x, y, z] = [crash.x + Math.sin(angle) * spread, size * 0.3 + c * crash.age * 16, crash.z + Math.cos(angle) * spread];
+          alpha = smoothstepped(0, 0.2, crash.age) * smoothstepped(2.6, 1.0, crash.age) * 0.8;
+        }
+      } else if (i < count * 0.5) {
         const run = (t * (0.34 + b * 0.3) + a * 7) % 1;
         const angle = way + (c - 0.5) * (0.5 + run * 0.9), far = 30 + run * 190;
         size = (6 + d * 12) * (0.45 + run * 1.3);
@@ -410,13 +425,22 @@ function buildStander() {
     add(geometry.translate(...a.clone().lerp(b, 0.5).toArray()), colour);
     add(new THREE.SphereGeometry(thin * 1.05, 8, 6).translate(...b.toArray()), colour);
   };
-  const coat = 0x8a1f45, skin = 0xc9b8b0, hair = 0x22d3ee;
+  const coat = 0x200c18, skin = 0x54423e, hair = 0x0e3a42;
   for (const s of [-1, 1]) {
-    limb([s * 0.1, 0.9, 0], [s * 0.19, 0.12, 0], 0.09, 0.06, 0x23222e);
-    add(new THREE.BoxGeometry(0.13, 0.14, 0.27).translate(s * 0.2, 0.07, 0.05), 0x0e0d12);
+    limb([s * 0.1, 0.9, 0], [s * 0.19, 0.12, 0], 0.09, 0.06, 0x121218);
+    add(new THREE.BoxGeometry(0.13, 0.14, 0.27).translate(s * 0.2, 0.07, 0.05), 0x08080b);
   }
-  // the coat: long, open to the wind, a collar turned up
-  add(new THREE.LatheGeometry([[0.34, 0.34], [0.25, 0.75], [0.16, 1.14], [0.21, 1.4], [0.25, 1.53], [0.1, 1.64]].map(([r, y]) => new THREE.Vector2(r, y)), 20).scale(1, 1, 0.7), coat);
+  // the coat: long, in folds, its hem blown to one side by the wind, a collar turned up
+  const hang = fold(new THREE.LatheGeometry([[0.37, 0.3], [0.31, 0.52], [0.25, 0.75], [0.19, 0.95], [0.16, 1.14], [0.2, 1.3], [0.22, 1.42], [0.25, 1.53], [0.1, 1.64]].map(([r, y]) => new THREE.Vector2(r, y)), 64), 0.13, 11, 9);
+  {
+    const p = hang.attributes.position;
+    for (let i = 0; i < p.count; i += 1) {
+      const low = clamp((1.1 - p.getY(i)) / 0.8) ** 2;
+      p.setXYZ(i, p.getX(i) - low * 0.28, p.getY(i) + low * 0.09 * Math.sin(p.getX(i) * 14), p.getZ(i) * 0.7 - low * 0.1);
+    }
+    hang.computeVertexNormals();
+  }
+  add(hang, coat);
   add(new THREE.CylinderGeometry(0.11, 0.09, 0.12, 14, 1, true).translate(0, 1.66, 0), coat);
   add(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 8).translate(0, 1.7, 0), skin);
   add(new THREE.SphereGeometry(0.135, 16, 12).scale(0.9, 1.12, 0.95).translate(0, 1.86, 0.01), skin);
@@ -545,9 +569,39 @@ export function buildGuests(random, live) {
   watcher.scale.setScalar(2.6);
   watcher.position.y = 1.55;
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0).scale(1.4, 0.65, 1.1), new THREE.MeshStandardMaterial({color: 0x34343f, roughness: 0.75, flatShading: true}));
-  // the flag from the pole in the raised hand
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.0, 24, 8).translate(1.65, 0, 0),
-                              new THREE.MeshStandardMaterial({color: 0xff1f7a, emissive: 0x7a0a38, roughness: 0.7, side: THREE.DoubleSide}));
+  // the flag from the pole in the raised hand: old cloth, torn to strips at its free end and holed
+  const cloth = Object.assign(document.createElement("canvas"), {width: 512, height: 320});
+  {
+    const pen = cloth.getContext("2d");
+    pen.fillStyle = "#7c1040";
+    pen.fillRect(0, 0, 512, 320);
+    for (let i = 0; i < 2600; i += 1) {                // weave, dirt and rain
+      pen.fillStyle = random() < 0.5 ? "rgba(10,4,12,0.22)" : "rgba(235,90,160,0.1)";
+      pen.fillRect(random() * 512, random() * 320, 2 + random() * 3, 4 + random() * 30);
+    }
+    pen.strokeStyle = "rgba(230,200,220,0.5)";
+    pen.lineWidth = 16;
+    pen.beginPath();
+    pen.moveTo(40, 40);
+    pen.lineTo(190, 160);
+    pen.lineTo(40, 280);
+    pen.stroke();
+    pen.globalCompositeOperation = "destination-out";
+    for (let y = 0; y < 320; y += 16 + random() * 22) {          // the rips run in from the end
+      const deep = 40 + random() * random() * 250, wide = 6 + random() * 16;
+      pen.beginPath();
+      pen.moveTo(514, y - wide);
+      pen.lineTo(512 - deep * 0.5, y + (random() - 0.5) * 14);
+      pen.lineTo(512 - deep, y + (random() - 0.5) * 24);
+      pen.lineTo(514, y + wide);
+      pen.fill();
+    }
+    for (let i = 0; i < 16; i += 1) { pen.beginPath(); pen.ellipse(120 + random() * 390, random() * 320, 3 + random() * 14, 2 + random() * 7, random() * 3, 0, 7); pen.fill(); }
+  }
+  const clothTexture = new THREE.CanvasTexture(cloth);
+  clothTexture.colorSpace = THREE.SRGBColorSpace;
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.3, 48, 20).translate(2.1, 0, 0),
+                              new THREE.MeshStandardMaterial({map: clothTexture, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: clothTexture, emissiveIntensity: 0.22, roughness: 0.55, side: THREE.DoubleSide}));
   const flatFlag = flag.geometry.attributes.position.array.slice();
   flag.position.set(0.52 * 2.6, 1.55 + 3.42 * 2.6 - 1.05, 0.14 * 2.6);
   small.add(watcher, rock, flag);
@@ -565,7 +619,10 @@ export function buildGuests(random, live) {
       const p = flag.geometry.attributes.position;
       for (let i = 0; i < p.count; i += 1) {
         const x = flatFlag[i * 3], y = flatFlag[i * 3 + 1];
-        p.setXYZ(i, x * 0.96, y - x * x * 0.03 + Math.sin(x * 2.1 - t * 9) * 0.06 * x, Math.sin(x * 2.6 - t * 11 + y) * 0.16 * x + Math.sin(x * 1.1 - t * 5) * 0.1 * x);
+        // waves that run out along it and grow, and small creases that snap at the torn end
+        const free = x / 4.2;
+        p.setXYZ(i, x * (0.94 - 0.03 * Math.sin(t * 7)), y - x * x * 0.025 + Math.sin(x * 2.1 - t * 10) * 0.1 * x + Math.sin(x * 5 - t * 23 + y * 3) * 0.12 * free * free,
+                 Math.sin(x * 2.4 - t * 12 + y * 1.4) * 0.2 * x + Math.sin(x * 5.5 - t * 21 - y * 4) * 0.18 * free + beat * 0.25 * free);
       }
       p.needsUpdate = true;
       flag.geometry.computeVertexNormals();

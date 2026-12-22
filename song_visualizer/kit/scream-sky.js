@@ -82,6 +82,52 @@ function pieceOf(seed, seeds) {
   return {corners: corners.map(([a, b]) => seed.clone().addScaledVector(u, a).addScaledVector(v, b).normalize()), planes};
 }
 
+// Thick splinters of the broken sky that tumble down over the whole plain, their edges bright
+function buildFall(random, live, count = 130) {
+  // a jagged pane: its two faces and its broken sides; `aBary` is 0 along an edge of a face
+  const corners = [[-0.55, -0.35], [0.5, -0.5], [0.15, 0.65]];
+  const position = [], bary = [];
+  const push = ([x, y], z, b) => { position.push(x, y, z); bary.push(...b); };
+  for (const z of [-0.035, 0.035]) corners.forEach((corner, i) => push(corner, z, [i === 0, i === 1, i === 2].map(Number)));
+  corners.forEach((one, i) => {
+    const two = corners[(i + 1) % 3];
+    for (const [c, z] of [[one, -0.035], [two, -0.035], [one, 0.035], [one, 0.035], [two, -0.035], [two, 0.035]]) push(c, z, [0, 0, 0]);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute("aBary", new THREE.Float32BufferAttribute(bary, 3));
+  const material = new THREE.ShaderMaterial({
+    uniforms: live, side: THREE.DoubleSide, transparent: true,
+    vertexShader: `attribute vec3 aBary; varying vec3 vBary, vAt;
+      void main() { vBary = aBary; vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0); vAt = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }`,
+    fragmentShader: `uniform float beat; uniform vec3 toneA, toneB; varying vec3 vBary, vAt; ${NOISE}
+      void main() {
+        float rim = smoothstep(0.075, 0.0, min(vBary.x, min(vBary.y, vBary.z)));
+        float band = pow(noise3(vAt * 0.07), 4.0);
+        vec3 colour = vec3(0.05, 0.1, 0.17) + mix(toneA, toneB, step(0.5, noise3(vAt * 0.02))) * band * 1.6 + vec3(0.75, 0.93, 1.0) * rim * (1.0 + 0.6 * beat);
+        gl_FragColor = vec4(colour, 0.62 + 0.38 * rim);
+      }`,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  const list = Array.from({length: count}, () => ({turn: random() * Math.PI * 2, far: 45 + Math.sqrt(random()) * 230, off: random(), size: 4 + random() ** 2 * 22, spin: [random() * 6, random() * 6, random() * 6], pace: 0.7 + random() * 0.7}));
+  const place = new THREE.Object3D();
+  return {mesh, show(age, heal) {
+    mesh.visible = age > 0 && heal < 0.99;
+    if (!mesh.visible) return;
+    list.forEach(({turn, far, off, size, spin, pace}, i) => {
+      const down = age * 62 * pace - off * 260;
+      place.position.set(Math.sin(turn) * far, 330 - (((down % 340) + 340) % 340), Math.cos(turn) * far);
+      place.rotation.set(spin[0] + age * pace, spin[1] + age * 0.7, spin[2] + age * pace * 1.3);
+      place.scale.setScalar(down > 0 ? size * (1 - heal) : 0.0001);
+      place.updateMatrix();
+      mesh.setMatrixAt(i, place.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }};
+}
+
 export function buildDome(random, live) {
   const uniforms = {...live, hit: {value: new THREE.Vector3(0, 0.34, -1).normalize()}, crack: {value: 0}, fallAge: {value: 0}, heal: {value: 0}};
   const seeds = seedsRound(SHARDS, random);
@@ -225,8 +271,9 @@ export function buildDome(random, live) {
   behind.renderOrder = -3;
   behind.visible = false;
 
+  const fall = buildFall(random, live);
   const group = new THREE.Group();
-  group.add(behind, dome);
+  group.add(behind, dome, fall.mesh);
   return {group, uniforms, behind,
     // `age`: seconds since the break began, below 0 before it; `heal`: 0 to 1 while the pieces rise back
     show({age, heal}) {
@@ -234,6 +281,7 @@ export function buildDome(random, live) {
       uniforms.fallAge.value = Math.max(0, age - 2.0);
       uniforms.heal.value = heal;
       behind.visible = age > 1.9;
+      fall.show(age - 2.0, heal);
     },
   };
 }
