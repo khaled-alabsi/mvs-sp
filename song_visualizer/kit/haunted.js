@@ -114,7 +114,9 @@ export function buildPirates(spotList, random) {
   }};
 }
 
-// 2. The ghosts: veils of cold light with a skull's face. They rise from the water, circle the ship and swell on the beat
+// 2. The ghosts: veils of cold light with a skull's face. They rise from the water round the ship and dance together: a step to the side that
+// lands on each beat, one arm up and then the other, and a whole turn with both arms up on every fourth beat
+const FLOOR = [[-0.72, 14, 5], [0.72, 14, 5], [2.75, 17, 11], [-2.3, 20, 9]];         // of the dance: round the ship from where the camera stands, how far, how high
 export function buildGhosts(count, random) {
   // A hood that ends in a point, shoulders, and a robe that runs out into a tail; two sleeves reach forward, with long fingers
   const outline = [[0.02, 2.75], [0.24, 2.45], [0.6, 2.05], [0.82, 1.5], [0.74, 1], [1.02, 0.62], [1.18, 0], [1.02, -0.9], [0.8, -2], [0.5, -3.3], [0.16, -4.8]].map(([wide, high]) => new THREE.Vector2(wide, high));
@@ -123,16 +125,20 @@ export function buildGhosts(count, random) {
     partList.push(new THREE.CylinderGeometry(0.2, 0.46, 1.9, 16, 8, true).rotateX(Math.PI / 2 - 0.25).translate(half * 1.05, 0.62, 1.15));
     for (const finger of [-1.5, -0.5, 0.5, 1.5]) partList.push(new THREE.ConeGeometry(0.05, 0.85, 6).rotateX(Math.PI / 2 + 0.35).rotateY(finger * 0.2).translate(half * 1.05 + finger * 0.12, 0.8, 2.35));
   }
+  partList.forEach((part, number) => {                            // which arm a part belongs to: -1, 1, or 0 for the robe
+    const arm = number === 0 ? 0 : number <= 5 ? -1 : 1;
+    part.setAttribute("aArm", new THREE.BufferAttribute(new Float32Array(part.attributes.position.count).fill(arm), 1));
+  });
   const shape = mergeGeometries(partList);
   const face = Object.assign(document.createElement("canvas"), {width: 256, height: 256});      // the skull, without its bones
   const pen = face.getContext("2d");
   pen.fillStyle = "#000000";
   pen.fillRect(0, 0, 256, 256);
   drawSkull(pen, 128, 118, 330, "#ffffff", "#000000", false);
-  const uniforms = {now: {value: 0}, beat: {value: 0}, face: {value: new THREE.CanvasTexture(face)}};
+  const uniforms = {now: {value: 0}, beat: {value: 0}, arms: {value: new THREE.Vector2()}, step_: {value: 0}, face: {value: new THREE.CanvasTexture(face)}};
   const material = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float now; attribute float aSeed; attribute float aSeen; varying vec3 vSpot, vSide, vEye; varying float vSeen, vSeed;
+    vertexShader: `uniform float now, step_; uniform vec2 arms; attribute float aSeed, aSeen, aArm; varying vec3 vSpot, vSide, vEye; varying float vSeen, vSeed;
       void main() {
         vec3 spot = position;
         float low = smoothstep(0.4, -4.8, spot.y);
@@ -140,7 +146,12 @@ export function buildGhosts(count, random) {
         spot.xz *= 1.0 + smoothstep(1.0, -1.0, spot.y) * 0.24 * sin(round * 6.0 + now * 3.0 + aSeed * 9.0);       // folds
         spot.z -= low * low * 3.4 + low * 0.7 * sin(spot.y * 1.5 + now * 4.0 + aSeed * 7.0);      // the tail trails behind
         spot.x += low * 0.95 * sin(spot.y * 1.2 - now * 3.2 + aSeed * 5.0);
-        spot.y += step(1.3, spot.z) * 0.18 * sin(now * 5.0 + aSeed * 9.0 + spot.x);                // the hands grasp
+        if (aArm != 0.0) {                                                                          // an arm turns up round its shoulder
+          float lift = aArm < 0.0 ? arms.x : arms.y;
+          vec2 from = position.zy - vec2(0.2, 0.62);
+          spot = vec3(position.x - aArm * lift * 0.16, 0.62 + from.y * cos(lift) + from.x * sin(lift), 0.2 + from.x * cos(lift) - from.y * sin(lift));
+        }
+        spot.x -= step_ * (0.35 * smoothstep(-0.5, 2.5, spot.y) - 1.6 * low);                      // the hood leans into the step, the tail comes after
         vSpot = position; vSeen = aSeen; vSeed = aSeed;
         vec4 seen = modelViewMatrix * instanceMatrix * vec4(spot, 1.0);
         vSide = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal + vec3(0.00001));
@@ -169,25 +180,37 @@ export function buildGhosts(count, random) {
   shape.setAttribute("aSeen", seenList).setAttribute("aSeed", seedList);
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
-  const ghostList = Array.from({length: count}, (_, number) => ({round: (number / count) * Math.PI * 2 + random() * 0.4, far: 10.5 + (number % 3) * 4 + random() * 2, high: 5 + (number % 4) * 3 + random() * 2, fast: 0.32 + random() * 0.16, phase: random() * 6}));
+  const side = new THREE.Vector3();
 
-  // `seen`: 0 under the water, 1 all of them in the air. `highAt` is the sea's
-  mesh.show = (t, {beat, seen, eye, highAt}) => {
+  // `seen`: 0 under the water, 1 all of them in the air. `number` and `share` say which beat it is and how much of it is over. `highAt` is the sea's
+  mesh.show = (t, {beat, number, share, seen, eye, highAt}) => {
     mesh.visible = seen > 0.01;
     if (!mesh.visible) return;
+    const isOdd = Math.abs(number) % 2 === 1;
+    const go = smooth(0.4, 1, share);                               // each move is under way in the beat and ends on the next one
+    const isTurn = (number + 400) % 4 === 3;
+    const step = (isOdd ? -1 : 1) * (1 - 2 * go);
+    const high = isTurn ? Math.sin(go * Math.PI) : 0;               // both arms are up in the turn
     uniforms.now.value = t;
     uniforms.beat.value = beat;
-    ghostList.forEach((ghost, index) => {
-      const round = ghost.round - t * ghost.fast;
+    uniforms.step_.value = step;
+    uniforms.arms.value.set(Math.max(1.35 * clamp(0.5 - step * 0.5), high * 1.6), Math.max(1.35 * clamp(0.5 + step * 0.5), high * 1.6));
+    const watch = Math.atan2(eye.z, eye.x);
+    for (let index = 0; index < count; index += 1) {
+      const [off, far, up_] = FLOOR[index % FLOOR.length];
       const up = smooth(index / count * 0.45, index / count * 0.45 + 0.55, seen);
-      const long = ghost.far * 1.3;
-      place.set(Math.cos(round) * ghost.far, 0, Math.sin(round) * long);
-      place.y = highAt(place.x, place.z) - 4 + up * (ghost.high + 4 + Math.sin(t * 1.3 + ghost.phase) * 1.2) + beat * 0.7;
-      euler.set(0.12, Math.atan2(eye.x - place.x, eye.z - place.z) + Math.sin(t * 0.8 + ghost.phase) * 0.35, Math.sin(t * 1.1 + ghost.phase) * 0.25, "YXZ");      // it looks at whoever watches
-      matrix.compose(place, quaternion.setFromEuler(euler), sizes.setScalar(1.05 + beat * 0.2));
+      const round = watch + off;
+      place.set(Math.cos(round) * far, 0, Math.sin(round) * far);
+      const facing = Math.atan2(eye.x - place.x, eye.z - place.z);
+      side.set(Math.cos(facing), 0, -Math.sin(facing));
+      const hop = Math.sin(go * Math.PI) * 1.1;
+      place.y = highAt(place.x, place.z) - 4 + up * (up_ + 4) + hop - beat * 0.5;
+      place.addScaledVector(side, step * 1.9);
+      euler.set(0.1, facing + (isTurn ? go * Math.PI * 2 : 0), -step * 0.2, "YXZ");              // it looks at whoever watches
+      matrix.compose(place, quaternion.setFromEuler(euler), sizes.set(1.35 + beat * 0.16, 1.35 - beat * 0.14, 1.35 + beat * 0.16));
       mesh.setMatrixAt(index, matrix);
       seenList.setX(index, up * smooth(5, 11, place.distanceTo(eye)));
-    });
+    }
     mesh.instanceMatrix.needsUpdate = seenList.needsUpdate = true;
   };
 
