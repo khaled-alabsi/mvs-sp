@@ -1,7 +1,7 @@
 """The clips the server is making, one job each, the way the known providers' video requests work: a request creates a job
 and answers at once, the job runs on a thread of its own while no other request holds a model, and the caller asks for its
-end and then for its clip. A job is the presenter's clip (a face speaking a narration) or a shot of a video model (words and,
-perhaps, a reference picture)."""
+end and then for its clip. A job is the presenter's clip (a face speaking a narration), a shot of a video model (words and,
+perhaps, a reference picture) or a song's video, which runs no model: it is drawn beside the models, one song at a time."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 from typing import Callable
 
 from models.model_endpoint import MultipartFileSpec
+from models.song_video_request import SongVideoRequest
 from models.video_shot_request import VideoShotRequest
 
 IN_PROGRESS = "in_progress"
@@ -31,7 +32,7 @@ class VideoJobState:
     error: str = ""                                           # why the job failed
     clip_path: Path | None = None
     seconds: float | None = None                              # a video shot's length; None for a presenter's clip
-    size: str = ""                                            # a video shot's size as `480x832`; empty for a presenter's clip
+    size: str = ""                                            # a shot's or a song video's size as `480x832`; empty for a presenter's clip
     is_over: threading.Event = field(default_factory=threading.Event)   # set when the job completed or failed
 
 
@@ -41,22 +42,26 @@ class VideoJobRegistry:
     def __init__(self,
                  make_clip: Callable[[str, Path, Path, Path, str], None] | None,
                  model_lock: threading.Lock,
-                 make_video: Callable[[VideoShotRequest, Path], None] | None = None) -> None:
+                 make_video: Callable[[VideoShotRequest, Path], None] | None = None,
+                 make_song_video: Callable[[SongVideoRequest, Path], None] | None = None) -> None:
         self.make_clip = make_clip
         self.make_video = make_video
+        self.make_song_video = make_song_video
         self.model_lock = model_lock
+        self.song_lock = threading.Lock()                     # a song's video takes minutes and runs no model: only songs wait for it
         self.log: Callable[[str], None] = print               # where a failed job's trace goes
         self._job_dict: dict[str, VideoJobState] = {}
         self._dict_lock = threading.Lock()
 
     def _run(self,
              job: VideoJobState,
-             make: Callable[[Path], None]) -> None:
-        """Make the job's clip with `make`, which writes it to the path it is given, while no other request holds a model."""
+             make: Callable[[Path], None],
+             lock: threading.Lock) -> None:
+        """Make the job's clip with `make`, which writes it to the path it is given, while no other request holds `lock`."""
 
         clip_path = Path(job.work_dir.name) / "clip.mp4"
         try:
-            with self.model_lock:
+            with lock:
                 make(clip_path)
             if not clip_path.is_file():
                 raise FileNotFoundError("the model ended without writing the clip")
@@ -73,10 +78,11 @@ class VideoJobRegistry:
 
     def _start(self,
                job: VideoJobState,
-               make: Callable[[Path], None]) -> VideoJobState:
+               make: Callable[[Path], None],
+               lock: threading.Lock) -> VideoJobState:
         with self._dict_lock:
             self._job_dict[job.job_id] = job
-        threading.Thread(target=self._run, kwargs={"job": job, "make": make}, daemon=True).start()
+        threading.Thread(target=self._run, kwargs={"job": job, "make": make, "lock": lock}, daemon=True).start()
 
         return job
 
@@ -95,7 +101,8 @@ class VideoJobRegistry:
         face_path.write_bytes(face.content)
         audio_path.write_bytes(audio.content)
 
-        return self._start(job=job, make=lambda clip_path: self.make_clip(model, face_path, audio_path, clip_path, prompt))
+        return self._start(job=job, make=lambda clip_path: self.make_clip(model, face_path, audio_path, clip_path, prompt),
+                           lock=self.model_lock)
 
     def start_shot_job(self,
                        shot: VideoShotRequest,
@@ -111,7 +118,21 @@ class VideoJobRegistry:
             reference_path.write_bytes(reference.content)
             shot = dataclasses.replace(shot, reference_path=reference_path)
 
-        return self._start(job=job, make=lambda clip_path: self.make_video(shot, clip_path))
+        return self._start(job=job, make=lambda clip_path: self.make_video(shot, clip_path), lock=self.model_lock)
+
+    def start_song_job(self,
+                       model: str,
+                       request: SongVideoRequest,
+                       song: MultipartFileSpec) -> VideoJobState:
+        """Give me the job in which `song` gets the video `request` asks for, already running."""
+
+        job = VideoJobState(job_id=f"video_{uuid.uuid4().hex[:16]}", model=model,
+                            work_dir=TemporaryDirectory(prefix="song-video-"), size=f"{request.width}x{request.height}")
+        song_path = Path(job.work_dir.name) / f"song-{Path(song.file_name).name}"
+        song_path.write_bytes(song.content)
+        placed_request = dataclasses.replace(request, song_path=song_path)
+
+        return self._start(job=job, make=lambda clip_path: self.make_song_video(placed_request, clip_path), lock=self.song_lock)
 
     def find_job(self,
                  job_id: str) -> VideoJobState | None:

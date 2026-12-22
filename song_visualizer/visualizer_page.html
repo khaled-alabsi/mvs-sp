@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Song visualizer</title>
+<!--IMPORT MAP-->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; }
+  #blend { position: fixed; inset: 0; display: none; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="blend"></canvas>
+<div id="flash"></div>
+<script type="module">
+import * as THREE from "three";
+import {Song, buildRandom} from "./kit/song.js";
+import {buildCity} from "./scenes/city.js";
+import {buildMarbles} from "./scenes/marbles.js";
+import {buildReactor} from "./scenes/reactor.js";
+import {buildRobotBattle} from "./scenes/robot.js";
+import {buildShip} from "./scenes/ship.js";
+import {buildSpeakers} from "./scenes/speakers.js";
+import {buildTunnel} from "./scenes/tunnel.js";
+
+const BUILDERS = {ship: buildShip, reactor: buildReactor, city: buildCity, tunnel: buildTunnel, marbles: buildMarbles,
+                  speakers: buildSpeakers, robot: buildRobotBattle};
+const LONGEST_SHOT_BEATS = 16;    // of a merged video; a longer part of the song gets more than one scene
+const FLASH_S = 0.35;
+
+// Which scene stands from when on: a new one at each part of the song, never the same twice in a row
+function planShots(song, sceneText, random) {
+  const nameList = sceneText === "random" ? Object.keys(BUILDERS) : sceneText.split(",");
+  for (const name of nameList) if (!BUILDERS[name]) throw new Error(`there is no scene ${name}; there are ${Object.keys(BUILDERS).join(", ")}`);
+  if (nameList.length === 1) return [{t: 0, scene: nameList[0]}];
+  const startList = [];
+  song.parts.forEach((part, place) => {
+    const end = song.parts[place + 1]?.t ?? song.seconds;
+    const beatList = song.beats.filter((beat) => beat > part.t + 1 && beat < end - 2.5);
+    startList.push(part.t, ...beatList.filter((_, index) => index % LONGEST_SHOT_BEATS === LONGEST_SHOT_BEATS - 1));
+  });
+  let bag = [];
+  let last = "";
+
+  return startList.map((t) => {
+    if (!bag.length) bag = sceneText === "random" ? nameList.map((name) => [random(), name]).sort().map(([, name]) => name) : [...nameList];
+    if (bag[0] === last && bag.length > 1) bag.push(bag.shift());
+    last = bag.shift();
+    return {t, scene: last};
+  });
+}
+
+let song;
+let shotList;
+const sceneDict = {};
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance"});
+renderer.setPixelRatio(1);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.NeutralToneMapping;    // bright colours stay colours; the film curve made them white
+document.body.prepend(renderer.domElement);
+const blend = document.getElementById("blend").getContext("2d");
+Object.assign(blend.canvas, {width: window.innerWidth, height: window.innerHeight});
+
+window.visualizer = {
+  load(features, sceneText, seed) {
+    song = new Song(features);
+    shotList = planShots(song, sceneText, buildRandom(seed));
+    for (const {scene} of shotList) sceneDict[scene] ??= BUILDERS[scene]({renderer, song, random: buildRandom(seed * 7 + scene.length)});
+
+    return shotList;
+  },
+  // What moves fast is smeared as a camera does it: `count` moments of the time the shutter is open, laid over each other in equal parts
+  drawSmeared(t, open, count) {
+    blend.canvas.style.display = "block";
+    for (let number = 0; number < count; number += 1) {
+      window.visualizer.draw(t + (open * number) / count);
+      blend.globalAlpha = 1 / (number + 1);
+      blend.drawImage(renderer.domElement, 0, 0);
+    }
+  },
+  draw(t) {
+    const shot = shotList.findLast((item) => item.t <= t) ?? shotList[0];
+    sceneDict[shot.scene].draw(t, song.at(t));
+    const age = t - shot.t;
+    document.getElementById("flash").style.opacity = shot.t > 0 && age < FLASH_S ? 0.75 * (1 - age / FLASH_S) ** 2 : 0;
+  },
+};
+</script>
+</body>
+</html>

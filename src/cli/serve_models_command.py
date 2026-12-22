@@ -41,6 +41,7 @@ from services import presenter_service
 from services import presenter_wire_service
 from services import saved_voice_service
 from services import server_model_service
+from services import song_visualizer_service
 from services import svg_drawing_service
 from services import tiny_voca_speech_service
 from services import transcription_service
@@ -99,6 +100,8 @@ def _find_unavailable_reason(model_id: str,
         return vidu_avatar_service.find_unavailable_reason()
     if model_id in [model.name for model in video_generation_service.VIDEO_MODEL_LIST]:
         return video_generation_service.find_unavailable_reason()
+    if model_id == song_visualizer_service.SONG_VISUALIZER_NAME:
+        return song_visualizer_service.find_unavailable_reason()
     if model_id == voice_split_service.DEMUCS_MODEL.name:
         return voice_split_service.find_unavailable_reason()
     if model_id == pocket_speech_service.POCKET_ENGINE:
@@ -205,6 +208,9 @@ def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec
                                        load_note=f"{model.full_name} runs in Wan2GP, a program of its own for each shot, "
                                                  f"so it holds no memory between shots")
           for model in video_generation_service.VIDEO_MODEL_LIST],
+        _build_own_process_residency(model_id=song_visualizer_service.SONG_VISUALIZER_NAME, kind="video",
+                                     load_note="Song Visualizer draws in a program of its own for each song, so it holds no "
+                                               "memory between songs"),
         _build_own_process_residency(model_id=voice_split_service.DEMUCS_MODEL.name, kind="audio-separation",
                                      load_note="Demucs runs as a program of its own for each song, on the processor, so it "
                                                "holds no memory between songs"),
@@ -271,6 +277,9 @@ def build_host_handles(device: HostDeviceSpec,
                        presenter_model_name_list=presenter_service.PRESENTER_MODEL_NAME_LIST,
                        video_model_name_list=[model.name for model in video_generation_service.VIDEO_MODEL_LIST],
                        make_video=video_generation_service.make_video,
+                       song_video_model_name=song_visualizer_service.SONG_VISUALIZER_NAME,
+                       parse_song_video=song_visualizer_service.parse_song_video_request,
+                       make_song_video=song_visualizer_service.make_song_video,
                        audio_separation_model_name=voice_split_service.DEMUCS_MODEL.name,
                        split_voice=voice_split_service.split_voice,
                        list_voices=voice_catalogue_service.list_voices,

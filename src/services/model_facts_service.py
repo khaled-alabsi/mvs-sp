@@ -16,6 +16,7 @@ from services import image_generation_service
 from services import models_folder_service
 from services import music_generation_service
 from services import server_model_service
+from services import song_visualizer_service
 from services import speech_engine_facts
 from services import tts_service
 from services import velvet_speech_service
@@ -162,6 +163,8 @@ def describe_model(model_id: str) -> dict | None:
 
     if model_id in INSTALL_NAME_DICT.values():
         return None
+    if model_id == song_visualizer_service.SONG_VISUALIZER_NAME:   # no model: nothing to install and no files to measure
+        return song_visualizer_service.describe_song_visualizer()
     spec = _find_server_model(model_id=model_id)
     image_spec = _find_image_model(model_id=model_id)
     if image_spec is not None:

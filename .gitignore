@@ -8,6 +8,8 @@ __pycache__/
 .DS_Store
 # scratch files
 temp/
+# the page Song Visualizer writes for each video, with this computer's folder in it
+song_visualizer/visualizer_page.built.html
 # the page to try the services: its built files and its browser test reports
 model-server-ui/dist/
 model-server-ui/test-results/

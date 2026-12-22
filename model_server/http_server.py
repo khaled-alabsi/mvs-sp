@@ -222,8 +222,9 @@ def build_model_server(host: str,
     of model `handles` has a function for, one model at a time."""
 
     model_lock = threading.Lock()
-    has_video_jobs = handles.make_clip is not None or handles.make_video is not None
-    registry = (VideoJobRegistry(make_clip=handles.make_clip, model_lock=model_lock, make_video=handles.make_video)
+    has_video_jobs = any(make is not None for make in (handles.make_clip, handles.make_video, handles.make_song_video))
+    registry = (VideoJobRegistry(make_clip=handles.make_clip, model_lock=model_lock, make_video=handles.make_video,
+                                 make_song_video=handles.make_song_video)
                 if has_video_jobs else None)
     route_dict = _build_route_dict(handles=handles, device=device, model_lock=model_lock, registry=registry)
     server = ModelServer(address=(host, port), route_dict=route_dict, model_lock=model_lock, handles=handles)

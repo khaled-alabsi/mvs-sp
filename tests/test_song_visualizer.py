@@ -1,0 +1,156 @@
+"""Song Visualizer through the server: a client sends a song and an effect to `POST /v1/videos` and fetches the video. The drawing
+itself is a stand-in here, so no browser starts."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import re
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import config
+from model_server import http_server
+from model_server.host_handles import HostHandles
+from models.host_device import HostDeviceSpec
+from models.song_video_request import SongVideoRequest
+from services import model_facts_service
+from services import song_visualizer_service
+
+NAME = song_visualizer_service.SONG_VISUALIZER_NAME
+BOUNDARY = "test-boundary"
+
+
+class _StandInDrawer:
+    """Writes a video that holds the song's bytes; keeps what it was asked for."""
+
+    def __init__(self) -> None:
+        self.request_list: list[SongVideoRequest] = []
+
+    def __call__(self,
+                 request: SongVideoRequest,
+                 clip_path: Path) -> None:
+        self.request_list.append(request)
+        clip_path.write_bytes(b"VIDEO:" + request.song_path.read_bytes())
+
+
+def _build_server(drawer: _StandInDrawer,
+                  unavailable_reason: str | None = None) -> http_server.ModelServer:
+    handles = HostHandles(song_video_model_name=NAME,
+                          parse_song_video=song_visualizer_service.parse_song_video_request,
+                          make_song_video=drawer,
+                          describe_model=model_facts_service.describe_model,
+                          find_unavailable_reason=lambda model: unavailable_reason)
+    device = HostDeviceSpec(backend="cpu", torch_device="cpu")
+
+    return http_server.build_model_server(host="127.0.0.1", port=0, handles=handles, device=device)
+
+
+@contextlib.contextmanager
+def _serve(server: http_server.ModelServer):
+    server.log = lambda line: None
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/v1"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def _fetch(url: str,
+           body: bytes | None = None) -> tuple[int, bytes]:
+    header_dict = {"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"} if body is not None else {}
+    request = urllib.request.Request(url, data=body, headers=header_dict)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as answer:
+            return answer.status, answer.read()
+    except urllib.error.HTTPError as refused:
+        return refused.code, refused.read()
+
+
+def _build_form(field_dict: dict[str, str],
+                song: bytes | None = b"SONG") -> bytes:
+    part_list = [f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+                 for name, value in field_dict.items()]
+    if song is not None:
+        head = (f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="audio"; filename="song.flac"\r\n'
+                f'Content-Type: audio/flac\r\n\r\n')
+        part_list.append(head.encode() + song + b"\r\n")
+
+    return b"".join(part_list) + f"--{BOUNDARY}--\r\n".encode()
+
+
+def test_a_song_and_an_effect_give_the_songs_video():
+    drawer = _StandInDrawer()
+    with _serve(_build_server(drawer)) as url:
+        form = _build_form({"model": NAME, "effect": "reactor", "size": "1080x1920", "smear": "4", "seed": "3"})
+        status, created = _fetch(f"{url}/videos", form)
+        job = json.loads(created)
+        _, ended = _fetch(f"{url}/videos/{job['id']}?wait=1")
+        _, video = _fetch(f"{url}/videos/{job['id']}/content")
+    assert (status, job["model"], job["size"]) == (200, NAME, "1080x1920")
+    assert json.loads(ended)["status"] == "completed"
+    assert video == b"VIDEO:SONG"
+    asked = drawer.request_list[0]
+    assert (asked.effect, asked.width, asked.height, asked.smear, asked.seed) == ("reactor", 1080, 1920, 4, 3)
+
+
+def test_a_request_with_only_a_song_and_an_effect_draws_a_wide_video():
+    drawer = _StandInDrawer()
+    with _serve(_build_server(drawer)) as url:
+        _, created = _fetch(f"{url}/videos", _build_form({"model": NAME, "effect": "city"}))
+        _fetch(f"{url}/videos/{json.loads(created)['id']}?wait=1")
+    asked = drawer.request_list[0]
+    assert (asked.width, asked.height, asked.smear, asked.seed) == (1920, 1080, 1, 1)
+
+
+def test_a_song_video_is_drawn_while_a_model_runs():
+    drawer = _StandInDrawer()
+    server = _build_server(drawer)
+    with _serve(server) as url, server.model_lock:
+        _, created = _fetch(f"{url}/videos", _build_form({"model": NAME, "effect": "ship"}))
+        _, ended = _fetch(f"{url}/videos/{json.loads(created)['id']}?wait=1")
+    assert json.loads(ended)["status"] == "completed"
+
+
+def test_a_wrong_request_is_refused_with_what_is_wrong_and_draws_nothing():
+    drawer = _StandInDrawer()
+    case_list = [({"effect": "mountains"}, b"SONG", "there is no effect 'mountains'"),
+                 ({}, b"SONG", "there is no effect ''"),
+                 ({"effect": "city"}, None, "'audio'"),
+                 ({"effect": "city", "size": "800x600"}, b"SONG", "1920x1080"),
+                 ({"effect": "city", "smear": "0"}, b"SONG", "`smear`"),
+                 ({"effect": "city", "seed": "x"}, b"SONG", "`seed`")]
+    with _serve(_build_server(drawer)) as url:
+        answer_list = [_fetch(f"{url}/videos", _build_form({"model": NAME, **fields}, song=song)) for fields, song, _ in case_list]
+    for (status, body), (_, _, words) in zip(answer_list, case_list):
+        assert status == 400
+        assert words in json.loads(body)["error"]["message"]
+    assert drawer.request_list == []
+
+
+def test_a_computer_that_cannot_draw_says_why():
+    with _serve(_build_server(_StandInDrawer(), unavailable_reason="Node.js is not installed")) as url:
+        status, body = _fetch(f"{url}/videos", _build_form({"model": NAME, "effect": "city"}))
+        _, listed = _fetch(f"{url}/models")
+    assert status == 503
+    assert "Node.js is not installed" in json.loads(body)["error"]["message"]
+    assert json.loads(listed)["data"][0]["unavailable_reason"] == "Node.js is not installed"
+
+
+def test_the_model_list_names_song_visualizer_and_its_record_names_every_effect():
+    with _serve(_build_server(_StandInDrawer())) as url:
+        _, listed = _fetch(f"{url}/models")
+        _, record = _fetch(f"{url}/models/{NAME}")
+    assert [(entry["id"], entry["kind"]) for entry in json.loads(listed)["data"]] == [(NAME, "video")]
+    assert json.loads(record)["details"]["effects"] == dict(song_visualizer_service.EFFECT_LIST)
+
+
+def test_every_effect_the_server_offers_is_a_scene_of_the_page_and_none_is_left_out():
+    page = (config.PLAYBOOK_ROOT / "song_visualizer" / "visualizer_page.html").read_text(encoding="utf-8")
+    builders = re.search(r"const BUILDERS = \{(.*?)\};", page, re.DOTALL)[1]
+    assert sorted(re.findall(r"(\w+): build", builders)) == sorted(dict(song_visualizer_service.EFFECT_LIST))

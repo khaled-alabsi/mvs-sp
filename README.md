@@ -1,7 +1,7 @@
 # Service provider
 
 A server that offers this computer's models to other programs over HTTP: voices, new music, pictures, cut-outs, photo enlarging,
-transcription, a talking presenter and short video shots. A program asks one address and names the model it wants. The requests follow
+transcription, a talking presenter, short video shots, and a video that moves with a song. A program asks one address and names the model it wants. The requests follow
 OpenAI's shapes.
 
 It comes from [Media Vibe Studio](https://github.com/khaled-alabsi/media-vibe-studio), which still holds its own copy while this
@@ -14,6 +14,34 @@ python main.py serve-models --port 8791
 ```
 
 `GET /v1/models` lists every model with what it does, whether it is installed, and why it cannot run here when it cannot.
+
+## Make a video for a song
+
+Song Visualizer draws a video that moves with a song: the drums, the beats and the loud parts drive what happens. It uses no AI model. It
+needs Node.js, FFmpeg and its two packages:
+
+```bash
+npm ci
+npx playwright install chromium
+```
+
+Send the song and an effect, wait for the job, then fetch the video. A video is handed out once.
+
+```bash
+curl http://127.0.0.1:8791/v1/videos -F model=song-visualizer -F effect=reactor -F size=1080x1920 -F audio=@song.flac
+curl "http://127.0.0.1:8791/v1/videos/<id>?wait=1"
+curl -o video.mp4 http://127.0.0.1:8791/v1/videos/<id>/content
+```
+
+| Field | What it takes |
+| --- | --- |
+| `audio` | the song, as a file |
+| `effect` | `ship`, `reactor`, `city`, `tunnel`, `marbles`, `speakers` or `robot` |
+| `size` | `1920x1080` (the default) or `1080x1920`; a tall video ends at 179.5 s, since YouTube takes a Short only under 180 s |
+| `smear` | 1 (the default) to 8: how many moments each frame is drawn from, so fast things are smeared as in a film; 4 takes four times as long |
+| `seed` | a whole number; the same number gives the same video |
+
+A new effect is one file in `song_visualizer/scenes/`, named in `visualizer_page.html` and in `src/services/song_visualizer_service.py`.
 
 ## Install models
 

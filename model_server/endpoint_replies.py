@@ -132,6 +132,8 @@ def _list_installed_kind_by_name(handles: HostHandles) -> list[tuple[str, str]]:
     if handles.make_video is not None:
         kind_by_name_list.extend((model, "video") for model in handles.video_model_name_list
                                  if model not in handles.missing_model_name_list)
+    if handles.make_song_video is not None:
+        kind_by_name_list.append((handles.song_video_model_name, "video"))
     if handles.split_voice is not None and handles.audio_separation_model_name not in handles.missing_model_name_list:
         kind_by_name_list.append((handles.audio_separation_model_name, "audio-separation"))
 
@@ -778,7 +780,9 @@ def build_music_reply(request: RouteRequest,
 def _build_job_reply(job: VideoJobState) -> RouteReply:
     body = {"id": job.job_id, "object": "video", "model": job.model, "status": job.status}
     if job.seconds is not None:
-        body.update({"seconds": f"{job.seconds:g}", "size": job.size})
+        body["seconds"] = f"{job.seconds:g}"
+    if job.size:
+        body["size"] = job.size
     if job.status == FAILED:
         body["error"] = {"message": job.error, "type": "server_error"}
 
@@ -834,13 +838,35 @@ def _build_shot_create_reply(form: MultipartFormResult,
     return _build_job_reply(job=registry.start_shot_job(shot=shot, reference=reference))
 
 
+def _build_song_video_create_reply(form: MultipartFormResult,
+                                   registry: VideoJobRegistry,
+                                   handles: HostHandles) -> RouteReply:
+    """Give me the job in which the song of the form (`audio`) gets its video."""
+
+    model = handles.song_video_model_name
+    song = form.file_dict.get("audio")
+    if song is None:
+        return _build_bad_request_reply(message="the request has no file part 'audio': the song")
+    try:
+        song_video = handles.parse_song_video(form.field_dict)
+    except ValueError as refused:
+        return _build_bad_request_reply(message=str(refused))
+    host_reason = handles.find_unavailable_reason(model) if handles.find_unavailable_reason is not None else None
+    if host_reason is not None:
+        return build_error_reply(status=503, error_type="model_not_available",
+                                 message=f"{model!r} cannot draw on this machine: {host_reason}")
+
+    return _build_job_reply(job=registry.start_song_job(model=model, request=song_video, song=song))
+
+
 def build_video_create_reply(request: RouteRequest,
                              registry: VideoJobRegistry,
                              handles: HostHandles) -> RouteReply:
     """Give me the job a `POST /v1/videos` request starts, on a thread of its own; the answer comes at once, with the job's
     id. A presenter model (the first one when the request names none) makes the face (`input_reference`) speak the narration
     (`audio`); a video model makes a shot from the `prompt`, the `seconds`, the `size`, the `seed` and, for a model that takes
-    one, a reference picture (`input_reference`), from the weights of the file or folder `model_path` names when it names one.
+    one, a reference picture (`input_reference`), from the weights of the file or folder `model_path` names when it names one;
+    Song Visualizer draws a song (`audio`) as the `effect`, the `size`, the `seed` and the `smear` say.
     A request that is wrong is HTTP 400, an unknown model HTTP 404, and a model this machine cannot run or has not installed
     is HTTP 503 (`model_not_available` with the reason, `model_not_installed` naming the setup command), with no job
     started."""
@@ -849,8 +875,11 @@ def build_video_create_reply(request: RouteRequest,
         form = _read_form(request=request, file_name_list=[])
     except MultipartFormRefusedError as refused:
         return _build_bad_request_reply(message=str(refused))
-    model_name_list = [*handles.presenter_model_name_list, *handles.video_model_name_list]
+    song_model_list = [handles.song_video_model_name] if handles.make_song_video is not None else []
+    model_name_list = [*handles.presenter_model_name_list, *handles.video_model_name_list, *song_model_list]
     model = form.field_dict.get("model") or model_name_list[0]
+    if model in song_model_list:
+        return _build_song_video_create_reply(form=form, registry=registry, handles=handles)
     if model in handles.video_model_name_list:
         return _build_shot_create_reply(form=form, model=model, registry=registry, handles=handles)
     if model not in handles.presenter_model_name_list:

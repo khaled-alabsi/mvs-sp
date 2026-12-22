@@ -1,0 +1,112 @@
+"""Draw a video that moves with a song, with no AI model: the host side of `POST /v1/videos` with the model `song-visualizer`.
+
+`song_visualizer/analyze_song.py` reads the song's drums, beats and loud parts, and `song_visualizer/render_visualizer.mjs` draws
+every frame of the effect with three.js in a hidden browser and lays the song under it. Each runs as a program of its own, so nothing
+stays in memory afterwards. Measured on a computer with an RTX 5060 Ti: 200 s for a video of 180 s, about 1 GB of the card."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import config
+from models.song_video_request import SongVideoRequest
+from models.video_generation_errors import VideoNotMadeError
+
+SONG_VISUALIZER_NAME = "song-visualizer"
+EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `visualizer_page.html`, each with what it shows
+               ("reactor", "rings of blocks round a ball of energy, with block people who rise and dance"),
+               ("city", "a neon city by the water with fireworks and lightning"),
+               ("tunnel", "a flight through an endless tunnel"),
+               ("marbles", "hundreds of balls that jump through pins"),
+               ("speakers", "a wall of loudspeakers"),
+               ("robot", "a robot battle"))
+SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
+DEFAULT_SEED = 1
+DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
+MAX_SMEAR = 8
+VISUALIZER_DIR = config.PLAYBOOK_ROOT / "song_visualizer"
+NODE_MODULES_DIR = config.PLAYBOOK_ROOT / "node_modules"
+DRAW_TIMEOUT_S = 7200                                         # a song of 3 minutes with a smear of 4 takes under an hour
+
+
+def parse_song_video_request(field_dict: dict[str, str]) -> SongVideoRequest:
+    """Give me the video a form asks for: its `effect`, `size`, `seed` and `smear`; ValueError saying what is wrong."""
+
+    effect = field_dict.get("effect", "").strip()
+    effect_name_list = [name for name, _ in EFFECT_LIST]
+    if effect not in effect_name_list:
+        raise ValueError(f"there is no effect {effect!r}: `effect` is one of {', '.join(effect_name_list)}")
+    size = field_dict.get("size", SIZE_LIST[0])
+    if size not in SIZE_LIST:
+        raise ValueError(f"`size` must be {' or '.join(SIZE_LIST)}, not {size!r}")
+    seed_text = field_dict.get("seed", str(DEFAULT_SEED))
+    if not seed_text.isdecimal():
+        raise ValueError(f"`seed` must be a whole number, 0 or more, not {seed_text!r}")
+    smear_text = field_dict.get("smear", str(DEFAULT_SMEAR))
+    if not smear_text.isdecimal() or not 1 <= int(smear_text) <= MAX_SMEAR:
+        raise ValueError(f"`smear` must be a whole number from 1 to {MAX_SMEAR}, not {smear_text!r}")
+    width_text, height_text = size.split("x")
+
+    return SongVideoRequest(effect=effect,
+                            width=int(width_text),
+                            height=int(height_text),
+                            seed=int(seed_text),
+                            smear=int(smear_text))
+
+
+def find_unavailable_reason() -> str | None:
+    """Give me, in plain words, why this computer cannot draw a song's video, or None when it can."""
+
+    for program, name in (("node", "Node.js"), ("ffmpeg", "FFmpeg")):
+        if shutil.which(program) is None:
+            return f"{name} is not installed, or not on the PATH of the server"
+    for package in ("three", "playwright"):
+        if not (NODE_MODULES_DIR / package).is_dir():
+            return f"the package {package} is not installed: run `npm ci` and `npx playwright install chromium` in {config.PLAYBOOK_ROOT}"
+
+    return None
+
+
+def describe_song_visualizer() -> dict:
+    """Give me what `GET /v1/models/song-visualizer` says of it, in the shape every model's record has."""
+
+    return {"kind": "video", "install_name": SONG_VISUALIZER_NAME, "name": "Song Visualizer", "maker": "this program",
+            "repository": "https://github.com/khaled-alabsi/service-provider", "huggingface_url": None, "licence": "AGPL-3.0",
+            "does": "Draws a video that moves with a song: send the song as `audio` and an `effect`; no AI model",
+            "is_gated": False, "size_on_disk_bytes": None, "memory_gb": 1.0, "seconds_per_item": 200,
+            "details": {"effects": dict(EFFECT_LIST), "sizes": list(SIZE_LIST), "max_smear": MAX_SMEAR}}
+
+
+def _run_program(command: list[str],
+                 step: str) -> None:
+    """Run one of the two programs; VideoNotMadeError with its last words when it fails."""
+
+    try:
+        finished = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=DRAW_TIMEOUT_S, check=False)
+    except subprocess.TimeoutExpired as late:
+        raise VideoNotMadeError(f"{step} ran for more than {DRAW_TIMEOUT_S} s and was stopped") from late
+    if finished.returncode != 0:
+        raise VideoNotMadeError(f"{step} failed: {(finished.stderr or finished.stdout).strip()[-600:]}")
+
+
+def make_song_video(request: SongVideoRequest,
+                    clip_path: Path) -> None:
+    """Draw the video of `request` into `clip_path`; VideoNotMadeError saying what is missing or what went wrong."""
+
+    unavailable_reason = find_unavailable_reason()
+    if unavailable_reason is not None:
+        raise VideoNotMadeError(unavailable_reason)
+    with tempfile.TemporaryDirectory(prefix="song-video-") as work_name:
+        features_path = Path(work_name) / "features.json"
+        _run_program(command=[sys.executable, str(VISUALIZER_DIR / "analyze_song.py"), str(request.song_path), str(features_path)],
+                     step="reading the song")
+        _run_program(command=["node", str(VISUALIZER_DIR / "render_visualizer.mjs"), "--song", str(request.song_path),
+                              "--features", str(features_path), "--scenes", request.effect, "--seed", str(request.seed),
+                              "--size", f"{request.width}x{request.height}", "--smear", str(request.smear),
+                              "--output", str(clip_path)],
+                     step="drawing the video")
