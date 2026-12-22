@@ -1,5 +1,6 @@
-// A pirate ship at night on a wild sea. The light in the water and the northern lights are equalizers, dolphins and whales land on the
-// beat, ghosts circle the ship and black birds beat their wings with the music. The ship drifts in quiet parts and races in loud ones.
+// A pirate ship at night on a wild sea. The light in the water and the northern lights are equalizers. Each view has one guest at most, by
+// how loud the song is and by chance: ghosts that circle the ship, black birds that beat their wings with the music, dolphins or a whale that
+// land on the beat, or the northern lights alone. The ship drifts in quiet parts and races in loud ones.
 // In the loudest parts a storm and a whirlpool come up and a giant beast rises beside the ship: its arms strike the water on the beat, one
 // of them grips the ship, its mouth fires a beam, the ship answers with its cannons, and at the end the beast bursts and sinks.
 // Every movement starts or ends on a beat of `song.buildPulse()`.
@@ -17,7 +18,10 @@ const FAST = 34;                     // and where it is loud
 const STEPS = 60;                    // a second, in which the way of the ship is added up
 const BIRDS = 44;
 const GHOSTS = 9;
-const WHALE_BEATS = 16;              // from one whale to the next
+const QUIET_GUESTS = ["ghosts", "lights", "fish"];            // who may come in the quieter half of the calm views
+const LOUD_GUESTS = ["birds", "whale", "fish"];               // and in the louder half
+const LIGHTS = {lights: 1, birds: 0.75, fish: 0.45, whale: 0.3, ghosts: 0.15};        // how bright the northern lights are beside each guest
+const WHALE_SIDE = {bow: -1, high: -1, wave: -1, chase: 1};   // the views that show a leaping whale, and whether it leaps on the camera's side of the ship
 const BEAM_BEATS = 3;                // a beam burns for so long, after one beat in which the mouth heats up
 const SHOT_BEATS = 8;
 const HEAD = new THREE.Vector3(43, 0, -13);
@@ -69,6 +73,19 @@ export function buildKraken({renderer, song, random}) {
     const last = shotList.findLast((shot) => shot.t < span.end - 1);
     if (last && last.t > span.stands && last.name !== "grip") last.name = "over";
   }
+  const shotAt = (t) => shotList.findLast((shot) => shot.t <= t) ?? shotList[0];
+
+  // Who comes into each view: never all at once, and never the same guest twice in a row
+  const calmList = shotList.filter((shot) => shot.name in {bow: 1, crew: 1, side: 1, chase: 1, flock: 1, high: 1, wave: 1});
+  const byLoudness = [...calmList].sort((one, two) => song.read(song.intensity, one.t + 1) - song.read(song.intensity, two.t + 1));
+  calmList.forEach((shot, number) => {
+    const isQuiet = byLoudness.indexOf(shot) < byLoudness.length / 2;
+    const guestList = (isQuiet ? QUIET_GUESTS : LOUD_GUESTS).filter((guest) => guest !== calmList[number - 1]?.guest && (guest !== "whale" || shot.name in WHALE_SIDE));
+    if (shot.name === "flock") shot.guest = "birds";             // this view looks up to them
+    else if (shot.name === "crew") shot.guest = "lights";        // and this one is the pirates' own
+    else shot.guest = guestList[Math.floor(random() * guestList.length)];
+  });
+  for (const shot of shotList) if (!shot.guest) shot.guest = ["over", "behind", "top"].includes(shot.name) && random() < 0.5 ? "birds" : "beast";
   const beamList = [];
   for (const span of spanList) {
     const gripShot = shotList.find((shot) => shot.name === "grip" && shot.t > span.stands && shot.t < span.end);
@@ -197,24 +214,25 @@ export function buildKraken({renderer, song, random}) {
   // The dolphins: one half of them comes down on the even beats, the other half on the odd ones
   const fishList = Array.from({length: FISH}, (_, number) => ({x: (number % 2 ? 1 : -1) * (8.5 + (number % 4) * 2.6 + random() * 2), z: -20 + number * 4.6 + random() * 2, odd: Math.floor(number / 2) % 2, high: 2.6 + random() * 2.2}));
   pulseList.forEach((pulse, number) => {
-    if (isLoud(pulse.t)) return;
+    if (isLoud(pulse.t) || shotAt(pulse.t).guest !== "fish") return;
     for (const fish of fishList) {
       const place = number + fish.odd;
       if (place % 2 === 0) addSplash(pulse.t, fish.x, fish.z - 3.2, 0.9 + pulse.s * 0.8);       // back in the water
       else sparkEvents.push({t: pulse.t, x: fish.x, y: 0.2, z: fish.z + 3.2, colour: "#7fe8ff", count: 14, speed: 6, life: 0.5, size: 0.3, lift: 1.4});
     }
   });
-  // A whale leaps over three beats and comes down on the last one
+  // A whale leaps over three beats of its view and comes down on the last one
   const whaleList = [];
-  pulseList.forEach((pulse, number) => {
-    if (number % WHALE_BEATS !== WHALE_BEATS - 4 || isLoud(pulse.t) || isLoud(pulse.t + 1)) return;
-    const from = pulseList[number - 3].t;
-    if (isLoud(from - 1)) return;
-    const whale = {from, to: pulse.t, x: (whaleList.length % 2 ? -1 : 1) * (21 + random() * 5), z: -4 - random() * 9};
+  for (const shot of shotList) {
+    if (shot.guest !== "whale") continue;
+    const first = pulseList.findIndex((pulse) => pulse.t > shot.t + 0.4);
+    const [from, to] = [pulseList[first]?.t, pulseList[first + 3]?.t];
+    if (first < 0 || to === undefined || shotAt(to + 0.3) !== shot) { shot.guest = "lights"; continue; }        // no time for a leap
+    const whale = {from, to, x: WHALE_SIDE[shot.name] * shot.side * (21 + random() * 5), z: -4 - random() * 9};
     whaleList.push(whale);
     addSplash(from, whale.x, whale.z + 11, 3.5);
-    for (const [late, along, size] of [[0, -11, 7], [0.05, -7, 5], [0.1, -15, 5]]) addSplash(pulse.t + late, whale.x, whale.z + along, size);
-  });
+    for (const [late, along, size] of [[0, -11, 7], [0.05, -7, 5], [0.1, -15, 5]]) addSplash(to + late, whale.x, whale.z + along, size);
+  }
   // Where the ship is fast, each beat throws water from its bow
   pulseList.forEach(({t, s}) => {
     const haste = readHaste(t) / FAST;
@@ -442,7 +460,7 @@ export function buildKraken({renderer, song, random}) {
     fishList.forEach((fish, index) => {
       const cycle = number + share + fish.odd + 1;
       const swing = Math.sin((cycle % 2) * Math.PI);              // above the water for one beat, below it for the next
-      const isGone = isLoud(t) || swing < -0.55;
+      const isGone = isLoud(t) || swing < -0.55 || shotAt(t).guest !== "fish";
       const along = ((cycle % 2) - 0.5) * 6.4;
       const water = sea.highAt(fish.x, fish.z);
       euler.set(Math.cos((cycle % 2) * Math.PI) * 0.72, 0, 0);
@@ -456,7 +474,7 @@ export function buildKraken({renderer, song, random}) {
   function drawBeast(t, beat) {
     const span = spanList.find((item) => t >= item.from - 0.1 && t < item.end + 4);
     head.group.visible = Boolean(span);
-    const view = shotList.findLast((shot) => shot.t <= t)?.name;
+    const view = shotAt(t).name;
     armList.forEach((arm, number) => { arm.group.visible = Boolean(span) && !(view === "over" && number === BEFORE_LENS); });
     if (!span) return;
     const since = t - span.end;
@@ -479,7 +497,7 @@ export function buildKraken({renderer, song, random}) {
   }
 
   function placeCamera(t, beat, storm, haste) {
-    const shot = shotList.findLast((item) => item.t <= t) ?? shotList[0];
+    const shot = shotAt(t);
     camera.up.copy(UP);
     camera.fov = 52 * (1 - 0.045 * beat * (1 + storm * 0.6)) + haste * 5;       // the faster the ship, the wider the view
     VIEWS[shot.name](t - shot.t, shot.side);
@@ -529,7 +547,8 @@ export function buildKraken({renderer, song, random}) {
 
     // 2. The sea first: the ship, the dolphins and the camera ask it how high it is
     const haste = clamp(readHaste(t) / FAST);
-    sea.show(t, {way: wayAt(t), haste, whirl: whirlAt(t), aurora: (1 - storm) * smooth(0, 1.5, t), sea: 0.62 + now.intensity * 0.5 + storm * 0.65, storm, bolt, bands: (share) => song.bandAt(t, share), beatAge: beatNow.age, beatPower: beatNow.power,
+    const shot = shotAt(t);
+    sea.show(t, {way: wayAt(t), haste, whirl: whirlAt(t), aurora: (LIGHTS[shot.guest] ?? 1) * (1 - storm) * smooth(0, 1.5, t), sea: 0.62 + now.intensity * 0.5 + storm * 0.65, storm, bolt, bands: (share) => song.bandAt(t, share), beatAge: beatNow.age, beatPower: beatNow.power,
                  danger: storm, ringEvents, fireSpot, firePaint});
     drawShip(t, beat, beatNow, haste);
     drawBeast(t, beat);
@@ -537,9 +556,8 @@ export function buildKraken({renderer, song, random}) {
     drawWhale(t, beat);
     placeCamera(t, beat, storm, haste);
     drawFish(t, beatNow, beat);
-    const lastEnd = spanList.findLast((span) => t > span.end)?.end ?? -1;
-    ghosts.show(t, {beat, seen: smooth(lastEnd + 2.5, lastEnd + 7, t) * (1 - storm), eye, highAt: sea.highAt});
-    birds.show(t, {share: beatNow.share, power: beatNow.power, middle: flockSpot.set(storm * 16, storm * 6, -storm * 5), wide: 1 + storm * 0.5, amount: 0.55 + storm * 0.45, eye});
+    ghosts.show(t, {beat, seen: shot.guest === "ghosts" ? smooth(shot.t - 1.4, shot.t + 1.8, t) : 0, eye, highAt: sea.highAt});        // they rise as their view begins
+    birds.show(t, {share: beatNow.share, power: beatNow.power, middle: flockSpot.set(storm * 16, storm * 6, -storm * 5), wide: 1 + storm * 0.5, amount: shot.guest === "birds" ? 0.75 + storm * 0.25 : 0, eye});
     sea.dome.position.copy(camera.position);
     rain.show(t, storm, bolt);
 
