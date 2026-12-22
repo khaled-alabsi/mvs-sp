@@ -21,7 +21,7 @@ const GHOSTS = 9;
 const QUIET_GUESTS = ["ghosts", "lights", "fish"];            // who may come in the quieter half of the calm views
 const LOUD_GUESTS = ["birds", "whale", "fish"];               // and in the louder half
 const LIGHTS = {lights: 1, birds: 0.75, fish: 0.45, whale: 0.3, ghosts: 0.15};        // how bright the northern lights are beside each guest
-const WHALE_SIDE = {bow: -1, high: -1, wave: -1, chase: 1};   // the views that show a leaping whale, and whether it leaps on the camera's side of the ship
+const WHALE_SPOTS = {bow: [-1, 7], wave: [-1, 9], chase: [1, -12]};        // the views that show a whole leap: on the camera's side of the ship (1) or not, and how far along
 const BEAM_BEATS = 3;                // a beam burns for so long, after one beat in which the mouth heats up
 const SHOT_BEATS = 8;
 const HEAD = new THREE.Vector3(43, 0, -13);
@@ -80,7 +80,7 @@ export function buildKraken({renderer, song, random}) {
   const byLoudness = [...calmList].sort((one, two) => song.read(song.intensity, one.t + 1) - song.read(song.intensity, two.t + 1));
   calmList.forEach((shot, number) => {
     const isQuiet = byLoudness.indexOf(shot) < byLoudness.length / 2;
-    const guestList = (isQuiet ? QUIET_GUESTS : LOUD_GUESTS).filter((guest) => guest !== calmList[number - 1]?.guest && (guest !== "whale" || shot.name in WHALE_SIDE));
+    const guestList = (isQuiet ? QUIET_GUESTS : LOUD_GUESTS).filter((guest) => guest !== calmList[number - 1]?.guest && (guest !== "whale" || shot.name in WHALE_SPOTS));
     if (shot.name === "flock") shot.guest = "birds";             // this view looks up to them
     else if (shot.name === "crew") shot.guest = "lights";        // and this one is the pirates' own
     else shot.guest = guestList[Math.floor(random() * guestList.length)];
@@ -228,10 +228,11 @@ export function buildKraken({renderer, song, random}) {
     const first = pulseList.findIndex((pulse) => pulse.t > shot.t + 0.4);
     const [from, to] = [pulseList[first]?.t, pulseList[first + 3]?.t];
     if (first < 0 || to === undefined || shotAt(to + 0.3) !== shot) { shot.guest = "lights"; continue; }        // no time for a leap
-    const whale = {from, to, x: WHALE_SIDE[shot.name] * shot.side * (21 + random() * 5), z: -4 - random() * 9};
+    const [half, along] = WHALE_SPOTS[shot.name];
+    const whale = {from, to, x: half * shot.side * (21 + random() * 5), z: along + random() * 4};
     whaleList.push(whale);
     addSplash(from, whale.x, whale.z + 11, 3.5);
-    for (const [late, along, size] of [[0, -11, 7], [0.05, -7, 5], [0.1, -15, 5]]) addSplash(to + late, whale.x, whale.z + along, size);
+    for (const [late, ahead, size] of [[0, -11, 7], [0.05, -7, 5], [0.1, -15, 5]]) addSplash(to + late, whale.x, whale.z + ahead, size);
   }
   // Where the ship is fast, each beat throws water from its bow
   pulseList.forEach(({t, s}) => {
