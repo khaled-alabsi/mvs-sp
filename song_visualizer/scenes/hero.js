@@ -343,7 +343,8 @@ export function buildHeroScene({renderer, song, random}) {
   const blastLightList = [0, 1].map(() => new THREE.PointLight(0xff9a48, 0, 170, 1.15));
   const heroLight = new THREE.PointLight(0xffe6c8, 0, 16, 1.6);
   const eyeLight = new THREE.PointLight(0xff3a18, 0, 90, 1.2);
-  scene.add(sky, key, key.target, sun, ...blastLightList, heroLight, eyeLight);
+  const rimLightList = [0x9cc6ff, 0xb48cff].map((colour) => new THREE.PointLight(colour, 0, 13, 1.4));       // behind him, so his edge stands out of the night
+  scene.add(sky, key, key.target, sun, ...blastLightList, heroLight, eyeLight, ...rimLightList);
 
   // 8. Space, and the rock that comes back from it
   const space = buildSpace(random, {earthAt: [30, -225, 395], giantAt: [128, 6, -SPACE_STEP * 3.6], stoneLine: SPACE_STEP * 8});
@@ -626,11 +627,11 @@ export function buildHeroScene({renderer, song, random}) {
   const look = new THREE.Vector3();
   const wider = isTall ? 1.12 : 1;
   const cityViews = {
-    behind: (him, side, age) => { eye.set(him.x * 0.86 + side * 1.6, him.y + 2.3, him.z + 7.8 * wider - age * 0.2); look.set(him.x, him.y + 0.9, him.z - 14); },
-    front: (him, side, age) => { eye.set(him.x + side * (3.6 - age * 0.9), him.y - 0.9 + age * 0.3, him.z - 7.4 * wider - age * 0.2); look.set(him.x, him.y + 0.25, him.z); },
-    beside: (him, side, age) => { eye.set(him.x + side * 5.4 * wider, him.y + 0.5, him.z - 3.8 + age * 0.9); look.set(him.x, him.y + 0.3, him.z - 1.1); },
-    low: (him, side, age) => { eye.set(him.x + side * 4.6, 1.3, him.z + 6.6 - age * 0.7); look.set(him.x, him.y + 0.9, him.z - 5); },
-    above: (him, side, age) => { eye.set(him.x + side * (2 - age * 0.4), him.y + 5.4, him.z + 5 * wider); look.set(him.x, him.y - 0.6, him.z - 5); },
+    behind: (him, side, age) => { eye.set(him.x * 0.9 + side * 1.5, him.y + 1.7, him.z + 5.6 * wider - age * 0.15); look.set(him.x, him.y + 0.6, him.z - 11); },
+    front: (him, side, age) => { eye.set(him.x + side * (2.6 - age * 0.65), him.y - 0.6 + age * 0.25, him.z - 5 * wider - age * 0.12); look.set(him.x, him.y + 0.15, him.z); },
+    beside: (him, side, age) => { eye.set(him.x + side * 4 * wider, him.y + 0.4, him.z - 2.9 + age * 0.7); look.set(him.x, him.y + 0.2, him.z - 0.8); },
+    low: (him, side, age) => { eye.set(him.x + side * 3.4, 1.2, him.z + 4.6 - age * 0.6); look.set(him.x, him.y + 0.6, him.z - 4); },
+    above: (him, side, age) => { eye.set(him.x + side * (1.6 - age * 0.3), him.y + 3.9, him.z + 3.8 * wider); look.set(him.x, him.y - 0.4, him.z - 3.6); },
   };
   const spaceView = (him, beat) => {
     if (beat < 2.6) { eye.set(him.x + 3.2 - beat * 1.7, him.y + 1.7 - beat * 0.5, him.z - 8 * wider); look.set(him.x + 0.4, him.y - 0.2, him.z + 6); }
@@ -809,8 +810,17 @@ export function buildHeroScene({renderer, song, random}) {
       blastLightList[place].intensity = power * 170;
     }
     cityLight.bolt.value = inSpace ? 0 : now.snare ** 2 * (now.intensity * 0.6 + now.drop * 0.6);
-    heroLight.position.copy(eye).setZ(eye.z + way).lerp(spot.copy(him).setZ(him.z + way), 0.35);
-    heroLight.intensity = inSpace ? 0 : 13;
+    // His own light goes with the camera: warm from its upper left, two cold ones from behind him
+    spot.copy(him).setZ(him.z + way);
+    ahead.copy(spot).sub(camera.position).normalize();
+    side_.crossVectors(ahead, camera.up).normalize();
+    back.crossVectors(side_, ahead);
+    heroLight.position.copy(spot).addScaledVector(ahead, -3.4).addScaledVector(side_, -2.2).addScaledVector(back, 2);
+    heroLight.intensity = inSpace ? 6 : 24;
+    rimLightList.forEach((light, place) => {
+      light.position.copy(spot).addScaledVector(ahead, 2.6).addScaledVector(side_, place ? -2.6 : 2.4).addScaledVector(back, place ? 0.4 : 2.4);
+      light.intensity = (place ? 9 : 20) * (1 + beat * 0.5);
+    });
     scene.environmentIntensity = inSpace ? 0.35 : 1.5;
     sky.intensity = inSpace ? 0 : 1.15;
     sun.intensity = inSpace ? 0 : 3;

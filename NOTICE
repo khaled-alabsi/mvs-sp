@@ -6,3 +6,6 @@ Vibe Studio, https://github.com/khaled-alabsi/media-vibe-studio, under the same 
 
 The models are not part of this repository. `mvs-sp setup-model-server` downloads each one from its own source, under its
 own licence. The server names the licence, and the credit a model asks for, in its answer to `GET /v1/models/<name>`.
+
+The body, the skin and the hair of the superhero in `song_visualizer/assets/` are made from MakeHuman's base mesh, targets and
+assets (http://www.makehumancommunity.org), which their makers released as CC0. `song_visualizer/build_hero_body.py` makes them.
