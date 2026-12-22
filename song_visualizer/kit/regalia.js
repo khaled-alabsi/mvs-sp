@@ -29,14 +29,19 @@ function buildGold(heatU, {colour = 0xffbe55, roughness = 0.26, maps = {}, bumpS
         vGold = position;
         float sag = crSoft(vec3(position.x * 0.9, position.y * 0.25, position.z * 0.9));
         transformed.y -= melt * sag * sag * max(position.y + 0.5, 0.0) * 0.75;`);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float heat, clock, white, low; varying vec3 vGold;\n${NOISE}\nfloat goldCloud, goldFine;`)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float heat, clock, white, low, cold, rust, split; varying vec3 vGold;\n${NOISE}\nfloat goldCloud, goldFine, goldRust;`)
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - goldRust * 0.55;")
       .replace("#include <color_fragment>", `#include <color_fragment>
         goldCloud = crSoft(vGold * 0.8) * 0.6 + crSoft(vGold * 2.6) * 0.4;
         goldFine = crSoft(vGold * 14.0);
         diffuseColor.rgb *= mix(vec3(0.62, 0.45, 0.3), vec3(1.08, 1.05, 1.0), smoothstep(0.2, 0.65, goldCloud));
-        diffuseColor.rgb *= 0.9 + goldFine * 0.18;`)
+        diffuseColor.rgb *= 0.9 + goldFine * 0.18;
+        // cold: grey and dark before it wakes. rust: brown patches that eat the shine
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2, 0.5, 0.3))) * vec3(0.32, 0.4, 0.58), cold);
+        goldRust = smoothstep(0.0, 0.14, crSoft(vGold * 0.55 + 7.0) * 0.65 + crSoft(vGold * 2.1) * 0.35 - 0.86 + rust * 0.55) * step(0.01, rust);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.055, 0.015) * (0.5 + goldFine), goldRust * 0.9);`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor * (0.7 + (1.0 - goldCloud) * 0.8) + smoothstep(0.7, 0.9, crSoft(vec3(vGold.x * 9.0, vGold.y * 1.2, vGold.z * 9.0))) * 0.18, 0.07, 1.0);`)
+        roughnessFactor = clamp(roughnessFactor * (0.7 + (1.0 - goldCloud) * 0.8) + smoothstep(0.7, 0.9, crSoft(vec3(vGold.x * 9.0, vGold.y * 1.2, vGold.z * 9.0))) * 0.18 + goldRust * 0.55, 0.07, 1.0);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float run = crSoft(vec3(vGold.x * 1.3, vGold.y * 0.7 + clock * 1.6, vGold.z * 1.3)) * 0.65 + crSoft(vGold * 3.5 + vec3(0.0, clock * 2.4, 0.0)) * 0.35;
         float hot = clamp((run - 0.5) * 2.2 + heat - 0.35, 0.0, 1.0) * heat;
@@ -45,7 +50,14 @@ function buildGold(heatU, {colour = 0xffbe55, roughness = 0.26, maps = {}, bumpS
         totalEmissiveRadiance += glow * below;
         // white heat keeps the engraving: the raised parts burn brighter than the grooves
         totalEmissiveRadiance += white * (diffuseColor.rgb * diffuseColor.rgb * 1.05 + vec3(0.07, 0.045, 0.02)) * (0.35 + run * 0.95);
-        diffuseColor.rgb *= 1.0 - clamp(hot * below, 0.0, 1.0) * 0.55;`);
+        diffuseColor.rgb *= 1.0 - clamp(hot * below, 0.0, 1.0) * 0.55;
+        // glowing cracks, which spread from patch to patch
+        if (split > 0.001) {
+          float line = 1.0 - smoothstep(0.008, 0.035, abs(crSoft(vGold * 1.15) * 0.7 + crSoft(vGold * 3.1) * 0.3 - 0.5));
+          float spread = smoothstep(0.0, 0.1, split * 0.75 - crSoft(vGold * 0.3 + 3.0));
+          totalEmissiveRadiance += vec3(1.7, 0.36, 0.02) * line * spread * (0.6 + run * 0.8);
+          diffuseColor.rgb *= 1.0 - 0.5 * spread * (1.0 - smoothstep(0.02, 0.09, abs(crSoft(vGold * 1.15) * 0.7 + crSoft(vGold * 3.1) * 0.3 - 0.5)));
+        }`);
   };
   material.customProgramCacheKey = () => "regalia gold" + (maps.map ? "engraved" : "");
 
@@ -235,7 +247,7 @@ function bendRound(geometry, angle) {
 }
 
 export function buildCrownPiece(random) {
-  const heatU = {heat: {value: 0}, melt: {value: 0}, clock: {value: 0}, white: {value: 0}, low: {value: 0}};
+  const heatU = {heat: {value: 0}, melt: {value: 0}, clock: {value: 0}, white: {value: 0}, low: {value: 0}, cold: {value: 0}, rust: {value: 0}, split: {value: 0}};
   const group = new THREE.Group();
   const bandMaps = paintBand(random);
   const face = buildGold(heatU, {roughness: 0.3});
@@ -377,14 +389,18 @@ export function buildCrownPiece(random) {
         part.position.copy(center).applyQuaternion(part.quaternion).negate().add(moved);
       }
     },
-    show({t, levelList, beat, heat, melt, white = 0, low = 0}) {
+    // `cold` 1: it has not woken yet; `rust` and `split`: how far rust and glowing cracks have spread; `alive` 0: its lights are out
+    show({t, levelList, beat, heat, melt, white = 0, low = 0, cold = 0, rust = 0, split = 0, alive = 1}) {
+      heatU.cold.value = cold;
+      heatU.rust.value = rust;
+      heatU.split.value = split;
       heatU.heat.value = heat;
       heatU.melt.value = melt;
       heatU.clock.value = t;
       heatU.white.value = white;
       heatU.low.value = low;
       spikeList.forEach((spike, index) => {
-        const level = clamp(levelList[index]);
+        const level = clamp(levelList[index]) * alive * (1 - cold * 0.7);
         for (let number = 0; number < SEGMENTS; number += 1) {
           const share = number / (SEGMENTS - 1);
           const lit = clamp((level * 1.12 - share) * SEGMENTS * 0.8);
@@ -395,13 +411,13 @@ export function buildCrownPiece(random) {
         }
         spike.channel.instanceColor.needsUpdate = true;
         spike.channel.visible = melt < 0.6;
-        spike.material.emissiveIntensity = 0.15 + level ** 2 * 3.2 * (1 - melt) + white;
+        spike.material.emissiveIntensity = (0.15 + level ** 2 * 3.2 * (1 - melt) + white) * alive * (1 - cold * 0.8);
         // the stone at the tip sinks with its drooping spike
         spike.spot.y = spike.home - melt * (index % 2 ? 1.4 : 2.6);
         spike.tip.position.y = spike.spot.y;
         spike.knob.position.y = spike.spot.y - 0.55;
       });
-      for (const stone of stoneList) stone.material.emissiveIntensity = 0.12 + beat * 0.7 + levelList[Math.floor(stone.share * SPIKES)] ** 2 * 0.8 + heat * (1 - low) + white * 1.5;
+      for (const stone of stoneList) stone.material.emissiveIntensity = (0.12 + beat * 0.7 + levelList[Math.floor(stone.share * SPIKES)] ** 2 * 0.8 + heat * (1 - low) + white * 1.5) * alive * (1 - cold * 0.85);
     },
   };
 }

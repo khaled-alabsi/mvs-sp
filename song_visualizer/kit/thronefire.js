@@ -248,12 +248,12 @@ export function buildCandles(random) {
   };
 
   return {group,
-    // `cleared`: the stands within so far of the middle are gone
-    show(t, readBand, beat, wind, cleared = 0) {
+    // `cleared`: the stands within so far of the middle are gone; `tall`: flames grow for a far view; `duck`: a blow presses them down, 0 to 1
+    show(t, readBand, beat, wind, cleared = 0, tall = 1, duck = 0) {
       clearRound(cleared);
       list.forEach((candle, index) => {
         const level = readBand(candle.share);
-        const high = Math.hypot(candle.x, candle.z) < cleared ? 0 : 0.55 + level ** 1.6 * 3.4 + beat * 0.55;
+        const high = Math.hypot(candle.x, candle.z) < cleared ? 0 : (0.55 + level ** 1.6 * 3.4 + beat * 0.55) * tall * (1 - duck * 0.75);
         flames.set(index, candle.x, candle.y, candle.z, 0.7 + level * 0.45, high * (0.85 + candle.jitter * 0.3), (0.55 + level * 0.6 + beat * 0.3) * (1 - wind * 0.45));
       });
       flames.finish(t);
@@ -560,15 +560,12 @@ export function buildBanners() {
   pen.strokeRect(18, 12, 220, 700);
   pen.lineWidth = 3;
   pen.strokeRect(32, 26, 192, 672);
-  // a small crown of thorny iron over the name, woven into the cloth
+  // a small crown of thorny iron, woven into the cloth: the name stands on the crown alone
   pen.fillStyle = "#c89434";
   pen.beginPath();
   [[58, 300], [62, 200], [92, 252], [128, 160], [164, 252], [194, 200], [198, 300]].forEach(([x, y], index) => pen[index ? "lineTo" : "moveTo"](x, y));
   pen.fill();
   pen.fillRect(58, 312, 140, 18);
-  pen.font = "bold 50px Georgia, 'Times New Roman', serif";
-  pen.textAlign = "center";
-  pen.fillText("PJ ABSI", 128, 396);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const clock = {value: 0};

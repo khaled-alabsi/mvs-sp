@@ -1,13 +1,17 @@
-// A giant golden crown hangs on chains in a dark gothic throne hall. Its sixteen spikes, the stained-glass windows, the rose window and the candles are
-// equalizers, each part with a band of its own. On every beat something strikes: the crown drops on its chains, a ring runs over the floor, and in
-// each view one guest at most moves with it: bells, a battering ram at the gate, fire from iron bowls or torn banners. Where the song is loud the
-// hall burns and molten gold runs. In each of the loudest parts one of two things happens, picked at random:
-// - "fall": the crown glows, its chains snap and it falls through the floor into a lake of gold;
+// A giant golden crown hangs on chains over an empty throne in a dark gothic hall. Its sixteen spikes, the stained-glass windows, the rose window and
+// the candles are equalizers, each part with a band of its own. On every beat something strikes: the crown drops on its chains, dust jumps off the
+// throne, a ring runs over the floor. Before the first loud part the song tells its story in chapters: the crown wakes from cold to gold; rust and
+// glowing cracks spread over it and the throne and molten drops fall from it; an army nobody sees whole marches outside; its ram splits the gate,
+// which bursts. Where the song is loud one of two things happens, picked at random:
+// - "fall": the crown glows, its chains snap, it breaks the throne and falls through the floor into a lake of gold;
 // - "collapse", in stages on the song's beats: the hall bursts; a cold violet storm with lightning stands behind the gold; the crown burns white,
 //   breaks into its spikes, jewels and arcs on a hard beat, whirls, and snaps together on the last hit.
-// When the loud part ends the hall is put together again. The camera never cuts a spike off, except in the one very close view of the engraving.
+// After the first the hall is put together again; after the last it stays a ruin under an open sky, the crown crooked on one chain, until on the
+// song's last word it falls on the throne's steps and goes out.
 import * as THREE from "three";
 import {buildDebris} from "../kit/arsenal.js";
+import {buildArmy} from "../kit/crown-army.js";
+import {buildThrone} from "../kit/crown-throne.js";
 import {buildChains, buildCrownPiece, RADIUS, SPIKES} from "../kit/regalia.js";
 import {buildHall, FAR, NEAR, WALL, WINDOW_Z} from "../kit/throne.js";
 import {buildBanners, buildBells, buildBraziers, buildBursts, buildCandles, buildFlames, buildGoldSurroundings, buildJets, buildMotes, buildRam, buildShafts, buildStormSky,
@@ -20,12 +24,23 @@ const DOWN = 0.2;                // and how high it lies after its fall
 const FALL_S = 1.15;
 const HEAL_S = 2.2;              // the hall is put together again in so long
 const SHOT_BEATS = 8;
-const GUEST_QUIET = ["bells", "banners"];
-const GUEST_LOUD = ["ram", "braziers", "bells"];
 const DRIPS = 110;
 const ORBITERS = 260;
 const EMBERS = 9000;
-const EDGE = 0.9;                // of the half picture: nothing of the crown is shown further out
+const EDGE = 0.9;                // of the half picture: nothing of the crown is shown further out, where the crown is the main thing
+const STEP = 1.5;                // how far the army marches on one beat
+const LAST_S = 7.1;              // so long before the end the crown falls for the last time: the song's last word
+// The views of the calm first part, one to each eight beats, with the guest that moves in it; the last always shows the gate burst
+const STORY = [["far"], ["throne"], ["jewels"], ["reflection"], ["farLow", "bells"], ["candles"], ["throneUp"],                  // cold, then gold
+               ["engraving"], ["throne"], ["vaultTop", "bells"], ["march"], ["drip"], ["windowOut"], ["far", "banners"],         // rust, throne, dust
+               ["reflection"], ["march"], ["gateOut"], ["throneUp"], ["windowOut"], ["candles"],                                 // march
+               ["gate"], ["vaultTop"], ["gateOut"], ["gate"], ["burstGate"]];                                                    // break the gate
+const BETWEEN = ["far", "jewels", "reflection", "throneUp", "candles", "throne"];
+const RUIN = ["ruinWide", "ruinThrone", "ruinWindows", "ruinUp", "reflection", "ruinFar"];
+// the views where the crown is not the main thing, or is meant to be cut: the camera is not turned to keep it whole
+const UNFRAMED = new Set(["engraving", "jewels", "throne", "candles", "reflection", "march", "windowOut", "gateOut", "gate", "burstGate", "ruinWindows"]);
+const FAR_VIEWS = new Set(["far", "farLow", "vaultTop", "windowOut", "ruinFar", "ruinWide"]);
+const OUTSIDE = new Set(["windowOut", "gateOut"]);
 
 // Which loud parts bring the fall and which the collapse; both are shown where there are two. Every stage starts on a beat
 function planEvents(song, random, pulseList) {
@@ -71,10 +86,17 @@ export function buildCrown({renderer, song, random}) {
   const sorted = [...song.intensity].sort((one, two) => one - two);
   const [usual, high] = [sorted[Math.floor(sorted.length * 0.3)], sorted[Math.floor(sorted.length * 0.9)]];
   const feverAt = (t) => smooth(usual, Math.max(high, usual + 0.08), song.read(song.intensity, t));
+  // the story ends where the first loud part begins, the ruin starts where the last ends, and the last fall comes on the last word
+  const storyEnd = eventList[0]?.from ?? song.seconds * 0.5;
+  const ruinFrom = eventList.at(-1)?.to ?? song.seconds * 0.8;
+  const lastAt = Math.max(ruinFrom + 3, pulseList.reduce((best, pulse) => (Math.abs(pulse.t - (song.seconds - LAST_S)) < Math.abs(best - (song.seconds - LAST_S)) ? pulse.t : best), 0));
 
-  // 1. The hall, the crown and its chains
+  // 1. The hall, the throne, the army, the crown and its chains
   const hall = buildHall(random, size);
   scene.add(hall.group);
+  const throne = buildThrone(random);
+  const army = buildArmy(random);
+  scene.add(throne.group, army.group);
   const crown = buildCrownPiece(random);
   scene.add(crown.group);
   const calmGold = buildGoldSurroundings(renderer, random, "calm");
@@ -92,7 +114,8 @@ export function buildCrown({renderer, song, random}) {
   const candles = buildCandles(random);
   const bells = buildBells(new THREE.MeshStandardMaterial({color: 0x9a6a38, metalness: 1, roughness: 0.34, envMap: calmGold, envMapIntensity: 0.9}));
   const ram = buildRam(hall.stone, hall.iron);
-  ram.group.children[0].children[0].material = new THREE.MeshStandardMaterial({color: 0x4a2a16, roughness: 0.75});
+  ram.group.children[0].children[0].material = new THREE.MeshStandardMaterial({color: 0x24140a, roughness: 0.9});
+  ram.group.rotation.y = Math.PI;            // it strikes from outside
   const banners = buildBanners();
   const braziers = buildBraziers(hall.iron);
   const shafts = buildShafts(hall.windowList);
@@ -120,26 +143,28 @@ export function buildCrown({renderer, song, random}) {
   // 4. The views: a new one every eight beats, on the beat, and at each stage of what happens
   const startList = [0, ...pulseList.filter((_, number) => number && number % SHOT_BEATS === 0).map((pulse) => pulse.t)];
   const mustList = eventList.flatMap((event) => (event.kind === "fall" ? [event.from, event.to, event.loose - 0.02] : [event.from, event.to, event.cold, event.white, event.burstAt, event.join]));
+  mustList.push(lastAt - 1.8);
   startList.push(...mustList);
   startList.sort((one, two) => one - two);
   const must = new Set(mustList);
-  const cutList = startList.filter((t) => must.has(t) || !mustList.some((other) => Math.abs(other - t) < 1.6)).filter((t, number, list) => t !== list[number - 1]);
+  const cutList = startList.filter((t) => must.has(t) || !mustList.some((other) => Math.abs(other - t) < 1.6))
+    .filter((t, number, list) => t !== list[number - 1] && t <= lastAt - 1.8);
   const inEvent = (t) => eventList.find((event) => t >= event.from - 0.01 && t < event.to - 0.01);
-  let calmBag = [];
-  let rounds = 0;
-  let number = 0;
+  const storyCount = cutList.filter((t) => t < storyEnd - 0.01).length;
+  let storyNumber = 0;
+  let betweenNumber = 0;
+  let ruinNumber = 0;
   const shotList = cutList.map((t) => {
-    const event = inEvent(t);
-    // the very close view of the engraving comes only in the first round: once in a song
-    // and the ram at the gate in every other round only
-    if (!calmBag.length) {
-      rounds += 1;
-      calmBag = ["approach", "engraving", "under", "aisle", "gate", "orbit", "candles", "high"].filter((name) => (!number || name !== "engraving") && (rounds % 2 === 1 || name !== "gate"))
-        .map((name, place) => [number ? random() : place, name]).sort((one, two) => one[0] - two[0]).map(([, name]) => name);
-    }
-    number += 1;
     const side = random() < 0.5 ? -1 : 1;
-    if (!event) return {t, name: calmBag.shift(), side};
+    const event = inEvent(t);
+    if (t >= lastAt - 1.81) return {t, name: "finalFall", side};
+    if (t >= ruinFrom - 0.01) return {t, name: RUIN[ruinNumber++ % RUIN.length], side};
+    if (t < storyEnd - 0.01) {
+      storyNumber += 1;
+      const [name, guest] = storyNumber === storyCount ? STORY.at(-1) : STORY[(storyNumber - 1) % (STORY.length - 1)];
+      return {t, name, guest, side};
+    }
+    if (!event) return {t, name: BETWEEN[betweenNumber++ % BETWEEN.length], side};
     if (event.kind === "fall") {
       if (t < event.loose - 0.1) return {t, name: "glow", side, event};
       event.views = event.views ?? 0;
@@ -149,15 +174,11 @@ export function buildCrown({renderer, song, random}) {
     event.colds = event.colds ?? 0;
     return {t, name: stageName === "cold" ? ["cold", "coldTurn"][event.colds++ % 2] : stageName, side, event};
   });
-  // One guest to each calm view, by how loud it is, never the same twice in a row
-  let lastGuest = "";
-  for (const shot of shotList) {
-    if (shot.event) continue;
-    const list = (feverAt(shot.t + 1) > 0.45 ? GUEST_LOUD : GUEST_QUIET).filter((guest) => guest !== lastGuest);
-    shot.guest = shot.name === "gate" ? "ram" : shot.name === "candles" || shot.name === "engraving" ? "" : list[Math.floor(random() * list.length)];
-    if (shot.name === "aisle" && shot.guest === "ram") shot.guest = "braziers";
-    lastGuest = shot.guest || lastGuest;
-  }
+  const gateAt = shotList.find((shot) => shot.name === "burstGate")?.t ?? storyEnd - 1.8;
+  // the ram strikes on every other beat while the gate breaks
+  const strikeList = pulseList.filter((pulse, number) => pulse.t > gateAt - 33 && pulse.t < gateAt - 0.1 && number % 2 === 0);
+  // a fallen crown's throne stands again from the first new view after the hall has healed
+  for (const event of eventList) event.throneBack = cutList.find((t) => t >= event.to + HEAL_S - 0.3) ?? event.to + HEAL_S;
 
   // 5. All that bursts, worked out before the first picture
   const fireList = [];
@@ -165,15 +186,36 @@ export function buildCrown({renderer, song, random}) {
   const sparkList = [];
   const stoneList = [];
   const glassList = [];
+  const splinterList = [];
   const ball = (t, x, y, z, sizeOf, life, more = {}) => fireList.push({t, x, y, z, size: sizeOf, life, seed: random(), ...more});
   const smoke = (t, x, y, z, sizeOf, life, more = {}) => ball(t, x, y, z, sizeOf, life, {cold: 1, ...more});
   const jit = (much) => (random() - 0.5) * much;
   pulseList.forEach(({t, s}, place) => {
-    if (inEvent(t) || s < 0.55 || place % 2) return;
+    if (inEvent(t) || t < 12 || t > ruinFrom || s < 0.55 || place % 2) return;
     const angle = Math.PI / 4 + (Math.floor(random() * 4) * Math.PI) / 2 + t * 0.15;
     sparkList.push({t, x: Math.sin(angle) * (RADIUS + 0.4), y: HANG + 2, z: Math.cos(angle) * (RADIUS + 0.4), colour: 0xffb45a, count: Math.round(40 * s * (0.4 + feverAt(t))), speed: 12, life: 0.9, size: 0.7});
-    if (feverAt(t) > 0.5) sparkList.push({t, x: jit(24), y: 38, z: -10 + jit(40), colour: 0x9a8a78, count: 60, speed: 6, life: 1.4, size: 0.5});
   });
+  // molten drops fall from the rusting crown and hiss on the throne's steps
+  const hissList = pulseList.filter((pulse, number) => pulse.t > 34 && pulse.t < gateAt && number % (pulse.t > 56 ? 2 : 3) === 0).map(({t}, number) => {
+    const angle = number * 2.39996;
+    const hiss = {t, x: Math.sin(angle) * 8.3, z: Math.cos(angle) * 8.3, y: 1.95};
+    sparkList.push({t, x: hiss.x, y: hiss.y, z: hiss.z, colour: 0xffa020, count: 70, speed: 11, life: 0.8, size: 0.6, lift: 1.6});
+    smoke(t, hiss.x, hiss.y + 0.8, hiss.z, 1.3, 1.5, {move: [0, 3.5, 0]});
+    return hiss;
+  });
+  // the gate: splinters at every strike, then it bursts and a storm of sparks and ash runs through the hall
+  strikeList.forEach(({t, s}, place) => {
+    const hard = (place + 1) / strikeList.length;
+    splinterList.push({t, x: jit(8), y: 7 + jit(7), z: FAR + 2.5, count: Math.round(5 + hard * 22), size: 0.8});
+    sparkList.push({t, x: jit(10), y: 7 + jit(8), z: FAR + 1.8, colour: 0xffb050, count: Math.round(60 + 260 * hard * s), speed: 22, life: 1, size: 0.8});
+    smoke(t, jit(12), 2, FAR + 6, 3 + hard * 2, 1.8, {move: [jit(6), 4, 7]});
+  });
+  splinterList.push({t: gateAt, x: 0, y: 9, z: FAR + 4, count: 170, size: 1.7});
+  stoneList.push({t: gateAt, x: 0, y: 6, z: FAR + 5, count: 50, whole: true, size: 1.1});
+  ball(gateAt, 0, 8, FAR + 2, 10, 1.3);
+  sparkList.push({t: gateAt, x: 0, y: 10, z: FAR + 4, colour: 0xff6a10, count: 1500, speed: 82, life: 2.4, size: 0.75}, {t: gateAt, x: 0, y: 6, z: FAR + 6, colour: 0x6a5a54, count: 600, speed: 55, life: 2.4, size: 0.8});
+  for (let part = 0; part < 16; part += 1) smoke(gateAt + random() * 0.4, jit(18), 2 + random() * 10, FAR + 6, 4 + random() * 4, 2.2, {move: [jit(12), 2 + random() * 4, 30 + random() * 40]});
+  for (let part = 0; part < 6; part += 1) sparkList.push({t: gateAt + 0.3 + part * 0.27, x: jit(20), y: 4 + random() * 14, z: -70 + part * 12, colour: 0xff6a10, count: 260, speed: 40, life: 1.8, size: 0.7});
   for (const event of eventList) {
     const {from, to, loose, impact} = event;
     const beats = pulseList.filter((pulse) => pulse.t >= from - 0.02 && pulse.t < to - 0.3);
@@ -244,20 +286,27 @@ export function buildCrown({renderer, song, random}) {
     }
     sparkList.push({t: to, x: 0, y: HANG, z: 0, colour: 0xffe8a8, count: 1600, speed: 55, life: 1.5, size: 1.1});
   }
+  // the last fall: the chain gives, and the crown strikes the steps
+  sparkList.push({t: lastAt, x: 6, y: 24, z: 6, colour: 0xffd080, count: 300, speed: 22, life: 1, size: 0.8}, {t: lastAt + 1, x: 0, y: 2.5, z: 10, colour: 0xffa030, count: 1500, speed: 34, life: 1.8, size: 0.9, lift: 1.4});
+  for (let part = 0; part < 12; part += 1) smoke(lastAt + 1 + random() * 0.2, jit(16), 1.5, 9 + jit(10), 3 + random() * 3, 3.4, {move: [jit(18), 2, jit(12)]});
+  stoneList.push({t: lastAt + 1, x: 0, y: 3, z: 9, count: 36, whole: true, size: 0.6});
   const bursts = buildBursts(fireList, {most: 110, clear: 12});
   const jets = buildJets(jetList.sort((one, two) => one.t - two.t));
   const sparks = buildSparks(sparkList, random, {drag: 1.7, fall: 13});
   const stones = buildDebris(stoneList, random, [0x4a4256, 0x6a5a68, 0x2e2832], {isMetal: true, skin: new THREE.MeshStandardMaterial({roughness: 0.85, flatShading: true}), piece: new THREE.IcosahedronGeometry(0.7, 0).scale(1.3, 0.55, 0.9)});
+  const splinters = buildDebris(splinterList, random, [0x5a2c12, 0x3a1a0a, 0x6a3a18], {isMetal: true, skin: new THREE.MeshStandardMaterial({roughness: 0.8, flatShading: true}), piece: new THREE.TetrahedronGeometry(0.8).scale(0.22, 2, 0.16)});
   // glass: thin sharp slivers that catch the light
   const shards = buildDebris(glassList, random, [0x102a9a, 0x780a24, 0x46127a, 0x086066, 0x9a5c08], {isMetal: true, piece: new THREE.TetrahedronGeometry(0.75).scale(0.55, 1.7, 0.1),
                              skin: new THREE.MeshPhysicalMaterial({roughness: 0.08, metalness: 0.55, clearcoat: 1, flatShading: true})});
-  scene.add(bursts, jets, sparks, stones, shards);
+  scene.add(bursts, jets, sparks, stones, splinters, shards);
 
   // 6. Molten gold that drips from the hot crown, and what circles in the storm
-  const liquid = new THREE.MeshBasicMaterial({color: new THREE.Color(2.6, 1.05, 0.14)});
-  const drips = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 10, 8), liquid, DRIPS);
+  const liquid = new THREE.MeshBasicMaterial({color: new THREE.Color(1.6, 0.48, 0.05)});
+  const drips = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), liquid, DRIPS);
   drips.frustumCulled = false;
   const dripList = Array.from({length: DRIPS}, () => ({angle: random() * Math.PI * 2, every: 0.75 + random() * 0.9, phase: random() * 3, big: 0.5 + random(), from: -1.9 + (random() < 0.25 ? 4.6 + random() * 2 : 0)}));
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.46, 14, 12), liquid, hissList.length + 1);
+  drops.frustumCulled = false;
   // broken stone: a ball pushed in and out until no two sides are alike
   const rockShape = new THREE.IcosahedronGeometry(1, 2);
   const rockSpots = rockShape.attributes.position;
@@ -273,7 +322,15 @@ export function buildCrown({renderer, song, random}) {
   const orbiterList = Array.from({length: ORBITERS}, () => ({angle: random() * Math.PI * 2, far: 20 + random() ** 1.5 * 30, high: -12 + random() * 36, speed: 0.5 + random() * 0.7, size: 0.2 + random() ** 3 * 1.2, spin: random() * 6}));
   const tipFlames = buildFlames(SPIKES);
   const vortex = buildVortex(EMBERS, random);
-  scene.add(drips, orbiters, tipFlames, vortex);
+  scene.add(drips, drops, orbiters, tipFlames, vortex);
+
+  // the dark ring the landed crown presses on the floor, without which it seems to hover once its light goes out
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(2 * RADIUS + 6, 2 * RADIUS + 6).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: {strength: {value: 0}},
+    vertexShader: "varying vec2 at; void main() { at = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float strength; varying vec2 at;
+      void main() { float off = (length(at) - ${RADIUS.toFixed(1)}) / 1.3; gl_FragColor = vec4(0.0, 0.0, 0.0, strength * exp(-off * off)); }`}));
+  scene.add(contact);
 
   const place = new THREE.Object3D();
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -295,16 +352,42 @@ export function buildCrown({renderer, song, random}) {
     eye.set(at.x + Math.sin(turn) * far, up, at.z + Math.cos(turn) * far);
     look.set(at.x, at.y + aim, at.z);
   };
+  // each view places the camera, `a` seconds into it (faster while the song is loud), and may give the lens its width
   const VIEWS = {
-    approach: (a, side) => { eye.set(side * (7 - a * 0.5), 5.5 + a * 0.45, 50 - a * 1.8); look.set(0, 20.5, -8); },
-    orbit: (a, side) => { const turn = side * (0.55 - a * 0.14); eye.set(Math.sin(turn) * 32, 20 - a * 0.5, Math.cos(turn) * 32); look.set(0, 20, 0); },
-    under: (a, side) => { eye.set(side * (4 + a * 0.3), 2.4 + a * 0.2, 27 - a * 1.2); look.set(0, 20.5, -3); },
-    // between two pillars, past which the camera slides
-    aisle: (a, side) => { eye.set(side * (27 - a * 0.7), 8 + a * 0.4, 12.5 - a * 0.7); look.set(side * -3, 19, -1); },
-    // from the foot of the gate: the ram charges towards the lens on each beat, the crown hangs far down the nave
-    gate: (a, side) => { eye.set(side * (8.5 - a * 0.2), 4 + a * 0.1, -85.5 + a * 0.25); look.set(side * 0.5, 13, -40); },
-    candles: (a, side) => { eye.set(side * (14.6 - a * 0.5), 6.4 + a * 0.15, 37 - a * 2.4); look.set(side * -1, 12, -6); },
-    high: (a, side) => { eye.set(side * (13 - a), 40 - a * 1.2, 31 - a * 0.8); look.set(0, 13, -4); },
+    // the whole length of the hall, the crown small in it
+    far: (a, side) => { eye.set(side * (7 - a * 0.4), 27 - a * 0.5, 53 - a * 0.9); look.set(0, 13, -20); },
+    farLow: (a, side) => { eye.set(side * (12 - a * 0.3), 2.6 + a * 0.15, 53 - a * 1.1); look.set(side * -2, 17, -10); },
+    // the empty throne, the crown above the picture's top
+    throne: (a, side) => { eye.set(side * (9 - a * 0.5), 3 + a * 0.1, 19 - a * 0.5); look.set(0, 5.5, -3); },
+    // close beside the jewels, turning past them; a tall picture is too narrow for a name plate, so there the camera stays beside the plates
+    jewels: (a, side) => {
+      const turn = isTall ? crown.group.rotation.y + side * (1.95 - a * 0.1) : side * (0.95 - a * 0.13);
+      around(turn, 13.2, crown.group.position.y - 1.4 + a * 0.2, 0.9);
+      return 40;
+    },
+    // the crown only as it lies in the wet floor
+    reflection: (a, side) => { eye.set(side * (5 - a * 0.4), 4.6, 43 - a * 1.2); look.set(0, -1.6, 24 - a * 0.5); return 40; },
+    // along the row of candles, just over the floor, toward the gate
+    candles: (a, side) => { eye.set(side * 10.3, 5.3 + a * 0.08, -8 - a * 3); look.set(side * 12.4, 5.6, -62); },
+    // from the throne's seat straight up into the ring; a tall picture starts lower and farther forward, so the ring fits its width
+    throneUp: (a, side) => {
+      eye.set(Math.sin(a * 0.22 * side) * 1.2, isTall ? 6.2 : 9.3, (isTall ? 6.4 : -0.4) + Math.cos(a * 0.22) * 1.6);
+      look.set(0, 30, -3.5);
+      return 68;
+    },
+    // from the top of the vault, down along a chain; a tall picture looks from under the ribs, which would else bar the crown
+    vaultTop: (a, side) => { eye.set(side * (9 - a * 0.5) * (isTall ? 0.6 : 1), (isTall ? 43 : 55) - a * (isTall ? 0.8 : 1.3), 13 - a * 0.4); look.set(0, 9, -1); },
+    // a window close, the army passing behind it
+    march: (a, side) => { eye.set(side * (17.5 + a * 0.4), 7 + a * 0.3, 14.5 - a * 0.5); look.set(side * 31, 14.5, 7.5); return 64; },
+    // from outside, through a window, over the heads of those who march
+    windowOut: (a, side) => { eye.set(side * (WALL + 25 - a * 1.1), 9 - a * 0.1, 18 - a * 0.7); look.set(side * 12, 13.5, 2); return 50; },
+    // behind the army at the gate, as its ram goes in
+    gateOut: (a, side) => { eye.set(side * (19 - a * 0.8), 17 - a * 0.3, FAR - 36 + a * 0.8); look.set(-side * 1, 9, FAR - 3); },
+    // inside, close to the gate that takes the blows
+    gate: (a, side) => { eye.set(side * (8 - a * 0.5), 5 + a * 0.1, FAR + 30 - a * 1.1); look.set(0, 10, FAR); },
+    burstGate: (a, side) => { eye.set(side * (6 - a * 0.3), 9, -31 + a * 2.5); look.set(0, 11, FAR); },
+    // gold drops from the crown to the steps
+    drip: (a, side) => { eye.set(side * (10.5 - a * 0.3), 4 + a * 0.15, 25 - a * 0.6); look.set(0, 10, 0); },
     // the one deliberate very close view: the name and the scrollwork fill the picture
     engraving: (a, side) => {
       around(crown.group.rotation.y + side * (0.3 - a * 0.1), isTall ? 20 : 15.5, crown.group.position.y - 0.8 + a * 0.3, 0.5);
@@ -321,6 +404,15 @@ export function buildCrown({renderer, song, random}) {
     // farther in a tall picture, so the pieces stay in it
     shatter: (a, side) => around(side * (-0.5 + a * 0.22), (isTall ? 50 : 38) + a * 0.8, 33 - a * 1.4, 3),
     join: (a) => around(0, 26 - a * 1.4, 12, 3.5),
+    // the ruin
+    ruinWide: (a, side) => { eye.set(side * (13 - a * 0.6), 6 + a * 0.3, 46 - a * 1.2); look.set(0, 17, -10); },
+    // high enough that the nearest candles do not stand huge before the lens
+    ruinThrone: (a, side) => { eye.set(side * (15 - a * 0.8), (isTall ? 14 : 12) - a * 0.1, 30 - a * 0.7); look.set(side * -1, 11, -3); },
+    ruinWindows: (a, side) => { eye.set(side * -8, 6 + a * 0.3, -14 - a * 1.6); look.set(side * 31, 14, -38); },
+    // from the steps before the empty seat up into the crooked crown
+    ruinUp: (a, side) => { eye.set(side * (7 - a * 0.3), 4.6, 12 - a * 0.4); look.set(0, 17, -3); return 62; },
+    ruinFar: (a, side) => { eye.set(side * (20 - a * 0.7), 33 - a * 0.8, 50 - a); look.set(0, 9, -14); },
+    finalFall: () => { eye.set(isTall ? 5 : -5, isTall ? 17 : 13, 45); look.set(isTall ? 1 : 3, 7, 0); },
   };
 
   // Keeps the whole crown in the picture: first by turning the camera to it, then, where it is still too large, by a wider lens
@@ -356,7 +448,7 @@ export function buildCrown({renderer, song, random}) {
       upward.setFromMatrixColumn(camera.matrixWorld, 1);
       look.addScaledVector(right, overX * half * camera.aspect * far).addScaledVector(upward, overY * half * far);
       const tooBig = Math.max((rightMost - left) / (2 * EDGE), (top - low) / (2 * EDGE));
-      if (tooBig > 1) wide = Math.min(isTall ? 108 : 84, (Math.atan(half * tooBig) * 360) / Math.PI);
+      if (tooBig > 1) wide = Math.min(isTall ? 108 : 92, (Math.atan(half * tooBig) * 360) / Math.PI);
     }
     // the stage widens a tall picture itself
     camera.fov = isTall ? wide / tallWider : wide;
@@ -370,10 +462,13 @@ export function buildCrown({renderer, song, random}) {
     const way = now.way;
     const shot = shotList.findLast((item) => item.t <= t) ?? shotList[0];
     const age = t - shot.t;
+    const view = shot.name;
+    const ruined = t >= ruinFrom;
+    const story = t < storyEnd;
 
     // 1. What happens now
-    const fall = eventList.find((event) => event.kind === "fall" && t >= event.from && t < event.to + HEAL_S);
-    const collapse = eventList.find((event) => event.kind === "collapse" && t >= event.from && t < event.to + HEAL_S);
+    const fall = ruined ? undefined : eventList.find((event) => event.kind === "fall" && t >= event.from && t < event.to + HEAL_S);
+    const collapse = ruined ? undefined : eventList.find((event) => event.kind === "collapse" && t >= event.from && t < event.to + HEAL_S);
     const healed = (event) => smooth(event.to - 0.02, event.to + HEAL_S, t);
     let heat = 0;
     let fallen = 0;          // 0: hangs, 1: lies in the lake
@@ -386,6 +481,27 @@ export function buildCrown({renderer, song, random}) {
         flash = Math.max(flash, Math.exp(-(t - at) * 4.5) * much);
         shake += Math.exp(-(t - at) * 2.4) * much * 1.4;
       }
+    }
+    // the gate and the army
+    const struckList = strikeList.filter((pulse) => pulse.t <= t);
+    const sinceStrike = struckList.length ? t - struckList.at(-1).t : 9;
+    const blow = story ? Math.exp(-sinceStrike * 7) : 0;
+    const damage = story ? (struckList.length / (strikeList.length + 1)) * smooth(0, 0.1, sinceStrike + (struckList.length > 1 ? 1 : 0)) : 0;
+    const breach = t >= gateAt && t < storyEnd + 4 ? t - gateAt : -1;
+    if (breach >= 0) {
+      flash = Math.max(flash, Math.exp(-breach * 4));
+      shake += Math.exp(-breach * 2) * 1.6;
+    }
+    shake += blow * 0.45;
+    const march = story ? smooth(31, 40, t) : 0;
+    const travel = (beatNow.number + smooth(0, 0.5, beatNow.share)) * STEP;
+    // the last fall
+    const sinceLast = t - lastAt;
+    const drop = clamp(sinceLast) ** 2;
+    const out = smooth(1.2, 5.6, sinceLast);
+    if (sinceLast >= 1) {
+      flash = Math.max(flash, Math.exp(-(sinceLast - 1) * 4));
+      shake += Math.exp(-(sinceLast - 1) * 2.4) * 1.8;
     }
     if (fall) {
       const {from, loose, impact} = fall;
@@ -409,9 +525,9 @@ export function buildCrown({renderer, song, random}) {
       dark = smooth(collapse.white - 0.3, collapse.white + 0.5, t) * (1 - healed(collapse));
       white = smooth(collapse.white, burstAt, t) * (1 - smooth(join, join + 0.9, t)) * (0.85 + beat * 0.25);
       if (t > burstAt && t < join) {
-        const out = 1 - Math.exp(-(t - burstAt) * 5.5);
+        const outward = 1 - Math.exp(-(t - burstAt) * 5.5);
         const home = clamp((join - t) / 0.32);               // they fly back ever faster and meet on the hit
-        apart = out * (1 - (1 - home) ** 2);
+        apart = outward * (1 - (1 - home) ** 2);
         whirled = Math.PI * 2 * smooth(0, 1, (t - burstAt) / (join - burstAt));
       }
       heat = storm * (1 - cold) * 0.2 + white * 0.4;
@@ -420,83 +536,127 @@ export function buildCrown({renderer, song, random}) {
     const wild = Math.max(storm, fall ? smooth(fall.from, fall.loose, t) * (1 - healed(fall)) : 0);
     const orange = wild * (1 - cold) * (1 - dark) * (1 - lies);          // how much fire colours the light
     const broken = Boolean(fall) && t > fall.impact;
+    // the crown's own state: cold and dark until the first beats wake it, then rust and glowing cracks spread over it and the throne
+    const asleep = clamp(1 - (t - 7) / 9 - (t > 8.5 ? beat * 0.35 : 0));
+    const rust = ruined ? mix(0.62, 0.9, out) : story ? smooth(24, 76, t) * 0.72 : 0;
+    const split = ruined ? 0.4 * (1 - out) : story ? smooth(38, 87, t) * 0.9 : 0;
 
     // 2. The crown: it hangs, sways, is struck down by every beat, may fall, and may break
     const side = beatNow.number % 2 ? 1 : -1;
     const jolt = beatNow.power * Math.exp(-beatNow.age * 5) * (1 - fallen);
     const hangY = HANG + Math.sin(t * 0.7) * 0.4 - jolt * 1.15 + storm * 3.5;
-    crown.group.position.set(Math.sin(t * 0.43) * 0.5 * (1 - fallen) + storm * Math.sin(t * 2.3) * 0.7 * (1 - apart), mix(hangY, DOWN + (broken ? beat * 1.5 : 0), fallen), storm * Math.cos(t * 1.9) * 0.5);
-    // in the storm it spins: whole turns over the event, so it ends facing as it began
-    const whirl = collapse ? clamp((t - collapse.from) / (collapse.to + HEAL_S - collapse.from)) * Math.round((collapse.to - collapse.from) * 0.1) * Math.PI * 2 : 0;
-    crown.group.rotation.set(fallen * 0.2 + Math.sin(t * 0.55) * 0.035 + jolt * side * 0.035 + storm * Math.sin(t * 2.9) * 0.05, way * 0.16 + whirl,
-                             fallen * 0.15 + Math.sin(t * 0.8) * 0.03 - jolt * side * 0.05);
-    crown.group.scale.setScalar(1 + jolt * 0.035 + (broken ? beat * 0.05 : 0) + white * beat * 0.05);
+    if (ruined) {
+      // crooked on one chain, and at the last on the steps, rocking to rest
+      const rock = sinceLast > 1 ? Math.exp(-(sinceLast - 1) * 2.6) * Math.sin((sinceLast - 1) * 11) : 0;
+      const sway = (1 - drop) * (Math.sin(t * 0.9) + jolt * side * 0.6);
+      // it rests beside the seat, so that the throne is seen with it; a tall picture has less room at the side
+      // it leans with one edge on the steps and the other on the floor
+      crown.group.position.set(mix(2.4 + sway * 0.7, isTall ? 4 : 10.5, drop), mix(16 + Math.sin(t * 0.7) * 0.3 - jolt * 0.6, 3.7, drop) + Math.abs(rock) * 1.4, mix(0, isTall ? 12 : 7.5, drop));
+      crown.group.rotation.set(mix(0.16 + sway * 0.04, isTall ? 0.17 : 0.1, drop) + rock * 0.08, 0.35, mix(0.4 + sway * 0.05, isTall ? -0.06 : -0.14, drop) + rock * 0.1);
+      crown.group.scale.setScalar(1);
+    } else {
+      crown.group.position.set(Math.sin(t * 0.43) * 0.5 * (1 - fallen) + storm * Math.sin(t * 2.3) * 0.7 * (1 - apart), mix(hangY, DOWN + (broken ? beat * 1.5 : 0), fallen), storm * Math.cos(t * 1.9) * 0.5);
+      // in the storm it spins: whole turns over the event, so it ends facing as it began
+      const whirl = collapse ? clamp((t - collapse.from) / (collapse.to + HEAL_S - collapse.from)) * Math.round((collapse.to - collapse.from) * 0.1) * Math.PI * 2 : 0;
+      crown.group.rotation.set(fallen * 0.2 + Math.sin(t * 0.55) * 0.035 + jolt * side * 0.035 + storm * Math.sin(t * 2.9) * 0.05, way * 0.16 + whirl,
+                               fallen * 0.15 + Math.sin(t * 0.8) * 0.03 - jolt * side * 0.05);
+      crown.group.scale.setScalar(1 + jolt * 0.035 + (broken ? beat * 0.05 : 0) + white * beat * 0.05);
+    }
+    contact.visible = ruined && sinceLast > 0.6;
+    contact.position.set(crown.group.position.x, 0.06, crown.group.position.z);
+    contact.material.uniforms.strength.value = smooth(0.6, 1.05, sinceLast) * 0.85;
     crown.group.updateMatrixWorld();
     crown.scatter(apart, whirled);
     crown.group.updateMatrixWorld();
     crown.spikeList.forEach((spike, index) => { spikeLevels[index] = song.bandAt(t, spike.share) ** 0.85; });
-    crown.show({t, levelList: spikeLevels, beat, heat, melt: fall ? heat * fallen * (1 - lies) * 0.8 + lies * 0.12 : 0, white, low: lies});
+    crown.show({t, levelList: spikeLevels, beat, heat, melt: fall ? heat * fallen * (1 - lies) * 0.8 + lies * 0.12 : 0, white, low: lies,
+                cold: ruined ? out * 0.55 : story ? asleep : 0, rust, split, alive: 1 - out});
     if (lies > 0.5) crown.setEnvironment(lakeGold, 0.95 + beat * 0.25);
     else if (cold > 0.5) crown.setEnvironment(calmGold, 1.15 + beat * 0.35);
     else if (dark > 0.5) crown.setEnvironment(calmGold, 0.8);
     else if (wild > 0.5) crown.setEnvironment(fireGold, 0.6 + beat * 0.2);
-    else crown.setEnvironment(calmGold, 0.9 + beat * 0.35);
+    else crown.setEnvironment(calmGold, (0.9 + beat * 0.35) * (ruined ? 1 - out * 0.5 : story ? 1 - asleep * 0.55 : 1));
 
     chains.iron.emissive.setRGB(0.8, 0.18, 0.02).multiplyScalar(fall ? heat * 0.7 * (1 - lies) : 0);
     chains.mesh.visible = apart < 0.02;
     chains.show(t, chainTop.map((top, chain) => {
       anchor.copy(crown.anchor(chain)).applyMatrix4(crown.group.matrixWorld);
-      const snapped = fall && t >= fall.snapList[chain] ? t - fall.snapList[chain] : -1;
       const from = top.clone();
+      if (ruined) {
+        // one chain holds, until the last fall
+        const since = chain === 0 ? sinceLast : 20;
+        if (since > 4) return {from, to: new THREE.Vector3(from.x, 30, from.z), broken: 30, shake: 0};
+        return {from, to: anchor.clone(), broken: since >= 0 ? since : -1, shake: beat * 0.4};
+      }
+      const snapped = fall && t >= fall.snapList[chain] ? t - fall.snapList[chain] : -1;
       if (collapse) from.multiplyScalar(1 + storm * 0.25);
       if (snapped >= 0 && healed(fall) > 0.35) return {from, to: anchor.clone(), broken: -1, shake: 0.1};
       return {from, to: anchor.clone(), broken: snapped, shake: beat * 0.55 + storm * 0.5};
     }));
 
     // 3. The flames of the spikes' tips stand above the crown, each as high as its band
+    const lit = story ? 1 - asleep : 1 - out;
     crown.spikeList.forEach((spike, index) => {
       spot.copy(spike.spot).applyMatrix4(spike.part.matrixWorld);
       const level = spikeLevels[index];
-      tipFlames.set(index, spot.x, spot.y + 0.1, spot.z, 0.7 + level * 0.8, level > 0.08 ? level ** 1.5 * 4.5 + beat * level * 1.5 : 0, (0.45 + level * 0.6) * (1 - lies * 0.75) * (1 - cold * 0.3) * (shot.name === "engraving" ? 0.3 : 1));
+      tipFlames.set(index, spot.x, spot.y + 0.1, spot.z, 0.7 + level * 0.8, level > 0.08 && lit > 0.05 ? (level ** 1.5 * 4.5 + beat * level * 1.5) * lit : 0,
+                    (0.45 + level * 0.6) * (1 - lies * 0.75) * (1 - cold * 0.3) * (view === "engraving" || view === "jewels" ? 0.3 : 1) * lit);
     });
     tipFlames.finish(t);
     // and the storm winds its embers up round the crown
     vortex.show(t, storm * (1 - cold * 0.85) * (1 - dark * 0.5) * 0.55, beat, (share) => song.bandAt(t, share));
 
-    // 4. The hall
-    for (let index = 0; index < 14; index += 1) windowLevels[index] = song.bandAt(t, 0.04 + (((index * 5) % 14) / 13) * 0.86) * smooth(0, 1.2, t);
+    // 4. The hall and the throne
+    const isFar = FAR_VIEWS.has(view);
+    const isOutside = OUTSIDE.has(view);
+    for (let index = 0; index < 14; index += 1) windowLevels[index] = song.bandAt(t, 0.04 + (((index * 5) % 14) / 13) * 0.86) * smooth(0, 1.2, t) * (1 - out * 0.7);
     for (let index = 0; index < 16; index += 1) roseLevels[index] = song.bandAt(t, index / 16);
-    hall.show({t, age: collapse ? t - collapse.from - 0.15 : -1, back: collapse ? healed(collapse) : 1, gate: beat * (shot.guest === "ram" ? 0.24 : 0.08), burst: collapse ? t - collapse.from : -1,
-               power: clamp(0.15 + beat * 1.1 + fever * 0.3), windowLevels, roseLevels, beat, fire: fall ? wild * (1 - lies * 0.85) : clamp(fever - 0.75) * 0.6,
-               broken: fall ? 0.34 * wild : clamp(fever - 0.6) * 0.2});
+    hall.show({t, age: collapse ? t - collapse.from - 0.15 : -1, back: collapse ? healed(collapse) : 1, gate: blow * 0.1, burst: collapse ? t - collapse.from : -1,
+               power: clamp(0.15 + beat * 1.1 + fever * 0.3 + march * 0.3 + (breach >= 0 ? 0.6 : 0)), windowLevels, roseLevels, beat, fire: fall ? wild * (1 - lies * 0.85) : clamp(fever - 0.75) * 0.6,
+               broken: ruined ? 0.62 : fall ? 0.34 * wild : clamp(fever - 0.6) * 0.2,
+               ruined, damage, breach: ruined ? -1 : breach, outside: isOutside, march, travel, see: view === "windowOut" ? 1 : 0, wide: isFar ? 1 : 0});
     const floor = hall.floor;
     floor.pose(t, fall ? t - fall.impact : -1, fall ? healed(fall) : 1, beat);
     const uniforms = floor.uniforms;
     uniforms.clock.value = t;
-    uniforms.sigil.value = clamp(now.bass * 0.5 + beat * 0.8);
+    uniforms.sigil.value = clamp(now.bass * 0.5 + beat * 0.8) * (story ? 1 - asleep * 0.8 : 1 - out);
     uniforms.beat.value = beatNow.power;
     uniforms.ringAge.value = beatNow.age;
-    uniforms.crack.value = fall ? smooth(fall.impact, fall.impact + 0.8, t) * (1 - healed(fall)) : storm * (0.55 - cold * 0.45 - dark * 0.2);
-    uniforms.molten.value = Math.max(fever * 0.75 * (1 - cold), wild * (1 - cold * 0.9));
+    uniforms.crack.value = ruined ? 0.42 * (1 - out * 0.6) : fall ? smooth(fall.impact, fall.impact + 0.8, t) * (1 - healed(fall)) : storm * (0.55 - cold * 0.45 - dark * 0.2);
+    uniforms.molten.value = ruined ? 0 : Math.max(fever * 0.75 * (1 - cold), wild * (1 - cold * 0.9));
     uniforms.shade.value = 0.65 * (1 - fallen) * (1 - storm * 0.7);
     uniforms.fire.value = orange;
     uniforms.moon.value = 1 - wild * (1 - lies) * (1 - cold);
+    uniforms.wet.value = view === "reflection" ? 1 : 0;
+    uniforms.march.value = march;
+    uniforms.travel.value = travel;
+    const smashed = fall && t >= fall.impact - 0.25 ? t - fall.impact + 0.25 : -1;
+    const isGone = eventList.some((event) => event.kind === "fall" && t >= event.to && t < event.throneBack && !ruined);
+    throne.group.visible = !isGone && !isOutside;
+    throne.show({split: ruined ? 1 : story ? smooth(27, 82, t) : 0, rust: ruined ? 0.85 : story ? smooth(25, 70, t) : 0, beatAge: beatNow.age,
+                 power: beatNow.power * (1 - out), smashed: fall && t < fall.to ? smashed : -1});
+    if (fall && t >= fall.to) throne.group.visible = false;
+    army.show(t, travel, beatNow.share, isOutside ? "out" : breach >= 0 && !ruined ? "door" : "");
 
-    // 5. The guest of this view
+    // 5. The guest of this view, and the ram
     const guest = shot.guest;
     const struck = Boolean(fall) && t > fall.impact && healed(fall) < 0.5;         // once the floor is struck, nothing stands round the crown
     bells.group.visible = guest === "bells" && !collapse;
-    ram.group.visible = guest === "ram" && !collapse && !fall;
+    ram.group.visible = view === "gateOut" || view === "burstGate";
     banners.group.visible = guest === "banners" && !collapse;
-    braziers.group.visible = (guest === "braziers" || Boolean(fall)) && !collapse && !struck;
+    braziers.group.visible = Boolean(fall) && !struck;
     bells.show(beatNow.number, beatNow.share, beatNow.power);
-    ram.show(Math.max(Math.exp(-beatNow.age * 9), smooth(0.45, 1, beatNow.share) ** 2));
+    // outside it draws back and drives in; through the broken gate its head follows the burst
+    const strike = view === "gateOut" ? Math.max(Math.exp(-sinceStrike * 9), smooth(0.5, 1.05, sinceStrike)) : 1;
+    ram.group.position.z = view === "burstGate" ? FAR - 66 - (1 - smooth(0, 0.35, breach)) * 14 : FAR - 76;
+    ram.show(strike);
     banners.show(t, beat + fever * 0.4);
     braziers.show(t, (share) => song.bandAt(t, share), Math.max(now.snare, beat) * (0.3 + fever * 0.7));
-    candles.group.visible = !(collapse && storm > 0.55);
-    candles.show(t, (share) => song.bandAt(t, share), beat, wild, struck ? 27 : 0);
-    shafts.show(t, (1 - wild * (1 - lies * 0.7)) * (1.15 - fever * 0.5 + beat * 0.35));
-    motes.show(way + wild * t * 0.6, orange > 0.3 ? 1 : 0, 1);
+    candles.group.visible = !(collapse && storm > 0.55) && !isOutside;
+    candles.show(t, (share) => song.bandAt(t, share), beat * (1 - out), ruined ? 0.35 + out * 0.6 : wild + (breach >= 0 ? Math.exp(-breach) : 0), struck ? 27 : 0,
+                 isFar ? 1.8 : 1, view === "candles" || story ? Math.max(blow, beatNow.power * Math.exp(-beatNow.age * 10) * (view === "candles" ? 1 : 0)) : 0);
+    shafts.show(t, ruined || isOutside ? 0 : (1 - wild * (1 - lies * 0.7)) * (1.15 - fever * 0.5 + beat * 0.35) * (story ? 1 - asleep * 0.4 : 1));
+    motes.show(way + (wild + (ruined ? 1 : 0)) * t * 0.6, ruined || orange > 0.3 || (breach >= 0 && breach < 4) ? 1 : 0, ruined ? 0.42 - out * 0.15 : 1);
 
     // 6. Gold that drips, stones that circle
     dripList.forEach((drip, index) => {
@@ -512,50 +672,67 @@ export function buildCrown({renderer, song, random}) {
       drips.setMatrixAt(index, place.matrix);
     });
     drips.instanceMatrix.needsUpdate = true;
+    hissList.forEach((hiss, index) => {
+      // let go by the rim so long before that it lands on the beat
+      const from = crown.group.position.y - 2;
+      const air = Math.sqrt(Math.max(0, from - hiss.y) / 15);
+      const a = t - (hiss.t - air);
+      if (a < 0 || a > air) { drops.setMatrixAt(index, hidden); return; }
+      place.position.set(hiss.x, from - 15 * a * a, hiss.z);
+      place.rotation.set(0, 0, 0);
+      place.scale.set(1, 1 + a * 3.5, 1);
+      place.updateMatrix();
+      drops.setMatrixAt(index, place.matrix);
+    });
+    drops.instanceMatrix.needsUpdate = true;
 
     // 7. Sky and light
     sky.uniforms.clock.value = t;
-    sky.uniforms.storm.value = storm;
-    sky.uniforms.cold.value = cold;
-    sky.uniforms.dark.value = dark;
+    sky.uniforms.storm.value = ruined ? 1 : storm;
+    sky.uniforms.cold.value = ruined ? 0.6 + out * 0.4 : cold;
+    sky.uniforms.dark.value = ruined ? 0.25 + out * 0.3 : dark;
     const bolt = storm * Math.max(cold * Math.exp(-beatNow.age * 6), (beatNow.number % 2 === 0 ? Math.exp(-beatNow.age * 7) : 0) * 0.8);
     sky.uniforms.bolt.value = bolt;
     sky.uniforms.boltAt.value = (beatNow.number * 2.39996) % 6.2832 - 3.1416;
     scene.fog.color.setRGB(mix(0.004, 0.035, orange), mix(0.0032, 0.008, orange), mix(0.01, 0.004, orange));
     scene.fog.density = mix(0.0058, 0.0042, wild);
     // cool moonlight, except where the fire is the light
-    moon.intensity = mix(mix(1.7, 0.5, orange), 2.3, lies) + bolt * 4 + cold * 0.6;
+    moon.intensity = mix(mix(1.7, 0.5, orange), 2.3, lies) + bolt * 4 + cold * 0.6 + (ruined ? 0.4 - out * 0.5 : 0);
     moon.color.setRGB(mix(0.27, 1, orange), mix(0.37, 0.4, orange), mix(1, 0.2, orange));
     moon.position.set(mix(-26, -52, lies), mix(66, 34, lies), mix(34, 16, lies));
-    back.intensity = 0.8 + beat * 1.2 + wild * 0.4 + cold * 1.6;
+    back.intensity = 0.8 + beat * 1.2 + wild * 0.4 + cold * 1.6 + march * 0.4;
     back.color.setRGB(mix(1, 0.3, Math.max(cold, lies)), mix(0.2, 0.4, Math.max(cold, lies)), mix(0.38, 1, Math.max(cold, lies)));
     warm.position.set(0, 5, 11);
-    warm.intensity = (140 + beat * 420 + fever * 100) * (1 - lies) * (1 - dark * 0.7);
+    warm.intensity = (140 + beat * 420 + fever * 100) * (1 - lies) * (1 - dark * 0.7) * (story ? 1 - asleep * 0.75 : 1 - out);
     front.position.set(-20, crown.group.position.y + 6, 26);
-    front.intensity = (mix(330, 180, orange) + beat * 260 + cold * 260) * (1 - dark * 0.6);
+    front.intensity = (mix(330, 180, orange) + beat * 260 + cold * 260) * (1 - dark * 0.6) * (story ? 1 - asleep * 0.7 : 1 - out * 0.65);
     front.color.setRGB(1, mix(0.69, 0.82, lies), mix(0.35, 0.68, lies));
     // the heat: under the hanging crown, and under the fallen one from the lake
     fireLight.position.copy(crown.group.position).y += broken ? -1.6 : -9;
-    fireLight.intensity = broken ? (18 + beat * 45) * (1 - healed(fall)) :orange * (130 + beat * 420) + flash * 200 + fever * 150 * beat + dark * white * 120;
+    fireLight.intensity = ruined ? (55 + beat * 120) * (1 - out) : broken ? (18 + beat * 45) * (1 - healed(fall)) : orange * (130 + beat * 420) + flash * 200 + fever * 150 * beat + dark * white * 120;
     farLight.position.set(0, 24, -62);
-    farLight.intensity = (800 + beat * 1400) * (1 - dark * 0.8);
+    farLight.intensity = (800 + beat * 1400) * (1 - dark * 0.8) * (ruined ? 0.6 : 1);
     farLight.color.setRGB(mix(0.22, 1, orange), mix(0.12, 0.25, orange), mix(1, 0.05, orange));
-    if (guest === "ram") {                  // the ram has a warm light of its own, or it is lost in the dark of the gate
-      farLight.position.set(shot.side * 11, 14, -76);
-      farLight.color.setRGB(1, 0.5, 0.18);
-      farLight.intensity = 1300 + beat * 2200;
-      moon.intensity += 0.9;
+    if (isOutside || view === "gate" || view === "burstGate") {
+      // the army's fire lights what it stands before
+      farLight.color.setRGB(1, 0.45, 0.14);
+      if (view === "windowOut") farLight.position.set(shot.side * (WALL + 14), 12, 12);
+      else if (view === "gateOut") farLight.position.set(shot.side * 9, 15, FAR - 16);
+      else farLight.position.set(0, 9, FAR + 5);
+      farLight.intensity = view === "windowOut" ? 520 + beat * 600 : view === "gateOut" ? 900 + beat * 900 : 90 + damage * 200 + blow * 420 + (breach >= 0 ? 1100 : 0);
     }
 
-    // 8. The camera: it moves faster while the song is loud, every beat pushes it in, and the whole crown stays in its picture
+    // 8. The camera: it moves faster while the song is loud, every beat pushes it in, and where the crown is the main thing it stays whole
     const run = age * (0.45 + clamp(now.intensity) * 0.75) + (1 - Math.exp(-age * 3)) * 0.2;
     camera.fov = 50;
-    VIEWS[shot.name](Math.min(run, 7), shot.side);
-    if (isTall && shot.name !== "engraving") eye.sub(look).multiplyScalar(1.08).add(look);
-    eye.z = clamp(eye.z, FAR + 2.4, NEAR - 3);
-    eye.x = clamp(eye.x, -WALL + 3, WALL - 3);
+    const lens = VIEWS[view](Math.min(run, 7), shot.side) ?? 50;
+    if (isTall && view !== "engraving") eye.sub(look).multiplyScalar(1.08).add(look);
+    if (!isOutside) {
+      eye.z = clamp(eye.z, FAR + 2.4, NEAR - 3);
+      eye.x = clamp(eye.x, -WALL + 3, WALL - 3);
+    }
     eye.y = Math.max(1.6, eye.y);
-    const fov = shot.name === "engraving" ? 50 : frameCrown(50 + now.drop * 4);
+    const fov = UNFRAMED.has(view) ? lens : frameCrown(lens + now.drop * 4);
     camera.fov = fov * (1 - (0.045 + white * 0.01) * beat);
     eye.x += Math.sin(t * 43) * shake * 0.25;
     eye.y += Math.sin(t * 57 + 1) * shake * 0.25;
@@ -578,6 +755,7 @@ export function buildCrown({renderer, song, random}) {
     jets.show(t);
     sparks.show(t);
     stones.show(t);
+    splinters.show(t);
     shards.show(t);
     stage.bloom.strength = 0.26 + beat * 0.12 - wild * 0.1 + flash * 0.2 - white * 0.08;
     stage.render(t, flash * 0.9 + beat * fever * 0.18);
