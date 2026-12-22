@@ -338,7 +338,8 @@ export function buildBlackSun({renderer, song, random}) {
     corner.applyMatrix4(probe.projectionMatrix);
     const tall = Math.tan(sun.wide) / Math.tan(THREE.MathUtils.degToRad(probe.fov) / 2);
     const [dx, dy] = [(clamp(corner.x, left, right) - corner.x) / (tall / probe.aspect), (clamp(corner.y, low, top) - corner.y) / tall];
-    return dx * dx + dy * dy < 1.35;          // a little wider than the disk: it swells on the beat and when it opens
+    // a little wider than the disk: it swells on the beat and when it opens. The name's column leans, so it keeps further away
+    return dx * dx + dy * dy < (item.key === "name" ? 4 : 1.35);
   };
   for (const shot of shotList) {
     const itemList = [...pillarList, nameSpot, ...reefList, ...(gateList.get(shot.number) ?? []), ...spikeList.filter((spike) => spike.t < shot.to && spike.end > shot.t)];
