@@ -18,7 +18,7 @@ const SKY = `uniform float storm, bolt; uniform vec3 sun;
     colour += vec3(1.0, 0.5, 0.18) * pow(near, 7.0) * 0.55 * (1.0 - storm * 0.5);
     colour += vec3(1.0, 0.75, 0.45) * pow(near, 90.0) * 0.8;
     colour += vec3(1.0, 0.85, 0.6) * smoothstep(0.9988, 0.9994, near) * 5.0;
-    return colour + vec3(0.55, 0.6, 1.0) * bolt * 0.5;
+    return colour + vec3(0.45, 0.45, 1.0) * bolt * 0.22;
   }`;
 const NOISE = `float chance(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -70,7 +70,7 @@ export function buildSunset() {
         vec3 bright = mix(vec3(1.0, 0.66, 0.5), vec3(0.42, 0.2, 0.52), storm);
         vec3 colour = mix(shade, bright, lit * (0.35 + 0.65 * deep));
         colour += vec3(1.0, 0.45, 0.25) * pow(max(dot(way, sun), 0.0), 5.0) * 0.35 * deep;
-        colour += vec3(0.5, 0.55, 1.0) * bolt * deep * 0.7 + vec3(0.9, 0.25, 0.5) * beat * (1.0 - deep) * 0.25;
+        colour += vec3(0.5, 0.55, 1.0) * bolt * deep * 0.7 + vec3(1.0, 0.25, 0.55) * beat * (1.0 - deep) * 0.7;     // the valleys glow at each beat
         gl_FragColor = vec4(mix(colour, skyAt(normalize(vec3(way.x, 0.015, way.z))), smoothstep(150.0, 620.0, far)), 1.0);
       }`}));
   sea.frustumCulled = false;

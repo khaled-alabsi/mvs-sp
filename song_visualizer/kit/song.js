@@ -44,6 +44,27 @@ export class Song {
     return spanList;
   }
 
+  // The beat from the first second to the last: [{t, s}]. Where no beat was found, the same step goes on from drum hit to drum hit.
+  // `s` says how loud the song is there
+  buildPulse() {
+    const beatList = this.pulse ?? this.beats;                 // a song read before `pulse` was written has only `beats`
+    const stepList = beatList.slice(1).map((beat, place) => beat - beatList[place]).sort((one, two) => one - two);
+    const step = stepList[Math.floor(stepList.length / 2)] ?? 60 / (this.tempo || 120);
+    const hitList = [...this.kicks, ...this.snares];
+    const snap = (t) => {
+      const near = hitList.filter((hit) => Math.abs(hit.t - t) < step * 0.12);
+      return near.length ? near.reduce((best, hit) => (hit.s > best.s ? hit : best)).t : t;
+    };
+    const timeList = beatList.length ? [...beatList] : [snap(step / 2)];
+    while (timeList[0] > step * 0.8) timeList.unshift(Math.max(0, snap(timeList[0] - step)));
+    for (let place = 1; place < timeList.length; place += 1) {
+      if (timeList[place] - timeList[place - 1] > step * 1.6) timeList.splice(place, 0, snap(timeList[place - 1] + step));
+    }
+    while (timeList.at(-1) + step < this.seconds) timeList.push(snap(timeList.at(-1) + step));
+
+    return timeList.map((t) => ({t, s: clamp(0.25 + 0.75 * this.read(this.loudness, t + 0.05))}));
+  }
+
   read(list, t) {
     const place = clamp(t * this.fps, 0, list.length - 1);
     const frame = Math.floor(place);

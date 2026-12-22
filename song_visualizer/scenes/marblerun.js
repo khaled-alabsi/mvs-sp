@@ -10,8 +10,6 @@ import {clamp, mix, smooth} from "../kit/song.js";
 const COLOURS = [["#ff7a1a", "#12c8ff"], ["#ff2e63", "#ffd23f"], ["#19e3b1", "#2f6bff"], ["#a24bff", "#ff8ad8"], ["#ffe14d", "#ff4d2e"],
                  ["#35a7ff", "#ffffff"], ["#7dff5a", "#0fb8a4"], ["#ff4fa3", "#6a3dff"]];
 const SHOT_BEATS = 8;
-const SHOT_S = 4;                // of a view where the song has no beats
-const SHOT_LONGEST_S = 7;
 const BURST_SHOT_S = 1.6;
 const FRIENDS = 9;               // that race beside the first marble
 const FLOOD_ROWS = 62;
@@ -20,6 +18,11 @@ const FLOOD_FROM = -13;          // of the way, behind the first marble
 const FLOOD_SIZE = 0.56;
 const GIANT = 7;
 const GIANT_REST = GUTTER - 1 - GUTTER * Math.cos(1.38) + Math.sqrt(GIANT ** 2 - (GUTTER * Math.sin(1.38)) ** 2);    // it rolls on the two edges
+const STOMP_BEATS = 2;           // from one landing of the giant to the next
+const HERO_JUMP = 2.5;
+const PAD_COLOURS = ["#ff5a1f", "#ffb01f", "#ff2f7d", "#23c8ff"];     // of the four beats of a bar
+const TRAIL = 26;                // moments of the way a marble has just come, drawn as a ribbon of light
+const TRAIL_STEP_S = 0.024;
 const FALL_S = 1.1;
 const TOWERS = 150;
 const TOWER_STEP = 5;
@@ -29,10 +32,20 @@ const UP = new THREE.Vector3(0, 1, 0);
 export function buildMarbleRun({renderer, song, random}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const stage = buildStage(renderer, {fov: 58, glow: 0.42, glowRadius: 0.55, glowFrom: 1.0, tallWider: 1.35, contrast: 0.6});
+  const stage = buildStage(renderer, {fov: 58, glow: 0.34, glowRadius: 0.45, glowFrom: 1.05, tallWider: 1.35, contrast: 0.75});    // no contact shade: it turns the thin gutter black
   const {scene, camera} = stage;
   const spanList = song.findExtremeSpans().filter((span) => span.to - span.from > 5);
-  const track = buildTrack(song, random, spanList);
+  const pulseList = song.buildPulse();                       // every movement below starts or ends on one of these beats
+  const track = buildTrack(song, random, spanList, pulseList);
+  // Between two beats something flies up and comes down again. `every` 2 is one jump in two beats, `shift` 0.5 lands between the beats
+  const hopAt = (t, {every = 1, shift = 0} = {}) => {
+    const {number, share} = track.beatAt(t);
+    const place = (number + share) / every + shift;
+    const jump = Math.floor(place);
+    const up = place - jump;
+    const strength = pulseList[clamp((jump + 1) * every - Math.round(shift), 0, pulseList.length - 1)].s;
+    return {jump, share: up, lift: 4 * up * (1 - up) * strength};
+  };
   const sky = buildSunset();
   scene.add(sky.group, track.group);
 
@@ -44,7 +57,7 @@ export function buildMarbleRun({renderer, song, random}) {
   const maker = new THREE.PMREMGenerator(renderer);
   scene.environment = maker.fromScene(mirror, 0, 1, 900).texture;
   const fogColour = [new THREE.Color(0.9, 0.42, 0.33), new THREE.Color(0.3, 0.09, 0.32)];
-  scene.fog = new THREE.Fog(0xffffff, 130, 520);
+  scene.fog = new THREE.Fog(0xffffff, 190, 640);
   const fill = new THREE.HemisphereLight(0xdfe4ff, 0xffc9b8, 1.3);
   scene.add(fill);
   const sun = new THREE.DirectionalLight(0xffe0c4, 3);
@@ -70,11 +83,14 @@ export function buildMarbleRun({renderer, song, random}) {
 
   // A marble on the track: `lane` is its angle across the gutter, `lift` its height above it, `rolled` how far it has turned
   const rollTurn = new THREE.Matrix4();
-  const putMarble = (mesh, index, s, {size, lane = 0, lift = 0, rolled = s / size, lean = 0, rest = GUTTER - 1}) => {
+  const locate = (s, {size, lane = 0, lift = 0, rest = GUTTER - 1}) => {
     track.at(s, other);
     place.copy(other.p).addScaledVector(other.u, rest);
     if (rest === GUTTER - 1) place.addScaledVector(other.r, Math.sin(lane) * (GUTTER - size)).addScaledVector(other.u, -Math.cos(lane) * (GUTTER - size));
-    place.addScaledVector(UP, lift);
+    place.addScaledVector(other.u, lift);
+  };
+  const putMarble = (mesh, index, s, {size, lane = 0, lift = 0, rolled = s / size, lean = 0, rest = GUTTER - 1}) => {
+    locate(s, {size, lane, lift, rest});
     setFrame(other).multiply(rollTurn.makeRotationX(-(rolled % (Math.PI * 2)))).multiply(rollTurn.makeRotationZ(lean)).scale(sizes.setScalar(size)).setPosition(place);
     mesh.setMatrixAt(index, turn);
   };
@@ -85,8 +101,10 @@ export function buildMarbleRun({renderer, song, random}) {
   const friendList = Array.from({length: FRIENDS}, (_, number) => {
     racers.paint(number + 1, ...COLOURS[(number + 1) % COLOURS.length], {ribbons: 2 + (number % 3), twist: 1.5 + random() * 2.5});
     const ahead = number % 2 ? -1 : 1;
-    return {away: ahead * (3.4 + number * 1.55), size: 0.6 + random() * 0.25, swing: 0.35 + random() * 0.4, speed: 0.7 + random() * 0.6, phase: random() * 7, lean: random() * 6};
+    return {away: ahead * (3.4 + number * 1.55), size: 0.6 + random() * 0.25, speed: 0.7 + random() * 0.6, phase: random() * 7, lean: random() * 6,
+            high: 1.5 + random() * 1.3, shift: number % 3 === 2 ? 0.5 : 0, laneList: Array.from({length: 16}, () => (random() - 0.5) * 1.5)};
   });
+  const heroLanes = Array.from({length: 16}, (_, number) => (number % 2 ? 1 : -1) * (0.12 + random() * 0.3));
   const floodList = Array.from({length: FLOOD_ROWS * FLOOD_ACROSS}, (_, index) => {
     const row = Math.floor(index / FLOOD_ACROSS);
     return {away: FLOOD_FROM + row * FLOOD_SIZE * 2.12 + (random() - 0.5) * 0.2, lane: ((index % FLOOD_ACROSS) - 3 + (row % 2 ? 0.25 : -0.25)) * 0.42, row,
@@ -108,8 +126,8 @@ export function buildMarbleRun({renderer, song, random}) {
   // How far behind the first marble the giant rolls: it lands far back and comes closer in waves
   const giantAway = (span, t) => -(36 - 11 * smooth(0, 1, (t - span.from) / Math.max(6, span.to - span.from)) + 3.5 * Math.sin((t - span.from) * 0.9));
   for (const span of spanList) {
-    const landing = song.pickHits(song.kicks, 0.3, 0.3).find((hit) => hit.t > span.from + 2.2);
-    span.landing = landing?.t ?? span.from + 2.4;
+    span.landing = pulseList.find((pulse, number) => number % STOMP_BEATS === 0 && pulse.t > span.from + 2)?.t ?? span.from + 2.4;
+    span.stompList = pulseList.filter((pulse, number) => number % STOMP_BEATS === 0 && pulse.t > span.landing + 0.1 && pulse.t < span.to - 0.2);
   }
 
   // 3. What the song's hits do along the track
@@ -117,21 +135,14 @@ export function buildMarbleRun({renderer, song, random}) {
   const eventList = [];
   const addSparks = (t, at, colourText, count, speed, life, size) => eventList.push({t, x: at.x, y: at.y, z: at.z, colour: colourText, count, speed, life, size});
   const isLoud = (t) => spanList.some((span) => t > span.from && t < span.to);
-  const landingList = track.jumpList.map((jump) => jump.t);
-  for (const jump of track.jumpList) addSparks(jump.t, placed(jump.to), "#ffb35c", 130, 15, 0.9, 0.8);
-  for (const hit of song.pickHits(song.kicks, 0.3, 0.3)) {
-    if (landingList.some((t) => Math.abs(t - hit.t) < 0.2)) continue;
-    track.at(track.placeAt(hit.t), other);
-    for (const side of [-1, 1]) {
-      place.copy(other.p).addScaledVector(other.u, 1.5).addScaledVector(other.r, side * 3.1);
-      addSparks(hit.t, place, side < 0 ? "#ff8a3d" : "#ff4f8b", Math.round(10 + hit.s * 16), 8, 0.6, 0.55);
-    }
-  }
-  const gateList = song.pickHits(song.snares, 0.85, 0.3).map((hit, number) => ({t: hit.t, s: track.placeAt(hit.t), number, strength: hit.s}))
-    .filter((gate) => !track.jumpList.some((jump) => gate.s > jump.from - 1 && gate.s < jump.to + 1));
+  for (const jump of track.jumpList) addSparks(jump.t, placed(jump.to), "#ffb35c", 110, 15, 0.9, 0.6);
+  pulseList.forEach((pulse, number) => addSparks(pulse.t, placed(track.placeAt(pulse.t), -0.6), PAD_COLOURS[number % 4], Math.round(18 + pulse.s * 34), 9, 0.55, 0.42));
+  // The rings stand on the second and the fourth beat of each bar, where a song has its snare
+  const gateList = pulseList.map((pulse, number) => ({t: pulse.t, s: track.placeAt(pulse.t), number}))
+    .filter((gate) => gate.number % 2 === 1 && !track.jumpList.some((jump) => gate.s > jump.from - 0.5 && gate.s < jump.to + 1));
   for (const gate of gateList) {
     const at = placed(gate.s, 0.6);
-    addSparks(gate.t, at, new THREE.Color().setHSL((gate.number * 0.13) % 1, 1, 0.6), 46, 13, 0.7, 0.6);
+    addSparks(gate.t, at, new THREE.Color().setHSL((gate.number * 0.13) % 1, 1, 0.6), 30, 13, 0.6, 0.45);
     const span = spanList.find((item) => gate.t > item.landing - 2 && gate.t < item.to);
     if (!span) continue;
     for (let t = Math.max(gate.t, span.landing); t < span.to; t += 1 / 60) {
@@ -146,6 +157,7 @@ export function buildMarbleRun({renderer, song, random}) {
     const end = placed(track.placeAt(span.to) + giantAway(span, span.to), GIANT_REST);
     for (const [tint, count, speed] of [["#ffd27a", 1100, 60], ["#ff3a55", 800, 38], ["#ffffff", 400, 85]]) addSparks(span.to, end, tint, count, speed, 2, 1.6);
     span.end = end;
+    for (const stomp of span.stompList) addSparks(stomp.t, placed(track.placeAt(stomp.t) + giantAway(span, stomp.t), 1), "#ffc070", 130, 26, 0.9, 0.9);
   }
   const sparks = buildSparks(eventList, random, {drag: 1.8, fall: 11});
   scene.add(sparks);
@@ -153,21 +165,45 @@ export function buildMarbleRun({renderer, song, random}) {
   // Rings the marbles roll through
   const gates = new THREE.InstancedMesh(new THREE.TorusGeometry(4.5, 0.17, 14, 72), new THREE.MeshBasicMaterial(), Math.max(1, gateList.length));
   const halos = new THREE.InstancedMesh(new THREE.TorusGeometry(4.5, 0.3, 12, 96), buildLight(0xffffff, 0.35), Math.max(1, gateList.length));
-  // Bars at the edge that high sounds strike
-  const barList = song.pickHits(song.hats, 0.16, 0.2).map((hit, number) => ({t: hit.t, s: track.placeAt(hit.t), side: number % 2 ? 1 : -1, tone: number % 7}));
-  const chimes = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.13, 1, 4, 10), new THREE.MeshStandardMaterial({metalness: 0.75, roughness: 0.22}), Math.max(1, barList.length));
-  for (const mesh of [gates, halos, chimes]) {
+  // A coloured pad in the gutter for every beat, seen long before: the first marble lands on it at that very beat
+  const padShape = new THREE.CylinderGeometry(GUTTER - 0.13, GUTTER - 0.13, 2.3, 28, 1, true, -0.95, 1.9).rotateX(Math.PI / 2);
+  const pads = new THREE.InstancedMesh(padShape, new THREE.MeshPhysicalMaterial({roughness: 0.25, clearcoat: 1, side: THREE.DoubleSide}), pulseList.length);
+  pads.receiveShadow = true;
+  for (const mesh of [gates, halos, pads]) {
     mesh.frustumCulled = false;
     mesh.setColorAt(0, colour.set(0xffffff));
     scene.add(mesh);
   }
-  chimes.castShadow = true;
+
+  // The light that falls through each glass marble onto the track: wide and weak while it flies, small and bright where it lands
+  const spotLight = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: "varying vec2 vUv; varying vec3 vTint; void main() { vUv = uv - 0.5; vTint = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec2 vUv; varying vec3 vTint; void main() { float away = length(vUv) * 2.0; gl_FragColor = vec4(vTint * (smoothstep(1.0, 0.0, away) * 0.5 + smoothstep(0.35, 0.0, away)), 1.0); }"});
+  const glows = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), spotLight, 1 + FRIENDS);
+  glows.setColorAt(0, colour);
+  const trailShape = new THREE.BufferGeometry();
+  const trailPlace = new THREE.BufferAttribute(new Float32Array((1 + FRIENDS) * TRAIL * 6), 3);
+  const trailColour = new THREE.BufferAttribute(new Float32Array((1 + FRIENDS) * TRAIL * 6), 3);
+  trailShape.setAttribute("position", trailPlace).setAttribute("color", trailColour);
+  trailShape.setIndex(Array.from({length: 1 + FRIENDS}, (_, marble) => Array.from({length: TRAIL - 1}, (__, step) => {
+    const at = (marble * TRAIL + step) * 2;
+    return [at, at + 1, at + 2, at + 1, at + 3, at + 2];
+  })).flat(2));
+  const trails = new THREE.Mesh(trailShape, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, fog: false,
+                                                                         blending: THREE.AdditiveBlending, side: THREE.DoubleSide}));
+  for (const mesh of [glows, trails]) {
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+  }
 
   // Rings that run outward from a landing, and from the giant's fall and its end
   const waveList = [...track.jumpList.map((jump) => ({t: jump.t, s: jump.to, size: 11, life: 0.55})),
+                    ...pulseList.map((pulse) => ({t: pulse.t, s: track.placeAt(pulse.t), size: 4 + pulse.s * 4, life: 0.4})),
+                    ...spanList.flatMap((span) => span.stompList.map((stomp) => ({t: stomp.t, s: track.placeAt(stomp.t) + giantAway(span, stomp.t), size: 20, life: 0.6}))),
                     ...spanList.flatMap((span) => [{t: span.landing, s: track.placeAt(span.landing) + giantAway(span, span.landing), size: 30, life: 0.9},
                                                    {t: span.to, at: span.end, size: 130, life: 1.4}])];
-  const wave = Array.from({length: 4}, () => new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 128), buildLight(0xffb870, 0.8)));
+  const wave = Array.from({length: 8}, () => new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 128), buildLight(0xffb870, 0.8)));
   scene.add(...wave);
 
   // 4. What carries the track, and the towers of the equalizer that stand in the clouds
@@ -205,7 +241,7 @@ export function buildMarbleRun({renderer, song, random}) {
   scene.add(towers);
 
   // 5. Lightning of the storm
-  const boltList = song.pickHits(song.snares, 1.4, 0.4).filter((hit) => isLoud(hit.t)).map((hit) => {
+  const boltList = pulseList.filter((pulse, number) => number % 4 === 1 && isLoud(pulse.t)).map((hit) => {
     const s = track.placeAt(hit.t);
     const base = track.calmAt(s + 110 + random() * 90, 30).clone();
     base.x += (random() - 0.5) * 200;
@@ -226,24 +262,19 @@ export function buildMarbleRun({renderer, song, random}) {
   });
 
   // 6. The camera: another view every eight beats
-  const beatStart = song.beats.filter((_, number) => number % SHOT_BEATS === 0);
-  if (!beatStart.length || beatStart[0] > 0.5) beatStart.unshift(0);
-  for (const span of spanList) beatStart.push(span.from, span.to + BURST_SHOT_S);
+  const findBeat = (t) => pulseList.reduce((best, pulse) => (Math.abs(pulse.t - t) < Math.abs(best - t) ? pulse.t : best), pulseList[0].t);
+  const beatStart = [0, ...pulseList.filter((_, number) => number && number % SHOT_BEATS === 0).map((pulse) => pulse.t)];
+  for (const span of spanList) beatStart.push(findBeat(span.from), findBeat(span.to + BURST_SHOT_S));
   beatStart.sort((one, two) => one - two);
-  // The view that sees the giant burst stays until it is over, and a part with no beats still gets new views
-  const shotStart = beatStart.filter((t) => !spanList.some((span) => t > span.to - 2.5 && t < span.to + BURST_SHOT_S - 0.01))
-    .flatMap((t, number, list) => {
-      const gap = (list[number + 1] ?? song.seconds) - t;
-      const parts = gap > SHOT_LONGEST_S ? Math.round(gap / SHOT_S) : 1;
-      return Array.from({length: parts}, (_, part) => t + (gap / parts) * part);
-    });
+  // The view that sees the giant burst stays until it is over
+  const shotStart = beatStart.filter((t) => !spanList.some((span) => t > span.to - 2.5 && t < findBeat(span.to + BURST_SHOT_S) - 0.01));
   let calm = [];
   let wild = [];
   const shotList = shotStart.filter((t, number) => !number || t - shotStart[number - 1] > 0.9).map((t) => {
     if (!calm.length) calm = ["chase", "side", "front", "low", "wide", "round"].map((name) => [random(), name]).sort().map(([, name]) => name);
     if (!wild.length) wild = ["flee", "above", "beside", "low"];
-    const span = spanList.find((item) => t >= item.from - 0.05 && t < item.to - 0.5);
-    const name = span ? (t < span.from + 0.5 ? "sky" : wild.shift()) : calm.shift();
+    const span = spanList.find((item) => t >= item.from - 0.4 && t < item.to - 0.5);
+    const name = span ? (t < span.from + 0.4 ? "sky" : wild.shift()) : calm.shift();
     return {t, name, side: random() < 0.5 ? -1 : 1};
   });  const look = new THREE.Vector3();
   const beside = new THREE.Vector3();
@@ -278,33 +309,68 @@ export function buildMarbleRun({renderer, song, random}) {
       eye.copy(look).addScaledVector(beside, -loop.side * 25).addScaledVector(start.f, 9 - (first - loop.from) * 0.12).addScaledVector(UP, 2.5);
       look.lerp(track.at(first, other).p, 0.3);
     } else VIEWS[shot.name](first, shot, t - shot.t);
-    const shake = storm * (now.kick * 0.3 + 0.05) + spanList.reduce((sum, span) => sum + [span.landing, span.to].reduce((more, hit) => more + (t > hit ? Math.exp(-(t - hit) * 2.6) * 1.1 : 0), 0), 0);
+    const shake = storm * (now.kick * 0.3 + 0.05) + spanList.reduce((sum, span) => sum + [span.landing, span.to].reduce((more, hit) => more + (t > hit ? Math.exp(-(t - hit) * 2.6) * 1.1 : 0), 0)
+                  + span.stompList.reduce((more, stomp) => more + (t > stomp.t ? Math.exp(-(t - stomp.t) * 6) * 0.7 : 0), 0), 0);
+    camera.fov *= 1 - 0.05 * now.kick * (1 + storm * 0.6);        // a short push forward at each beat
     eye.x += Math.sin(t * 47) * shake * 0.5;
     eye.y += Math.sin(t * 61 + 1) * shake * 0.5;
     camera.lookAt(look);
   }
 
+  // Where one of the ten marbles is: it takes off at a beat and comes down at the next, on another lane
+  const racerTints = [0, ...friendList.keys()].map((_, number) => (number ? COLOURS[number % COLOURS.length] : ["#ff6a00", "#00d0ff"]).map((text) => new THREE.Color(text)));
+  function racerAt(t, number) {
+    const friend = friendList[number - 1];
+    const {jump, share, lift} = hopAt(t, {shift: friend?.shift ?? 0});
+    const lanes = friend?.laneList ?? heroLanes;
+    const s = track.placeAt(t) + (friend ? friend.away + Math.sin(song.read(song.travelled, t) * friend.speed + friend.phase) * 1.1 : 0);
+    const laneAt = (place) => lanes[((place % 16) + 16) % 16];
+    return {s, size: friend?.size ?? 1, lean: friend?.lean ?? 0, lane: mix(laneAt(jump), laneAt(jump + 1), smooth(0, 1, share)),
+            lift: Math.max(track.liftAt(s), lift * (friend?.high ?? HERO_JUMP))};
+  }
+
   function drawMarbles(t, now, first) {
-    putMarble(racers, 0, first, {size: 1, lift: track.liftAt(first), lane: 0.25 * Math.sin(now.way * 1.7)});
-    racers.shine(0, 0.1 + now.kick * 0.55);
     const span = spanList.find((item) => t >= item.from && t < item.to + 3);
-    friendList.forEach((friend, number) => {
-      const s = first + friend.away + Math.sin(now.way * friend.speed + friend.phase) * 1.1;
-      putMarble(racers, number + 1, s, {size: friend.size, lane: Math.sin(now.way * friend.speed * 2.2 + friend.phase) * friend.swing, lift: track.liftAt(s), lean: friend.lean});
-      if (span && t < span.to) racers.setMatrixAt(number + 1, hidden);     // the flood takes their place
-    });
+    for (let number = 0; number <= FRIENDS; number += 1) {
+      const isGone = number > 0 && span && t < span.to;                    // the flood takes the others' place
+      const racer = racerAt(t, number);
+      putMarble(racers, number, racer.s, racer);
+      if (isGone) racers.setMatrixAt(number, hidden);
+      racers.shine(number, 0.08 + (number ? 0.3 : 0.6) * now.kick);
+
+      // Its light on the track, and the ribbon that shows the way it came
+      const [tint, second] = [racerTints[number][0], racerTints[number][1]];
+      setFrame(other).multiply(rollTurn.makeRotationZ(racer.lane)).scale(sizes.setScalar(racer.size * (1.25 + racer.lift * 0.3)));
+      place.copy(other.p).addScaledVector(other.u, GUTTER - 1).addScaledVector(other.r, Math.sin(racer.lane) * (GUTTER - 0.1)).addScaledVector(other.u, -Math.cos(racer.lane) * (GUTTER - 0.1));
+      glows.setMatrixAt(number, isGone || track.liftAt(racer.s) > 0 ? hidden : turn.setPosition(place));
+      glows.setColorAt(number, colour.copy(tint).multiplyScalar(0.9 / (1 + racer.lift * 1.3)));
+      for (let step = 0; step < TRAIL; step += 1) {
+        const before = racerAt(Math.max(0, t - step * TRAIL_STEP_S), number);
+        locate(before.s, before);
+        const left = 1 - step / (TRAIL - 1);
+        const wide = before.size * 0.62 * left;
+        const at = (number * TRAIL + step) * 2;
+        trailPlace.setXYZ(at, place.x + other.r.x * wide, place.y + other.r.y * wide, place.z + other.r.z * wide);
+        trailPlace.setXYZ(at + 1, place.x - other.r.x * wide, place.y - other.r.y * wide, place.z - other.r.z * wide);
+        colour.copy(tint).lerp(second, 1 - left).multiplyScalar(isGone ? 0 : left * left * (number ? 0.45 : 0.8));
+        trailColour.setXYZ(at, colour.r, colour.g, colour.b);
+        trailColour.setXYZ(at + 1, colour.r, colour.g, colour.b);
+      }
+    }
     racers.finish();
+    glows.instanceMatrix.needsUpdate = glows.instanceColor.needsUpdate = trailPlace.needsUpdate = trailColour.needsUpdate = true;
 
     flood.visible = giant.visible = burst.visible = Boolean(span);
     if (!span) return;
     const [end, since] = [Math.min(t, span.to), t - span.to];
     const endFirst = track.placeAt(end);
     const endSpeed = (track.placeAt(span.to) - track.placeAt(span.to - 0.1)) * 10;
+    const crowdLift = hopAt(end).lift;
     floodList.forEach((marble, index) => {
       const age = t - span.from - marble.wait * 0.8;
       const s = endFirst + marble.away + 0.45 * Math.sin(t * 0.9 + marble.row * 0.23);
       if (age < -0.02 || (Math.abs(marble.away) < 1.7 && Math.abs(marble.lane) < 0.75)) { flood.setMatrixAt(index, hidden); return; }
-      const fall = age < FALL_S ? 55 * (1 - (age / FALL_S) ** 2) : Math.abs(Math.sin(t * (3 + marble.hop * 3) + marble.hop * 9)) * now.kick * marble.hop * 1.5;
+      const fall = age < FALL_S ? 55 * (1 - (age / FALL_S) ** 2) : crowdLift * (0.2 + marble.hop * marble.hop * 3.2);   // the whole crowd jumps at each beat
       putMarble(flood, index, s, {size: FLOOD_SIZE, lane: marble.lane + 0.06 * Math.sin(t * 2 + marble.hop * 7), lift: track.liftAt(s) + fall, lean: marble.lean});
       if (since > 0) {
         track.at(s, other);
@@ -321,7 +387,7 @@ export function buildMarbleRun({renderer, song, random}) {
 
     const fallen = t - span.landing;
     const giantS = track.placeAt(t) + giantAway(span, t);
-    const drop = fallen < 0 ? 150 * clamp(-fallen / 1.5) ** 1.3 : Math.abs(Math.sin(fallen * 4.5)) * 5 * Math.exp(-fallen * 1.9);
+    const drop = fallen < 0 ? 150 * clamp(-fallen / 1.5) ** 1.3 : hopAt(t, {every: STOMP_BEATS}).lift * 9;
     giant.visible = since < 0 && fallen > -1.5;
     putMarble(giant, 0, giantS, {size: GIANT, rest: GIANT_REST, lift: drop, lean: 0.5});
     giant.shine(0, 0.15 + now.kick * 0.5 + smooth(-1.6, 0, since) * 1.6);
@@ -339,7 +405,9 @@ export function buildMarbleRun({renderer, song, random}) {
 
   function drawAlong(t, now, first) {
     gateList.forEach((gate, index) => {
-      const near = Math.abs(gate.s - first) < 330 && !(t >= gate.smashed);
+      track.at(gate.s, other);
+      const isAtCamera = Math.abs(place.copy(eye).sub(other.p).dot(other.f)) < 5.5 && place.length() < 14;     // it would be a band across the picture
+      const near = Math.abs(gate.s - first) < 330 && !(t >= gate.smashed) && !isAtCamera;
       const hit = t >= gate.t ? Math.exp(-(t - gate.t) * 4) : 0;
       if (near) {
         track.at(gate.s, other);
@@ -351,18 +419,18 @@ export function buildMarbleRun({renderer, song, random}) {
       gates.setColorAt(index, colour.multiplyScalar(0.9 + hit * 2.4 + now.snare * 0.2));
       halos.setColorAt(index, colour.multiplyScalar(0.12 + hit * 0.3));
     });
-    barList.forEach((bar, index) => {
-      const near = bar.s > first - 60 && bar.s < first + 190;
-      const hit = t >= bar.t ? Math.exp(-(t - bar.t) * 6) : 0;
+    pulseList.forEach((pulse, number) => {
+      const s = track.placeAt(pulse.t);
+      const near = s > first - 90 && s < first + 260;
+      const hit = t >= pulse.t ? Math.exp(-(t - pulse.t) * 5) * (0.4 + pulse.s * 0.6) : 0;
       if (near) {
-        track.at(bar.s, other);
-        place.copy(other.p).addScaledVector(other.u, 2.7).addScaledVector(other.r, bar.side * 3.45);
-        setFrame(other).multiply(rollTurn.makeRotationZ(-bar.side * (0.12 + hit * 0.7 * Math.cos((t - bar.t) * 22)))).scale(sizes.set(1, 0.9 + bar.tone * 0.16, 1)).setPosition(place);
+        track.at(s, other);
+        setFrame(other).setPosition(place.copy(other.p).addScaledVector(other.u, GUTTER - 1 - hit * 0.12));
       }
-      chimes.setMatrixAt(index, near ? turn : hidden);
-      chimes.setColorAt(index, colour.setHSL(0.08 + bar.tone * 0.02, 0.75, 0.6).multiplyScalar(1 + hit * 9));
+      pads.setMatrixAt(number, near ? turn : hidden);
+      pads.setColorAt(number, colour.set(PAD_COLOURS[number % 4]).multiplyScalar(0.55 + hit * 7));
     });
-    for (const mesh of [gates, halos, chimes]) {
+    for (const mesh of [gates, halos, pads]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
     }
@@ -386,8 +454,11 @@ export function buildMarbleRun({renderer, song, random}) {
     });
   }
 
-  return {draw(t, now) {
+  return {draw(t, heard) {
     const first = track.placeAt(t);
+    const pulse = pulseList[track.beatAt(t).number];
+    const age = pulse ? t - pulse.t : 9;
+    const now = {...heard, kick: pulse ? pulse.s * Math.exp(-age * 6) : 0};     // every light and shake follows the same beat as the jumps
     const storm = spanList.reduce((most, span) => Math.max(most, smooth(span.from - 0.6, span.from + 1.4, t) * smooth(span.to + 2.2, span.to + 0.1, t)), 0);
     const bolt = boltList.reduce((most, item) => {
       const age = t - item.t;
@@ -402,7 +473,8 @@ export function buildMarbleRun({renderer, song, random}) {
     sparks.show(t);
     const edge = track.edgeLight.uniforms;
     edge.first.value = first;
-    edge.kick.value = now.kick;
+    edge.kick.value = pulse?.s ?? 0;
+    edge.age.value = age;
     edge.storm.value = storm;
     for (let number = 0; number < edge.bands.value.length; number += 1) edge.bands.value[number] = song.bandAt(t, number / (edge.bands.value.length - 1));
 
@@ -413,7 +485,7 @@ export function buildMarbleRun({renderer, song, random}) {
       if (!tower?.free) { towers.set(number, 0, 0, 0, 0, 0); continue; }
       const value = song.bandAt(t, tower.band / 47);
       const high = 116 + tower.more * 2.6;                      // its lower half stands in the clouds
-      towers.set(number, tower.x, tower.y - 122, tower.z, tower.wide, high, {turn: tower.turn, level: 0.56 + value * 0.44, tint: tower.tint, shine: value});
+      towers.set(number, tower.x, tower.y - 122, tower.z, tower.wide, high, {turn: tower.turn, level: 0.52 + clamp(value ** 1.5 * 0.4 + now.kick * 0.12) * 0.94, tint: tower.tint, shine: value * 0.6 + now.kick * 0.5});
     }
     towers.finish();
 

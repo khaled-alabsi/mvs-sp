@@ -25,6 +25,8 @@ RANGE_DB = 55                                                # a band this much 
 FALL = 0.82                                                  # of a bar's height that is left one frame later: up at once, down slowly
 WAVE_POINTS = 128                                            # of the wave drawn in each frame
 DRUM_HOP = 512                                               # drums are timed finer than a frame
+ATTACK_HOP = 128                                             # a beat is placed to 3 ms
+ATTACK_REACH_SECONDS = 0.07                                  # how far a found beat may move to the sound it belongs to
 KICK_HZ, SNARE_HZ, HAT_HZ = (35, 130), (1500, 5500), (7000, 14_000)
 PART_SECONDS = 4                                             # over which a part of the song is told from the next
 
@@ -64,6 +66,22 @@ def _find_hits(spectrum: np.ndarray, hertz: tuple[int, int], least_gap_seconds: 
     return [{"t": round(float(peak * DRUM_HOP / SAMPLE_RATE), 3), "s": round(float(min(1, rise[peak])), 3)} for peak in peak_array]
 
 
+def _move_to_attacks(wave: np.ndarray, beat_array: np.ndarray) -> list[float]:
+    """Give me each beat at the very moment a sound starts there; a beat with no sound near it stays where it is."""
+
+    attack_array = librosa.onset.onset_strength(y=wave, sr=SAMPLE_RATE, hop_length=ATTACK_HOP, n_fft=1024)
+    reach = int(ATTACK_REACH_SECONDS * SAMPLE_RATE / ATTACK_HOP)
+    moved_list = []
+    for beat in beat_array:
+        middle = int(beat * SAMPLE_RATE / ATTACK_HOP)
+        start = max(0, middle - reach)
+        near = attack_array[start:middle + reach + 1]
+        is_clear = near.size > 0 and near.max() > 1.5 * attack_array.mean()
+        moved_list.append(round(float((start + near.argmax()) * ATTACK_HOP / SAMPLE_RATE if is_clear else beat), 3))
+
+    return moved_list
+
+
 def _find_parts(bands: np.ndarray, loudness: np.ndarray, beat_list: list[float]) -> list[dict]:
     """Give me the song's parts: where each starts, on a beat, and how loud it is from 0 to 1."""
 
@@ -96,6 +114,9 @@ def analyze_song(song: Path) -> dict:
     spectrum = np.abs(librosa.stft(wave, n_fft=2048, hop_length=DRUM_HOP))
     tempo, beat_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time")
     beat_list = [round(float(beat), 3) for beat in beat_array]
+    # The same beat, also through the parts with soft drums, where the list above ends. The older scenes keep the list above
+    _, pulse_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time", trim=False)
+    pulse_list = _move_to_attacks(wave=wave, beat_array=pulse_array)
     point_array = np.linspace(0, HOP * 1.2, WAVE_POINTS).astype(int)
     padded = np.pad(wave, (0, HOP * 2)) / (np.abs(wave).max() + 1e-9)
     wave_array = np.array([padded[frame * HOP + point_array] for frame in range(frame_count)])
@@ -106,7 +127,7 @@ def analyze_song(song: Path) -> dict:
             "kicks": _find_hits(spectrum=spectrum, hertz=KICK_HZ, least_gap_seconds=0.2),
             "snares": _find_hits(spectrum=spectrum, hertz=SNARE_HZ, least_gap_seconds=0.12),
             "hats": _find_hits(spectrum=spectrum, hertz=HAT_HZ, least_gap_seconds=0.08),
-            "beats": beat_list, "parts": _find_parts(bands=bands, loudness=loudness, beat_list=beat_list)}
+            "beats": beat_list, "pulse": pulse_list, "parts": _find_parts(bands=bands, loudness=loudness, beat_list=beat_list)}
 
 
 if __name__ == "__main__":

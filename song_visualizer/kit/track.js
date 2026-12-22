@@ -9,14 +9,15 @@ const BEFORE = 160;          // of track behind the first marble when the song s
 const AFTER = 320;           // of track ahead of it when the song ends
 const SECTION_BEATS = 16;
 const LOOP_RADIUS = 10;
-const FLY_S = 0.6;           // of a jump, which ends on the drum
-const JUMP_GAP_S = 4.2;
+const PUSH = 0.32;           // how much faster than on average everything is right after a beat
+const JUMP_BEATS = 8;        // from one gap in the gutter to the next; the marbles take off on one beat and land on the next
+const JUMP_LANDS_ON = 4;
 const EDGE_TURN = 1.38;      // how far up its sides the gutter reaches, from its lowest line
 export const GUTTER = 3.1;   // its radius; the first marble's is 1
 
 // Where each bend, spiral, loop and dive stands. Spirals and loops stay out of the loudest parts, where the giant marble needs room
-function planSections(song, random, extremeList, placeAt) {
-  const startList = song.beats.filter((_, number) => number % SECTION_BEATS === 0);
+function planSections(song, random, extremeList, placeAt, pulseList) {
+  const startList = pulseList.filter((_, number) => number % SECTION_BEATS === 0).map((pulse) => pulse.t);
   if (!startList.length || startList[0] > 1) startList.unshift(0);
   let bag = [];
 
@@ -56,9 +57,27 @@ function buildSurface() {
   return texture;
 }
 
-export function buildTrack(song, random, extremeList, {bandCount = 32} = {}) {
-  const placeAt = (t) => SPEED * song.read(song.travelled, t);
-  const sectionList = planSections(song, random, extremeList, placeAt);
+export function buildTrack(song, random, extremeList, pulseList, {bandCount = 32} = {}) {
+  // Everything gets a push at each beat and slows down until the next, so the whole ride moves with the song
+  const beatAt = (t) => {
+    let [low, high] = [-1, pulseList.length - 1];
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (pulseList[middle].t <= t) low = middle;
+      else high = middle - 1;
+    }
+    const start = pulseList[low]?.t ?? 0;
+    const end = pulseList[low + 1]?.t ?? start + 60 / (song.tempo || 120);
+    return {number: low, share: clamp((t - start) / Math.max(0.01, end - start)), start, end};
+  };
+  const placeAt = (t) => {
+    const {share, start, end} = beatAt(t);
+    if (t >= song.seconds || share >= 1) return SPEED * song.read(song.travelled, t);
+    const pushed = share + PUSH * share * (1 - share);
+    const [from, to] = [song.read(song.travelled, start), song.read(song.travelled, end)];
+    return SPEED * (from + (to - from) * pushed);
+  };
+  const sectionList = planSections(song, random, extremeList, placeAt, pulseList);
   const last = placeAt(song.seconds) + AFTER;
   const count = Math.ceil((last + BEFORE) / STEP);
   const wayList = {p: new Float32Array(count * 3), f: new Float32Array(count * 3), u: new Float32Array(count * 3), r: new Float32Array(count * 3)};
@@ -109,11 +128,10 @@ export function buildTrack(song, random, extremeList, {bandCount = 32} = {}) {
     for (const [name, vector] of [["f", f], ["u", u], ["r", r]]) wayList[name].set([vector.x, vector.y, vector.z], index * 3);
   }
 
-  // 2. The jumps: the gutter ends, and what flies over the gap lands on a drum at the very moment of a hard kick
+  // 2. The jumps: the gutter ends, and what flies over the gap lands on a drum at the very moment of a beat
   const isPlain = (s) => !sectionList.some((section) => (section.kind === "spiral" || section.kind === "loop") && s > section.from - 25 && s < section.from + section.length + 5);
-  const jumpList = song.pickHits(song.kicks, JUMP_GAP_S, 0.45)
-    .map((hit) => ({t: hit.t, from: placeAt(hit.t - FLY_S), to: placeAt(hit.t)}))
-    .filter((jump) => jump.from > 8 && isPlain(jump.from) && isPlain(jump.to))
+  const jumpList = pulseList.map((pulse, number) => ({t: pulse.t, number, from: number ? placeAt(pulseList[number - 1].t) + 0.8 : 0, to: placeAt(pulse.t)}))
+    .filter((jump) => jump.number % JUMP_BEATS === JUMP_LANDS_ON && jump.from > 8 && jump.to - jump.from > 5 && isPlain(jump.from) && isPlain(jump.to))
     .map((jump) => ({...jump, high: 1.6 + (jump.to - jump.from) * 0.17}));
   const jumpAt = (s) => jumpList.find((jump) => s > jump.from && s < jump.to);
   const liftAt = (s) => {
@@ -148,9 +166,9 @@ export function buildTrack(song, random, extremeList, {bandCount = 32} = {}) {
   const white = new THREE.MeshPhysicalMaterial({color: 0xffffff, map: buildSurface(), vertexColors: true, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.16,
                                                 side: THREE.DoubleSide, envMapIntensity: 1.1});
   const edgeLight = new THREE.ShaderMaterial({
-    uniforms: {first: {value: 0}, kick: {value: 0}, storm: {value: 0}, bands: {value: new Array(bandCount).fill(0)}},
+    uniforms: {first: {value: 0}, kick: {value: 0}, age: {value: 9}, storm: {value: 0}, bands: {value: new Array(bandCount).fill(0)}},
     vertexShader: "attribute float aWay; varying float vWay; void main() { vWay = aWay; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float first, kick, storm, bands[${bandCount}]; varying float vWay;
+    fragmentShader: `uniform float first, kick, age, storm, bands[${bandCount}]; varying float vWay;
       void main() {
         float ahead = vWay - first;
         int band = int(mod(floor(abs(ahead) / 2.5), ${bandCount}.0));
@@ -158,8 +176,9 @@ export function buildTrack(song, random, extremeList, {bandCount = 32} = {}) {
         vec3 warm = 0.5 + 0.5 * cos(6.2832 * (vWay * 0.006 + vec3(0.0, 0.33, 0.62)));
         vec3 colour = mix(vec3(1.0, 0.45, 0.2), warm, 0.65);
         colour = mix(colour, vec3(0.75, 0.25, 1.0), storm * 0.5);
-        float wave = exp(-abs(ahead) * 0.05) * kick;
-        gl_FragColor = vec4(colour * (0.25 + lamp * (bands[band] * 2.1 + wave * 1.6)), 1.0);
+        float front = (abs(ahead) - age * 85.0) / 5.0;                  // each beat sends a light both ways along the edge
+        float wave = exp(-front * front) * max(0.0, 1.0 - age * 1.7) * kick;
+        gl_FragColor = vec4(colour * (0.16 + lamp * (pow(bands[band], 1.6) * 1.7 + exp(-abs(ahead) * 0.06) * kick * exp(-age * 9.0) * 1.4) + wave * 3.0), 1.0);
       }`});
   const inside = 12;                                        // pieces across the gutter
   const turnList = [...Array.from({length: inside + 1}, (_, number) => [-EDGE_TURN + (2 * EDGE_TURN * number) / inside, GUTTER, -1]),
@@ -240,6 +259,6 @@ export function buildTrack(song, random, extremeList, {bandCount = 32} = {}) {
     }
   }
 
-  return {group, edgeLight, placeAt, at, calmAt, liftAt, jumpList, loopList, sectionList, last,
+  return {group, edgeLight, placeAt, beatAt, at, calmAt, liftAt, jumpList, loopList, sectionList, last,
           isLoopNear: (s, before = 26, after = 14) => loopList.find((loop) => s > loop.from - before && s < loop.to + after)};
 }
