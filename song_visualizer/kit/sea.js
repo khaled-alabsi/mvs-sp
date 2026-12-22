@@ -14,12 +14,34 @@ const NOISE = `float chance(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += 
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y); }
   float heap(vec2 p) { float sum = 0.0, size = 0.5; for (int step_ = 0; step_ < 5; step_++) { sum += soft(p) * size; p = p * 2.03 + 17.1; size *= 0.5; } return sum; }`;
-const SKY = `uniform float storm, bolt, skyTime; uniform vec3 moon;
+const VEILS = 16;                    // of the northern lights: the sounds they show, low ones ahead of the ship and high ones behind it
+const SKY = `uniform float storm, bolt, skyTime, aurora, veilList[${VEILS}]; uniform vec3 moon;
+  // Curtains of light: each part of the sky stands for a sound, and its curtain is as high and bright as that sound is loud
+  vec3 veilAt(vec3 way) {
+    vec2 round = normalize(way.xz + vec2(0.0001));
+    float angle = abs(atan(round.x, -round.y)) / 3.14159 * ${(VEILS - 1).toFixed(1)};
+    int one = int(angle);
+    float loud = mix(veilList[one], veilList[min(one + 1, ${VEILS - 1})], fract(angle));
+    vec3 sum = vec3(0.0);
+    for (int layer = 0; layer < 3; layer++) {
+      float number = float(layer);
+      vec2 fold = round * (3.2 + number * 1.7) + vec2(skyTime * 0.05, number * 9.0);
+      float low = 0.1 + number * 0.085 + 0.13 * (soft(fold) - 0.5) + 0.035 * sin(soft(fold * 2.6) * 9.0 + skyTime * 0.9);
+      float up = way.y - low;
+      float tall = 0.05 + loud * (0.3 - number * 0.05);
+      float rays = 0.35 + 0.65 * soft(vec2(dot(round, vec2(31.0, 17.0)) + soft(fold * 3.0) * 7.0 + number * 5.0, skyTime * 0.7));
+      float shine = smoothstep(0.0, 0.022, up) * exp(-max(up, 0.0) / tall) * rays * (0.18 + loud * 1.25) / (1.0 + number * 0.5);
+      vec3 tint = mix(vec3(0.1, 1.0, 0.5), vec3(0.62, 0.16, 1.0), smoothstep(0.02, 0.2 + loud * 0.12, up));
+      sum += mix(tint, vec3(1.0, 0.25, 0.55), smoothstep(0.2, 0.5, up)) * shine;
+    }
+    return sum * aurora;
+  }
   vec3 skyAt(vec3 way, float clouds) {
     float high = clamp(way.y, 0.0, 1.0);
     vec3 colour = mix(mix(vec3(0.05, 0.17, 0.2), vec3(0.1, 0.09, 0.08), storm), mix(vec3(0.008, 0.02, 0.055), vec3(0.008, 0.012, 0.02), storm), smoothstep(0.0, 0.5, high));
     float near = max(dot(way, moon), 0.0);
     float clear = 1.0 - storm * 0.75;
+    if (aurora > 0.01) colour += veilAt(way) * 0.62;
     colour += vec3(0.35, 0.55, 0.6) * (pow(near, 14.0) * 0.2 + pow(near, 180.0) * 0.35) * clear;
     if (clouds > 0.5) {
       vec3 disc = normalize(moon);
@@ -40,12 +62,14 @@ const SKY = `uniform float storm, bolt, skyTime; uniform vec3 moon;
     }
     return colour + vec3(0.2, 0.28, 0.42) * bolt * 0.35;
   }`;
-const HEIGHT = `uniform float sea, seaTime, way; uniform vec4 ringList[${RINGS}];      // of a ring: x, z, its age, how strong it is
+export const HOLE = {deep: 6.5, wide: 25};  // of the whirlpool, in the middle, at its full strength
+const HEIGHT = `uniform float sea, seaTime, way, whirl; uniform vec4 ringList[${RINGS}];      // of a ring: x, z, its age, how strong it is
   float highAt(vec2 p) {
     vec2 q = vec2(p.x, p.y - way);
     float sum = 0.0;
     ${WAVES.map(([x, z, close, fast, high]) => `sum += (exp(1.3 * (sin(dot(q, vec2(${x.toFixed(3)}, ${z.toFixed(3)})) * ${close.toFixed(3)} + seaTime * ${fast.toFixed(3)}) - 1.0)) * 2.0 - 0.75) * ${high.toFixed(3)};`).join("\n    ")}
     sum *= sea;
+    sum -= whirl * ${HOLE.deep.toFixed(1)} * exp(-dot(p, p) / ${(HOLE.wide ** 2).toFixed(1)});
     for (int number = 0; number < ${RINGS}; number++) {
       vec4 ring = ringList[number];
       if (ring.w <= 0.0) continue;
@@ -56,8 +80,8 @@ const HEIGHT = `uniform float sea, seaTime, way; uniform vec4 ringList[${RINGS}]
   }`;
 
 export function buildSea() {
-  const light = {storm: {value: 0}, bolt: {value: 0}, skyTime: {value: 0}, moon: {value: MOON}};
-  const water = {sea: {value: 1}, seaTime: {value: 0}, way: {value: 0}, ringList: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}};
+  const light = {storm: {value: 0}, bolt: {value: 0}, skyTime: {value: 0}, moon: {value: MOON}, aurora: {value: 0}, veilList: {value: new Array(VEILS).fill(0)}};
+  const water = {whirl: {value: 0}, sea: {value: 1}, seaTime: {value: 0}, way: {value: 0}, ringList: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}};
   const fire = {fireSpot: {value: new THREE.Vector3()}, firePaint: {value: new THREE.Vector3()}};
   const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 32), new THREE.ShaderMaterial({
     uniforms: light, side: THREE.BackSide, depthWrite: false,
@@ -74,11 +98,11 @@ export function buildSea() {
     spotList.setXYZ(index, Math.sign(x) * (Math.abs(x) * 60 + Math.abs(x) ** 4 * 560), 0, Math.sign(z) * (Math.abs(z) * 60 + Math.abs(z) ** 4 * 560));
   }
   const surface = new THREE.Mesh(grid, new THREE.ShaderMaterial({
-    uniforms: {...light, ...water, ...fire, bands: {value: new Array(BANDS).fill(0)}, beatAge: {value: 9}, beatPower: {value: 0}, danger: {value: 0}},
+    uniforms: {...light, ...water, ...fire, bands: {value: new Array(BANDS).fill(0)}, beatAge: {value: 9}, beatPower: {value: 0}, danger: {value: 0}, haste: {value: 0}},
     vertexShader: `${HEIGHT} varying vec3 vPlace; varying float vHigh;
       void main() { vec3 place = position; vHigh = highAt(place.xz); place.y += vHigh; vPlace = place; gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0); }`,
     fragmentShader: `${NOISE} ${SKY} ${HEIGHT}
-      uniform vec3 fireSpot, firePaint; uniform float bands[${BANDS}], beatAge, beatPower, danger; varying vec3 vPlace; varying float vHigh;
+      uniform vec3 fireSpot, firePaint; uniform float bands[${BANDS}], beatAge, beatPower, danger, haste; varying vec3 vPlace; varying float vHigh;
       void main() {
         vec2 p = vPlace.xz;
         vec2 q = vec2(p.x, p.y - way);
@@ -105,7 +129,9 @@ export function buildSea() {
         float step_ = (away - 6.0) / 2.5;
         int band = int(clamp(step_, 0.0, ${(BANDS - 1).toFixed(1)}));
         float inside = step(0.0, step_) * smoothstep(${BANDS.toFixed(1)}, ${(BANDS - 8).toFixed(1)}, step_);
-        float line = smoothstep(0.0, 0.3, fract(step_)) * smoothstep(1.0, 0.7, fract(step_));
+        float turn = atan(p.y, p.x) / 6.28318;                       // in the whirlpool the rings are wound into three arms that turn
+        float wound = fract(step_ + whirl * (turn * 3.0 - seaTime * 1.1));
+        float line = smoothstep(0.0, 0.3, wound) * smoothstep(1.0, 0.7, wound);
         // the light lies in the water as a net of fine lines, as the sun does in a pool
         vec2 net = q + slope * 1.6;
         float bits = pow(1.0 - abs(soft(net * 0.62 + seaTime * 0.22) - soft(net * 0.71 - seaTime * 0.19 + 7.0)), 9.0) * 0.75
@@ -119,6 +145,12 @@ export function buildSea() {
         // 4. Foam on the crests and on the rings of the splashes
         float froth = heap(q * vec2(2.3, 1.5) + slope * 1.2) * 0.75 + soft(q * 7.0) * 0.25;
         float foam = smoothstep(2.3, 3.8, vHigh / sea + froth * 1.5) * smoothstep(0.45, 0.72, froth) * 0.8;
+        float arms = 0.5 + 0.5 * cos(6.28318 * (turn * 5.0 + away * 0.075 - seaTime * 0.55));
+        float behind = p.y + 12.0;                                   // the ship's wake: two arms from its bow and white water after its stern
+        float arm = abs(abs(p.x) - 1.5 - behind * 0.3) / (0.7 + behind * 0.05);
+        foam += haste * step(0.0, behind) * smoothstep(0.36, 0.6, froth) * (exp(-arm * arm) * exp(-behind * 0.022) * 1.1
+                + smoothstep(12.0, 16.0, p.y) * exp(-pow(p.x / (3.0 + behind * 0.05), 2.0)) * exp(-(p.y - 14.0) * 0.03) * 0.9);
+        foam += whirl * pow(arms, 3.0) * smoothstep(0.4, 0.66, froth) * smoothstep(5.0, 12.0, away) * smoothstep(48.0, 20.0, away) * 0.75;
         for (int number = 0; number < ${RINGS}; number++) {
           vec4 ring = ringList[number];
           float inner = distance(p, ring.xy);
@@ -146,6 +178,7 @@ export function buildSea() {
             let sum = 0;
             for (const [toX, toZ, close, fast, high] of WAVES) sum += (Math.exp(1.3 * (Math.sin((x * toX + q * toZ) * close + water.seaTime.value * fast) - 1)) * 2 - 0.75) * high;
             sum *= water.sea.value;
+            sum -= water.whirl.value * HOLE.deep * Math.exp(-(x * x + z * z) / HOLE.wide ** 2);
             for (const ring of ringNow) {
               const front = (Math.hypot(x - ring.x, z - ring.z) - ring.age * RING_SPEED) / 2.6;
               sum += ring.power * Math.exp(-front * front) * Math.exp(-ring.age * 1.7) * Math.cos(front * 1.6);
@@ -153,7 +186,10 @@ export function buildSea() {
             return sum;
           },
           // `ringEvents`: every splash of the song, {t, x, z, power}, in the order of time. `fire`: {spot, paint}, a light on the water
-          show(t, {way, sea, storm, bolt, bands, beatAge, beatPower, danger, ringEvents, fireSpot, firePaint}) {
+          show(t, {way, sea, storm, bolt, bands, beatAge, beatPower, danger, ringEvents, fireSpot, firePaint, whirl = 0, aurora = 0, haste = 0}) {      // `haste`: 1 is the ship's full speed
+            water.whirl.value = whirl;
+            light.aurora.value = aurora;
+            for (let number = 0; number < VEILS; number += 1) light.veilList.value[number] = bands(number / (VEILS - 1) * 0.9);
             ringNow = ringEvents.filter((ring) => t >= ring.t && t < ring.t + 2.4).map((ring) => ({...ring, age: t - ring.t}))
               .sort((one, two) => two.power * Math.exp(-two.age * 1.7) - one.power * Math.exp(-one.age * 1.7)).slice(0, RINGS);
             water.ringList.value.forEach((place, number) => {
@@ -172,6 +208,7 @@ export function buildSea() {
             uniforms.beatAge.value = beatAge;
             uniforms.beatPower.value = beatPower;
             uniforms.danger.value = danger;
+            uniforms.haste.value = haste;
             fire.fireSpot.value.copy(fireSpot);
             fire.firePaint.value.copy(firePaint);
           }};

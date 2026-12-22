@@ -96,13 +96,13 @@ export function buildFireballs(eventList, {most = FIREBALLS, softGround = false,
 // Glowing pieces that fly, turn and fall. A broken tower at one side of the street, {t, x, y, z, count}, throws its lights into the street from
 // its whole height; a machine that bursts, with `whole` true, throws pieces of its own `colours` out of its middle to all sides. With `isMetal` the
 // pieces are torn sheets of metal in the scene's own light.
-export function buildDebris(eventList, random, colours = [0x16c8ff, 0x2a5bff, 0xff4be0], {isMetal = false} = {}) {
+export function buildDebris(eventList, random, colours = [0x16c8ff, 0x2a5bff, 0xff4be0], {isMetal = false, piece = null, skin = null} = {}) {    // `piece`, `skin`: another shape and material
   const pieceList = eventList.flatMap((event) => Array.from({length: event.count}, () => ({
     t: event.t, x: event.x + (random() - 0.5) * 4, y: event.whole ? event.y + (random() - 0.5) * 3 : random() * event.y * 1.6, z: event.z + (random() - 0.5) * 4,
     speed: [event.whole ? (random() - 0.5) * 50 : -Math.sign(event.x) * (4 + random() * 24), 10 + random() * 30, (random() - 0.35) * 34],
     size: (0.35 + random() * 1.1) * (event.size ?? 1), spin: [random() * 12 - 6, random() * 12 - 6], colour: colours[Math.floor(random() * colours.length)]})));
-  const shape = isMetal ? new THREE.TetrahedronGeometry(0.8).scale(1.5, 0.3, 0.85) : new THREE.BoxGeometry(1, 0.7, 1);
-  const material = isMetal ? new THREE.MeshStandardMaterial({metalness: 0.7, roughness: 0.4, flatShading: true}) : new THREE.MeshBasicMaterial();
+  const shape = piece ?? (isMetal ? new THREE.TetrahedronGeometry(0.8).scale(1.5, 0.3, 0.85) : new THREE.BoxGeometry(1, 0.7, 1));
+  const material = skin ?? (isMetal ? new THREE.MeshStandardMaterial({metalness: 0.7, roughness: 0.4, flatShading: true}) : new THREE.MeshBasicMaterial());
   const mesh = new THREE.InstancedMesh(shape, material, DEBRIS);
   mesh.castShadow = isMetal;
   mesh.frustumCulled = false;

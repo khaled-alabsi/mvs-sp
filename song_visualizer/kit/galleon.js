@@ -1,5 +1,6 @@
 // An old sailing ship of wood, 32 units long, its bow towards -z: hull, deck, cabin with lit windows, three masts, sails, ropes, lamps, cannons.
 import * as THREE from "three";
+import {drawSkull} from "./haunted.js";
 import {clamp, smooth} from "./song.js";
 
 const LONG = 26;
@@ -8,6 +9,9 @@ const DECK = 1.9;
 const MASTS = [{z: -6.6, high: 17, sails: [[10.4, 3.4, 8.2], [8, 8.8, 12.6], [5.6, 13.1, 15.8]]},          // of a sail: how wide, from, to
                {z: 0.2, high: 20.5, sails: [[11.6, 3.6, 9.4], [9.2, 10, 14.6], [6.4, 15.2, 18.6]]},
                {z: 7.2, high: 16, sails: [[8.6, 7, 10.8], [6.4, 11.4, 14.4]]}];
+// Where men stand: x, y, z, the way they look (0 is towards the stern)
+export const POSTS = [[2.5, 1.95, -7.6, 1.5], [-2.5, 1.95, -7.2, -1.6], [2.4, 1.95, 0.9, 1.4], [-2.3, 1.95, 2.2, -1.4], [2.2, 1.95, 3.9, 1.8], [-1.5, 3.25, -10.6, 2.7], [1.3, 3.25, -10.2, -2.8],
+                      [1.9, 4.35, 8.7, 1.2], [-1.8, 4.35, 9.6, -1.1], [0.2, 4.35, 11.6, 3.1]];
 export const CANNONS = [-7.4, -5, -2.6, -0.2, 2.2, 4.6].map((z) => ({z, y: 0.95, x: 3.75}));    // at each side
 
 const halfAt = (u) => WIDE * Math.sin(Math.min(1, u * 2.1 + 0.015) * Math.PI / 2) ** 0.75 * (1 - 0.24 * smooth(0.68, 1, u));
@@ -125,9 +129,10 @@ export function buildGalleon(random) {
   const mastTop = [];
   add(new THREE.CylinderGeometry(0.12, 0.3, 9.5, 10), darkWood, 0, 5.7, -LONG / 2 - 6.3, [-Math.PI / 2 + 0.36, 0, 0]);
   const sailList = [];
-  const cloth = new THREE.MeshStandardMaterial({
-    map: paint([512, 512], (pen, wide, high) => {
-      pen.fillStyle = "#d8cbb0";
+  // `mark`: a black sail with a skull in place of red stripes
+  const buildCloth = (mark) => new THREE.MeshStandardMaterial({
+    map: paint([1024, 1024], (pen, wide, high) => {
+      pen.fillStyle = mark ? "#2b2624" : "#cfc0a2";
       pen.fillRect(0, 0, wide, high);
       for (let number = 0; number < 900; number += 1) {
         pen.fillStyle = `rgba(${random() < 0.5 ? "70,50,30" : "255,250,235"},0.05)`;
@@ -136,10 +141,21 @@ export function buildGalleon(random) {
       pen.fillStyle = "rgba(60,42,26,0.55)";
       for (let x = 0; x < wide; x += wide / 8) pen.fillRect(x, 0, 2, high);
       for (const y of [0.3, 0.62]) pen.fillRect(0, y * high, wide, 3);
-      pen.fillStyle = "rgba(150,24,20,0.85)";
-      for (const x of [1, 3, 5]) pen.fillRect((x + 0.5) * wide / 7, 0, wide / 14, high);
+      if (mark) {
+        drawSkull(pen, wide / 2, high * 0.52, high * 0.86, "#e9e0cb", "#1c1816");
+      } else {
+        pen.fillStyle = "rgba(128,18,16,0.88)";
+        for (const x of [1, 3, 5]) pen.fillRect((x + 0.5) * wide / 7, 0, wide / 14, high);
+      }
+      for (let number = 0; number < 14; number += 1) {             // old cloth: patches and dark stains
+        pen.fillStyle = number % 3 ? "rgba(20,14,10,0.16)" : "rgba(160,130,95,0.3)";
+        pen.beginPath();
+        pen.ellipse(random() * wide, random() * high, 20 + random() * 60, 14 + random() * 50, random() * 3, 0, 7);
+        pen.fill();
+      }
     }), roughness: 0.85, side: THREE.DoubleSide, emissive: 0xffa050, emissiveIntensity: 0.05});
-  cloth.emissiveMap = cloth.map;
+  const [cloth, skullCloth] = [buildCloth(false), buildCloth(true)];
+  for (const one of [cloth, skullCloth]) one.emissiveMap = one.map;
   for (const {z, high, sails} of MASTS) {
     const foot = DECK + (z > 6 ? 2.4 : 0);
     add(new THREE.CylinderGeometry(0.16, 0.42, high - foot + 1, 12), darkWood, 0, (high + foot) / 2, z);
@@ -150,7 +166,7 @@ export function buildGalleon(random) {
       const sail = buildSurface(16, 12, (u, v) => {
         const narrow = 1 - 0.06 * v;
         return [(u - 0.5) * wide * narrow, from + (to - from) * v + (1 - v) * 0.5 * Math.sin(u * Math.PI), -1.5 * Math.sin(u * Math.PI) ** 0.8 * Math.sin((v * 0.86 + 0.02) * Math.PI) ** 0.8];
-      }, cloth);
+      }, sails[0][1] === from && z < 7 ? skullCloth : cloth);
       sail.position.z = z - 0.5;
       sail.castShadow = true;
       sailList.push(sail);
@@ -181,8 +197,13 @@ export function buildGalleon(random) {
   }
 
   // 3. Flag, lamps, cannons
-  const flag = buildSurface(14, 4, (u, v) => [0, v * 1.5, u * 3.4], new THREE.MeshStandardMaterial({color: 0xb3141a, side: THREE.DoubleSide, roughness: 0.8, emissive: 0x500508}));
-  flag.position.copy(mastTop[1]).setY(mastTop[1].y - 0.4);
+  const flagPaint = paint([512, 320], (pen, wide, high) => {
+    pen.fillStyle = "#0b0a0c";
+    pen.fillRect(0, 0, wide, high);
+    drawSkull(pen, wide * 0.46, high * 0.52, high * 0.95, "#f3ead6", "#0b0a0c");
+  });
+  const flag = buildSurface(18, 6, (u, v) => [0, v * 2.7, u * 4.4], new THREE.MeshStandardMaterial({map: flagPaint, side: THREE.DoubleSide, roughness: 0.8, emissive: 0xffffff, emissiveMap: flagPaint, emissiveIntensity: 0.3}));
+  flag.position.copy(mastTop[1]).setY(mastTop[1].y - 1.4);
   const flagRest = flag.geometry.attributes.position.array.slice();
   group.add(flag);
   const lampPaint = new THREE.MeshBasicMaterial({color: 0xffffff});
@@ -208,10 +229,11 @@ export function buildGalleon(random) {
   return {group, show(t, beat) {
     for (const sail of sailList) sail.scale.z = 1 + 0.12 * Math.sin(t * 1.3 + sail.position.z) + beat * 0.55;     // the wind blows into them at each beat
     cloth.emissiveIntensity = 0.05 + beat * 0.16;
+    skullCloth.emissiveIntensity = 0.12 + beat * 0.5;
     lampPaint.color.setRGB(2.4, 1.2, 0.36).multiplyScalar(0.7 + beat * 1.6);
     glass.color.setRGB(2.2, 1.1, 0.32).multiplyScalar(0.6 + beat * 0.9);
-    lamp.intensity = 55 + beat * 130;
-    lampBow.intensity = 24 + beat * 30;
+    lamp.intensity = 34 + beat * 46;
+    lampBow.intensity = 14 + beat * 14;
     const place = flag.geometry.attributes.position;
     for (let index = 0; index < place.count; index += 1) {
       const z = flagRest[index * 3 + 2];
