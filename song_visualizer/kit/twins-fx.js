@@ -1,6 +1,7 @@
 // What flies and flows in the song "War Inside": soft clouds of spray and smoke, drifting ice and embers, lightning, the thread between the two
 // hearts, the walls of light that a strike sends out, falling feathers, and the wave of both worlds that is as high as a mountain.
 import * as THREE from "three";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {NOISE, readEdge} from "./twins-world.js";
 import {clamp, mix} from "./song.js";
 
@@ -80,7 +81,7 @@ export function buildMotes(count, random) {
         place.x += sin(uTime * (0.5 + aSeed) + aSeed * 40.0) * 1.4;
         place.z += cos(uTime * 0.4 + aSeed * 17.0) * 1.1;
         vec4 seen = viewMatrix * vec4(place, 1.0);
-        vColour = mix(vec3(0.55, 0.85, 1.4), vec3(2.0, 0.55, 0.07), warm);
+        vColour = mix(vec3(0.35, 0.6, 1.1), vec3(2.0, 0.55, 0.07), warm);
         vShine = (0.45 + 0.55 * sin(uTime * (3.0 + aSeed * 5.0) + aSeed * 90.0)) * smoothstep(0.0, 4.0, place.y) * smoothstep(46.0, 34.0, place.y) * (1.0 + uBeat);
         gl_Position = projectionMatrix * seen;
         gl_PointSize = clamp(uScale * (60.0 + aSeed * 130.0) * (1.0 + uBeat * 0.5) / -seen.z, 1.0, 14.0);
@@ -186,7 +187,7 @@ export function buildShell(most = 4) {
         void main() {
           float tongue = fbm2(vec2(atan(spot.z, spot.x - uEdge) * 14.0 + uSeed, up * 2.0 - uAge * 9.0));
           float shape = pow(max(1.0 - up / (0.35 + tongue * 0.9), 0.0), 1.6) * (0.25 + 1.3 * smoothstep(0.3, 0.75, tongue));
-          vec3 colour = spot.x < uEdge ? vec3(0.3, 0.85, 2.0) : vec3(2.0, 0.55, 0.06);
+          vec3 colour = spot.x < uEdge ? vec3(0.08, 0.3, 0.8) : vec3(2.0, 0.55, 0.06);
           gl_FragColor = vec4(colour * shape * uPower * smoothstep(8.0, 30.0, distance(spot, cameraPosition)), 1.0);
         }`,
     }));
@@ -256,21 +257,24 @@ export function buildFalling(count, random) {
 // ---- The wave of both worlds ----
 
 // The side view of the wave, from the foot in front, up the hollow face, out to the lip, over the crest and down its back: [z, height 0 to 1]
-const PROFILE = [[26, 0], [16, 0.04], [8, 0.2], [3, 0.46], [1.2, 0.68], [2.4, 0.82], [6, 0.83], [10.5, 0.68], [9.6, 0.82], [6.4, 0.97], [1.5, 1.04], [-4, 1.0], [-11, 0.78], [-22, 0.36], [-40, 0]];
+const PROFILE = [[26, 0], [16, 0.04], [8, 0.2], [3, 0.46], [1.2, 0.68], [2.6, 0.82], [6.8, 0.83], [11, 0.68], [11.2, 0.52], [11.9, 0.7], [9.8, 0.89], [6.2, 1.0], [1.5, 1.04], [-4, 1.0], [-11, 0.78], [-22, 0.36], [-40, 0]];
 const WAVE_WIDE = 220;
 
 export function buildWave(uniforms) {
   const curve = new THREE.CatmullRomCurve3(PROFILE.map(([z, y]) => new THREE.Vector3(z, y * 16, 0)), false, "centripetal");
-  const along = 260;
-  const across = 110;
+  const along = 520;
+  const across = 170;
   const outline = curve.getSpacedPoints(across);
   const position = [];
   const share = [];
+  const next = [];
   const index = [];
   for (let i = 0; i <= along; i += 1) {
     for (let j = 0; j <= across; j += 1) {
       position.push((i / along - 0.5) * WAVE_WIDE, outline[j].y / 16, outline[j].x);
       share.push(j / across);
+      const after = outline[Math.min(across, j + 1)];
+      next.push(after.y / 16 - outline[j].y / 16 || -0.001, after.x - outline[j].x || -0.01);
       if (i < along && j < across) {
         const first = i * (across + 1) + j;
         index.push(first, first + across + 1, first + 1, first + 1, first + across + 1, first + across + 2);
@@ -280,43 +284,54 @@ export function buildWave(uniforms) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("aShare", new THREE.Float32BufferAttribute(share, 1));
+  geometry.setAttribute("aNext", new THREE.Float32BufferAttribute(next, 2));
   geometry.setIndex(index);
   // the share of the way along the side view at which the lip ends
   const tip = outline.reduce((best, spot, number) => (spot.y > 0.6 * 16 && spot.x > outline[best].x ? number : best), Math.round(across * 0.6)) / across;
   const own = {uHigh: {value: 0}, uZ: {value: 0}, uTip: {value: tip}};
   const material = new THREE.ShaderMaterial({
     uniforms: {...uniforms, ...own}, side: THREE.DoubleSide,
-    vertexShader: `attribute float aShare; uniform float uTime, uHigh, uZ; varying vec3 spot; varying float vShare; ${NOISE}
+    vertexShader: `attribute float aShare; attribute vec2 aNext; uniform float uTime, uHigh, uZ, uEdge; varying vec3 spot, side; varying float vShare; ${NOISE}
+      // a spot of the wave: \`x\` along it, \`s\` the share of the way along its side view, \`base\` that view's height 0 to 1 and depth
+      vec3 wave(float x, float s, vec2 base) {
+        float warm = smoothstep(-3.0, 3.0, x - uEdge);
+        // away from where the two stand the crest rises and breaks as it likes
+        float high = uHigh * (1.0 + (fbm2(vec2(x * 0.075 + 3.0, uTime * 0.35)) - 0.5) * (0.2 + 0.9 * smoothstep(9.0, 26.0, abs(x))));
+        vec3 place = vec3(x, base.x * high, uZ + base.y * clamp(uHigh / 15.0, 0.25, 1.6) + (fbm2(vec2(x * 0.06, uTime * 0.4)) - 0.5) * 9.0);
+        float lip = smoothstep(0.3, 0.55, s) * smoothstep(0.86, 0.62, s);
+        float grow = smoothstep(0.0, 0.14, s);
+        // water: quick swells, ribs up the face and torn tongues that curl from the lip
+        vec2 p = vec2(x * 0.2, s * 13.0 - uTime * 2.4);
+        float torn = pow(noise2(vec2(x * 0.5 + fbm2(vec2(x * 0.2, uTime)) * 3.0, uTime * 0.9)), 3.0);
+        float rib = noise2(vec2(x * 0.62, s * 2.0 - uTime * 0.5)) - 0.5;
+        vec3 water = vec3(0.0, (fbm2(p * 1.6 + 7.0) - 0.5) * 2.4 - lip * smoothstep(0.46, 0.57, s) * torn * 4.5,
+                          (fbm2(p) - 0.5) * 3.0 + lip * (torn * 5.5 + (fbm2(vec2(x * 0.19 + 11.0, uTime * 0.6)) - 0.5) * 6.0) + rib * 2.2 * smoothstep(0.6, 0.3, s));
+        // lava: slow heavy folds that roll over one another
+        float fold = sin(s * 46.0 - uTime * 1.3 + fbm2(vec2(x * 0.11, s * 3.0)) * 8.0);
+        float bulge = fbm2(vec2(x * 0.13, s * 6.0 - uTime * 0.55)) - 0.5;
+        vec3 lava = vec3(0.0, fold * 0.55 + bulge * 3.4, fold * 0.9 + bulge * 6.0 + lip * (fbm2(vec2(x * 0.16, uTime * 0.3)) - 0.4) * 5.0);
+        return place + mix(water, lava, warm) * grow;
+      }
       void main() {
         vShare = aShare;
-        float x = position.x;
-        // away from where the two stand the crest rises and breaks as it likes
-        float high = uHigh * (1.0 + (fbm2(vec2(x * 0.075 + 3.0, uTime * 0.35)) - 0.5) * (0.25 + 1.0 * smoothstep(9.0, 26.0, abs(x))));
-        vec3 place = vec3(x, position.y * high, uZ + position.z * clamp(uHigh / 15.0, 0.25, 1.0) + (fbm2(vec2(x * 0.06, uTime * 0.4)) - 0.5) * 9.0);
-        float lip = smoothstep(0.3, 0.55, aShare) * smoothstep(0.85, 0.6, aShare);
-        vec2 p = vec2(x * 0.22, aShare * 16.0 - uTime * 2.6);
-        place.z += ((fbm2(p) - 0.5) * 3.4 + lip * (fbm2(vec2(x * 0.5, uTime * 2.0)) - 0.35) * 3.6) * smoothstep(0.0, 0.12, aShare);
-        place.y += ((fbm2(p * 1.9 + 7.0) - 0.5) * 2.6 + lip * (noise2(vec2(x * 0.9, uTime * 3.0)) - 0.5) * 2.0) * smoothstep(0.0, 0.2, aShare);
-        // torn tongues that hang from the lip and ribs that run up the face
-        float torn = pow(noise2(vec2(x * 0.62 + fbm2(vec2(x * 0.2, uTime)) * 3.0, uTime * 0.9)), 3.0);
-        place.z += lip * (torn * 7.0 + (fbm2(vec2(x * 0.19 + 11.0, uTime * 0.6)) - 0.5) * 8.0);
-        place.y += lip * (fbm2(vec2(x * 0.27 + 5.0, uTime * 0.8)) - 0.5) * 6.0 * smoothstep(7.0, 15.0, abs(x));
-        place.y -= lip * smoothstep(0.45, 0.56, aShare) * torn * 5.0;
-        place.z += (noise2(vec2(x * 0.75, aShare * 2.0 - uTime * 0.5)) - 0.5) * 2.4 * smoothstep(0.02, 0.2, aShare) * smoothstep(0.6, 0.3, aShare);
-        spot = place;
-        gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
+        vec3 here = wave(position.x, aShare, position.yz);
+        vec3 alongX = wave(position.x + 0.45, aShare, position.yz) - here;
+        vec3 alongS = wave(position.x, aShare + 0.006, position.yz + aNext) - here;
+        side = cross(alongS, alongX);
+        spot = here;
+        gl_Position = projectionMatrix * viewMatrix * vec4(here, 1.0);
       }`,
-    fragmentShader: `uniform float uTime, uBeat, uEdge, uTip; varying vec3 spot; varying float vShare; ${NOISE}
+    fragmentShader: `uniform float uTime, uBeat, uEdge, uTip; varying vec3 spot, side; varying float vShare; ${NOISE}
       void main() {
         // the lip is torn into claws of water: holes eat in from its end
         float atTip = 1.0 - smoothstep(0.0, 0.085, abs(vShare - uTip));
         if (atTip > fbm2(vec2(spot.x * 0.9, vShare * 30.0 - uTime * 3.0)) * 1.55 - 0.12) discard;
-        vec2 p =vec2(spot.x * 0.3, vShare * 22.0 - uTime * 3.2);
-        vec3 face = normalize(cross(dFdx(spot), dFdy(spot)));
+        vec2 p = vec2(spot.x * 0.3, vShare * 22.0 - uTime * 3.2);
+        vec3 face = normalize(side);
         vec3 eye = normalize(cameraPosition - spot);
         if (dot(face, eye) < 0.0) face = -face;
         float ripple = fbm2(p * 2.6);
-        face = normalize(face + vec3(dFdx(ripple), dFdy(ripple), 0.0) * 1.2);
+        face = normalize(face + vec3(fbm2(p * 2.6 + vec2(0.3, 0.0)) - ripple, fbm2(p * 2.6 + vec2(0.0, 0.3)) - ripple, 0.0) * 1.6);
         float from = spot.x - uEdge + (fbm2(vec2(spot.y * 0.25 - uTime, spot.z * 0.2)) - 0.5) * 7.0;
         float warm = smoothstep(-0.4, 0.4, from);
         float crest = smoothstep(0.34, 0.6, vShare) * smoothstep(0.8, 0.62, vShare);
@@ -331,12 +346,15 @@ export function buildWave(uniforms) {
         float lace = (1.0 - smoothstep(0.02, 0.16, abs(fbm2(p * 2.4 + fbm2(p * 1.3) * 2.0) - 0.5))) * crest;
         float foam = smoothstep(0.6, 0.8, streak + crest * 0.12) * 0.8 + strand * 0.55 + lace * 0.75 + smoothstep(0.14, 0.02, vShare) * smoothstep(0.35, 0.6, fbm2(p * 3.0));
         water = mix(water, vec3(0.78, 0.92, 1.02) * (0.6 + ripple * 0.6), clamp(foam, 0.0, 1.0) * 0.9);
-        // lava: black crust that breaks over the glow
-        vec3 cell = cells(vec2(spot.x * 0.28, vShare * 17.0 - uTime * 1.5) + (streak - 0.5) * 1.6);
-        float crack = 1.0 - smoothstep(0.03, 0.22 + crest * 0.4, cell.y - cell.x);
-        float river = smoothstep(0.52, 0.72, streak);
-        vec3 lava = vec3(0.05, 0.02, 0.018) * (0.5 + ripple * 1.6) + vec3(0.25, 0.06, 0.02) * max(dot(face, eye), 0.0) * cell.z;
-        lava += mix(vec3(1.0, 0.09, 0.004), vec3(2.6, 0.95, 0.08), smoothstep(0.3, 0.8, ripple)) * clamp(crack * 0.9 + river + crest * smoothstep(0.45, 0.8, ripple), 0.0, 1.2) * (0.7 + uBeat * 0.5);
+        // lava: a heavy dark crust in folds, with fire in the troughs between them and in the splits of the crust
+        float fold = sin(vShare * 46.0 - uTime * 1.3 + fbm2(vec2(spot.x * 0.11, vShare * 3.0)) * 8.0);
+        float trough = smoothstep(-0.55, -0.98, fold + (fbm2(spot.xy * 0.35) - 0.5) * 0.9);
+        vec3 cell = cells(vec2(spot.x * 0.16, vShare * 9.0 - uTime * 0.8) + (streak - 0.5) * 1.4);
+        float split = 1.0 - smoothstep(0.02, 0.1 + crest * 0.2, cell.y - cell.x);
+        float grain = fbm2(vec2(spot.x * 1.3, vShare * 60.0 - uTime * 3.0));
+        float lit = max(dot(face, normalize(vec3(0.25, 0.75, 0.6))), 0.0);
+        vec3 lava = vec3(0.028, 0.016, 0.016) * (0.4 + grain * 1.6) + vec3(0.26, 0.085, 0.045) * pow(lit, 2.0) * (0.3 + grain) + vec3(0.5, 0.12, 0.03) * pow(1.0 - max(dot(face, eye), 0.0), 3.0) * 0.5;
+        lava += mix(vec3(0.95, 0.07, 0.003), vec3(2.5, 0.85, 0.06), smoothstep(0.3, 0.75, ripple)) * clamp(trough * 1.1 + split * 0.75 + crest * smoothstep(0.55, 0.85, ripple) * 0.8 + smoothstep(0.12, 0.0, vShare), 0.0, 1.2) * (0.7 + uBeat * 0.5);
         vec3 colour = mix(water, lava, warm);
         colour += vec3(2.4, 2.0, 2.2) * exp(-abs(from) * 1.3) * (0.5 + ripple);       // where they meet they hiss white
         gl_FragColor = vec4(mix(colour, vec3(0.5, 0.35, 0.4), smoothstep(100.0, 420.0, distance(spot, cameraPosition))), 1.0);
@@ -371,11 +389,63 @@ export function addSpray(clouds, t, {high, z, edgeX, random, list}) {
       clouds.add(x + 2 + age * 2, top - 0.6 + age * drop.lift * 4, z + 7.5 + drop.lift * 2, 0.5 + age * 1.2, tone, (1 - age) * 0.9, drop.seed + 0.7, 1.7);
     }
     else if (drop.kind === 1) clouds.add(x, 0.4 + age * (1.2 + drop.lift * 2.5), z + 17 + drop.lift * 8 + age * 6, 1.1 + age * 2.6, tone, Math.sin(Math.PI * age) * 0.34, drop.seed);
-    else clouds.add(x, top * (0.78 - age * 0.55), z + 9 + age * 4, 0.45 + drop.lift * 0.8, tone, (1 - age) * 0.8, drop.seed, 2.4);
+    else if (drop.kind === 2) clouds.add(x, top * (0.72 - age * 0.55), z + 11 + age * 4, 0.45 + drop.lift * 0.8, tone, (1 - age) * 0.8, drop.seed, 2.4);
+    else if (!warm) {                                     // foam that boils on the lip itself and rolls down from it
+      const scale = clamp(high / 15, 0.25, 1.6);
+      clouds.add(x + Math.sin(drop.seed * 40) * 2, high * (0.9 - age * 0.3 + drop.lift * 0.14), z + (7 + drop.lift * 4 + age * 1.5) * scale, 0.4 + drop.lift * 1.1, [0.86, 0.96, 1.06], Math.sin(Math.PI * age) * 0.9, drop.seed + 0.2);
+    }
   });
 }
 
-export const planSpray = (count, random) => Array.from({length: count}, (_, number) => ({kind: number % 3, x: (random() - 0.5) * (number % 5 ? 90 : 210), late: random(), speed: 0.6 + random() * 0.9,
+export const planSpray = (count, random) => Array.from({length: count}, (_, number) => ({kind: number % 4, x: (random() - 0.5) * (number % 5 ? 80 : 200), late: random(), speed: 0.6 + random() * 0.9,
                                                                                         lift: random(), seed: random()}));
 
-export const fade = (t, from, to, edge = 0.5) => clamp(Math.min(t - from, to - t) / edge);
+// ---- What flies off a blow ----
+
+// Splinters of ice to the side of light, drops of lava to the side of embers: each flies by a formula from the moment of its blow on.
+// `eventList` holds {t, x, y, z, power}
+export function buildShards(eventList, random) {
+  const most = 260;
+  const ice = new THREE.CylinderGeometry(0, 0.2, 1, 4, 1).translate(0, 0.5, 0);
+  const iceAll = mergeGeometries([ice, ice.clone().rotateX(Math.PI)]);
+  const skinList = [new THREE.MeshStandardMaterial({color: 0xd8f0ff, roughness: 0.1, metalness: 0.4, flatShading: true, emissive: 0x2a6aa8}),
+                    new THREE.MeshBasicMaterial({color: new THREE.Color(2.6, 0.72, 0.05)})];
+  const shapeList = [iceAll, new THREE.IcosahedronGeometry(0.2, 1)];
+  const group = new THREE.Group();
+  const sideList = [-1, 1].map((half, side) => {
+    const mesh = new THREE.InstancedMesh(shapeList[side], skinList[side], most);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    const pieceList = eventList.flatMap((event) => Array.from({length: Math.round(34 * event.power)}, () => ({
+      ...event, speed: new THREE.Vector3(half * (4 + random() * 24), random() * 24 - 7, random() * 16 - 7), life: 0.5 + random() * 0.6, size: (0.3 + random() ** 2 * 1.1) * (0.6 + event.power * 0.4), spin: random() * 30 - 15})));
+    return {mesh, side, half, pieceList};
+  });
+  const place = new THREE.Object3D();
+  const flying = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+
+  group.show = (t) => {
+    for (const {mesh, side, half, pieceList} of sideList) {
+      const seenList = pieceList.filter((piece) => t >= piece.t && t < piece.t + piece.life).slice(-most);
+      seenList.forEach((piece, number) => {
+        const age = t - piece.t;
+        const gone = (1 - Math.exp(-2.2 * age)) / 2.2;
+        const fall = side ? 26 : 12;
+        place.position.set(piece.x + half * 0.3, piece.y, piece.z).addScaledVector(piece.speed, gone);
+        place.position.y -= fall * age * age * 0.5;
+        flying.copy(piece.speed).multiplyScalar(Math.exp(-2.2 * age)).y -= fall * age;
+        const fast = flying.length();
+        place.quaternion.setFromUnitVectors(up, flying.normalize());
+        if (!side) place.rotateX(piece.spin * age);
+        const size = piece.size * (1 - (age / piece.life) ** 2);
+        place.scale.set(size, size * (side ? 1 + fast * 0.09 : 1.5), size);          // a fast drop is drawn long
+        place.updateMatrix();
+        mesh.setMatrixAt(number, place.matrix);
+      });
+      mesh.count = seenList.length;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+
+  return group;
+}
