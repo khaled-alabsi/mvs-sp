@@ -18,6 +18,7 @@
 import * as THREE from "three";
 import {Song, buildRandom} from "./kit/song.js";
 import {buildCity} from "./scenes/city.js";
+import {buildFighter} from "./scenes/fighter.js";
 import {buildMarbles} from "./scenes/marbles.js";
 import {buildReactor} from "./scenes/reactor.js";
 import {buildRobotBattle} from "./scenes/robot.js";
@@ -26,7 +27,7 @@ import {buildSpeakers} from "./scenes/speakers.js";
 import {buildTunnel} from "./scenes/tunnel.js";
 
 const BUILDERS = {ship: buildShip, reactor: buildReactor, city: buildCity, tunnel: buildTunnel, marbles: buildMarbles,
-                  speakers: buildSpeakers, robot: buildRobotBattle};
+                  speakers: buildSpeakers, robot: buildRobotBattle, fighter: buildFighter};
 const LONGEST_SHOT_BEATS = 16;    // of a merged video; a longer part of the song gets more than one scene
 const FLASH_S = 0.35;
 

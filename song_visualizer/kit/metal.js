@@ -39,7 +39,9 @@ const SURFACE = `
     vec3 r1 = cross(dy, side), r2 = cross(side, dx);
     float det = dot(dx, r1);
     vec3 slope = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2);
-    return normalize(abs(det) * side - slope);
+    vec3 bent = abs(det) * side - slope;
+    float long_ = length(bent);
+    return long_ > 1e-7 ? bent / long_ : side;    // at a grazing edge it is 0, and a broken value would spread through the glow
   }`;
 
 // `plate` is how large a plate is, `wear` how used the paint is, 0 to 1

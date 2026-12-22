@@ -30,8 +30,9 @@ const NOISE = `
   }`;
 
 // Balls of fire that burn out into smoke, always turned to the camera. `eventList` holds {t, x, y, z, size, life, seed}, and `cold`, 0 to 1, for a ball
-// that is smoke from the start. `most` is how many are drawn at once; with `softGround` a ball fades into the ground in place of being cut by it.
-export function buildFireballs(eventList, {most = FIREBALLS, softGround = false} = {}) {
+// that is smoke from the start, and `move`, [x, y, z] units a second, for a ball that flies and slows down. `most` is how many are drawn at once; with
+// `softGround` a ball fades into the ground in place of being cut by it. `heat` holds the colours from the coolest fire to the hottest.
+export function buildFireballs(eventList, {most = FIREBALLS, softGround = false, heat = [[0.85, 0.08, 0.01], [1, 0.42, 0.05], [1.3, 1.05, 0.6]], clear = 0} = {}) {    // `clear`: a ball nearer to the camera than this is left out
   const geometry = new THREE.PlaneGeometry(2, 2);
   const shareList = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
   const seedList = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
@@ -40,10 +41,10 @@ export function buildFireballs(eventList, {most = FIREBALLS, softGround = false}
   geometry.setAttribute("aSeed", seedList);
   geometry.setAttribute("aCold", coldList);
   const mesh = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: {softGround: {value: softGround ? 1 : 0}},
+    transparent: true, depthWrite: false, uniforms: {softGround: {value: softGround ? 1 : 0}, heatList: {value: heat.map((colour) => new THREE.Vector3(...colour))}},
     vertexShader: `attribute float aShare, aSeed, aCold; varying float share, seed, cold, high; varying vec2 at;
       void main() { share = aShare; seed = aSeed; cold = aCold; at = position.xy; vec4 place = modelMatrix * instanceMatrix * vec4(position, 1.0); high = place.y; gl_Position = projectionMatrix * viewMatrix * place; }`,
-    fragmentShader: `${NOISE} uniform float softGround; varying float share, seed, cold, high; varying vec2 at;
+    fragmentShader: `${NOISE} uniform float softGround; uniform vec3 heatList[3]; varying float share, seed, cold, high; varying vec2 at;
       void main() {
         vec3 p = vec3(at * 2.6, seed * 31.0 + share * 1.7);
         p.xy += (soft(p * 1.3 + 9.0) - 0.5) * 1.6;
@@ -52,24 +53,29 @@ export function buildFireballs(eventList, {most = FIREBALLS, softGround = false}
         float body = smoothstep(0.95, 0.7, far_ + share * 0.25) * smoothstep(1.0, 0.86, length(at));
         float heat = clamp((1.15 - far_) * 1.5 - share * 1.75 + (cloud - 0.4) * 0.9 - cold * 2.0, 0.0, 1.0);
         vec3 smoke = mix(vec3(0.055, 0.04, 0.065), vec3(0.11, 0.06, 0.05) * (0.7 + at.y * 0.5), cold) * (0.5 + cloud);
-        vec3 colour = mix(smoke, vec3(0.85, 0.08, 0.01), smoothstep(0.0, 0.3, heat));
-        colour = mix(colour, vec3(1.0, 0.42, 0.05), smoothstep(0.25, 0.6, heat));
-        colour = mix(colour, vec3(1.3, 1.05, 0.6), smoothstep(0.6, 1.0, heat));
+        vec3 colour = mix(smoke, heatList[0], smoothstep(0.0, 0.3, heat));
+        colour = mix(colour, heatList[1], smoothstep(0.25, 0.6, heat));
+        colour = mix(colour, heatList[2], smoothstep(0.6, 1.0, heat));
         body *= mix(1.0, smoothstep(0.0, 0.25, share) * 0.62, cold) * mix(1.0, smoothstep(0.0, 3.5, high), softGround);
         gl_FragColor = vec4(colour, body * (1.0 - smoothstep(0.55, 1.0, share)));
       }`}), most);
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
   const place = new THREE.Object3D();
+  const flown = new THREE.Vector3();
+  const seenFrom = new THREE.Vector3();
   mesh.show = (t, camera) => {
     const seenList = eventList.filter((event) => t >= event.t && t < event.t + event.life).sort((one, other) => one.z - other.z).slice(-most);
+    if (clear > 0) mesh.worldToLocal(seenFrom.copy(camera.position));
     for (let index = 0; index < most; index += 1) {
       const event = seenList[index];
       coldList.setX(index, event?.cold ?? 0);
       const share = event ? (t - event.t) / event.life : 1;
       if (event) place.position.set(event.x, event.y + share * event.size * 0.55, event.z);
+      if (event?.move) place.position.addScaledVector(flown.set(...event.move), (1 - Math.exp(-1.6 * (t - event.t))) / 1.6);
       place.quaternion.copy(camera.quaternion);
-      place.scale.setScalar(event ? event.size * (0.25 + 0.95 * (1 - (1 - share) ** 4)) : 0.0001);
+      const isTooNear = clear > 0 && seenFrom.distanceTo(place.position) < clear;
+      place.scale.setScalar(event && !isTooNear ? event.size * (0.25 + 0.95 * (1 - (1 - share) ** 4)) : 0.0001);
       place.updateMatrix();
       mesh.setMatrixAt(index, place.matrix);
       shareList.setX(index, share);
@@ -209,8 +215,8 @@ export function buildBlasts(blastList) {
   }};
 }
 
-export function buildArsenal({song, random, away, shipX, shipY, rowGap, canyon}) {
-  const spanList = song.findExtremeSpans();
+// `spanList`: when the weapons are used, the song's loudest parts if it is left out. `big`: how much larger the fire is than for the small towers
+export function buildArsenal({song, random, away, shipX, shipY, rowGap, canyon, spanList = song.findExtremeSpans(), big = 1, rubble = {}}) {    // `rubble`: {colours, isMetal} of the pieces that fly
   const isInside = (t, before = 0) => spanList.some((span) => t >= span.from - before && t < span.to - 0.4);
 
   // 1. The bombs: one the moment an extreme part starts, then one every few beats
@@ -251,15 +257,15 @@ export function buildArsenal({song, random, away, shipX, shipY, rowGap, canyon})
   // 4. What is seen of it
   const world = new THREE.Group();
   const fireballs = buildFireballs([
-    ...missileList.map(({t, target}) => ({t, x: target.x * 0.93, y: target.y, z: target.z + 2, size: 8 + random() * 5, life: FIREBALL_S * (0.8 + random() * 0.4), seed: random()})),
+    ...missileList.map(({t, target}) => ({t, x: target.x * 0.93, y: target.y, z: target.z + 2, size: (8 + random() * 5) * big, life: FIREBALL_S * (0.8 + random() * 0.4), seed: random()})),
     ...bombList.flatMap(({t, x, z}) => [
       {t, x, y: 7, z, size: 34, life: 1.9, seed: random()}, {t: t + 0.06, x, y: 26, z: z - 4, size: 24, life: 2.0, seed: random()},
-      ...Array.from({length: 10}, (_, number) => ({t: t + 0.12 + number * 0.05, x: x + (random() - 0.5) * 34, y: 4 + random() * 15, z: z + (random() - 0.5) * 60, size: 10 + random() * 9, life: 1.4, seed: random()}))])]);
+      ...Array.from({length: 10}, (_, number) => ({t: t + 0.12 + number * 0.05, x: x + (random() - 0.5) * 34, y: 4 + random() * 15, z: z + (random() - 0.5) * 60, size: (10 + random() * 9) * big, life: 1.4, seed: random()}))])], {most: Math.round(FIREBALLS * big)});
   const debris = buildDebris([...missileList.map(({t, target}) => ({t, x: target.x, y: target.y, z: target.z, count: 20})),
                               ...bombList.flatMap(({t, z}) => Array.from({length: 12}, (_, number) => {
                                 const far = (number % 6) * 13 * (number % 2 ? 1 : -1);
                                 return {t: t + Math.abs(far) / BLAST_SPEED, x: (number < 6 ? 1 : -1) * canyon, y: 10, z: z + far, count: 16};
-                              }))], random);
+                              }))], random, rubble.colours, {isMetal: rubble.isMetal});
   const sparks = buildSparks([
     ...missileList.map(({t, target}) => ({t, x: target.x * 0.9, y: target.y, z: target.z, colour: 0xffa033, count: 90, speed: 52, life: 0.9, size: 2.4})),
     ...bombList.map(({t, x, z}) => ({t, x, y: 5, z, colour: 0xff7a22, count: 2200, speed: 135, life: 1.9, size: 4.5, lift: 1.1}))], random, {drag: 2.6, fall: 16});
@@ -282,7 +288,7 @@ export function buildArsenal({song, random, away, shipX, shipY, rowGap, canyon})
   world.add(bomb, ...blasts.partList);
 
   return {
-    world, isInside,
+    world, isInside, findFall, bombList, missileList,
     // How much of a tower still stands, 1 to 0.1, and how far it leans
     readTower(row, side, outer, t) {
       const age = t - findFall(row, side, outer);
