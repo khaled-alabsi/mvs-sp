@@ -101,9 +101,11 @@ export function buildHeroScene({renderer, song, random}) {
   const calmList = viewList.filter((view) => !view.isLoud).sort((one, two) => song.read(song.intensity, one.t + 1) - song.read(song.intensity, two.t + 1));
   viewList.forEach((view, place) => {
     const beats = view.end - view.first;
-    const bag = (view.isLoud ? WILD_DEEDS : calmList.indexOf(view) < calmList.length / 2 ? QUIET_DEEDS : LOUD_DEEDS)
-      .filter((deed) => deed !== viewList[place - 1]?.deed && deed !== viewList[place - 2]?.deed && (beats >= 7 || !["tank", "giant"].includes(deed)));
-    view.deed = place ? pick(bag) : "soar";
+    const fitting = (view.isLoud ? WILD_DEEDS : calmList.indexOf(view) < calmList.length / 2 ? QUIET_DEEDS : LOUD_DEEDS)
+      .filter((deed) => beats >= 7 || !["tank", "giant"].includes(deed));
+    // Another deed than the last two; when none is left, than the last one; when that leaves none either, any that fits
+    const bag = [2, 1, 0].map((back) => fitting.filter((deed) => !viewList.slice(Math.max(0, place - back), place).some((one) => one.deed === deed))).find((list) => list.length);
+    view.deed = place && bag ? pick(bag) : "soar";
     view.name = pick(VIEWS[view.deed].filter((name) => name !== viewList[place - 1]?.name) .concat(VIEWS[view.deed].length > 1 ? [] : VIEWS[view.deed]));
     view.side = random() < 0.5 ? -1 : 1;
   });
