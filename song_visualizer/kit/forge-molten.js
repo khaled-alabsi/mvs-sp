@@ -31,8 +31,8 @@ function buildStreamMaterial(uniforms, {out, high, wide, speed = 1.5}) {
         float fine = fNoise(vec3(round_ * 30.0, run * 4.0, 2.0));
         float heat = clamp(face * face * 0.95 + (streak - 0.5) * 0.9 + (fine - 0.5) * 0.25 - along * 0.18, 0.0, 1.0);
         vec3 colour = mix(vec3(0.16, 0.018, 0.004), vec3(1.0, 0.19, 0.008), smoothstep(0.02, 0.42, heat));
-        colour = mix(colour, vec3(2.2, 0.85, 0.08), smoothstep(0.42, 0.72, heat));
-        colour = mix(colour, vec3(3.1, 2.3, 1.0), smoothstep(0.74, 0.95, heat));
+        colour = mix(colour, vec3(1.7, 0.6, 0.04), smoothstep(0.42, 0.72, heat));
+        colour = mix(colour, vec3(2.4, 1.55, 0.5), smoothstep(0.78, 0.98, heat));
         gl_FragColor = vec4(haze(colour * (1.0 + beat * 0.35), far_ * 0.6), 1.0);
       }`,
   });

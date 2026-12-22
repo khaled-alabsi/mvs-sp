@@ -44,7 +44,8 @@ export function buildStreaks(eventList, random, {gravity = 30, drag = 1.6, width
         vec2 across = long_ > 1e-4 ? vec2(-way.y, way.x) / long_ : vec2(1.0, 0.0);
         vec4 seen = mix(tail, head, position.y);
         seen.xy += across * position.x * width * aTime.z * (1.0 - share * 0.5);
-        vColour = aColour * pow(1.0 - share, 1.3) * 3.4; side_ = position.x; along = position.y;
+        vColour = aColour * pow(1.0 - share, 1.3) * 3.4 * smoothstep(6.0, 26.0, -head.z);    // one right before the lens would be a white slab
+        side_ = position.x; along = position.y;
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: `varying vec3 vColour; varying float side_, along;
@@ -150,18 +151,22 @@ function buildFrameShapes() {
 }
 
 // A glowing block of metal under the hammer, its skin dark in places
-function buildBillet() {
+export function buildBillet() {
   const material = new THREE.ShaderMaterial({
     uniforms: {now: {value: 0}, flare: {value: 0}, ...HAZE_UNIFORMS},
     vertexShader: "varying vec3 spot; varying float far_; void main() { spot = position; vec4 seen = modelViewMatrix * vec4(position, 1.0); far_ = -seen.z; gl_Position = projectionMatrix * seen; }",
     fragmentShader: `uniform float now, flare; varying vec3 spot; varying float far_; ${NOISE_GLSL} ${HAZE_GLSL}
       void main() {
         float crust = fCloud(spot * 0.9 + vec3(0.0, now * 0.1, 0.0));
-        float middle = 1.0 - clamp(length(spot.xz / vec2(4.6, 3.6)), 0.0, 1.0);
-        float heat = clamp(middle * 0.55 + (0.5 - crust) * 1.1 + flare * 0.85, 0.0, 1.0);    // bright on the blow, then it cools and crusts over
-        vec3 colour = mix(vec3(0.12, 0.02, 0.01), vec3(1.25, 0.22, 0.01), smoothstep(0.05, 0.5, heat));
-        colour = mix(colour, vec3(2.0, 1.15, 0.3), smoothstep(0.5, 0.9, heat));
-        colour = mix(colour, vec3(2.6, 2.2, 1.5), smoothstep(0.85, 1.0, heat) * (0.4 + flare));
+        float edge_ = max(abs(spot.x) / 4.3, abs(spot.z) / 3.1);
+        float middle = 1.0 - clamp(length(spot.xz / vec2(4.0, 2.9)), 0.0, 1.0);
+        float heat = clamp(middle * 0.95 + (0.5 - crust) * 0.9 + flare * 0.5 * (0.4 + middle) - smoothstep(0.55, 1.0, edge_) * 0.35, 0.0, 1.0);     // a white core, red rims
+        vec3 colour = mix(vec3(0.07, 0.012, 0.008), vec3(0.85, 0.11, 0.004), smoothstep(0.05, 0.45, heat));
+        colour = mix(colour, vec3(1.7, 0.7, 0.07), smoothstep(0.45, 0.75, heat));
+        colour = mix(colour, vec3(2.6, 2.1, 1.2), smoothstep(0.75, 1.0, heat) * (0.55 + flare * 0.45));
+        // Dark scale lies on it in flakes; a blow breaks them off and the bright metal shows
+        float scale_ = smoothstep(0.52 + flare * 0.3, 0.6 + flare * 0.3, fNoise(spot * 2.4) * 0.65 + fNoise(spot * 5.5) * 0.35);
+        colour = mix(colour, vec3(0.05, 0.022, 0.02) + colour * 0.08, scale_ * (1.0 - middle * 0.35));
         gl_FragColor = vec4(haze(colour, far_ * 0.6), 1.0);
       }`,
   });
@@ -347,7 +352,7 @@ export function buildRig(shapes, {hitList, random, isFist = false, isStamp = fal
       flash.material.uniforms.shine.value = age < 0.3 ? force * (1 - age / 0.3) ** 2 * 1.3 : 0;
       ring.visible = age < 0.55;
       ring.scale.setScalar(3 + 40 * (1 - Math.exp(-age * 5)));
-      ring.material.uniforms.shine.value = force * Math.max(0, 1 - age / 0.55) ** 2 * 0.9;
+      ring.material.uniforms.shine.value = force * Math.max(0, 1 - age / 0.55) ** 2 * 0.45;
       for (const puffs of [dust, rust]) puffs.setTall(height);
       dust.show(age, force * 0.9);
       rust.show(age - 0.05, force);

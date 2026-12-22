@@ -8,7 +8,7 @@ import * as THREE from "three";
 import {BANDS, FOCUS_UNIFORMS, HAZE_UNIFORMS, LEVELS, NOISE_GLSL, SHAFT, box, buildChainGeometry, buildGear, buildGlow, buildIron, drum, rivetRow, weld} from "../kit/forge-common.js";
 import {buildGuests} from "../kit/forge-guests.js";
 import {buildKing} from "../kit/forge-king.js";
-import {RIG_REACH,buildForgeShapes, buildPuffs, buildRig, buildStreaks} from "../kit/forge-machines.js";
+import {BEAM_HIGH, RIG_REACH, buildBillet,buildForgeShapes,buildPuffs, buildRig, buildStreaks} from "../kit/forge-machines.js";
 import {buildBreach, buildFlood, buildRiver} from "../kit/forge-molten.js";
 import {buildShaft, wallTurn} from "../kit/forge-shaft.js";
 import {clamp, mix, smooth} from "../kit/song.js";
@@ -45,8 +45,7 @@ const KING_VIEWS = {
   kingStrike: {from: [-28, 15, 36], to: [-20, 12, 42], look: [1, 17, 6], fov: 66},
   kingWide: {from: [-32, 32, 40], to: [-16, 26, 50], look: [0, 21, 0], fov: 66},
   kingFeet: {from: [5, 1.5, 27], to: [2, 2, 23], look: [0, 25, 0], fov: 74},              // from the floor before his feet, up at him
-  kingShoulder: {from: [25, 51, -5], to: [22, 48, -9], look: [8, 11, 16], fov: 62},       // past his hammer shoulder, down onto the anvil
-  kingSideBlow: {from: [27, 12, 41], to: [21, 9, 43], look: [1, 19, 7], fov: 68},         // the blow seen from his hammer side
+  kingSideBlow: {from: [34, 27, 29], to: [31, 22, 33], look: [2, 17, 9], fov: 68},        // the blow seen from his hammer side, over the anvil
   kingHand: {from: [-20, 20, 30], to: [-20, 20, 30], look: [0, 27, 0], fov: 60},          // placed by his hand, see below
 };
 
@@ -233,13 +232,23 @@ export function buildForge({renderer, song, random}) {
   king.pose(0, {swing: 1});
   const strikeSpot = king.hammerHead.getWorldPosition(new THREE.Vector3());
   const block = new THREE.Mesh(weld([drum(3, 4.6, 3.2, 8, 0, 1.6, 0), box(8.6, 1.9, 7.6, 0, 4.15, 0, 0.45), drum(5, 5.4, 0.8, 8, 0, 0.4, 0)]), floorIron);
-  const anvilHigh = Math.max(2, strikeSpot.y - 7.5);
+  const anvilHigh = Math.max(2, strikeSpot.y - 7.6);        // the billet's top is where the hammer's face comes to rest
   block.scale.y = anvilHigh / 5.1;
   block.position.set(strikeSpot.x, 0, strikeSpot.z);
   block.castShadow = block.receiveShadow = true;
-  const glowing = new THREE.Mesh(box(6, 0.7, 4.6, 0, 0, 0, 0.3), new THREE.MeshBasicMaterial({color: new THREE.Color(2.4, 0.9, 0.12)}));
-  glowing.position.set(strikeSpot.x, anvilHigh + 0.2, strikeSpot.z);
-  court.add(block, glowing);
+  const glowing = buildBillet();
+  glowing.scale.set(0.85, 1, 0.9);
+  glowing.position.set(strikeSpot.x, anvilHigh + 1.3, strikeSpot.z);
+  // Flakes of scale that break off the hot block at each blow
+  const flakes = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.55).scale(1.3, 0.25, 1), new THREE.MeshBasicMaterial({color: 0xffffff}), 60);
+  flakes.frustumCulled = false;
+  const flakeList = Array.from({length: 60}, () => {
+    const turn = random() * Math.PI * 2;
+    return {x: Math.cos(turn) * (6 + random() * 12), z: Math.sin(turn) * (6 + random() * 12), up: 6 + random() * 16, spin: random() * 14 - 7, size: 0.4 + random()};
+  });
+  const flakeColour = new THREE.Color();
+  flakes.setColorAt(0, flakeColour);
+  court.add(block, glowing, flakes);
   const kingHits = pulseList.filter((pulse, number) => kingSpan && number % 2 === 0 && pulse.t > kingSpan.from + WAKE_S && pulse.t < kingSpan.to + 0.1);
   const kingSparks = buildStreaks(kingHits.flatMap(({t, s}) => [{t, x: strikeSpot.x, y: anvilHigh + 1, z: strikeSpot.z, count: Math.round(260 + 200 * s), speed: 60, life: 1.1, colour: 0xffa020, up: 0.75},
                                                               {t, x: strikeSpot.x, y: anvilHigh + 1, z: strikeSpot.z, count: 90, speed: 34, life: 1.6, colour: 0xffe4b0, up: 1}]),
@@ -286,7 +295,38 @@ export function buildForge({renderer, song, random}) {
   }));
   halo.scale.set(34, 34, 1);
   halo.position.set(0, 30, -13);
-  court.add(halo);
+  const headLight = new THREE.Mesh(halo.geometry, halo.material.clone());        // the brightest of it stands right behind his head
+  headLight.material.uniforms.now = clock.now;
+  headLight.scale.set(17, 17, 1);
+  court.add(halo, headLight);
+  const headAt = new THREE.Vector3();
+  const seen = new THREE.Vector3();
+  // Widens and tips the view until his head and the whole crown are in the picture
+  function holdHead() {
+    const far = Math.hypot(eye.x, eye.z);
+    if (far > 34) eye.set((eye.x * 34) / far, eye.y, (eye.z * 34) / far);
+    const spread = (fov_) => (isTall ? Math.min(95, fov_ * 1.4) : fov_);
+    const own = camera.fov;
+    let wideNow = own;
+    king.head.localToWorld(headAt.set(0, 2.5, 0));
+    for (let round = 0; round < 40; round += 1) {
+      camera.fov = spread(wideNow);
+      camera.updateProjectionMatrix();
+      camera.lookAt(look);
+      camera.updateMatrixWorld();
+      let [top, bottom, side] = [-9, 9, 0];
+      for (const [x, y] of [[-4.5, 10.5], [4.5, 10.5], [0, 12], [0, -0.5], [-4, 2.5], [4, 2.5]]) {
+        king.head.localToWorld(seen.set(x, y, 0)).project(camera);
+        [top, bottom, side] = [Math.max(top, seen.y), Math.min(bottom, seen.y), Math.max(side, Math.abs(seen.x))];
+      }
+      if (top < 0.88 && bottom > -0.92 && side < 0.92) break;
+      if (top - bottom > 1.7 || side >= 0.92) {
+        wideNow = Math.min(84, wideNow * 1.04);
+        look.lerp(headAt, 0.05);
+      } else look.y += top >= 0.88 ? 1.3 : -1.3;
+    }
+    camera.fov = wideNow;
+  }
   scene.add(court);
 
   // 7. The falls and the flood of the burst, and the bridges they bring down
@@ -397,13 +437,15 @@ export function buildForge({renderer, song, random}) {
   }
   const bags = {calm: ["hammer", "shaftDown", "low", "far", "shaftUp", "close", "ladder", "river", "wall", "high", "furnace", "gears", "up", "side", "down", "ride"],
                 loud: ["close", "shaftDown", "ride", "low", "ladder", "far", "shaftUp", "hammer", "furnace", "down", "river", "side", "wall"],
-                king: ["kingLow", "kingSideBlow", "kingShoulder", "kingFace", "kingFeet", "kingWide", "kingHand", "kingSideBlow", "kingShoulder", "kingLow", "kingFeet", "kingStrike", "kingHand", "kingWide"],breach: ["curtain", "floodUp", "hammer", "breachSide", "ride", "floodUp", "curtain", "close"],
+                king: ["kingLow", "kingSideBlow", "kingFace", "kingFeet", "kingWide", "kingHand", "kingSideBlow", "kingLow", "kingFeet", "kingStrike", "kingHand", "kingWide"],
+                breach: ["curtain", "floodUp", "hammer", "breachSide", "ride", "floodUp", "curtain", "close"],
                 wheel: ["wheelUp", "wheelSide", "wheelUp", "close"]};
   const bagAt = Object.fromEntries(Object.keys(bags).map((name) => [name, 0]));
   const guestBag = ["lantern", "moths", "drop", "ghosts", "smith"];
   let guestAt = Math.floor(random() * guestBag.length);
   let angle = random() * Math.PI * 2;
   let calmCount = 0;
+  let downCount = 0;
   const shotList = startList.map((t, number) => {
     const to = startList[number + 1] ?? song.seconds;
     const span = eventAt(t + 0.1);
@@ -413,9 +455,10 @@ export function buildForge({renderer, song, random}) {
     bagAt[kind] += 1;
     if (number === 0) name = "open";
     if (Math.abs(t - findBeat(stampT - 1.8)) < 0.05) name = "stamp";
-    if (t >= landT - 0.05) name = t < landT + 3.5 ? "kingWide" : t < landT + 7 ? "kingFeet" : "kingShoulder";
+    if (t >= landT - 0.05) name = t < landT + 3.5 ? "kingWide" : t < landT + 7 ? "kingFeet" : "kingFace";
     angle += 1.5 + random() * 1.8;
     const shot = {t, to, name, kind, angle, side: random() < 0.5 ? -1 : 1, depth: depthAt((t + to) / 2), rig: (number % 3 === 2 && name !== "ride") ? "fist" : "block", guest: null};
+    if (name === "shaftDown") shot.variant = downCount++;
     if (name === "stamp") shot.rig = "stamp";
     else if (kind === "calm" && !(name in KING_VIEWS) && name !== "open" && name !== "gears") {
       calmCount += 1;
@@ -589,6 +632,36 @@ export function buildForge({renderer, song, random}) {
       below = 290;
       aboveAll = isDown ? 130 : 220;
       shadowAt = rig.group.position.clone();
+      // No two looks down are alike: its height over the forge, its tilt and what passes the lens change each time
+      if (isDown && shot.variant % 4 === 1) {                        // slanted, from the side, past a ladder
+        placeRig(rig, shot, t, {ahead: 30, follow: 0.85});
+        polar(turn + Math.PI, 27, -depth + 14, eye);
+        polar(turn, 16, -depth - 42, look);
+        camera.up.set(Math.sin(turn + 0.9) * 0.45, 1, -Math.cos(turn + 0.9) * 0.45).normalize();
+        nearChain.visible = false;
+        nearLadder.visible = true;
+        polar(turn + Math.PI - 0.22, 24, -shot.depth + 50, nearLadder.position);
+        nearLadder.rotation.set(0, wallTurn(turn + Math.PI - 0.22), 0);
+        fov = 62;
+      } else if (isDown && shot.variant % 4 === 2) {                 // straight over a river that lies across the shaft, falling past it
+        nearChain.visible = false;
+        polar(turn, 3, -shot.depth - 26, river.position);
+        river.rotation.set(0, turn * 0.5, 0);
+        river.visible = true;
+        placeRig(rig, shot, t, {ahead: 92, follow: 0.85});
+        polar(turn + Math.PI, 17, -depth + 8, eye);
+        polar(turn, 9, -depth - 70, look);
+        fov = 74;
+      } else if (isDown && shot.variant % 4 === 3) {                 // low over the forge itself, as if about to land on its crossbeam
+        placeRig(rig, shot, t, {ahead: 58, follow: 0.96});
+        rig.group.localToWorld(eye.set(shot.side * mix(15, 8, share), BEAM_HIGH + 24 - share * 9, 30));
+        rig.group.localToWorld(look.set(0, -6, -2));
+        camera.up.copy(UP);
+        polar(turn + 2.6, 12, -shot.depth + 20, nearChain.position);
+        focus.copy(rig.group.position);
+        wide = 30;
+        fov = 58;
+      }
     } else if (shot.name === "ladder") {
       placeRig(rig, shot, t, {turn: shot.angle + 1.9, ahead: 26, follow: 0.85});
       polar(shot.angle - 0.16 * shot.side, 33, -depth + 5, eye);
@@ -704,7 +777,7 @@ export function buildForge({renderer, song, random}) {
       let roar = 0;
       let heat = 1;
       if (isAwake) {
-        rise = smooth(0.3, WAKE_S - 0.4, age);
+        rise = 0.66 + 0.34 * smooth(0.3, WAKE_S - 0.4, age);        // stooped as he wakes, never a heap
         roar = smooth(WAKE_S - 1.2, WAKE_S - 0.5, age) * smooth(WAKE_S + 1.2, WAKE_S + 0.4, age);
         heat = smooth(0.1, 1.6, age);
         const place = kingHits.findLastIndex((item) => item.t <= t);
@@ -725,9 +798,7 @@ export function buildForge({renderer, song, random}) {
       king.pose(t, {swing, rise, kneel, beat: beat * (isAwake ? 1 : 0.3), heat, roar, turn: isAwake ? Math.sin(t * 0.45) * 0.3 * (1 - swing) : 0});
       lightKing(t);
       halo.material.uniforms.colour.value.copy(phase.back).multiplyScalar(0.95 + beat * 0.3 + blow * 0.4);
-      halo.lookAt(eye);                                             // always square to the lens, behind him
-      halo.position.set(0, 30, -13);
-      halo.visible = shot.name !== "kingShoulder" && shot.name !== "kingHigh";      // from above it would lie over him
+      headLight.material.uniforms.colour.value.copy(phase.back).multiplyScalar(1.5 + beat * 0.4 + blow * 0.5);
       if (shot.name === "kingHand") {                               // his open hand near the lens, his face beyond it
         king.hands[0].getWorldPosition(spot);
         king.head.getWorldPosition(look);
@@ -748,8 +819,19 @@ export function buildForge({renderer, song, random}) {
       }
       kingSparks.show(t);
       kingDust.show(isAwake ? since : 9, 1);
-      glowing.visible = block.visible = !isLanded || swing > 0.9 || kneel > 0;
-      glowing.material.color.setRGB(2.4, 0.9, 0.12).multiplyScalar(isLanded ? 0.25 : 0.3 + blow * 1.3);      // glows on the blow, then cools
+      glowing.material.uniforms.now.value = t;
+      glowing.material.uniforms.flare.value = isLanded ? 0 : blow;            // bright on the blow, then it cools and scales over
+      flakeList.forEach((flake, number) => {
+        const out = 1 - Math.exp(-since * 2.4);
+        dummy.position.set(strikeSpot.x + flake.x * out, anvilHigh + 1.4 + flake.up * since - 24 * since * since, strikeSpot.z + flake.z * out);
+        dummy.rotation.set(since * flake.spin, since * flake.spin * 0.6, 0);
+        dummy.scale.setScalar(since < 0.9 ? flake.size * (1 - since) : 0.0001);
+        dummy.updateMatrix();
+        flakes.setMatrixAt(number, dummy.matrix);
+        flakes.setColorAt(number, flakeColour.setRGB(1.6, 0.45, 0.04).multiplyScalar(number % 3 === 0 ? 0.05 : Math.exp(-since * 3)));
+      });
+      flakes.instanceMatrix.needsUpdate = true;
+      flakes.instanceColor.needsUpdate = true;
       shardList.forEach((shard, number) => {
         const own = isAwake ? age - shard.late : -1;
         dummy.position.set(shard.x + shard.speed[0] * own, shard.y + shard.speed[1] * own - 18 * own * own, shard.z + shard.speed[2] * own * 0.6);
@@ -770,10 +852,10 @@ export function buildForge({renderer, song, random}) {
       workLight.intensity = heat * (90 + beat * 140);
       court.localToWorld(rimLight.position.set(-24, 46, -8));     // two lights from behind that draw his outline
       rimLight.color.copy(phase.back);
-      rimLight.intensity = shot.name === "kingShoulder" ? 250 : 1100;      // from behind it would lie flat on what the lens sees
+      rimLight.intensity = 1100;
       court.localToWorld(fillLight.position.set(28, 34, 6));
       fillLight.color.copy(phase.second);
-      fillLight.intensity = shot.name === "kingShoulder" ? 200 : 600;
+      fillLight.intensity = 600;
     } else {
       fillLight.position.copy(eye);
       fillLight.color.copy(tint.sky);
@@ -799,10 +881,10 @@ export function buildForge({renderer, song, random}) {
         });
       }
       rimLight.color.set(0xff7a18);
-      rimLight.intensity = 450 + beat * 500;
+      rimLight.intensity = 180 + beat * 200;                // the streams give light enough of their own
       if (shot.name === "floodUp" || shot.name === "curtain") {
         rimLight.position.set(0, -depth + 18, 0);
-        rimLight.intensity = 800 + beat * 900;
+        rimLight.intensity = 320 + beat * 360;
       }
       fillLight.position.copy(eye);                                  // cold light from the lens side against the orange
       fillLight.color.set(0x8090b8);
@@ -832,6 +914,18 @@ export function buildForge({renderer, song, random}) {
     const shake = hit * 0.55 + (span ? beat * 0.3 : beat * 0.08) + (hasKing ? smooth(0.35, 0, t - (kingHits.findLast((item) => item.t <= t)?.t ?? -9)) * 0.7 : 0);
     eye.x += Math.sin(t * 47) * shake * 0.3;
     eye.y += Math.sin(t * 61 + 1) * shake * 0.4;
+    if (hasKing) {
+      holdHead();
+      // The light lies on the far side of his head and body as the lens sees them, so their outline stands dark against it
+      for (const [light, spotOn, back] of [[headLight, king.head, 9], [halo, king.chest, 14]]) {
+        spotOn.localToWorld(spot.set(0, light === headLight ? 3.5 : 5, 0));
+        forward.copy(spot).sub(eye).normalize();
+        court.worldToLocal(light.position.copy(spot).addScaledVector(forward, back));
+        court.localToWorld(seen.copy(light.position));
+        light.lookAt(eye);
+        light.visible = shot.name !== "kingHigh" && forward.y > -0.45;      // from above it would lie over him
+      }
+    }
     // The camera never comes nearer to the wall than its ribs and pipes reach
     const out = Math.hypot(eye.x, eye.z);
     if (out > 34) eye.set((eye.x * 34) / out, eye.y, (eye.z * 34) / out);
@@ -903,8 +997,8 @@ export function buildForge({renderer, song, random}) {
       polar(vent.angle, SHAFT - 8, -vent.depth, puffs.position);
       puffs.show((t * 0.7 + vent.seed * 5) % 1.8, 0.55);
     });
-    stage.bloom.strength = bursting ? 0.16 : 0.5;           // so many bright streams would turn the glow into a white fog
-    renderer.toneMappingExposure = bursting ? 0.95 : 1.4;   // dark iron and real blacks, and still bright enough on a phone
+    stage.bloom.strength = bursting ? 0.09 : 0.5;           // so many bright streams would turn the glow into a white fog
+    renderer.toneMappingExposure = bursting ? 0.9 : hasKing ? 1.4 : 1.7; // dark iron and real blacks, and still bright enough on a phone
     stage.render(t, span ? beat * 0.4 : hit * 0.15);
     renderer.toneMappingExposure = 1;                       // the renderer is shared with the other scenes of a merged video
   }};

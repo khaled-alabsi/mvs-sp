@@ -1,13 +1,13 @@
-// The king of stone: a giant of broken rock and machine. His head is a furnace: a heavy brow of iron over two deep sockets with a small glow far
-// inside, and for a jaw a barred furnace door that drops open on the fire behind it. His crown is what is left of the works above him: broken
-// girders and smoking chimneys. Very broad shoulders, piston arms, thick segmented fingers and a hammer as big as a tower.
-// Origin at his feet, his front looks along +z, about 45 units tall.
+// The king of stone: an old, crooked giant grown out of the mountain and its machines. A long skull of cracked rock under a heavy brow, two deep
+// round sockets with a small burning point in each, a jaw of iron plates that opens on fire, and a crown of girders and chimneys that grow out of
+// his head. A humped back with one shoulder higher, a narrow waist, arms that reach below his knees, thick bent fingers, feet like roots, and a
+// hammer as big as a tower. Origin at his feet, his front looks along +z, about 46 units tall.
 import * as THREE from "three";
 import {BUMP_GLSL, NOISE_GLSL, box, buildIron, drum, rivetRow, weld} from "./forge-common.js";
 
-// Rock with few seams of fire that open wider with `heat`
+// Rock with seams of fire that glow from inside and open wider with `heat`
 function buildKingRock(colour, uniforms) {
-  const material = new THREE.MeshStandardMaterial({color: colour, roughness: 0.9, metalness: 0.08, flatShading: true});
+  const material = new THREE.MeshStandardMaterial({color: colour, roughness: 0.93, metalness: 0.04, flatShading: true});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 rockSpot;")
@@ -15,69 +15,107 @@ function buildKingRock(colour, uniforms) {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nvarying vec3 rockSpot; uniform float heat, beat, now; float rockHigh, rockVein;\n${NOISE_GLSL}\n${BUMP_GLSL}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float crag = fCloud(rockSpot * 0.8);
-        float strata = fNoise(vec3(rockSpot.x * 0.3, rockSpot.y * 2.2 + crag * 2.0, rockSpot.z * 0.3));
-        rockHigh = crag * 0.6 + strata * 0.12;
-        diffuseColor.rgb *= 0.35 + crag * 0.9 + strata * 0.5;
-        float crack = abs(fNoise(rockSpot * 0.45) - 0.5) + abs(fNoise(rockSpot * 1.7) - 0.5) * 0.3;
-        rockVein = (1.0 - smoothstep(0.006, 0.018 + heat * 0.016, crack)) * smoothstep(0.5, 0.68, fNoise(rockSpot * 0.3 + 4.0));
-        rockHigh -= rockVein * 0.25;`)
+        float crag = fCloud(rockSpot * 0.85);
+        float strata = fNoise(vec3(rockSpot.x * 0.35, (rockSpot.y + rockSpot.x * 0.45) * 2.0 + crag * 2.0, rockSpot.z * 0.35));      // slanted layers
+        float fine = fNoise(rockSpot * 5.5);
+        rockHigh = crag * 0.55 + strata * 0.22 + fine * 0.07;
+        diffuseColor.rgb *= 0.3 + crag * 0.9 + strata * 0.65 + fine * 0.2;
+        float crack = abs(fNoise(rockSpot * 0.5) - 0.5) + abs(fNoise(rockSpot * 1.9) - 0.5) * 0.3;
+        rockVein = (1.0 - smoothstep(0.008, 0.022 + heat * 0.022, crack)) * smoothstep(0.44, 0.62, fNoise(rockSpot * 0.28 + 4.0));
+        diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.03, 0.09, crack)) * 0.6;
+        rockHigh -= (1.0 - smoothstep(0.0, 0.09, crack)) * 0.3;`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = fBump(-vViewPosition, normal, rockHigh);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(1.0, 0.24, 0.02) * rockVein * heat * (0.7 + beat * 1.6);`);
+        totalEmissiveRadiance += vec3(1.0, 0.24, 0.02) * rockVein * heat * (0.75 + beat * 1.6);`);
   };
   material.customProgramCacheKey = () => "king rock";
 
   return material;
 }
 
-// A quarried block: a box with its edges knocked off and every face broken into facets
-function buildSlab(random, wide, high, deep, broken = 0.14) {
-  const shape = new THREE.BoxGeometry(wide, high, deep, 5, 5, 5);
-  const spot = shape.attributes.position;
-  const seed = random() * 20;
-  const at = new THREE.Vector3();
-  for (let index = 0; index < spot.count; index += 1) {
-    at.fromBufferAttribute(spot, index);
-    const [x, y, z] = [at.x / wide * 2, at.y / high * 2, at.z / deep * 2];
-    const corner = Math.max(0, Math.abs(x) + Math.abs(y) + Math.abs(z) - 1.9);
-    const knock = 1 - corner * 0.17 + broken * (Math.sin(x * 4.3 + y * 2.9 + seed) * Math.sin(z * 3.7 + x * 2.1 + seed * 2) + 0.5 * Math.sin(y * 7.1 - z * 5.3 + seed * 3));
-    spot.setXYZ(index, at.x * knock, at.y * knock, at.z * knock);
+// Ridges that run over a piece of rock, the same at the same place, so no seam opens
+const ridge = (x, y, z) => 1 - Math.abs(Math.sin(x * 1.7 + Math.sin(y * 1.1 + z * 0.7) * 1.9) * Math.sin(y * 1.3 - z * 1.6 + x * 0.6));
+
+// A crag along a line of places: `stations` are [x, y, z, half width, half depth], from one end to the other. Its skin is broken into ridges and
+// flat breaks. `carve(spot)` may move a finished place
+function buildCrag(stations, {sides = 26, rings = 9, rough = 0.2, seed = 0, carve = null} = {}) {
+  const middle = new THREE.CatmullRomCurve3(stations.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, "centripetal");
+  const count = (stations.length - 1) * rings;
+  const positionList = [];
+  const spot = new THREE.Vector3();
+  const centre = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const front = new THREE.Vector3();
+  const along = stations.at(-1)[1] - stations[0][1];
+  for (let ring = 0; ring <= count; ring += 1) {
+    const share = ring / count;
+    const part = Math.min(stations.length - 2, Math.floor(share * (stations.length - 1)));
+    const own = share * (stations.length - 1) - part;
+    const wide = THREE.MathUtils.lerp(stations[part][3], stations[part + 1][3], own);
+    const deep = THREE.MathUtils.lerp(stations[part][4], stations[part + 1][4], own);
+    middle.getPoint(share, centre);
+    middle.getTangent(share, tangent);
+    if (along < 0) tangent.negate();
+    side.set(1, 0, 0).addScaledVector(tangent, -tangent.x).normalize();
+    front.crossVectors(side, tangent).normalize();
+    for (let number = 0; number <= sides; number += 1) {
+      const turn = (number % sides) / sides * Math.PI * 2;
+      spot.copy(centre).addScaledVector(side, Math.cos(turn) * wide).addScaledVector(front, Math.sin(turn) * deep);
+      const [x, y, z] = [spot.x * 0.62 + seed, spot.y * 0.62, spot.z * 0.62];
+      const far = 1 + rough * (ridge(x, y, z) - 0.6) * 1.5 + rough * (ridge(x * 2.7 + 5, y * 2.7, z * 2.7) - 0.6) * 0.7;
+      spot.sub(centre).multiplyScalar(Math.max(0.5, far)).add(centre);
+      carve?.(spot);
+      positionList.push(spot.x, spot.y, spot.z);
+    }
   }
+  const indexList = [];
+  for (let ring = 0; ring < count; ring += 1) {
+    for (let number = 0; number < sides; number += 1) {
+      const one = ring * (sides + 1) + number;
+      const two = one + sides + 1;
+      if (along < 0) indexList.push(one, two, one + 1, two, two + 1, one + 1);
+      else indexList.push(one, one + 1, two, two, one + 1, two + 1);
+    }
+  }
+  // Close both ends
+  for (const [ring, station, turnIt] of [[0, stations[0], along > 0], [count, stations.at(-1), along < 0]]) {
+    const hub = positionList.length / 3;
+    positionList.push(station[0], station[1], station[2]);
+    for (let number = 0; number < sides; number += 1) {
+      const one = ring * (sides + 1) + number;
+      if (turnIt) indexList.push(hub, one + 1, one);
+      else indexList.push(hub, one, one + 1);
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(positionList, 3));
+  shape.setIndex(indexList);
   shape.computeVertexNormals();
 
   return shape;
 }
 
-// A thick iron casing with rounded edges, a raised border and rivets on its front
-function buildCasing(wide, high, deep) {
-  const border = [box(wide * 0.94, 0.55, 0.4, 0, high / 2 - 0.5, deep / 2 + 0.1, 0.12), box(wide * 0.94, 0.55, 0.4, 0, -high / 2 + 0.5, deep / 2 + 0.1, 0.12),
-                  box(0.55, high * 0.82, 0.4, wide / 2 - 0.5, 0, deep / 2 + 0.1, 0.12), box(0.55, high * 0.82, 0.4, -wide / 2 + 0.5, 0, deep / 2 + 0.1, 0.12)];
-  const rivets = [-1, 1].flatMap((half) => [...rivetRow([-wide / 2 + 0.8, half * (high / 2 - 0.5), deep / 2 + 0.35], [wide / 2 - 0.8, half * (high / 2 - 0.5), deep / 2 + 0.35], Math.max(3, Math.round(wide)), 0.22),
-                                          ...rivetRow([half * (wide / 2 - 0.5), -high / 2 + 1.4, deep / 2 + 0.35], [half * (wide / 2 - 0.5), high / 2 - 1.4, deep / 2 + 0.35], Math.max(2, Math.round(high * 0.8)), 0.22)]);
-
-  return weld([box(wide, high, deep, 0, 0, 0, Math.min(wide, high, deep) * 0.16), ...border, ...rivets]);
-}
+// A sharp splinter of rock that stands out along +y
+const buildSpur = (long, wide, seed) => buildCrag([[0, 0, 0, wide, wide * 0.7], [wide * 0.2, long * 0.5, 0, wide * 0.55, wide * 0.4], [wide * 0.55, long, 0, 0.05, 0.05]], {sides: 8, rings: 3, rough: 0.25, seed});
 
 // A broken girder of the old works, `long` upwards from its foot
 function buildGirder(random, long, thick = 0.9) {
-  const torn = [0, 1, 2].map((number) => box(thick * 0.3, 0.6 + random() * 2.2, thick * 0.25, (number - 1) * thick * 0.55, long + 0.4, (number % 2) * 0.4 - 0.2).rotateZ((random() - 0.5) * 0.12));
+  const torn = [0, 1, 2].map((number) => box(thick * 0.3, 0.6 + random() * 2.4, thick * 0.25, (number - 1) * thick * 0.55, long + 0.4, (number % 2) * 0.4 - 0.2).rotateZ((random() - 0.5) * 0.16));
 
   return weld([box(thick * 1.6, long, thick * 0.22, 0, long / 2, thick * 0.5), box(thick * 1.6, long, thick * 0.22, 0, long / 2, -thick * 0.5), box(thick * 0.22, long, thick, 0, long / 2, 0), ...torn,
-               ...rivetRow([-thick * 0.5, 1, thick * 0.65], [-thick * 0.5, long - 1, thick * 0.65], Math.round(long), 0.14), ...rivetRow([thick * 0.5, 1, thick * 0.65], [thick * 0.5, long - 1, thick * 0.65], Math.round(long), 0.14)]);
+               ...rivetRow([-thick * 0.5, 1, thick * 0.65], [-thick * 0.5, long - 1, thick * 0.65], Math.round(long), 0.13), ...rivetRow([thick * 0.5, 1, thick * 0.65], [thick * 0.5, long - 1, thick * 0.65], Math.round(long), 0.13)]);
 }
 
-const buildChimney = (long, wide) => weld([drum(wide * 0.8, wide, long, 14, 0, long / 2, 0), drum(wide * 1.08, wide * 1.08, 0.5, 14, 0, long, 0), drum(wide * 1.02, wide * 1.02, 0.4, 14, 0, long * 0.55, 0),
-                                           drum(wide * 1.2, wide * 1.2, 0.6, 14, 0, 0.3, 0)]);
+const buildChimney = (long, wide) => weld([drum(wide * 0.72, wide, long, 12, 0, long / 2, 0), drum(wide * 1.05, wide * 0.95, 0.55, 12, 0, long, 0), drum(wide * 1.02, wide * 1.02, 0.35, 12, 0, long * 0.55, 0)]);
 
 export function buildKing(random) {
   const uniforms = {heat: {value: 0}, beat: {value: 0}, now: {value: 0}};
-  const rock = buildKingRock(0x4c4a4e, uniforms);
-  const darkRock = buildKingRock(0x2c2a30, uniforms);
-  const iron = buildIron(0x55565e, {rust: 0x6a3418, much: 0.4, roughness: 0.48, metalness: 0.7, grain: 0.7});
-  const black = buildIron(0x25252b, {rust: 0x3a2014, much: 0.3, roughness: 0.55, metalness: 0.7, grain: 0.8});
-  const rust = buildIron(0x4c3a32, {rust: 0x74361a, much: 0.6, roughness: 0.6, metalness: 0.6, grain: 0.55});
-  const steel = buildIron(0x9a9aa4, {rust: 0x6a3a20, much: 0.15, roughness: 0.3, metalness: 0.85, grain: 1.2});
+  const rock = buildKingRock(0x4e4a4a, uniforms);
+  const darkRock = buildKingRock(0x2e2a2c, uniforms);
+  const iron = buildIron(0x50505a, {rust: 0x6a3418, much: 0.45, roughness: 0.5, metalness: 0.7, grain: 0.7});
+  const black = buildIron(0x26252a, {rust: 0x3a2014, much: 0.35, roughness: 0.55, metalness: 0.7, grain: 0.8});
+  const rust = buildIron(0x4c3a32, {rust: 0x74361a, much: 0.6, roughness: 0.62, metalness: 0.6, grain: 0.55});
   const ember = new THREE.MeshBasicMaterial({color: new THREE.Color(3.4, 1.2, 0.15)});
   const hollow = new THREE.MeshBasicMaterial({color: 0x050202});
   const group = new THREE.Group();
@@ -96,157 +134,185 @@ export function buildKing(random) {
     parent.add(mesh);
     return mesh;
   };
-  const slab = (parent, size, place, turn = [0, 0, 0], material = rock) => put(parent, buildSlab(random, ...size), material, ...place, ...turn);
-  const casing = (parent, size, place, turn = [0, 0, 0], material = iron) => put(parent, buildCasing(...size), material, ...place, ...turn);
-  // A piston from one place to another: a black sleeve with a bright rod in it
-  const piston = (parent, from, to, wide = 0.6) => {
-    const [one, two] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
-    const long = one.distanceTo(two);
-    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), two.clone().sub(one).normalize());
-    put(parent, drum(wide, wide, long * 0.6, 10, 0, long * 0.3, 0), black, ...from).quaternion.copy(turn);
-    put(parent, weld([drum(wide * 0.55, wide * 0.55, long * 0.6, 10, 0, long * 0.68, 0), new THREE.SphereGeometry(wide * 0.9, 10, 8), new THREE.SphereGeometry(wide * 0.9, 10, 8).translate(0, long, 0)]), steel, ...from)
-      .quaternion.copy(turn);
+  const crag = (parent, stations, material = rock, options = {}) => put(parent, buildCrag(stations, {seed: random() * 30, ...options}), material);
+  const spur = (parent, long, wide, place, turn, material = darkRock) => put(parent, buildSpur(long, wide, random() * 30), material, ...place, ...turn);
+  // A pipe or a band that runs over the rock and into it
+  const pipe = (parent, placeList, wide, material = iron) => {
+    const curve = new THREE.CatmullRomCurve3(placeList.map((place) => new THREE.Vector3(...place)));
+    put(parent, new THREE.TubeGeometry(curve, 40, wide, 8), material);
+    for (const share of [0.04, 0.5, 0.96]) {
+      const collar = put(parent, drum(wide * 1.6, wide * 1.6, wide * 1.3, 10), black);
+      collar.position.copy(curve.getPointAt(share));
+      collar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(share));
+    }
   };
+  const studs = (parent, from, to, count, size = 0.3) => put(parent, weld(rivetRow(from, to, count, size)), iron);
   const fireMaterial = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: "varying vec3 spot; void main() { spot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform float heat, beat, now; varying vec3 spot; ${NOISE_GLSL}
       void main() {
-        vec3 p = vec3(spot.x * 0.9, spot.y * 0.55 - now * 3.0, now * 0.8);
+        vec3 p = vec3(spot.x * 0.9, spot.y * 0.6 - now * 3.0, spot.z * 0.9 + now * 0.8);
         float flame = fCloud(p + fNoise(p * 1.8) * 1.4);
-        float hot = clamp((flame - 0.42) * 2.8 + (0.3 - spot.y * 0.3), 0.0, 1.0);
-        vec3 colour = mix(vec3(0.05, 0.004, 0.0), vec3(1.1, 0.2, 0.01), smoothstep(0.05, 0.55, hot));
+        float hot = clamp((flame - 0.45) * 2.8 + 0.3, 0.0, 1.0);
+        vec3 colour = mix(vec3(0.06, 0.005, 0.0), vec3(1.1, 0.2, 0.01), smoothstep(0.05, 0.55, hot));
         colour = mix(colour, vec3(2.4, 1.25, 0.3), smoothstep(0.6, 1.0, hot));
         gl_FragColor = vec4(colour * (0.1 + heat * 0.9) * (0.85 + beat * 0.8), 1.0);
       }`,
   });
 
-  // 1. Hips and legs: two piers of rock bound in iron
+  // 1. Hips and legs: crooked pillars of rock, knees forward, and feet like roots that stand in the floor
   const body = node(group, 0, 17, 0);
-  slab(body, [9, 4.6, 6.4], [0, 0, 0], [0, 0, 0], darkRock);
-  casing(body, [7, 2.4, 1.2], [0, 0.4, 3.4]);
-  casing(body, [3.4, 5, 0.8], [0, -2.8, 3.6], [-0.12, 0, 0], rust);
+  crag(body, [[0, -2.6, 0, 2.6, 2.2], [0, 0, -0.2, 5.4, 3.6], [0.2, 2.6, -0.4, 3, 2.4]], darkRock);
+  pipe(body, [[-5.4, 0.6, 1], [-3, -0.6, 3.6], [0, -1.2, 4], [3, -0.4, 3.6], [5.4, 0.8, 0.8]], 0.55);
   const legList = [-1, 1].map((half) => {
-    const hip = node(body, half * 4.6, -0.6, 0);
-    slab(hip, [5.2, 8.4, 5.4], [half * 0.6, -3.8, 0]);
-    casing(hip, [3.8, 5, 1], [half * 0.9, -3.6, 2.9], [-0.04, half * 0.18, half * -0.06]);
-    piston(hip, [half * 3.4, 0, -1], [half * 2.4, -7.6, -0.6], 0.55);
-    const knee = node(hip, half * 0.8, -8, 0);
-    put(knee, drum(2, 2, 6.6, 18).rotateZ(Math.PI / 2), black);
-    casing(knee, [4.2, 3.6, 2.4], [0, 0.2, 2.2], [-0.1, 0, 0], rust);
-    slab(knee, [5.8, 8.2, 5.8], [0, -4.4, 0], [0, half * 0.2, 0], darkRock);
-    for (const y of [-2.6, -6.4]) put(knee, box(6.5, 0.8, 6.5, 0, 0, 0, 0.25), iron, 0, y, 0, 0, half * 0.2, 0);
-    piston(knee, [half * -0.6, 0, -3.2], [half * -0.6, -7.4, -3.4], 0.6);
-    const foot = node(knee, 0, -8.2, 0);
-    casing(foot, [7, 2.6, 8], [0, 0.4, 1]);
-    for (const x of [-2.3, 0, 2.3]) put(foot, weld([box(1.9, 1.7, 3.4, 0, 0, 0, 0.35), box(1.7, 1.1, 1.6, 0, -0.35, 2.2, 0.35)]), black, x, -0.1, 5.8);
+    const hip = node(body, half * 3.8, -0.8, 0);
+    crag(hip, [[0, 0.8, -0.4, 3, 2.8], [half * 1.2, -2.8, 0.6, 2.9, 2.9], [half * 2.2, -6, 1.8, 1.8, 1.9], [half * 2.6, -8, 2.4, 2.1, 2.1]]);
+    spur(hip, 4, 1.1, [half * 3, -2, 0], [-0.2, 0, -half * 1.7]);
+    pipe(hip, [[half * 0.6, 0, -3], [half * 3.4, -3.4, -2], [half * 2.6, -7.6, 0]], 0.45, rust);
+    const knee = node(hip, half * 2.6, -8, 2.4);
+    crag(knee, [[0, 0.8, 0.2, 2.4, 2.5], [half * 0.2, -1.8, -0.8, 1.7, 1.9], [half * 0.5, -5, -2, 2.4, 2.4], [half * 0.4, -7.4, -2, 2.2, 2.2]], darkRock);
+    spur(knee, 3.6, 1.2, [0, 0, 2], [1.15, 0, -half * 0.3], rock);
+    put(knee, new THREE.TorusGeometry(2.5, 0.42, 6, 18), rust, half * 0.4, -5.4, -2, Math.PI / 2 - 0.15, 0, 0);
+    const foot = node(knee, half * 0.4, -7.4, -2);
+    crag(foot, [[0, 1.8, 0, 2.1, 2.1], [0, 0, 0.6, 3.2, 3.4], [0, -0.8, 0.8, 3.4, 3.6]], rock);
+    for (const [x, z, far, thick] of [[-4.6, 3.4, 1, 1.15], [-0.6, 6.8, 1.1, 1.4], [3.8, 4.8, 1, 1.1], [4.8, -1, 0.8, 0.95], [-4, -2.6, 0.75, 0.9]]) {
+      crag(foot, [[x * 0.25, 0.9, z * 0.25, thick * 1.2, thick], [x * 0.6 * far, 0.35, z * 0.6 * far, thick * 0.8, thick * 0.65], [x * far + (random() - 0.5), -0.75, z * far + (random() - 0.5), 0.2, 0.2]], darkRock,
+           {sides: 9, rings: 4, rough: 0.28});
+    }
     return {half, hip, knee, foot};
   });
 
-  // 2. A narrow waist: a spine of iron, pistons and the glow between them
-  const waist = node(body, 0, 2.2, 0);
-  put(waist, weld(Array.from({length: 4}, (_, number) => drum(1.7, 1.9, 1, 14, 0, number * 1.35, -0.8))), black);
-  for (const half of [-1, 1]) {
-    piston(waist, [half * 3.6, -0.6, 1.2], [half * 4.6, 5.6, 1], 0.75);
-    piston(waist, [half * 1.9, -0.6, 2.2], [half * 2.4, 5.6, 2], 0.45);
+  // 2. A narrow waist: a crooked spine of rock and iron bones, with fire between
+  const waist = node(body, 0, 2, 0);
+  crag(waist, [[0, -0.6, -1, 2.2, 1.8], [0.5, 1.8, -1.4, 2.1, 1.8], [-0.2, 4.2, -1.2, 2.3, 2], [0, 6, -0.6, 2.6, 2.2]], darkRock, {rough: 0.3});
+  for (let number = 0; number < 4; number += 1) {
+    put(waist, new THREE.TorusGeometry(2.1, 0.34, 6, 18), iron, 0.25 * Math.sin(number * 2.2), 0.6 + number * 1.3, -1.1, Math.PI / 2 + 0.14 * Math.sin(number * 3), 0.1 * Math.cos(number), 0);
   }
-  put(waist, new THREE.SphereGeometry(1.2, 14, 10), ember, 0, 2.2, 0.4);
+  put(waist, new THREE.SphereGeometry(1.15, 14, 10), ember, 0.1, 2.6, -0.2);
+  for (const half of [-1, 1]) pipe(waist, [[half * 4.6, -1.4, 0], [half * 3.4, 2, 1.4], [half * 4.8, 6, 0.6], [half * 3, 8.6, 1.8]], 0.4);
 
-  // 3. The chest, far wider than the hips
+  // 3. The chest, leaning forward under a great hump, one side higher than the other
   const chest = node(waist, 0, 4.8, 0);
-  slab(chest, [10, 5, 6.6], [0, 1.6, -0.4], [0, 0, 0], darkRock);
-  slab(chest, [17, 6.4, 8], [0, 6.4, -0.8], [0.06, 0, 0]);
-  for (const half of [-1, 1]) {
-    casing(chest, [6.6, 5.4, 1.4], [half * 4.6, 6.4, 3.5], [-0.12, half * 0.22, half * 0.1]);
-    slab(chest, [6, 4.6, 5], [half * 4.8, 9.4, -2.6], [0.2, half * 0.3, half * -0.2], darkRock);
-    put(chest, buildChimney(8, 1.1), rust, half * 4.6, 9.4, -3.8, -0.3, 0, half * -0.2);
-    put(chest, new THREE.CircleGeometry(0.75, 16).rotateX(-Math.PI / 2), ember, half * 6.17, 16.9, -6.2, -0.3, 0, half * -0.2);
+  crag(chest, [[0, 0, -0.6, 3.2, 2.8], [0, 3, 0, 6, 4], [0.4, 6.4, -0.4, 8.6, 4.8], [0.2, 9.2, -1.6, 7.4, 4.6], [-0.6, 11.4, -3, 3.4, 3]], rock, {sides: 34, rough: 0.17});
+  crag(chest, [[0, 4.4, -3.6, 4, 2.6], [-1.2, 8, -5.6, 5.6, 3.8], [-2.4, 10.4, -5.8, 4, 3], [-3, 12, -5, 1, 1]], darkRock, {rough: 0.26});       // the hump
+  for (const [x, y, z, long, turnZ, turnX] of [[-5.6, 9.6, -5.6, 4.4, 0.9, -0.5], [-3.4, 10.8, -6.6, 4.6, 0.45, -0.9], [2.4, 9, -5.6, 3.4, -0.6, -0.9], [0, 7, -7.8, 4.6, 0.1, -1.4], [-3.6, 5, -6.4, 3.6, 0.8, -1.3]]) {
+    spur(chest, long, 1.3, [x, y, z], [turnX, 0, turnZ]);
   }
-  put(chest, box(5.6, 6.4, 1, 0, 0, 0, 0.2), hollow, 0, 3.6, 3);
-  put(chest, new THREE.PlaneGeometry(4.4, 5.2), fireMaterial, 0, 3.6, 3.56);
-  put(chest, weld([box(6.6, 1, 2, 0, 3.1, 0, 0.3), box(6.6, 1, 2, 0, -3.1, 0, 0.3), box(1, 6, 2, -3, 0, 0, 0.3), box(1, 6, 2, 3, 0, 0, 0.3),
-                   ...[-1.5, 0, 1.5].map((x) => box(0.42, 5.4, 0.42, x, 0, 0.3, 0.1)), ...rivetRow([-2.6, 3.1, 1.15], [2.6, 3.1, 1.15], 7, 0.24), ...rivetRow([-2.6, -3.1, 1.15], [2.6, -3.1, 1.15], 7, 0.24)]),
-      black, 0, 3.6, 3.7);
+  // Iron ribs run round the rock and into it, with rivet heads, and the fire of his chest shows between them
+  put(chest, new THREE.SphereGeometry(2.3, 20, 14).scale(1, 1.25, 0.6), fireMaterial, 0, 4.2, 3.1);
+  for (let number = 0; number < 4; number += 1) {
+    const y = 1.6 + number * 1.75;
+    const wide = 4.4 + number * 0.85;
+    for (const half of [-1, 1]) {
+      pipe(chest, [[half * wide * 1.1, y + 1.4, -1], [half * wide * 0.82, y + 0.5, 3.4], [half * 2.2, y - 0.4, 4.9], [half * 0.5, y - 0.9, 4.4]], 0.36 - number * 0.02, number % 2 ? rust : iron);
+    }
+  }
+  pipe(chest, [[-5.4, 1, -2], [-9.4, 6, 0], [-7.6, 10.6, -3], [-3.6, 11, -7.4]], 0.6, rust);
+  pipe(chest, [[5.2, 1, -2], [9, 5.4, -1.4], [6, 9.6, -5.6], [1.6, 8.6, -8]], 0.55);
+  studs(chest, [-6.4, 8.4, 3.4], [-2.6, 9.6, 3.6], 6);
+  studs(chest, [6.6, 7.6, 3.2], [3.4, 2.4, 3.8], 7);
 
-  // 4. The head: low between the shoulders and pushed forward
-  const neck = node(chest, 0, 11.4, 2.2);
-  put(neck, drum(2.2, 2.8, 2.4, 14), black, 0, 0.6, -0.4);
-  for (const half of [-1, 1]) piston(neck, [half * 3.4, -0.6, 0], [half * 2.2, 3.4, 0.6], 0.45);
-  const head = node(neck, 0, 1.6, 1.4);
-  head.scale.setScalar(1.45);
-  slab(head, [6.8, 3.4, 5.4], [0, 5, -0.8], [0.08, 0, 0], darkRock);                   // skull
-  casing(head, [7.6, 1.7, 2.6], [0, 4.55, 1.9], [0.28, 0, 0], black);                  // the brow, hanging over the eyes
-  for (const half of [-1, 1]) {
-    put(head, box(1.9, 2, 1.6, 0, 0, 0, 0.3), iron, half * 3.35, 3, 1.6, 0, half * 0.25, 0);       // cheeks, the sockets stand deep between them
-    put(head, box(2.2, 1.7, 0.4), hollow, half * 1.4, 3.05, 0.9);
-    put(head, new THREE.SphereGeometry(0.3, 12, 8).scale(1.5, 0.6, 0.6), ember, half * 1.35, 3, 1.25, 0, 0, half * 0.18);
-    put(head, drum(1.15, 1.15, 0.9, 18).rotateZ(Math.PI / 2), black, half * 3.7, 1.7, 0);
-    put(head, drum(0.55, 0.55, 1.2, 12).rotateZ(Math.PI / 2), steel, half * 3.8, 1.7, 0);
+  // 4. The neck reaches forward and the head hangs out in front of the hump, clear of the shoulders
+  const neck = node(chest, 0, 9, 2.2);
+  crag(neck, [[0, -1.4, -1.6, 3.6, 3], [0, 2.2, 0.6, 2.2, 2], [0, 5.4, 2.6, 2.3, 2]], darkRock, {rough: 0.24});
+  for (const half of [-1, 1]) pipe(neck, [[half * 3.8, -1.2, -0.6], [half * 2.8, 3, 1.4], [half * 1.6, 6, 3.2]], 0.3, black);
+  const head = node(neck, 0, 6.4, 3.8);
+  head.scale.setScalar(1.3);
+  // The skull: narrow at the chin, wide at the cheekbones, the brow far forward, long and low behind. The sockets are dug deep into its face
+  const sockets = [[-1.55, 2.5], [1.55, 2.5]];
+  const carve = (spot) => {
+    if (spot.z < 0.6) return;
+    for (const [x, y] of sockets) {
+      const far = Math.hypot(spot.x - x, spot.y - y);
+      if (far < 1.45) spot.z -= 2.5 * (1 - (far / 1.45) ** 2) ** 0.5;
+    }
+  };
+  crag(head, [[0, 0.4, 0.8, 1.5, 1.6], [0, 1.4, 0.5, 2.6, 2.4], [0, 2.6, 0.2, 3.3, 2.9], [0, 3.8, -0.1, 3.1, 3], [0, 5, -0.9, 2.6, 2.9], [0.3, 6.2, -1.8, 1.2, 1.6]], rock,
+       {sides: 56, rings: 14, rough: 0.07, carve});
+  for (const [index, [x, y]] of sockets.entries()) {
+    const half = Math.sign(x);
+    put(head, new THREE.SphereGeometry(1.15, 18, 14).scale(1, 0.95, 0.45), hollow, x, y, 1.3);
+    put(head, new THREE.SphereGeometry(0.24, 10, 8), ember, x * 0.96, y - 0.08, 1.85);
+    // the brow: a heavy ridge of rock over each socket, crooked, one lower than the other
+    crag(head, [[half * 0.2, 3.3 + index * 0.1, 2.7, 0.55, 0.6], [half * 1.7, 4 - index * 0.25, 3.1, 0.75, 0.9], [half * 3.3, 3.1 - index * 0.2, 1.8, 0.45, 0.55]], darkRock, {sides: 10, rings: 5, rough: 0.3});
+    // broken cheekbones
+    crag(head, [[half * 3.3, 2.9, 0.6, 0.5, 0.7], [half * 2.9, 1.2 + index * 0.3, 2.2, 0.75, 0.7], [half * 1.7, 0.8 + index * 0.2, 2.5, 0.3, 0.3]], rock, {sides: 10, rings: 5, rough: 0.34});
+    spur(head, 2 + index, 0.6, [half * 3.1, 2.4, -0.6], [-0.7, 0, -half * 1.5]);
+    put(head, drum(0.85, 0.85, 0.6, 14).rotateZ(Math.PI / 2), black, half * 3.2, 1.5, -0.6);
   }
-  put(head, box(1, 2.4, 1.2, 0, 0, 0, 0.2), iron, 0, 3, 2, -0.15, 0, 0);                // the ridge between them
-  put(head, box(5.4, 2.6, 2.6), hollow, 0, 0.9, 0.3);                                   // the throat of the furnace
-  put(head, new THREE.PlaneGeometry(5, 2.3), fireMaterial, 0, 0.9, 1.65);
-  casing(head, [6.6, 0.7, 2.2], [0, 2.05, 1.9], [0, 0, 0]);
-  const jaw = node(head, 0, 1.7, 0.2);                                                  // a barred furnace door on hinges at its sides
-  put(jaw, weld([box(6.8, 0.9, 1.1, 0, -0.4, 2.6, 0.25), box(7.2, 1.5, 1.8, 0, -3, 2.3, 0.35), box(0.9, 3.2, 1.1, -3, -1.7, 2.6, 0.25), box(0.9, 3.2, 1.1, 3, -1.7, 2.6, 0.25),
-                 ...[-1.8, -0.6, 0.6, 1.8].map((x) => box(0.45, 2.4, 0.45, x, -1.6, 2.75, 0.12)), ...rivetRow([-2.9, -3, 3.3], [2.9, -3, 3.3], 9, 0.24),
-                 box(0.8, 0.8, 3, -3.4, -0.6, 1.2, 0.2), box(0.8, 0.8, 3, 3.4, -0.6, 1.2, 0.2)]), iron);
-  slab(jaw, [6, 1.6, 3], [0, -4.3, 1.2], [0, 0, 0], rock);
-  // The crown: girders torn out of the works above, and two chimneys that still burn
-  for (const [x, z, long, lean, back] of [[-3.3, 0, 5.4, 0.62, -0.1], [-2, -1.6, 7.4, 0.24, -0.42], [0.9, -2.2, 4.6, -0.1, -0.55], [2.7, -0.6, 6.4, -0.46, -0.22], [3.6, 0.6, 3.4, -0.95, 0]]) {
-    put(head, buildGirder(random, long, 0.7), rust, x, 5.8, z, back, 0, lean);
+  crag(head, [[0, 3.5, 2.8, 0.55, 0.5], [0.1, 2.3, 3, 0.32, 0.4], [0.2, 1.3, 2.9, 0.62, 0.5]], darkRock, {sides: 9, rings: 4, rough: 0.22});      // what is left of a nose
+  // The mouth: fire deep behind a jaw of iron plates that hangs on two hinges and swings open
+  put(head, new THREE.SphereGeometry(1.55, 18, 12).scale(1.05, 0.6, 0.75), fireMaterial, 0, 0.15, 1.15);
+  for (let number = 0; number < 6; number += 1) {                  // jagged iron along the upper lip, short and dark
+    const x = -1.75 + number * 0.7;
+    put(head, new THREE.ConeGeometry(0.2 + random() * 0.14, 0.45 + random() * 0.55, 4).rotateX(Math.PI), black, x, 0.48, 2.55 - Math.abs(x) * 0.36, 0, random(), (random() - 0.5) * 0.3);
   }
-  for (const [x, z, long, wide, lean] of [[-0.6, -1.4, 4.8, 0.85, 0.1], [1.7, -1.8, 3.2, 0.62, -0.14]]) {
-    put(head, buildChimney(long, wide), black, x, 6.2, z, -0.14, 0, lean);
-    put(head, new THREE.CircleGeometry(wide * 0.62, 14).rotateX(-Math.PI / 2), ember, x - Math.sin(lean) * (long + 0.3), 6.2 + Math.cos(lean) * (long + 0.3), z - Math.sin(0.14) * long, -0.14, 0, lean);
+  const jaw = node(head, 0, 1.1, -0.2);
+  const plate = (from, to, y, high, out) => new THREE.CylinderGeometry(out, out * 0.82, high, 14, 1, true, from, to - from).translate(0, y, 0.3);
+  put(jaw, weld([plate(-1.3, -0.46, -1.75, 1.35, 2.9), plate(-0.4, 0.42, -1.9, 1.5, 3.05), plate(0.48, 1.32, -1.7, 1.3, 2.9), plate(-1.1, 1.1, -2.95, 0.8, 2.5),
+                 ...[-1.15, -0.43, 0.45, 1.18].map((turn) => box(0.26, 2.1, 0.3, 0, 0, 0, 0.08).rotateY(turn).translate(Math.sin(turn) * 3.02, -1.9, Math.cos(turn) * 3.02 + 0.3)),
+                 ...Array.from({length: 9}, (_, number) => new THREE.SphereGeometry(0.17, 7, 5).translate(Math.sin(-1.1 + number * 0.275) * 3.02, -1.25, Math.cos(-1.1 + number * 0.275) * 3.02 + 0.3))]), iron)
+    .material.side = THREE.DoubleSide;
+  for (let number = 0; number < 5; number += 1) {
+    const turn = -0.8 + number * 0.4;
+    put(jaw, new THREE.ConeGeometry(0.24, 0.5 + (number % 2) * 0.45, 4), black, Math.sin(turn) * 2.85, -0.95, Math.cos(turn) * 2.85 + 0.3, 0, turn, 0);
   }
-  casing(head, [7.2, 0.8, 1], [0, 6.1, 1.4], [0.1, 0, 0.04], rust);
+  for (const half of [-1, 1]) crag(jaw, [[half * 3, 0, 0, 0.55, 0.7], [half * 2.8, -2.2, 0.6, 0.65, 0.75], [half * 1.4, -3.4, 1.8, 0.4, 0.4]], darkRock, {sides: 9, rings: 4, rough: 0.3});
+  // The crown: girders that have grown out of the skull, each at its own angle, and two chimneys that still burn
+  for (const [x, y, z, long, lean, back] of [[-2.6, 4.6, -0.2, 5.2, 0.85, 0.05], [-1.6, 5.4, -1.2, 6.6, 0.3, -0.35], [0.5, 5.8, -2, 4.2, -0.05, -0.75], [2.1, 5.2, -0.9, 5.6, -0.55, -0.25], [2.8, 4, 0.2, 3, -1.15, 0.15]]) {
+    put(head, buildGirder(random, long, 0.55), rust, x, y, z, back, random() * 0.8, lean);
+  }
+  for (const [x, y, z, long, wide, lean, back] of [[-0.4, 5.6, -1.4, 4.4, 0.75, 0.14, -0.3], [1.4, 5.2, -2.2, 3, 0.55, -0.3, -0.6]]) {
+    const chimney = put(head, buildChimney(long, wide), black, x, y, z, back, 0, lean);
+    put(chimney, new THREE.CircleGeometry(wide * 0.6, 14).rotateX(-Math.PI / 2), ember, 0, long + 0.3, 0);
+  }
 
-  // 5. Arms: thin at the upper arm, huge at the forearm, with hands whose fingers can be counted
+  // 5. Arms that reach below his knees, and hands with thick bent fingers
   const hammer = new THREE.Group();
   const armList = [-1, 1].map((half) => {
-    const shoulder = node(chest, half * 10.6, 7.2, -0.6);
-    slab(shoulder, [8.4, 5.6, 7.4], [half * 1.6, 1.6, 0], [0, 0, half * -0.18]);
-    casing(shoulder, [7.6, 1.4, 8], [half * 1.8, 4.5, 0], [0, 0, half * -0.18], black);
-    for (let spike = 0; spike < 2; spike += 1) put(shoulder, buildGirder(random, 3 - spike, 0.45), rust, half * (3 + spike * 1.7), 4.6 - spike * 0.35, -2.4, -0.45, 0, -half * (0.6 + spike * 0.25));
-    put(shoulder, new THREE.SphereGeometry(2.3, 18, 14), black);
-    slab(shoulder, [3.6, 6.6, 3.8], [half * 1, -4.2, 0], [0, 0, half * 0.1], darkRock);
-    piston(shoulder, [half * 3.2, -0.8, -1.4], [half * 2.4, -8, -1.2], 0.6);
-    const elbow = node(shoulder, half * 1.4, -8.4, 0);
-    put(elbow, drum(1.9, 1.9, 5, 18).rotateZ(Math.PI / 2), black);
-    slab(elbow, [5.8, 7.4, 6], [0, -4.6, 0], [0, half * 0.15, 0]);
-    for (const [y, wide] of [[-2.4, 6.7], [-7.4, 6]]) put(elbow, box(wide, 1.1, wide, 0, 0, 0, 0.35), iron, 0, y, 0, 0, half * 0.15, 0);
-    casing(elbow, [3, 4.4, 0.9], [half * 3, -4.8, 0], [0, half * Math.PI / 2, 0], rust);
-    piston(elbow, [half * -1.4, -0.4, 3], [half * -1.4, -7, 3.2], 0.5);
-    const hand = node(elbow, 0, -9.4, 0);
-    put(hand, drum(1.7, 2.1, 1.4, 14), black, 0, 1.1, 0);
+    const high = half < 0 ? 8.8 : 6.6;                                  // one shoulder higher
+    const shoulder = node(chest, half * 9.4, high, -0.8);
+    crag(shoulder, [[-half * 2.4, 0.2, -0.6, 2.6, 2.6], [half * 0.6, 0.8, 0, 3.8, 3.5], [half * 1.6, -2.2, 0, 2.3, 2.3]], rock, {rough: 0.24});
+    for (let number = 0; number < 3; number += 1) spur(shoulder, 3.4 - number * 0.6 + (half < 0 ? 1.4 : 0), 1, [half * (2.2 + number * 0.9), 2.6 - number * 0.7, -1.4 + number * 0.3], [-0.35 - number * 0.1, 0, -half * (0.6 + number * 0.4)]);
+    put(shoulder, new THREE.TorusGeometry(2.7, 0.45, 6, 22), black, half * 1.2, -0.8, 0, Math.PI / 2, half * 0.35, 0);
+    crag(shoulder, [[half * 1.2, -1.6, 0, 1.9, 1.9], [half * 2.2, -5.4, -0.8, 1.6, 1.7], [half * 2.6, -10, -0.6, 1.5, 1.6]], darkRock, {rough: 0.26});
+    pipe(shoulder, [[0, -0.6, 2.4], [half * 3.4, -4, 1.4], [half * 3, -10, 1]], 0.4);
+    const elbow = node(shoulder, half * 2.6, -10.2, -0.6);
+    put(elbow, new THREE.SphereGeometry(1.7, 14, 10), black);
+    spur(elbow, 3.8, 1.1, [0, 0.2, -1.2], [-2.3, 0, -half * 0.3]);
+    crag(elbow, [[0, 0, 0, 1.6, 1.6], [half * 0.5, -3, 0.4, 2, 2.1], [half * 0.4, -7.6, 0.6, 2.9, 2.8], [half * 0.2, -10.6, 0.6, 1.5, 1.5]], rock, {rough: 0.22});
+    for (const [y, wide] of [[-4.2, 2.35], [-8.8, 2.55]]) put(elbow, new THREE.TorusGeometry(wide, 0.38, 6, 20), rust, half * 0.45, y, 0.5, Math.PI / 2 + half * 0.16, 0, 0);
+    studs(elbow, [half * 3, -5, 1.2], [half * 3, -8.4, 1.2], 5);
+    pipe(elbow, [[half * -1.2, 0, 1.4], [half * -0.4, -4, 2.8], [half * -1, -9.6, 2]], 0.34, black);
+    const hand = node(elbow, half * 0.2, -11.2, 0.6);
     const fist = node(hand, 0, -0.2, 0);
-    casing(fist, [3.2, 4.4, 2.2], [0, -0.4, -1.5]);
-    for (let finger = 0; finger < 4; finger += 1) {
-      const y = -2.1 + finger * 1.14;
-      for (const [size, x, z, turn] of [[[1.3, 0.94, 2.1], -2.05, -0.2, -0.3], [[2.1, 0.9, 1.15], -1.2, 1.65, 0.3], [[1.8, 0.84, 1], 0.75, 1.7, -0.35]]) {
-        put(fist, box(...size, 0, 0, 0, 0.26), size[0] > 1.9 ? iron : black, x, y, z, 0, turn, 0);
-      }
-      put(fist, drum(0.4, 0.4, 0.96, 10), steel, -2.15, y, 1.15);
-      put(fist, drum(0.34, 0.34, 0.9, 10), steel, -0.1, y, 1.95);
+    crag(fist, [[0, 1.4, -0.6, 1.5, 1.3], [0, -0.6, -1.3, 2.2, 1.3], [0, -2.4, -0.8, 1.9, 1]], rock, {sides: 14, rings: 4});
+    // Fingers curl round what the hand holds, each in three knotted joints, down to a blunt claw
+    for (let finger = 0; finger < 3; finger += 1) {
+      const y = -2 + finger * 1.45;
+      crag(fist, [[-1.1, y, -1.6, 0.66, 0.66], [-2.5, y - 0.1, 0.1, 0.55, 0.55], [-2, y - 0.2, 1.7, 0.72, 0.72], [-0.4, y - 0.35, 2.5, 0.48, 0.48], [1.1, y - 0.6, 1.9, 0.1, 0.1]], finger % 2 ? darkRock : rock,
+           {sides: 9, rings: 4, rough: 0.18});
+      put(fist, new THREE.TorusGeometry(0.66, 0.16, 5, 12), black, -2, y - 0.2, 1.7, 0, 0.75, 0);
     }
-    for (const [x, y, z, turn] of [[2, 0.6, -0.4, 0.3], [2.25, 0.2, 1.4, -0.2]]) put(fist, box(1.1, 1.3, 2.1, 0, 0, 0, 0.3), iron, x, y, z, 0, turn, 0);
-    fist.scale.setScalar(1.2);
+    crag(fist, [[1.5, 0.6, -1, 0.8, 0.8], [2.5, -0.2, 0.4, 0.62, 0.62], [1.9, -0.9, 1.9, 0.66, 0.66], [0.4, -1.3, 2.7, 0.1, 0.1]], rock, {sides: 9, rings: 4, rough: 0.18});
+    fist.scale.setScalar(1.12);
     if (half > 0) {
-      fist.scale.x = -1.2;
+      fist.scale.x = -1.12;
       hand.add(hammer);
     }
     return {half, shoulder, elbow, hand};
   });
 
   // 6. The hammer: its haft runs along +z of the holding hand, its head at the far end
-  put(hammer, drum(0.8, 0.95, 26, 14).rotateX(Math.PI / 2), black, 0, -0.2, 8);
-  for (const z of [-4.8, -2.6, 3, 13]) put(hammer, new THREE.TorusGeometry(1.05, 0.36, 8, 18), steel, 0, -0.2, z);
+  put(hammer, drum(0.75, 0.95, 26, 10).rotateX(Math.PI / 2), black, 0, -0.2, 8);
+  for (const z of [-4.8, -2.6, 3, 13]) put(hammer, new THREE.TorusGeometry(1.05, 0.34, 8, 16), rust, 0, -0.2, z);
   const hammerHead = node(hammer, 0, -0.2, 21);
-  put(hammerHead, weld([box(8, 11, 7.6, 0, 0, 0, 0.8), box(9.4, 2.2, 9, 0, 6, 0, 0.5), box(9.4, 2.2, 9, 0, -6, 0, 0.5), box(8.8, 1, 8.4, 0, 2, 0, 0.25), box(8.8, 1, 8.4, 0, -2, 0, 0.25),
-                        ...[-6, 6].flatMap((y) => rivetRow([-3.8, y, 4.6], [3.8, y, 4.6], 7, 0.4))]), iron);
-  put(hammerHead, weld([-7.2, 7.2].flatMap((y) => [-2.4, -0.8, 0.8, 2.4].map((x) => box(0.7, 0.4, 6.6, x, y, 0, 0.12)))), new THREE.MeshBasicMaterial({color: new THREE.Color(1.8, 0.4, 0.03)}));   // glowing grooves in its faces
-  casing(hammerHead, [4.6, 3, 0.8], [0, 0, 4], [0, 0, 0], black);
+  // A block of rock caught in iron: its two faces are bound with thick collars
+  crag(hammerHead, [[0, -5.6, 0, 3.6, 3.4], [0, -3, 0, 4, 3.9], [0, 0, 0, 3.2, 3.2], [0, 3, 0, 4, 3.9], [0, 5.6, 0, 3.6, 3.4]], darkRock, {rough: 0.13});
+  for (const y of [-5.4, 5.4]) put(hammerHead, weld([drum(4.5, 4.5, 1.7, 10, 0, y, 0), ...Array.from({length: 10}, (_, number) => new THREE.SphereGeometry(0.34, 7, 5).translate(Math.sin(number * 0.628 + 0.3) * 4.4, y, Math.cos(number * 0.628 + 0.3) * 4.4))]), iron);
+  put(hammerHead, weld([drum(1.5, 1.5, 7.4, 10).rotateX(Math.PI / 2), new THREE.TorusGeometry(3.5, 0.5, 6, 24).rotateX(Math.PI / 2)]), rust);
+  put(hammerHead, weld([-6.35, 6.35].map((y) => new THREE.TorusGeometry(2.4, 0.28, 6, 30).rotateX(Math.PI / 2).translate(0, y, 0))), new THREE.MeshBasicMaterial({color: new THREE.Color(1.8, 0.4, 0.03)}));
 
   return {
     group, hammerHead, head, chest, uniforms,
@@ -256,30 +322,31 @@ export function buildKing(random) {
       uniforms.now.value = t;
       uniforms.beat.value = beat;
       uniforms.heat.value = heat;
-      ember.color.setRGB(3.4, 1.2, 0.15).multiplyScalar(0.06 + heat * (0.8 + beat * 0.7));
+      ember.color.setRGB(3.4, 1.2, 0.15).multiplyScalar(0.06 + heat * (0.9 + beat * 0.8));
       const sag = 1 - rise;
       const breath = Math.sin(t * 1.9) * 0.02;
-      body.position.y = 17 - sag * 7 - kneel * 4.6 - beat * 0.5;
-      body.rotation.set(sag * 0.25 + kneel * 0.08, turn * 0.3, 0);
+      body.position.y = 17.4 - sag * 7 - kneel * 4.4 - beat * 0.5;
+      body.rotation.set(sag * 0.25 + kneel * 0.06, turn * 0.3, 0);
       for (const {half, hip, knee, foot} of legList) {
         const down = half > 0 ? kneel : 0;
         const bend = sag * 1.1 + beat * 0.05;
-        hip.rotation.set(-bend - (half < 0 ? kneel * 1.3 : -kneel * 0.1), 0, half * (0.09 + sag * 0.12));
-        knee.rotation.set(bend * 1.8 + (half < 0 ? kneel * 1.35 : down * 1.4), 0, -half * 0.06);
+        hip.rotation.set(-bend - (half < 0 ? kneel * 1.1 : -kneel * 0.1), 0, half * (0.03 + sag * 0.12));
+        knee.rotation.set(bend * 1.8 + (half < 0 ? kneel * 1.2 : down * 1.3), 0, -half * 0.03);
         foot.rotation.x = -bend * 0.8 - down * 0.4;
       }
-      waist.rotation.set(sag * 0.3 + swing * 0.34 - (1 - swing) * 0.08 + kneel * 0.06 + breath, turn * 0.4, 0);
-      chest.rotation.set(sag * 0.3 + swing * 0.22 - roar * 0.16, turn * 0.3, (1 - swing) * 0.04);
-      neck.rotation.set(sag * 0.7 + kneel * 0.1 - roar * 0.3 - swing * 0.5, -turn * 0.5 + Math.sin(t * 0.7) * 0.07 * (1 - roar), 0);
-      jaw.rotation.x = 0.03 + roar * 0.5 + beat * 0.1 * rise;
+      waist.rotation.set(0.1 + sag * 0.3 + swing * 0.24 - (1 - swing) * 0.08 + kneel * 0.05 + breath, turn * 0.4, 0);
+      chest.rotation.set(0.14 + sag * 0.3 + swing * 0.16 - roar * 0.16, turn * 0.3, -0.04 + (1 - swing) * 0.04);
+      neck.rotation.set(-0.22 + sag * 0.7 + kneel * 0.06 - roar * 0.25 - swing * 0.34, -turn * 0.5 + Math.sin(t * 0.7) * 0.07 * (1 - roar), 0.05);
+      head.rotation.set(0.06, 0, -0.06);                                  // it sits a little crooked
+      jaw.rotation.x = 0.05 + roar * 0.6 + beat * 0.16 * rise;
       const [left, right] = armList;
       // The hammer arm: up and back, then down in front
-      right.shoulder.rotation.set(THREE.MathUtils.lerp(-2.45, -0.68, swing) * rise * (1 - kneel) - kneel * 0.7, 0, 0.36 - swing * 0.2 + sag * 0.1);
-      right.elbow.rotation.set(THREE.MathUtils.lerp(-1.3, -0.62, swing) * rise * (1 - kneel) - kneel * 0.55, 0, -0.08);
-      right.hand.rotation.set(THREE.MathUtils.lerp(-0.25, 0.75, swing) * (1 - kneel) + kneel * 2.4, -0.1, 0);
-      left.shoulder.rotation.set(-0.42 * rise - roar * 0.55 - kneel * 0.4 + Math.sin(t * 1.2) * 0.05, 0, -0.34 - roar * 0.5 - sag * 0.15);
-      left.elbow.rotation.set(-1.05 * rise - (1 - swing) * 0.3 * (1 - kneel), 0, 0.1);
-      left.hand.rotation.set(-0.3, 0.5, 0);
+      right.shoulder.rotation.set(THREE.MathUtils.lerp(-2.4, -0.95, swing) * rise * (1 - kneel) - kneel * 0.6, 0, 0.34 - swing * 0.16 + sag * 0.1);
+      right.elbow.rotation.set(THREE.MathUtils.lerp(-1.25, -0.72, swing) * rise * (1 - kneel) - kneel * 0.4, 0, -0.06);
+      right.hand.rotation.set(THREE.MathUtils.lerp(-0.25, 0.9, swing) * (1 - kneel) + kneel * 2.3, -0.1, 0);
+      left.shoulder.rotation.set(-0.22 * rise - roar * 0.55 - kneel * 0.4 + Math.sin(t * 1.2) * 0.05, 0, -0.22 - roar * 0.55 - sag * 0.15);
+      left.elbow.rotation.set(-0.55 * rise - (1 - swing) * 0.3 * (1 - kneel), 0, 0.04);
+      left.hand.rotation.set(-0.2, 0.5, 0);
       group.updateMatrixWorld();
     },
   };
