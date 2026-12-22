@@ -1,16 +1,20 @@
-// The giant of the song "Bury Me Standing": a suit of blackened, battle-worn iron with no face, buried to the waist, his sword planted before
-// him. Every plate is a thick curved sheet with a rolled rim and rivets; the iron has dents, scratches, rust and edges worn bright; chain mail
-// fills the joints. Nothing of a film or game: the helmet, the sigil and the sword are of our own design.
+// The giant of the song "Bury Me Standing": a knight in blackened, battle-worn iron with no face, buried to the belt, his great sword planted before
+// him. Broad breast over a narrow waist, shoulders, two arms with their own plates, a neck, a great helm, a torn cape. Every plate is a thick
+// curved sheet with a rolled rim and rivets; the iron has dents, scratches, rust, sand that lies on what looks up, and edges worn bright. Nothing
+// of a film or game: the helmet, the sign on the banner and the sword are of our own design.
 //
-// Places are the giant's own: y = 0 is the surface of the sand at his waist, +z is in front of him.
+// Places are the giant's own: y = 0 is the surface of the sand at his belt, +z is in front of him.
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
-import {clamp, mix} from "./song.js";
+import {clamp, mix, smooth} from "./song.js";
 
-const UPPER_LONG = 7;
-const FORE_LONG = 7.4;
-const SHOULDER = [7.3, 12.8, 0.3];
+const UPPER_LONG = 8.3;
+const FORE_LONG = 9;
+const SHOULDER = [8.4, 13.3, 0];
 const UP = new THREE.Vector3(0, 1, 0);
+const BLADE_LONG = 15.5;
+const HAND_APART = 1.2;                             // of each gauntlet from the middle of the grip
+export const GRIP_HIGH = 3;                         // the middle of the grip above the guard
 
 export const NOISE3 = `
   float chance3(vec3 p) { p = fract(p * 0.3183099 + vec3(0.11, 0.37, 0.73)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -32,45 +36,52 @@ const BUMP = `
   }`;
 
 // Blackened iron. `aEdge` of the geometry says how near a spot is to an edge: there the black is worn off to bright steel.
-// `uniforms.heat` lights embers in the deepest dirt, `uniforms.clock` moves them.
-export function buildIron(uniforms, {colour = 0x3a3d45, roughness = 0.42, metalness = 0.88, grain = 1, wear = 1} = {}) {
+// `uniforms.heat` lights embers in the deepest dirt, `uniforms.clock` moves them. `sandy`: how much sand lies on it.
+export function buildIron(uniforms, {colour = 0x3b3d42, roughness = 0.6, metalness = 0.76, grain = 1, wear = 1, sandy = 1} = {}) {
   const material = new THREE.MeshStandardMaterial({color: colour, roughness, metalness});
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, {grain: {value: grain}, wear: {value: wear}});
+    Object.assign(shader.uniforms, uniforms, {grain: {value: grain}, wear: {value: wear}, sandy: {value: sandy}});
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aEdge; varying vec3 vSpot; varying float vEdge;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position; vEdge = aEdge;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float heat, clock, grain, wear; varying vec3 vSpot; varying float vEdge;
+        uniform float heat, clock, grain, wear, sandy; varying vec3 vSpot; varying float vEdge;
         ${NOISE3}${BUMP}
         float ironHigh, bare, rust, soot, scratch;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 p = vSpot * grain;
         float fine = length(fwidth(p));
-        float fade = clamp(1.3 - fine * 3.5, 0.0, 1.0);
+        float fade = clamp(1.3 - fine * 3.0, 0.0, 1.0);
         float cloud = soft3(p * 0.65) * 0.6 + soft3(p * 1.9) * 0.4;
-        rust = smoothstep(0.56, 0.74, soft3(p * 0.8 + 7.0) * 0.62 + soft3(p * 3.7) * 0.38) * wear;
+        rust = smoothstep(0.52, 0.72, soft3(p * 0.8 + 7.0) * 0.62 + soft3(p * 3.7) * 0.38) * wear;
         soot = smoothstep(0.55, 0.85, soft3(vec3(p.x * 3.6, p.y * 0.3, p.z * 3.6))) * wear;
         float lineOne = abs(soft3(vec3(p.x * 1.1 + p.y * 0.8, (p.y - p.x * 0.75) * 11.0, p.z * 1.2)) - 0.5);
         float lineTwo = abs(soft3(vec3((p.x + p.y * 0.55) * 10.0, p.y * 1.3 - p.x * 0.4, p.z * 9.0)) - 0.5);
-        scratch = max((1.0 - smoothstep(0.008, 0.035, lineOne)) * smoothstep(0.55, 0.75, soft3(p * 1.4 + 3.0)),
-                      (1.0 - smoothstep(0.006, 0.025, lineTwo)) * smoothstep(0.62, 0.8, soft3(p * 1.1 + 13.0))) * fade * wear;
+        scratch = max((1.0 - smoothstep(0.012, 0.05, lineOne)) * smoothstep(0.45, 0.68, soft3(p * 1.4 + 3.0)),
+                      (1.0 - smoothstep(0.01, 0.04, lineTwo)) * smoothstep(0.52, 0.72, soft3(p * 1.1 + 13.0))) * fade * wear;
         float chip = soft3(p * 4.5) * 0.6 + soft3(p * 11.0) * 0.4;
-        bare = clamp(smoothstep(0.42, 0.95, vEdge + (chip - 0.5) * 1.25) * wear + scratch * 0.8, 0.0, 1.0);
-        float dent = smoothstep(0.62, 0.86, soft3(p * 1.35 + 11.0));
-        float pit = smoothstep(0.66, 0.82, soft3(p * 6.5)) * fade;
-        ironHigh = (soft3(p * 3.0) * 0.035 + soft3(p * 9.0) * 0.012 * fade - dent * 0.11 - pit * 0.022 - scratch * 0.012) / grain;
-        vec3 tint = mix(vec3(0.62, 0.7, 0.92), vec3(1.15, 0.98, 0.82), smoothstep(0.3, 0.7, cloud));
-        diffuseColor.rgb *= tint * (0.65 + cloud * 0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.065, 0.028) * (0.6 + chip), rust * 0.8);
-        diffuseColor.rgb *= 1.0 - soot * 0.55 - pit * 0.35;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.37, 0.4) * (0.7 + chip * 0.6), bare * 0.85);`)
+        bare = clamp(smoothstep(0.46, 0.95, vEdge + (chip - 0.5) * 1.25) * wear + scratch * 0.75, 0.0, 1.0);
+        float dent = smoothstep(0.6, 0.84, soft3(p * 1.35 + 11.0));
+        float pit = smoothstep(0.64, 0.8, soft3(p * 6.5)) * fade;
+        ironHigh = (soft3(p * 3.0) * 0.045 + soft3(p * 11.0) * 0.022 * fade - dent * 0.13 - pit * 0.03 - scratch * 0.014) / grain;
+        vec3 tint = mix(vec3(0.7, 0.78, 0.94), vec3(1.14, 0.99, 0.84), smoothstep(0.3, 0.7, cloud));
+        diffuseColor.rgb *= tint * (0.62 + cloud * 0.76);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.055, 0.03) * (0.6 + chip), rust * 0.6);
+        diffuseColor.rgb *= 1.0 - soot * 0.55 - pit * 0.4;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.38) * (0.7 + chip * 0.6), bare * 0.85);`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(mix(roughness + (cloud - 0.5) * 0.35 + rust * 0.4 + soot * 0.25, 0.27, bare), 0.16, 1.0);`)
+        roughnessFactor = clamp(mix(roughness + (cloud - 0.5) * 0.3 + rust * 0.35 + soot * 0.2, 0.46, bare), 0.34, 1.0);`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-        metalnessFactor = clamp(mix(metalness * (1.0 - rust * 0.6), 1.0, bare), 0.0, 1.0);`)
+        metalnessFactor = clamp(mix(metalness * (1.0 - rust * 0.7), 0.92, bare), 0.0, 1.0);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = bumpBy(-vViewPosition, normal, ironHigh);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float ember = smoothstep(0.66, 0.9, soft3(p * 1.4 + vec3(0.0, -clock * 0.9, 0.0))) * smoothstep(0.55, 0.78, soft3(p * 0.5 + 4.0)) * (1.0 - bare);
+        // sand lies on all that looks up, and in a crust round the belt
+        float upward = inverseTransformDirection(normal, viewMatrix).y;
+        float grit = soft3(p * 8.0) * 0.6 + soft3(p * 23.0) * 0.4;
+        float dust = smoothstep(0.72, 1.15, upward + (soft3(p * 1.7) - 0.5) * 0.8 + (grit - 0.5) * 0.9) * sandy;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.11, 0.055) * (0.55 + grit * 0.9), dust * 0.72);
+        roughnessFactor = mix(roughnessFactor, 0.96, dust);
+        metalnessFactor = mix(metalnessFactor, 0.05, dust);
+        float ember = smoothstep(0.66, 0.9, soft3(p * 1.4 + vec3(0.0, -clock * 0.9, 0.0))) * smoothstep(0.55, 0.78, soft3(p * 0.5 + 4.0)) * (1.0 - bare) * (1.0 - dust);
         totalEmissiveRadiance += vec3(1.3, 0.28, 0.02) * ember * heat * (0.15 + rust * 0.8) * fade;`);
   };
   material.customProgramCacheKey = () => "colossus iron";
@@ -222,6 +233,15 @@ const lerpList = (list) => (v) => {
   return mix(list[low], list[Math.min(low + 1, list.length - 1)], at - low);
 };
 
+const toPoints = (list) => list.map((p) => new THREE.Vector3(...p));
+
+function buildSolid(partList, material) {
+  const mesh = new THREE.Mesh(mergeGeometries(partList), material);
+  mesh.castShadow = mesh.receiveShadow = true;
+
+  return mesh;
+}
+
 // ---- Chain mail ----
 
 function paintMail() {
@@ -238,7 +258,7 @@ function paintMail() {
       pen.beginPath();
       pen.ellipse(x, y, 15, 15, 0, 0, Math.PI * 2);
       pen.stroke();
-      pen.strokeStyle = "#a7a39c";
+      pen.strokeStyle = "#8d8984";
       pen.lineWidth = 3;
       pen.beginPath();
       pen.ellipse(x, y - 1, 15, 15, 0, 0.3, Math.PI - 0.3);
@@ -259,90 +279,116 @@ function buildMail(texture, wideRepeat, highRepeat) {
   map.repeat.set(wideRepeat, highRepeat);
   map.needsUpdate = true;
 
-  return new THREE.MeshStandardMaterial({map, bumpMap: map, bumpScale: 6, metalness: 0.85, roughness: 0.45, side: THREE.DoubleSide});
+  return new THREE.MeshStandardMaterial({map, bumpMap: map, bumpScale: 6, metalness: 0.7, roughness: 0.6, side: THREE.DoubleSide});
 }
 
-// ---- The giant ----
+// ---- The body ----
 
+// Broad at the breast, narrow at the belt, which lies just above the sand
 function buildTorso(iron) {
   const partList = [];
   const add = (geometry) => partList.push(geometry);
 
   // Hips and belt
-  add(buildBand({y0: 0.4, y1: 2.9, wide: lerpList([5.3, 4.9]), deep: lerpList([3.7, 3.4])}, {nu: 48, nv: 4, rivets: 26}));
-  add(buildBand({y0: 2.75, y1: 3.9, wide: lerpList([5.1, 4.95]), deep: lerpList([3.65, 3.55])}, {nu: 48, nv: 3, rim: 0.2}));
-  for (let stud = 0; stud < 22; stud += 1) {
-    const angle = (stud / 22) * Math.PI * 2;
-    add(buildRivet(spot.set(Math.sin(angle) * 5.15, 3.33, Math.cos(angle) * 3.72), 0.27));
+  add(buildBand({y0: -3, y1: 0.5, wide: lerpList([3.9, 3.6]), deep: lerpList([3, 2.8])}, {nu: 40, nv: 4, rivets: 20}));
+  add(buildBand({y0: 0.6, y1: 2.1, wide: lerpList([3.85, 3.7]), deep: lerpList([3.05, 2.95])}, {nu: 48, nv: 3, rim: 0.22}));
+  for (let stud = 0; stud < 18; stud += 1) {
+    const angle = (stud / 18) * Math.PI * 2;
+    add(buildRivet(spot.set(Math.sin(angle) * 3.85, 1.35, Math.cos(angle) * 3.1), 0.27));
   }
-  // The plates that hang from the belt over the hips
-  for (const [middle, half, low] of [[-0.55, 0.36, -2.4], [0.55, 0.36, -2.4], [-1.35, 0.38, -1.8], [1.35, 0.38, -1.8], [-2.3, 0.45, -1.8], [2.3, 0.45, -1.8]]) {
-    for (const [top, bottom, out] of [[2.9, 1, 0.45], [1.45, low, 0.75]]) {
+  add(asPlate(new THREE.OctahedronGeometry(1.25, 0), 0.55).scale(1, 0.95, 0.45).translate(0, 1.35, 3.3));
+  // Short plates that hang from the belt over the hips
+  for (const [middle, half, low] of [[-0.5, 0.36, -3.4], [0.5, 0.36, -3.4], [-1.35, 0.4, -2.6], [1.35, 0.4, -2.6], [-2.35, 0.46, -2.6], [2.35, 0.46, -2.6]]) {
+    for (const [top, bottom, out] of [[1, -1, 0.3], [-0.5, low, 0.55]]) {
       add(buildSheet((u, v) => {
         const angle = middle + (u - 0.5) * 2 * half;
-        const far = out + (1 - v) * 0.7;
+        const far = out + (1 - v) * 0.5;
         const point = Math.max(0, 1 - Math.abs(u - 0.5) * 2) * (1 - v) * 0.8;
-        return spot.set(Math.sin(angle) * (5.05 + far), mix(bottom, top, v) - point, Math.cos(angle) * (3.6 + far));
-      }, {nu: 10, nv: 5, rivets: 4}));
+        return spot.set(Math.sin(angle) * (3.75 + far), mix(bottom, top, v) - point, Math.cos(angle) * (2.95 + far));
+      }, {nu: 9, nv: 4, rivets: 3}));
     }
   }
-  // Belly lames, each over the one below
-  for (const [number, y] of [3.8, 5.05, 6.3].entries()) {
-    add(buildBand({y0: y, y1: y + 1.55, wide: lerpList([4.75 + number * 0.22, 4.4 + number * 0.28]), deep: lerpList([3.55 + number * 0.14, 3.25 + number * 0.14]), keel: 0.45, dip: 0.55},
-                  {nu: 56, nv: 4, rivets: 14}));
+  // Belly lames, each wider than the one below
+  for (const [number, y] of [2.15, 3.45, 4.75, 6.05].entries()) {
+    add(buildBand({y0: y, y1: y + 1.6, wide: lerpList([3.55 + number * 0.34, 3.4 + number * 0.36]), deep: lerpList([2.95 + number * 0.17, 2.75 + number * 0.19]), keel: 0.4, dip: 0.5},
+                  {nu: 48, nv: 4, rivets: 10}));
   }
   // Breast and back
-  add(buildBand({y0: 7.55, y1: 15, wide: lerpList([5.1, 5.9, 6.65, 6.55, 5.3, 3.4]), deep: lerpList([3.75, 4.3, 4.6, 4.3, 3.4, 2.4]), keel: 0.95, square: 0.8, dip: 0.5}, {nu: 64, nv: 22, thick: 0.4, rim: 0.2}));
-  // A raised collar line and a raised seam on the breast
+  add(buildBand({y0: 7.3, y1: 16.2, wide: lerpList([4.7, 5.8, 7, 7.35, 6.4, 3.8]), deep: lerpList([3.5, 4.3, 4.75, 4.5, 3.5, 2.5]), keel: 1, square: 0.8, dip: 0.7},
+                {nu: 64, nv: 22, thick: 0.4, rim: 0.22}));
+  // The line of each half of the breast, and the collar
   for (const half of [-1, 1]) {
-    add(buildRod([[0.15, 8.3, 5.5], [half * 2.2, 9, 5.05], [half * 4.5, 10.6, 3.85], [half * 5.4, 12.6, 2.9]].map((p) => new THREE.Vector3(...p)), 0.16, false, 0.95));
-    add(buildRod([[half * 0.7, 13.9, 4.35], [half * 2.6, 13.2, 4.3], [half * 4.2, 13.6, 3.2]].map((p) => new THREE.Vector3(...p)), 0.14, false, 0.9));
-    for (let number = 0; number < 6; number += 1) add(buildRivet(spot.set(half * (1 + number * 0.72), 14.15 - Math.sin((number / 5) * Math.PI) * 0.45, 4.15 - (number / 5) ** 2 * 1.2), 0.19));
+    add(buildRod(toPoints([[0.15, 8, 5.4], [half * 2.4, 9.2, 5.25], [half * 5, 11, 4.2], [half * 6.6, 13.2, 3]]), 0.19, false, 0.95));
+    add(buildRod(toPoints([[half * 0.6, 14.9, 4.6], [half * 2.9, 14, 4.7], [half * 4.9, 14.6, 3.4]]), 0.17, false, 0.9));
+    for (let number = 0; number < 6; number += 1) add(buildRivet(spot.set(half * (1 + number * 0.8), 15.35 - Math.sin((number / 5) * Math.PI) * 0.45, 4.2 - (number / 5) ** 2 * 1.4), 0.2));
   }
   // Gorget: the neck guard in two rings
-  add(buildBand({y0: 14.5, y1: 15.7, wide: lerpList([3.9, 3.1]), deep: lerpList([3.2, 2.7]), keel: 0.3, dip: 0.6}, {nu: 40, nv: 3, rivets: 14, rivetSize: 0.14}));
-  add(buildBand({y0: 15.5, y1: 16.5, wide: lerpList([3.05, 2.6]), deep: lerpList([2.75, 2.45]), keel: 0.2}, {nu: 40, nv: 3}));
+  add(buildBand({y0: 15.7, y1: 17, wide: lerpList([4.2, 3]), deep: lerpList([3.25, 2.6]), keel: 0.4, dip: 0.8}, {nu: 40, nv: 3, rivets: 12, rivetSize: 0.14}));
+  add(buildBand({y0: 16.9, y1: 17.9, wide: lerpList([2.75, 2.25]), deep: lerpList([2.45, 2.15]), keel: 0.2}, {nu: 40, nv: 3}));
 
-  const mesh = new THREE.Mesh(mergeGeometries(partList), iron);
-  mesh.castShadow = mesh.receiveShadow = true;
-
-  return mesh;
+  return buildSolid(partList, iron);
 }
 
-// The shoulder: a round cop with three lames below it and a tall guard at the neck side
+// One leg below the sand, seen only when he rises out of it: thigh, the cop of the knee, and the greave going down
+function buildLeg(iron, side) {
+  const group = new THREE.Group();
+  const bone = (from, to, radius) => {
+    const way = new THREE.Vector3().subVectors(to, from);
+    const long = way.length();
+    const partList = [asPlate(new THREE.CylinderGeometry(radius * 0.62, radius * 0.7, long, 16).translate(0, long / 2, 0), 0.05)];
+    for (let number = 0; number < 4; number += 1) {
+      partList.push(buildBand({y0: long * number * 0.23 + 0.3, y1: long * number * 0.23 + long * 0.27, wide: lerpList([radius, radius * 0.86]), deep: lerpList([radius, radius * 0.86]), keel: 0.35},
+                              {nu: 28, nv: 3, rivets: 8, rivetSize: 0.13}));
+    }
+    const mesh = buildSolid(partList, iron);
+    mesh.position.copy(from);
+    mesh.quaternion.setFromUnitVectors(UP, way.normalize());
+    return mesh;
+  };
+  const hip = new THREE.Vector3(side * 2.2, -1.5, 0);
+  const knee = new THREE.Vector3(side * 3.4, -9.5, 3.4);
+  const foot = new THREE.Vector3(side * 3.8, -19, 1.2);
+  const cop = buildSolid([asPlate(new THREE.SphereGeometry(1.9, 24, 16), 0.2).scale(1, 1.1, 0.9).translate(knee.x, knee.y, knee.z + 0.5),
+                          asPlate(new THREE.TorusGeometry(1.75, 0.28, 8, 28), 0.8).translate(knee.x, knee.y, knee.z + 1),
+                          asPlate(new THREE.ConeGeometry(0.65, 2, 6), 0.55).rotateX(Math.PI / 2).translate(knee.x, knee.y, knee.z + 2.9)], iron);
+  group.add(bone(hip, knee, 2.2), bone(knee, foot, 1.9), cop);
+
+  return group;
+}
+
+// The shoulder: a low round cop with three lames below it and a tall guard at the neck side
 function buildPauldron(iron, side) {
   const partList = [];
-  const centre = new THREE.Vector3(side * 7.5, 12.6, 0.1);
+  const centre = new THREE.Vector3(side * 8.3, 14, 0);
   const middle = () => e4.copy(centre);
-  // `out`: how far from the middle of the body down the shoulder, as an angle from the top
+  // `lean`: how far from the middle of the body down the shoulder, as an angle from the top
   const shell = (from, to, radius, deep) => buildSheet((u, v) => {
     const lean = mix(to, from, v);
-    const round = (u - 0.5) * Math.PI * 1.35;
-    const flare = 1 + (1 - v) ** 3 * 0.1;
+    const round = (u - 0.5) * Math.PI * 1.3;
+    const flare = 1 + (1 - v) ** 3 * 0.12;
     return spot.set(centre.x + side * Math.sin(lean) * radius * flare, centre.y + Math.cos(lean) * radius * flare * Math.cos(round * 0.75), centre.z + Math.sin(round) * deep * flare);
-  }, {nu: 30, nv: 7, thick: 0.35, rim: 0.19, rivets: 7, rivetSize: 0.2, middle});
-  partList.push(shell(-0.55, 0.85, 3.9, 4.3), shell(0.6, 1.3, 3.75, 4.05), shell(1.1, 1.75, 3.55, 3.75), shell(1.55, 2.2, 3.35, 3.4));
-  // The raised guard against cuts at the neck
-  partList.push(buildSheet((u, v) => {
-    const z = (u - 0.5) * 5.6;
-    const high = 1.9 * Math.sin(u * Math.PI) ** 0.6;
-    return spot.set(side * (5.05 + v * 0.45 + (z * z) * 0.03), 15 + v * high - (z * z) * 0.14, z);
-  }, {nu: 20, nv: 5, thick: 0.3, rim: 0.17, middle: (at) => e4.set(0, at.y, at.z)}));
+  }, {nu: 30, nv: 7, thick: 0.35, rim: 0.2, rivets: 7, rivetSize: 0.2, middle});
+  partList.push(shell(-0.55, 0.85, 3.7, 4.2), shell(0.6, 1.3, 3.55, 3.9), shell(1.1, 1.75, 3.35, 3.55), shell(1.55, 2.15, 3.1, 3.1));
   // What is seen from below the lames: a closed cap of dark iron
-  partList.push(asPlate(new THREE.SphereGeometry(3.05, 28, 18), 0).scale(1, 0.92, 1.05).translate(centre.x + side * 0.1, centre.y - 0.1, centre.z));
+  partList.push(asPlate(new THREE.SphereGeometry(2.75, 28, 18), 0).translate(centre.x, centre.y - 0.2, centre.z));
   // Spikes along the ridge
   for (let number = 0; number < 3; number += 1) {
-    const lean = 0.1 + number * 0.28;
+    const lean = 0.15 + number * 0.32;
     const out = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), 0);
-    const long = 2.7 - number * 0.45;
-    const cone = asPlate(new THREE.ConeGeometry(0.5 - number * 0.07, long, 6).translate(0, long / 2, 0), 0.45);
+    const long = 2.6 - number * 0.45;
+    const cone = asPlate(new THREE.ConeGeometry(0.52 - number * 0.07, long, 6).translate(0, long / 2, 0), 0.45);
     cone.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, out));
-    partList.push(cone.translate(centre.x + out.x * 3.8, centre.y + out.y * 3.8, -0.2), buildRivet(spot.copy(centre).addScaledVector(out, 3.95).setZ(-0.2), 0.52));
+    partList.push(cone.translate(centre.x + out.x * 3.6, centre.y + out.y * 3.6, -0.2), buildRivet(spot.copy(centre).addScaledVector(out, 3.75).setZ(-0.2), 0.5));
   }
-  const mesh = new THREE.Mesh(mergeGeometries(partList), iron);
-  mesh.castShadow = mesh.receiveShadow = true;
+  const geometry = mergeGeometries(partList).translate(-centre.x, -centre.y, -centre.z).scale(1.06, 0.84, 1).translate(centre.x, centre.y, centre.z);
+  // the raised guard against cuts at the neck
+  const guard = buildSheet((u, v) => {
+    const z = (u - 0.5) * 5.4;
+    const high = 1.8 * Math.sin(u * Math.PI) ** 0.6;
+    return spot.set(side * (5.6 + v * 0.5 + (z * z) * 0.03), 15.9 + v * high - (z * z) * 0.14, z);
+  }, {nu: 20, nv: 5, thick: 0.3, rim: 0.18, middle: (at) => e4.set(0, at.y, at.z)});
 
-  return mesh;
+  return buildSolid([geometry, guard], iron);
 }
 
 function buildHelmet(iron, uniforms) {
@@ -357,7 +403,7 @@ function buildHelmet(iron, uniforms) {
   // Back and sides of the slit are closed
   partList.push(buildBand({y0: slitY - 0.3, y1: slitY + 0.3, wide: () => 2.85, deep: () => 3, from: 1.15, to: Math.PI * 2 - 1.15, square: 0.92}, {nu: 30, nv: 2, rim: 0.08}));
   // Nose bar between the eyes
-  partList.push(buildRod([[0, 20, 3.85], [0, 19.1, 3.95], [0, 18.1, 4.15], [0, 17, 3.9]].map((p) => new THREE.Vector3(...p)), 0.2, false, 0.95));
+  partList.push(buildRod(toPoints([[0, 20, 3.85], [0, 19.1, 3.95], [0, 18.1, 4.15], [0, 17, 3.9]]), 0.2, false, 0.95));
   // Breaths: rows of rods on both cheeks
   for (const half of [-1, 1]) {
     for (let number = 0; number < 5; number += 1) {
@@ -388,8 +434,6 @@ function buildHelmet(iron, uniforms) {
   crest.lineTo(0, 21.6);
   partList.push(asPlate(new THREE.ExtrudeGeometry(crest, {depth: 0.24, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 1}), 0.35).rotateY(-Math.PI / 2).translate(0.12, 0, 0));
   const group = new THREE.Group();
-  const mesh = new THREE.Mesh(mergeGeometries(partList), iron);
-  mesh.castShadow = mesh.receiveShadow = true;
 
   // The dark inside and the two embers that look out of it
   const dark = new THREE.Mesh(new THREE.SphereGeometry(2.55, 24, 16).scale(1, 1.15, 1.05).translate(0, 19, 0), new THREE.MeshBasicMaterial({color: 0x020101}));
@@ -405,7 +449,7 @@ function buildHelmet(iron, uniforms) {
         gl_FragColor = vec4(colour * (0.55 + rage), 1.0);
       }`,
   });
-  group.add(mesh, dark);
+  group.add(buildSolid(partList, iron), dark);
   for (const half of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.1), fire);
     eye.position.set(half * 1.05, slitY, 3.02);
@@ -422,13 +466,12 @@ function buildHelmet(iron, uniforms) {
 // One bone of an arm from 0 to `long` along +y: chain mail inside, plates round it
 function buildUpperArm(iron, mail) {
   const group = new THREE.Group();
-  const under = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.55, UPPER_LONG, 24, 1, true).translate(0, UPPER_LONG / 2, 0), mail);
+  const under = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.4, UPPER_LONG, 24, 1, true).translate(0, UPPER_LONG / 2, 0), mail);
   const partList = [];
-  for (const [y0, y1, low, high] of [[1.2, 3, 1.85, 1.75], [2.8, 4.6, 1.78, 1.62], [4.4, 6.1, 1.66, 1.5]]) {
+  for (const [y0, y1, low, high] of [[2.2, 4.2, 1.72, 1.6], [4, 6, 1.66, 1.48], [5.8, 7.4, 1.54, 1.34]]) {
     partList.push(buildBand({y0, y1, wide: lerpList([high, low]), deep: lerpList([high, low]), keel: 0.3, square: 0.92}, {nu: 32, nv: 4, rivets: 9, rivetSize: 0.13}));
   }
-  const plates = new THREE.Mesh(mergeGeometries(partList), iron);
-  group.add(under, plates);
+  group.add(under, buildSolid(partList, iron));
   group.traverse((part) => { part.castShadow = part.receiveShadow = true; });
 
   return group;
@@ -436,26 +479,25 @@ function buildUpperArm(iron, mail) {
 
 function buildForeArm(iron, mail) {
   const group = new THREE.Group();
-  const under = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, FORE_LONG, 24, 1, false).translate(0, FORE_LONG / 2, 0), mail);
+  const under = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, FORE_LONG, 24, 1, false).translate(0, FORE_LONG / 2, 0), mail);
   const partList = [];
-  partList.push(buildBand({y0: 0.9, y1: 5.2, wide: lerpList([1.6, 1.7, 1.28]), deep: lerpList([1.6, 1.7, 1.28]), keel: 0.45, square: 0.92}, {nu: 36, nv: 10, rivets: 10, rivetSize: 0.14}));
-  for (const y of [1.6, 4.3]) partList.push(buildBand({y0: y, y1: y + 0.45, wide: () => 1.8, deep: () => 1.8, keel: 0.45, square: 0.92}, {nu: 36, nv: 2, thick: 0.18, rim: 0.09}));
+  partList.push(buildBand({y0: 1.7, y1: 6.8, wide: lerpList([1.5, 1.75, 1.15]), deep: lerpList([1.5, 1.75, 1.15]), keel: 0.45, square: 0.92}, {nu: 36, nv: 10, rivets: 10, rivetSize: 0.14}));
+  for (const y of [2.6, 5.7]) partList.push(buildBand({y0: y, y1: y + 0.4, wide: () => 1.74, deep: () => 1.74, keel: 0.45, square: 0.92}, {nu: 36, nv: 2, thick: 0.18, rim: 0.09}));
   // The cuff of the gauntlet, flared and closed round the wrist
-  partList.push(buildBand({y0: 5.1, y1: 6.8, wide: lerpList([1.32, 1.72]), deep: lerpList([1.32, 1.72]), square: 0.92}, {nu: 36, nv: 4, rim: 0.17, rivets: 12, rivetSize: 0.13}));
-  partList.push(asPlate(new THREE.SphereGeometry(1.35, 20, 12), 0.15).scale(1, 0.75, 1).translate(0, 6.5, 0));
+  partList.push(buildBand({y0: 6.7, y1: 8.5, wide: lerpList([1.2, 1.75]), deep: lerpList([1.2, 1.75]), square: 0.92}, {nu: 36, nv: 4, rim: 0.18, rivets: 12, rivetSize: 0.13}));
+  partList.push(asPlate(new THREE.SphereGeometry(1.25, 20, 12), 0.15).translate(0, 8.35, 0));
   // The cop of the elbow: a dome with a fan behind it
   partList.push(buildSheet((u, v) => {
     const round = u * Math.PI * 2;
-    const far = v * 2.1;
-    return spot.set(Math.sin(round) * far, Math.cos(round) * far * 0.9 + 0.2, -2.45 + v * v * 1.25);
-  }, {nu: 30, nv: 6, ring: true, rim: 0.17, middle: () => e4.set(0, 0.2, 0)}));
-  partList.push(buildRivet(spot.set(0, 0.2, -2.5), 0.5));
+    const far = v * 2.3;
+    return spot.set(Math.sin(round) * far, Math.cos(round) * far * 0.9 + 0.3, -2.4 + v * v * 1.3);
+  }, {nu: 30, nv: 6, ring: true, rim: 0.19, middle: () => e4.set(0, 0.3, 0)}));
+  partList.push(asPlate(new THREE.ConeGeometry(0.5, 1.7, 6), 0.55).rotateX(-Math.PI / 2).translate(0, 0.3, -3.1), asPlate(new THREE.SphereGeometry(1.45, 20, 14), 0.2));
   for (let number = 0; number < 6; number += 1) {
     const round = (number / 6) * Math.PI * 2;
-    partList.push(buildRivet(spot.set(Math.sin(round) * 1.2, Math.cos(round) * 1.1 + 0.2, -2.05), 0.16));
+    partList.push(buildRivet(spot.set(Math.sin(round) * 1.3, Math.cos(round) * 1.2 + 0.3, -1.95), 0.17));
   }
-  const plates = new THREE.Mesh(mergeGeometries(partList), iron);
-  group.add(under, plates);
+  group.add(under, buildSolid(partList, iron));
   group.traverse((part) => { part.castShadow = part.receiveShadow = true; });
 
   return group;
@@ -463,18 +505,19 @@ function buildForeArm(iron, mail) {
 
 // ---- The sword ----
 
-// The flat of the blade looks to +z, the guard is at y = 0, the tip at -long, the grip goes up
-const BLADE_LONG = 19;
-export const GRIP_HIGH = 2.6;                       // the middle of the grip above the guard
-
-function buildBlade(iron) {
+// The flat of the blade looks to +z, the guard is at y = 0, the tip at -BLADE_LONG, the grip goes up
+function buildBladeShape() {
   const list = {position: [], normal: [], aEdge: []};
-  const wideAt = (share) => 1.75 * (share < 0.8 ? 1 - share * 0.18 : (1 - 0.8 * 0.18) * Math.max(0, 1 - (share - 0.8) / 0.2) ** 0.75);
+  // broad at the guard, drawn in above the middle, swelling again before the long point: a leaf of a blade, not a plank
+  const wideAt = (share) => {
+    const body = 2.35 - Math.sin(clamp(share / 0.6) * Math.PI * 0.62) * 0.85 + smooth(0.34, 0.66, share) * 0.32;
+    return (share < 0.66 ? body : body * Math.max(0, 1 - (share - 0.66) / 0.34) ** 0.85) + (share > 0.06 && share < 0.1 ? 0.35 * (1 - Math.abs(share - 0.08) / 0.02) : 0);
+  };
   const section = (share) => {
     const wide = wideAt(share);
-    const deep = 0.34 * (share < 0.88 ? 1 : (1 - share) / 0.12);
+    const deep = 0.45 * (share < 0.87 ? 1 : (1 - share) / 0.13);
     const y = -share * BLADE_LONG;
-    return [[-wide, 0, 1], [-wide * 0.66, deep, 0.15], [wide * 0.66, deep, 0.15], [wide, 0, 1], [wide * 0.66, -deep, 0.15], [-wide * 0.66, -deep, 0.15]]
+    return [[-wide, 0, 1], [-wide * 0.64, deep, 0.15], [wide * 0.64, deep, 0.15], [wide, 0, 1], [wide * 0.64, -deep, 0.15], [-wide * 0.64, -deep, 0.15]]
       .map(([x, z, edge]) => ({point: new THREE.Vector3(x, y, z), edge}));
   };
   const steps = 60;
@@ -491,20 +534,40 @@ function buildBlade(iron) {
     }
   }
 
-  return new THREE.Mesh(buildGeometry(list), iron);
+  return buildGeometry(list);
 }
 
-// PJ ABSI cut into the flat of the blade, read from the guard down: dark grooves with embers in them
+// The light that runs up the blade from its point on each stroke: along both edges, down the middle, and a bright front
+function buildSurge(shape) {
+  const uniforms = {front: {value: -BLADE_LONG}, surge: {value: 0}, hold: {value: 0}, tint: {value: new THREE.Color(1, 0.42, 0.08)}};
+  const mesh = new THREE.Mesh(shape.clone().scale(1.025, 1, 1.12), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms,
+    vertexShader: "attribute float aEdge; varying float edge; varying vec3 spot; void main() { edge = aEdge; spot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float front, surge, hold; uniform vec3 tint; varying float edge; varying vec3 spot;
+      void main() {
+        float rim = smoothstep(0.66, 1.0, edge);
+        float middle = smoothstep(0.17, 0.05, abs(spot.x));
+        float behind = smoothstep(front + 1.4, front - 0.4, spot.y);
+        float head = exp(-pow((spot.y - front) / 1.1, 2.0));
+        float much = (rim * 1.3 + middle * 0.16) * (behind * surge + hold) + head * surge * (0.4 + rim * 2.0);
+        vec3 cold = vec3(0.34, 0.46, 0.66) * pow(rim, 3.0);          // a steady pale line on both edges parts the blade from the black iron behind it
+        gl_FragColor = vec4(tint * much * 1.6 + vec3(0.9, 0.8, 0.5) * head * surge * rim + cold, 1.0);
+      }`}));
+
+  return {mesh, uniforms};
+}
+
+// PJ ABSI cut into the flat of the blade, read from the guard down, between lines of knotwork: dark grooves with embers in them
 function buildEngraving() {
-  const [wide, high] = [1024, 192];
+  const [wide, high] = [1024, 256];
   const paint = (fill, stroke, strokeWide) => {
     const canvas = Object.assign(document.createElement("canvas"), {width: wide, height: high});
     const pen = canvas.getContext("2d");
-    pen.font = "bold 128px Georgia, 'Times New Roman', serif";
+    pen.font = "bold 132px Georgia, 'Times New Roman', serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
     pen.lineJoin = "round";
-    pen.letterSpacing = "14px";
+    pen.letterSpacing = "12px";
     if (stroke) {
       pen.strokeStyle = stroke;
       pen.lineWidth = strokeWide;
@@ -512,206 +575,263 @@ function buildEngraving() {
     }
     pen.fillStyle = fill;
     pen.fillText("PJ ABSI", wide / 2, high / 2 + 6);
-    // thin lines with diamond ends frame the name
+    // a short run of knotwork before and after the name
+    pen.strokeStyle = stroke || "rgba(255,255,255,0.3)";
+    pen.lineWidth = 6;
+    for (const [from, to] of [[20, 196], [wide - 196, wide - 20]]) {
+      for (const shift of [0, 1]) {
+        pen.beginPath();
+        for (let x = from; x <= to; x += 4) pen.lineTo(x, high / 2 + Math.sin((x - from) * 0.072 + shift * Math.PI) * 34 * Math.sin(((x - from) / (to - from)) * Math.PI));
+        pen.stroke();
+      }
+    }
     pen.fillStyle = stroke || fill;
-    for (const y of [20, high - 20]) pen.fillRect(130, y, wide - 260, 6);
-    for (const x of [88, wide - 88]) {
+    for (const x of [216, wide - 216]) {
       pen.beginPath();
-      for (const [dx, dy] of [[0, -44], [30, 0], [0, 44], [-30, 0]]) pen.lineTo(x + dx, high / 2 + dy);
+      for (const [dx, dy] of [[0, -22], [18, 0], [0, 22], [-18, 0]]) pen.lineTo(x + dx, high / 2 + dy);
       pen.fill();
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.anisotropy = 16;
     return texture;
   };
-  const colour = paint("#0a0605", "#c9c2b6", 12);
+  const colour = paint("#e0701c", "#140b07", 20);          // hot letters in a dark cut, readable on the pale steel
   colour.colorSpace = THREE.SRGBColorSpace;
   const glow = paint("#ffffff", null, 0);
-  const material = new THREE.MeshStandardMaterial({map: colour, emissive: 0xff7a1a, emissiveMap: glow, emissiveIntensity: 1.6, metalness: 0.7, roughness: 0.35, transparent: true,
+  const material = new THREE.MeshStandardMaterial({map: colour, emissive: 0xff7a1a, emissiveMap: glow, emissiveIntensity: 0.85, metalness: 0.5, roughness: 0.5, transparent: true,
                                                    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2});
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 1.72).rotateZ(-Math.PI / 2), material);
-  mesh.position.set(0, -6.3, 0.355);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.7).rotateZ(-Math.PI / 2), material);
+  mesh.position.set(0, -4.3, 0.47);                        // high enough that the sand never covers its end
 
   return mesh;
 }
 
+// `iron` is the old bronze of its guard and pommel, so the hilt stands out against the black of his armour
 function buildSword(iron, steel, leather) {
   const group = new THREE.Group();
-  const blade = buildBlade(steel);
+  const shape = buildBladeShape();
+  const blade = new THREE.Mesh(shape, steel);
+  const surge = buildSurge(shape);
   const engraving = buildEngraving();
   const partList = [];
-  // Guard: a heavy bar that curves down to two hooks
+  // Guard: a heavy bar that curves down to two hooks, with a round boss
   for (const half of [-1, 1]) {
-    partList.push(buildRod([[0, 0.1, 0], [half * 1.8, 0.25, 0], [half * 3.3, -0.05, 0], [half * 4.2, -0.9, 0]].map((p) => new THREE.Vector3(...p)), 0.46, false, 0.35));
-    partList.push(buildRivet(spot.set(half * 4.25, -1.05, 0), 0.6), buildRivet(spot.set(half * 2.3, 0.2, 0.44), 0.2));
-    const hook = asPlate(new THREE.ConeGeometry(0.34, 1.6, 6), 0.55).rotateZ(Math.PI).translate(half * 1.95, -0.9, 0);
-    partList.push(hook);
+    // two wings that sweep down from the boss and turn up again at their points
+    partList.push(buildRod(toPoints([[0, 0.3, 0], [half * 2.4, 0.15, 0], [half * 4.6, -0.8, 0], [half * 6.1, -1.3, 0], [half * 6.9, -0.4, 0]]), 0.66, false, 0.45));
+    partList.push(buildRivet(spot.set(half * 6.95, -0.15, 0), 0.62), buildRivet(spot.set(half * 2.6, 0.12, 0.62), 0.28), buildRivet(spot.set(half * 4.4, -0.72, 0.6), 0.23));
+    for (const [along, down, long] of [[2.7, -0.95, 2.2], [4.4, -1.7, 1.6]]) partList.push(asPlate(new THREE.ConeGeometry(0.4, long, 6), 0.55).rotateZ(Math.PI - half * 0.3).translate(half * along, down, 0));
   }
-  partList.push(asPlate(new THREE.CylinderGeometry(1.05, 1.05, 1.1, 8).rotateX(Math.PI / 2).scale(1.15, 0.85, 1), 0.5));
-  for (const angle of [0, 1, 2, 3, 4, 5, 6, 7]) partList.push(buildRivet(spot.set(Math.cos(angle * 0.785) * 0.82, Math.sin(angle * 0.785) * 0.62, 0.58), 0.13));
-  // Pommel: a faceted knob with a ring round it
-  partList.push(asPlate(new THREE.OctahedronGeometry(1.05, 0), 0.5).scale(1, 1.1, 0.8).translate(0, 5.75, 0), asPlate(new THREE.TorusGeometry(0.66, 0.2, 8, 20), 0.6).translate(0, 4.75, 0));
-  const fittings = new THREE.Mesh(mergeGeometries(partList), iron);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.58, 4.4, 16).translate(0, 2.5, 0), leather);
+  partList.push(asPlate(new THREE.CylinderGeometry(1.5, 1.5, 1.35, 8).rotateX(Math.PI / 2).scale(1.15, 0.85, 1), 0.3), asPlate(new THREE.TorusGeometry(1.15, 0.22, 8, 28), 0.8).translate(0, 0, 0.7),
+                asPlate(new THREE.OctahedronGeometry(0.62, 0), 0.6).translate(0, 0, 0.85));
+  for (const angle of [0, 1, 2, 3, 4, 5, 6, 7]) partList.push(buildRivet(spot.set(Math.cos(angle * 0.785) * 1.45, Math.sin(angle * 0.785) * 1.08, 0.66), 0.15));
+  // Pommel: a faceted wheel with a ring round it
+  partList.push(asPlate(new THREE.OctahedronGeometry(1.15, 0), 0.45).scale(1, 1.05, 0.8).translate(0, 6.4, 0), asPlate(new THREE.TorusGeometry(0.75, 0.24, 8, 20), 0.6).translate(0, 5.45, 0),
+                asPlate(new THREE.TorusGeometry(0.95, 0.15, 8, 24), 0.8).translate(0, 6.4, 0));
+  const fittings = buildSolid(partList, iron);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 5, 16).translate(0, 3, 0), leather);
   const wrap = [];
-  for (let turn = 0; turn < 13; turn += 1) wrap.push(new THREE.TorusGeometry(0.57 - turn * 0.004, 0.1, 6, 20).rotateX(Math.PI / 2 + 0.22).translate(0, 0.6 + turn * 0.31, 0));
-  group.add(blade, engraving, fittings, grip, new THREE.Mesh(mergeGeometries(wrap), leather));
-  group.traverse((part) => { part.castShadow = part !== engraving; part.receiveShadow = true; });
+  for (let turn = 0; turn < 14;turn += 1) wrap.push(new THREE.TorusGeometry(0.6 - turn * 0.004, 0.1, 6, 20).rotateX(Math.PI / 2 + 0.22).translate(0, 0.8 + turn * 0.32, 0));
+  group.add(blade, surge.mesh, engraving, fittings, grip, new THREE.Mesh(mergeGeometries(wrap), leather));
+  group.traverse((part) => { part.castShadow = part !== engraving && part !== surge.mesh; part.receiveShadow = true; });
+  surge.mesh.receiveShadow = false;
 
-  return {group, engraving};
+  return {group, surge: surge.uniforms};
 }
 
-// A gauntlet that holds the grip at the height `y` of the sword: the hand comes from the side `side`, the fingers close round the front
-function buildHand(iron, side, y) {
+// A gauntlet that holds the grip at the height `y` of the sword: the back of the hand on the side `side`, four fingers with their three bones
+// closed round the front, and the thumb laid along the grip, upwards (`thumb` 1) or downwards (-1)
+function buildHand(iron, side, y, thumb) {
   const partList = [];
-  // The back of the hand: a curved plate behind and beside the grip
+  const at = (angle, far, high) => new THREE.Vector3(Math.sin(angle * side) * far, high, Math.cos(angle * side) * far);
+  const bone = (from, to, thickFrom, thickTo) => {
+    const way = new THREE.Vector3().subVectors(to, from);
+    const long = way.length();
+    const tube = asPlate(new THREE.CylinderGeometry(thickTo, thickFrom, long * 0.94, 10).translate(0, long / 2, 0), 0.16);
+    const collar = asPlate(new THREE.TorusGeometry(thickFrom * 0.96, 0.055, 6, 14).rotateX(Math.PI / 2).translate(0, long * 0.14, 0), 0.9);
+    const turn = new THREE.Quaternion().setFromUnitVectors(UP, way.normalize());
+    for (const shape of [tube, collar]) partList.push(shape.applyQuaternion(turn).translate(from.x, from.y, from.z));
+  };
+  const finger = (pointList, thick) => {
+    pointList.slice(1).forEach((point, number) => bone(pointList[number], point, thick * (1 - number * 0.13), thick * (0.87 - number * 0.13)));
+    pointList.forEach((point, number) => partList.push(buildRivet(point, thick * (number === 0 ? 1.3 : 1.03 - number * 0.14))));
+  };
+  // the back of the hand
   partList.push(buildSheet((u, v) => {
-    const angle = side * mix(0.7, 2.5, u);
-    return spot.set(Math.sin(angle) * (1.25 + Math.sin(v * Math.PI) * 0.16), y + (v - 0.5) * 2, Math.cos(angle) * (1.25 + Math.sin(v * Math.PI) * 0.16));
-  }, {nu: 12, nv: 6, thick: 0.38, rim: 0.12, rivets: 4, rivetSize: 0.12, middle: (at) => e4.set(0, at.y, 0)}));
-  for (let finger = 0; finger < 4; finger += 1) {
-    const high = y - 0.75 + finger * 0.5;
-    for (let joint = 0; joint < 3; joint += 1) {
-      partList.push(buildSheet((u, v) => {
-        const angle = side * (0.78 - (joint + u * 1.08) * 0.68);
-        const out = 1.14 - joint * 0.09 + Math.sin(v * Math.PI) * 0.17;
-        return spot.set(Math.sin(angle) * out, high + (v - 0.5) * 0.3 - (joint + u) * 0.07, Math.cos(angle) * out);
-      }, {nu: 5, nv: 3, thick: 0.3, rim: 0.045, edgeWide: 0.12, middle: (at) => e4.set(0, at.y, 0)}));
-    }
-    // the pointed knuckle
-    const knuckle = asPlate(new THREE.ConeGeometry(0.2, 0.62, 5).translate(0, 0.3, 0), 0.6).rotateX(Math.PI / 2).rotateY(side * 0.74);
-    partList.push(knuckle.translate(Math.sin(side * 0.74) * 1.2, high, Math.cos(side * 0.74) * 1.2), buildRivet(spot.set(Math.sin(side * 0.1) * 1.33, high - 0.09, Math.cos(side * 0.1) * 1.33), 0.13));
+    const angle = side * mix(0.3, 2.1, u);
+    const far = 1.28 + Math.sin(v * Math.PI) * 0.22 + Math.sin(u * Math.PI) * 0.12;
+    return spot.set(Math.sin(angle) * far, y + (v - 0.5) * 2.75, Math.cos(angle) * far);
+  }, {nu: 12, nv: 7, thick: 0.4, rim: 0.13, rivets: 3, rivetSize: 0.14, middle: (place) => e4.set(0, place.y, 0)}));
+  for (let number = 0; number < 4; number += 1) {
+    const high = y - 0.99 + number * 0.66;
+    const short = number === 0 ? 0.35 : 0;                                  // the little finger
+    finger([at(0.28, 1.68, high), at(-0.62, 1.55, high - 0.06), at(-1.5, 1.28, high - 0.15), at(-2.3 + short, 0.95, high - 0.24)], number === 0 ? 0.23 : 0.28);
+    // the sharp knuckle
+    const knuckle = asPlate(new THREE.ConeGeometry(0.2, 0.62, 5).translate(0, 0.3, 0), 0.6).rotateX(Math.PI / 2).rotateY(side * 0.3);
+    partList.push(knuckle.translate(Math.sin(side * 0.3) * 1.92, high, Math.cos(side * 0.3) * 1.92));
   }
-  // The thumb over the other side
-  for (let joint = 0; joint < 2; joint += 1) {
-    partList.push(buildSheet((u, v) => {
-      const angle = side * (2.5 + (joint + u * 1.1) * 0.65);
-      const out = 1.08 - joint * 0.1 + Math.sin(v * Math.PI) * 0.15;
-      return spot.set(Math.sin(angle) * out, y + 0.75 - (joint + u) * 0.18 + (v - 0.5) * 0.6, Math.cos(angle) * out);
-    }, {nu: 5, nv: 3, thick: 0.28, rim: 0.06, edgeWide: 0.16, middle: (at) => e4.set(0, at.y, 0)}));
-  }
-  const mesh = new THREE.Mesh(mergeGeometries(partList), iron);
-  mesh.scale.set(1.28, 1.08, 1.28);                 // the fists are heavy
-  mesh.position.y = -y * 0.08;
-  mesh.castShadow = mesh.receiveShadow = true;
+  finger([at(1.75, 1.6, y - thumb * 0.5), at(1.1, 1.9, y + thumb * 0.5), at(0.5, 1.85, y + thumb * 1.3), at(-0.05, 1.45, y + thumb * 1.9)], 0.38);
 
-  return mesh;
+  return buildSolid(partList, iron);
 }
 
-// ---- The torn banner on his back ----
+// ---- The torn banner and the torn cape on his back ----
 
-function buildBanner(iron, uniforms) {
-  const canvas = Object.assign(document.createElement("canvas"), {width: 512, height: 896});
+function paintCloth(wide, high, paint) {
+  const canvas = Object.assign(document.createElement("canvas"), {width: wide, height: high});
   const pen = canvas.getContext("2d");
-  const fade = pen.createLinearGradient(0, 0, 0, 896);
-  for (const [at, tint] of [[0, "#8c1f14"], [0.55, "#6a1510"], [1, "#241012"]]) fade.addColorStop(at, tint);
-  pen.fillStyle = fade;
-  pen.fillRect(0, 0, 512, 896);
-  // Our own sigil: a sword standing in a half sun
-  pen.strokeStyle = pen.fillStyle = "#d9c59a";
-  pen.lineWidth = 22;
-  pen.beginPath();
-  pen.arc(256, 400, 120, Math.PI, Math.PI * 2);
-  pen.stroke();
-  for (let ray = 0; ray < 7; ray += 1) {
-    const angle = Math.PI * (1.08 + ray * 0.14);
-    pen.beginPath();
-    pen.moveTo(256 + Math.cos(angle) * 148, 400 + Math.sin(angle) * 148);
-    pen.lineTo(256 + Math.cos(angle) * 205, 400 + Math.sin(angle) * 205);
-    pen.stroke();
-  }
-  pen.fillRect(238, 230, 36, 360);
-  pen.fillRect(166, 290, 180, 30);
-  pen.beginPath();
-  pen.moveTo(238, 590);
-  pen.lineTo(274, 590);
-  pen.lineTo(256, 660);
-  pen.fill();
-  pen.fillRect(96, 420, 320, 20);
-  for (let stain = 0; stain < 1400; stain += 1) {
-    const x = (Math.sin(stain * 91.7) * 0.5 + 0.5) * 512;
-    const y = (Math.sin(stain * 47.3 + 1) * 0.5 + 0.5) * 896;
-    pen.fillStyle = stain % 3 ? "rgba(10,4,4,0.16)" : "rgba(230,190,130,0.08)";
-    pen.fillRect(x, y, 3 + (stain % 7), 8 + (stain % 23));
+  paint(pen);
+  for (let stain = 0; stain < 2200; stain += 1) {
+    const x = (Math.sin(stain * 91.7) * 0.5 + 0.5) * wide;
+    const y = (Math.sin(stain * 47.3 + 1) * 0.5 + 0.5) * high;
+    pen.globalCompositeOperation = "source-atop";
+    pen.fillStyle = stain % 3 ? "rgba(8,3,3,0.2)" : "rgba(210,150,100,0.07)";
+    pen.fillRect(x, y, 3 + (stain % 7), 8 + (stain % 29));
   }
   // Torn: long rags at the foot, slits and holes
   pen.globalCompositeOperation = "destination-out";
   pen.beginPath();
-  pen.moveTo(0, 896);
-  for (let tooth = 0; tooth <= 16; tooth += 1) pen.lineTo(tooth * 32, 896 - (tooth % 2 ? 190 + Math.sin(tooth * 7) * 130 : 20 + Math.sin(tooth * 3) * 18));
-  pen.lineTo(512, 896);
+  pen.moveTo(0, high);
+  for (let tooth = 0; tooth <= 16; tooth += 1) pen.lineTo((tooth * wide) / 16, high - (tooth % 2 ? high * 0.2 + Math.sin(tooth * 7) * high * 0.14 : 20 + Math.sin(tooth * 3) * 18));
+  pen.lineTo(wide, high);
   pen.fill();
-  for (const [x, y, rx, ry] of [[96, 180, 14, 46], [404, 520, 30, 18], [170, 640, 12, 60], [330, 110, 9, 34], [8, 470, 34, 80], [505, 280, 26, 90]]) {
+  for (const [x, y, rx, ry] of [[0.19, 0.2, 14, 46], [0.79, 0.58, 30, 18], [0.33, 0.71, 12, 60], [0.66, 0.34, 9, 40], [0.01, 0.52, 34, 80], [0.99, 0.3, 26, 90], [0.55, 0.62, 7, 50]]) {
     pen.beginPath();
-    pen.ellipse(x, y, rx, ry, 0.3, 0, Math.PI * 2);
+    pen.ellipse(x * wide, y * high, rx, ry, 0.3, 0, Math.PI * 2);
     pen.fill();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  const cloth = new THREE.MeshStandardMaterial({map: texture, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92, emissive: 0x2a0602, emissiveMap: texture, emissiveIntensity: 1.2});
+
+  return texture;
+}
+
+function buildCloth(texture, uniforms, key, shake, glow) {
+  const cloth = new THREE.MeshStandardMaterial({map: texture, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95, emissive: glow, emissiveMap: texture, emissiveIntensity: 1});
   cloth.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {clock: uniforms.clock, gale: uniforms.gale});
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float clock, gale;")
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-        float far = uv.x;
-        transformed.z += (sin(position.x * 0.8 - clock * (3.2 + gale) + position.y * 0.35) * 0.85 + sin(position.x * 1.9 - clock * 5.3) * 0.3) * far * (1.0 + gale * 0.7);
-        transformed.y += sin(position.x * 0.55 - clock * 2.6) * far * 0.6 - far * far * 0.8 * (1.0 - gale * 0.6);`);
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${shake}`);
   };
-  cloth.customProgramCacheKey = () => "colossus banner";
+  cloth.customProgramCacheKey = () => key;
+
+  return cloth;
+}
+
+// Three claw cuts on red
+function buildBanner(iron, uniforms) {
+  const texture = paintCloth(512, 896, (pen) => {
+    const fade = pen.createLinearGradient(0, 0, 0, 896);
+    for (const [at, tint] of [[0, "#8c1f14"], [0.55, "#6a1510"], [1, "#241012"]]) fade.addColorStop(at, tint);
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, 512, 896);
+    pen.fillStyle = "#d9c59a";
+    for (const [shift, late, thick] of [[-105, 40, 34], [10, 0, 46], [125, 30, 30]]) {
+      pen.beginPath();
+      pen.moveTo(345 + shift, 140 + late);
+      pen.quadraticCurveTo(275 + shift + thick, 350 + late, 150 + shift, 630 + late);
+      pen.quadraticCurveTo(265 + shift - thick, 330 + late, 345 + shift, 140 + late);
+      pen.fill();
+    }
+  });
+  const cloth = buildCloth(texture, uniforms, "colossus banner", `
+    float far = uv.x;
+    transformed.z += (sin(position.x * 0.8 - clock * (3.2 + gale) + position.y * 0.35) * 0.85 + sin(position.x * 1.9 - clock * 5.3) * 0.3) * far * (1.0 + gale * 0.7);
+    transformed.y += sin(position.x * 0.55 - clock * 2.6) * far * 0.6 - far * far * 0.8 * (1.0 - gale * 0.6);`, 0x2a0602);
   const group = new THREE.Group();
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 13, 30, 24).translate(3.75, -6.5, 0), cloth);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(7, 12, 30, 24).translate(3.5, -6, 0), cloth);
   flag.position.set(0, 27.2, 0);
   flag.castShadow = true;
-  const partList = [asPlate(new THREE.CylinderGeometry(0.28, 0.34, 26, 10), 0.3).translate(0, 16, 0), asPlate(new THREE.CylinderGeometry(0.2, 0.2, 8, 8), 0.3).rotateZ(Math.PI / 2).translate(3.6, 27.4, 0),
-                    asPlate(new THREE.ConeGeometry(0.55, 2.2, 4), 0.7).translate(0, 30, 0), buildRivet(spot.set(0, 28.9, 0), 0.5)];
-  const pole = new THREE.Mesh(mergeGeometries(partList), iron);
-  pole.castShadow = true;
+  const pole = buildSolid([asPlate(new THREE.CylinderGeometry(0.28, 0.34, 28, 10), 0.3).translate(0, 15, 0), asPlate(new THREE.CylinderGeometry(0.2, 0.2, 7.6, 8), 0.3).rotateZ(Math.PI / 2).translate(3.4, 27.4, 0),
+                           asPlate(new THREE.ConeGeometry(0.55, 2.2, 4), 0.7).translate(0, 30, 0), buildRivet(spot.set(0, 28.9, 0), 0.5)], iron);
   group.add(flag, pole);
-  group.position.set(6.4, 0, -4.8);
-  group.rotation.set(-0.04, -0.12, -0.14);
+  group.position.set(8.8, 0, -6.5);
+  group.rotation.set(-0.04, -0.12, -0.13);
 
   return group;
 }
 
-const smoothstep01 = (share) => share * share * (3 - 2 * share);
+// It hangs from his shoulders to the sand, bellies out behind him, and the wind drags its foot to one side
+function buildCape(uniforms) {
+  const texture = paintCloth(640, 896, (pen) => {
+    const fade = pen.createLinearGradient(0, 0, 0, 896);
+    for (const [at, tint] of [[0, "#1d2e36"], [0.5, "#16242c"], [1, "#221416"]]) fade.addColorStop(at, tint);
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, 640, 896);
+    // folds of uneven width that wander, and patches of wear
+    for (let fold = 0; fold < 15; fold += 1) {
+      const x = fold * 44 + Math.sin(fold * 7.7) * 30;
+      pen.strokeStyle = fold % 2 ? "rgba(110,150,160,0.09)" : "rgba(0,0,0,0.26)";
+      pen.lineWidth = 12 + Math.abs(Math.sin(fold * 3.1)) * 30;
+      pen.beginPath();
+      pen.moveTo(320 + (x - 320) * 0.6, 0);
+      pen.bezierCurveTo(x + 40 * Math.sin(fold), 300, x - 50 * Math.cos(fold * 2), 600, x + Math.sin(fold * 5) * 60, 896);
+      pen.stroke();
+    }
+    for (let patch = 0; patch < 60; patch += 1) {
+      pen.fillStyle = patch % 2 ? "rgba(120,80,50,0.07)" : "rgba(0,0,0,0.09)";
+      pen.beginPath();
+      pen.ellipse((Math.sin(patch * 13.3) * 0.5 + 0.5) * 640, (Math.sin(patch * 5.9 + 2) * 0.5 + 0.5) * 896, 12 + (patch % 5) * 9, 20 + (patch % 7) * 11, patch, 0, Math.PI * 2);
+      pen.fill();
+    }
+    pen.fillStyle = "#6c5136";
+    for (const x of [14, 610]) pen.fillRect(x, 0, 14, 896);
+    pen.fillRect(0, 26, 640, 14);
+  });
+  const cloth = buildCloth(texture, uniforms, "colossus cape", `
+    float low = 1.0 - uv.y;
+    transformed.x *= 0.82 + low * 0.55;
+    transformed.x -= low * low * (2.2 + gale * 3.0) + sin(clock * 2.1 + position.y * 0.4) * low * (0.5 + gale * 0.7);
+    transformed.z -= low * 2.6 * (1.0 + gale * 0.8) + (sin(position.x * 1.15 + clock * 2.7 - position.y * 0.5) * 0.75 + sin(position.x * 2.6 - clock * 4.1) * 0.25) * (0.25 + low);`, 0x05090c);
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(13, 21, 40, 44).translate(0, -10.5, 0), cloth);
+  cape.position.set(0, 16, -4.4);
+  cape.castShadow = true;
 
-// The whole giant. `pose({grip, pitch, yaw, breathe, nod, turn, lean})`: where the sword's grip is, how far the blade has swung up from
+  return cape;
+}
+
+// The whole knight. `pose({grip, pitch, yaw, breathe, nod, turn, lean})`: where the sword's grip is, how far the blade has swung up from
 // pointing into the sand (pitch: a quarter turn is straight ahead, a half turn straight up) and round to a side (yaw), and how he breathes.
 // Gives the spots of the joints.
 export function buildGiant() {
   const uniforms = {heat: {value: 0.5}, clock: {value: 0}, rage: {value: 0.2}, gale: {value: 0}};
   const iron = buildIron(uniforms);
-  const steel = buildIron(uniforms, {colour: 0x6c727c, roughness: 0.3, metalness: 0.95, grain: 0.85, wear: 0.75});
+  const steel = buildIron(uniforms, {colour: 0x4c5563, roughness: 0.4, metalness: 0.86, grain: 0.85, wear: 0.9, sandy: 0.15});
+  const bronze = buildIron(uniforms, {colour: 0x8e6432,roughness: 0.45, metalness: 0.85, grain: 1.2, wear: 0.6, sandy: 0.2});
   const leather = new THREE.MeshStandardMaterial({color: 0x2b130a, roughness: 0.75, metalness: 0.1});
   const texture = paintMail();
 
-  const group = new THREE.Group();                 // all that stands still in the sand
-  const body = new THREE.Group();                  // what breathes and turns: everything but the sword
-  const torso = buildTorso(iron);
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 5.6, 7, 48, 1, true).scale(1, 1, 0.73).translate(0, -0.6, 0), buildMail(texture, 20, 6));
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.5, 11, 32, 1, true).scale(1, 1, 0.75).translate(0, 8.5, 0), buildMail(texture, 16, 9));
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 3, 32, 1, true).translate(0, 15.7, 0), buildMail(texture, 12, 3));
+  const group = new THREE.Group();                 // all that stands in the sand
+  const body = new THREE.Group();                  // what breathes and turns: everything but the sword and the legs
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.1, 7, 48, 1, true).scale(1, 1, 0.78).translate(0, -1.6, 0), buildMail(texture, 16, 6));
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.3, 11, 32, 1, true).scale(1, 1, 0.82).translate(0, 8, 0), buildMail(texture, 14, 9));
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.3, 3.6, 32, 1, true).translate(0, 18, 0), buildMail(texture, 10, 4));
   const helmet = buildHelmet(iron, uniforms);
   const neckSpot = new THREE.Group();              // the helmet turns about the neck
-  neckSpot.position.set(0, 16.2, 0);
-  helmet.group.position.set(0, -16.2, 0);
+  neckSpot.position.set(0, 17.7, 0);
+  helmet.group.scale.setScalar(1.17);
+  helmet.group.position.set(0, -16.2 * 1.17, 0);
   neckSpot.add(helmet.group);
-  body.add(torso, skirt, chest, neck, neckSpot, buildBanner(iron, uniforms));
-  group.add(body);
+  body.add(buildTorso(iron), skirt, chest, neck, neckSpot, buildBanner(iron, uniforms), buildCape(uniforms));
+  const legs = new THREE.Group();
+  legs.add(buildLeg(iron, -1), buildLeg(iron, 1));
+  group.add(body, legs);
 
-  const sword = buildSword(iron, steel, leather);
+  // the great blade is of paler steel than all his armour, so it reads as a sword of its own against his body
+  const bladeSteel = buildIron(uniforms, {colour: 0x8793a6, roughness: 0.44, metalness: 0.84, grain: 0.85, wear: 0.9, sandy: 0.1});
+  const sword = buildSword(bronze, bladeSteel, leather);
   group.add(sword.group);
-  const handList = [buildHand(iron, -1, GRIP_HIGH + 0.85), buildHand(iron, 1, GRIP_HIGH - 0.85)];
+  // the gauntlets are of brighter steel than the arms, so their fingers are told apart
+  const handSteel = buildIron(uniforms, {colour: 0x6a6e78, roughness: 0.46, metalness: 0.82, grain: 1.2, sandy: 0.3});
+  const handList = [buildHand(handSteel, -1, GRIP_HIGH + HAND_APART, 1), buildHand(handSteel, 1, GRIP_HIGH - HAND_APART, -1)];
   sword.group.add(...handList);
 
   const armList = [-1, 1].map((side) => {
-    const pauldron = buildPauldron(iron, side);
-    const upper = buildUpperArm(iron, buildMail(texture, 10, 7));
-    const fore = buildForeArm(iron, buildMail(texture, 9, 7));
-    body.add(pauldron);
+    const upper = buildUpperArm(iron, buildMail(texture, 9, 8));
+    const fore = buildForeArm(iron, buildMail(texture, 8, 8));
+    body.add(buildPauldron(iron, side));
     group.add(upper, fore);
-    return {side, upper, fore, hand: handList[side < 0 ? 0 : 1], shoulder: new THREE.Vector3(), elbow: new THREE.Vector3(), wrist: new THREE.Vector3()};
+    return {side, upper, fore, at: GRIP_HIGH - side * HAND_APART, shoulder: new THREE.Vector3(), elbow: new THREE.Vector3(), wrist: new THREE.Vector3()};
   });
 
   const right = new THREE.Vector3(1, 0, 0);
@@ -719,9 +839,9 @@ export function buildGiant() {
   const pole = new THREE.Vector3();
   const turnGrip = new THREE.Quaternion();
   const roll = new THREE.Quaternion();
-  const jointList = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const jointList = Array.from({length: 4}, () => new THREE.Vector3());
 
-  return {group, sword: sword.group, uniforms, jointList, eyeLight: helmet.light,
+  return {group, sword: sword.group, surge: sword.surge, rowSteel: steel, legs, uniforms, jointList, eyeLight: helmet.light,
     pose({grip, pitch = 0, yaw = 0, breathe = 0, nod = 0, turn = 0, lean = 0}) {
       body.position.set(0, breathe * 0.22, 0);
       body.rotation.set(lean, turn * 0.35, 0);
@@ -734,20 +854,18 @@ export function buildGiant() {
       sword.group.position.set(0, GRIP_HIGH, 0).applyQuaternion(sword.group.quaternion).negate().add(grip);
       sword.group.updateMatrix();
 
-      armList.forEach((arm) => {
-        const {side, upper, fore, hand, shoulder, elbow, wrist} = arm;
+      armList.forEach(({side, upper, fore, at, shoulder, elbow, wrist}, number) => {
         shoulder.set(side * SHOULDER[0], SHOULDER[1], SHOULDER[2]).applyMatrix4(body.matrix);
         // The wrist: at the outer back of the hand
-        const at = hand === handList[0] ? GRIP_HIGH + 0.85 : GRIP_HIGH - 0.85;
-        wrist.set(side * 1.9, at, -0.3).applyMatrix4(sword.group.matrix);
+        wrist.set(side * 2.15, at, -0.5).applyMatrix4(sword.group.matrix);
         reach.subVectors(wrist, shoulder);
         const far = clamp(reach.length(), 1.5, UPPER_LONG + FORE_LONG - 0.05);
         reach.normalize();
-        const along1 = (UPPER_LONG ** 2 - FORE_LONG ** 2 + far ** 2) / (2 * far);
-        const out = Math.sqrt(Math.max(0, UPPER_LONG ** 2 - along1 ** 2));
-        pole.set(side, -0.85, -0.55);
+        const along = (UPPER_LONG ** 2 - FORE_LONG ** 2 + far ** 2) / (2 * far);
+        const out = Math.sqrt(Math.max(0, UPPER_LONG ** 2 - along ** 2));
+        pole.set(side, -0.72, -0.3);
         pole.addScaledVector(reach, -pole.dot(reach)).normalize();
-        elbow.copy(shoulder).addScaledVector(reach, along1).addScaledVector(pole, out);
+        elbow.copy(shoulder).addScaledVector(reach, along).addScaledVector(pole, out);
         upper.position.copy(shoulder);
         upper.quaternion.setFromUnitVectors(UP, reach.subVectors(elbow, shoulder).normalize());
         fore.position.copy(elbow);
@@ -758,13 +876,10 @@ export function buildGiant() {
         // The elbow's cop looks away from the body
         const flip = e1.set(0, 0, -1).applyQuaternion(fore.quaternion);
         const want = e2.set(side, -0.3, 0.2).addScaledVector(reach, -e2.dot(reach)).normalize();
-        const angle = Math.atan2(e3.crossVectors(flip, want).dot(reach), flip.dot(want));
-        fore.quaternion.premultiply(roll.setFromAxisAngle(reach, angle * smoothstep01(1)));
+        fore.quaternion.premultiply(roll.setFromAxisAngle(reach, Math.atan2(e3.crossVectors(flip, want).dot(reach), flip.dot(want))));
+        jointList[number].copy(elbow);
+        jointList[number + 2].copy(shoulder).y -= 2;
       });
-      jointList[0].copy(armList[0].elbow);
-      jointList[1].copy(armList[1].elbow);
-      jointList[2].copy(armList[0].shoulder).setY(armList[0].shoulder.y - 2);
-      jointList[3].copy(armList[1].shoulder).setY(armList[1].shoulder.y - 2);
 
       return jointList;
     }};

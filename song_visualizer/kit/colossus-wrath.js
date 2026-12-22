@@ -173,6 +173,85 @@ export function buildStorm(random, count = 15000) {
   }};
 }
 
+// ---- Sand that pours off his plates, and the low sun through the dust behind him ----
+
+// `spoutList` holds [x, y, z, wide]: the edges the sand runs off, each a sheet `wide` across that falls to the ground
+export function buildSandFalls(spoutList, random, perSpout = 1500) {
+  const count = spoutList.length * perSpout;
+  const spot = new Float32Array(count * 3);
+  const data = new Float32Array(count * 4);
+  spoutList.forEach(([x, y, z, wide], spout) => {
+    for (let number = 0; number < perSpout; number += 1) {
+      const index = spout * perSpout + number;
+      const across = random() - 0.5;
+      spot.set([x + across * wide, y - Math.abs(across) * 0.3, z + (random() - 0.5) * 0.5], index * 3);
+      data.set([random(), random(), across, spout], index * 4);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(spot, 3));
+  geometry.setAttribute("aData", new THREE.BufferAttribute(data, 4));
+  const uniforms = {clock: {value: 0}, power: {value: 0}, high: {value: 1080}};
+  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms,
+    vertexShader: `attribute vec4 aData; uniform float clock, power, high; varying float fade, tone; ${NOISE3}
+      void main() {
+        float age = fract(aData.x + clock * 0.75) * 1.5;
+        // it runs in gusts: here thick, there thin
+        float thick = smoothstep(0.3, 0.7, soft3(vec3(aData.z * 6.0, (clock - age) * 3.0, aData.w * 7.0)));
+        vec3 place = position + vec3((aData.y - 0.5) * age * 1.4 - age * age * 1.6, -age * 2.0 - 9.0 * age * age, age * 0.6);
+        vec4 seen = modelViewMatrix * vec4(place, 1.0);
+        fade = power * thick * (1.0 - age / 1.5) * step(0.0, (modelMatrix * vec4(place, 1.0)).y); tone = aData.y;
+        gl_Position = projectionMatrix * seen;
+        gl_PointSize = clamp((0.55 + age * 0.9) * high / -seen.z, 1.0, 34.0);
+      }`,
+    fragmentShader: `varying float fade, tone;
+      void main() {
+        vec2 at = gl_PointCoord - 0.5;
+        float soft = smoothstep(0.17, 0.02, abs(at.x)) * smoothstep(0.5, 0.1, abs(at.y));
+        vec3 colour = mix(vec3(0.5, 0.24, 0.09), vec3(1.35, 0.72, 0.3), tone * tone);
+        gl_FragColor = vec4(colour, soft * fade * 0.85);
+      }`}));
+  points.frustumCulled = false;
+  points.renderOrder = 4;
+  points.show = (t, power, high) => {
+    points.visible = power > 0.01;
+    uniforms.clock.value = t;
+    uniforms.power.value = power;
+    uniforms.high.value = high;
+  };
+
+  return points;
+}
+
+// A wide glow in the dust behind him, so that in the storm he stands dark against it
+export function buildDustGlow() {
+  const uniforms = {clock: {value: 0}, power: {value: 0}, flash: {value: 0}};
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 72), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms,
+    vertexShader: "varying vec2 at; void main() { at = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float clock, power, flash; varying vec2 at; ${NOISE3}
+      void main() {
+        float far = length(at * vec2(1.25, 1.1));
+        float dust = soft3(vec3(at.x * 4.0 - clock * 1.7, at.y * 6.0 - clock * 0.5, clock * 0.4)) * 0.6 + soft3(vec3(at.x * 11.0 - clock * 4.0, at.y * 16.0, clock)) * 0.4;
+        float glow = smoothstep(1.0, 0.0, far) * (0.35 + dust * 1.3);
+        vec3 colour = mix(vec3(1.25, 0.55, 0.12), vec3(0.75, 0.8, 1.35), flash);
+        gl_FragColor = vec4(colour * glow * glow * power * (0.75 + flash * 0.9), 1.0);
+      }`}));
+  mesh.renderOrder = 1;
+  mesh.show = (t, power, flash, camera, middle) => {
+    mesh.visible = power > 0.01;
+    // on the far side of him from the watcher
+    mesh.position.copy(middle).sub(camera.position).setY(0).normalize().multiplyScalar(17).add(middle);
+    mesh.quaternion.copy(camera.quaternion);
+    uniforms.clock.value = t;
+    uniforms.power.value = power;
+    uniforms.flash.value = flash;
+  };
+
+  return mesh;
+}
+
 // ---- Burning swords from the sky ----
 
 const BLADE_FALL_S = 0.75;
@@ -253,7 +332,7 @@ export function buildBladeRain(strikeList, random) {
 
 // ---- The worm ----
 
-const SEGMENTS = 30;
+const SEGMENTS = 44;
 
 // A segment: overlapping shell plates, thorns on the back, a glowing seam below. Its axis is +y, its back +z
 function buildSegment(shell) {
@@ -358,13 +437,22 @@ export function buildWorm() {
 
   // `pointList`: from the hole in the sand to the head; `gape` how wide the jaws are, `thick` its size, `cutAt`: the share of it from the foot
   // at which it was cut through, with `apart` how far the upper part has fallen
-  return {group, show(t, {pointList, gape, thick, beat, cutAt = 1, apart = 0, side = 1}) {
+  // `coil`: the body winds round him, so its thorns look away from the middle, and when it is cut its pieces fly off to all sides
+  return {group, show(t, {pointList, gape, thick, beat, cutAt = 1, apart = 0, side = 1, coil = false}) {
     clock.value = t;
     heat.value = 0.5 + beat * 1.6;
     flesh.emissiveIntensity = 0.9 + beat * 2;
     const curve = new THREE.CatmullRomCurve3(pointList, false, "centripetal");
     const fallen = (spot_, share) => {
       if (share < cutAt || apart <= 0) return spot_;
+      if (coil) {
+        const far = Math.hypot(spot_.x, spot_.z - 3) || 1;
+        const throw_ = apart * (18 + 9 * Math.sin(share * 61));
+        spot_.x += (spot_.x / far) * throw_;
+        spot_.z += ((spot_.z - 3) / far) * throw_;
+        spot_.y += apart * (9 + 7 * Math.sin(share * 37)) - apart * apart * 24;
+        return spot_;
+      }
       spot_.x += side * apart * 9;
       spot_.y += apart * 5 - apart * apart * 26;
       spot_.z += apart * 7;
@@ -376,6 +464,11 @@ export function buildWorm() {
       aside.crossVectors(tangent, up.set(0, 0.2, 1).normalize()).normalize();
       if (aside.lengthSq() < 0.5) aside.set(1, 0, 0);
       back.crossVectors(aside, tangent).normalize();
+      if (coil) {
+        back.set(place.position.x, 0, place.position.z - 3);
+        back.addScaledVector(tangent, -back.dot(tangent)).normalize();
+        aside.crossVectors(tangent, back).normalize();
+      }
       basis.makeBasis(aside, tangent, back);
       place.quaternion.setFromRotationMatrix(basis);
       place.scale.setScalar(size);

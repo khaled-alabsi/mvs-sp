@@ -4,7 +4,6 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {NOISE3, asPlate, buildRivet} from "./colossus-armour.js";
-import {buildStone} from "./metal.js";
 import {buildLightning} from "./sea.js";
 import {clamp, smooth} from "./song.js";
 
@@ -23,7 +22,8 @@ export function readDune(x, z) {
 }
 
 const GROUND_SHAPE = `
-  uniform float clock, bass, mound, splitLong, splitOpen, quake;
+  uniform float clock, bass, mound, moundPeak, splitLong, splitOpen, splitWide, quake;
+  uniform vec3 surge;
   uniform float bandList[${DUNE_BANDS}];
   uniform vec3 ringList[${RINGS}];
   ${NOISE3}
@@ -55,13 +55,23 @@ const GROUND_SHAPE = `
       float swirl = sin(atan(p.y, p.x) * 5.0 + r * 0.7 - clock * 6.0);
       float ridge = 1.0 - abs(soft3(vec3(p * 0.55 + swirl * 0.4, clock * 1.1)) * 2.0 - 1.0);
       float rough = soft3(vec3(p * 1.3, clock * 3.0));
-      high += mound * exp(-pow(r / 12.5, 4.0)) * (11.8 + (lump - 0.5) * 5.0 + swirl * 1.0 + ridge * 2.2 + rough * 1.1);
+      float clod = abs(soft3(vec3(p * 1.05 - swirl * 0.3, clock * 4.0)) - 0.5);
+      high += mound * exp(-pow(r / 12.8, 4.0)) * (moundPeak + (lump - 0.5) * 6.0 + swirl * 1.0 + ridge * 2.6 + rough * 1.6 + clod * 4.0 - 1.0);
     }
     if (splitOpen > 0.001 && p.y > 6.0 && p.y < 6.0 + splitLong) {
       float aside = p.x - (soft3(vec3(p.y * 0.14, 3.0, 1.0)) - 0.5) * 7.0;
-      float width = 1.2 + (p.y - 6.0) * 0.035;
+      float width = (1.2 + (p.y - 6.0) * 0.035) * splitWide;
       float ends = smoothstep(6.0, 10.0, p.y) * smoothstep(6.0 + splitLong, splitLong - 4.0, p.y);
       high += splitOpen * ends * (exp(-pow((abs(aside) - width * 2.2) / (width * 0.9), 2.0)) * (2.2 + soft3(vec3(p * 0.7, 2.0)) * 2.4) - exp(-pow(aside / width, 2.0)) * 3.0);
+    }
+    // the wave that runs at him from one side: steep in front, broken along its crest
+    if (surge.z > 0.001) {
+      float off = surge.x * p.x - surge.y;
+      float along = exp(-pow(p.y / 34.0, 4.0));
+      float face = exp(-pow(off / (off < 0.0 ? 3.2 : 11.0), 2.0));
+      float teeth = soft3(vec3(p.y * 0.23, off * 0.2, clock * 2.2));
+      float broken = abs(soft3(vec3(p * 0.62, clock * 3.5)) - 0.5);
+      high += surge.z * along * face * (0.55 + teeth * 0.9 + broken * 0.7);
     }
     return high + quake * (soft3(vec3(p * 0.5, clock * 9.0)) - 0.5);
   }`;
@@ -72,7 +82,8 @@ export function buildGround() {
   const spots = geometry.attributes.position;
   const widen = (value) => Math.sign(value) * (Math.abs(value) * 0.16 + Math.abs(value) ** 2.6 * 0.84) * size;
   for (let index = 0; index < spots.count; index += 1) spots.setXYZ(index, widen(spots.getX(index)), 0, widen(spots.getZ(index)) + 6);
-  const uniforms = {clock: {value: 0}, bass: {value: 0}, mound: {value: 0}, splitLong: {value: 0}, splitOpen: {value: 0}, quake: {value: 0},
+  const uniforms = {clock: {value: 0}, bass: {value: 0}, mound: {value: 0}, moundPeak: {value: 12}, splitLong: {value: 0}, splitOpen: {value: 0}, splitWide: {value: 1}, surge: {value: new THREE.Vector3()},
+                    quake: {value: 0},
                     bandList: {value: new Float32Array(DUNE_BANDS)}, ringList: {value: Array.from({length: RINGS}, () => new THREE.Vector3())},
                     beat: {value: 0}, burn: {value: 0.5}, splitHeat: {value: 0}, glass: {value: 0}, sandTint: {value: new THREE.Color(1, 1, 1)}};
   const material = new THREE.MeshStandardMaterial({color: 0x9a5a30, roughness: 0.93, metalness: 0});
@@ -87,7 +98,7 @@ export function buildGround() {
         objectNormal = normalize(cross(tangentZ, tangentX));`)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y = h0; vGround = transformed;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float clock, beat, burn, splitLong, splitOpen, splitHeat, glass, mound;
+        uniform float clock, beat, burn, splitLong, splitOpen, splitHeat, splitWide, glass, mound;
         uniform vec3 ringList[${RINGS}], sandTint;
         varying vec3 vGround;
         ${NOISE3}
@@ -111,17 +122,15 @@ export function buildGround() {
         float patchy = soft3(vec3(p * 0.045, 2.0)) * 0.65 + soft3(vec3(p * 0.17, 9.0)) * 0.35;
         diffuseColor.rgb *= sandTint * mix(vec3(0.42, 0.34, 0.33), vec3(1.25, 1.12, 0.9), smoothstep(0.25, 0.75, patchy)) * (0.75 + grain * 0.5) * (0.85 + ripple * 0.3);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        normal = bumpBy(-vViewPosition, normal, ripple * 0.13 + grain * 0.03);`)
+        float clumps = mound * exp(-pow(length(p) / 16.0, 4.0));
+        float clods = soft3(vec3(p * 1.9, vGround.y * 1.9)) * 0.6 + soft3(vec3(p * 5.0, vGround.y * 5.0)) * 0.25;
+        normal = bumpBy(-vViewPosition, normal, ripple * 0.13 + grain * 0.03 + clods * clumps * 0.9);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float near_ = length(p);
-        // burning cracks: thin lines where two clouds of noise cross their middle
-        vec2 bent = p + vec2(soft3(vec3(p * 0.4, 3.0)), soft3(vec3(p * 0.4, 8.0))) * 2.6 + vec2(soft3(vec3(p * 1.5, 5.0)), soft3(vec3(p * 1.5, 2.0))) * 1.4 + soft3(vec3(p * 4.5, 1.0)) * 0.35;
-        float crack = 1.0 - smoothstep(0.006, 0.026 + fine * 0.05, abs(soft3(vec3(bent * 0.23, 4.0)) - 0.5));
-        float where_ = smoothstep(0.42, 0.72, soft3(vec3(p * 0.06 + 11.0, clock * 0.12)));
-        float breath = 0.6 + 0.4 * sin(clock * 2.0 + patchy * 20.0) + beat * 1.3;
-        float hot = crack * where_ * burn * breath * smoothstep(150.0, 30.0, near_);
-        float foot = exp(-pow((near_ - 6.0) / 3.6, 2.0));
-        hot += foot * smoothstep(0.4, 0.75, soft3(vec3(p * 0.7, clock * 0.8))) * burn * (0.45 + beat);
+        // the sand glows where he stands: coals between the grains
+        float foot = exp(-pow((near_ - 5.2) / 3.0, 2.0));
+        float coals = smoothstep(0.5, 0.8, soft3(vec3(p * 0.9, clock * 0.8))) * (0.3 + grain * 1.3);
+        float hot = foot * coals * burn * (0.45 + beat);
         totalEmissiveRadiance += mix(vec3(0.5, 0.03, 0.0), vec3(1.25, 0.34, 0.03), clamp(hot - 0.35, 0.0, 1.0)) * min(hot, 1.3);
         for (int i = 0; i < ${RINGS}; i++) {
           vec3 ring = ringList[i];
@@ -129,12 +138,12 @@ export function buildGround() {
           float far = length(p - vec2(0.0, 8.0));
           float off = (far - ring.x + 1.2) / (1.4 + ring.x * 0.03);
           float lick = soft3(vec3(p * 0.55, clock * 5.0)) * 0.7 + soft3(vec3(p * 1.7, clock * 9.0)) * 0.3;
-          float band = exp(-off * off) + exp(-max(ring.x - far, 0.0) * 0.22) * step(far, ring.x) * 0.3 * crack * 3.0;
+          float band = exp(-off * off) + exp(-max(ring.x - far, 0.0) * 0.22) * step(far, ring.x) * 0.25 * smoothstep(0.55, 0.85, lick) * grain * 2.0;
           totalEmissiveRadiance += mix(vec3(0.8, 0.09, 0.0), vec3(1.7, 0.7, 0.14), clamp(lick * 2.0 - 0.8, 0.0, 1.0)) * band * min(ring.y, 1.2) * smoothstep(0.3, 0.8, lick + 0.1);
         }
         if (splitHeat > 0.001 && p.y > 6.0 && p.y < 6.0 + splitLong) {
           float aside = p.x - (soft3(vec3(p.y * 0.14, 3.0, 1.0)) - 0.5) * 7.0;
-          float width = 1.2 + (p.y - 6.0) * 0.035;
+          float width = (1.2 + (p.y - 6.0) * 0.035) * splitWide;
           float molten = exp(-pow(aside / width, 2.0)) * smoothstep(6.0, 10.0, p.y) * smoothstep(6.0 + splitLong, splitLong - 4.0, p.y);
           float run = soft3(vec3(p.x * 0.9, p.y * 0.35 - clock * 5.0, clock));
           totalEmissiveRadiance += mix(vec3(1.3, 0.16, 0.0), vec3(3.0, 1.6, 0.45), smoothstep(0.35, 0.75, run)) * molten * splitHeat;
@@ -150,7 +159,7 @@ export function buildGround() {
           totalEmissiveRadiance += vec3(1.3, 0.3, 0.015) * smoothstep(0.62, 0.82, streak) * (0.3 + sandy * 1.2) * mound * within;
         }
         float melted = smoothstep(0.62, 0.7, soft3(vec3(p * 0.13 + 31.0, 1.0))) * glass * smoothstep(90.0, 40.0, near_) * smoothstep(12.0, 20.0, near_);
-        totalEmissiveRadiance += vec3(0.02, 0.3, 0.36) * melted * (0.25 + beat) * (0.3 + crack * 3.0 + grain * 0.6);`);
+        totalEmissiveRadiance += vec3(0.02, 0.3, 0.36) * melted * (0.25 + beat) * (0.2 + grain * 1.2);`);
   };
   material.customProgramCacheKey = () => "colossus sand";
   const mesh = new THREE.Mesh(geometry, material);
@@ -164,11 +173,11 @@ export function buildGround() {
 
 export function buildSky() {
   const uniforms = {zenith: {value: new THREE.Color()}, middle: {value: new THREE.Color()}, horizon: {value: new THREE.Color()}, sunColour: {value: new THREE.Color()},
-                    sunWay: {value: new THREE.Vector3(-0.45, 0.13, -0.88).normalize()}, clock: {value: 0}, storm: {value: 0}, flash: {value: 0}, falling: {value: 0}, sun: {value: 1}, beat: {value: 0}};
+                    sunWay: {value: new THREE.Vector3(-0.45, 0.13, -0.88).normalize()}, clock: {value: 0}, storm: {value: 0}, flash: {value: 0}, falling: {value: 0}, sun: {value: 1}, sunEdge: {value: 0.99815}, beat: {value: 0}};
   const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms,
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec3 zenith, middle, horizon, sunColour, sunWay; uniform float clock, storm, flash, falling, sun, beat; varying vec3 way;
+    fragmentShader: `uniform vec3 zenith, middle, horizon, sunColour, sunWay; uniform float clock, storm, flash, falling, sun, sunEdge, beat; varying vec3 way;
       ${NOISE3}
       float cloudy(vec3 p) { float sum = 0.0, much = 0.55; for (int i = 0; i < 5; i++) { sum += soft3(p) * much; p = p * 2.17 + 3.1; much *= 0.52; } return sum; }
       void main() {
@@ -187,9 +196,13 @@ export function buildSky() {
         vec3 lit = mix(horizon * 0.8, sunColour * 1.05, pow(toSun, 3.0) * sun) * (0.5 + under * 0.8);
         colour = mix(colour, mix(zenith * 0.55, lit, smoothstep(0.85, 0.5, body)), thick * 0.92);
         float disc = dot(d, sunWay);
-        float spot = smoothstep(0.99815, 0.9984, disc) * sun * (1.0 - thick * 0.7);
+        float huge = step(sunEdge, 0.995);
+        float spot = smoothstep(sunEdge, sunEdge + (1.0 - sunEdge) * 0.07, disc) * sun * (1.0 - thick * mix(0.7, 0.45, huge));
         float stripe = 0.8 + 0.2 * soft3(vec3(d.x * 40.0, d.y * 260.0, clock * 0.2));
-        colour = mix(colour, sunColour * (1.15 + 0.6 * smoothstep(0.99815, 0.99995, disc)) * stripe, spot);
+        stripe *= 1.0 - huge * 0.3 * smoothstep(0.55, 0.75, soft3(vec3(d.x * 7.0 + clock * 0.05, d.y * 90.0, d.z * 7.0)));
+        vec3 face = sunColour * mix(1.15 + 0.6 * smoothstep(0.99815, 0.99995, disc), 0.82 + 0.3 * smoothstep(sunEdge, 1.0, disc), huge) * stripe;
+        colour = mix(colour, face, spot);
+        colour += sunColour * huge * pow(toSun, 30.0) * 0.12;
         colour += sunColour * pow(toSun, 700.0) * 0.35 * sun;
         // stars high up
         vec3 cell = floor(d * 190.0);
@@ -229,9 +242,9 @@ const BURIED = 16;
 
 export function buildSwordRows(iron, {isTall}) {
   const count = PER_HALF * 2;
-  const gap = isTall ? 0.68 : 1.65;
-  const wide = isTall ? 0.62 : 1.05;
-  const tallest = isTall ? 8 : 6.6;                // lower than his hands, so he and his sword stay seen
+  const gap = isTall ? 0.5 : 1.45;
+  const wide = isTall ? 0.55 : 1;
+  const tallest = isTall ? 7 : 6.6;               // lower than his hands, so he and his sword stay seen
   const parts = [];
   // the blade below the guard, a ridge, the guard, the grip and the pommel
   const blade = new THREE.CylinderGeometry(0.5, 0.42, BURIED, 4, 1).scale(1, 1, 0.3).translate(0, -BURIED / 2, 0);
@@ -280,9 +293,11 @@ export function buildSwordRows(iron, {isTall}) {
   const spotList = Array.from({length: count}, (_, number) => {
     const side = number < PER_HALF ? -1 : 1;
     const step = number % PER_HALF;
-    const x = side * ((isTall ? 3 : 5.2) + step * gap);
+    // a gap before him, and the swords beside the gap stay lower, so his breast and his sword are never covered
+    const x = side * ((isTall ? 6.2 : 9.6) + step * gap);
     const share = (step + 0.5) / PER_HALF;
-    return {x, z: (isTall ? 25 : 22) - share * share * (isTall ? 12 : 15), share: share * 0.93, turn: side * share * (isTall ? 0.4 : 0.7), tilt: Math.sin(number * 12.9) * 0.045};
+    return {x, z: (isTall ? 19 : 22) - share * share * (isTall ? 10 : 15), share: share * 0.93, turn: side * share * (isTall ? 0.4 : 0.7), tilt: Math.sin(number * 12.9) * 0.045,
+            reach: tallest * (0.45 + 0.55 * clamp(step / 10))};
   });
 
   return {group, spotList,
@@ -291,11 +306,11 @@ export function buildSwordRows(iron, {isTall}) {
       glow.material.uniforms.beat.value = beat;
       glow.material.uniforms.low.value.copy(low);
       glow.material.uniforms.high.value.copy(high);
-      spotList.forEach(({x, z, share, turn, tilt}, index) => {
+      spotList.forEach(({x, z, share, turn, tilt, reach}, index) => {
         const value = clamp(level(share, t));
         let held = value;
         for (let back = 1; back <= 6; back += 1) held = Math.max(held, clamp(level(share, t - back * 0.09)) - back * back * 0.012);
-        const high_ = (1.4 + value ** 1.35 * tallest + beat * 0.4) * (1 - hidden) - hidden * 3;
+        const high_ = (1.4 + value ** 1.35 * reach + beat * 0.4) * (1 - hidden) - hidden * 3;
         place.position.set(x, high_, z);
         place.rotation.set(tilt, turn, tilt * 0.6);
         place.scale.set(wide, 1, wide);
@@ -309,7 +324,7 @@ export function buildSwordRows(iron, {isTall}) {
         place.updateMatrix();
         pool.setMatrixAt(index, place.matrix);
         pool.setColorAt(index, tint.copy(low).lerp(high, value).multiplyScalar((0.1 + value * 0.75 + beat * 0.15) * (1 - hidden)));
-        place.position.set(x, 1.4 + held ** 1.35 * tallest + 2.1, z);
+        place.position.set(x, 1.4 + held ** 1.35 * reach + 2.1, z);
         place.rotation.set(0, turn, 0);
         place.scale.setScalar(hidden > 0.05 ? 0.001 : wide * 0.55);
         place.updateMatrix();
@@ -326,10 +341,45 @@ export function buildSwordRows(iron, {isTall}) {
 
 // ---- Ruins and the things of human size ----
 
+// Old sandstone: broad stains and layers of the rock, no fine speckle that would shimmer far away
+function buildRuinStone(colour) {
+  const material = new THREE.MeshStandardMaterial({color: colour, roughness: 0.92, flatShading: true});
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vSpot; ${NOISE3}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float layer = soft3(vec3(vSpot.x * 0.3, vSpot.y * 2.6, vSpot.z * 0.3));
+        float stain = soft3(vSpot * 0.8) * 0.65 + soft3(vSpot * 2.4) * 0.35;
+        diffuseColor.rgb *= (0.55 + stain * 0.75) * (0.82 + layer * 0.36);`);
+  };
+  material.customProgramCacheKey = () => "ruin stone";
+
+  return material;
+}
+
 export function buildRuins(random) {
   const group = new THREE.Group();
-  const stone = buildStone(0x7a5a48);
+  const stone = buildRuinStone(0x8a6850);
+  const shade = buildRuinStone(0x2a1b14);
   const stoneList = [];
+  const jointList = [];
+  // a drum of a column with its sixteen flutes; `broken` tears its upper end
+  const drum = (radius, high, broken) => {
+    const shape = new THREE.CylinderGeometry(radius * 0.97, radius, high, 64, 3);
+    const spots = shape.attributes.position;
+    for (let index = 0; index < spots.count; index += 1) {
+      const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+      const angle = Math.atan2(z, x);
+      const flute = Math.hypot(x, z) > radius * 0.5 ? 1 - 0.11 * Math.abs(Math.sin(angle * 8)) ** 0.6 : 1;
+      const torn = broken && y > 0 ? (Math.sin(angle * 3 + radius * 9) * 0.3 + Math.sin(angle * 7) * 0.14 + 0.3) * high : 0;
+      spots.setXYZ(index, x * flute, y - torn, z * flute);
+    }
+    shape.computeVertexNormals();
+    return shape;
+  };
+  // the head of a column: a swelling cushion under a square slab
+  const capital = (radius) => mergeGeometries([new THREE.CylinderGeometry(radius * 1.7, radius * 0.95, 0.75, 24).translate(0, 0.37, 0), new THREE.BoxGeometry(radius * 3.6, 0.6, radius * 3.6).translate(0, 1.04, 0),
+                                                new THREE.TorusGeometry(radius * 1.02, 0.13, 6, 28).rotateX(Math.PI / 2)].map((shape) => shape.toNonIndexed()));
   const block = (x, y, z, w, h, d, turnY = 0, tilt = 0) => {
     const shape = new THREE.BoxGeometry(w, h, d, 2, 3, 2);
     const spots = shape.attributes.position;
@@ -359,19 +409,28 @@ export function buildRuins(random) {
         }
       }
     } else {
-      const drums = 3 + Math.floor(random() * 6);
-      const lean = (random() - 0.5) * 0.12;
-      for (let drum = 0; drum < drums; drum += 1) {
-        const shape = new THREE.CylinderGeometry(0.95, 1, 1.28, 12, 1).rotateZ(lean).rotateY(random() * 3).translate(x - lean * drum * 1.3 + (random() - 0.5) * 0.14, foot + 0.65 + drum * 1.33, z);
-        stoneList.push(shape);
+      const radius = 1.25;
+      const drums = 2 + Math.floor(random() * 4);
+      const whole = random() < 0.45;
+      const lean = (random() - 0.5) * 0.1;
+      for (let number = 0; number < drums; number += 1) {
+        const at = [x - lean * number * 2 + (random() - 0.5) * 0.16, foot + 1.9 + number * 2.2, z + (random() - 0.5) * 0.16];
+        stoneList.push(drum(radius, 2.02, !whole && number === drums - 1).rotateY(random() * 0.3).rotateZ(lean).translate(...at));
+        jointList.push(new THREE.CylinderGeometry(radius * 0.8, radius * 0.8, 0.3, 16).translate(at[0], at[1] - 1.1, at[2]));
       }
-      block(x, foot + 0.3, z, 3, 0.7, 3, 0.4);
-      block(x + 2.6 + random() * 2, foot + 0.6, z + random() * 2 - 1, 2.4, 1.1, 1.1, random() * 3, 0.4);
+      block(x, foot + 0.3, z, 4, 0.7, 4, 0.4);
+      block(x, foot + 0.8, z, 3.1, 0.45, 3.1, 0.4);
+      if (whole) stoneList.push(capital(radius).rotateZ(lean + (random() - 0.5) * 0.08).translate(x - lean * drums * 2, foot + 0.9 + drums * 2.2, z));
+      else {
+        stoneList.push(capital(radius).rotateZ(1.9).rotateY(random() * 6).translate(x + 3.8, readDune(x + 3.8, z) + 0.9, z + 1.5));
+        stoneList.push(drum(radius, 2.02, false).rotateZ(Math.PI / 2).rotateY(random() * 3).translate(x - 3.4, readDune(x - 3.4, z) + 0.7, z + 2.4));
+      }
     }
   }
   const stones = new THREE.Mesh(mergeGeometries(stoneList.map((shape) => (shape.index ? shape.toNonIndexed() : shape))), stone);
   stones.castShadow = stones.receiveShadow = true;
-  group.add(stones);
+  const joints = new THREE.Mesh(mergeGeometries(jointList), shade);
+  group.add(stones, joints);
 
   // Swords of human size stuck in the sand, and helmets of the fallen: they show how large he is
   const smallList = [];
@@ -591,7 +650,7 @@ export function buildDustDevils(count = 4) {
 export function buildGlassStorm(random) {
   const group = new THREE.Group();
   const glass = new THREE.MeshPhysicalMaterial({color: 0x1c6a70, roughness: 0.04, metalness: 0.35, emissive: 0x053c48, emissiveIntensity: 1, clearcoat: 1, flatShading: true, transparent: true, opacity: 0.86});
-  const spotList = [[-24, 4], [27, -2], [-31, -22], [22, -30], [38, 12]];
+  const spotList = [[-40, -4], [44, -6], [-31, -30], [24, -36], [52, 10]];
   // crystals of six sides with a pointed end, thick at the foot, growing out of a few knots
   const shardList = spotList.flatMap(([x, z]) => Array.from({length: 34}, () => {
     const long = 0.6 + random() ** 2.4 * 3.6;
