@@ -90,6 +90,98 @@ export function buildVortex(count, random) {
   return points;
 }
 
+// Explosions with soft edges and depth: each is a cluster of thin clouds, one behind the other, whose fire turns to warm smoke. `eventList` holds
+// {t, x, y, z, size, life, seed}, `cold` 0 to 1 for smoke, and `move` for a ball that flies and slows down.
+export function buildBursts(eventList, {most = 90, clear = 11} = {}) {
+  const LAYERS = 6;
+  const shape = new THREE.PlaneGeometry(2, 2);
+  const form = new THREE.InstancedBufferAttribute(new Float32Array(most * LAYERS * 3), 3);       // share of its life, seed, cold
+  shape.setAttribute("aForm", form);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec3 aForm; varying vec3 form_; varying vec2 at; varying float high;
+      void main() { form_ = aForm; at = position.xy; vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0); high = world.y; gl_Position = projectionMatrix * viewMatrix * world; }`,
+    fragmentShader: `varying vec3 form_; varying vec2 at; varying float high; ${NOISE}
+      void main() {
+        float share = form_.x, seed = form_.y * 61.0, cold = form_.z;
+        vec2 p = at * 2.1 + seed;
+        vec2 bend = vec2(thCloud(p * 0.9 - share * 2.0), thCloud(p * 0.9 + 4.0 + share * 2.0)) - 0.5;
+        float cloud = thCloud(p * 1.6 + bend * 2.6 - vec2(0.0, share * 2.5));
+        float round_ = length(at + bend * 0.55);
+        float thick = smoothstep(1.0, 0.1, round_) * smoothstep(0.3, 0.72, cloud + (0.6 - round_) * 0.45 - share * 0.22) * smoothstep(1.0, 0.7, length(at));
+        float heat = clamp(thick * 1.1 + (cloud - 0.5) * 2.0 - share * 1.5 - cold * 2.0, 0.0, 1.0);
+        vec3 fire = mix(vec3(0.5, 0.03, 0.0), vec3(1.5, 0.4, 0.015), smoothstep(0.1, 0.5, heat));
+        fire = mix(fire, vec3(2.3, 1.4, 0.5), smoothstep(0.55, 1.0, heat));
+        float fade = (1.0 - smoothstep(0.55, 1.0, share)) * smoothstep(0.0, 0.05, share + 0.02) * smoothstep(-0.5, 2.5, high);
+        float cover = thick * mix(0.42, 0.55, cold) * fade;
+        vec3 smoke = mix(vec3(0.035, 0.026, 0.026), vec3(0.16, 0.06, 0.025), clamp(0.5 - at.y * 0.8, 0.0, 1.0) * (1.0 - share)) * (0.4 + cloud);
+        gl_FragColor = vec4(smoke * cover + fire * smoothstep(0.02, 0.4, heat) * thick * fade * 0.8, cover);
+      }`});
+  const mesh = new THREE.InstancedMesh(shape, material, most * LAYERS);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  const place = new THREE.Object3D();
+  const chance = (number) => ((Math.sin(number * 127.1) * 43758.5453) % 1 + 1) % 1;
+  mesh.show = (t, camera) => {
+    const puffs = [];
+    for (const event of eventList) {
+      const age = t - event.t;
+      if (age < 0 || age >= event.life) continue;
+      const share = age / event.life;
+      const grow = 0.3 + 0.9 * (1 - (1 - share) ** 3);
+      const fly = event.move ? (1 - Math.exp(-1.6 * age)) / 1.6 : 0;
+      for (let layer = 0; layer < LAYERS; layer += 1) {
+        const [a, b, c, d] = [1, 2, 3, 4].map((turn) => chance(event.seed * 17.3 + layer * 3.1 + turn));
+        const out = event.size * grow * (layer ? 0.75 : 0);
+        const spot = new THREE.Vector3(event.x + (event.move?.[0] ?? 0) * fly + (a - 0.5) * out * 1.5, event.y + (event.move?.[1] ?? 0) * fly + (b - 0.3) * out + share * event.size * 0.6,
+                                       event.z + (event.move?.[2] ?? 0) * fly + (c - 0.5) * out * 1.5);
+        const far = spot.distanceTo(camera.position);
+        if (far < clear) continue;
+        puffs.push({spot, far, share: Math.min(1, share * (0.85 + d * 0.3)), seed: d, cold: event.cold ?? 0, size: event.size * grow * (0.65 + a * 0.55), roll: b * 6.28 + share * (c - 0.5) * 2});
+      }
+    }
+    puffs.sort((one, two) => two.far - one.far);
+    const shown = puffs.slice(-most * LAYERS);
+    for (let index = 0; index < most * LAYERS; index += 1) {
+      const puff = shown[index];
+      if (puff) {
+        place.position.copy(puff.spot);
+        place.quaternion.copy(camera.quaternion);
+        place.rotateZ(puff.roll);
+        place.scale.setScalar(puff.size);
+        form.setXYZ(index, puff.share, puff.seed, puff.cold);
+      } else place.scale.setScalar(0.0001);
+      place.updateMatrix();
+      mesh.setMatrixAt(index, place.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    form.needsUpdate = true;
+  };
+
+  return mesh;
+}
+
+// Jets of flame that shoot out of the lake on a beat and fall back. `list` holds {t, x, z, power}
+export function buildJets(list) {
+  const SLOTS = 14;
+  const flames = buildFlames(SLOTS * 4);
+  flames.show = (t) => {
+    const live = list.filter((jet) => t >= jet.t && t < jet.t + 0.9).slice(-SLOTS);
+    for (let slot = 0; slot < SLOTS; slot += 1) {
+      const jet = live[slot];
+      const age = jet ? t - jet.t : 0;
+      const up = jet ? Math.min(1, age / 0.1) * Math.exp(-Math.max(0, age - 0.18) * 4.5) : 0;
+      for (let part = 0; part < 4; part += 1) {
+        const [dx, wide, high] = [[0, 1.5, 15], [-0.7, 2.6, 8], [0.8, 2.2, 10], [0.1, 3.8, 4]][part];
+        flames.set(slot * 4 + part, (jet?.x ?? 0) + dx, -0.5, jet?.z ?? 0, up > 0.01 ? wide * (0.7 + (jet.power * 0.4)) : 0, up > 0.01 ? high * up * (0.6 + jet.power * 0.6) : 0, up * (part ? 0.55 : 0.9));
+      }
+    }
+    flames.finish(t);
+  };
+
+  return flames;
+}
+
 // Candles: stands of wax along the nave, each stand with a band of its own
 export function buildCandles(random) {
   const standList = [];
@@ -265,11 +357,11 @@ export function buildMotes(count, random) {
 
 // The sky outside: night while the hall stands, a turning storm of fire when it is broken open
 export function buildStormSky() {
-  const uniforms = {clock: {value: 0}, storm: {value: 0}, bolt: {value: 0}, boltAt: {value: 0}};
+  const uniforms = {clock: {value: 0}, storm: {value: 0}, bolt: {value: 0}, boltAt: {value: 0}, cold: {value: 0}, dark: {value: 0}};
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(420, 64, 40), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms,
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float clock, storm, bolt, boltAt; varying vec3 way; ${NOISE}
+    fragmentShader: `uniform float clock, storm, bolt, boltAt, cold, dark; varying vec3 way; ${NOISE}
       void main() {
         vec3 to = normalize(way);
         float high = to.y;
@@ -290,6 +382,13 @@ export function buildStormSky() {
         fire += vec3(1.3, 0.35, 0.05) * exp(-max(high, 0.0) * 7.0) * 0.5;
         fire += vec3(1.8, 0.95, 0.4) * exp(-round_ * 4.0) * 0.6;
         fire *= 0.5 + 0.35 * smoothstep(0.55, 0.0, high);        // dark enough that the crown stands out before it
+        // the cold storm: violet and deep blue clouds with pale rims
+        vec3 ice = mix(vec3(0.004, 0.006, 0.022), vec3(0.035, 0.03, 0.13), smoothstep(0.34, 0.66, cloud));
+        ice = mix(ice, vec3(0.13, 0.11, 0.36), smoothstep(0.55, 0.8, cloud * 0.55 + deep * 0.55));
+        ice += vec3(0.2, 0.3, 0.6) * pow(smoothstep(0.62, 0.86, deep), 3.0) * 0.6 + vec3(0.1, 0.05, 0.22) * exp(-max(high, 0.0) * 6.0);
+        fire = mix(fire, ice, cold);
+        // the dark before the crown breaks: only embers of red in black clouds
+        fire = mix(fire, vec3(0.008, 0.003, 0.008) + vec3(0.2, 0.012, 0.02) * pow(smoothstep(0.45, 0.8, cloud), 2.0), dark);
         // lightning
         float angle = atan(to.x, to.z) - boltAt + (thSoft(vec2(high * 13.0, boltAt * 7.0)) - 0.5) * 0.45 + (thSoft(vec2(high * 55.0, boltAt)) - 0.5) * 0.1;
         angle = atan(sin(angle), cos(angle));
@@ -305,6 +404,7 @@ export function buildStormSky() {
 export function buildGoldSurroundings(renderer, random, kind) {
   const scene = new THREE.Scene();
   const fiery = kind === "fire";
+  const isLake = kind === "lake";                  // round a fallen crown: cool windows to one side, the lake's glow only from below
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, uniforms: {fiery: {value: fiery ? 1 : 0}},
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -322,21 +422,37 @@ export function buildGoldSurroundings(renderer, random, kind) {
         vec3 colour = mix(calm * (0.7 + thCloud(p * 2.0) * 0.6), wild, fiery);
         gl_FragColor = vec4(colour, 1.0);
       }`}));
+  if (isLake) {
+    dome.material = new THREE.ShaderMaterial({side: THREE.BackSide, vertexShader: dome.material.vertexShader,
+      fragmentShader: `varying vec3 way; void main() {
+        float high = normalize(way).y;
+        vec3 colour = mix(vec3(0.05, 0.05, 0.065), vec3(0.03, 0.035, 0.07), smoothstep(0.0, 0.8, high));
+        colour = mix(colour, vec3(0.75, 0.3, 0.05), smoothstep(-0.3, -0.75, high));
+        gl_FragColor = vec4(colour, 1.0);
+      }`});
+  }
   scene.add(dome);
-  const lamp = (colour, power, wide, high, turn, up) => {
+  const lamp =(colour, power, wide, high, turn, up) => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({color: new THREE.Color(colour).multiplyScalar(power), side: THREE.DoubleSide}));
     mesh.position.set(Math.sin(turn) * Math.cos(up) * 80, Math.sin(up) * 80, Math.cos(turn) * Math.cos(up) * 80);
     mesh.lookAt(0, 0, 0);
     scene.add(mesh);
   };
-  lamp(0xffe3b0, 4.2, 70, 12, 0.5, 0.75);
-  lamp(0xffd090, 3.2, 14, 60, -0.9, 0.12);
-  lamp(0x6f8cff, 2.6, 10, 55, 1.9, 0.2);
-  lamp(0xff5a80, 1.4, 9, 40, -2.4, 0.15);
-  lamp(0xfff2d8, 2.5, 6, 45, 2.9, 0.05);
-  lamp(0xffb060, 1.8, 50, 8, 3.6, -0.4);
-  lamp(0xb8c8ff, 1.4, 80, 10, -0.2, 1.25);
-  for (let index = 0; index < 90; index += 1) lamp(fiery ? 0xffb050 : 0xffa040, 5 + random() * 8, 1.4, 2.4 + random() * 3, random() * Math.PI * 2, -0.3 + random() * 0.4);
+  if (isLake) {
+    for (const [turn, up, high] of [[-1.9, 0.2, 55], [-1.35, 0.25, 60], [-0.8, 0.18, 45]]) lamp(0xb4c8ff, 4.6, 9, high, turn, up);
+    lamp(0xf2f4ff, 3.6, 70, 14, 0.2, 0.95);
+    lamp(0xfff0dc, 2.2, 8, 40, 0.9, 0.15);
+    lamp(0x8a9cff, 1.2, 8, 40, 2.6, 0.1);
+  } else {
+    lamp(0xffe3b0, 4.2, 70, 12, 0.5, 0.75);
+    lamp(0xffd090, 3.2, 14, 60, -0.9, 0.12);
+    lamp(0x6f8cff, 2.6, 10, 55, 1.9, 0.2);
+    lamp(0xff5a80, 1.4, 9, 40, -2.4, 0.15);
+    lamp(0xfff2d8, 2.5, 6, 45, 2.9, 0.05);
+    lamp(0xffb060, 1.8, 50, 8, 3.6, -0.4);
+    lamp(0xb8c8ff, 1.4, 80, 10, -0.2, 1.25);
+    for (let index = 0; index < 90; index += 1) lamp(fiery ? 0xffb050 : 0xffa040, 5 + random() * 8, 1.4, 2.4 + random() * 3, random() * Math.PI * 2, -0.3 + random() * 0.4);
+  }
   const generator = new THREE.PMREMGenerator(renderer);
   const map = generator.fromScene(scene, 0, 0.5, 200).texture;
   generator.dispose();

@@ -79,7 +79,13 @@ function buildPieces(shape, material, list, {falls = GRAVITY, casts = true} = {}
       place.scale.copy(piece.size ?? {x: 1, y: 1, z: 1});
       home.setFromEuler(piece.turn ?? euler.set(0, 0, 0));
       place.quaternion.copy(home);
-      if (a > 0) {
+      if (a > 0 && back > 0) {
+        // while the hall heals, a piece closes in from just outside and above its place: never from where the blast left it, which may be right
+        // before the camera
+        const away = keep * keep;
+        place.position.x += piece.at.x * 0.5 * away;
+        place.position.y += (piece.at.y * 0.4 + 6) * away;
+      } else if (a > 0) {
         const ground = Math.min(piece.at.y, piece.rest ?? 1.1);
         const drop = piece.at.y + piece.speed.y * a - 0.5 * (piece.falls ?? falls) * a * a;
         // where it lands, it stays
@@ -104,6 +110,8 @@ function buildPieces(shape, material, list, {falls = GRAVITY, casts = true} = {}
 
 // A pointed arch from x = -half to half, springing at y = 0 and reaching `rise`: points along one of its halves, from the foot to the tip
 function archPoints(half, rise, count = 24) {
+  // an arch wider than it is high cannot be pointed with round sides: it is flattened, so that it still meets in the middle
+  if (rise < half) return Array.from({length: count + 1}, (_, index) => [-half * (1 - index / count), rise * Math.sin((index / count) * Math.PI / 2) ** 0.8]);
   const radius = (half * half + rise * rise) / (2 * half);
   const reach = Math.asin(Math.min(1, rise / radius));
   return Array.from({length: count + 1}, (_, index) => {
@@ -112,18 +120,6 @@ function archPoints(half, rise, count = 24) {
   });
 }
 const archTube = (half, rise, thick, side) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(archPoints(half, rise).map(([x, y]) => new THREE.Vector3(side < 0 ? x : -x, y, 0))), 24, thick, 8);
-function pointedShape(half, spring, rise) {
-  const shape = new THREE.Shape();
-  const points = archPoints(half, rise);
-  shape.moveTo(-half, 0);
-  for (const [x, y] of points) shape.lineTo(x, spring + y);
-  for (const [x, y] of [...points].reverse()) shape.lineTo(-x, spring + y);
-  shape.lineTo(half, 0);
-  shape.lineTo(-half, 0);
-
-  return shape;
-}
-
 const GLASS = `
   vec3 glassColour(float pick) {
     if (pick < 0.3) return vec3(0.03, 0.09, 0.75);
@@ -255,7 +251,7 @@ function buildDoor(side, wood, iron) {
 // The floor: black marble with a carved sun wheel, moonlight from the windows, the mirror of the hall and cracks that glow. The middle is slabs.
 function buildFloor(random, size) {
   const uniforms = {color: {value: null}, tDiffuse: {value: null}, textureMatrix: {value: null}, clock: {value: 0}, sigil: {value: 0}, beat: {value: 0}, crack: {value: 0},
-                    molten: {value: 0}, shade: {value: 0}, fire: {value: 0}, ringAge: {value: 9}, moon: {value: 1}};
+                    molten: {value: 0}, shade: {value: 0}, fire: {value: 0}, ringAge: {value: 9}, moon: {value: 1}, holed: {value: 0}};
   const vertexShader = `uniform mat4 textureMatrix; attribute vec2 aHome; varying vec4 vUv; varying vec3 spot; varying vec2 home; varying vec3 side;
     void main() {
       vec4 world = modelMatrix * vec4(position, 1.0);
@@ -264,7 +260,7 @@ function buildFloor(random, size) {
       vUv = textureMatrix * vec4(world.x, -world.z, 0.0, 1.0);
       gl_Position = projectionMatrix * viewMatrix * world;
     }`;
-  const fragmentShader = `uniform sampler2D tDiffuse; uniform float clock, sigil, beat, crack, molten, shade, fire, ringAge, moon; uniform float isSlab;
+  const fragmentShader = `uniform sampler2D tDiffuse; uniform float clock, sigil, beat, crack, molten, shade, fire, ringAge, moon, holed; uniform float isSlab;
     varying vec4 vUv; varying vec3 spot; varying vec2 home; varying vec3 side; ${NOISE}
     float cracks(vec2 p) {
       vec2 i = floor(p); float first = 9.0, second = 9.0;
@@ -275,7 +271,8 @@ function buildFloor(random, size) {
       return second - first;
     }
     void main() {
-      if (isSlab < 0.5 && length(spot.xz) < ${HOLE_R.toFixed(1)}) discard;
+      // the edge of the hole is broken too
+      if (isSlab < 0.5 && holed > 0.5 && length(spot.xz) < ${HOLE_R.toFixed(1)} - 0.25 + thSoft(spot.xz * 1.1) * 1.3 + thSoft(spot.xz * 3.7) * 0.5) discard;
       vec2 p = home; float away = length(p);
       vec2 tile = p / 5.0 + 0.5; vec2 in_ = fract(tile);
       float grout = smoothstep(0.006, 0.02, min(min(in_.x, 1.0 - in_.x), min(in_.y, 1.0 - in_.y)));
@@ -324,13 +321,20 @@ function buildFloor(random, size) {
         colour += vec3(1.5, 0.6, 0.07) * smoothstep(0.022 * molten, 0.0, stream) * smoothstep(12.0, 17.0, abs(p.x) + 6.0) * flow * molten;
       }
       if (isSlab > 0.5) {
-        // a broken slab is dark stone, lit from the lake under it; only its lower edges glow
-        float loose = 1.0 - lies;
-        colour = mix(colour, colour * 0.45, loose);
-        if (side.y < 0.9) {
-          float grain = thCloud(spot.xz * 1.3 + spot.y * 1.7);
-          float chips = thCloud(spot.xz * 5.0 + spot.y * 4.0);
-          colour = vec3(0.045, 0.03, 0.034) * (0.3 + grain * chips * 2.6) + vec3(1.0, 0.2, 0.012) * smoothstep(-0.7, -2.2, spot.y) * crack * pow(grain, 3.0) * 2.2;
+        // a broken slab: veined marble on its top, rough broken stone on its sides, window light from one side and the lake's glow from below
+        vec3 face = normalize(cross(dFdx(spot), dFdy(spot)));
+        if (dot(face, cameraPosition - spot) < 0.0) face = -face;
+        float window_ = max(dot(face, normalize(vec3(-0.75, 0.55, 0.35))), 0.0);
+        float under = max(-face.y, 0.0) * 0.8 + smoothstep(-0.3, -2.4, spot.y) * 0.7;
+        if (side.y > 0.9) {
+          float wide = pow(1.0 - abs(thCloud(home * 0.5 + warp * 2.0) * 2.0 - 1.0), 7.0);
+          float fine = pow(1.0 - abs(thCloud(home * 1.6 - warp * 3.0 + 5.0) * 2.0 - 1.0), 12.0);
+          colour += (vec3(0.17, 0.16, 0.17) * wide + vec3(0.1, 0.1, 0.11) * fine) * (1.0 - carve);
+          colour += vec3(0.012, 0.014, 0.022) * (0.5 + thCloud(home * 3.0)) + vec3(0.1, 0.13, 0.22) * pow(window_, 3.0) * 0.35;
+        } else {
+          float grain = thCloud(spot.xz * 1.7 + spot.y * 2.3), chips = thCloud(spot.xy * 6.0 + spot.z * 5.0);
+          vec3 broken = vec3(0.12, 0.105, 0.12) * (0.2 + grain * 1.1 + (chips - 0.5) * 1.3);
+          colour = broken * (0.18 + window_ * vec3(0.55, 0.65, 1.0) * 1.6 + 0.3 * max(face.y, 0.0)) + vec3(1.0, 0.26, 0.02) * under * crack * (0.25 + grain);
         }
       }
       gl_FragColor = vec4(colour, 1.0);
@@ -342,7 +346,7 @@ function buildFloor(random, size) {
                                        shader: {name: "throne floor", uniforms: {...uniforms, isSlab: {value: 0}}, vertexShader, fragmentShader}});
   mirror.rotation.x = -Math.PI / 2;
   const shared = mirror.material.uniforms;
-  const slabMaterial = new THREE.ShaderMaterial({uniforms: {...shared, isSlab: {value: 1}}, vertexShader, fragmentShader});
+  const slabMaterial = new THREE.ShaderMaterial({uniforms: {...shared, isSlab: {value: 1}}, vertexShader, fragmentShader, side: THREE.DoubleSide});
 
   // The slabs in the middle: rings of wedges
   const group = new THREE.Group();
@@ -356,16 +360,51 @@ function buildFloor(random, size) {
     for (let part = 0; part < count; part += 1) {
       const [low, high] = [edgeList[ring], edgeList[ring + 1]];
       const [from, to] = [((part + shift) / count) * Math.PI * 2, ((part + 1 + shift) / count) * Math.PI * 2];
-      const gap = 0.025;
-      const pointList = [];
-      for (let step = 0; step <= 4; step += 1) pointList.push([Math.cos(mix(from, to, step / 4)) * (high - gap), Math.sin(mix(from, to, step / 4)) * (high - gap)]);
-      for (let step = 4; step >= 0; step -= 1) pointList.push([Math.cos(mix(from, to, step / 4)) * (low + gap), Math.sin(mix(from, to, step / 4)) * (low + gap)]);
+      // the outline of the wedge, every side of it broken into jagged steps
+      const inner = low + 0.12;
+      const corners = [[from, high], [to, high], [to, Math.max(0.3, inner)], [from, Math.max(0.3, inner)]].map(([angle, far]) => [Math.cos(angle) * far, Math.sin(angle) * far]);
+      const pointList = corners.flatMap(([x, z], number) => {
+        const [nextX, nextZ] = corners[(number + 1) % 4];
+        const long = Math.hypot(nextX - x, nextZ - z);
+        const steps = Math.max(1, Math.round(long / 0.8));
+        return Array.from({length: steps}, (_, step) => {
+          const off = step ? (random() - 0.5) * 0.62 : 0;
+          return [mix(x, nextX, step / steps) - ((nextZ - z) / long) * off, mix(z, nextZ, step / steps) + ((nextX - x) / long) * off];
+        });
+      });
       const middle = (from + to) / 2;
       const far = (low + high) / 2;
       const centre = [Math.cos(middle) * far, Math.sin(middle) * far];
-      const shape = new THREE.Shape(pointList.map(([x, z]) => new THREE.Vector2(x - centre[0], -(z - centre[1]))));
-      const geometry = new THREE.ExtrudeGeometry(shape, {depth: 1.1, bevelEnabled: false}).rotateX(-Math.PI / 2).translate(0, -1.1, 0);
-      geometry.setAttribute("aHome", new THREE.BufferAttribute(new Float32Array(Array.from({length: geometry.attributes.position.count}, () => centre).flat()), 2));
+      // thick: rings of points going down, each pushed in or out, so the broken sides are rough rock
+      const ringList = [0, -0.45, -1.2, -2].map((y, level) => pointList.map(([x, z]) => {
+        const shrink = level === 0 ? 1 : 1 - level * 0.035 + (random() - 0.5) * 0.14;
+        return new THREE.Vector3((x - centre[0]) * shrink, y + (level ? (random() - 0.5) * 0.35 : 0), (z - centre[1]) * shrink);
+      }));
+      const spots = [];
+      const sides = [];
+      const triangle = (one, two, three, up) => {
+        for (const point of [one, two, three]) {
+          spots.push(point.x, point.y, point.z);
+          sides.push(0, up, up ? 0 : 1);
+        }
+      };
+      const flat = ringList[0].map((point) => new THREE.Vector2(point.x, point.z));
+      for (const [one, two, three] of THREE.ShapeUtils.triangulateShape(flat, [])) {
+        const list = [one, two, three].map((index) => ringList[0][index]);
+        const isUp = (list[1].z - list[0].z) * (list[2].x - list[0].x) - (list[1].x - list[0].x) * (list[2].z - list[0].z) > 0;
+        triangle(list[0], list[isUp ? 1 : 2], list[isUp ? 2 : 1], 1);
+      }
+      for (let level = 0; level + 1 < ringList.length; level += 1) {
+        for (let index = 0; index < pointList.length; index += 1) {
+          const next = (index + 1) % pointList.length;
+          triangle(ringList[level][index], ringList[level + 1][index], ringList[level][next], 0);
+          triangle(ringList[level][next], ringList[level + 1][index], ringList[level + 1][next], 0);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
+      geometry.setAttribute("normal", new THREE.Float32BufferAttribute(sides, 3));
+      geometry.setAttribute("aHome", new THREE.BufferAttribute(new Float32Array(Array.from({length: spots.length / 3}, () => centre).flat()), 2));
       const mesh = new THREE.Mesh(geometry, slabMaterial);
       mesh.position.set(centre[0], 0, centre[1]);
       mesh.frustumCulled = false;
@@ -377,7 +416,7 @@ function buildFloor(random, size) {
   }
 
   // The lake of molten gold under the floor
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(HOLE_R + 0.5, 64).rotateX(-Math.PI / 2).translate(0, -2.6, 0), new THREE.ShaderMaterial({
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(HOLE_R + 1.9, 64).rotateX(-Math.PI / 2).translate(0, -2.6, 0), new THREE.ShaderMaterial({
     uniforms: {clock: {value: 0}, heat: {value: 0}},
     vertexShader: "varying vec3 spot; void main() { spot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform float clock, heat; varying vec3 spot; ${NOISE}
@@ -398,8 +437,13 @@ function buildFloor(random, size) {
     pose(t, age, back, beat) {
       lake.material.uniforms.clock.value = t;
       lake.material.uniforms.heat.value = age > 0 ? (1 - back) * (0.85 + beat * 0.45) : 0;
+      // until the blow the floor is whole; then the middle of it is slabs over the lake
+      const isBroken = age > 0 && back < 1;
+      shared.holed.value = isBroken ? 1 : 0;
+      lake.visible = isBroken;
       for (const slab of slabList) {
         const {mesh, centre, far, up, out, spin, sink, tilt, phase} = slab;
+        mesh.visible = isBroken;
         const a = back >= 1 ? 0 : Math.max(0, age - far / 90);
         if (a <= 0) {
           mesh.position.set(centre[0], 0, centre[1]);
@@ -443,24 +487,45 @@ export function buildHall(random, size) {
   for (let row = 0; row < 17; row += 1) {
     const y = row * ROW + ROW / 2;
     for (const side of [-1, 1]) {
-      for (let z = NEAR - (row % 2) * 2.4; z > FAR; z -= 4.8) {
-        const inWindow = WINDOW_Z.some((at) => Math.abs(z - at) < 5.3 && y > 9 && y < 38 && !(y > 33 && Math.abs(z - at) > 3.4));
-        if (inWindow) continue;
-        blocks.push({at: vector(side * (WALL + 0.6 + jitter(0.3)), y, z), size: vector(1.8, ROW - 0.16, 4.62), late: (NEAR - z) / 260 + random() * 0.5 + (30 - Math.min(y, 30)) / 70,
-                     speed: vector(side * (6 + random() * 26), jitter(10) + 6 + (y > 24 ? random() * 16 : 0), jitter(12)), spin: tumble(5)});
+      // the row is cut exactly round each window: a window is 8 wide from y = 10 to 32, and above that its sides meet in a point at y = 40.
+      // Blocks may reach behind the glass, which hides them, but they never leave a gap beside it
+      const top = y + ROW / 2;
+      const half = y - ROW / 2 >= 9.4 && top < 40 ? Math.min(4, Math.sqrt(Math.max(0, 100 - Math.max(0, top - 32) ** 2)) - 6) - 0.15 : 0;
+      let from = NEAR + 2.4;
+      for (const at of [...WINDOW_Z, FAR - 6]) {
+        const to = Math.max(FAR, at + (at < FAR ? 0 : Math.max(0, half)));
+        const count = Math.max(1, Math.ceil((from - to - (row % 2) * 1.2) / 4.8));
+        const long = (from - to) / count;
+        for (let number = 0; number < count && long > 0.05; number += 1) {
+          const z = from - (number + 0.5) * long;
+          blocks.push({at: vector(side * (WALL + 0.6 + jitter(0.3)), y, z), size: vector(1.8, ROW - 0.12, long - 0.1), late: (NEAR - z) / 260 + random() * 0.5 + (30 - Math.min(y, 30)) / 70,
+                       speed: vector(side * (6 + random() * 26), jitter(10) + 6 + (y > 24 ? random() * 16 : 0), jitter(12)), spin: tumble(5)});
+        }
+        from = at - Math.max(0, half);
       }
     }
     for (let x = -WALL + 1 + (row % 2) * 2.4; x < WALL; x += 4.8) {
-      const gate = Math.abs(x) < 11.2 && y < 14 + Math.max(0, 11 - Math.abs(x) * 1.0);
-      const rose = Math.hypot(x, y - 36) < 13.4;
+      // only blocks that the doors or the rose hide completely are left out, so no gap opens beside them
+      const gate = Math.abs(x) < 5 && y < 18;
+      const rose = Math.hypot(x, y - 36) < 9;
       if (!gate && !rose) {
-        blocks.push({at: vector(x, y, FAR - 0.6 + jitter(0.3)), size: vector(4.62, ROW - 0.16, 1.8), late: 0.15 + Math.hypot(x, y - 10) / 70 + random() * 0.2,
+        blocks.push({at: vector(x, y, FAR - 1.05 + jitter(0.1)),size: vector(4.62, ROW - 0.16, 1.8), late: 0.15 + Math.hypot(x, y - 10) / 70 + random() * 0.2,
                      speed: vector(x * (0.4 + random()), 4 + random() * 14, 5 + random() * 30), spin: tumble(6)});
       }
       blocks.push({at: vector(x, y, NEAR + 0.6), size: vector(4.62, ROW - 0.16, 1.8), late: 0.8 + random(), speed: vector(jitter(16), random() * 12, 8 + random() * 20), spin: tumble(5)});
     }
   }
   add(bevelBox, stone, blocks, {casts: false});
+  // behind the walls, so that no joint between two blocks and no corner under the vault shows the sky while the hall stands
+  const mortar = new THREE.MeshBasicMaterial({color: 0x0b0809, side: THREE.DoubleSide});
+  const behind = [[-WALL - 1.75, 23.4, (NEAR + FAR) / 2, NEAR - FAR, 46.8, Math.PI / 2], [WALL + 1.75, 23.4, (NEAR + FAR) / 2, NEAR - FAR, 46.8, Math.PI / 2], [0, 34, FAR - 2.3, 2 * WALL + 4, 68, 0]]
+    .map(([x, y, z, wide, tall, turn]) => {
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(wide, tall), mortar);
+      sheet.position.set(x, y, z);
+      sheet.rotation.y = turn;
+      group.add(sheet);
+      return sheet;
+    });
 
   // 2. The vault: panels along a pointed arch over the nave and the aisles, blown up into the storm
   const vault = [];
@@ -566,6 +631,7 @@ export function buildHall(random, size) {
     show({t, age, back, gate, burst, power, windowLevels, roseLevels, beat, fire, broken}) {
       for (const set of pieceSets) set.pose(age, back);
       const gone = age > 0 ? (1 - back) : 0;
+      for (const sheet of behind) sheet.visible = !(age > 0.45 && back < 0.85);
       for (const [uniforms, levels] of [[glass.uniforms, windowLevels], [rose.uniforms, roseLevels]]) {
         uniforms.levelList.value.set(levels);
         uniforms.clock.value = t;
@@ -577,7 +643,7 @@ export function buildHall(random, size) {
       rose.mesh.visible = !(age > 1.6 && back < 0.4);
       doorList.forEach((door, number) => {
         const side = number ? -1 : 1;
-        const a = burst > 0 ? Math.min(burst, 2.2) * (1 - back) : 0;
+        const a = burst > 0 && back <= 0 ? Math.min(burst, 2.2) : 0;       // shut again as the hall heals: on their way back they would cross the camera
         door.position.set(side * 9 + side * a * 5, Math.max(0, a * 9 - a * a * 7), FAR + 0.4 + a * (19 + side * 3));
         door.rotation.set(Math.min(1.5, a * a * 1.5), side * (gate * 0.2 + a * 0.5), side * a * 0.2);
       });
