@@ -10,13 +10,14 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12"
-dynamic = ["dependencies"]
+dynamic = ["dependencies", "optional-dependencies"]
 
 [project.scripts]
 mvs-sp = "cli:main"
 
 [tool.setuptools.dynamic]
-dependencies = {file = ["requirements/requirements-host.txt"]}
+dependencies = {file = ["requirements.txt"]}
+optional-dependencies = {models = {file = ["requirements/requirements-host.txt"]}}
 
 # The program reads its settings and assets from the folder around `src/`, so it is installed in place with `pip install -e .`,
 # never copied into site-packages.

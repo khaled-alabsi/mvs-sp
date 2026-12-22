@@ -7,10 +7,22 @@ OpenAI's shapes.
 It comes from [Media Vibe Studio](https://github.com/khaled-alabsi/media-vibe-studio), which still holds its own copy while this
 repository is being built.
 
+## Install it
+
+It needs Python 3.12 or later.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e .
+```
+
+This is enough to start the server and to draw videos for songs. The packages of the AI models are listed in
+`requirements/requirements-host.txt`, with a note at each one that must be installed in its own way.
+
 ## Start it
 
 ```bash
-python main.py serve-models --port 8791
+.venv/bin/mvs-sp serve-models --port 8791
 ```
 
 `GET /v1/models` lists every model with what it does, whether it is installed, and why it cannot run here when it cannot.
@@ -46,7 +58,7 @@ A new effect is one file in `song_visualizer/scenes/`, named in `visualizer_page
 ## Install models
 
 ```bash
-python main.py setup-model-server
+.venv/bin/mvs-sp setup-model-server
 ```
 
 It lists the models with their download size and installs the ones you name. The server never downloads a model by itself: a request for a
