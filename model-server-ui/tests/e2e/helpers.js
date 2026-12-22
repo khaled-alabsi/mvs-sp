@@ -49,10 +49,10 @@ export async function goToTool(page, toolId) {
     await press(page.getByRole("link", {name: title, exact: true}));
   } else if (layout === "phone") {
     await press(page.getByRole("tab", {name: GROUP_OF_TOOL[toolId]}));
-    const switcher = page.getByRole("radio", {name: title, exact: true});
+    const switcher = page.getByRole("radiogroup", {name: "Tool in this group"}).getByText(title, {exact: true});   // the words: the radio itself is hidden
     const dropdown = page.locator("input[aria-label='Tool in this group']");
     if (await switcher.count()) {
-      await press(switcher.first());
+      await press(switcher);
     } else if (await dropdown.count()) {
       if ((await dropdown.inputValue()) !== title) {
         await press(dropdown);
