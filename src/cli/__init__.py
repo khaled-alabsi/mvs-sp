@@ -23,7 +23,7 @@ HANDLERS = {
 def build_parser() -> argparse.ArgumentParser:
     """Give me the reader of the command line."""
 
-    parser = argparse.ArgumentParser(prog="service-provider", description="Serves models and services over HTTP.")
+    parser = argparse.ArgumentParser(prog="mvs-sp", description="Serves models and services over HTTP.")
     command_group = parser.add_subparsers(dest="command", required=True)
     serve_models_command.add_serve_models_arguments(
         command_group.add_parser("serve-models", help="serve this machine's models and services on one address"))
@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    args.logger = logging.getLogger("service-provider")
+    args.logger = logging.getLogger("mvs-sp")
     config.settings                                            # a wrong settings file is refused before a model loads
 
     return HANDLERS[args.command](args)

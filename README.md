@@ -1,6 +1,6 @@
-# Service provider
+# mvs-sp
 
-A server that offers this computer's models to other programs over HTTP: voices, new music, pictures, cut-outs, photo enlarging,
+The service provider of Media Vibe Studio: a server that offers this computer's models to other programs over HTTP: voices, new music, pictures, cut-outs, photo enlarging,
 transcription, a talking presenter, short video shots, and a video that moves with a song. A program asks one address and names the model it wants. The requests follow
 OpenAI's shapes.
 

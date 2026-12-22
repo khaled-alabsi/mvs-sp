@@ -1,5 +1,5 @@
 {
-  "name": "service-provider",
+  "name": "mvs-sp",
   "private": true,
   "description": "What Song Visualizer draws with",
   "dependencies": {

@@ -75,7 +75,7 @@ def describe_song_visualizer() -> dict:
     """Give me what `GET /v1/models/song-visualizer` says of it, in the shape every model's record has."""
 
     return {"kind": "video", "install_name": SONG_VISUALIZER_NAME, "name": "Song Visualizer", "maker": "this program",
-            "repository": "https://github.com/khaled-alabsi/service-provider", "huggingface_url": None, "licence": "AGPL-3.0",
+            "repository": "https://github.com/khaled-alabsi/mvs-sp", "huggingface_url": None, "licence": "AGPL-3.0",
             "does": "Draws a video that moves with a song: send the song as `audio` and an `effect`; no AI model",
             "is_gated": False, "size_on_disk_bytes": None, "memory_gb": 1.0, "seconds_per_item": 200,
             "details": {"effects": dict(EFFECT_LIST), "sizes": list(SIZE_LIST), "max_smear": MAX_SMEAR}}
