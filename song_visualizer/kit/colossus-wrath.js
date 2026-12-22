@@ -504,13 +504,15 @@ export function buildWorm() {
     mesh.frustumCulled = false;
   }
 
-  // The head: a hood of plates, four jaws with teeth round a burning throat
+  // The head: a hood of plates, broad jaws with teeth round a burning throat; three of them, since four that stand open look like a cross
+  const JAWS = 3;
+  const JAW_WIDE = 1.8;
   const head = new THREE.Group();
   const spot = new THREE.Vector3();
   const hood = mergeGeometries([0, 1, 2].map((ring) => buildSheet((u, v) => {
     const angle = u * Math.PI * 2;
-    const far = 1.25 + ring * 0.12 - v * 0.4 + Math.max(0, Math.cos(angle * 4)) * 0.12;
-    return spot.set(Math.sin(angle) * far, v * 1.2 - ring * 0.75 + Math.cos(angle * 4) * 0.25 * v, Math.cos(angle) * far);
+    const far = 1.25 + ring * 0.12 - v * 0.4 + Math.max(0, Math.cos(angle * JAWS)) * 0.12;
+    return spot.set(Math.sin(angle) * far, v * 1.2 - ring * 0.75 + Math.cos(angle * JAWS) * 0.25 * v, Math.cos(angle) * far);
   }, {nu: 32, nv: 5, thick: 0.16, rim: 0.09, rivets: 12, rivetSize: 0.09, ring: true})));
   const hoodMesh = new THREE.Mesh(hood, shell);
   const eyes = new THREE.MeshBasicMaterial({color: new THREE.Color(0.2, 2.6, 2.2)});
@@ -519,8 +521,8 @@ export function buildWorm() {
     eye.position.set(x, 0.15 + (Math.abs(x) > 0.5 ? -0.3 : 0), Math.sqrt(1.7 - x * x) + 0.12);
     head.add(eye);
   }
-  const jawList = Array.from({length: 4}, (_, number) => {
-    const angle = number * (Math.PI / 2) + Math.PI / 4;
+  const jawList = Array.from({length: JAWS}, (_, number) => {
+    const angle = (number / JAWS) * Math.PI * 2 + Math.PI / 4;
     const hinge = new THREE.Group();
     // a hooked jaw of dark shell plates, each over the next, with two rows of ivory teeth and thorns on its back
     const bend = (v) => 0.45 * Math.sin(v * 2.4) - v * v * 1.25;
@@ -528,7 +530,7 @@ export function buildWorm() {
     for (let plate = 0; plate < 3; plate += 1) {
       partList.push(buildSheet((u, v) => {
         const at = plate * 0.31 + v * 0.38;
-        const wide = (u - 0.5) * 1.3 * (1 - at * 0.88) * (1 - v * 0.12);
+        const wide = (u - 0.5) * JAW_WIDE * (1 - at * 0.88) * (1 - v * 0.12);
         return spot.set(wide, at * 2.8, bend(at) + Math.cos((u - 0.5) * 3) * 0.5 * (1 - at * 0.8) - v * 0.08);
       }, {nu: 10, nv: 5, thick: 0.24, rim: 0.08, rivets: 3, rivetSize: 0.08, edgeWide: 0.2, middle: (at) => e.set(0, at.y, at.z - 3)}));
     }
@@ -538,7 +540,7 @@ export function buildWorm() {
       for (const half of [-1, 1]) {
         const long = (tooth % 2 ? 0.45 : 0.75) - tooth * 0.03;
         toothList.push(asPlate(new THREE.ConeGeometry(0.085, long, 5).translate(0, long / 2, 0), 0.6).rotateX(-1.25).rotateZ(half * 0.25)
-          .translate(half * 0.52 * (1 - v * 0.85), v * 2.8, bend(v) - 0.05));
+          .translate(half * JAW_WIDE * 0.4 * (1 - v * 0.85), v * 2.8, bend(v) - 0.05));
       }
       const thorn = asPlate(new THREE.ConeGeometry(0.11, 0.55 - tooth * 0.04, 5).translate(0, 0.25, 0), 0.6).rotateX(0.9);
       toothList.push(thorn.translate(0, v * 2.8, bend(v) + 0.45 * (1 - v * 0.8)));
