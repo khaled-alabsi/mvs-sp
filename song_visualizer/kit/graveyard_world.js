@@ -106,21 +106,35 @@ export function buildGround(random, pit = null) {
   geometry.setAttribute("color", new THREE.BufferAttribute(data, 3));
   geometry.computeVertexNormals();
   const ringList = Array.from({length: 6}, () => new THREE.Vector4(0, 0, -100, 0));
-  const glowUniforms = {ringList: {value: ringList}, trackGlow: {value: 0}};
+  const glowUniforms = {ringList: {value: ringList}, trackGlow: {value: 0}, now: {value: 0}, beat: {value: 0}, moonTint: {value: new THREE.Color(0.8, 0.9, 0.75)}};
   const material = roughen(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.92}), {
-    freq: 1.7, bump: 0.09, crack: 0.45, stain: 0x191810, much: 0.8, uniforms: glowUniforms, head: "uniform vec4 ringList[6]; uniform float trackGlow;",
+    freq: 1.7, bump: 0.09, crack: 0.45, stain: 0x191810, much: 0.8, uniforms: glowUniforms, head: "uniform vec4 ringList[6]; uniform float trackGlow, now, beat; uniform vec3 moonTint;",
     glow: `
       ${pit ? `if (abs(vWorld.x - ${pit.x.toFixed(2)}) < ${pit.wide.toFixed(2)} && abs(vWorld.z - ${pit.z.toFixed(2)}) < ${pit.long.toFixed(2)}) discard;` : ""}
-      float wet = smoothstep(0.54, 0.6, nFbm(vec3(vWorld.xz * 0.19, 2.0)));
-      roughnessFactor = mix(roughnessFactor, 0.66, wet);
-      diffuseColor.rgb *= 1.0 - wet * 0.7;
-      // still water holds the moon and the sky
+      // puddles: a rim of soft mud, then dark water that shows the sky at a flat angle and the moon as one broken path
+      float pool = nFbm(vec3(vWorld.xz * 0.19, 2.0)) + (nSoft(vec3(vWorld.xz * 1.5, 5.0)) - 0.5) * 0.08;
+      float mud = smoothstep(0.47, 0.56, pool);
+      float wet = smoothstep(0.545, 0.615, pool);
+      diffuseColor.rgb *= (1.0 - mud * 0.4) * (1.0 - wet * 0.9);
+      roughnessFactor = mix(mix(roughnessFactor, 0.82, mud), 1.0, wet);
       vec3 toEye = normalize(vWorld - cameraPosition);
-      vec3 ripple = normalize(vec3((nSoft(vec3(vWorld.xz * 2.3, 1.0)) - 0.5) * 0.09, 1.0, (nSoft(vec3(vWorld.xz * 2.3, 8.0)) - 0.5) * 0.09));
-      vec3 back = reflect(toEye, ripple);
-      float onMoon = max(dot(back, vec3(${MOON_DIR.x.toFixed(4)}, ${MOON_DIR.y.toFixed(4)}, ${MOON_DIR.z.toFixed(4)})), 0.0);
-      float glance = pow(1.0 - max(-toEye.y, 0.0), 3.0);
-      totalEmissiveRadiance += wet * (vec3(0.8, 0.9, 0.75) * (smoothstep(0.984, 0.995, onMoon) * 0.55 + pow(onMoon, 30.0) * 0.06) + fogColor * glance * 1.6);
+      vec2 slope = vec2(nSoft(vec3(vWorld.xz * 2.1, now * 0.6)) - 0.5, nSoft(vec3(vWorld.xz * 2.1 + 7.0, now * 0.6)) - 0.5) * 0.08;
+      // rings that run over the water on the beat
+      vec2 cell = floor(vWorld.xz * 0.5);
+      vec2 from = vWorld.xz - (cell + 0.25 + 0.5 * vec2(nHash(vec3(cell, 1.0)), nHash(vec3(cell, 2.0)))) / 0.5;
+      float away_ = length(from);
+      slope += from / max(away_, 0.01) * sin(away_ * 24.0 - now * 12.0) * exp(-away_ * 2.4) * (0.02 + beat * 0.2);
+      vec3 back = reflect(toEye, normalize(vec3(slope.x, 1.0, slope.y)));
+      float fres = 0.03 + 0.97 * pow(1.0 - clamp(-toEye.y, 0.0, 1.0), 5.0);
+      totalEmissiveRadiance += wet * fogColor * (0.22 + fres * 1.7) * (1.0 + slope.y * 5.0 + slope.x * 3.0);
+      // the path of the moon: short flickering dashes of light in a narrow lane toward it, never one sheet
+      float off = back.y - ${MOON_DIR.y.toFixed(4)};
+      float lane = smoothstep(0.9945, 0.9999, dot(normalize(back.xz + vec2(1e-4)), normalize(vec2(${MOON_DIR.x.toFixed(4)}, ${MOON_DIR.z.toFixed(4)}))));
+      vec2 dash = vec2(vWorld.x * 3.2 + sin(vWorld.z * 2.1 + now) * 0.7 + sin(vWorld.z * 5.3) * 0.5, vWorld.z * 7.0 - now * 1.4 + sin(vWorld.x * 1.7) * 0.9 + sin(vWorld.x * 4.1 + vWorld.z) * 0.6);
+      float spark = step(0.6, fract(sin(dot(floor(dash), vec2(12.9898, 78.233)) + floor(now * 7.0 + dash.x) * 3.7) * 4375.85));
+      vec2 inside_ = abs(fract(dash) - 0.5);
+      float shape = smoothstep(0.5, 0.2, inside_.x) * smoothstep(0.4, 0.1, inside_.y);
+      totalEmissiveRadiance += wet * moonTint * lane * exp(-off * off * 14.0) * spark * shape * 0.95;
       float trod = 1.0 - smoothstep(2.0, 5.5, abs(length(vWorld.xz - vec2(${TRACK.x.toFixed(1)}, ${TRACK.z.toFixed(1)})) - ${TRACK.radius.toFixed(1)}));
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.25, 0.9), trod * 0.6);
       for (int i = 0; i < 6; i++) {
@@ -132,6 +146,11 @@ export function buildGround(random, pit = null) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.ringList = ringList;
+  mesh.water = (t, beat, colour) => {
+    glowUniforms.now.value = t;
+    glowUniforms.beat.value = beat;
+    glowUniforms.moonTint.value.copy(colour);
+  };
 
   return mesh;
 }
@@ -621,6 +640,23 @@ export function buildFlames(spotList, random) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   mesh.show = (t, power = 1) => { material.uniforms.now.value = t; material.uniforms.power.value = power; };
+  // the flame `number` of the list goes to another place
+  const offsets = spots.slice();
+  spotList.forEach((spot, number) => {
+    for (let card = 0; card < each; card += 1) {
+      const index = (number * each + card) * 3;
+      offsets[index] -= spot.x;
+      offsets[index + 1] -= spot.y;
+      offsets[index + 2] -= spot.z;
+    }
+  });
+  mesh.put = (number, x, y, z) => {
+    for (let card = 0; card < each; card += 1) {
+      const index = number * each + card;
+      geometry.attributes.aSpot.setXYZ(index, x + offsets[index * 3], y + offsets[index * 3 + 1], z + offsets[index * 3 + 2]);
+    }
+    geometry.attributes.aSpot.needsUpdate = true;
+  };
   // the flame `number` of the list goes to another height
   mesh.raise = (number, y) => {
     for (let card = 0; card < each; card += 1) geometry.attributes.aSpot.setY(number * each + card, y - card * 0.02);

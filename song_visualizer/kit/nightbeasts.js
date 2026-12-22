@@ -62,7 +62,7 @@ export function buildFlyers(count, {isBat = false} = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------ lights that wander
-export function buildGlows(count) {          // soft round lights: `show(number => {x, y, z, size, colour, power} or null)`
+export function buildGlows(count, {isSoft = false} = {}) {   // soft round lights, without a bright heart when `isSoft`: `show(number => {x, y, z, size, colour, power} or null)`
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.copy(new THREE.PlaneGeometry(2, 2));
   const spots = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
@@ -73,7 +73,7 @@ export function buildGlows(count) {          // soft round lights: `show(number 
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: "attribute vec4 aSpot; attribute vec3 aColour; varying vec2 at; varying vec3 colour; void main() { at = position.xy; colour = aColour; vec4 seen = viewMatrix * vec4(aSpot.xyz, 1.0); seen.xy += position.xy * aSpot.w; gl_Position = projectionMatrix * seen; }",
-    fragmentShader: "varying vec2 at; varying vec3 colour; void main() { float far = length(at); float soft = max(0.0, 1.0 - far); gl_FragColor = vec4(colour * (soft * soft * 0.55 + smoothstep(0.22, 0.05, far) * 1.4), 1.0); }",
+    fragmentShader: "varying vec2 at; varying vec3 colour; void main() { float far = length(at); float soft = max(0.0, 1.0 - far); gl_FragColor = vec4(colour * (soft * soft * 0.55 + smoothstep(0.22, 0.05, far) * " + (isSoft ? "0.0" : "1.4") + "), 1.0); }",
   }));
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
@@ -197,6 +197,7 @@ export function buildHorses(count, material, eyeMaterial) {
     }
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
   };
+  group.meshes = meshes;
 
   return group;
 }
@@ -373,9 +374,25 @@ export function buildBell(metal) {
   bronze.customProgramCacheKey = metal.customProgramCacheKey;
   bronze.color.set(0x6f7a50);
   const group = new THREE.Group();
-  const inside = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 10).translate(0, -0.55, 0), new THREE.MeshBasicMaterial({color: 0x000000}));
-  group.add(new THREE.Mesh(join(parts), bronze), inside);
+  // the hollow: ribbed walls, black up in the crown and faintly lit toward the mouth
+  const inner = new THREE.LatheGeometry([[0.001, -0.04], [0.07, -0.058], [0.1, -0.14], [0.14, -0.255], [0.195, -0.325], [0.203, -0.336]].map(([x, y]) => new THREE.Vector2(x, y)), 48).translate(0, -0.3, 0);
+  const spots = inner.attributes.position;
+  const tints = new Float32Array(spots.count * 3);
+  for (let index = 0; index < spots.count; index += 1) {
+    const depth = clamp((-spots.getY(index) - 0.34) / 0.3);
+    const rib = 0.75 + 0.25 * Math.sin(spots.getY(index) * 190) + 0.2 * Math.sin(Math.atan2(spots.getZ(index), spots.getX(index)) * 24);
+    tints.fill(depth ** 5 * 0.85 * rib + 0.006, index * 3, index * 3 + 3);
+  }
+  inner.setAttribute("color", new THREE.BufferAttribute(tints, 3));
+  const inside = new THREE.Mesh(inner, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide}));
+  // the clapper, hung from the crown, its ball just below the mouth
+  const clapper = new THREE.Group();
+  clapper.position.y = -0.36;
+  clapper.add(new THREE.Mesh(join([new THREE.CylinderGeometry(0.011, 0.017, 0.27, 8).translate(0, -0.135, 0), new THREE.SphereGeometry(0.052, 20, 14).translate(0, -0.3, 0),
+                                   new THREE.CylinderGeometry(0.012, 0.02, 0.05, 8).translate(0, -0.365, 0)]), bronze));
+  group.add(new THREE.Mesh(join(parts), bronze), inside, clapper);
   group.glow = inside.material;
+  group.swing = (phase, power) => clapper.rotation.set(Math.sin(phase * Math.PI) * 0.16 * power, 0, Math.sin(phase * Math.PI + 0.5) * (0.2 + 0.25 * power));
 
   return group;
 }

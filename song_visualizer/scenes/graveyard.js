@@ -352,7 +352,7 @@ export function buildGraveyard({renderer, song, random}) {
   const rubble = buildRubble(narrow([[-8, 15.6], [-4.8, 13], [-0.6, 13.8], [4.4, 16.6], [7.4, 12.4], [-12.6, 13.4], [11.6, 17], [-2, 17.4], [2.2, 4.6], [-9.6, 9.4], [6, 3.6], [13.4, 6.6], [-6.4, 2.6], [0.6, 21]])
     .filter(([x, z]) => !inPit(x, z, 1.4)), random);
   const pit = buildPit(PIT.x, PIT.z, PIT.wide, PIT.long, PIT.deep);
-  const pitLight = new THREE.PointLight(0x4cffa0, 0, 7, 1.3);
+  const pitLight = new THREE.PointLight(0x9ae8bc, 0, 7, 1.3);
   pitLight.position.set(PIT.x, heightAt(PIT.x, PIT.z) - 0.7, PIT.z - 1.2);
   const mourners = buildSkeletons(5, {materials: boneMaterials, isFine: true, dress: (number) => ({tabard: number % 2 === 0, skirt: true, helmet: number === 3, armour: number === 1, cloth: CLOTHS[(number + 1) % CLOTHS.length], size: 1.3, shade: 1.1})});
   const mournerSpots = [[-1.75, 8.6, 0], [-1.3, 6.8, 1], [0.35, 6.55, 2], [1.75, 7.9, 3], [1.8, 9.9, 4]];
@@ -369,6 +369,59 @@ export function buildGraveyard({renderer, song, random}) {
     part.receiveShadow = true;
     pit.add(part);
   }
+  // its far wall: roots that hang and fork, skulls and bones that stick out of the earth, worms, and hands that reach over the edge
+  const [pitTop, wallZ] = [heightAt(PIT.x, PIT.z) + 0.12, PIT.z - PIT.long + 0.07];
+  const rootMaterial = roughen(new THREE.MeshStandardMaterial({color: 0x6b5232, roughness: 0.8}), {freq: 14, bump: 0.02, crack: 0.6, much: 0.6});
+  const addRoot = (points, thick) => {
+    const root = new THREE.Mesh(tube(points, (s) => thick * (1 - s * 0.88) * (1 + 0.25 * Math.sin(s * 37)), 8, 36), rootMaterial);
+    root.castShadow = true;
+    pit.add(root);
+  };
+  for (let number = 0; number < 9; number += 1) {
+    let [x, y] = [PIT.x + (number / 8 - 0.5) * PIT.wide * 1.85, pitTop + 0.02];
+    const long = 0.55 + random() * 1.2;
+    const points = [[x, y, wallZ - 0.1]];
+    for (let step = 1; step <= 4; step += 1) {
+      x += (random() - 0.5) * 0.34;
+      y -= long / 4;
+      points.push([x, y, wallZ + 0.02 + random() * 0.09]);
+    }
+    addRoot(points, 0.045 + random() * 0.03);
+    const [fx, fy, fz] = points[2];
+    addRoot([[fx, fy, fz], [fx + (number % 2 ? 0.2 : -0.2), fy - 0.14, fz + 0.06], [fx + (number % 2 ? 0.34 : -0.34), fy - 0.42, fz]], 0.022);
+  }
+  [[-0.82, -0.62, 0.4], [0.55, -0.92, -0.5], [-0.15, -1.45, 0.15], [0.98, -0.45, 0.7]].forEach(([x, y, turn]) => {
+    const skull = new THREE.Mesh(skullShape, boneMaterials.bone);
+    skull.position.set(PIT.x + x, pitTop + y, wallZ - 0.01);
+    skull.rotation.set((random() - 0.5) * 0.5, turn * 0.6, turn);
+    skull.scale.setScalar(1.55);
+    pit.add(skull);
+  });
+  for (let number = 0; number < 11; number += 1) {
+    const bone = new THREE.Mesh(boneShape, boneMaterials.bone);
+    bone.position.set(PIT.x + (random() - 0.5) * PIT.wide * 1.7, pitTop - 0.3 - random() * 1.35, wallZ + 0.03);
+    bone.rotation.set((random() - 0.5) * 0.3, random() * 3, Math.PI / 2 + (random() - 0.5) * 1.8, "ZYX");
+    bone.scale.setScalar(0.9 + random() * 0.7);
+    pit.add(bone);
+  }
+  const wormMaterial = new THREE.MeshStandardMaterial({color: 0xc98a86, roughness: 0.35, emissive: 0x2a100c});
+  const worms = [[-0.5, -0.4], [0.3, -0.62], [-0.98, -1.2], [0.72, -1.38], [0.05, -0.98], [-0.35, -1.72]].map(([x, y], number) => {
+    const worm = new THREE.Mesh(tube([0, 1, 2, 3, 4, 5].map((step) => [(step - 2.5) * 0.05, Math.sin(step * 1.7 + number) * 0.04, Math.sin(step) * 0.012]),
+                                     (s) => 0.017 * (0.5 + Math.sin(s * Math.PI) * 0.7) * (1 + 0.18 * Math.sin(s * 70)), 8, 30), wormMaterial);
+    worm.position.set(PIT.x + x, pitTop + y, wallZ + 0.07);
+    worm.rotation.z = number * 1.3;
+    pit.add(worm);
+    return worm;
+  });
+  const reaching = [[-0.55, wallZ - 0.06, 0], [PIT.wide + 0.02, PIT.z - 1.0, -Math.PI / 2]].map(([x, z, turn]) => {
+    const arm = new THREE.Mesh(boneShape, boneMaterials.bone);
+    arm.position.set(PIT.x + x, pitTop + 0.3, z);
+    arm.rotation.set(-1.05, turn, 0, "YXZ");
+    arm.scale.setScalar(2.1);
+    arm.castShadow = true;
+    pit.add(arm);
+    return arm;
+  });
   scene.add(candles, graveLights, graveRims, hands, rubble, pit, pitLight, mourners);
 
   // ---------------------------------------------------------------------------------------------- the dead
@@ -412,6 +465,19 @@ export function buildGraveyard({renderer, song, random}) {
   const riders = buildSkeletons(HORSES, {materials: boneMaterials, dress: (number) => ({tabard: true, helmet: number % 2 === 0, armour: number % 3 !== 2, cloth: CLOTHS[(number + 2) % CLOTHS.length], size: 1.2})});
   const horseList = Array.from({length: HORSES}, (_, number) => ({back: number * 2.5 + random() * 1.5 - 1, side: (number % 2 ? 1 : -1) * (1.2 + random() * 2.8), own: random()}));
   scene.add(heroes, army, runners, horses, riders);
+  // the light of the ride: fire in the manes and at the hooves, torches in the riders' hands, dust lit from inside, a hot edge from behind
+  const RIDE_FLAMES = 9;          // of each horse: 4 along the mane, 4 at the hooves, 1 on the torch
+  const rideFires = buildFlames(Array.from({length: HORSES * RIDE_FLAMES}, (_, number) => {
+    const part = number % RIDE_FLAMES;
+    return {x: 0, y: -50, z: 0, size: part < 4 ? 0.34 : part < 8 ? 0.27 : 0.62};
+  }), random);
+  const torches = new THREE.InstancedMesh(join([new THREE.CylinderGeometry(0.035, 0.028, 0.75, 8).translate(0, 0.2, 0), new THREE.CylinderGeometry(0.085, 0.05, 0.2, 10, 3).translate(0, 0.62, 0)]),
+                                          roughen(new THREE.MeshStandardMaterial({color: 0x3a2414, roughness: 0.8}), {freq: 20, bump: 0.01}), HORSES);
+  torches.frustumCulled = false;
+  const dust = buildGlows(HORSES * 5, {isSoft: true});
+  const rideLights = [1, 6, 11].map(() => new THREE.PointLight(0xff9a38, 0, 18, 1.3));
+  const rim = new THREE.DirectionalLight(0xffa24a, 0);
+  scene.add(rideFires, torches, dust, rim, ...rideLights);
   const rideList = loudList.filter((span) => span.event === "ride");
   const rideAngle = (t, span) => -1.1 + ((t - span.from) * RIDE_SPEED) / TRACK.radius;
   const onTrack = (angle, out, into) => {
@@ -591,8 +657,12 @@ export function buildGraveyard({renderer, song, random}) {
     },
     candles: (s, side) => (isTall ? set(-1.9 + side * (1.3 - s * 0.2), 2.5 + s * 0.1, 13.6 - s * 0.5, -1.8, 1.9, -4) : set(-2.6 + side * (2.4 - s * 0.35), 1.75 + s * 0.08, 11 - s * 0.45, -2.3 - side * 0.6, 1.55, -5)),
     // from inside the open grave upwards
-    grave: (s, side) => {
+    grave: (s, side, shot) => {
       const y = heightAt(PIT.x, PIT.z);
+      if (shot.section === "outro") {          // the last time: flat on its floor, the dead in a ring against the sky
+        set(PIT.x + side * (0.5 - s * 0.08), y - 1.74, PIT.z + 1.15 - s * 0.06, PIT.x - side * 0.35, y + (isTall ? 0.95 : 1.6), PIT.z - 0.45);
+        return;
+      }
       set(PIT.x + side * (0.3 - s * 0.06), y - 1.62 + s * 0.05, PIT.z + 2.08, PIT.x - side * 0.1, y + (isTall ? 1.25 : 0.45) + s * 0.14, PIT.z - 1.7);
     },
     // out of the great window of the ruined chapel, over the whole graveyard
@@ -670,8 +740,8 @@ export function buildGraveyard({renderer, song, random}) {
     },
     rideHigh: (s, side, shot, t) => {
       const lead = rideAngle(t, shot.loud);
-      onTrack(lead + 0.12, 22, eye).y += isTall ? 31 : 20;
-      onTrack(lead - 0.33, -4, look).y += 1;
+      onTrack(lead + (isTall ? 0.09 : 0.12), isTall ? 9 : 22, eye).y += isTall ? 14 - s * 0.6 : 20;
+      onTrack(lead - (isTall ? 0.24 : 0.33), isTall ? -1 : -4, look).y += 1;
     },
     rideLegs: (s, side, shot, t) => {            // between the legs of the leading horses
       const horse = horseList[0];
@@ -728,8 +798,7 @@ export function buildGraveyard({renderer, song, random}) {
 
   function moveHeroes(t, beat, shot) {
     heroList.forEach((hero, number) => {
-      const atLens = shot.name.startsWith("king") && Math.hypot(hero.x - camera.position.x, hero.z - camera.position.z) < 8;
-      if (t < hero.appear || atLens || (shot.name === "guitar" && Math.hypot(hero.x - guitarAt[0], hero.z - guitarAt[1]) < 6)) { heroes.hide(number); return; }
+      if (t < hero.appear ||(shot.name === "guitar" && Math.hypot(hero.x - guitarAt[0], hero.z - guitarAt[1]) < 6)) { heroes.hide(number); return; }
       const out = clamp((t - hero.appear) / CLIMB_S);
       let pose;
       if (out < 1) pose = buildPose("climb", t, hero.own, beat, out);
@@ -753,7 +822,8 @@ export function buildGraveyard({renderer, song, random}) {
         pose.nod = -0.1;
         pose.jaw = 0.2 + open * 0.25;
       }
-      heroes.set(number, {x: hero.x, y: hero.y, z: hero.z, yaw: shot.name === "hands" && shot.hero === hero ? hero.yaw + 0.3 : hero.yaw}, pose, 0.75 + beat.power * Math.exp(-beat.age * 5) * 0.8);
+      const [x, z] = shot.name.startsWith("king") ? aside(hero.x, hero.z, hero.z, 7) : [hero.x, hero.z];
+      heroes.set(number, {x, y: heightAt(x, z), z, yaw: shot.name === "hands" && shot.hero === hero ? hero.yaw + 0.3 : hero.yaw}, pose, 0.75 + beat.power * Math.exp(-beat.age * 5) * 0.8);
     });
     heroes.finish();
   }
@@ -772,9 +842,7 @@ export function buildGraveyard({renderer, song, random}) {
     armyList.forEach((one, number) => {
       const onWay = riding && Math.abs(Math.hypot(one.x - TRACK.x, one.z - 15 + come - TRACK.z) - TRACK.radius) < 7;
       const z = one.z - 15 + come;
-      // none of them stands at the lens and fills the picture
-      const atLens = Math.hypot(one.x - camera.position.x, z - camera.position.z) < 4.5 && camera.position.y - heightAt(one.x, z) < 4;
-      if (t < one.appear || onWay || atLens) { army.hide(number); return; }
+      if (t < one.appear || onWay) { army.hide(number); return; }
       const out = clamp((t - one.appear) / CLIMB_S);
       let pose;
       let yaw = one.yaw;
@@ -792,7 +860,9 @@ export function buildGraveyard({renderer, song, random}) {
       else pose = buildPose(one.own < 0.2 && t > build.to ? "bang" : "stand", t, one.own, beat);
       if (shot.name === "kingSide" || shot.name === "kingWide") yaw += 0;
       const size = one.size;
-      army.set(number, {x: one.x, y: heightAt(one.x, z), z, yaw}, pose, 0.7 + beat.power * Math.exp(-beat.age * 5) * 0.9 + (size > 1.3 ? 0.2 : 0));
+      // none of them stands at the lens and fills the picture
+      const [px, pz] = aside(one.x, z, one.z, shot.name.startsWith("king") ? 7 : 4.5);
+      army.set(number, {x: px, y: heightAt(px, pz), z: pz, yaw}, pose, 0.7 + beat.power * Math.exp(-beat.age * 5) * 0.9 + (size > 1.3 ? 0.2 : 0));
     });
     army.finish();
   }
@@ -800,7 +870,8 @@ export function buildGraveyard({renderer, song, random}) {
   const ahead = new THREE.Vector3();
   function moveRide(t, beat) {
     const span = rideList.find((item) => t >= item.from - 0.05 && t < item.to);
-    runners.visible = horses.visible = riders.visible = Boolean(span);
+    runners.visible = horses.visible = riders.visible = rideFires.visible = torches.visible = dust.visible = Boolean(span);
+    for (const light of rideLights) light.intensity = 0;
     if (!span) return;
     const lead = rideAngle(t, span);
     const flash_ = 0.8 + beat.power * Math.exp(-beat.age * 5);
@@ -820,13 +891,76 @@ export function buildGraveyard({renderer, song, random}) {
       const pose = buildPose("stand", t, horseList[number].own, beat);
       const bounce = Math.abs(Math.sin(horse.go)) * 0.22;
       Object.assign(pose, {y: 0, lean: 0.35 + Math.sin(horse.go * 2) * 0.12, bow: 0.1, nod: -0.4, jaw: 0.5, legL: [-1.35, 0.5, 1.25], legR: [-1.35, 0.5, 1.25], armL: [-1.1, 0.2, 0.6],
-                           armR: number % 3 === 0 ? [-2.6 + Math.sin(horse.go) * 0.4, 0.4, 0.3] : [-1.1, 0.2, 0.6]});
+                           armR: [-2.25 + Math.sin(horse.go) * 0.25, 0.55, 0.55]});          // every rider holds a torch up
       riders.set(number, {x: horse.x, y: horse.y + 0.72 * horse.size + bounce, z: horse.z, yaw: horse.yaw}, pose, 1.2);
     });
     riders.finish();
+    list.forEach((horse, number) => {
+      const first = number * RIDE_FLAMES;
+      horses.meshes.neck.getMatrixAt(number, matrix);
+      for (let step = 0; step < 4; step += 1) {
+        handSpot.set(0, 0.24 + step * 0.16, -0.08 + step * 0.12).applyMatrix4(matrix);
+        rideFires.put(first + step, handSpot.x, handSpot.y, handSpot.z);
+        horses.meshes.lower.getMatrixAt(number * 4 + step, torsoMatrix);
+        handSpot.set(0, -0.72, 0.02).applyMatrix4(torsoMatrix);
+        rideFires.put(first + 4 + step, handSpot.x, handSpot.y, handSpot.z);
+      }
+      riders.meshes.forearm.getMatrixAt(number * 2 + 1, matrix);
+      handSpot.set(0, -0.36, 0.02).applyMatrix4(matrix);
+      stick.position.copy(handSpot);
+      stick.rotation.set(-0.25, horse.yaw, 0.12, "YXZ");
+      stick.updateMatrix();
+      torches.setMatrixAt(number, stick.matrix);
+      stick.translateY(0.78);
+      rideFires.put(first + 8, stick.position.x, stick.position.y, stick.position.z);
+      const lit = [1, 6, 11].indexOf(number);
+      if (lit >= 0) {
+        rideLights[lit].position.copy(stick.position).y += 0.4;
+        rideLights[lit].intensity = 26 + beat.power * Math.exp(-beat.age * 5) * 30;
+      }
+    });
+    torches.instanceMatrix.needsUpdate = true;
+    rideFires.show(t, 1 + beat.power * Math.exp(-beat.age * 5) * 0.5);
+    dust.show((number) => {
+      const horse = list[Math.floor(number / 5)];
+      const puff = (t * 1.3 + number * 0.618) % 1;          // it rises and drifts back as it fades
+      const back = 0.4 + puff * 4.2;
+      return {x: horse.x - Math.sin(horse.yaw) * back + Math.sin(number * 7) * 0.7, y: horse.y + 0.25 + puff * 1.3, z: horse.z - Math.cos(horse.yaw) * back + Math.cos(number * 5) * 0.7,
+              size: 0.7 + puff * 1.5, colour: 0xff5a14, power: 0.17 * Math.sin(puff * Math.PI)};
+    });
   }
 
   const handSpot = new THREE.Vector3();
+  const stick = new THREE.Object3D();
+  // The way the camera of one view takes, so that the dead can keep out of it. It is the same for the whole view: whoever stands near stands a
+  // little aside from the view's first picture to its last, and nobody moves, appears or vanishes because the camera came close.
+  const lane = {x: 0, z: 0, ahead: [0, -1], along: [0, 0], side: [0, 0], high: 0};
+  function readLane(shot) {
+    const end = shotList[shotList.indexOf(shot) + 1]?.t ?? song.seconds;
+    const [first, last] = [[0, shot.t], [end - shot.t, end]].map(([since, t]) => {
+      VIEWS[shot.name](since, shot.side, shot, t);
+      return {x: eye.x, y: eye.y, z: eye.z, lx: look.x - eye.x, lz: look.z - eye.z};
+    });
+    const long = Math.hypot(first.lx + last.lx, first.lz + last.lz) || 1;
+    const [fx, fz] = [(first.lx + last.lx) / long, (first.lz + last.lz) / long];
+    Object.assign(lane, {x: (first.x + last.x) / 2, z: (first.z + last.z) / 2, ahead: [fx, fz], high: Math.min(first.y, last.y)});
+    const project = (one) => [(one.x - lane.x) * fx + (one.z - lane.z) * fz, (one.z - lane.z) * fx - (one.x - lane.x) * fz];
+    const [a, b] = [project(first), project(last)];
+    lane.along = [Math.min(a[0], b[0]) - 1, Math.max(a[0], b[0]) + 2];
+    lane.side = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  }
+  // where one of the dead stands in this view; `homeZ`: where it will stand in the end, which settles to which side it steps
+  const aside = (x, z, homeZ, radius) => {
+    const [fx, fz] = lane.ahead;
+    const along = (x - lane.x) * fx + (z - lane.z) * fz;
+    const across = (z - lane.z) * fx - (x - lane.x) * fz;
+    const home = (homeZ - lane.z) * fx - (x - lane.x) * fz;
+    const far = Math.hypot(Math.max(0, lane.side[0] - across, across - lane.side[1]), Math.max(0, lane.along[0] - along, along - lane.along[1]));
+    const sign = home >= (lane.side[0] + lane.side[1]) / 2 ? 1 : -1;
+    const width = (lane.side[1] - lane.side[0]) / 2;
+    const more = sign * (radius + width) * Math.exp(-((far / radius) ** 2)) * smooth(6, 4, lane.high - heightAt(x, z));
+    return [x - fz * more, z + fx * more];
+  };
   const matrix = new THREE.Matrix4();
   const torsoMatrix = new THREE.Matrix4();
   function moveKing(t, beat, shot) {
@@ -873,7 +1007,8 @@ export function buildGraveyard({renderer, song, random}) {
     handSpot.set(0, -0.34, 0.02).applyMatrix4(matrix);
     bell.position.copy(handSpot);
     bell.rotation.set(Math.sin(t * 2.6) * 0.14 - raise * 0.7 + down * 0.9, 0, Math.sin(t * 2.1) * 0.12 + raise * 0.2 - down * 0.35);
-    bell.glow.color.setRGB(0.1 + down * 1.2, 0.25 + down * 3.4, 0.12 + down * 1.8);
+    bell.glow.color.setRGB(0.05 + down * 0.4, 0.13 + down * 1.1, 0.07 + down * 0.6);
+    bell.swing(beat.number + beat.share, 0.5 + bang + down);
     kingFill.position.set(kingX - 16, kingY + 26, kingZ + 24);
     kingFill.intensity = (150 + down * 130) * up;
   }
@@ -884,6 +1019,11 @@ export function buildGraveyard({renderer, song, random}) {
   // the dead who look down into the open grave, seen only from inside it
   function moveMourners(t, beat, shot) {
     mourners.visible = shot.name === "grave";
+    worms.forEach((worm, number) => {
+      worm.rotation.z = number * 1.3 + Math.sin(t * 1.6 + number * 2) * 0.45;
+      worm.scale.set(1 + Math.sin(t * 3.1 + number) * 0.16, 1 + Math.cos(t * 2.3 + number) * 0.3, 1);
+    });
+    reaching.forEach((arm, number) => { arm.rotation.x = -1.05 + Math.sin(t * 1.9 + number * 2.5) * 0.14 - beat.power * Math.exp(-beat.age * 5) * 0.2; });
     pitLight.intensity = shot.name === "grave" ? 7 + beat.power * Math.exp(-beat.age * 5) * 8 : 0;
     if (!mourners.visible) return;
     mournerSpots.forEach(([x, z, own], number) => {
@@ -1064,6 +1204,7 @@ export function buildGraveyard({renderer, song, random}) {
     // 1. The camera
     const since = t - shot.t;
     camera.up.set(0, 1, 0);
+    readLane(shot);
     VIEWS[shot.name](since, shot.side, shot, t);
     const punch = 1 - bang * (loud ? 0.05 : 0.022) - (since < 0.3 && loud ? (1 - since / 0.3) * 0.05 : 0);
     camera.fov = 50 * punch * (shot.name.startsWith("ride") ? 1.14 : shot.name === "grave" ? 1.3 : 1);
@@ -1072,7 +1213,7 @@ export function buildGraveyard({renderer, song, random}) {
     for (const span of kingSpans) shake += smooth(span.from - 0.9, span.from, t) * smooth(span.from + 3.4, span.from + 1.8, t) * 0.35;
     camera.position.copy(eye);
     camera.position.x += Math.sin(t * 47) * shake * 0.5;
-    camera.position.y = Math.max(camera.position.y, heightAt(eye.x, eye.z) + 0.7) + Math.sin(t * 59 + 1) * shake * 0.5 - (loud ? bang * 0.09 : bang * 0.025);
+    camera.position.y = Math.max(camera.position.y, heightAt(eye.x, eye.z) + (shot.name === "grave" ? -2 : 0.7))+ Math.sin(t * 59 + 1) * shake * 0.5 - (loud ? bang * 0.09 : bang * 0.025);
     camera.lookAt(look);
     camera.rotateZ(Math.sin(t * 0.7) * 0.012 * (1 + storm * 2) + (shot.name.startsWith("ride") ? shot.side * 0.05 : 0));
     camera.updateMatrixWorld();
@@ -1179,8 +1320,17 @@ export function buildGraveyard({renderer, song, random}) {
     key.position.copy(key.target.position).add(placeFlat.set(50, 42, -22));      // low and from the side: long shadows, sharp edges
     key.target.updateMatrixWorld();
     key.intensity = (4.3 + bang * (loud ? 1.5 : 0.35)) * (shot.section === "ride" ? 1.45 : shot.section === "dragon" ? 1.4 : 1);      // red and violet light are weak to the eye
-    hemi.intensity = (0.6 + bang * (loud ? 0.25 : 0.06)) * (shot.section === "ride" ? 1.5 : 1);
-    front.intensity = shot.section === "ride" ? 2.2 : 0.85;     // the riders are not left as black shapes against the red sky
+    hemi.intensity = 0.6 + bang * (loud ? 0.25 : 0.06);
+    // in the ride the earth stays dark, the bones turn pale and a hot edge of light comes from behind them
+    const riding = shot.section === "ride";
+    front.intensity = riding ? 1.9 : 0.85;
+    if (riding) front.color.set(0xffe6c8);
+    boneMaterials.bone.emissive.setRGB(...(riding ? [0.062, 0.048, 0.035] : [0, 0, 0]));
+    ground.material.color.setScalar(riding ? 0.55 : 1);
+    rim.intensity = riding ? 5.5 + bang * 2 : 0;
+    spot.copy(look).sub(camera.position).setY(0).normalize();
+    rim.position.set(spot.x, 0.4, spot.z);
+    ground.water(t, bang, key.color);
     stage.bloom.strength = 0.28 - storm * 0.03 + bang * 0.1;
     // no name cut by the picture's edge
     nameStone.visible = !(isTall && (shot.name === "burst" || shot.name === "hero")) && !(shot.name === "row" && kingSpans.includes(shot.loud));
