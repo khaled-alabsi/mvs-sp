@@ -670,8 +670,8 @@ export function buildHeroScene({renderer, song, random}) {
         look.set(him.x + Math.sin(turn) * 13, him.y - 7.5, him.z - Math.cos(turn) * 13);
         return 62;
       }
-      eye.set(side * 11, TOP + 11 - (beat - 0.5) * 9, -depth + 31 - (beat - 0.5) * 12);        // and the whole city that burns round him
-      look.set(0, TOP - 15, -depth - 9);
+      eye.set(him.x + side * 3.6, him.y + 2.6 - (beat - 0.5) * 2.4, him.z + (7.4 - (beat - 0.5) * 2.4) * wider);        // and the whole city that burns round him
+      look.set(him.x, him.y - 2.2, him.z - 7);
       return 64;
     }
     if (kind === "rock" && t < landT - 0.02) {
@@ -773,7 +773,7 @@ export function buildHeroScene({renderer, song, random}) {
       if (!isBurning) continue;
       hero.readEye(half, spot);
       spot.z -= way;
-      aimBeam(part, spot, spare.copy(spot2).add(before.set(half * 0.3, 0, 0)), {now: t, wide: (isSweeping ? 1.35 : 0.8) * (1 + beat * 0.5 + Math.sin(t * 71) * 0.1), shine: isCore ? 1 : 0.9});
+      aimBeam(part, spot, spare.copy(spot2).add(before.set(half * 0.3, 0, 0)), {now: t, wide: (isSweeping ? 0.62 : 0.8) * (1 + beat * 0.5 + Math.sin(t * 71) * 0.1), shine: isCore ? 1 : 0.9});
     }
     spotGlow.visible = isBurning;
     spotGlow.position.copy(spot2);

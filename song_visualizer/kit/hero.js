@@ -319,7 +319,7 @@ export function buildHero() {
         const wideNow = mix(0.19, 0.5, smooth(0, 0.8, share)) * size.x;
         for (let place = 0; place < wide; place += 1) {
           const beside = (place / (wide - 1)) * 2 - 1;
-          const wave = Math.sin(share * 7 - t * (7 + clamp(speed / 60) * 9) + beside * 1.7) * flutter + Math.sin(share * 12 - t * 17 + beside * 4) * flutter * 0.35;
+          const wave = Math.sin(share * 7 - t * 13 + beside * 1.7) * flutter + Math.sin(share * 12 - t * 17 + beside * 4) * flutter * 0.35;
           const fold = Math.cos(beside * 12.6) * 0.026 * (0.35 + share) - Math.abs(beside) ** 2 * mix(0.055, 0.02, share);
           spot.copy(line).addScaledVector(across, beside * wideNow).addScaledVector(side, (wave + fold) * size.x * -1);
           spots.setXYZ(row * wide + place, spot.x, spot.y, spot.z);

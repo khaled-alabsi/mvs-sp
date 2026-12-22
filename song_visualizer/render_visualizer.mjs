@@ -53,7 +53,7 @@ const stopOnError = async () => {
   process.exit(1);
 };
 await page.goto(pathToFileURL(pageFile).href);
-await page.waitForFunction(() => window.visualizer, null, {timeout: 20000}).catch(() => errorList.push("the page did not start"));
+await page.waitForFunction(() => window.visualizer, null, {timeout: 90000}).catch(() => errorList.push("the page did not start"));
 await stopOnError();
 const plan = await page.evaluate(([song, scenes, seed]) => window.visualizer.load(song, scenes, seed), [features, options.scenes, Number(options.seed)])
   .catch((error) => errorList.push(error.message));
