@@ -32,7 +32,7 @@ const NOISE = `
 // Balls of fire that burn out into smoke, always turned to the camera. `eventList` holds {t, x, y, z, size, life, seed}, and `cold`, 0 to 1, for a ball
 // that is smoke from the start, and `move`, [x, y, z] units a second, for a ball that flies and slows down. `most` is how many are drawn at once; with
 // `softGround` a ball fades into the ground in place of being cut by it. `heat` holds the colours from the coolest fire to the hottest.
-export function buildFireballs(eventList, {most = FIREBALLS, softGround = false, heat = [[0.85, 0.08, 0.01], [1, 0.42, 0.05], [1.3, 1.05, 0.6]], clear = 0} = {}) {    // `clear`: a ball nearer to the camera than this is left out
+export function buildFireballs(eventList, {most = FIREBALLS, softGround = false, heat = [[0.85, 0.08, 0.01], [1, 0.42, 0.05], [1.3, 1.05, 0.6]], clear = 0, mist = null} = {}) {    // `mist`: the colour it ends in, in place of dark smoke    // `clear`: a ball nearer to the camera than this is left out
   const geometry = new THREE.PlaneGeometry(2, 2);
   const shareList = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
   const seedList = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
@@ -41,7 +41,7 @@ export function buildFireballs(eventList, {most = FIREBALLS, softGround = false,
   geometry.setAttribute("aSeed", seedList);
   geometry.setAttribute("aCold", coldList);
   const mesh = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: {softGround: {value: softGround ? 1 : 0}, heatList: {value: heat.map((colour) => new THREE.Vector3(...colour))}},
+    transparent: true, depthWrite: false, defines: mist ? {MIST: `vec3(${mist.map((value) => value.toFixed(3)).join(", ")})`} : {}, uniforms: {softGround: {value: softGround ? 1 : 0}, heatList: {value: heat.map((colour) => new THREE.Vector3(...colour))}},
     vertexShader: `attribute float aShare, aSeed, aCold; varying float share, seed, cold, high; varying vec2 at;
       void main() { share = aShare; seed = aSeed; cold = aCold; at = position.xy; vec4 place = modelMatrix * instanceMatrix * vec4(position, 1.0); high = place.y; gl_Position = projectionMatrix * viewMatrix * place; }`,
     fragmentShader: `${NOISE} uniform float softGround; uniform vec3 heatList[3]; varying float share, seed, cold, high; varying vec2 at;
@@ -53,6 +53,9 @@ export function buildFireballs(eventList, {most = FIREBALLS, softGround = false,
         float body = smoothstep(0.95, 0.7, far_ + share * 0.25) * smoothstep(1.0, 0.86, length(at));
         float heat = clamp((1.15 - far_) * 1.5 - share * 1.75 + (cloud - 0.4) * 0.9 - cold * 2.0, 0.0, 1.0);
         vec3 smoke = mix(vec3(0.055, 0.04, 0.065), vec3(0.11, 0.06, 0.05) * (0.7 + at.y * 0.5), cold) * (0.5 + cloud);
+        #ifdef MIST
+          smoke = MIST * (0.5 + cloud);
+        #endif
         vec3 colour = mix(smoke, heatList[0], smoothstep(0.0, 0.3, heat));
         colour = mix(colour, heatList[1], smoothstep(0.25, 0.6, heat));
         colour = mix(colour, heatList[2], smoothstep(0.6, 1.0, heat));

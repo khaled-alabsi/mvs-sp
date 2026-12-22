@@ -10,10 +10,10 @@ test.describe("the Song video tool", () => {
     await expect(page.getByRole("button", {name: "Run"})).toBeDisabled();
     await page.locator("#song-video-audio").setInputFiles(FIXTURE_PATH_DICT.speech);
     await press(page.locator("#song-video-effect"));
-    await expectInScreen(page.getByRole("option", {name: "Marblerun"}), "the last effect");
+    await expectInScreen(page.getByRole("option", {name: "Kraken"}), "the last effect");
     await checkAndShoot(page, testInfo, "song-video-effects-open");
-    await press(page.getByRole("option", {name: "Marblerun"}));
-    await expect(page.getByText(/^Shows glass marbles that race down a track/)).toBeVisible();
+    await press(page.getByRole("option", {name: "Kraken"}));
+    await expect(page.getByText(/^Shows a sailing ship on a glowing sea/)).toBeVisible();
     await press(page.getByText("Tall", {exact: true}));
     await press(page.getByRole("button", {name: "More settings"}));
     await page.locator("#song-video-smear").fill("4");
@@ -24,7 +24,7 @@ test.describe("the Song video tool", () => {
     await expect(clip).toBeVisible({timeout: 20000});
     await expectInScreen(clip, "the video");
     const start = server.callList.find((call) => call.key === "POST /v1/videos");
-    for (const [field, value] of [["model", "song-visualizer"], ["effect", "marblerun"], ["size", "1080x1920"], ["smear", "4"]]) {
+    for (const [field, value] of [["model", "song-visualizer"], ["effect", "kraken"], ["size", "1080x1920"], ["smear", "4"]]) {
       expect(start.bodyText).toMatch(new RegExp(`name="${field}"\\s+${value}`));
     }
     await expect(page.getByRole("link", {name: "Download .mp4"})).toHaveAttribute("download", "song-video.mp4");
