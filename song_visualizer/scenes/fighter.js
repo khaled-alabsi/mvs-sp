@@ -6,10 +6,10 @@
 import * as THREE from "three";
 import {buildArsenal, buildBlasts, buildDebris, buildFireballs, buildMissiles} from "../kit/arsenal.js";
 import {buildJetFighter} from "../kit/jet.js";
+import {buildDrone} from "../kit/machines.js";
 import {HAZE, ROW_GAP, STREET, buildMegacity, cityLight, lightCity, readRuin} from "../kit/megacity.js";
 import {buildMetal} from "../kit/metal.js";
 import {buildMonster, readSwipe} from "../kit/monster.js";
-import {add, buildBox, buildTube} from "../kit/robot.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildBars, buildLight, buildSparks, buildStage} from "../kit/stage.js";
 
@@ -49,28 +49,6 @@ function planLoudParts(song, random) {
   }
 
   return {bombList, fightList};
-}
-
-function buildDrone(paint) {
-  const model = new THREE.Group();
-  add(model, new THREE.IcosahedronGeometry(1.25, 2).scale(1, 0.86, 1.1), paint.hull);
-  add(model, buildTube(0.62, 0.72, 0.5, 20), paint.dark, [0, 0, 1.2], [Math.PI / 2, 0, 0]);
-  add(model, new THREE.SphereGeometry(0.5, 18, 12), paint.eye, [0, 0, 1.38]);
-  const ring = new THREE.Group();
-  for (let arm = 0; arm < 3; arm += 1) {
-    const turn = (arm / 3) * Math.PI * 2;
-    const branch = new THREE.Group();
-    branch.rotation.z = turn;
-    add(branch, buildBox(0.34, 2.1, 0.5), paint.dark, [0, 1.9, -0.2]);
-    add(branch, buildTube(0.95, 0.95, 0.55, 20), paint.hull, [0, 3.2, -0.2], [Math.PI / 2, 0, 0]);
-    add(branch, new THREE.CylinderGeometry(0.6, 0.6, 0.6, 16), paint.glow, [0, 3.2, -0.25], [Math.PI / 2, 0, 0]);
-    add(branch, new THREE.ConeGeometry(0.22, 2.4, 8), paint.dark, [0, 2.3, 1.1], [Math.PI / 2, 0, 0]);
-    ring.add(branch);
-  }
-  add(ring, new THREE.TorusGeometry(3.2, 0.09, 8, 48), paint.dark, [0, 0, -0.2]);
-  model.add(ring);
-
-  return {model, ring};
 }
 
 export function buildFighter({renderer, song, random}) {

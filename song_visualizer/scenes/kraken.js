@@ -6,6 +6,7 @@
 // Every movement starts or ends on a beat of `song.buildPulse()`.
 import * as THREE from "three";
 import {buildDebris, buildFireballs} from "../kit/arsenal.js";
+import {buildBeamPart} from "../kit/beam.js";
 import {buildGalleon, CANNONS, POSTS} from "../kit/galleon.js";
 import {buildBirds, buildGhosts, buildPirates} from "../kit/haunted.js";
 import {buildLightning, buildRain, buildSea, HOLE, MOON} from "../kit/sea.js";
@@ -174,18 +175,8 @@ export function buildKraken({renderer, song, random}) {
   ship.group.add(gripArm.group);
 
   // The beam: a white core in a cold glow, from the mouth to the water
-  const buildBeamPart = (wide, colour, power) => {
-    const part = new THREE.Mesh(new THREE.CylinderGeometry(wide, wide * 0.7, 1, 28, 1, true).rotateX(Math.PI / 2), new THREE.ShaderMaterial({
-      uniforms: {now: {value: 0}, shine: {value: 0}, colour: {value: new THREE.Color(...colour)}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
-      vertexShader: "varying vec2 vUv; varying vec3 vSide, vEye; void main() { vUv = uv; vec4 seen = modelViewMatrix * vec4(position, 1.0); vSide = normalize(normalMatrix * vec3(normal.xy, 0.0)); vEye = normalize(-seen.xyz); gl_Position = projectionMatrix * seen; }",
-      fragmentShader: `uniform float now, shine; uniform vec3 colour; varying vec2 vUv; varying vec3 vSide, vEye;
-        void main() { float body = pow(abs(dot(normalize(vSide), vEye)), ${power.toFixed(1)}); float run = 0.75 + 0.25 * sin(vUv.y * 60.0 + now * 55.0 + sin(vUv.x * 12.566) * 3.0); gl_FragColor = vec4(colour * body * run * shine, 1.0); }`}));
-    part.frustumCulled = false;
-    part.renderOrder = 6;
-    scene.add(part);
-    return part;
-  };
   const beamParts = [buildBeamPart(2.6, [0.1, 0.9, 0.8], 2.2), buildBeamPart(0.85, [2.4, 5, 4.6], 1)];
+  scene.add(...beamParts);
 
   const matrix = new THREE.Matrix4();
   const place = new THREE.Vector3();

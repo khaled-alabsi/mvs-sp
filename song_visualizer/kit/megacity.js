@@ -19,9 +19,10 @@ const CAR_FIELD = 640;
 const DROPS = 2600;
 
 // What every shader of the city knows: noise, the haze towards the sun, and the light of two explosions
-export const cityLight = {blastSpot: {value: [new THREE.Vector3(), new THREE.Vector3()]}, blastPaint: {value: [new THREE.Vector3(), new THREE.Vector3()]}, bolt: {value: 0}, bass: {value: 0}, t: {value: 0}};
+export const cityLight = {blastSpot: {value: [new THREE.Vector3(), new THREE.Vector3()]}, blastPaint: {value: [new THREE.Vector3(), new THREE.Vector3()]}, bolt: {value: 0}, bass: {value: 0}, t: {value: 0},
+                          tone: {value: new THREE.Matrix3()}, gold: {value: 0}};    // `tone` turns the colours of the sun and the haze into others, `gold` the blue floors into golden ones
 const COMMON = `
-  uniform vec3 blastSpot[2], blastPaint[2]; uniform float bolt, bass, t;
+  uniform vec3 blastSpot[2], blastPaint[2]; uniform float bolt, bass, t, gold; uniform mat3 tone;
   float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y); }
@@ -29,7 +30,7 @@ const COMMON = `
   const vec3 SUN = vec3(0.0, 0.158, -0.987);
   vec3 haze(vec3 to) {
     float sun = distance(to, SUN);
-    return vec3(0.026, 0.03, 0.06) + vec3(0.5, 0.11, 0.13) * exp(-sun * 1.9) * 0.55 + vec3(1.0, 0.36, 0.12) * exp(-sun * 5.5) * 0.45 + vec3(0.2, 0.26, 0.4) * bolt * 0.25;
+    return tone * (vec3(0.026, 0.03, 0.06) + vec3(0.5, 0.11, 0.13) * exp(-sun * 1.9) * 0.55 + vec3(1.0, 0.36, 0.12) * exp(-sun * 5.5) * 0.45) + vec3(0.2, 0.26, 0.4) * bolt * 0.25;
   }
   vec3 fire(vec3 spot, vec3 side) {
     vec3 sum = vec3(0.0);
@@ -49,7 +50,7 @@ function buildSky() {
         float thick = smoothstep(0.32, 0.72, low);
         float sun = distance(to, SUN);
         vec3 colour = mix(vec3(0.02, 0.045, 0.1), vec3(0.006, 0.01, 0.03), smoothstep(0.1, 0.7, high));
-        vec3 lit = vec3(0.07, 0.05, 0.1) + vec3(1.0, 0.28, 0.14) * exp(-sun * 2.0) * 1.1;
+        vec3 lit = tone * (vec3(0.07, 0.05, 0.1) + vec3(1.0, 0.28, 0.14) * exp(-sun * 2.0) * 1.1);
         float under = smoothstep(0.1, -0.12, low - cloud(flat_ * 0.9 + vec2(t * 0.018, t * 0.03 + 0.12) + cloud(flat_ * 1.7) * 0.6));
         colour = mix(colour, lit * (0.35 + under * 1.1), thick * smoothstep(0.02, 0.2, high));
         colour += vec3(0.5, 0.62, 1.0) * bolt * thick * exp(-abs(atan(to.x, -to.z) - boltAt) * 1.6) * 0.9;
@@ -59,10 +60,10 @@ function buildSky() {
         vec2 disc = vec2(to.x, to.y - SUN.y) / 0.118;
         float round_ = length(disc);
         float boil = cloud(disc * 3.2 + vec2(t * 0.1, -t * 0.16)) * 0.65 + cloud(disc * 9.0 - t * 0.12) * 0.35;
-        vec3 body = mix(vec3(1.0, 0.1, 0.03), vec3(1.0, 0.62, 0.2), smoothstep(0.32, 0.68, boil)) * (0.75 + bass * 0.75) * mix(0.62, 1.0, sqrt(max(0.0, 1.0 - round_ * round_)));
+        vec3 body = tone * mix(vec3(1.0, 0.1, 0.03), vec3(1.0, 0.62, 0.2), smoothstep(0.32, 0.68, boil)) * (0.75 + bass * 0.75) * mix(0.62, 1.0, sqrt(max(0.0, 1.0 - round_ * round_)));
         float veil = 0.6 + 0.4 * smoothstep(0.66, 0.4, cloud(vec2(to.x * 9.0 + t * 0.05, to.y * 30.0)));
         colour = to.z < 0.0 ? mix(colour, body * veil, smoothstep(1.0, 0.985, round_)) : colour;
-        if (to.z < 0.0) colour += vec3(1.0, 0.3, 0.1) * exp(-max(round_ - 1.0, 0.0) * 3.4) * step(1.0, round_) * (0.3 + bass * 0.4) * veil;
+        if (to.z < 0.0) colour += tone * vec3(1.0, 0.3, 0.1) * exp(-max(round_ - 1.0, 0.0) * 3.4) * step(1.0, round_) * (0.3 + bass * 0.4) * veil;
 
         float turn = atan(to.x, -to.z);
         float crooked = boltAt + (soft(vec2(high * 16.0, boltAt * 9.0)) - 0.5) * 0.3 + (soft(vec2(high * 70.0, boltAt)) - 0.5) * 0.05;
@@ -111,7 +112,7 @@ function buildTowers(most) {
         float dirt = cloud(wall * vec2(0.16, 0.045) + seed * 13.0);
 
         // The wall and the glass
-        vec3 light = vec3(0.11, 0.12, 0.17) + vec3(1.0, 0.33, 0.14) * max(dot(n, normalize(vec3(0.0, 0.35, -1.0))), 0.0) * 0.55 + vec3(0.45, 0.55, 0.8) * bolt * max(n.y * 0.5 + 0.5, 0.0) * 0.5 + fire(spot, n);
+        vec3 light = vec3(0.11, 0.12, 0.17) + tone * vec3(1.0, 0.33, 0.14) * max(dot(n, normalize(vec3(0.0, 0.35, -1.0))), 0.0) * 0.55 + vec3(0.45, 0.55, 0.8) * bolt * max(n.y * 0.5 + 0.5, 0.0) * 0.5 + fire(spot, n);
         float groove = mix(0.75 + 0.25 * smoothstep(0.0, 0.12, abs(fract(wall.x * 0.3333) - 0.5)), 1.0, blur);
         vec3 stone = vec3(0.21, 0.2, 0.22) * (0.35 + dirt * 0.95) * groove * (isRoof ? 0.6 : 1.0);
         vec3 back = reflect(to, n);
@@ -122,6 +123,7 @@ function buildTowers(most) {
         // Rooms where somebody is, and above them the floors that the music lights
         vec3 room = mix(vec3(1.0, 0.62, 0.28), vec3(0.62, 0.82, 1.0), step(0.72, two)) * step(0.62, one) * (0.12 + two * 0.5) * (0.75 + 0.25 * step(0.35, fract(in_.x * 2.0 + two)));
         vec3 paint = share < 0.5 ? mix(vec3(0.02, 0.16, 1.0), vec3(0.03, 0.75, 1.0), share * 2.0) : mix(vec3(0.03, 0.75, 1.0), vec3(1.0, 0.12, 0.8), share * 2.0 - 1.0);
+        paint = mix(paint, vec3(1.0, 0.24 + share * 0.5, 0.04 + share * share * 0.5), gold);
         float lit = step(share, level) * step(0.1, one);
         float top = step(level - 0.045, share) * lit;
         float work = smoothstep(0.35, 0.95, stands);
@@ -276,8 +278,13 @@ function buildCars(random) {
   return {partList: [shell, white, red], carList};
 }
 
-// `readTower(row, side, lane, t)` says how much of a tower stands, 1 to 0
-export function buildMegacity({song, random, isTall, readTower, isStreetFree}) {
+// `readTower(row, side, lane, t)` says how much of a tower stands, 1 to 0. `tone` and `gold` give the city other colours, see `cityLight`
+export function buildMegacity({song, random, isTall, readTower, isStreetFree, tone = new THREE.Matrix3(), gold = 0}) {
+  const paintCity = () => {                                        // the light is one for all cities of a video, so each one sets its own before it is drawn
+    cityLight.tone.value.copy(tone);
+    cityLight.gold.value = gold;
+  };
+  paintCity();
   const world = new THREE.Group();
   const sky = buildSky();
   const towers = buildTowers(ROWS * LANES * 2);
@@ -303,6 +310,7 @@ export function buildMegacity({song, random, isTall, readTower, isStreetFree}) {
     draw(t, now, way, {camera, wave}) {
       sky.position.set(camera.position.x, 0, camera.position.z);
       cityLight.t.value = t;
+      paintCity();
       cityLight.bass.value = now.bass;
       sky.material.uniforms.boltAt.value = (((now.beatIndex * 0.618) % 1) - 0.5) * 2.4;
       street.material.uniforms.way.value = way;

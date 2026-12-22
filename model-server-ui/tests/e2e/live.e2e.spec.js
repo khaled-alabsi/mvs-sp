@@ -102,7 +102,7 @@ test("draws a tall video of a whole song on the real server and gives it back to
   await waitForModels(page);
   await page.locator("#song-video-audio").setInputFiles(songPath);
   await press(page.locator("#song-video-effect"));
-  await press(page.getByRole("option", {name: "Kraken"}));
+  await press(page.getByRole("option", {name: "Hero"}));
   await press(page.getByText("Tall", {exact: true}));
   await expect(page.locator("video.clip")).toHaveCount(0);
   await press(page.getByRole("button", {name: "Run"}));
