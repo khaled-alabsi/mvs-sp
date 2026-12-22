@@ -1,30 +1,10 @@
 {
   "_comment": [
-    "The default settings of this playbook, kept in git. The program reads this file first and playbook.local.json on top of it, key by key.",
-    "A value every machine should use goes here; a value for one machine only goes in playbook.local.json. A change to a value both files hold is made in both.",
-    "Keys use the names playbook.local.json uses. Never put a secret here: a key goes in the environment variable `apiKeyEnv` names.",
-    "models.default: Qwen3.6-35B-A3B in LM Studio, the card's thinking set for precise tasks (temperature 0.6, top_p 0.95, top_k 20, min_p 0).",
-    "maxTokens 16000: a measured outline call spent ~3,000 tokens, most of them thinking; the script and a scene spec need more.",
-    "numCtx 65536: the director's request reaches about 42,500 tokens and a scene designer's about 60,000, so the model is loaded with a 65,536 window; at 32,768 the console reported every scene call at about 150% of its window.",
-    "maxAttempts 6: with 4, a moving scene spent its tries on quick layout refusals (a name overlapped, a path over a label) and had none left after the reviewer's one refusal; three scenes of two videos ended blocked that way.",
-    "video.defaultFormat shorts and presenter.defaultFace young-woman: the owner's standing choices, so every new video is tall with the talking presenter unless its run line says --format landscape or --presenter none. An image stays wide; a silent video, an animation and an image take no presenter.",
-    "presenter.defaultStage draft: the owner's standing choice, so a new video with a presenter is first made with her still portrait (no presenter model, no GPU), and `run --output ... --resume --presenter-final` animates her once the owner has no more changes.",
-    "video.shortsBurnCaptions true: a tall video is watched with the sound off, so each spoken line is written on the picture in the bottom band while it is spoken, over a dark backing, clear of the middle of the scene. `run --no-captions` leaves them out of one run; \"shortsBurnCaptions\": false in playbook.local.json leaves them out of every tall video of that machine. A wide video is unchanged (video.burnSubtitles)."
+    "The default settings of the service provider, kept in git. The program reads this file first and playbook.local.json on top of it, key by key.",
+    "A value every machine should use goes here; a value for one machine only (its folders, its programs) goes in playbook.local.json. Never put a secret here."
   ],
-  "video": {"defaultFormat": "shorts", "shortsBurnCaptions": true},
-  "presenter": {"defaultFace": "young-woman", "defaultStage": "draft"},
   "narration": {
-    "_comment": [
-      "English: Chatterbox copying Kokoro's bf_emma (a British woman). For Kokoro's af_heart instead, playbook.local.json sets narration.engines.en kokoro and narration.voices.en af_heart. For tiny-voca (two fixed voices that sound like a game character, kept for the doodle characters), a run says --profile tiny-voca (playbook.tiny-voca.json).",
-      "engines and voices name every language: a file read on top replaces only the keys it gives, so a local file that names English alone keeps German and Turkish.",
-      "chatterboxMoods: each mood's exaggeration (higher is livelier) and cfgWeight (lower follows the voice's own pace), the try the demo kept per feeling: the one that said every word and sounded furthest towards its feeling."
-    ],
-    "engines": {"en": "chatterbox", "de": "piper", "tr": "pocket", "ar": "higgs"},
-    "voices": {"en": "bf_emma", "de": "de_DE-thorsten-medium", "tr": "female_1", "ar": "arabic-thaddeus"},
-    "voiceLineCheck": {
-      "_comment": "After each spoken line the transcription server (providers.transcription.url) writes it down and its words are compared with the script line; a line with skipped, repeated or garbled words is spoken again, up to maxRespeakCount times. minMatchShare: the share of the line's words heard in order. maxExtraShare: the words heard beyond the line, as a share of its words. With no transcription server named, or none answering, the check says so in one line and the run goes on. `run --no-voice-check` switches it off for one run.",
-      "isOn": true, "minMatchShare": 0.85, "maxExtraShare": 0.4, "maxRespeakCount": 2
-    },
+    "_comment": "chatterboxMoods: each mood's exaggeration (higher is livelier) and cfgWeight (lower follows the voice's own pace), the try the demo kept per feeling: the one that said every word and sounded furthest towards its feeling.",
     "chatterboxMoods": {
       "neutral": {"exaggeration": 0.5, "cfgWeight": 0.5},
       "calm":{"exaggeration": 0.3, "cfgWeight": 0.5},
@@ -39,11 +19,8 @@
       "unsure": {"exaggeration": 0.45, "cfgWeight": 0.6}
     },
     "zonos3": {
-      "_comment": "ZONOS3-Mini (engine zonos3) is given each mood as emotion numbers of Zyphra's steering controls. calm, happy, sad use Zyphra's own recommended doses; surprised, serious, curious, unsure were first guesses of the mood-speed voice test (internal POC tts-mood-speed-poc); angry (Zyphra's dose 2 to 3), warm and excited are written the same way. neutral has none. steer (null: none sent) is how the numbers are released over a line, {\"hold\": 0 to 1, \"onsetSeconds\": 0 to 600, \"rampSeconds\": 0 to 600}: full strength for onsetSeconds, a ramp down to hold times the numbers over rampSeconds, then that; a strong mood at full strength over a whole line climbs in pitch and loudness towards shouting. A voice personality's zonos3Steer replaces it.",
+      "_comment": "ZONOS3-Mini is given each mood as emotion numbers of Zyphra's steering controls. calm, happy, sad use Zyphra's own recommended doses; surprised, serious, curious, unsure were first guesses of a mood and speed voice test; angry (Zyphra's dose 2 to 3), warm and excited are written the same way. neutral has none. steer (null: none sent) is how the numbers are released over a line, {\"hold\": 0 to 1, \"onsetSeconds\": 0 to 600, \"rampSeconds\": 0 to 600}: full strength for onsetSeconds, a ramp down to hold times the numbers over rampSeconds, then that; a strong mood at full strength over a whole line climbs in pitch and loudness towards shouting. A voice personality's zonos3Steer replaces it.",
       "steer": null,
-      "voiceSeeds": {"default_de4d191ca7574982": 42, "default_2c5123a959875341": 42, "default_3765f0d1140c05c0": 7, "default_4562e98e005b69cc": 42},
-      "voiceMoods": {"default_de4d191ca7574982": "warm", "default_2c5123a959875341": "serious", "default_3765f0d1140c05c0": "warm", "default_4562e98e005b69cc": "warm"},
-      "voiceSpeeds": {"default_2c5123a959875341": 1.2, "default_4562e98e005b69cc": 1.2},
       "moods": {
         "neutral": {},
         "calm": {"emotions.serene": 4},
@@ -58,54 +35,5 @@
         "unsure": {"emotions.confused": 2, "disfluency.disfluent": 4}
       }
     }
-  },
-  "models": {
-    "default": {
-      "spec": "lmstudio:qwen3.6-35b-a3b-mtp",
-      "numCtx": 65536,
-      "maxTokens": 16000,
-      "temperature": 0.6,
-      "topP": 0.95,
-      "sampling": {"top_k": 20, "min_p": 0},
-      "requestTimeoutS": 1200,
-      "structuredMethod": "prompted"
-    },
-    "reviewer": {
-      "_comment": "Thinking off: with it on, one review of two stills thought for 4.5 minutes and judged cue wording. The card's no-thinking set (temperature 0.7, top_p 0.8, top_k 20).",
-      "spec": "lmstudio:qwen3.6-35b-a3b-mtp",
-      "numCtx": 65536,
-      "maxTokens": 4000,
-      "temperature": 0.7,
-      "topP": 0.8,
-      "sampling": {"top_k": 20, "min_p": 0},
-      "reasoningEffort": "none",
-      "requestTimeoutS": 600,
-      "structuredMethod": "prompted"
-    },
-    "mood": {
-      "_comment": "The mood director reads short lines and a personality's rules and names one mood for each: no thinking is needed, so it runs with the reviewer's no-thinking set and a small answer limit.",
-      "spec": "lmstudio:qwen3.6-35b-a3b-mtp",
-      "numCtx": 65536,
-      "maxTokens": 8000,
-      "temperature": 0.7,
-      "topP": 0.8,
-      "sampling": {"top_k": 20, "min_p": 0},
-      "reasoningEffort": "none",
-      "requestTimeoutS": 600,
-      "structuredMethod": "prompted"
-    },
-    "casting": {
-      "_comment": "The casting agent judges pictures as the reviewer does, so it runs with the reviewer's settings: thinking off, the card's no-thinking set.",
-      "spec": "lmstudio:qwen3.6-35b-a3b-mtp",
-      "numCtx": 65536,
-      "maxTokens": 4000,
-      "temperature": 0.7,
-      "topP": 0.8,
-      "sampling": {"top_k": 20, "min_p": 0},
-      "reasoningEffort": "none",
-      "requestTimeoutS": 600,
-      "structuredMethod": "prompted"
-    }
-  },
-  "budgets": {"maxAttempts": 6}
+  }
 }

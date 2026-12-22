@@ -66,14 +66,11 @@ def test_the_settings_keys_the_docs_and_the_refusals_name_are_the_keys_the_setti
     # because the generated camel case of `wan2gp_dir` is `wan2GpDir`.
     # Fix: the two fields carry the alias `wan2gpDir` and `wan2gpPython` themselves.
     settings = config.Settings(**{"videoModels": {"wan2gpDir": "/wan2gp", "wan2gpPython": "/wan2gp/python"},
-                                  "voiceSplit": {"python": "/demucs/python"},
-                                  "providers": {"video": {"url": "http://a/v1"}, "voiceSplit": {"url": "http://b/v1"}}})
+                                  "voiceSplit": {"python": "/demucs/python"}})
     harness.check("the video models' folder and Python are read by the names the docs give",
                   (settings.video_models.wan2gp_dir, settings.video_models.wan2gp_python) == ("/wan2gp", "/wan2gp/python"),
                   str(settings.video_models))
-    harness.check("the voice split's Python and both servers' URLs are read",
-                  settings.voice_split.python == "/demucs/python" and settings.providers.video.url == "http://a/v1"
-                  and settings.providers.voice_split.url == "http://b/v1", str(settings.providers))
+    harness.check("the voice split's Python is read", settings.voice_split.python == "/demucs/python", str(settings.voice_split))
     unset = _Seams(wan2gp_dir=None)
     try:
         reason = video_generation_service.find_unavailable_reason()

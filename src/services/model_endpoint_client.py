@@ -1,25 +1,21 @@
-"""Call a model server by URL with the known providers' REST requests: JSON, multipart and base64.
+"""Call a model server by URL with the known providers' REST requests: JSON and multipart.
 
-Every kind of model the program uses (`config.settings.providers`) is reached the same way, so the program never knows
-which server answers. A request that fails says the URL it called and the HTTP status the server answered, or that
-nobody answered.
+The voices that run in a server of their own (Nano, Higgs, ZONOS3-Mini) are asked this way. A request that fails says the
+URL it called and the HTTP status the server answered, or that nobody answered.
 """
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import urllib.error
 import urllib.request
 import uuid
 
-import config
 from models.model_endpoint import ModelEndpointSpec
 from models.model_endpoint import MultipartFileSpec
 from models.model_endpoint_errors import ModelEndpointError
 
-FAL_KEY_SCHEME = "Key"                                        # fal.ai's `Authorization: Key <FAL_KEY>`; the others take Bearer
 ERROR_DETAIL_CHARS = 500                                     # how much of a server's refusal is kept in the message
 
 
@@ -27,8 +23,6 @@ def _build_url(endpoint: ModelEndpointSpec,
                path: str) -> str:
     if path.startswith(("http://", "https://")):
         return path                                           # a full address a server gave (a job's status URL)
-    if not path:
-        return endpoint.base_url                              # the endpoint's own address (fal's queue URL)
 
     return endpoint.base_url.rstrip("/") + "/" + path.lstrip("/")
 
@@ -72,7 +66,7 @@ def _send(endpoint: ModelEndpointSpec,
         header_dict["Content-Type"] = content_type
     key = _read_api_key(endpoint=endpoint, url=url)
     if key:
-        header_dict["Authorization"] = f"{FAL_KEY_SCHEME if endpoint.style == 'fal' else 'Bearer'} {key}"
+        header_dict["Authorization"] = f"Bearer {key}"
     method = "GET" if body is None else "POST"
     request = urllib.request.Request(url=url, data=body, headers=header_dict, method=method)
     try:
@@ -116,71 +110,6 @@ def _build_multipart_body(boundary: str,
     part_list.append(f"--{boundary}--\r\n".encode("utf-8"))
 
     return b"".join(part_list)
-
-
-def describe_missing_url(kind: str) -> str:
-    """Give me the sentence that says no server is named for `kind` of model, and which setting names one."""
-
-    setting = "urls" if kind == "presenter" else "url"
-
-    return (f"no model server is named for {kind}: set `providers.{kind}.{setting}` in playbook.local.json, "
-            f"or `PB_PROVIDERS__{kind.upper()}__{setting.upper()}` in the environment")
-
-
-def find_endpoints(kind: str) -> list[ModelEndpointSpec]:
-    """Give me the servers set for `kind` of model (`chat`, `vision`, `speech`, `transcription`, `image`,
-    `presenter`), in the order they are tried; none when no URL is set (the caller says so by `describe_missing_url`:
-    the program runs no model of its own)."""
-
-    providers = config.settings.providers
-    if kind not in type(providers).model_fields:
-        raise ValueError(f"no kind of model {kind!r}: the kinds are {sorted(type(providers).model_fields)}")
-    provider = getattr(providers, kind)
-    url_list = provider.urls if kind == "presenter" else [provider.url]
-
-    style = provider.style if kind == "presenter" else "openai"
-
-    return [ModelEndpointSpec(base_url=url, api_key_env=provider.api_key_env, timeout_s=provider.timeout_s,
-                              model=provider.model, style=style)
-            for url in url_list if url]
-
-
-def build_data_url(content: bytes,
-                   media_type: str) -> str:
-    """Give me `content` as the `data:` URL a request carries a picture in (`image_url` of a chat message)."""
-
-    return f"data:{media_type};base64,{base64.b64encode(content).decode('ascii')}"
-
-
-def read_base64_field(endpoint: ModelEndpointSpec,
-                      path: str,
-                      answer: dict,
-                      field: str) -> bytes:
-    """Give me the bytes the answer of `path` holds base64-coded in `field` (`b64_json` of a picture); the error names
-    the URL when the answer has none."""
-
-    url = _build_url(endpoint=endpoint, path=path)
-    encoded = answer.get(field)
-    if not isinstance(encoded, str) or not encoded:
-        raise ModelEndpointError(url=url, status=200, detail=f"the answer has no {field!r}: {str(answer)[:120]}")
-    try:
-        return base64.b64decode(s=encoded, validate=True)
-    except ValueError as not_base64:
-        raise ModelEndpointError(url=url, status=200, detail=f"{field!r} is not base64") from not_base64
-
-
-def read_first_data_item(endpoint: ModelEndpointSpec,
-                         path: str,
-                         answer: dict) -> dict:
-    """Give me the first item of the answer's `data` list, where the providers put a made picture; the error names the
-    URL when the answer has no item."""
-
-    item_list = answer.get("data")
-    if not isinstance(item_list, list) or not item_list or not isinstance(item_list[0], dict):
-        raise ModelEndpointError(url=_build_url(endpoint=endpoint, path=path), status=200,
-                                 detail=f"the answer has no item in 'data': {str(answer)[:120]}")
-
-    return item_list[0]
 
 
 def get_bytes(endpoint: ModelEndpointSpec,
@@ -228,16 +157,3 @@ def send_multipart(endpoint: ModelEndpointSpec,
     answer = _send(endpoint=endpoint, path=path, body=body, content_type=f"multipart/form-data; boundary={boundary}")
 
     return _parse_json_answer(endpoint=endpoint, path=path, answer=answer)
-
-
-def send_multipart_for_bytes(endpoint: ModelEndpointSpec,
-                               path: str,
-                               field_dict: dict[str, str],
-                               file_dict: dict[str, MultipartFileSpec]) -> bytes:
-    """Give me the file the server answers a `multipart/form-data` request to `path` with (the WAV of
-    `/audio/separations`)."""
-
-    boundary = uuid.uuid4().hex
-    body = _build_multipart_body(boundary=boundary, field_dict=field_dict, file_dict=file_dict)
-
-    return _send(endpoint=endpoint, path=path, body=body, content_type=f"multipart/form-data; boundary={boundary}")

@@ -1,10 +1,8 @@
-"""`mvs-sp serve-models --port 8791`: run the model server on this machine, so the program in a container calls the host's
-models by URL (`providers.speech.url` and the others of `playbook.default.json`).
+"""`mvs-sp serve-models --port 8791`: run the model server on this machine, so any program calls its models by URL.
 
 It serves the voices, new music, pictures, background removal (the singer's mask too), pointing and SVG drawings (both on a
-Mac), presenter clips, video shots of Wan 2.1, the voice split of Demucs of this machine and voice-to-text,
-through the known providers' REST requests. Its own settings must name no URL for these kinds: a server whose
-`providers.*.url` points at itself would ask itself.
+Mac), presenter clips, video shots of Wan 2.1, song videos, the voice split of Demucs and voice-to-text, through the known
+providers' REST requests.
 
 It starts with the models this machine holds: a model `mvs-sp setup-model-server` can install but has not is named in one
 warning line at the start, and a request for it answers HTTP 503 naming the setup command.
@@ -38,7 +36,6 @@ from services import pocket_english_speech_service
 from services import pocket_speech_service
 from services import pointing_service
 from services import presenter_service
-from services import presenter_wire_service
 from services import saved_voice_service
 from services import server_model_service
 from services import small_voice_service
@@ -46,7 +43,6 @@ from services import song_visualizer_service
 from services import svg_drawing_service
 from services import tiny_voca_speech_service
 from services import transcription_service
-from services import transcription_wire_service
 from services import tts_service
 from services import velvet_speech_service
 from services import video_generation_service
@@ -95,7 +91,7 @@ def _find_unavailable_reason(model_id: str,
     ideogram_name_list = [spec.name for spec in image_generation_service.MODEL_LIST if spec.runner == "ideogram"]
     if model_id in ideogram_name_list:
         return ideogram_image_service.find_unavailable_reason(backend=backend)
-    if model_id == presenter_wire_service.PRESENTER_MODEL:
+    if model_id == presenter_service.FLASHHEAD_MODEL:
         return presenter_service.find_flashhead_unavailable_reason()
     if model_id == vidu_avatar_service.VIDU_AVATAR_MODEL.name:
         return vidu_avatar_service.find_unavailable_reason()
@@ -198,10 +194,10 @@ def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec
                            is_loaded=lambda: None,
                            load_note="Higgs runs in a separate server program (`mvs-sp serve-higgs`) that this server cannot "
                                      "load or free"),
-        ModelResidencySpec(model_id=transcription_wire_service.TRANSCRIPTION_MODEL, kind="transcription",
+        ModelResidencySpec(model_id=transcription_service.TRANSCRIPTION_MODEL, kind="transcription",
                            memory_control=server_control, is_loaded=transcription_service.is_whisper_loaded,
                            load=transcription_service.load_whisper, unload=transcription_service.release_whisper),
-        _build_own_process_residency(model_id=presenter_wire_service.PRESENTER_MODEL, kind="presenter",
+        _build_own_process_residency(model_id=presenter_service.FLASHHEAD_MODEL, kind="presenter",
                                      load_note="FlashHead runs as a program of its own for each clip, so it holds no memory "
                                                "between clips"),
         _build_own_process_residency(model_id=vidu_avatar_service.VIDU_AVATAR_MODEL.name, kind="presenter",
@@ -256,7 +252,7 @@ def build_host_handles(device: HostDeviceSpec,
                            audio_bytes=audio_bytes, language=language),
                        transcribe_words=lambda audio_bytes, language: transcription_service.transcribe_words_here(
                            audio_bytes=audio_bytes, language=language),
-                       transcription_model_name=transcription_wire_service.TRANSCRIPTION_MODEL,
+                       transcription_model_name=transcription_service.TRANSCRIPTION_MODEL,
                        picture_model_name_list=picture_model_name_list,
                        reference_model_name_list=[name for name in picture_model_name_list
                                                   if image_generation_service.find_model(name=name).can_take_reference_picture],

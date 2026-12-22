@@ -1,9 +1,8 @@
-"""The provider settings and the client that calls a model server by URL: a kind of model with a URL is reached over
-REST, one without keeps the program's own way, and a failed request names the URL and the HTTP status."""
+"""How the settings are read (the default file, this machine's file, the environment), and the client that calls a server by
+URL: a failed request names the URL and the HTTP status."""
 
 from __future__ import annotations
 
-import base64
 import os
 
 from support import harness
@@ -15,85 +14,39 @@ from models.model_endpoint import MultipartFileSpec
 from models.model_endpoint_errors import ModelEndpointError
 from services import model_endpoint_client
 
-KIND_LIST = ["chat", "vision", "speech", "transcription", "image", "background_removal", "pointing", "svg_drawing",
-             "video", "voice_split", "presenter"]
-
-
 def _build_endpoint(url: str,
                     api_key_env: str = "") -> ModelEndpointSpec:
     return ModelEndpointSpec(base_url=url, api_key_env=api_key_env, timeout_s=10)
 
 
-def test_every_kind_of_model_has_a_provider_that_is_empty_until_the_owner_sets_it():
-    providers = config.Settings().providers
-    harness.check("the kinds are the eleven the program calls", sorted(type(providers).model_fields) == sorted(KIND_LIST),
-                  str(sorted(type(providers).model_fields)))
-    for kind in KIND_LIST[:-1]:
-        provider = getattr(providers, kind)
-        harness.check(f"{kind} has no URL, so the program keeps its own way", provider.url == "", provider.url)
-    harness.check("presenter has no URL list", providers.presenter.urls == [], str(providers.presenter.urls))
-    harness.check("a kind with no URL gives no endpoint to call",
-                  all(model_endpoint_client.find_endpoints(kind=kind) == [] for kind in KIND_LIST))
-
-
-def test_a_provider_is_set_from_the_json_files_and_from_the_environment():
-    from_file = config.Settings(**{"providers": {"speech": {"url": "http://host:8791/v1", "apiKeyEnv": "MVS_KEY",
-                                                           "model": "kokoro", "timeoutS": 30},
-                                                 "presenter": {"urls": ["http://a:1/v1", "http://b:2/v1"]}}})
-    speech = from_file.providers.speech
-    harness.check("the speech provider holds the file's four values",
-                  (speech.url, speech.api_key_env, speech.model, speech.timeout_s) == ("http://host:8791/v1", "MVS_KEY",
-                                                                                      "kokoro", 30), str(speech))
-    harness.check("presenter takes a list of URLs, tried in the order written",
-                  from_file.providers.presenter.urls == ["http://a:1/v1", "http://b:2/v1"])
-    os.environ["PB_PROVIDERS__SPEECH__URL"] = "http://env:9/v1"
+def test_a_setting_comes_from_a_file_or_the_environment_and_a_misspelled_key_is_refused():
+    from_file = config.Settings(**{"modelServer": {"idleMinutes": 5}, "modelsDir": "/models"})
+    harness.check("the keys of a settings file are camelCase",
+                  (from_file.model_server.idle_minutes, from_file.models_dir) == (5, "/models"), str(from_file.model_server))
+    os.environ["PB_MODEL_SERVER__IDLE_MINUTES"] = "7"
     try:
         from_environment = config.Settings()
     finally:
-        del os.environ["PB_PROVIDERS__SPEECH__URL"]
-    harness.check("the environment variable PB_PROVIDERS__SPEECH__URL sets the speech URL",
-                  from_environment.providers.speech.url == "http://env:9/v1", from_environment.providers.speech.url)
-    try:
-        config.Settings(**{"providers": {"speach": {"url": "http://x/v1"}}})
-        harness.check("a misspelled kind is refused", False, "it was accepted")
-    except ValueError as refused:
-        harness.check("a misspelled kind is refused by its name", "speach" in str(refused), str(refused)[:200])
-
-
-def test_the_pointing_provider_is_set_from_the_json_file_and_from_the_environment():
-    from_file = config.Settings(**{"providers": {"pointing": {"url": "http://host:8791/v1", "model": "molmo3"}}})
-    os.environ["PB_PROVIDERS__POINTING__URL"] = "http://env:9/v1"
-    try:
-        from_environment = config.Settings()
-    finally:
-        del os.environ["PB_PROVIDERS__POINTING__URL"]
-    harness.check("providers.pointing holds the file's url and model",
-                  (from_file.providers.pointing.url, from_file.providers.pointing.model) == ("http://host:8791/v1", "molmo3"),
-                  str(from_file.providers.pointing))
-    harness.check("PB_PROVIDERS__POINTING__URL sets it", from_environment.providers.pointing.url == "http://env:9/v1",
-                  from_environment.providers.pointing.url)
-
-
-def test_the_endpoints_of_a_kind_come_from_its_provider_in_order():
-    saved = config.settings.providers
-    config.settings.providers = config.Settings(**{"providers": {"speech": {"url": "http://s:1/v1", "apiKeyEnv": "K"},
-                                                                 "presenter": {"urls": ["http://p1/v1", "http://p2/v1"],
-                                                                               "timeoutS": 99}}}).providers
-    try:
-        speech = model_endpoint_client.find_endpoints(kind="speech")
-        presenter = model_endpoint_client.find_endpoints(kind="presenter")
-        harness.check("speech is one endpoint with its key variable", speech == [ModelEndpointSpec("http://s:1/v1", "K", 600)],
-                      str(speech))
-        harness.check("presenter is its URLs in order, with the provider's timeout",
-                      [(endpoint.base_url, endpoint.timeout_s) for endpoint in presenter]
-                      == [("http://p1/v1", 99), ("http://p2/v1", 99)], str(presenter))
+        del os.environ["PB_MODEL_SERVER__IDLE_MINUTES"]
+    harness.check("the environment sets the same setting", from_environment.model_server.idle_minutes == 7,
+                  str(from_environment.model_server))
+    for entries, wanted in (({"modelServer": {"idleMinuts": 5}}, "idleMinuts"), ({"modelDir": "/models"}, "modelDir")):
         try:
-            model_endpoint_client.find_endpoints(kind="hologram")
-            harness.check("an unknown kind is refused", False, "it was accepted")
+            config.Settings(**entries)
+            harness.check(f"{wanted} is refused", False, "it was accepted")
         except ValueError as refused:
-            harness.check("an unknown kind is refused by name", "hologram" in str(refused), str(refused))
-    finally:
-        config.settings.providers = saved
+            harness.check(f"{wanted} is refused by its name", wanted in str(refused), str(refused)[:200])
+
+
+def test_this_machines_file_is_read_on_top_of_the_default_file_key_by_key_and_notes_are_left_out(tmp_path):
+    default_file, local_file = tmp_path / "default.json", tmp_path / "local.json"
+    default_file.write_text('{"_comment": "a note", "music": {"aceStep": {"directory": "/a", "python": "/p"}}}', encoding="utf-8")
+    local_file.write_text('{"music": {"_comment": "a note", "aceStep": {"directory": "/b"}}}', encoding="utf-8")
+    merged = config.read_settings_files(default_file=default_file, local_file=local_file)
+    harness.check("the local file replaces the one key it gives", merged == {"music": {"aceStep": {"directory": "/b", "python": "/p"}}},
+                  str(merged))
+    alone = config.read_settings_files(default_file=default_file, local_file=tmp_path / "missing.json")
+    harness.check("a machine with no file of its own runs on the default", alone["music"]["aceStep"]["directory"] == "/a", str(alone))
 
 
 def test_the_client_sends_json_with_the_key_and_reads_the_answer():
@@ -132,23 +85,6 @@ def test_the_client_sends_a_multipart_request_with_fields_and_a_file():
                   and b'name="file"; filename="a.wav"' in request.body and b"RIFFxx" in request.body,
                   str(request.body))
     harness.check("the JSON answer is returned", answer == {"text": "hello"}, str(answer))
-
-
-def test_a_picture_goes_out_as_a_data_url_and_comes_back_from_a_base64_field():
-    data_url = model_endpoint_client.build_data_url(content=b"\x89PNG", media_type="image/png")
-    harness.check("a picture is a base64 data URL", data_url == "data:image/png;base64," + base64.b64encode(b"\x89PNG").decode(),
-                  data_url)
-    endpoint = _build_endpoint(url="http://x/v1")
-    harness.check("a base64 field is decoded",
-                  model_endpoint_client.read_base64_field(endpoint=endpoint, path="images/generations",
-                                                          answer={"b64_json": base64.b64encode(b"abc").decode()},
-                                                          field="b64_json") == b"abc")
-    try:
-        model_endpoint_client.read_base64_field(endpoint=endpoint, path="images/generations", answer={}, field="b64_json")
-        harness.check("an answer with no such field is refused", False, "it was accepted")
-    except ModelEndpointError as refused:
-        harness.check("an answer with no such field is refused with the URL called",
-                      "http://x/v1/images/generations" in str(refused) and "b64_json" in str(refused), str(refused))
 
 
 def test_a_refusal_names_the_url_and_the_status_and_an_absent_server_names_the_url():

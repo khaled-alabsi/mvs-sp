@@ -1,5 +1,4 @@
-"""The image models a made picture comes from (listed in `image-models.json`), what a picture needs of one, what the
-machine holds when one is chosen, and the picture made."""
+"""The image models the server draws with, as `image-models.json` lists them."""
 
 from __future__ import annotations
 
@@ -39,19 +38,3 @@ class ImageModelSpec:
     conditions: str                     # what the licence asks beyond its name (a revenue limit, a notice); empty: none
     is_gated: bool                      # Hugging Face hands its files only to a token whose owner accepted the licence
     follows_reference_size: bool        # an edit asked with no size comes back at the size of the first reference picture
-
-
-@dataclass(frozen=True)
-class PictureNeedRequest:
-    """What one picture asks of the model that draws it."""
-
-    draws: str                          # one of DRAWS_LIST
-    needs_reference_picture: bool = False
-
-
-@dataclass(frozen=True)
-class GeneratedPictureResult:
-    """A made picture's cut-out file and its credit line."""
-
-    path: str
-    credit: str

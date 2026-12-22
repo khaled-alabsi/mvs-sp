@@ -19,6 +19,9 @@ import config
 from model_server import http_server
 from model_server.host_handles import HostHandles
 from models.host_device import HostDeviceSpec
+from models.model_endpoint import ModelEndpointSpec
+from models.model_endpoint_errors import ModelEndpointError
+from services import model_endpoint_client
 from services import pocket_english_speech_service
 from services import tts_service
 
@@ -32,6 +35,7 @@ class _FakeModel:
                  has_voice_cloning: bool) -> None:
         self.has_voice_cloning = has_voice_cloning
         self.state_calls: list = []
+        self.text_list: list[str] = []
 
     def get_state_for_audio_prompt(self,
                                    source,
@@ -45,6 +49,8 @@ class _FakeModel:
                        text: str,
                        copy_state: bool = True):
         import torch
+
+        self.text_list.append(text)
 
         return torch.from_numpy(model_server_fakes.build_tone(seconds=0.4))
 
@@ -81,34 +87,19 @@ def _write_recording(folder: str) -> str:
     return str(path)
 
 
-def test_the_page_voices_are_spoken_by_the_pocket_english_engine_and_the_kokoro_voices_are_not():
-    jean = tts_service._build_speech_request(engine="kokoro", voice="pocket-jean", speed=1.0, language="en", mood="calm",
-                                             text="Hello.")
-    copy = tts_service._build_speech_request(engine="kokoro", voice="pocket-copy", speed=1.0, language="en", mood="calm",
-                                             text="Hello.")
-    puck = tts_service._build_speech_request(engine="kokoro", voice="am_puck", speed=1.0, language="en", mood="calm",
-                                             text="Hello.")
-    harness.check("pocket-jean and pocket-copy are asked of pocket_en, am_puck of kokoro",
-                  (jean.engine, copy.engine, puck.engine) == ("pocket_en", "pocket_en", "kokoro"),
-                  f"{jean.engine}, {copy.engine}, {puck.engine}")
-    harness.check("the model server knows the pocket_en engine, and the Turkish pocket engine is still there",
-                  "pocket_en" in tts_service.ENGINES and "pocket" in tts_service.ENGINES)
-    harness.check("the pocket_en request carries no mood: the voice has none", jean.mood == "",
-                  repr(jean.mood))
-
-
 def test_a_pocket_voice_is_given_its_numbers_as_words_defect():
-    # Defect: the owner's cloned voice said "202" as "two" and "29.5" as "two nine": Pocket TTS reads digits wrong.
-    # Fix: a line for a Pocket English voice has its numbers written as words before it is sent, so it says them right
-    request = tts_service._build_speech_request(engine="kokoro", voice="pocket-copy", speed=1.0, language="en",
-                                                mood="calm", text="It read 202 tokens a second and wrote 29.5; "
-                                                                  "1,280 instead of 12,800, a 1M prompt, 48%.")
-    puck = tts_service._build_speech_request(engine="kokoro", voice="am_puck", speed=1.0, language="en", mood="calm",
-                                             text="It read 202 tokens.")
+    # Defect: a copied voice said "202" as "two" and "29.5" as "two nine": Pocket TTS reads digits wrong.
+    # Fix: the server writes a line's numbers as words before the model speaks it, whoever sent the request
+    fakes = _Fakes(has_voice_cloning=True)
+    try:
+        tts_service.ENGINES["pocket_en"](text="It read 202 tokens a second and wrote 29.5; 1,280 instead of 12,800, a 1M prompt, 48%.",
+                                         voice="pocket-jean", speed=1.0, language="en", mood="calm")
+        spoken_text = fakes.model.text_list[0]
+    finally:
+        fakes.restore()
     expected_text = ("It read two hundred and two tokens a second and wrote twenty-nine point five; one thousand two "
                      "hundred and eighty instead of twelve thousand eight hundred, a one M prompt, forty-eight percent.")
-    harness.check("the Pocket voice is given every number as words", request.text == expected_text, request.text)
-    harness.check("a Kokoro voice keeps its digits: it reads them right", puck.text == "It read 202 tokens.", puck.text)
+    harness.check("the Pocket voice is given every number as words", spoken_text == expected_text, spoken_text)
     spelled_list = [pocket_english_speech_service.build_spoken_text(text=number) for number in
                     ("0", "7", "13", "40", "105", "1000", "250,000", "1000000", "3.05")]
     harness.check("whole numbers and decimals are said as words",
@@ -117,13 +108,6 @@ def test_a_pocket_voice_is_given_its_numbers_as_words_defect():
                   str(spelled_list))
     harness.check("a number inside a name is left alone", pocket_english_speech_service.build_spoken_text(
         text="Q3_K_XL and v2.1") == "Q3_K_XL and v2.1")
-
-
-def test_a_project_that_chose_jean_narrates_in_it_in_english_only():
-    english = tts_service.find_narrator_voice(language="en", face_voice="pocket-jean")
-    german = tts_service.find_narrator_voice(language="de", face_voice="pocket-jean")
-    harness.check("the English narrator is pocket-jean", english == "pocket-jean", english)
-    harness.check("a German video keeps its own German voice", german != "pocket-jean", german)
 
 
 def test_a_built_in_voice_a_page_id_and_a_recording_path_each_name_what_pocket_tts_is_given():
@@ -198,10 +182,9 @@ def test_a_line_is_spoken_as_mono_24_kilohertz_and_a_recording_is_copied_as_a_pa
             fakes.restore()
 
 
-def test_a_locked_cloning_model_is_said_in_one_plain_sentence_through_the_server_and_the_client():
-    # Defect guarded: a copy of a recording with a cloning model Hugging Face keeps locked answered the program with
-    # "<url>/audio/speech answered HTTP 500: NarrationUnavailable: ..." and a trace in the server's log; the sentence alone
-    # must reach the caller, which shows it on the page
+def test_a_locked_cloning_model_is_answered_with_one_plain_sentence():
+    # Defect guarded: a copy of a recording with a cloning model Hugging Face keeps locked was answered with a trace; the
+    # caller needs the sentence that says what to do
     with tempfile.TemporaryDirectory() as folder:
         recording = _write_recording(folder)
         fakes = _Fakes(has_voice_cloning=False, recording=recording)
@@ -211,29 +194,26 @@ def test_a_locked_cloning_model_is_said_in_one_plain_sentence_through_the_server
                                                     speech_engine_name_list=sorted(tts_service.ENGINES),
                                                     speak=tts_service.synthesize_speech))
         server.log = messages.append
-        saved_cache, saved_providers = tts_service.CACHE_DIR, config.settings.providers
-        tts_service.CACHE_DIR = Path(folder) / "cache"
+        endpoint = ModelEndpointSpec(base_url=f"http://127.0.0.1:{server.server_address[1]}/v1", api_key_env="", timeout_s=10)
+        body = {"model": "pocket_en", "input": "Hello there.", "language": "en", "response_format": "wav"}
         try:
             with model_server_fakes.serving(server):
-                config.settings.providers = config.Settings(**{"providers": {"speech": {
-                    "url": f"http://127.0.0.1:{server.server_address[1]}/v1"}}}).providers
                 try:
-                    tts_service.speak_with_engine(engine="kokoro", voice="pocket-copy", text="Hello there.", language="en")
+                    model_endpoint_client.send_json_for_bytes(endpoint=endpoint, path="audio/speech",
+                                                              body={**body, "voice": "pocket-copy"})
                     message = ""
-                except tts_service.NarrationUnavailable as unavailable:
-                    message = str(unavailable)
-                built_in = tts_service.speak_with_engine(engine="kokoro", voice="pocket-jean", text="Hello there.",
-                                                         language="en")
-                built_in_bytes = built_in.stat().st_size                 # read before the cache folder is removed
+                except ModelEndpointError as refused:
+                    message = str(refused)
+                built_in = model_endpoint_client.send_json_for_bytes(endpoint=endpoint, path="audio/speech",
+                                                                     body={**body, "voice": "pocket-jean"})
         finally:
-            tts_service.CACHE_DIR, config.settings.providers = saved_cache, saved_providers
             fakes.restore()
-    harness.check("the caller gets the locked-model sentence", pocket_english_speech_service.CLONE_LOCKED_SENTENCE == message,
+    harness.check("the answer holds the locked-model sentence", pocket_english_speech_service.CLONE_LOCKED_SENTENCE in message,
                   message)
-    harness.check("the sentence names Hugging Face and the gated models, with no URL, status or trace",
-                  "locked on Hugging Face until your token may read gated models" in message and "http://" not in message
-                  and "HTTP" not in message and "Traceback" not in message, message)
-    harness.check("a built-in voice still speaks with the locked model", built_in_bytes > 1000, str(built_in_bytes))
+    harness.check("the sentence names Hugging Face and the gated models, with no trace",
+                  "locked on Hugging Face until your token may read gated models" in message and "Traceback" not in message,
+                  message)
+    harness.check("a built-in voice still speaks with the locked model", len(built_in) > 1000, str(len(built_in)))
 
 
 def test_the_owner_voice_defaults_to_1_25_and_a_voice_can_carry_its_own_speed_that_multiplies_the_languages():

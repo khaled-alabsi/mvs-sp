@@ -1,7 +1,7 @@
 """A picture's size on the model server (`POST /v1/images/generations` and `/v1/images/edits`): a `size` of `WIDTHxHEIGHT`
 reads as a width and a height, a square and a missing size read as before, a size that is not two whole numbers above
 zero, or whose sides are not multiples of 16, is refused by its name, and the width and the height reach every runner (a
-diffusers pipeline, mflux, Ideogram's package and another model server). Every model is a stand-in: nothing is loaded."""
+diffusers pipeline, mflux and Ideogram's package). Every model is a stand-in: nothing is loaded."""
 
 from __future__ import annotations
 
@@ -328,22 +328,6 @@ def test_the_mflux_command_is_given_the_width_and_the_height_asked(monkeypatch, 
     harness.check("the command drew a picture 720 wide and 1280 tall", tall.size == (TALL_WIDTH, TALL_HEIGHT), str(tall.size))
     harness.check("with no size the command drew the model's own square", own.size == (spec.side_px, spec.side_px),
                   str(own.size))
-
-
-def test_another_model_server_is_asked_for_the_width_and_the_height_as_a_size():
-    painter = _StandInPainter()
-    spec = image_generation_service.find_model(name="klein")
-    with model_server_fakes.serving_picture_models(draw_picture=painter, model_names=["klein"]):
-        tall = image_generation_service._draw_picture(spec=spec, device=image_generation_service.SERVER_DEVICE,
-                                                      prompt="a red ball", width_px=TALL_WIDTH, height_px=TALL_HEIGHT)
-        own = image_generation_service._draw_picture(spec=spec, device=image_generation_service.SERVER_DEVICE,
-                                                     prompt="a red ball")
-    harness.check("the server was asked for width 720 and height 1280 and the picture is that size",
-                  (painter.request_list[0].width_px, painter.request_list[0].height_px) == (TALL_WIDTH, TALL_HEIGHT)
-                  and tall.size == (TALL_WIDTH, TALL_HEIGHT), str(painter.request_list[0]))
-    harness.check("with no size the server is asked for the model's own square",
-                  (painter.request_list[1].width_px, painter.request_list[1].height_px) == (spec.side_px, spec.side_px)
-                  and own.size == (spec.side_px, spec.side_px), str(painter.request_list[1]))
 
 
 def test_synthesize_picture_draws_the_requests_width_and_height_and_an_edit_with_no_size_follows_the_first_picture():

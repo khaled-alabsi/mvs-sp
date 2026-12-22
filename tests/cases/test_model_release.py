@@ -10,7 +10,6 @@ import sys
 
 from support import harness
 
-import config
 from services import background_removal_service
 from services import chatterbox_speech_service
 from services import image_generation_service

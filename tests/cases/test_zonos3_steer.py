@@ -15,10 +15,8 @@ from support import harness
 
 import config
 from config import Zonos3SteerSettings
-from models.controlled_line_spec import ControlledLineSpec
 from models.speech_request import SpeechRequest
 from models.speech_request_errors import SpeechRequestRefusedError
-from services import model_endpoint_client
 from services import speech_wire_service
 from services import tts_service
 from services import voice_personality_service
@@ -155,41 +153,6 @@ def test_a_wire_steer_that_is_not_a_steer_is_refused_naming_the_field():
             harness.check(f"steer={value!r} is refused", False, "it was read")
         except SpeechRequestRefusedError as refused:
             harness.check(f"steer={value!r} is refused and the field is named", "steer" in str(refused), str(refused))
-
-
-def test_the_mac_asks_the_voice_server_with_the_steer_it_will_speak_so_a_changed_steer_is_a_new_sound():
-    with _personality_folder_with_steer(steer_dict={"hold": 0.5, "onsetSeconds": 1.0, "rampSeconds": 2.0}):
-        stepper = tts_service._build_speech_request(engine="zonos3", voice="Thaddeus", speed=1.0, language="en", mood="happy",
-                                                    text="Hello.", personality="stepper")
-        other_engine = tts_service._build_speech_request(engine="kokoro", voice="af_heart", speed=1.0, language="en", mood="happy",
-                                                         text="Hello.", personality="stepper")
-        plain = tts_service._build_speech_request(engine="zonos3", voice="Thaddeus", speed=1.0, language="en", mood="happy",
-                                                  text="Hello.", personality="plain")
-    harness.check("a ZONOS3-Mini request carries the personality's steer", stepper.steer == PERSONALITY_STEER, str(stepper.steer))
-    harness.check("another engine's request carries none", other_engine.steer is None, str(other_engine.steer))
-    harness.check("a personality with none set carries none", plain.steer is None, str(plain.steer))
-    with _zonos3_settings_with(steer=CALM_STEER):
-        defaulted = tts_service._build_speech_request(engine="zonos3", voice="Thaddeus", speed=1.0, language="en", mood="happy",
-                                                      text="Hello.")
-    harness.check("with no personality it carries the program's default", defaulted.steer == CALM_STEER, str(defaulted.steer))
-
-
-def test_a_controlled_line_is_sent_with_its_own_steer_or_the_programs_default():
-    sent_list: list[SpeechRequest] = []
-    saved_finder, saved_sender = model_endpoint_client.find_endpoints, tts_service._speak_animation_through_server
-    model_endpoint_client.find_endpoints = lambda kind: ["the speech server"]
-    tts_service._speak_animation_through_server = lambda endpoint, request: sent_list.append(request) or Path("line.wav")
-    try:
-        numbers = ControlledLineSpec(controls={"delivery.loud": 4.0}, seed=52, steer=LINE_STEER)
-        tts_service.speak_controlled_line(text="Hi.", voice="zonos3:Thaddeus", language="en", numbers=numbers)
-        with _zonos3_settings_with(steer=CALM_STEER):
-            bare = ControlledLineSpec(controls={"delivery.loud": 4.0}, seed=52)
-            tts_service.speak_controlled_line(text="Hi.", voice="zonos3:Thaddeus", language="en", numbers=bare)
-        tts_service.speak_controlled_line(text="Hi.", voice="zonos3:Thaddeus", language="en", numbers=bare)
-    finally:
-        model_endpoint_client.find_endpoints, tts_service._speak_animation_through_server = saved_finder, saved_sender
-    harness.check("the line's own steer is sent, else the program's default, else none",
-                  [request.steer for request in sent_list] == [LINE_STEER, CALM_STEER, None], str([r.steer for r in sent_list]))
 
 
 def test_the_voice_server_hands_the_steer_to_zonos3_for_a_line_with_a_steer_and_no_numbers():

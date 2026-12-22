@@ -132,12 +132,6 @@ def build_spoken_text(text: str) -> str:
     return SPOKEN_NUMBER.sub(repl=_say_number_match, string=text)
 
 
-def is_pocket_english_voice(voice: str) -> bool:
-    """Is `voice` one the studio's page offers for this engine (`pocket-jean`, `pocket-copy`)?"""
-
-    return voice.startswith(VOICE_PREFIX)
-
-
 def split_voice_speed(voice: str) -> tuple[str, float]:
     """Give me the voice without its speed and the speed factor it is spoken at: `pocket-copy@1.3` is the voice `pocket-copy`
     at 1.3 times the pace; a voice with no `@` speaks at 1.0, and `pocket-copy` at the settings' `cloneSpeed` (the owner asked
@@ -183,14 +177,14 @@ def find_voice_source(voice: str) -> str:
 
 def speak_pocket_english(text: str,
                          voice: str) -> tuple[np.ndarray, int]:
-    """Give me `text` spoken in `voice` (without its `@speed`) as mono samples and their rate (24 kHz); Pocket TTS has no mood
-    and no speed, the caller applies a speed."""
+    """Give me `text`, its numbers as words, spoken in `voice` (without its `@speed`) as mono samples and their rate (24 kHz);
+    Pocket TTS has no mood and no speed, the caller applies a speed."""
 
     voice_source = find_voice_source(voice)
     voice_state = _load_voice_state(voice_source)
     model = _load_model()
     torch = importlib.import_module("torch")
     torch.manual_seed(SEED)
-    audio = model.generate_audio(voice_state, text, copy_state=True)
+    audio = model.generate_audio(voice_state, build_spoken_text(text=text), copy_state=True)
 
     return np.asarray(audio.detach().cpu().numpy(), dtype=np.float32).reshape(-1), int(model.sample_rate)

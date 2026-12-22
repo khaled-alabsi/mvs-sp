@@ -41,15 +41,9 @@ def find_unavailable_reason() -> str | None:
     try:
         socket.create_connection(address=(address.hostname, address.port or 80), timeout=ANSWER_TIMEOUT_S).close()
     except OSError:                                           # nothing listens there, or the machine does not answer in time
-        return f"the Nano voice server does not answer at {server_url}: start it with `python main.py serve-nano` (port 8793)"
+        return f"the Nano voice server does not answer at {server_url}: start it with `mvs-sp serve-nano` (port 8793)"
 
     return None
-
-
-def is_nano_voice(voice: str) -> bool:
-    """Is `voice` one the Nano server speaks?"""
-
-    return voice in NANO_VOICES
 
 
 def bring_to_target_rate(samples: np.ndarray,
@@ -82,7 +76,7 @@ def speak_nano(text: str,
         samples, rate = soundfile.read(io.BytesIO(wav), dtype="float32")
     except (ModelEndpointError, soundfile.LibsndfileError) as failed:
         raise NanoUnavailable(f"the Nano voice server did not speak the line: {failed}; start it with "
-                              f"`python main.py serve-nano` (port 8793)") from failed
+                              f"`mvs-sp serve-nano` (port 8793)") from failed
     samples = bring_to_target_rate(samples=samples, sample_rate=int(rate))
     if speed != 1.0:
         samples = chatterbox_speech_service.apply_speech_speed(samples=samples, sample_rate=TARGET_RATE, speed=speed)

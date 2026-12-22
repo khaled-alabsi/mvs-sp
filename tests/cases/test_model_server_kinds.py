@@ -1,17 +1,13 @@
-"""Transcription, pictures and the presenter's clips through a model server: each client sends its request to
-`providers.<kind>.url` (the presenter: `providers.presenter.urls`, tried in order), and `mvs-sp serve-models` answers it over
-the program's own functions. The cut-out runs inside the program, with a stand-in for its model's session. Every model
-here is a stand-in: no model is loaded and the cut-out weights are never read."""
+"""Every kind of model beside the voices through the model server: transcription, pictures, background removal, enlarging,
+pointing, SVG drawings, music and the presenter's clips, each asked over HTTP as a program asks it. Every model here is a
+stand-in: no model is loaded."""
 
 from __future__ import annotations
 
 import base64
 import io
 import json
-import os
 import sys
-import tempfile
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
@@ -30,41 +26,23 @@ from model_server.host_handles import HostHandles
 from model_server.multipart_form import MultipartFormRefusedError
 from model_server.multipart_form import read_multipart_form
 from models.host_device import HostDeviceSpec
-from models.image_generation_errors import PictureNotMadeError
 from models.model_endpoint import ModelEndpointSpec
 from models.model_endpoint import MultipartFileSpec
 from models.model_endpoint_errors import ModelEndpointError
 from models.picture_request import PictureRequest
 from models.picture_request_errors import PictureRequestRefusedError
-from models.transcription_errors import TranscriptionHostError
 from models.transcription_errors import TranscriptionRefusedError
-from services import image_cutout_service
 from services import image_generation_service
 from services import music_generation_service
 from services import server_model_service
 from services import image_wire_service
 from services import model_endpoint_client
 from services import presenter_service
-from services import presenter_wire_service
 from services import transcription_service
-from services import transcription_wire_service
 from services import vidu_avatar_service
 
 CPU = HostDeviceSpec("cpu", "cpu")
-NOT_INSTALLED = Path(tempfile.gettempdir()) / "mvs-no-such-cutout-model" / "silueta.onnx"   # the real model is never read
 WEBM_START = b"\x1a\x45\xdf\xa3"
-
-
-class _Providers:
-    """The provider settings a test replaces, put back by `restore`."""
-
-    def __init__(self,
-                 provider_dict: dict) -> None:
-        self.saved_providers = config.settings.providers
-        config.settings.providers = config.Settings(**{"providers": provider_dict}).providers
-
-    def restore(self) -> None:
-        config.settings.providers = self.saved_providers
 
 
 def _build_server(handles: HostHandles) -> http_server.ModelServer:
@@ -85,14 +63,6 @@ def _build_endpoint(server: http_server.ModelServer) -> ModelEndpointSpec:
 def _build_png(picture: Image.Image) -> bytes:
     buffer = io.BytesIO()
     picture.save(buffer, format="PNG")
-
-    return buffer.getvalue()
-
-
-def _build_wav() -> bytes:
-    buffer = io.BytesIO()
-    soundfile.write(file=buffer, data=model_server_fakes.build_tone(seconds=0.2), samplerate=model_server_fakes.SAMPLE_RATE,
-                    format="WAV", subtype="PCM_16")
 
     return buffer.getvalue()
 
@@ -151,86 +121,43 @@ class _StandInTranscriber:
         return "a doodle waves"
 
 
-def test_a_recording_is_sent_to_the_transcription_url_and_the_words_come_back():
-    # Defect: voice-to-text ran Whisper inside the process that serves the page, so a container with no model had none.
-    # Fix: with `providers.transcription.url` set, `transcribe_audio` sends the recording to that server.
+def _send_recording(endpoint: ModelEndpointSpec,
+                    recording: bytes,
+                    language: str) -> dict:
+    file = MultipartFileSpec(file_name="recording.webm", content=recording, media_type="audio/webm")
+
+    return model_endpoint_client.send_multipart(endpoint=endpoint, path="audio/transcriptions",
+                                                field_dict={"model": "whisper-small", "language": language},
+                                                file_dict={"file": file})
+
+
+def test_a_recording_sent_to_the_transcriptions_route_comes_back_as_words():
     transcriber = _StandInTranscriber()
     server = _build_server(HostHandles(transcribe=transcriber))
     recording = WEBM_START + b"\r\n recording bytes \r\n"
-    providers = _Providers({"transcription": {"url": _build_url(server)}})
-    try:
-        with model_server_fakes.serving(server):
-            words = transcription_service.transcribe_audio(audio_bytes=recording, language="de")
-            transcription_service.transcribe_audio(audio_bytes=recording, language="fr")
-    finally:
-        providers.restore()
-    harness.check("the words are the server's", words == "a doodle waves", words)
-    harness.check("the server got the recording's exact bytes and the language the studio knows, and none for another",
-                  transcriber.call_list == [(recording, "de"), (recording, "")], str([(len(a), b) for a, b in transcriber.call_list]))
+    with model_server_fakes.serving(server):
+        answer = _send_recording(endpoint=_build_endpoint(server), recording=recording, language="de")
+    harness.check("the answer holds the words", answer == {"text": "a doodle waves"}, str(answer))
+    harness.check("the transcriber got the recording's exact bytes and the language",
+                  transcriber.call_list == [(recording, "de")], str([(len(a), b) for a, b in transcriber.call_list]))
 
 
-def test_the_names_the_server_lists_are_the_names_the_wire_modules_ask_for():
-    handles = HostHandles(transcribe=_StandInTranscriber(), transcription_model_name=transcription_wire_service.TRANSCRIPTION_MODEL,
-                          make_clip=_StandInClipMaker(), presenter_model_name_list=[presenter_wire_service.PRESENTER_MODEL])
+def test_the_transcriber_and_the_presenter_are_listed_by_name_and_kind():
+    handles = HostHandles(transcribe=_StandInTranscriber(), transcription_model_name=transcription_service.TRANSCRIPTION_MODEL,
+                          make_clip=_StandInClipMaker(), presenter_model_name_list=[presenter_service.FLASHHEAD_MODEL])
     listed = json.loads(endpoint_replies.build_models_reply(handles=handles, device=CPU).body)["data"]
-    harness.check("the transcriber and presenter are listed under the names their clients ask for",
-                  {(item["id"], item["kind"]) for item in listed}
+    harness.check("each is listed under the name a request gives", {(item["id"], item["kind"]) for item in listed}
                   == {("whisper-small", "transcription"), ("flashhead", "presenter")}, str(listed))
 
 
-def test_the_transcription_request_names_the_model_and_the_recording_by_its_kind():
-    stand_in = model_server_fakes.build_json_server(status=200, answer={"text": "ok"})
-    providers = _Providers({"transcription": {"url": stand_in.build_url()}})
-    try:
-        with model_server_fakes.serving(stand_in):
-            transcription_service.transcribe_audio(audio_bytes=WEBM_START + b"xx", language="en")
-    finally:
-        providers.restore()
-    request = stand_in.request_list[0]
-    form = read_multipart_form(content_type=request.header_dict["Content-Type"], body=request.body)
-    harness.check("it is POST /v1/audio/transcriptions", (request.method, request.path) == ("POST", "/v1/audio/transcriptions"),
-                  str((request.method, request.path)))
-    harness.check("the fields are the model, the JSON format and the language",
-                  form.field_dict == {"model": "whisper-small", "response_format": "json", "language": "en"},
-                  str(form.field_dict))
-    harness.check("the file part is named for the kind the first bytes show", form.file_dict["file"].file_name == "recording.webm",
-                  str(form.file_dict["file"].file_name))
-
-
-def test_a_transcription_server_that_fails_is_a_host_error_and_an_empty_recording_sends_nothing():
-    transcriber = _StandInTranscriber()
-    refusing = _build_server(HostHandles(transcribe=lambda audio_bytes, language: (_ for _ in ()).throw(
+def test_a_transcriber_that_fails_is_answered_with_its_reason():
+    failing = _build_server(HostHandles(transcribe=lambda audio_bytes, language: (_ for _ in ()).throw(
         RuntimeError("out of memory"))))
-    server = _build_server(HostHandles(transcribe=transcriber))
-    providers = _Providers({"transcription": {"url": _build_url(refusing)}})
-    try:
-        with model_server_fakes.serving(refusing), model_server_fakes.serving(server):
-            try:
-                transcription_service.transcribe_audio(audio_bytes=WEBM_START + b"xx", language="en")
-                harness.check("a failing server raises", False, "words came back")
-            except TranscriptionHostError as failed:
-                harness.check("the studio's error names the server's reason", "out of memory" in str(failed), str(failed))
-            config.settings.providers = config.Settings(**{"providers": {"transcription": {"url": _build_url(server)}}}).providers
-            try:
-                transcription_service.transcribe_audio(audio_bytes=b"", language="en")
-                harness.check("an empty recording is refused", False, "it was sent")
-            except TranscriptionRefusedError:
-                harness.check("an empty recording is refused here, before any request", transcriber.call_list == [],
-                              str(transcriber.call_list))
-    finally:
-        providers.restore()
-
-
-def test_with_no_transcription_url_the_recording_is_refused_naming_the_setting():
-    providers = _Providers({})
-    try:
-        try:
-            transcription_service.transcribe_audio(audio_bytes=WEBM_START + b"xx", language="en")
-            harness.check("a recording with no server named is refused", False, "words came back")
-        except TranscriptionHostError as refused:
-            harness.check("the refusal names the setting to set", "providers.transcription.url" in str(refused), str(refused))
-    finally:
-        providers.restore()
+    with model_server_fakes.serving(failing):
+        refused = _find_refusal(lambda: _send_recording(endpoint=_build_endpoint(failing), recording=WEBM_START + b"xx",
+                                                        language="en"))
+    harness.check("the answer is HTTP 500 with the reason", refused is not None and refused.status == 500
+                  and "out of memory" in str(refused), str(refused))
 
 
 def test_the_server_refuses_a_transcription_request_with_no_recording_and_one_the_model_cannot_read():
@@ -271,58 +198,6 @@ class _StandInPainter:
         return Image.new("RGB", (request.width_px or 64, request.height_px or 64), (104, 195, 107))
 
 
-class _PictureSeams:
-    """The picture cache folder and the cut-out model's path a test replaces, put back by `restore`."""
-
-    def __init__(self) -> None:
-        self.saved_cache_dir = image_generation_service.CACHE_DIR
-        self.saved_model_path = image_cutout_service.MODEL_PATH
-        image_generation_service.CACHE_DIR = Path(tempfile.mkdtemp())
-        image_cutout_service.MODEL_PATH = NOT_INSTALLED
-
-    def restore(self) -> None:
-        image_generation_service.CACHE_DIR = self.saved_cache_dir
-        image_cutout_service.MODEL_PATH = self.saved_model_path
-
-
-def _build_picture_server(painter: _StandInPainter) -> http_server.ModelServer:
-    return _build_server(HostHandles(picture_model_name_list=[spec.name for spec in image_generation_service.MODEL_LIST],
-                                     draw_picture=painter))
-
-
-def test_a_scene_is_drawn_by_the_image_url_with_the_model_the_server_lists_and_kept_by_url_and_request():
-    # Defect: a picture could only be drawn by a model on the machine running the program. Fix: with `providers.image.url`
-    # set, the program asks the server which models it has, sends the request of the first one that draws scenes, and
-    # keeps the picture under the URL and the whole request.
-    first_painter, second_painter = _StandInPainter(), _StandInPainter()
-    first, second = _build_picture_server(first_painter), _build_picture_server(second_painter)
-    scene_spec = next(spec for spec in image_generation_service.MODEL_LIST if "scene" in spec.draws)
-    seams = _PictureSeams()
-    providers = _Providers({"image": {"url": _build_url(first)}})
-    try:
-        with model_server_fakes.serving(first), model_server_fakes.serving(second):
-            made = image_generation_service.build_generated_scene(words="a quiet harbour")
-            again = image_generation_service.build_generated_scene(words="a quiet harbour")
-            other_words = image_generation_service.build_generated_scene(words="a busy market")
-            config.settings.providers = config.Settings(**{"providers": {"image": {"url": _build_url(second)}}}).providers
-            other_url = image_generation_service.build_generated_scene(words="a quiet harbour")
-    finally:
-        providers.restore()
-        seams.restore()
-    request = first_painter.request_list[0]
-    harness.check("the request names the first listed model that draws scenes and carries the scene prompt",
-                  request.model == scene_spec.name and "a quiet harbour" in request.prompt, str(request))
-    harness.check("the request carries the model's own size, steps and guidance",
-                  (request.width_px, request.height_px, request.steps, request.guidance)
-                  == (scene_spec.side_px, scene_spec.side_px, scene_spec.steps, scene_spec.guidance), str(request))
-    harness.check("the picture is a file and the same words asked twice are one drawing",
-                  Path(made.path).is_file() and made.path == again.path and len(first_painter.request_list) == 2,
-                  str(len(first_painter.request_list)))
-    harness.check("other words are another file and another drawing", other_words.path != made.path, other_words.path)
-    harness.check("the same words on another URL are another file and are drawn again",
-                  other_url.path != made.path and len(second_painter.request_list) == 1, other_url.path)
-
-
 def test_the_picture_body_is_written_and_read_by_one_pair_of_functions_and_a_bad_body_is_refused_by_field():
     request = PictureRequest(model="klein", prompt="a red ball", width_px=512, height_px=512, seed=3, steps=4, guidance=1.5)
     body = image_wire_service.build_picture_request_body(request=request)
@@ -343,46 +218,15 @@ def test_the_picture_body_is_written_and_read_by_one_pair_of_functions_and_a_bad
             harness.check(f"{name} is refused by the field {field!r}", field in str(refused), str(refused))
 
 
-def test_the_image_request_goes_to_the_images_path_as_an_openai_body_with_the_picture_as_base64():
-    stand_in = model_server_fakes.build_json_server(status=500, answer={"error": {"message": "x"}})
-    seams = _PictureSeams()
-    providers = _Providers({"image": {"url": stand_in.build_url()}})
-    try:
-        with model_server_fakes.serving(stand_in):
-            _find_refusal(lambda: image_generation_service._draw_picture(
-                spec=image_generation_service.find_model(name="klein"), device=image_generation_service.SERVER_DEVICE,
-                prompt="a red ball"))
-    finally:
-        providers.restore()
-        seams.restore()
-    request = stand_in.request_list[0]
-    body = json.loads(request.body)
-    harness.check("it is POST /v1/images/generations", (request.method, request.path) == ("POST", "/v1/images/generations"),
-                  str((request.method, request.path)))
-    harness.check("the body asks for one base64 picture of the model, the words and the model's square size",
-                  body["model"] == "klein" and body["prompt"] == "a red ball" and body["n"] == 1
-                  and body["response_format"] == "b64_json" and body["size"].count("x") == 1, str(body))
-
-
-def test_an_image_server_that_fails_or_lists_no_scene_model_is_a_picture_not_made_naming_it():
-    failing = _build_server(HostHandles(picture_model_name_list=[spec.name for spec in image_generation_service.MODEL_LIST],
+def test_a_picture_model_that_fails_is_answered_with_its_reason():
+    failing = _build_server(HostHandles(picture_model_name_list=["klein"],
                                         draw_picture=lambda request: (_ for _ in ()).throw(RuntimeError("out of memory"))))
-    empty = _build_server(HostHandles(picture_model_name_list=[], draw_picture=_StandInPainter()))
-    seams = _PictureSeams()
-    providers = _Providers({"image": {"url": _build_url(failing)}})
-    try:
-        with model_server_fakes.serving(failing), model_server_fakes.serving(empty):
-            for name, server, wanted in (("a failing server", failing, "out of memory"),
-                                         ("a server with no model", empty, "lists no model")):
-                config.settings.providers = config.Settings(**{"providers": {"image": {"url": _build_url(server)}}}).providers
-                try:
-                    image_generation_service.build_generated_scene(words="a quiet harbour")
-                    harness.check(f"{name} raises", False, "a picture was made")
-                except PictureNotMadeError as failed:
-                    harness.check(f"{name}: the error says {wanted!r}", wanted in failed.detail, failed.detail)
-    finally:
-        providers.restore()
-        seams.restore()
+    with model_server_fakes.serving(failing):
+        refused = _find_refusal(lambda: model_endpoint_client.send_json(
+            endpoint=_build_endpoint(failing), path="images/generations",
+            body={"model": "klein", "prompt": "a ball", "n": 1, "response_format": "b64_json"}))
+    harness.check("the answer is HTTP 500 with the model's reason", refused is not None and refused.status == 500
+                  and "out of memory" in str(refused), str(refused))
 
 
 def test_the_server_refuses_a_picture_request_for_a_model_it_does_not_serve_and_a_body_it_cannot_read():
@@ -409,141 +253,7 @@ def test_the_server_refuses_a_picture_request_for_a_model_it_does_not_serve_and_
                   and picture.size == (128, 128), str(painter.request_list))
 
 
-def test_a_made_cutout_is_drawn_by_the_image_url_and_keyed_here_without_the_cutout_model():
-    # The server draws on the green screen; the key that lifts the thing off it runs here, with no cut-out model.
-    ball_server_list: list[str] = []
-
-    def draw_ball(request: PictureRequest) -> Image.Image:
-        ball_server_list.append(request.prompt)
-        picture = Image.new("RGB", (512, 512), (104, 195, 107))
-        ImageDraw.Draw(picture).ellipse((110, 110, 400, 400), fill="#884422")
-
-        return picture
-
-    server = _build_server(HostHandles(picture_model_name_list=["klein"], draw_picture=draw_ball))
-    seams = _PictureSeams()
-    providers = _Providers({"image": {"url": _build_url(server)}})
-    try:
-        with model_server_fakes.serving(server):
-            made = image_generation_service.build_generated_cutout(words="a red ball")
-            again = image_generation_service.build_generated_cutout(words="a red ball")
-    finally:
-        providers.restore()
-        seams.restore()
-    harness.check("the cut-out is a picture with a clear corner", Image.open(made.path).getpixel((0, 0))[3] == 0, made.path)
-    harness.check("the green screen was asked for and the second call kept the first's file",
-                  "green" in ball_server_list[0] and len(ball_server_list) == 1 and again.path == made.path,
-                  str(ball_server_list))
-
-
-# ---------------------------------------------------------------- step 7: cut-out
-
-
-class _StandInSession:
-    """Stands for the cut-out model's onnxruntime session: its mask is high where the photo is red, so no weights are
-    read and no onnxruntime is loaded."""
-
-    class _Input:
-        name = "input"
-
-    def __init__(self) -> None:
-        self.shape_list: list[tuple] = []
-
-    def get_inputs(self) -> list:
-        return [self._Input()]
-
-    def run(self,
-            output_name_list,
-            input_dict: dict) -> list:
-        pixels = input_dict["input"]                          # 1 x 3 x side x side, normalised with the ImageNet mean and std
-        self.shape_list.append(pixels.shape)
-        red = pixels[0, 0] * image_cutout_service.STD[0] + image_cutout_service.MEAN[0]
-        green = pixels[0, 1] * image_cutout_service.STD[1] + image_cutout_service.MEAN[1]
-        is_red = (red > 0.7) & (green < 0.3)
-
-        return [is_red.astype(np.float32)[None, None]]
-
-
-def _build_photo(has_subject: bool) -> Image.Image:
-    photo = Image.new("RGB", (160, 120), (120, 120, 120))
-    if has_subject:
-        photo.paste((255, 0, 0), (40, 20, 100, 80))
-
-    return photo
-
-
-class _CutoutSeams:
-    """The cut-out service's model file and session a test replaces by stand-ins, put back by `restore`."""
-
-    def __init__(self,
-                 is_installed: bool) -> None:
-        self.session = _StandInSession()
-        self.saved_path = image_cutout_service.MODEL_PATH
-        self.saved_loader = image_cutout_service._load_session
-        image_cutout_service.MODEL_PATH = Path(__file__) if is_installed else NOT_INSTALLED   # an existing file: never read
-        image_cutout_service._load_session = lambda: self.session
-
-    def restore(self) -> None:
-        image_cutout_service.MODEL_PATH = self.saved_path
-        image_cutout_service._load_session = self.saved_loader
-
-
-def test_a_photo_is_cut_out_inside_the_program_cropped_and_kept_beside_it():
-    # Defect: the cut-out was a server of its own (`providers.cutout.url`) that a container needed beside it. Fix: the
-    # program runs the model itself, on the CPU, from the weights file; the cut-out is kept beside the photo.
-    folder = Path(tempfile.mkdtemp())
-    photo_path, empty_path = folder / "subject.png", folder / "nothing.png"
-    _build_photo(has_subject=True).save(photo_path)
-    _build_photo(has_subject=False).save(empty_path)
-    seams = _CutoutSeams(is_installed=True)
-    try:
-        is_available = image_cutout_service.is_available()
-        cut_path = image_cutout_service.build_cutout(str(photo_path))
-        again_path = image_cutout_service.build_cutout(str(photo_path))
-        empty_result = image_cutout_service.build_cutout(str(empty_path))
-        mask = image_cutout_service.find_subject_mask(_build_photo(has_subject=True))
-    finally:
-        seams.restore()
-    harness.check("a cut-out is available with the weights file there", is_available, str(is_available))
-    cut = Image.open(cut_path) if cut_path else None
-    margin = image_cutout_service.CROP_MARGIN_PX
-    harness.check("the cut-out is the subject's box (60 px, give or take the mask's edge) and its margin, the subject opaque "
-                  "and the margin clear",
-                  cut is not None and all(abs(side - (60 + 2 * margin)) <= 4 for side in cut.size)
-                  and cut.getpixel((cut.width // 2, cut.height // 2))[3] == 255 and cut.getpixel((0, 0))[3] == 0,
-                  str(cut and cut.size))
-    harness.check("the cut-out is `<photo>-cut.png` beside the photo and a second ask reads the kept file",
-                  cut_path == str(folder / "subject-cut.png") and again_path == cut_path and len(seams.session.shape_list) == 3,
-                  str((cut_path, again_path, seams.session.shape_list)))
-    harness.check("the photo goes to the model as a 1 x 3 x 320 x 320 input", seams.session.shape_list[0] == (1, 3, 320, 320),
-                  str(seams.session.shape_list))
-    harness.check("a photo with no subject gives None and writes no file", empty_result is None
-                  and not (folder / "nothing-cut.png").exists(), str(empty_result))
-    harness.check("the mask is True on the subject only, at the photo's size",
-                  mask is not None and mask.shape == (120, 160) and bool(mask[50, 70]) and not mask[0, 0], str(mask))
-
-
-def test_with_no_weights_file_a_photo_has_no_cutout_and_is_not_opened():
-    seams = _CutoutSeams(is_installed=False)
-    try:
-        is_available = image_cutout_service.is_available()
-        result = image_cutout_service.build_cutout(str(Path(tempfile.gettempdir()) / "mvs-no-such-photo.png"))
-        mask = image_cutout_service.find_subject_mask(_build_photo(has_subject=True))
-    finally:
-        seams.restore()
-    harness.check("nothing is available", not is_available, str(is_available))
-    harness.check("the photo is not even opened and the model never ran", result is None and mask is None
-                  and seams.session.shape_list == [], str((result, mask)))
-
-
-def test_the_program_has_no_cutout_provider_and_the_server_has_no_edits_route():
-    kind_list = sorted(type(config.settings.providers).model_fields)
-    harness.check("`providers` has no `cutout` kind", "cutout" not in kind_list, str(kind_list))
-    try:
-        config.Settings(**{"providers": {"cutout": {"url": "http://x/v1"}}})
-        harness.check("the removed setting is refused by its name", False, "it was accepted")
-    except ValueError as refused:
-        harness.check("the removed setting is refused by its name", "cutout" in str(refused), str(refused)[:200])
+def test_a_server_that_draws_no_pictures_has_no_edits_route():
     server = _build_server(HostHandles())
     with model_server_fakes.serving(server):
         no_edits = _find_refusal(lambda: model_endpoint_client.send_multipart(
@@ -1012,81 +722,19 @@ class _StandInClipMaker:
         clip_path.write_bytes(b"CLIP:" + face_path.read_bytes() + b"|" + audio_path.read_bytes())
 
 
-def _build_presenter_files() -> tuple[Path, Path, Path]:
-    folder = Path(tempfile.mkdtemp())
-    scene_dir = folder / "scene-1"
-    scene_dir.mkdir()
-    face_path, audio_path = folder / "face.png", scene_dir / "voice.wav"
-    face_path.write_bytes(_build_png(Image.new("RGB", (8, 8), (200, 100, 50))))
-    audio_path.write_bytes(_build_wav())
-
-    return face_path, audio_path, folder / "clips"
-
-
-def test_a_clip_is_made_by_the_first_presenter_url_that_makes_it_and_kept_by_its_face_and_voice():
-    # Defect: the presenter's clip was made on this machine or on a machine named in `presenter.hosts` by SSH. Fix: with
-    # `providers.presenter.urls` set, the urls are tried in order as a video job (create, wait, fetch the clip); a url that
-    # fails passes the job to the next.
-    face_path, audio_path, cache_dir = _build_presenter_files()
-    broken = model_server_fakes.build_json_server(status=500, answer={"error": {"message": "the machine is off"}})
-    maker = _StandInClipMaker()
-    server = _build_server(HostHandles(make_clip=maker, presenter_model_name_list=[presenter_wire_service.PRESENTER_MODEL]))
-    providers = _Providers({"presenter": {"urls": [broken.build_url(), _build_url(server)]}})
-    try:
-        with model_server_fakes.serving(broken), model_server_fakes.serving(server):
-            clip_path = presenter_service.build_scene_clip(face_path=face_path, audio_path=audio_path, cache_dir=cache_dir)
-            again = presenter_service.build_scene_clip(face_path=face_path, audio_path=audio_path, cache_dir=cache_dir)
-    finally:
-        providers.restore()
-    harness.check("the first url was asked and refused, the second made the clip", len(broken.request_list) == 1
-                  and len(maker.call_list) == 1, str((len(broken.request_list), maker.call_list)))
-    harness.check("the clip holds what the model wrote from the face's and the voice's exact bytes",
-                  clip_path.read_bytes() == b"CLIP:" + face_path.read_bytes() + b"|" + audio_path.read_bytes(), str(clip_path))
-    harness.check("the same face and voice again take the kept clip with no request",
-                  again == clip_path and len(broken.request_list) == 1 and len(maker.call_list) == 1,
-                  str((again, len(broken.request_list))))
-    request = broken.request_list[0]
-    form = read_multipart_form(content_type=request.header_dict["Content-Type"], body=request.body)
-    harness.check("the request is POST /v1/videos with the face as `input_reference` and the voice as `audio`",
-                  (request.method, request.path) == ("POST", "/v1/videos") and form.field_dict["model"] == "flashhead"
-                  and set(form.file_dict) == {"input_reference", "audio"}, str((request.path, form.field_dict)))
-
-
-def test_a_clip_no_url_makes_is_a_presenter_not_made_naming_every_urls_reason_and_keeps_no_file():
-    face_path, audio_path, cache_dir = _build_presenter_files()
-    failing = _build_server(HostHandles(make_clip=_StandInClipMaker(failure="no GPU memory"),
-                                        presenter_model_name_list=[presenter_wire_service.PRESENTER_MODEL]))
-    silent = _build_server(HostHandles(make_clip=_StandInClipMaker(failure="no clip"),
-                                       presenter_model_name_list=[presenter_wire_service.PRESENTER_MODEL]))
-    providers = _Providers({"presenter": {"urls": [_build_url(failing), _build_url(silent)]}})
-    try:
-        with model_server_fakes.serving(failing), model_server_fakes.serving(silent):
-            try:
-                presenter_service.build_scene_clip(face_path=face_path, audio_path=audio_path, cache_dir=cache_dir)
-                harness.check("two failing urls raise", False, "a clip was made")
-            except presenter_service.PresenterNotMade as refused:
-                harness.check("the error names the first url's reason", "no GPU memory" in str(refused), str(refused))
-                harness.check("the error names the second url's reason", "without writing the clip" in str(refused), str(refused))
-    finally:
-        providers.restore()
-    harness.check("no clip is kept", not list(cache_dir.glob("*.mp4")), str(list(cache_dir.iterdir())))
-
-
-def test_with_no_presenter_url_the_clip_is_refused_naming_the_setting_and_no_maker_runs():
-    face_path, audio_path, cache_dir = _build_presenter_files()
-    maker = _StandInClipMaker()
-    previous_maker = presenter_service.set_clip_maker(maker)
-    providers = _Providers({})
-    try:
-        try:
-            presenter_service.build_scene_clip(face_path=face_path, audio_path=audio_path, cache_dir=cache_dir)
-            harness.check("a clip with no server named is refused", False, "a clip was made")
-        except presenter_service.PresenterNotMade as refused:
-            harness.check("the refusal names the setting to set", "providers.presenter.urls" in str(refused), str(refused))
-    finally:
-        providers.restore()
-        presenter_service.set_clip_maker(previous_maker)
-    harness.check("the program's own maker was not called", maker.call_list == [], str(maker.call_list))
+def test_a_video_job_whose_model_fails_or_writes_no_clip_ends_failed_with_the_reason():
+    face = MultipartFileSpec(file_name="face.png", content=b"F", media_type="image/png")
+    voice = MultipartFileSpec(file_name="voice.wav", content=b"V", media_type="audio/wav")
+    for failure, wanted in (("no GPU memory", "no GPU memory"), ("no clip", "without writing the clip")):
+        server = _build_server(HostHandles(make_clip=_StandInClipMaker(failure=failure),
+                                           presenter_model_name_list=[presenter_service.FLASHHEAD_MODEL]))
+        with model_server_fakes.serving(server):
+            endpoint = _build_endpoint(server)
+            created = model_endpoint_client.send_multipart(endpoint=endpoint, path="videos", field_dict={},
+                                                           file_dict={"input_reference": face, "audio": voice})
+            finished = model_endpoint_client.get_json(endpoint=endpoint, path=f"videos/{created['id']}?wait=1")
+        harness.check(f"{failure!r}: the job ends `failed` and says {wanted!r}",
+                      finished["status"] == "failed" and wanted in str(finished), str(finished))
 
 
 def test_the_video_job_is_made_while_the_model_lock_is_held_and_its_clip_is_fetched_once():
@@ -1103,7 +751,7 @@ def test_the_video_job_is_made_while_the_model_lock_is_held_and_its_clip_is_fetc
             super().__call__(model, face_path, audio_path, clip_path, prompt)
 
     maker = _LockedMaker()
-    server = _build_server(HostHandles(make_clip=maker, presenter_model_name_list=[presenter_wire_service.PRESENTER_MODEL]))
+    server = _build_server(HostHandles(make_clip=maker, presenter_model_name_list=[presenter_service.FLASHHEAD_MODEL]))
     model_lock = server.model_lock
     with model_server_fakes.serving(server):
         endpoint = _build_endpoint(server)
@@ -1136,7 +784,7 @@ def test_a_presenter_this_machine_cannot_run_is_listed_not_available_and_a_video
     # with the same reason, in the one error shape, without starting a job.
     reason = "FlashHead-Lite is not set up: name its folder in presenter.flashheadDir in playbook.local.json"
     maker = _StandInClipMaker()
-    server = _build_server(HostHandles(make_clip=maker, presenter_model_name_list=[presenter_wire_service.PRESENTER_MODEL],
+    server = _build_server(HostHandles(make_clip=maker, presenter_model_name_list=[presenter_service.FLASHHEAD_MODEL],
                                        find_unavailable_reason={"flashhead": reason}.get))
     with model_server_fakes.serving(server):
         endpoint = _build_endpoint(server)
@@ -1200,7 +848,7 @@ def test_the_serve_models_command_asks_the_presenter_settings_whether_flashhead_
     saved = config.settings.presenter
     config.settings.presenter = saved.model_copy(update={"flashhead_dir": ""})
     try:
-        reason = serve_models_command._find_unavailable_reason(model_id=presenter_wire_service.PRESENTER_MODEL, backend="mlx")
+        reason = serve_models_command._find_unavailable_reason(model_id=presenter_service.FLASHHEAD_MODEL, backend="mlx")
     finally:
         config.settings.presenter = saved
     harness.check("a machine with no FlashHead folder in its settings gives the plain reason",
@@ -1278,143 +926,3 @@ def test_a_server_without_huggingface_hub_lists_no_picture_model_and_still_start
                   str(handles.picture_model_name_list))
 
 
-# ---------------------------------------------------------------- the presenter through fal.ai's queue API
-
-FAL_MODEL_PATH = "/heygen/avatar-6/turbo/image-to-video"
-FAL_CLIP = b"\x00\x00\x00\x18ftypmp42 a fal clip"
-
-
-class _StandInFalQueue(ThreadingHTTPServer):
-    """A stand-in for fal.ai's queue: it takes a submission, says IN_QUEUE, IN_PROGRESS and then COMPLETED, answers the
-    result with a video address on the same server, and serves that clip. It keeps every request it took."""
-
-    daemon_threads = True
-
-    def __init__(self,
-                 final_status: dict | None = None) -> None:
-        super().__init__(("127.0.0.1", 0), _FalHandler)
-        self.request_list: list[tuple[str, str, dict, bytes]] = []
-        self.status_call_count = 0
-        self.final_status = final_status or {"status": "COMPLETED"}
-
-    def build_url(self) -> str:
-        return f"http://127.0.0.1:{self.server_address[1]}{FAL_MODEL_PATH}"
-
-
-class _FalHandler(BaseHTTPRequestHandler):
-
-    def _send_json(self,
-                   status: int,
-                   body: dict) -> None:
-        text = json.dumps(body).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(text)))
-        self.end_headers()
-        self.wfile.write(text)
-
-    def _answer(self) -> None:
-        length = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(length) if length else b""
-        self.server.request_list.append((self.command, self.path, dict(self.headers.items()), body))
-        base = f"http://127.0.0.1:{self.server.server_address[1]}"
-        if self.command == "POST" and self.path == FAL_MODEL_PATH:
-            self._send_json(200, {"request_id": "r1", "status_url": f"{base}/heygen/requests/r1/status",
-                                  "response_url": f"{base}/heygen/requests/r1", "cancel_url": f"{base}/heygen/requests/r1/cancel"})
-        elif self.path == "/heygen/requests/r1/status":
-            self.server.status_call_count += 1
-            if self.server.status_call_count == 1:
-                self._send_json(200, {"status": "IN_QUEUE", "queue_position": 0})
-            elif self.server.status_call_count == 2:
-                self._send_json(200, {"status": "IN_PROGRESS"})
-            else:
-                self._send_json(200, self.server.final_status)
-        elif self.path == "/heygen/requests/r1":
-            self._send_json(200, {"video": {"url": f"{base}/files/clip.mp4"}})
-        elif self.path == "/files/clip.mp4":
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(FAL_CLIP)))
-            self.end_headers()
-            self.wfile.write(FAL_CLIP)
-        else:
-            self._send_json(404, {"detail": "no such path"})
-
-    do_GET = _answer
-    do_POST = _answer
-
-    def log_message(self,
-                    format: str,
-                    *args) -> None:
-        return
-
-
-def test_a_clip_is_made_through_fal_with_a_key_the_two_files_as_data_urls_and_the_clip_downloaded_without_the_key():
-    face_path, audio_path, cache_dir = _build_presenter_files()
-    queue = _StandInFalQueue()
-    saved_wait, saved_key = presenter_wire_service.wait_seconds, os.environ.get("MVS_TEST_FAL_KEY")
-    waits: list[float] = []
-    presenter_wire_service.wait_seconds = waits.append        # no real pause between two status reads
-    os.environ["MVS_TEST_FAL_KEY"] = "secret-fal-key"
-    providers = _Providers({"presenter": {"urls": [queue.build_url()], "style": "fal", "apiKeyEnv": "MVS_TEST_FAL_KEY"}})
-    try:
-        with model_server_fakes.serving(queue):
-            clip_path = presenter_service.build_scene_clip(face_path=face_path, audio_path=audio_path, cache_dir=cache_dir)
-    finally:
-        providers.restore()
-        presenter_wire_service.wait_seconds = saved_wait
-        del os.environ["MVS_TEST_FAL_KEY"]
-        if saved_key is not None:
-            os.environ["MVS_TEST_FAL_KEY"] = saved_key
-    submit = queue.request_list[0]
-    body = json.loads(submit[3])
-    harness.check("it submits with POST to the endpoint's own address", (submit[0], submit[1]) == ("POST", FAL_MODEL_PATH),
-                  str(submit[:2]))
-    harness.check("the key goes as `Authorization: Key <key>`", submit[2].get("Authorization") == "Key secret-fal-key",
-                  str(submit[2]))
-    harness.check("the body is `image_url` and `audio_url`, each a data URL of the file's bytes",
-                  set(body) == {"image_url", "audio_url"} and body["image_url"].startswith("data:image/png;base64,")
-                  and body["audio_url"].startswith("data:audio/") and base64.b64decode(body["image_url"].split(",", 1)[1])
-                  == face_path.read_bytes() and base64.b64decode(body["audio_url"].split(",", 1)[1]) == audio_path.read_bytes(),
-                  str({key: value[:40] for key, value in body.items()}))
-    harness.check("the status was read until COMPLETED, then the result, then the clip",
-                  [request[1] for request in queue.request_list[1:]] == ["/heygen/requests/r1/status"] * 3
-                  + ["/heygen/requests/r1", "/files/clip.mp4"], str([request[1] for request in queue.request_list]))
-    harness.check("the program paused between the status reads, twice", len(waits) == 2, str(waits))
-    harness.check("the clip is the downloaded file and no `.part` is left",
-                  Path(clip_path).read_bytes() == FAL_CLIP and not list(Path(clip_path).parent.glob("*.part")), str(clip_path))
-    harness.check("the key is not sent to the address the video is downloaded from",
-                  "Authorization" not in queue.request_list[-1][2], str(queue.request_list[-1][2]))
-
-
-def test_a_fal_request_that_ends_with_an_error_or_without_a_video_is_a_clip_not_made_naming_the_reason():
-    face_path, audio_path, cache_dir = _build_presenter_files()
-    failing = _StandInFalQueue(final_status={"status": "COMPLETED", "error": "the face was not found"})
-    saved_wait = presenter_wire_service.wait_seconds
-    presenter_wire_service.wait_seconds = lambda seconds: None
-    providers = _Providers({"presenter": {"urls": [failing.build_url()], "style": "fal"}})
-    try:
-        with model_server_fakes.serving(failing):
-            refused = _find_presenter_refusal(lambda: presenter_service.build_scene_clip(
-                face_path=face_path, audio_path=audio_path, cache_dir=cache_dir))
-    finally:
-        providers.restore()
-        presenter_wire_service.wait_seconds = saved_wait
-    harness.check("the reason fal gave is in the message", refused is not None and "the face was not found" in str(refused),
-                  str(refused))
-    harness.check("a key-less fal endpoint sends no Authorization header",
-                  all("Authorization" not in request[2] for request in failing.request_list), str(failing.request_list[0][2]))
-    harness.check("the setting defaults to the OpenAI style", config.Settings().providers.presenter.style == "openai")
-    try:
-        config.Settings(**{"providers": {"presenter": {"style": "replicate"}}})
-        harness.check("a style the program does not know is refused", False, "it was accepted")
-    except ValueError as refused_style:
-        harness.check("a style the program does not know is refused by its name", "style" in str(refused_style), str(refused_style)[:160])
-
-
-def _find_presenter_refusal(action):
-    try:
-        action()
-    except presenter_service.PresenterNotMade as refused:
-        return refused
-
-    return None

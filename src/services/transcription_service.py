@@ -1,16 +1,12 @@
-"""Push to talk: turns the sound the page recorded into text. The studio asks the model server `providers.transcription.url`
-names (`transcribe_audio`); it has no Whisper of its own.
+"""Write down what is said in a recording: what `POST /v1/audio/transcriptions` runs. The model is Whisper "small" (about
+484 MB), read from the Hugging Face cache, on the processor in 8-bit numbers, loaded on the first recording and kept for the
+next ones; the environment variable `MVS_WHISPER_MODEL` names another size ("medium", "large-v3-turbo") for a machine with
+the memory for it. The recording is decoded with PyAV and handed to Whisper as numbers: faster-whisper's own reader passes
+PyAV an option the installed PyAV does not know. `av` and `faster_whisper` are imported when the first recording comes, so
+the server starts without them.
 
-`transcribe_audio_here` is the other side: the code `mvs-sp serve-models` runs on the machine that holds the model, answering
-`POST /v1/audio/transcriptions`. The model is Whisper "small" (about 484 MB), read from the Hugging Face cache, on the
-processor in 8-bit numbers, loaded on the first recording and kept for the next ones; the environment variable
-`MVS_WHISPER_MODEL` names another size ("medium", "large-v3-turbo") for a machine with the memory for it. The recording is decoded with PyAV and
-handed to Whisper as numbers: faster-whisper's own reader passes PyAV an option the installed PyAV does not know. `av` and
-`faster_whisper` are imported there, when the first recording comes, so the studio starts without them.
-
-`transcribe_words` and `transcribe_words_here` are the same with word times: the answer is the verbose JSON (`text`, `language`,
-`duration`, `words: [{word, start, end}]`, `segments`), for a long recording (up to `MAX_WORDS_AUDIO_BYTES`) such as the owner's
-game recording, never for push to talk.
+`transcribe_words_here` is the same with word times: the answer is the verbose JSON (`text`, `language`, `duration`,
+`words: [{word, start, end}]`, `segments`), for a recording of up to `MAX_WORDS_AUDIO_BYTES`.
 """
 
 from __future__ import annotations
@@ -22,13 +18,10 @@ import threading
 
 import numpy as np
 
-from models.model_endpoint_errors import ModelEndpointError
-from models.transcription_errors import TranscriptionHostError
 from models.transcription_errors import TranscriptionRefusedError
 from services import memory_release_service
-from services import model_endpoint_client
-from services import transcription_wire_service
 
+TRANSCRIPTION_MODEL = "whisper-small"                     # the model's name in the server's list
 MODEL_NAME = "small"                                      # Whisper small: reads English, German and Turkish well and starts in seconds
 MODEL_ENV_VAR = "MVS_WHISPER_MODEL"                       # names another Whisper size when set; "small" when not
 LANGUAGE_CODES = ("en", "de", "tr")                       # the languages the studio's projects have; any other value means "find out"
@@ -104,29 +97,10 @@ def _check_recording(audio_bytes: bytes,
                                         f"at most {max_bytes // 1_000_000} MB). Send it as 16 kHz mono sound, or in parts.")
 
 
-def transcribe_audio(audio_bytes: bytes,
-                     language: str) -> str:
-    """Give me the words spoken in a recording the browser made, in one line of text; `language` is "en", "de" or "tr", and
-    anything else lets the model find the language out. The server of `providers.transcription.url` writes it down;
-    TranscriptionHostError naming that setting when none is named."""
-
-    endpoint_list = model_endpoint_client.find_endpoints(kind="transcription")
-    if not endpoint_list:
-        raise TranscriptionHostError(f"Push to talk cannot write the recording down: "
-                                     f"{model_endpoint_client.describe_missing_url(kind='transcription')}.")
-    _check_recording(audio_bytes=audio_bytes)
-    try:
-        return transcription_wire_service.get_transcription(endpoint=endpoint_list[0],
-                                                            audio_bytes=audio_bytes,
-                                                            language=language if language in LANGUAGE_CODES else "")
-    except ModelEndpointError as failed:
-        raise TranscriptionHostError(f"The voice-to-text server did not write the recording down: {failed}") from failed
-
-
 def transcribe_audio_here(audio_bytes: bytes,
                           language: str) -> str:
-    """Give me the words of the recording as `transcribe_audio` does, always by Whisper on this machine: what a model
-    server that answers `POST /v1/audio/transcriptions` runs."""
+    """Give me the words spoken in a recording, in one line of text; `language` is "en", "de" or "tr", and anything else
+    lets the model find the language out."""
 
     _check_recording(audio_bytes=audio_bytes)
     sound = decode_recording(audio_bytes=audio_bytes)
@@ -140,29 +114,11 @@ def transcribe_audio_here(audio_bytes: bytes,
     return " ".join(segment.text.strip() for segment in segment_list if segment.text.strip())
 
 
-def transcribe_words(audio_bytes: bytes,
-                     language: str) -> dict:
-    """Give me the verbose JSON of a recording: `text`, `language`, `duration`, every word with its `start` and `end` second
-    in `words` and the sentences in `segments`. The server of `providers.transcription.url` writes it down (the recording is
-    sent as it is: the caller converts a long one to 16 kHz mono first); TranscriptionHostError naming that setting when none is
-    named."""
-
-    endpoint_list = model_endpoint_client.find_endpoints(kind="transcription")
-    if not endpoint_list:
-        raise TranscriptionHostError(f"The recording's words cannot be written down: "
-                                     f"{model_endpoint_client.describe_missing_url(kind='transcription')}.")
-    _check_recording(audio_bytes=audio_bytes, max_bytes=MAX_WORDS_AUDIO_BYTES)
-    try:
-        return transcription_wire_service.get_transcription_words(endpoint=endpoint_list[0], audio_bytes=audio_bytes,
-                                                                  language=language if language in LANGUAGE_CODES else "")
-    except ModelEndpointError as failed:
-        raise TranscriptionHostError(f"The voice-to-text server did not write the recording down: {failed}") from failed
-
-
 def transcribe_words_here(audio_bytes: bytes,
                           language: str) -> dict:
-    """Give me the same document as `transcribe_words`, always by Whisper on this machine: what a model server that answers
-    `POST /v1/audio/transcriptions` with `timestamp_granularities[]=word` runs. Times are seconds from the recording's start."""
+    """Give me the verbose JSON of a recording: `text`, `language`, `duration`, every word with its `start` and `end` second
+    in `words` and the sentences in `segments`: what a request with `timestamp_granularities[]=word` runs. Times are seconds
+    from the recording's start."""
 
     _check_recording(audio_bytes=audio_bytes, max_bytes=MAX_WORDS_AUDIO_BYTES)
     sound = decode_recording(audio_bytes=audio_bytes)

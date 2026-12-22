@@ -3,23 +3,14 @@
     "Copy this file to playbook.local.json and set your own values. playbook.local.json is never committed.",
     "It overrides playbook.default.json; leave out any key you do not need."
   ],
-  "lmstudioBaseUrl": "http://localhost:1234/v1",
   "_comment_models": "modelsDir is the folder every download goes to (empty: assets/downloaded/models in the repository). extraModelsDirs lists more folders that already hold downloaded models, searched in order after it, such as a model kept on this computer's own disk while the rest sit on an external drive; each holds its Hugging Face models in a `huggingface` folder.",
   "modelsDir": "",
   "extraModelsDirs": [],
-  "providers": {
-    "_comment": "Every model the program uses is a model server named by URL: `mvs-sp serve-models` on the computer that has the models, or any server that speaks the same requests. A kind with no URL is refused by name. The presenter takes a list, tried in order.",
-    "speech": {"url": "http://localhost:8791/v1"},
-    "transcription": {"url": "http://localhost:8791/v1"},
-    "image": {"url": "http://localhost:8791/v1"},
-    "backgroundRemoval": {"url": "http://localhost:8791/v1"},
-    "pointing": {"url": "http://localhost:8791/v1"},
-    "svgDrawing": {"url": "http://localhost:8791/v1"},
-    "video": {"url": "http://localhost:8791/v1"},
-    "voiceSplit": {"url": "http://localhost:8791/v1"},
-    "presenter": {"urls": ["http://localhost:8791/v1"]}
-  },
-  "_comment_music_video": "On the computer that runs `mvs-sp serve-models` for the music video: Wan2GP's folder and Python (the video models run in it) and the Python of an environment that holds `demucs` (the voice split).",
+  "_comment_modelServer": "The minutes an unused model stays in memory: idleMinutes for every model, idleMinutesByModel for one model by its id; 0 never frees it.",
+  "modelServer": {"idleMinutes": 30, "idleMinutesByModel": {}},
+  "_comment_programs": "Models that run in a program of their own: the folder of each music program, FlashHead's folder (and, on an NVIDIA card, its Python), Wan2GP's folder and Python (the video models and Vidu S3 Avatar run in it) and the Python of an environment that holds `demucs` (the voice split).",
+  "music": {"aceStep": {"directory": ""}, "stableAudio": {"directory": "", "python": ""}},
+  "presenter": {"flashheadDir": "", "flashheadPython": ""},
   "videoModels": {"wan2gpDir": "", "wan2gpPython": ""},
   "voiceSplit": {"python": ""}
 }

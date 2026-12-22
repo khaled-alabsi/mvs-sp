@@ -4,7 +4,6 @@ installer is a stand-in that records what it was asked for."""
 
 from __future__ import annotations
 
-import argparse
 import logging
 import sys
 

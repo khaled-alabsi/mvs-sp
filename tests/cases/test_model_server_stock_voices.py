@@ -175,7 +175,7 @@ def test_every_listed_voice_is_accepted_by_its_engine_defect():
                 elif engine == "tiny-voca":
                     assert voice_id in tiny_voca_speech_service.VOICES, voice_id
                 elif engine == "nano":
-                    assert nano_speech_service.is_nano_voice(voice=voice_id), voice_id
+                    assert voice_id in nano_speech_service.NANO_VOICES, voice_id
             except (tts_service.NarrationUnavailable, pocket_english_speech_service.PocketEnglishUnavailable,
                     AssertionError) as refused:
                 refusal_list.append((engine, voice_id, str(refused)))

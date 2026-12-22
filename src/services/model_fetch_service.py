@@ -3,16 +3,12 @@
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
-import urllib.request
 from pathlib import Path
 
 HF_TOKEN_ENV = "HF_TOKEN"                                     # the person's Hugging Face token; none: an anonymous download
-HF_API_URL = "https://huggingface.co/api/models/{repository}"
 HF_FILE_URL = "https://huggingface.co/{repository}/resolve/{revision}/{file_name}"
-LIST_TIMEOUT_S = 60
 # a connection under 1 MB a second for 2 minutes is dropped and continued where it stopped, up to 20 times
 STALL_ARGUMENT_LIST = ["-C", "-", "--speed-limit", "1048576", "--speed-time", "120", "--retry", "20", "--retry-all-errors"]
 
@@ -41,19 +37,6 @@ def fetch_file(url: str,
     if done.returncode != 0:
         raise ModelFetchError(f"could not fetch {target_path.name} from {url}: {done.stderr.strip() or done.returncode}")
     partial_path.replace(target_path)
-
-
-def list_repository_file_names(repository: str) -> list[str]:
-    """Give me the name of every file in the Hugging Face repository `repository`."""
-
-    request = urllib.request.Request(url=HF_API_URL.format(repository=repository))
-    token = os.environ.get(HF_TOKEN_ENV, "")
-    if token:
-        request.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(url=request, timeout=LIST_TIMEOUT_S) as reply:
-        sibling_list = json.loads(reply.read())["siblings"]
-
-    return [sibling["rfilename"] for sibling in sibling_list]
 
 
 def fetch_repository_files(repository: str,

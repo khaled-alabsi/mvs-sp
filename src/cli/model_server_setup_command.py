@@ -13,7 +13,7 @@ from models.server_model_errors import ModelInstallFailedError
 from models.server_model_spec import ServerModelSetupHandles
 from models.server_model_spec import ServerModelSpec
 from services import server_model_service
-from services import skill_mode_setup_service
+from utils import disk_space_utils
 
 __all__ = ["add_model_server_setup_arguments", "cmd_setup_model_server"]
 
@@ -32,7 +32,7 @@ def add_model_server_setup_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def _format_size(size_bytes: int | None) -> str:
-    return "size unknown" if size_bytes is None else skill_mode_setup_service.format_size(size_bytes)
+    return "size unknown" if size_bytes is None else disk_space_utils.format_size(size_bytes)
 
 
 def _render_overview(args: argparse.Namespace,
@@ -42,7 +42,7 @@ def _render_overview(args: argparse.Namespace,
                      free_bytes: int) -> None:
     """Print every model with its number, what it does, its download and whether it is installed, and the free disk."""
 
-    args.logger.info(f"Free disk where the models go: {skill_mode_setup_service.format_size(free_bytes)}")
+    args.logger.info(f"Free disk where the models go: {disk_space_utils.format_size(free_bytes)}")
     for number, model in enumerate(model_list, start=1):
         state_text = "not installed" if model in missing_model_list else "installed"
         args.logger.info(f"{number}. {model.name} ({model.kind}), {_format_size(size_dict[model.name])}, {state_text}")
@@ -79,7 +79,7 @@ def cmd_setup_model_server(args: argparse.Namespace,
     model_list = server_model_service.list_server_models(platform_name=sys.platform)
     missing_model_list = handles.list_missing_models(model_list)
     size_dict = {model.name: handles.find_download_size_bytes(model) for model in model_list}
-    free_bytes = skill_mode_setup_service.find_free_disk_bytes(folder=config.MODELS_DIR)
+    free_bytes = disk_space_utils.find_free_disk_bytes(folder=config.MODELS_DIR)
 
     # 1. the models, with what each does, costs and whether it is here
     _render_overview(args=args, model_list=model_list, missing_model_list=missing_model_list, size_dict=size_dict,
@@ -111,11 +111,11 @@ def cmd_setup_model_server(args: argparse.Namespace,
 
     # 3. the download, after the answer to the one question
     known_size_list = [size_dict[model.name] for model in to_install_list if size_dict[model.name] is not None]
-    size_text = skill_mode_setup_service.format_size(sum(known_size_list))
+    size_text = disk_space_utils.format_size(sum(known_size_list))
     if len(known_size_list) < len(to_install_list):
         size_text = f"at least {size_text}"
     if sum(known_size_list) > free_bytes:
-        args.logger.warning(f"Only {skill_mode_setup_service.format_size(free_bytes)} is free and {size_text} is to "
+        args.logger.warning(f"Only {disk_space_utils.format_size(free_bytes)} is free and {size_text} is to "
                             f"download.")
     if not args.is_confirmed:
         try:

@@ -1,8 +1,7 @@
 """Voice personalities: the files of `assets/voice-personalities/` that say who a speaker is, which mood each kind of line gets,
-and how each voice engine speaks every mood. A project or a run names one by its file's name (`iri`); the voice then speaks each
-mood with that personality's numbers instead of the default table of `playbook.default.json`, and a worker
-gives the lines their moods by the personality's rules. `custom` is no personality: the person writes the mood tags in the words
-themselves, and the default table speaks them."""
+and how each voice engine speaks every mood. A request names one by its file's name (`iri`); the voice then speaks each mood with
+that personality's numbers instead of the default table of `playbook.default.json`. `custom` is no personality: the default
+table speaks the moods."""
 
 from __future__ import annotations
 
@@ -12,17 +11,14 @@ from pathlib import Path
 
 import config
 from config import Zonos3SteerSettings
-from models.voice_personality import LINE_KINDS, VoicePersonalitySpec
+from models.voice_personality import VoicePersonalitySpec
 from models.voice_personality_errors import VoicePersonalityUnknown
 
 PERSONALITY_DIR = config.PLAYBOOK_ROOT / "assets" / "voice-personalities"
 CUSTOM_PERSONALITY = "custom"                                 # the menu's choice for "I write the mood tags myself"
-KIND_WORDS = {"greeting": "a greeting", "number": "a number", "question": "a question", "goodResult": "a good result",
-              "badResult": "a bad result", "goodbye": "a goodbye", "fact": "a plain fact"}   # a kind of line as the workers' text says it
 
 __all__ = ["CUSTOM_PERSONALITY", "VoicePersonalityUnknown", "list_personality_ids", "load_personality", "list_personalities",
-           "find_chatterbox_moods", "find_zonos3_moods", "find_zonos3_steer", "find_speed", "find_mood_for_kind",
-           "build_worker_text", "is_personality"]
+           "find_chatterbox_moods", "find_zonos3_moods", "find_zonos3_steer"]
 
 
 @lru_cache(maxsize=None)
@@ -46,12 +42,6 @@ def list_personality_ids() -> list[str]:
     """Give me the names of the personalities, in the order its menu shows them."""
 
     return [personality.id for personality in list_personalities()]
-
-
-def is_personality(name: str) -> bool:
-    """Is `name` a personality of the folder (not empty, and not `custom`)?"""
-
-    return bool(name) and name != CUSTOM_PERSONALITY and (PERSONALITY_DIR / f"{name}.json").is_file()
 
 
 def load_personality(name: str) -> VoicePersonalitySpec:
@@ -107,37 +97,3 @@ def find_zonos3_steer(personality: str) -> Zonos3SteerSettings | None:
         return active.zonos3_steer
 
     return config.settings.narration.zonos3.steer
-
-
-def find_speed(personality: str) -> float:
-    """Give me how many times the voice's own pace the personality speaks at (1.0 for no personality)."""
-
-    active = _find_active_personality(name=personality)
-
-    return active.speed if active is not None else 1.0
-
-
-def find_mood_for_kind(personality: str,
-                       kind: str) -> str:
-    """Give me the mood the personality gives a line of this kind (`greeting`, `number`, `question`, `goodResult`, `badResult`,
-    `goodbye` or `fact`); a kind that is not one of these is refused by name."""
-
-    if kind not in LINE_KINDS:
-        raise ValueError(f"{kind!r} is not a kind of line: the kinds are {', '.join(LINE_KINDS)}")
-    active = load_personality(name=personality)
-
-    return active.mood_by_kind.model_dump(by_alias=True)[kind]
-
-
-def build_worker_text(personality: str) -> str:
-    """Give me what a worker who gives the lines their moods reads about the personality: who she is, the mood of each kind of
-    line, her rules, and some example lines with their moods."""
-
-    active = load_personality(name=personality)
-    by_kind = active.mood_by_kind.model_dump(by_alias=True)
-    kind_lines = "\n".join(f"- {KIND_WORDS[kind]}: {by_kind[kind]}" for kind in LINE_KINDS)
-    rule_lines = "\n".join(f"- {rule}" for rule in active.rules)
-    example_lines = "\n".join(f"- ({example.mood}) {example.text}" for example in active.examples)
-
-    return (f"The voice personality is {active.title}. {active.who}\n\nThe mood of each kind of line:\n{kind_lines}\n\n"
-            f"Her rules:\n{rule_lines}\n\nExample lines, with the mood each is said in:\n{example_lines}")

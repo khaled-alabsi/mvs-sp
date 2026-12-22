@@ -13,6 +13,7 @@ import soundfile
 from support import harness
 
 import config
+from models.speech_request import SpeechRequest
 from services import chatterbox_speech_service, tts_service
 
 
@@ -27,20 +28,6 @@ def _with_recording(recording: str):
         config.settings.narration = old_narration
 
     return restore
-
-
-def test_the_chatterbox_copy_voice_is_spoken_by_chatterbox_whatever_engine_the_language_has():
-    copy = tts_service._build_speech_request(engine="kokoro", voice="chatterbox-copy", speed=1.0, language="en",
-                                             mood="calm", text="Hello.")
-    quick = tts_service._build_speech_request(engine="kokoro", voice="chatterbox-copy@1.15", speed=1.0, language="en",
-                                              mood="calm", text="Hello.")
-    puck = tts_service._build_speech_request(engine="kokoro", voice="am_puck", speed=1.0, language="en", mood="calm",
-                                             text="Hello.")
-    harness.check("chatterbox-copy (with or without a speed) is asked of chatterbox, am_puck of kokoro",
-                  (copy.engine, quick.engine, puck.engine) == ("chatterbox", "chatterbox", "kokoro"),
-                  f"{copy.engine}, {quick.engine}, {puck.engine}")
-    harness.check("the project's chatterbox-copy is the narrator's voice in English",
-                  tts_service.find_narrator_voice(language="en", face_voice="chatterbox-copy") == "chatterbox-copy")
 
 
 def test_chatterbox_copies_the_owners_recording_at_1_25_unless_the_voice_names_its_own_speed():
@@ -62,9 +49,9 @@ def test_chatterbox_copies_the_owners_recording_at_1_25_unless_the_voice_names_i
             tts_service.ENGINES["chatterbox"](text="Hello.", voice="chatterbox-copy", speed=1.0, language="en", mood="calm")
             tts_service.ENGINES["chatterbox"](text="Hello.", voice="chatterbox-copy@1.0", speed=0.9, language="en",
                                               mood="calm")
-            request = tts_service._build_speech_request(engine="kokoro", voice="chatterbox-copy", speed=1.0, language="en",
-                                                        mood="calm", text="Hello.")
-            tts_service.synthesize_speech(request)
+            tts_service.synthesize_speech(request=SpeechRequest(engine="chatterbox", voice="chatterbox-copy", text="Hello.",
+                                                                speed=1.0, language="en", mood="calm", exaggeration=0.3,
+                                                                cfg_weight=0.5))
         finally:
             restore()
             tts_service.chatterbox_speech_service.speak_chatterbox = original

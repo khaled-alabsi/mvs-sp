@@ -30,13 +30,10 @@ from cli import serve_models_command
 from model_server import http_server
 from models.host_device import HostDeviceSpec
 from models.ideogram_draw_request import IdeogramDrawRequest
-from models.image_generation_errors import PictureNotMadeError
-from models.image_model_spec import PictureNeedRequest
 from models.server_model_spec import ServerModelSetupHandles
 from services import asset_fetch_service
 from services import ideogram_image_service
 from services import image_generation_service
-from services import model_endpoint_client
 from services import server_model_service
 
 MAC = HostDeviceSpec("mlx", "mps")
@@ -346,20 +343,6 @@ def test_a_mac_loads_the_fp8_build_and_every_other_machine_the_nf4_build_and_a_m
     harness.check("the setup says it is gated, and says what it draws and that it takes reference pictures",
                   mac_model.is_gated is True and "reference pictures" in mac_model.does and "whole scenes" in mac_model.does,
                   mac_model.does)
-
-
-def test_a_fetch_without_a_name_never_downloads_ideogram_and_a_fetch_with_its_name_downloads_the_machines_build():
-    unasked = {repository for repository, _ in asset_fetch_service._list_models_to_fetch(image_model_names=None,
-                                                                                         platform_name="darwin")}
-    harness.check("no name: neither build is fetched, since it is gated, 14 to 21 GB and non-commercial",
-                  not unasked & {"ideogram-ai/Ideogram-4.6-dev-fp8", "ideogram-ai/Ideogram-4.6-dev-nf4"}, str(unasked))
-    named_on_mac = asset_fetch_service._list_models_to_fetch(image_model_names=["ideogram"], platform_name="darwin")
-    named_on_windows = asset_fetch_service._list_models_to_fetch(image_model_names=["ideogram"], platform_name="win32")
-    patterns = ("transformer/*", "vae/*", "text_encoder/*", "tokenizer/*")
-    harness.check("named on a Mac: the fp8 build with its four folders",
-                  ("ideogram-ai/Ideogram-4.6-dev-fp8", patterns) in named_on_mac, str(named_on_mac))
-    harness.check("named on Windows: the nf4 build with its four folders",
-                  ("ideogram-ai/Ideogram-4.6-dev-nf4", patterns) in named_on_windows, str(named_on_windows))
 
 
 def test_the_weights_folder_is_found_in_the_models_folders_only_and_nothing_is_downloaded_to_find_it():
@@ -719,26 +702,3 @@ def test_the_environment_variable_is_set_when_it_is_unset_and_a_value_the_owner_
         os.environ.pop(HUB_KERNELS, None)
         if saved is not None:
             os.environ[HUB_KERNELS] = saved
-
-
-# ---------------------------------------------------------------- the studio's own pictures
-
-
-def _choose_listed(model_names: list[str],
-                   need: PictureNeedRequest) -> str | None:
-    with model_server_fakes.serving_picture_models(model_names=model_names):
-        endpoint = model_endpoint_client.find_endpoints(kind="image")[0]
-        try:
-            return image_generation_service._choose_server_model(endpoint=endpoint, need=need).name
-        except PictureNotMadeError:
-            return None
-
-
-def test_the_studio_draws_its_scenes_with_ideogram_only_when_no_other_scene_model_is_served_and_never_a_thing_on_its_own():
-    scene = PictureNeedRequest(draws="scene")
-    harness.check("a server with Z-Image and Ideogram draws the scene with Z-Image",
-                  _choose_listed(model_names=["zimage", "ideogram"], need=scene) == "zimage")
-    harness.check("a server with only Ideogram draws the scene with it",
-                  _choose_listed(model_names=["ideogram"], need=scene) == "ideogram")
-    harness.check("a server with only Ideogram draws no thing on its own: it draws scenes",
-                  _choose_listed(model_names=["ideogram"], need=image_generation_service.MAKE_NEED) is None)

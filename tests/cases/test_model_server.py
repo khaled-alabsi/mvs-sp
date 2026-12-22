@@ -1,6 +1,5 @@
-"""Speech through a model server: `tts_service.speak_animation` sends the animation to `providers.speech.url` as `POST
-/v1/audio/speech` and caches what comes back under the URL and the request; `mvs-sp serve-models` is the host-side server
-that answers it over the program's own engines. Every engine here is a stand-in: no model is loaded."""
+"""Speech through the model server: `POST /v1/audio/speech` is answered over the voice engines of this machine, and
+`/v1/voices` lists and saves voices. Every engine here is a stand-in: no model is loaded."""
 
 from __future__ import annotations
 
@@ -58,35 +57,6 @@ class _StandInEngine:
         return model_server_fakes.build_tone(seconds=0.5), model_server_fakes.SAMPLE_RATE
 
 
-class _Seams:
-    """The engines, the cache folder, the narration and the provider settings a test replaces, put back by `restore`."""
-
-    def __init__(self,
-                 engine_dict: dict,
-                 language_engine: str,
-                 speech_url: str) -> None:
-        self.saved_engine_dict = {name: tts_service.ENGINES[name] for name in engine_dict}
-        self.saved_cache_dir = tts_service.CACHE_DIR
-        self.saved_narration = config.settings.narration
-        self.saved_providers = config.settings.providers
-        tts_service.ENGINES.update(engine_dict)
-        tts_service.CACHE_DIR = Path(tempfile.mkdtemp())
-        config.settings.narration = self.saved_narration.model_copy(update={"engines": {"en": language_engine},
-                                                                            "voices": {"en": "voice-one"},
-                                                                            "word_speakers": {}})
-        self.use_url(speech_url)
-
-    def use_url(self,
-                speech_url: str) -> None:
-        config.settings.providers = config.Settings(**{"providers": {"speech": {"url": speech_url}}}).providers
-
-    def restore(self) -> None:
-        tts_service.ENGINES.update(self.saved_engine_dict)
-        tts_service.CACHE_DIR = self.saved_cache_dir
-        config.settings.narration = self.saved_narration
-        config.settings.providers = self.saved_providers
-
-
 def _build_wav_with_silent_edges() -> bytes:
     silence = np.zeros(model_server_fakes.SAMPLE_RATE, dtype=np.float32)
     samples = np.concatenate([silence, model_server_fakes.build_tone(seconds=0.5), silence])
@@ -94,114 +64,6 @@ def _build_wav_with_silent_edges() -> bytes:
     soundfile.write(file=buffer, data=samples, samplerate=model_server_fakes.SAMPLE_RATE, format="WAV", subtype="PCM_16")
 
     return buffer.getvalue()
-
-
-def _read_seconds(wav_path: Path) -> float:
-    samples, rate = soundfile.read(file=wav_path)
-
-    return len(samples) / rate
-
-
-def _build_wav_server() -> model_server_fakes.StandInServer:
-    return model_server_fakes.StandInServer(status=200, content_type="audio/wav", body=_build_wav_with_silent_edges())
-
-
-def test_an_animation_is_sent_to_the_speech_url_as_an_openai_speech_request_and_comes_back_trimmed():
-    # Defect: the program could only speak with an engine loaded on the same machine, so a container with no GPU had no
-    # voice. Fix: with `providers.speech.url` set, `speak_animation` asks that server for the animation.
-    server = _build_wav_server()
-    engine = _StandInEngine()
-    seams = _Seams(engine_dict={"kokoro": engine}, language_engine="kokoro", speech_url=server.build_url())
-    try:
-        with model_server_fakes.serving(server):
-            animation_path = tts_service.speak_animation(text="A small doodle waves.", language="en", mood="calm")
-    finally:
-        seams.restore()
-    request = server.request_list[0]
-    body = json.loads(request.body)
-    harness.check("the path is /v1/audio/speech by POST", (request.method, request.path) == ("POST", "/v1/audio/speech"),
-                  str((request.method, request.path)))
-    harness.check("the body names the engine as the model, the voice, the text, the speed, WAV and the language",
-                  body == {"model": "kokoro", "voice": "voice-one", "input": "A small doodle waves.",
-                           "speed": config.settings.narration.language_speeds.get("en", config.settings.narration.speed),
-                           "response_format": "wav", "language": "en"}, str(body))
-    harness.check("the engine on this machine was not used", engine.call_list == [], str(engine.call_list))
-    seconds = _read_seconds(animation_path)
-    harness.check("the 2.5 second answer is trimmed of its silent edges", 0.5 <= seconds < 1.0, str(seconds))
-
-
-def test_the_mood_and_chatterbox_delivery_go_in_the_body_only_for_the_engines_that_act_them():
-    server = _build_wav_server()
-    seams = _Seams(engine_dict={"pocket": _StandInEngine(), "chatterbox": _StandInEngine()},
-                   language_engine="pocket", speech_url=server.build_url())
-    try:
-        with model_server_fakes.serving(server):
-            tts_service.speak_animation(text="One.", language="en", mood="excited")
-            config.settings.narration = config.settings.narration.model_copy(update={"engines": {"en": "chatterbox"}})
-            tts_service.speak_animation(text="Two.", language="en", mood="calm")
-    finally:
-        seams.restore()
-    pocket_body, chatterbox_body = (json.loads(request.body) for request in server.request_list)
-    calm = config.settings.narration.chatterbox_moods["calm"]
-    harness.check("pocket's body carries the mood as `instructions`", pocket_body.get("instructions") == "excited",
-                  str(pocket_body))
-    harness.check("chatterbox's body carries the delivery of its mood",
-                  chatterbox_body.get("exaggeration") == calm.exaggeration and chatterbox_body.get("cfg_weight") == calm.cfg_weight
-                  and chatterbox_body.get("instructions") == "calm", str(chatterbox_body))
-
-
-def test_the_animation_is_cached_under_the_url_and_the_whole_request():
-    first_server, second_server = _build_wav_server(), _build_wav_server()
-    seams = _Seams(engine_dict={"pocket": _StandInEngine()}, language_engine="pocket", speech_url=first_server.build_url())
-    try:
-        with model_server_fakes.serving(first_server), model_server_fakes.serving(second_server):
-            first = tts_service.speak_animation(text="Same.", language="en", mood="calm")
-            again = tts_service.speak_animation(text="Same.", language="en", mood="calm")
-            tts_service.speak_animation(text="Same.", language="en", mood="excited")
-            tts_service.speak_animation(text="Other.", language="en", mood="calm")
-            seams.use_url(second_server.build_url())
-            other_url = tts_service.speak_animation(text="Same.", language="en", mood="calm")
-    finally:
-        seams.restore()
-    harness.check("the same animation asked twice is one request and one file",
-                  len(first_server.request_list) == 3 and first == again, str(len(first_server.request_list)))
-    harness.check("a new mood and a new text are new requests", len(first_server.request_list) == 3,
-                  str(len(first_server.request_list)))
-    harness.check("a new URL is a new request and a new file",
-                  len(second_server.request_list) == 1 and other_url != first, str(len(second_server.request_list)))
-
-
-def test_a_server_that_refuses_or_answers_no_audio_is_named_by_its_url_and_status():
-    refusing = model_server_fakes.build_json_server(status=500, answer={"error": {"message": "out of memory"}})
-    not_audio = model_server_fakes.StandInServer(status=200, content_type="audio/wav", body=b"not a wav file")
-    seams = _Seams(engine_dict={"pocket": _StandInEngine()}, language_engine="pocket", speech_url=refusing.build_url())
-    try:
-        with model_server_fakes.serving(refusing), model_server_fakes.serving(not_audio):
-            for server, status, wanted in ((refusing, 500, "out of memory"), (not_audio, 200, "not a WAV")):
-                seams.use_url(server.build_url())
-                try:
-                    tts_service.speak_animation(text="Hello.", language="en")
-                    harness.check(f"{wanted!r} raises", False, "a file was made")
-                except ModelEndpointError as refused:
-                    harness.check(f"the error holds the URL, the status {status} and {wanted!r}",
-                                  refused.status == status and wanted in str(refused)
-                                  and f"{server.build_url()}/audio/speech" in str(refused), str(refused))
-    finally:
-        seams.restore()
-
-
-def test_with_no_speech_url_the_program_does_not_speak_and_names_the_setting_to_fill():
-    engine = _StandInEngine()
-    seams = _Seams(engine_dict={"kokoro": engine}, language_engine="kokoro", speech_url="")
-    message = ""
-    try:
-        tts_service.speak_animation(text="Local.", language="en", mood="calm")
-    except tts_service.NarrationUnavailable as unavailable:
-        message = str(unavailable)
-    finally:
-        seams.restore()
-    harness.check("the message names the setting to fill", "providers.speech.url" in message, message)
-    harness.check("the engine on this machine was not called", engine.call_list == [], str(engine.call_list))
 
 
 def test_the_speech_body_is_written_and_read_by_one_pair_of_functions_and_a_bad_body_is_refused_by_field():
@@ -368,39 +230,18 @@ def test_every_mood_of_the_settings_but_neutral_has_emotion_numbers_for_zonos3()
 
 
 def test_qwen3_tts_is_removed_and_a_name_an_earlier_run_saved_is_refused_by_name_with_the_reason():
-    # Qwen3-TTS was removed: it is not recommended and is never used. An earlier run saved its engine as a language's engine, as the
-    # engine of a request and in front of a project's voice; each is refused with one sentence naming the engine and the reason,
-    # never spoken by another engine.
+    # Qwen3-TTS was removed: it is not recommended and is never used. A request that still names it is refused with one sentence
+    # naming the engine and the reason, never spoken by another engine.
     harness.check("the engine is no longer in the program", "qwen3-tts" not in tts_service.ENGINES, str(sorted(tts_service.ENGINES)))
     harness.check("its stock voices are no longer listed",
                   stock_voice_service.list_stock_voices(engine="qwen3-tts") == [], "the voice file still lists them")
-    saved_engine_dict = config.settings.narration.engines
-    saved_voice_dict = config.settings.narration.voices
-    config.settings.narration.engines = {"en": "qwen3-tts"}
-    config.settings.narration.voices = {"en": "Ryan"}
-    try:
-        tts_service.find_voice("en")
-        harness.check("a language set to the removed engine is refused", False, "it was found")
-    except tts_service.NarrationUnavailable as refused:
-        harness.check("a language set to the removed engine is refused, naming it and the reason",
-                      "'qwen3-tts' was removed" in str(refused) and "never used" in str(refused), str(refused))
-    finally:
-        config.settings.narration.engines = saved_engine_dict
-        config.settings.narration.voices = saved_voice_dict
-    for voice_text in ("qwen3-tts:Ryan", "qwen3-tts:"):
-        try:
-            tts_service.split_engine_voice(voice_text)
-            harness.check(f"the project's voice {voice_text!r} is refused", False, "it was read")
-        except tts_service.NarrationUnavailable as refused:
-            harness.check(f"the project's voice {voice_text!r} is refused, naming the engine and the reason",
-                          "'qwen3-tts' was removed" in str(refused) and "never used" in str(refused), str(refused))
     try:
         tts_service.synthesize_speech(SpeechRequest(engine="qwen3-tts", voice="Ryan", text="Hi.", speed=1.0, language="en", mood="sad"))
         harness.check("a request for the removed engine is refused", False, "it was spoken")
     except tts_service.NarrationUnavailable as refused:
-        harness.check("a request for the removed engine is refused, naming the engines there are",
-                      "'qwen3-tts' was removed" in str(refused) and "zonos3" in str(refused), str(refused))
-    harness.check("a voice of another engine still reads", tts_service.split_engine_voice("zonos3:Wyatt") == ("zonos3", "Wyatt"))
+        harness.check("a request for the removed engine is refused, naming the reason and the engines there are",
+                      "'qwen3-tts' was removed" in str(refused) and "never used" in str(refused) and "zonos3" in str(refused),
+                      str(refused))
 
 
 def _build_zonos3_request(text: str,
@@ -460,34 +301,6 @@ def test_zonos3_copies_a_saved_sound_by_its_speaker_and_speaks_through_zyphras_s
                   and body["controls"] == {"emotions.happy": 3} and "speaker_embedding_id" not in body, str(body)[:200])
     harness.check("the answer's samples come back at the server's rate", rate == model_server_fakes.SAMPLE_RATE
                   and len(samples) > rate, str((rate, len(samples))))
-
-
-def test_a_voice_that_names_its_engine_is_asked_of_that_engine_whatever_the_language_has_and_a_saved_sound_goes_with_it():
-    case_list = (("zonos3:Wyatt", "zonos3", "Wyatt"), ("velvet:alba", "velvet", "alba"), ("bf_emma", "", "bf_emma"),
-                 ("clone:mum", "", "clone:mum"), ("chatterbox:clone:mum@1.1", "chatterbox", "clone:mum@1.1"),
-                 ("pocket-jean@1.2", "", "pocket-jean@1.2"), ("stranger:voice", "", "stranger:voice"))
-    for voice, expected_engine, expected_rest in case_list:
-        found = tts_service.split_engine_voice(voice)
-        harness.check(f"{voice!r} is the engine {expected_engine!r} and the voice {expected_rest!r}",
-                      found == (expected_engine, expected_rest), str(found))
-    server = _build_wav_server()
-    seams = _Seams(engine_dict={"kokoro": _StandInEngine()}, language_engine="kokoro", speech_url=server.build_url())
-    try:
-        with model_server_fakes.serving(server):
-            tts_service.speak_animation(text="One.", language="en", mood="curious", voice="zonos3:Wyatt")
-            tts_service.speak_animation(text="Two.", language="en", mood="calm", voice="chatterbox:clone:mum")
-            harness.check("the narrator voice that names an engine is kept as it is, and names its engine",
-                          tts_service.find_narrator_voice(language="en", face_voice="velvet:alba") == "velvet:alba"
-                          and tts_service.find_final_engine(voice="zonos3:Wyatt", language="en") == "zonos3")
-    finally:
-        seams.restore()
-    first, second = (json.loads(request.body) for request in server.request_list)
-    harness.check("the server is asked as model zonos3 for the voice Wyatt with the mood as instructions",
-                  (first["model"], first["voice"], first["instructions"]) == ("zonos3", "Wyatt", "curious"), str(first))
-    harness.check("a Chatterbox copy of a saved sound is asked as model chatterbox, with its delivery",
-                  (second["model"], second["voice"], second.get("exaggeration")) == ("chatterbox", "clone:mum",
-                                                                                     config.settings.narration.chatterbox_moods["calm"].exaggeration),
-                  str(second))
 
 
 def test_a_sound_is_saved_through_the_server_listed_with_the_stock_voices_and_a_form_without_a_name_is_refused():
@@ -583,8 +396,7 @@ def test_a_voice_made_from_a_description_is_saved_and_a_form_with_no_name_or_no_
 def test_the_models_of_zonos3_are_fetched_on_first_use_and_never_again_once_they_are_there():
     fetched_list: list[str] = []
     archive_list: list[str] = []
-    saved_fetch, saved_archive, saved_list = (model_fetch_service.fetch_file, model_fetch_service.fetch_archive,
-                                              model_fetch_service.list_repository_file_names)
+    saved_fetch, saved_archive = model_fetch_service.fetch_file, model_fetch_service.fetch_archive
 
     def fake_fetch_file(url: str, target_path: Path, header_argument_list: list[str]) -> None:
         fetched_list.append(url.removeprefix("https://huggingface.co/"))
@@ -597,7 +409,6 @@ def test_the_models_of_zonos3_are_fetched_on_first_use_and_never_again_once_they
 
     model_fetch_service.fetch_file = fake_fetch_file
     model_fetch_service.fetch_archive = fake_fetch_archive
-    model_fetch_service.list_repository_file_names = lambda repository: ["config.json", "model.safetensors", "speech_tokenizer/a.json"]
     root = Path(tempfile.mkdtemp())
     try:
         with _narration_with(zonos3=config.Zonos3Settings(model_dir=str(root / "gguf"), source_dir=str(root / "src"))):
@@ -617,5 +428,4 @@ def test_the_models_of_zonos3_are_fetched_on_first_use_and_never_again_once_they
                           [name.rpartition("/")[2] for name in fetched_list] == ["zac-encoder.gguf", "ssl-teacher.gguf"],
                           str(fetched_list))
     finally:
-        model_fetch_service.fetch_file, model_fetch_service.fetch_archive, model_fetch_service.list_repository_file_names = (
-            saved_fetch, saved_archive, saved_list)
+        model_fetch_service.fetch_file, model_fetch_service.fetch_archive = saved_fetch, saved_archive

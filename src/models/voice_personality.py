@@ -8,8 +8,6 @@ from pydantic.alias_generators import to_camel
 
 from config import Zonos3SteerSettings
 
-LINE_KINDS = ("greeting", "number", "question", "goodResult", "badResult", "goodbye", "fact")   # the kinds of line a personality sets a mood for
-
 
 class _PersonalityFile(BaseModel):
     """The shape every part of a personality file has: camelCase keys, and a misspelled key is an error."""
