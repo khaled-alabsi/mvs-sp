@@ -1,0 +1,23 @@
+# environments and caches
+.venv
+node_modules
+__pycache__/
+*.pyc
+*.egg-info/
+.cache/
+.DS_Store
+# scratch files
+temp/
+# the page to try the services: its built files and its browser test reports
+model-server-ui/dist/
+model-server-ui/test-results/
+model-server-ui/playwright-report/
+# downloaded voices and models
+/assets/downloaded
+/models/
+# sounds saved to copy a voice from: a person's voice never goes into git
+/voices/
+# this machine's own settings
+playbook.local.json
+playbook.*.local.json
+.env
