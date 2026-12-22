@@ -258,19 +258,19 @@ export function buildSlab(kind, wide = 1, high = 1.6, thick = 0.22) {
   return join([body, frame, plinth]);
 }
 
-function buildCross(high = 2.2) {
-  const arm = high * 0.3;
-  const thick = 0.17;
-  const bar = high * 0.07;
-  const shape = new THREE.Shape([[-bar * 1.2, 0], [bar * 1.2, 0], [bar, high * 0.62], [arm, high * 0.62], [arm, high * 0.76], [bar, high * 0.76], [bar * 1.15, high],
-                                 [-bar * 1.15, high], [-bar, high * 0.76], [-arm, high * 0.76], [-arm, high * 0.62], [-bar, high * 0.62]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const body = new THREE.ExtrudeGeometry(shape, bevel(thick, 0.035)).translate(0, 0, -thick / 2);
-  const ring = new THREE.TorusGeometry(high * 0.17, high * 0.032, 6, 32).translate(0, high * 0.69, 0);
-  const boss = new THREE.SphereGeometry(high * 0.045, 12, 8).scale(1, 1, 0.6).translate(0, high * 0.69, thick / 2 + 0.03);
-  const plinth = new THREE.BoxGeometry(high * 0.34, 0.28, 0.5, 5, 2, 3).translate(0, 0.1, 0);
+// A column broken off high up, its top slanted
+function buildBrokenColumn(high = 2) {
+  const shaft = new THREE.CylinderGeometry(0.24, 0.3, high, 18, 10).translate(0, 0.4 + high / 2, 0);
+  const at = shaft.attributes.position;
+  for (let index = 0; index < at.count; index += 1) {
+    if (at.getY(index) > 0.4 + high * 0.99) at.setY(index, at.getY(index) + at.getX(index) * 1.1 + Math.sin(at.getZ(index) * 23) * 0.07);
+  }
+  shaft.computeVertexNormals();
+  const rings = [0.46, 0.62].map((y) => new THREE.TorusGeometry(0.31, 0.055, 8, 24).rotateX(Math.PI / 2).translate(0, y, 0));
+  const plinth = new THREE.BoxGeometry(0.86, 0.42, 0.86, 4, 3, 4).translate(0, 0.19, 0);
   dent(plinth, 0.025, 7);
 
-  return join([body, ring, boss, plinth]);
+  return join([shaft, ...rings, plinth]);
 }
 
 function buildObelisk() {
@@ -289,7 +289,7 @@ export function stoneMaterial(more = {}) {
 }
 
 export function buildTombstones(random, isFree) {
-  const shapes = [buildSlab("round", 1, 1.6), buildSlab("gothic", 0.95, 1.85), buildSlab("shoulder", 1.15, 1.6), buildSlab("broken", 1, 1.5), buildCross(2.2), buildObelisk()];
+  const shapes = [buildSlab("round", 1, 1.6), buildSlab("gothic", 0.95, 1.85), buildSlab("shoulder", 1.15, 1.6), buildSlab("broken", 1, 1.5), buildBrokenColumn(), buildObelisk()];
   const material = stoneMaterial();
   const spotList = [];
   for (let row = 0; row < 24; row += 1) for (let column = -17; column <= 17; column += 1) {
@@ -460,7 +460,7 @@ function buildCrypt(material, door) {
   }
   const gable = new THREE.Shape([[-2.55, 0], [2.55, 0], [0, 1.35]].map(([x, y]) => new THREE.Vector2(x, y)));
   parts.push(new THREE.ExtrudeGeometry(gable, bevel(4.9, 0.08)).translate(0, 4.17, -2.55));
-  parts.push(block(0, 5.95, 2.1, 0.16, 1.1, 0.16), block(0, 6.15, 2.1, 0.66, 0.15, 0.16));
+  parts.push(block(0, 5.6, 2.1, 0.42, 0.4, 0.42), new THREE.ConeGeometry(0.2, 1.3, 4, 6).rotateY(Math.PI / 4).translate(0, 6.4, 2.1));          // a stone spike on the gable
   const stone = new THREE.Mesh(join(parts), material);
   const arch = new THREE.Shape();
   arch.moveTo(-0.62, 0);

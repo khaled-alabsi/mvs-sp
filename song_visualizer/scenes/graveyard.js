@@ -743,11 +743,11 @@ export function buildGraveyard({renderer, song, random}) {
       onTrack(lead + (isTall ? 0.09 : 0.12), isTall ? 9 : 22, eye).y += isTall ? 14 - s * 0.6 : 20;
       onTrack(lead - (isTall ? 0.24 : 0.33), isTall ? -1 : -4, look).y += 1;
     },
-    rideLegs: (s, side, shot, t) => {            // between the legs of the leading horses
+    rideLegs: (s, side, shot, t) => {            // near the ground before the leading horse, far enough to hold its head
       const horse = horseList[0];
       const angle = rideAngle(t, shot.loud) - horse.back / TRACK.radius;
-      onTrack(angle + 0.085 - s * 0.004, horse.side + side * 1.7, eye).y += 0.55;
-      onTrack(angle - 0.05, horse.side - side * 0.4, look).y += isTall ? 2.6 : 2.1;
+      onTrack(angle + 0.165 - s * 0.006, horse.side + side * 2.1, eye).y += 0.6;
+      onTrack(angle - 0.03, horse.side - side * 0.3, look).y += isTall ? 2.9 : 2.7;
     },
     dragonBack: (s, side, shot, t) => {          // riding behind its head, the graveyard far below
       dragonPath(t, eye);
