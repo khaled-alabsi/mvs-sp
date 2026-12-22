@@ -2,6 +2,7 @@
 // rough surface (stains, cracks, bumps) that the bones, stones, wood and iron share. Everything is a formula of the time.
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import {buildJawShape, buildSkullShape} from "./skulls.js";
 import {clamp, mix, smooth} from "./song.js";
 
 // ------------------------------------------------------------------------------------------------ noise
@@ -139,6 +140,7 @@ export function join(parts, colour = 0xffffff) {
       colours = new THREE.BufferAttribute(data, 3);
     }
     result.setAttribute("color", colours);
+    if (parts.every((other) => other.attributes.aTear)) result.setAttribute("aTear", one.attributes.aTear);
     if (isIndexed) result.setIndex(one.index);
     return result;
   });
@@ -184,68 +186,6 @@ function limb(from, to, thick, knob, sides, segments = 10) {
 }
 
 const ball = (x, y, z, size, sides, scale = [1, 1, 1]) => new THREE.SphereGeometry(size, sides, Math.max(4, sides - 2)).scale(...scale).translate(x, y, z);
-
-// The head without its lower jaw: round skull, deep eye sockets, brow, nose hole, cheek bones and teeth. Its origin is where the neck holds it
-function buildSkull(isFine) {
-  const shape = new THREE.SphereGeometry(1, isFine ? 72 : 26, isFine ? 56 : 20);
-  const spots = shape.attributes.position;
-  const data = new Float32Array(spots.count * 3);
-  const colour = new THREE.Color();
-  const d = new THREE.Vector3();
-  const near = (x, y, z) => d.distanceTo(new THREE.Vector3(x, y, z).normalize());
-  for (let index = 0; index < spots.count; index += 1) {
-    d.fromBufferAttribute(spots, index).normalize();
-    let [wide, high, deep] = [0.105, 0.112, 0.128];
-    let push = 1;
-    let dark = 0;
-    const eye = Math.min(near(0.4, -0.06, 0.9), near(-0.4, -0.06, 0.9));
-    if (eye < 0.4) {
-      push -= 0.5 * (1 - (eye / 0.4) ** 6);
-      dark = Math.max(dark, smooth(0.42, 0.34, eye));
-    } else if (eye < 0.55) push += 0.09 * Math.sin(((eye - 0.4) / 0.15) * Math.PI);                      // the rim of the socket
-    const nose = d.distanceTo(new THREE.Vector3(d.x * 0.0, -0.44, 0.9).normalize()) + Math.abs(d.x) * (d.y > -0.42 ? 1.3 : 0.25);
-    if (nose < 0.25) {
-      push -= 0.24 * (1 - (nose / 0.25) ** 4);
-      dark = Math.max(dark, smooth(0.26, 0.15, nose));
-    }
-    push += 0.09 * Math.exp(-(((d.y - 0.2) / 0.1) ** 2)) * smooth(0.55, 0.9, d.z);                       // brow
-    push += 0.12 * Math.exp(-((Math.min(near(0.75, -0.34, 0.6), near(-0.75, -0.34, 0.6)) / 0.22) ** 2));  // cheek bones
-    push -= 0.13 * Math.exp(-((Math.min(near(1, -0.12, 0.35), near(-1, -0.12, 0.35)) / 0.3) ** 2));       // temples
-    push += (noise3(d.x * 7, d.y * 7, d.z * 7) - 0.5) * 0.05;
-    let [x, y, z] = [d.x * wide * push, d.y * high * push, d.z * deep * push];
-    if (d.y < -0.25) {                                                                                    // the face narrows to the teeth
-      const low = smooth(-0.25, -0.75, d.y);
-      x *= 1 - low * 0.42;
-      z = d.z > 0 ? z + low * 0.028 : z * (1 - low * 0.55);
-    }
-    if (y < -0.07) y = -0.07 + (y + 0.07) * 0.3;
-    spots.setXYZ(index, x, y + 0.085, z + 0.012);
-    colour.copy(BONE).lerp(BONE_DARK, smooth(0.45, 0.75, noise3(d.x * 3, d.y * 3, d.z * 3)) * 0.7).multiplyScalar(1 - dark * 0.96).toArray(data, index * 3);
-  }
-  shape.setAttribute("color", new THREE.BufferAttribute(data, 3));
-  shape.computeVertexNormals();
-  const parts = [shape];
-  for (let tooth = 0; tooth < 10; tooth += 1) {
-    const turn = ((tooth - 4.5) / 4.5) * 1.05;
-    parts.push(paintBone(new THREE.CylinderGeometry(0.0062, 0.0038, 0.024 + (tooth === 2 || tooth === 7 ? 0.009 : 0), isFine ? 8 : 4)
-      .translate(Math.sin(turn) * 0.05, 0.0, 0.052 + Math.cos(turn) * 0.052)));
-  }
-  parts.push(paintBone(ball(0, -0.01, -0.02, 0.03, isFine ? 12 : 6)));      // where the neck goes in
-
-  return join(parts);
-}
-
-function buildJaw(isFine) {          // its origin is the joint beside the ears
-  const sides = isFine ? 9 : 5;
-  const parts = [tube([[-0.082, 0.004, 0], [-0.076, -0.058, 0.018], [-0.052, -0.078, 0.07], [0, -0.08, 0.116], [0.052, -0.078, 0.07], [0.076, -0.058, 0.018], [0.082, 0.004, 0]],
-                      (share) => 0.011 + 0.007 * Math.exp(-(((share - 0.5) / 0.13) ** 2)) + 0.004 * Math.exp(-(((share - 0.2) / 0.08) ** 2)) + 0.004 * Math.exp(-(((share - 0.8) / 0.08) ** 2)), sides, isFine ? 36 : 16)];
-  for (let tooth = 0; tooth < 10; tooth += 1) {
-    const turn = ((tooth - 4.5) / 4.5) * 0.98;
-    parts.push(new THREE.CylinderGeometry(0.0036, 0.0058, 0.022, isFine ? 8 : 4).translate(Math.sin(turn) * 0.048, -0.061, 0.052 + Math.cos(turn) * 0.052));
-  }
-
-  return join(parts.map((part) => paintBone(part)));
-}
 
 // Spine, ribs, breast bone, collar bones and shoulder blades. Its origin is the low end of the back
 function buildTorso(isFine) {
@@ -349,37 +289,62 @@ function buildShin(isFine) {         // with the knee cap and the foot
 }
 
 // ------------------------------------------------------------------------------------------------ cloth and armour
-// A torn piece of cloth: `place(u, v)` gives its points, its lower edge is ragged and it has holes
+// A piece of cloth: `place(u, v)` gives its points. Its ragged hem, holes and threads are torn out of it by its material (`aTear`)
 function rag(place, wide, high, seed) {
   const spots = [];
+  const tears = [];
   const indices = [];
   for (let row = 0; row <= high; row += 1) for (let column = 0; column <= wide; column += 1) {
-    const u = column / wide;
-    const ragged = row === high ? (noise3(column * 1.9 + seed, 3, 0) - 0.35) * 0.55 + (column % 2) * 0.09 : 0;
-    spots.push(...place(u, row / high - ragged * 0.6));
+    spots.push(...place(column / wide, row / high));
+    tears.push(column / wide, row / high, 1 + seed);
   }
   for (let row = 0; row < high; row += 1) for (let column = 0; column < wide; column += 1) {
-    if (row > 1 && noise3(column * 0.93 + seed * 3, row * 0.93, seed) > 0.72) continue;
     const a = row * (wide + 1) + column;
     indices.push(a, a + wide + 1, a + 1, a + 1, a + wide + 1, a + wide + 2);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
+  geometry.setAttribute("aTear", new THREE.Float32BufferAttribute(tears, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
   return geometry;
 }
 
+// deep folds that open toward the hem
+const fold = (u, v, phase) => (Math.sin(u * 29 + phase + v * 2) * 0.014 + Math.sin(u * 13 + phase * 2 - v * 3) * 0.012) * (0.35 + v * 1.4);
+
 const buildTabard = (isFine) => join([
-  rag((u, v) => [(u - 0.5) * (0.27 + v * 0.06), 0.5 - v * 0.72, 0.125 + Math.sin(u * 17) * 0.009 * (1 + v * 2) + v * 0.035 - Math.abs(u - 0.5) * 0.05], isFine ? 14 : 6, isFine ? 18 : 8, 2),
-  rag((u, v) => [(u - 0.5) * (0.3 + v * 0.12), 0.53 - v * 0.95, -0.14 - v * 0.09 + Math.sin(u * 15 + 2) * 0.018 * (1 + v * 2) + Math.abs(u - 0.5) * 0.08], isFine ? 14 : 6, isFine ? 20 : 8, 7)]);
+  // narrow at the collar, cut into a V that shows the breastbone, hanging askew
+  rag((u, v) => [(u - 0.5) * (0.2 + Math.min(1, v * 3) * 0.06 + v * 0.1) + (v * v) * 0.02, 0.5 - v * 0.78 - Math.max(0, 0.11 - Math.abs(u - 0.5) * 0.45) * (1 - v) ** 3 + (u - 0.5) * 0.05,
+                  0.128 + fold(u, v, 0) * 1.4 + v * 0.035 - Math.abs(u - 0.5) * 0.09], isFine ? 30 : 10, isFine ? 24 : 9, 2),
+  rag((u, v) => [(u - 0.5) * (0.3 + v * 0.14), 0.53 - v * 1.02, -0.145 - v * 0.09 + fold(u, v, 2) * 1.5 + Math.abs(u - 0.5) * 0.08], isFine ? 30 : 10, isFine ? 28 : 9, 7)]);
 
 const buildSkirt = (isFine) => join([rag((u, v) => {
   const turn = u * Math.PI * 2;
-  const wide = 0.14 + v * 0.07 + Math.sin(turn * 7) * 0.015 * (v + 0.3);
-  return [Math.sin(turn) * wide, 0.05 - v * 0.38, Math.cos(turn) * wide * 0.72 - 0.01];
-}, isFine ? 30 : 14, isFine ? 10 : 5, 11)]);
+  const wide = 0.14 + v * 0.08 + Math.sin(turn * 9 + v * 3) * 0.018 * (v + 0.2) + Math.sin(turn * 5) * 0.012 * v;
+  return [Math.sin(turn) * wide, 0.05 - v * 0.43, Math.cos(turn) * wide * 0.72 - 0.01];
+}, isFine ? 72 : 22, isFine ? 16 : 6, 11)]);
+
+// The tearing, for any cloth that has `aTear`: a ragged hem that ends in threads, and holes with frayed edges
+const TEAR = {
+  vertexHead: "attribute vec3 aTear; varying vec3 vTear;",
+  vertex: "vTear = aTear;",
+  head: "varying vec3 vTear;",
+  body: `
+    if (vTear.z > 0.5) {
+      vec3 tearAt = vec3(vTear.x * 8.0, vTear.y * 6.0, vTear.z * 5.3);
+      float torn = nFbm(tearAt * 1.25);
+      float thread = nSoft(vec3(vTear.x * 130.0, vTear.y * 5.0, vTear.z));
+      float hem = vTear.y + (torn - 0.5) * 0.75 + (nSoft(vec3(vTear.x * 27.0, vTear.z, 1.0)) - 0.5) * 0.2;
+      if (hem > 0.82 && thread < 0.42 + (hem - 0.82) * 2.6) discard;
+      float hole = torn + (thread - 0.5) * 0.09 + (nSoft(tearAt * 5.0) - 0.5) * 0.1;
+      if (hole < 0.34 && vTear.y > 0.18) discard;
+      // a tabard's sides are frayed too
+      if ((abs(vTear.z - 3.0) < 0.2 || abs(vTear.z - 8.0) < 0.2) && abs(vTear.x - 0.5) * 2.0 + (torn - 0.5) * 0.9 + (thread - 0.5) * 0.15 > 0.86) discard;
+      diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.34, 0.43, hole)) * mix(0.6, 1.0, smoothstep(0.82, 0.7, hem)) * (0.8 + thread * 0.4);
+    }`,
+};
 
 function buildHelmet(isFine) {
   const sides = isFine ? 36 : 14;
@@ -419,20 +384,25 @@ const PARTS = ["torso", "pelvis", "skull", "jaw", "eyes", "upperArm", "forearm",
 const TWICE = new Set(["upperArm", "forearm", "thigh", "shin"]);
 const shapeCache = new Map();
 
-function readShapes(isFine) {
-  if (!shapeCache.has(isFine)) {
-    const eyes = join([-0.04, 0.04].map((x) => new THREE.SphereGeometry(isFine ? 0.0105 : 0.0145, isFine ? 16 : 8, isFine ? 12 : 6).translate(x, 0.078, isFine ? 0.085 : 0.092)));
-    shapeCache.set(isFine, {torso: buildTorso(isFine), pelvis: buildPelvis(isFine), skull: buildSkull(isFine), jaw: buildJaw(isFine), eyes, upperArm: buildUpperArm(isFine),
+function readShapes(detail) {
+  if (!shapeCache.has(detail)) {
+    const isFine = detail > 0;
+    // a small ember deep in each socket
+    const eyes = join([-0.038, 0.038].map((x) => new THREE.SphereGeometry(isFine ? 0.0055 : 0.01, isFine ? 12 : 6, isFine ? 9 : 4).translate(x, 0.076, isFine ? 0.083 : 0.095)));
+    shapeCache.set(detail, {torso: buildTorso(isFine), pelvis: buildPelvis(isFine), skull: buildSkullShape(detail), jaw: buildJawShape(detail), eyes, upperArm: buildUpperArm(isFine),
                             forearm: buildForearm(isFine), thigh: buildThigh(isFine), shin: buildShin(isFine), tabard: buildTabard(isFine), skirt: buildSkirt(isFine),
                             helmet: buildHelmet(isFine), armour: buildArmour(isFine)});
   }
-  return shapeCache.get(isFine);
+  return shapeCache.get(detail);
 }
+
+// the forearm and hand alone, the elbow at its origin and the fingers downward
+export const readForearm = (detail = 1) => readShapes(detail).forearm;
 
 // `fine` sets how fine the surface is: a giant needs more stains on each unit of its own
 export function buildBoneMaterials({fine = 1} = {}) {
   const bone = roughen(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.68}), {freq: 26 * fine, bump: 0.011 / fine, crack: 0.75, stain: 0x5a4424, much: 0.75});
-  const cloth = roughen(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95, side: THREE.DoubleSide}), {freq: 40 * fine, bump: 0.008 / fine, crack: 0.2, stain: 0x2a2418, much: 0.8});
+  const cloth = roughen(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95, side: THREE.DoubleSide}), {freq: 40 * fine, bump: 0.008 / fine, crack: 0.2, stain: 0x2a2418, much: 0.8, ...TEAR});
   const metal = roughen(new THREE.MeshStandardMaterial({color: 0x6e7670, roughness: 0.42, metalness: 0.75, side: THREE.DoubleSide}), {freq: 22 * fine, bump: 0.012 / fine, crack: 0.5, stain: 0x241a10, much: 0.7, rust: 0x6a2c0c});
   const eyes = new THREE.MeshBasicMaterial({color: 0xffffff, fog: false});
 
@@ -441,7 +411,7 @@ export function buildBoneMaterials({fine = 1} = {}) {
 
 const scratch = {part: new THREE.Matrix4(), root: new THREE.Matrix4(), body: new THREE.Matrix4(), torso: new THREE.Matrix4(), skull: new THREE.Matrix4(), limb: new THREE.Matrix4(),
                  low: new THREE.Matrix4(), local: new THREE.Matrix4(), turn: new THREE.Quaternion(), euler: new THREE.Euler(), place: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1),
-                 size: new THREE.Vector3(), colour: new THREE.Color()};
+                 size: new THREE.Vector3(), colour: new THREE.Color(), broad: new THREE.Matrix4()};
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function local(x, y, z, rx, ry, rz, order = "XYZ", size = 1) {
@@ -450,9 +420,10 @@ function local(x, y, z, rx, ry, rz, order = "XYZ", size = 1) {
   return scratch.local.compose(scratch.place.set(x, y, z), scratch.turn, size === 1 ? scratch.one : scratch.size.set(size, size, size));
 }
 
-// `count` skeletons. `dress(number)` says what each wears: {tabard, skirt, helmet, armour, cloth, size, skullSize}
-export function buildSkeletons(count, {materials, isFine = false, dress = () => ({}), shadows = true}) {
-  const shapes = readShapes(isFine);
+// `count` skeletons. `dress(number)` says what each wears and how it is built: {tabard, skirt, helmet, armour, cloth, size, skullSize, chest,
+// thick, hand}. `detail`: 0 for the army, 1 for one seen close, 2 for a giant
+export function buildSkeletons(count, {materials, isFine = false, detail = isFine ? 1 : 0, dress = () => ({}), shadows = true}) {
+  const shapes = readShapes(detail);
   const group = new THREE.Group();
   const meshes = {};
   const materialOf = (name) => (name === "eyes" ? materials.eyes : name === "tabard" || name === "skirt" ? materials.cloth : name === "helmet" || name === "armour" ? materials.metal : materials.bone);
@@ -464,7 +435,7 @@ export function buildSkeletons(count, {materials, isFine = false, dress = () => 
     meshes[name] = mesh;
     group.add(mesh);
   }
-  const wearList = Array.from({length: count}, (_, number) => ({size: 1, skullSize: 1.2, ...dress(number)}));
+  const wearList = Array.from({length: count}, (_, number) => ({size: 1, skullSize: 1.12, chest: 1, thick: 1, hand: 1, ...dress(number)}));
   const white = new THREE.Color(1, 1, 1);
   wearList.forEach((wear, number) => {
     for (const name of PARTS) {
@@ -481,31 +452,36 @@ export function buildSkeletons(count, {materials, isFine = false, dress = () => 
     }
   };
   // `where`: {x, y, z, yaw}; `pose` as POSE_REST gives it
+  // a part drawn broader than its bone, without stretching what hangs from it
+  const broad = (matrix, wide, deep = wide, high = 1) => scratch.broad.copy(matrix).scale(scratch.size.set(wide, high, deep));
   group.set = (number, where, pose, eyeShine = 1) => {
     const wear = wearList[number];
     const {root, body, torso, skull, limb: upper, low, part} = scratch;
+    const {chest, thick, hand} = wear;
     root.copy(local(where.x, where.y, where.z, where.pitch ?? 0, where.yaw, 0, "YXZ", wear.size));
     body.multiplyMatrices(root, local(0, 0.93 + pose.y, 0, pose.lean, 0, pose.roll));
-    put("pelvis", number, body);
-    put("skirt", number, wear.skirt ? body : HIDDEN);
+    put("pelvis", number, broad(body, (chest + 1) / 2));
+    put("skirt", number, wear.skirt ? broad(body, (chest + 1) / 2) : HIDDEN);
     torso.multiplyMatrices(body, local(0, 0.04, 0, pose.bow, pose.twist, pose.tilt));
-    put("torso", number, torso);
-    put("tabard", number, wear.tabard ? torso : HIDDEN);
-    put("armour", number, wear.armour ? torso : HIDDEN);
+    put("torso", number, broad(torso, chest, 1 + (chest - 1) * 0.8));
+    put("tabard", number, wear.tabard ? broad(torso, chest) : HIDDEN);
+    put("armour", number, wear.armour ? broad(torso, chest) : HIDDEN);
     skull.multiplyMatrices(torso, local(0, 0.615, -0.01, pose.nod, pose.look, pose.cock, "YXZ", wear.skullSize));
     put("skull", number, skull);
     put("eyes", number, skull);
     put("helmet", number, wear.helmet ? skull : HIDDEN);
-    put("jaw", number, part.multiplyMatrices(skull, local(0, 0.036, 0.004, pose.jaw, 0, 0)));
+    put("jaw", number, part.multiplyMatrices(skull, local(0, 0.036, 0.004, 0.09 + pose.jaw * 0.85, 0, 0)));
     for (const [at, side, arm, leg] of [[0, -1, pose.armL, pose.legL], [1, 1, pose.armR, pose.legR]]) {
-      upper.multiplyMatrices(torso, local(side * 0.228, 0.51, -0.01, arm[0], 0, side * arm[1], "ZXY"));
-      put("upperArm", number * 2 + at, upper);
-      put("forearm", number * 2 + at, low.multiplyMatrices(upper, local(0, -0.31, 0, -arm[2], side * (arm[3] ?? 0), 0)));
-      upper.multiplyMatrices(body, local(side * 0.105, -0.022, 0, leg[0], 0, side * leg[1], "ZXY"));
-      put("thigh", number * 2 + at, upper);
-      put("shin", number * 2 + at, low.multiplyMatrices(upper, local(0, -0.44, 0, leg[2], 0, 0)));
+      upper.multiplyMatrices(torso, local(side * 0.228 * chest, 0.51, -0.01, arm[0], 0, side * arm[1], "ZXY"));
+      put("upperArm", number * 2 + at, broad(upper, thick));
+      low.multiplyMatrices(upper, local(0, -0.31, 0, -arm[2], side * (arm[3] ?? 0), 0));
+      put("forearm", number * 2 + at, broad(low, hand, hand, 1 + (hand - 1) * 0.35));
+      upper.multiplyMatrices(body, local(side * 0.105 * (chest + 1) / 2, -0.022, 0, leg[0], 0, side * leg[1], "ZXY"));
+      put("thigh", number * 2 + at, broad(upper, thick));
+      low.multiplyMatrices(upper, local(0, -0.44, 0, leg[2], 0, 0));
+      put("shin", number * 2 + at, broad(low, thick));
     }
-    scratch.colour.setRGB(4 * eyeShine, 1.25 * eyeShine, 0.1 * eyeShine);
+    scratch.colour.setRGB(3.2 * eyeShine, 0.82 * eyeShine, 0.05 * eyeShine);
     meshes.eyes.setColorAt(number, scratch.colour);
   };
   group.finish = () => {

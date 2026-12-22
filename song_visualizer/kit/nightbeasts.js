@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import {GLSL_NOISE, dent, join, noise3, roughen, tube} from "./bones.js";
 import {buildFlames} from "./graveyard_world.js";
+import {buildHorseHead} from "./skulls.js";
 import {clamp, mix} from "./song.js";
 
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -136,27 +137,15 @@ function horseShapes() {
     neck.push(tube([[0, y + 0.03, z - 0.04], [0, y + 0.13, z - 0.12]], (s) => 0.028 * (1 - s), 4, 2));
     neck.push(tube([[-0.11, y - 0.03, z], [0, y, z], [0.11, y - 0.03, z]], () => 0.022, 4, 4));
   }
-  // a long narrow head: brow, hollow cheeks, the thin nose bone, a deep lower jaw and two rows of teeth
-  neck.push(dent(tube([[0, 0.72, 0.42], [0, 0.76, 0.6], [0, 0.6, 0.8], [0, 0.4, 0.97], [0, 0.29, 1.06]], (s) => 0.12 * (1 - s) ** 1.4 + 0.042 + 0.018 * Math.exp(-(((s - 0.9) / 0.08) ** 2)), 14, 26).scale(0.62, 1, 1), 0.012, 16));
-  neck.push(tube([[0, 0.6, 0.48], [0, 0.44, 0.6], [0, 0.26, 0.9], [0, 0.19, 1.02]], (s) => 0.07 * (1 - s) + 0.022, 8, 16).scale(0.5, 1, 1));
-  for (const half of [-1, 1]) {
-    neck.push(tube([[half * 0.085, 0.76, 0.56], [half * 0.07, 0.62, 0.74], [half * 0.03, 0.44, 0.94]], (s) => 0.022 * (1 - s * 0.6), 5, 10));
-    for (let tooth = 0; tooth < 9; tooth += 1) {
-      const share = tooth / 8;
-      neck.push(new THREE.CylinderGeometry(0.009, 0.004, 0.055, 5).rotateX(-0.75).translate(half * mix(0.042, 0.022, share), mix(0.45, 0.245, share), mix(0.78, 1.04, share)));
-    }
-  }
-  for (const half of [-1, 1]) {
-    neck.push(new THREE.ConeGeometry(0.035, 0.17, 6).rotateX(-0.3).rotateZ(-half * 0.25).translate(half * 0.085, 0.9, 0.5));
-    neck.push(new THREE.TorusGeometry(0.058, 0.02, 6, 14).rotateY(half * 1.35).translate(half * 0.13, 0.72, 0.64));
-  }
-  const eyes = join([-1, 1].map((half) => new THREE.SphereGeometry(0.038, 10, 8).translate(half * 0.125, 0.72, 0.64)));
+  const eyes = join([-1, 1].map((half) => new THREE.SphereGeometry(0.022, 10, 8).translate(half * 0.076, 0.708, 0.605)));
   const BONE = 0x8f8362;
   const upper = join([bit([[0, 0, 0], [0, -0.33, -0.05], [0, -0.64, 0]], 0.075, 0.05)], BONE);
   const lower = join([bit([[0, 0, 0], [0, -0.3, 0.01], [0, -0.6, 0]], 0.048, 0.035), new THREE.CylinderGeometry(0.055, 0.1, 0.13, 10).translate(0, -0.67, 0.02)], BONE);
   const tail = join([0, -1, 1].map((half) => tube([[0, 0, 0], [half * 0.05, -0.08, -0.35], [half * 0.12, -0.45, -0.6], [half * 0.2, -0.82, -0.66]], (s) => 0.026 * (1 - s * 0.85), 5, 12)), BONE);
 
-  return {body: join(body, BONE), neck: join(neck, BONE), eyes, upper, lower, tail};
+  const head = buildHorseHead().translate(0, 0.72, 0.52);
+
+  return {body: join(body, BONE), neck: join([join(neck, BONE), head]), eyes, upper, lower, tail};
 }
 
 export function buildHorses(count, material, eyeMaterial) {
@@ -249,7 +238,7 @@ export function buildDragon(material, clothMaterial) {
   const skin = (cornerList, rows) => {          // a sail between the bone along the top and the ragged lower edge
     const spots = [];
     const indices = [];
-    const columns = 26;
+    const columns = 78;
     const read = (list, share) => {
       const at = share * (list.length - 1);
       const low = Math.min(list.length - 2, Math.floor(at));
@@ -258,11 +247,11 @@ export function buildDragon(material, clothMaterial) {
     for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) {
       const [u, v] = [column / columns, row / rows];
       const [top, foot] = [read(cornerList[0], u), read(cornerList[1], u)];
-      const sag = Math.sin(u * columns * 0.72) ** 2 * v * 1.3 + (row === rows ? noise3(column * 1.3, 2, 5) * 1.6 : 0);
-      spots.push(mix(top[0], foot[0], v), mix(top[1], foot[1], v) - Math.sin(v * Math.PI) * 0.5, mix(top[2], foot[2], v) + sag);
+      const sag = Math.sin(u * 18.72) ** 2 * v * 1.3 + (row === rows ? noise3(u * 34, 2, 5) * 1.6 : 0);
+      const fold_ = (Math.sin(u * 56 + v * 3) * 0.16 + Math.sin(u * 23 - v * 7) * 0.2) * Math.sin(v * Math.PI * 0.9);      // the skin hangs in folds
+      spots.push(mix(top[0], foot[0], v), mix(top[1], foot[1], v) - Math.sin(v * Math.PI) * 0.5 + fold_, mix(top[2], foot[2], v) + sag);
     }
     for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1) {
-      if (row > 1 && noise3(column * 0.55, row * 0.55, 7) > 0.68) continue;
       const a = row * (columns + 1) + column;
       indices.push(a, a + columns + 1, a + 1, a + 1, a + columns + 1, a + columns + 2);
     }
@@ -271,11 +260,13 @@ export function buildDragon(material, clothMaterial) {
     // veins along the folds, darker skin between them and toward the torn edge
     const tints = [];
     for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) {
-      const vein = Math.abs(Math.cos((column / columns) * columns * 0.72)) ** 10;
-      const tint = (0.45 + noise3(column * 0.8, row * 1.7, 3) * 0.5 + vein * 1.3) * (1.15 - (row / rows) * 0.5);
+      const u = column / columns;
+      const vein = Math.max(Math.abs(Math.cos(u * 18.72)) ** 16, Math.abs(Math.cos(u * 47 + (row / rows) * 9 + noise3(u * 9, row, 1) * 2)) ** 30 * 0.6);
+      const tint = (0.35 + noise3(u * 21, row * 1.7, 3) * 0.6 + vein * 1.9 + Math.sin(u * 56 + (row / rows) * 3) * 0.18) * (1.15 - (row / rows) * 0.5);
       tints.push(tint, tint, tint);
     }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(tints, 3));
+    geometry.setAttribute("aTear", new THREE.Float32BufferAttribute(Array.from({length: (rows + 1) * (columns + 1)}, (_, number) => [(number % (columns + 1)) / columns * 2.2, Math.floor(number / (columns + 1)) / rows, 4]).flat(), 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     return geometry;
@@ -389,21 +380,13 @@ export function buildBell(metal) {
   return group;
 }
 
-export function buildCape(material) {          // hangs from the shoulders; `show(t, wind)`
-  const [columns, rows] = [120, 150];
+export function buildCape(material) {          // a long torn cloak from the shoulders to the ankles; `show(t, wind)`
+  const [columns, rows] = [90, 80];
   const geometry = new THREE.PlaneGeometry(1, 1, columns, rows);
   const spots = geometry.attributes.position;
   const home = Array.from({length: spots.count}, (_, index) => [spots.getX(index) + 0.5, 0.5 - spots.getY(index)]);
-  const index = geometry.index.array;
-  const keep = [];
-  for (let face = 0; face < index.length; face += 3) {
-    const [u, v] = home[index[face]];
-    if (v > 0.45 && noise3(u * 11, v * 9, 4) * 0.75 + noise3(u * 31, v * 27, 6) * 0.25 > 0.66) continue;
-    if (v > 0.74 + noise3(u * 8, 1, 2) * 0.3 + noise3(u * 33, 3, 2) * 0.09 - Math.abs((u * 11) % 1 - 0.5) * 0.05) continue;
-    keep.push(index[face], index[face + 1], index[face + 2]);
-  }
-  geometry.setIndex(keep);
   geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(spots.count * 3).fill(1), 3));
+  geometry.setAttribute("aTear", new THREE.BufferAttribute(new Float32Array(home.flatMap(([u, v]) => [u * 2, v, 9])), 3));
   const own = material.clone();
   own.onBeforeCompile = material.onBeforeCompile;
   own.customProgramCacheKey = material.customProgramCacheKey;
@@ -412,8 +395,11 @@ export function buildCape(material) {          // hangs from the shoulders; `sho
   mesh.frustumCulled = false;
   mesh.show = (t, wind = 1) => {
     home.forEach(([u, v], number) => {
-      const wave = Math.sin(u * 14 + t * 2.3 - v * 5) * 0.035 + Math.sin(u * 7 - t * 3.1 + v * 9) * 0.04;
-      spots.setXYZ(number, (u - 0.5) * (0.46 + v * 0.75) + Math.sin(t * 1.4 + v * 4) * 0.06 * v * wind, 0.56 - v * 1.28 + v * v * 0.2 * wind, -0.13 - v * v * 0.5 * wind + wave * (0.3 + v * 1.4));
+      // deep folds that hang from the shoulders, and the wind that carries the lower half to one side
+      const fold = Math.sin(u * 37 + Math.sin(v * 3 + t) * 1.5) * 0.045 + Math.sin(u * 17 - t * 1.3) * 0.035;
+      const wave = Math.sin(u * 9 + t * 2.6 - v * 7) * 0.09 + Math.sin(t * 1.7 - v * 4.5 + u * 3) * 0.12;
+      spots.setXYZ(number, (u - 0.5) * (0.74 + v * 0.95) + (v ** 2) * (0.42 + Math.sin(t * 1.2 - v * 3) * 0.2) * wind,
+                   0.57 - v * 1.5 + v * v * v * 0.3 * wind + (u - 0.5) * (u - 0.5) * 0.1, -0.16 - v * v * 0.34 * wind + fold * (0.35 + v) + wave * v * v);
     });
     spots.needsUpdate = true;
     geometry.computeVertexNormals();
@@ -421,6 +407,40 @@ export function buildCape(material) {          // hangs from the shoulders; `sho
   mesh.show(0);
 
   return mesh;
+}
+
+// The king's broad armour on both shoulders: layered plates with long spikes, a collar, and chains across the chest. In the measure of
+// his skeleton, to be laid on its back
+export function buildMantle(metal, bone) {
+  const plates = [];
+  const spikes = [];
+  for (const half of [-1, 1]) {
+    for (let plate = 0; plate < 4; plate += 1) {
+      const shell = new THREE.SphereGeometry(0.17 - plate * 0.012, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.4);
+      dent(shell, 0.012, 24);
+      plates.push(shell.scale(1.2, 0.8, 1.2).rotateZ(-half * (0.2 + plate * 0.27)).translate(half * (0.34 + plate * 0.043), 0.47 - plate * 0.05, -0.02));
+      plates.push(new THREE.TorusGeometry(0.155 - plate * 0.012, 0.011, 6, 40).rotateX(Math.PI / 2).scale(1.2, 1, 1.2).rotateZ(-half * (0.2 + plate * 0.27))
+        .translate(half * (0.355 + plate * 0.049), 0.513 - plate * 0.06, -0.02));
+    }
+    for (let number = 0; number < 4; number += 1) {
+      const x = half * (0.29 + number * 0.065);
+      const high = 0.25 - number * 0.028;
+      spikes.push(tube([[x, 0.57 - number * 0.028, -0.03], [x + half * 0.05, 0.57 + high * 0.6, -0.05], [x + half * 0.11, 0.57 + high, -0.04]], (s) => 0.027 * (1 - s) + 0.002, 8, 10));
+    }
+    for (let link = 0; link < 15; link += 1) {
+      const share = link / 14;
+      plates.push(new THREE.TorusGeometry(0.02, 0.0055, 6, 10).rotateY(link % 2 ? 1.4 : 0.1).translate(half * mix(0.3, -0.04, share), mix(0.45, 0.08, share) - Math.sin(share * Math.PI) * 0.05, 0.185));
+    }
+  }
+  plates.push(dent(new THREE.TorusGeometry(0.125, 0.038, 10, 40), 0.006, 40).rotateX(Math.PI / 2 + 0.2).translate(0, 0.575, -0.015));
+  plates.push(new THREE.TorusGeometry(0.19, 0.03, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 0.75).translate(0, 0.06, 0.0));
+  for (const x of [-0.12, 0, 0.12]) plates.push(dent(new THREE.BoxGeometry(0.1, 0.24, 0.025, 6, 12, 2), 0.01, 30).translate(x, -0.08, 0.17 - Math.abs(x) * 0.3));
+  const group = new THREE.Group();
+  const claws = new THREE.Mesh(join(spikes, 0x8a7a54), bone);
+  group.add(new THREE.Mesh(join(plates), metal), claws);
+  group.traverse((part) => { part.castShadow = true; part.receiveShadow = true; });
+
+  return group;
 }
 
 export function buildGuitar(metal) {
@@ -471,9 +491,15 @@ export function buildBursts(burstList, random, earth) {
     return shaft;
   });
   // the mound and the hole stay
-  const ring = dent(new THREE.TorusGeometry(0.85, 0.3, 10, 36).rotateX(Math.PI / 2).scale(1, 0.75, 1.35), 0.16, 4);
+  // broken clods thrown round the hole, never a smooth ring
+  const ring = join(Array.from({length: 46}, (_, number) => {
+    const turn = number / 46 * Math.PI * 2 + random() * 0.4;
+    const out = 0.72 + random() * 0.5;
+    const size = 0.05 + random() ** 2 * 0.17;
+    return dent(new THREE.IcosahedronGeometry(size, 1), size * 0.55, 13).scale(1, 0.7, 1).translate(Math.cos(turn) * out, size * 0.25, Math.sin(turn) * out * 1.35);
+  }));
   const mounds = new THREE.InstancedMesh(ring, earth, burstList.length);
-  const holes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.8, 24).rotateX(-Math.PI / 2).scale(1, 1, 1.35), new THREE.MeshBasicMaterial({color: new THREE.Color(0.003, 0.026, 0.014)}), burstList.length);
+  const holes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.68, 24).rotateX(-Math.PI / 2).scale(1, 1, 1.35), new THREE.MeshBasicMaterial({color: new THREE.Color(0.0015, 0.003, 0.002)}), burstList.length);
   mounds.receiveShadow = true;
   mounds.frustumCulled = false;
   holes.frustumCulled = false;
@@ -481,7 +507,7 @@ export function buildBursts(burstList, random, earth) {
   group.add(clods, mounds, holes, ...shafts);
   group.show = (t) => {
     burstList.forEach((burst, number) => {
-      const isOpen = t >= burst.t;
+      const isOpen = t >= burst.t && t < (burst.until ?? Infinity);
       compose(mounds, number, burst.x, burst.y + 0.02, burst.z, 0, number * 2.4, 0, isOpen ? burst.size : 0.0001);
       compose(holes, number, burst.x, burst.y + 0.09, burst.z, 0, number * 2.4, 0, isOpen ? burst.size : 0.0001);
     });
@@ -507,7 +533,7 @@ export function buildBursts(burstList, random, earth) {
         const one = flight[number][index];
         const high = one.vy * age - 9 * age * age;
         compose(clods, at, burst.x + one.vx * age * burst.size, burst.y + Math.max(0.05, high * burst.size), burst.z + one.vz * age * burst.size,
-                high > 0 ? one.spin * age : 0, high > 0 ? one.spin * age * 0.7 : index, 0, one.size * burst.size * (1 - (age / LASTS) ** 4));
+                high > 0 ? one.spin * age : 0, high > 0 ? one.spin * age * 0.7 : index, 0, one.size * burst.size * (burst.clod ?? 1) * (1 - (age / LASTS) ** 4));
       }
     }
     clods.instanceMatrix.needsUpdate = true;

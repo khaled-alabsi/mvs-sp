@@ -21,9 +21,10 @@ export function heightAt(x, z) {
 export function buildSky() {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {now: {value: 0}, moon: {value: MOON_DIR}, flash: {value: 0}, beat: {value: 0}, crack: {value: 0}, glow: {value: 0}, fires: {value: 0}},
+    uniforms: {now: {value: 0}, moon: {value: MOON_DIR}, flash: {value: 0}, beat: {value: 0}, crack: {value: 0}, glow: {value: 0}, fires: {value: 0},
+               skyLow: {value: new THREE.Color().setRGB(0.035, 0.13, 0.105)}, skyHigh: {value: new THREE.Color().setRGB(0.006, 0.022, 0.038)}, halo: {value: new THREE.Color().setRGB(0.11, 0.27, 0.2)}},
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `${GLSL_NOISE} uniform float now, flash, beat, crack, glow, fires; uniform vec3 moon; varying vec3 way;
+    fragmentShader: `${GLSL_NOISE} uniform float now, flash, beat, crack, glow, fires; uniform vec3 moon, skyLow, skyHigh, halo; varying vec3 way;
       float craters(vec3 p, float freq) {
         vec3 q = p * freq, cell = floor(q); float result = 0.0;
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
@@ -38,9 +39,9 @@ export function buildSky() {
       void main() {
         vec3 d = normalize(way);
         float up = clamp(d.y, 0.0, 1.0);
-        vec3 colour = mix(vec3(0.035, 0.13, 0.105), vec3(0.006, 0.022, 0.038), smoothstep(0.0, 0.55, up));
+        vec3 colour = mix(skyLow, skyHigh, smoothstep(0.0, 0.55, up));
         float toward = max(dot(d, moon), 0.0);
-        colour += vec3(0.11, 0.27, 0.2) * pow(toward, 9.0) * (0.75 + beat * 0.45 + glow) + vec3(0.2, 0.34, 0.25) * pow(toward, 60.0) * (0.55 + beat * 0.2);
+        colour += halo * pow(toward, 9.0) * (0.75 + beat * 0.45 + glow) + vec3(0.2, 0.34, 0.25) * pow(toward, 60.0) * (0.55 + beat * 0.2);
         // stars
         vec3 cell = floor(d * 260.0);
         float star = step(0.9965, nHash(cell)) * smoothstep(0.5, 0.0, length(fract(d * 260.0) - 0.5));
@@ -67,12 +68,12 @@ export function buildSky() {
           }
           colour = mix(colour, face, disc);
         }
-        colour += vec3(0.16, 0.34, 0.24) * exp(-max(far - 1.0, 0.0) * 3.2) * (1.0 - disc) * step(0.0, dot(d, moon)) * (0.5 + beat * 0.25 + glow + crack * 0.15);
+        colour += halo * 1.35 * exp(-max(far - 1.0, 0.0) * 3.2) * (1.0 - disc) * step(0.0, dot(d, moon)) * (0.5 + beat * 0.25 + glow + crack * 0.15);
         // torn clouds, lit where they pass the moon
         vec2 flat_ = d.xz / (up + 0.16);
         float cloud = nFbm(vec3(flat_ * 1.15 + vec2(now * 0.028, now * 0.006), now * 0.012));
         cloud = smoothstep(0.48, 0.74, cloud + nSoft(vec3(flat_ * 5.0 + now * 0.05, 0.0)) * 0.1) * smoothstep(-0.02, 0.12, up);
-        vec3 lit = mix(vec3(0.018, 0.055, 0.052), vec3(0.19, 0.36, 0.27), pow(toward, 14.0)) + vec3(0.35, 0.55, 0.6) * flash * (0.4 + nSoft(vec3(flat_ * 3.0, 1.0)));
+        vec3 lit = mix(skyLow * 0.45, halo * 1.45, pow(toward, 14.0)) + vec3(0.35, 0.55, 0.6) * flash * (0.4 + nSoft(vec3(flat_ * 3.0, 1.0)));
         colour = mix(colour, lit, cloud * (0.82 - disc * 0.42));
         colour += vec3(0.1, 0.2, 0.22) * flash * (0.35 + 0.65 * smoothstep(0.5, 0.0, up));
         // the light of fires beyond the hill, in the low sky and under the clouds
@@ -90,7 +91,8 @@ export function buildSky() {
 }
 
 // ------------------------------------------------------------------------------------------------ ground, grass, pebbles
-export function buildGround(random) {
+// `pit`: {x, z, wide, long} of the grave that is left open in the ground
+export function buildGround(random, pit = null) {
   const geometry = new THREE.PlaneGeometry(440, 340, 330, 260).rotateX(-Math.PI / 2).translate(0, 0, -90);
   const spots = geometry.attributes.position;
   const data = new Float32Array(spots.count * 3);
@@ -108,9 +110,17 @@ export function buildGround(random) {
   const material = roughen(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.92}), {
     freq: 1.7, bump: 0.09, crack: 0.45, stain: 0x191810, much: 0.8, uniforms: glowUniforms, head: "uniform vec4 ringList[6]; uniform float trackGlow;",
     glow: `
-      float wet = smoothstep(0.56, 0.66, nFbm(vec3(vWorld.xz * 0.19, 2.0)));
-      roughnessFactor = mix(roughnessFactor, 0.42, wet);
-      diffuseColor.rgb *= 1.0 - wet * 0.55;
+      ${pit ? `if (abs(vWorld.x - ${pit.x.toFixed(2)}) < ${pit.wide.toFixed(2)} && abs(vWorld.z - ${pit.z.toFixed(2)}) < ${pit.long.toFixed(2)}) discard;` : ""}
+      float wet = smoothstep(0.54, 0.6, nFbm(vec3(vWorld.xz * 0.19, 2.0)));
+      roughnessFactor = mix(roughnessFactor, 0.66, wet);
+      diffuseColor.rgb *= 1.0 - wet * 0.7;
+      // still water holds the moon and the sky
+      vec3 toEye = normalize(vWorld - cameraPosition);
+      vec3 ripple = normalize(vec3((nSoft(vec3(vWorld.xz * 2.3, 1.0)) - 0.5) * 0.09, 1.0, (nSoft(vec3(vWorld.xz * 2.3, 8.0)) - 0.5) * 0.09));
+      vec3 back = reflect(toEye, ripple);
+      float onMoon = max(dot(back, vec3(${MOON_DIR.x.toFixed(4)}, ${MOON_DIR.y.toFixed(4)}, ${MOON_DIR.z.toFixed(4)})), 0.0);
+      float glance = pow(1.0 - max(-toEye.y, 0.0), 3.0);
+      totalEmissiveRadiance += wet * (vec3(0.8, 0.9, 0.75) * (smoothstep(0.984, 0.995, onMoon) * 0.55 + pow(onMoon, 30.0) * 0.06) + fogColor * glance * 1.6);
       float trod = 1.0 - smoothstep(2.0, 5.5, abs(length(vWorld.xz - vec2(${TRACK.x.toFixed(1)}, ${TRACK.z.toFixed(1)})) - ${TRACK.radius.toFixed(1)}));
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.25, 0.9), trod * 0.6);
       for (int i = 0; i < 6; i++) {
@@ -164,7 +174,7 @@ export function buildGrass(random, isFree) {
   return mesh;
 }
 
-export function buildPebbles(random) {
+export function buildPebbles(random, isFree = () => true) {
   const geometry = dent(new THREE.IcosahedronGeometry(0.16, 1), 0.055, 9);
   const material = roughen(new THREE.MeshStandardMaterial({color: 0x34382e, roughness: 0.8, flatShading: true}), {freq: 9, bump: 0.02, crack: 0.3, much: 0.5});
   const mesh = new THREE.InstancedMesh(geometry, material, 2600);
@@ -172,7 +182,7 @@ export function buildPebbles(random) {
   for (let index = 0; index < mesh.count; index += 1) {
     const x = (random() - 0.5) * 140;
     const z = 40 - random() ** 1.5 * 140;
-    place.position.set(x, heightAt(x, z) + 0.02, z);
+    place.position.set(x, heightAt(x, z) + (isFree(x, z) ? 0.02 : -3), z);
     place.rotation.set(random() * 6, random() * 6, random() * 6);
     place.scale.set(0.3 + random() ** 3 * 1.8, 0.25 + random() * 0.6, 0.3 + random() ** 3 * 1.8);
     place.updateMatrix();
@@ -539,6 +549,31 @@ export function buildChapel(x, z) {
   group.add(stone);
   group.position.set(x, heightAt(x, z) - 0.8, z);
   group.scale.setScalar(1.05);
+  // Coloured glass still stands in six windows, and each fills with light as high as its own frequency is loud
+  const paneList = [[-9, 9, 7.62, 1.1, 3], [-4.6, 2.2, 7.7, 1.5, 4.6], [-9, 16.5, 7.62, 2.2, 4.4], [0, 4.2, 7.7, 3.6, 7], [4.6, 2.2, 7.7, 1.5, 4.6], [0, 0, 7.7, 2.6, 3.7]];
+  const tone = new THREE.Color(0.2, 1, 0.5);
+  const levels = paneList.map(([px, foot, pz, wide, high]) => {
+    const level = {value: 0};
+    const pane = new THREE.Mesh(new THREE.ShapeGeometry(archPath(new THREE.Shape(), 0, 0, wide, high), 10), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {level, tone: {value: tone}},     // seen from outside only
+      vertexShader: "varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `${GLSL_NOISE} uniform float level; uniform vec3 tone; varying vec3 at;
+        void main() {
+          vec2 glass = vec2(at.x * 2.6 + at.y * 1.3, at.y * 2.6 - at.x * 1.3);
+          float lead = smoothstep(0.02, 0.09, min(fract(glass.x), fract(glass.y)));
+          float one = nHash(vec3(floor(glass), 2.0));
+          float lit = step(at.y / ${high.toFixed(2)}, level);
+          gl_FragColor = vec4(tone * lead * (0.45 + one * 0.9) * (lit * 0.95 + 0.03), 1.0);
+        }`,
+    }));
+    pane.position.set(px, foot, pz);
+    group.add(pane);
+    return level;
+  });
+  group.show = (readLevel, colour) => {
+    tone.copy(colour);
+    levels.forEach((level, number) => { level.value = readLevel(number); });
+  };
 
   return group;
 }
@@ -586,6 +621,11 @@ export function buildFlames(spotList, random) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   mesh.show = (t, power = 1) => { material.uniforms.now.value = t; material.uniforms.power.value = power; };
+  // the flame `number` of the list goes to another height
+  mesh.raise = (number, y) => {
+    for (let card = 0; card < each; card += 1) geometry.attributes.aSpot.setY(number * each + card, y - card * 0.02);
+    geometry.attributes.aSpot.needsUpdate = true;
+  };
 
   return mesh;
 }
@@ -611,8 +651,8 @@ export function buildBraziers(spotList, random) {       // [x, z]
 }
 
 // ------------------------------------------------------------------------------------------------ fog
-export function buildFog(random) {
-  const count = 420;
+// `spot(index)` gives where a cloud of it lies, `size` how large they are from the smallest to the largest
+export function buildFog(random, {count = 420, size = [3.5, 10], spot = null} = {}) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.copy(new THREE.PlaneGeometry(2, 2));
   const spots = new Float32Array(count * 3);
@@ -620,15 +660,15 @@ export function buildFog(random) {
   for (let index = 0; index < count; index += 1) {
     const x = (random() - 0.5) * 170;
     const z = 30 - random() * 140;
-    spots.set([x, heightAt(x, z) + 0.2 + random() * 0.7, z], index * 3);
-    looks.set([3.5 + random() * 6.5, random() * 40], index * 2);
+    spots.set(spot ? spot(index) : [x, heightAt(x, z) + 0.2 + random() * 0.7, z], index * 3);
+    looks.set([mix(size[0], size[1], random()), random() * 40], index * 2);
   }
   geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(spots, 3));
   geometry.setAttribute("aLook", new THREE.InstancedBufferAttribute(looks, 2));
   geometry.instanceCount = count;
   const ringList = Array.from({length: 6}, () => new THREE.Vector4(0, 0, -100, 0));
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: {now: {value: 0}, beat: {value: 0}, thick: {value: 1}, ringList: {value: ringList}},
+    transparent: true, depthWrite: false, uniforms: {now: {value: 0}, beat: {value: 0}, thick: {value: 1}, ringList: {value: ringList}, colHigh: {value: new THREE.Color(0.045, 0.12, 0.1)}, colLow: {value: new THREE.Color(0.1, 0.42, 0.22)}},
     vertexShader: `attribute vec3 aSpot; attribute vec2 aLook; uniform float now, beat; uniform vec4 ringList[6]; varying vec2 at; varying float seed, high, far_, ring;
       void main() {
         at = position.xy; seed = aLook.y;
@@ -642,12 +682,12 @@ export function buildFog(random) {
         high = world.y - aSpot.y;
         gl_Position = projectionMatrix * seen;
       }`,
-    fragmentShader: `${GLSL_NOISE} uniform float now, beat, thick; varying vec2 at; varying float seed, high, far_, ring;
+    fragmentShader: `${GLSL_NOISE} uniform float now, beat, thick; uniform vec3 colLow, colHigh; varying vec2 at; varying float seed, high, far_, ring;
       void main() {
         float cloud = nFbm(vec3(at.x * 2.2 + now * 0.1, at.y * 1.3 - now * 0.06, seed));
         float body = smoothstep(1.0, 0.1, length(at)) * smoothstep(0.3, 0.72, cloud);
         float low = smoothstep(1.6, -1.2, high);
-        vec3 colour = mix(vec3(0.045, 0.12, 0.1), vec3(0.1, 0.42, 0.22), low * (0.6 + beat * 0.55)) + vec3(0.1, 1.1, 0.5) * ring * (0.3 + cloud);
+        vec3 colour = mix(colHigh, colLow, low * (0.6 + beat * 0.55)) + colLow * 2.6 * ring * (0.3 + cloud);
         float near = smoothstep(3.0, 14.0, far_) * (1.0 - smoothstep(110.0, 180.0, far_) * 0.6);
         gl_FragColor = vec4(colour, clamp(body * (0.3 + ring * 0.25) * near * thick, 0.0, 0.8));
       }`,
@@ -656,6 +696,7 @@ export function buildFog(random) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
   mesh.ringList = ringList;
+  mesh.colours = [material.uniforms.colLow.value, material.uniforms.colHigh.value];
   mesh.show = (t, beat, thick = 1) => { material.uniforms.now.value = t; material.uniforms.beat.value = beat; material.uniforms.thick.value = thick; };
 
   return mesh;
