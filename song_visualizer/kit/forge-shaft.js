@@ -2,7 +2,7 @@
 // gear wheels, chains, bridges, pipes and the bones of old beasts. It is built once for the whole depth of the ride, in chunks of which only
 // those near the camera are drawn.
 import * as THREE from "three";
-import {BANDS, BUMP_GLSL, CHUNK_TIERS,HAZE_GLSL, HAZE_UNIFORMS, LEVELS, NOISE_GLSL, SHAFT, TIER, box, buildChainGeometry, buildGear, buildGlow, buildIron, drum,
+import {BANDS, BUMP_GLSL, CHUNK_TIERS, FOCUS_GLSL, FOCUS_UNIFORMS, HAZE_GLSL,HAZE_UNIFORMS, LEVELS, NOISE_GLSL, SHAFT, TIER, box, buildChainGeometry, buildGear, buildGlow, buildIron, drum,
         rivetRow, weld} from "./forge-common.js";
 
 const CHUNK = CHUNK_TIERS * TIER;
@@ -27,7 +27,7 @@ function buildWallMaterial(level, clock) {
   const material = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.75, metalness: 0.3, side: THREE.BackSide});
   const colour = (value) => ({value: new THREE.Color(value)});
   const uniforms = {wallIron: colour(iron), wallRust: colour(rust), wallRock: colour(rock), wallGlow: colour(glow),
-                    seams: {value: level >= 3 ? 1.5 : level === 0 ? 0 : 0.35}, wet: {value: level === 0 ? 1 : 0}, ...clock};
+                    seams: {value: level >= 3 ? 0.6 : level === 0 ? 0 : 0.2}, wet: {value: level === 0 ? 1 : 0}, ...clock, ...FOCUS_UNIFORMS};
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 wallSpot;")
@@ -37,7 +37,9 @@ function buildWallMaterial(level, clock) {
         varying vec3 wallSpot; uniform vec3 wallIron, wallRust, wallRock, wallGlow; uniform float seams, wet, now, beat;
         float wallHigh, wallIsRock, wallHot, wallShine;
         ${NOISE_GLSL}
-        ${BUMP_GLSL}`)
+        ${BUMP_GLSL}
+        ${FOCUS_GLSL}`)
+      .replace("#include <fog_fragment>", "gl_FragColor.rgb *= focusShade(-vViewPosition);\n#include <fog_fragment>")
       .replace("#include <color_fragment>", `#include <color_fragment>
         float round_ = atan(wallSpot.z, wallSpot.x) / 6.2831853 + 0.5;
         float row = floor(wallSpot.y / 4.5);
@@ -83,20 +85,21 @@ function buildWallMaterial(level, clock) {
 
 // Molten iron in a glass channel: it stands as high as its frequency is loud
 function buildGaugeMaterial(level, levelList, clock) {
-  const hotList = ["#7fd8ff", "#ffa030", "#ffd060", "#ff6a10", "#c060ff", "#ffe0b0"];
-  const lowList = ["#1c4a8a", "#a81c06", "#0f8a70", "#8a0c02", "#3a1a9a", "#a03060"];
+  const hotList = ["#8fdcff", "#ffb040", "#ffd060", "#ff8018", "#ffa850", "#ffe0b0"];
+  const lowList = ["#1c4a7a", "#8a1c06", "#0f6a58", "#701002", "#5a1a6a", "#8a3418"];
 
   return new THREE.ShaderMaterial({
-    uniforms: {levelList: {value: levelList}, hot: {value: new THREE.Color(hotList[level])}, low: {value: new THREE.Color(lowList[level])}, ...clock, ...HAZE_UNIFORMS},
-    vertexShader: `attribute float aBand; uniform float levelList[${BANDS}]; varying vec2 at; varying float high, far_, shineAt;
+    uniforms: {levelList: {value: levelList}, hot: {value: new THREE.Color(hotList[level])}, low: {value: new THREE.Color(lowList[level])}, ...clock, ...HAZE_UNIFORMS, ...FOCUS_UNIFORMS},
+    vertexShader: `attribute float aBand; uniform float levelList[${BANDS}]; varying vec2 at; varying float high, far_, shineAt; varying vec3 seenAt;
       void main() {
         at = uv; high = levelList[int(aBand)];
         vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        seenAt = seen.xyz;
         vec3 turned = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);
         shineAt = clamp(abs(dot(turned, normalize(-seen.xyz))), 0.0, 1.0);
         far_ = -seen.z; gl_Position = projectionMatrix * seen;
       }`,
-    fragmentShader: `uniform vec3 hot, low; uniform float now, beat; varying vec2 at; varying float high, far_, shineAt; ${NOISE_GLSL} ${HAZE_GLSL}
+    fragmentShader: `uniform vec3 hot, low; uniform float now, beat; varying vec2 at; varying float high, far_, shineAt; varying vec3 seenAt; ${NOISE_GLSL} ${HAZE_GLSL} ${FOCUS_GLSL}
       void main() {
         float fill = 0.06 + clamp(high, 0.0, 1.0) * 0.92;
         float wave = fill + (fNoise(vec3(at.x * 7.0, now * 3.0, high * 9.0)) - 0.5) * 0.025;
@@ -109,28 +112,44 @@ function buildGaugeMaterial(level, levelList, clock) {
         float face = clamp(shineAt, 0.001, 1.0), edge_ = clamp(1.0 - face, 0.001, 1.0);
         colour *= 0.35 + 0.65 * pow(face, 0.7);
         colour += vec3(0.55, 0.7, 0.9) * pow(face, 30.0) * 0.14 + vec3(0.3, 0.45, 0.65) * edge_ * edge_ * edge_ * 0.35;
-        gl_FragColor = vec4(haze(colour, far_ * 0.75), 1.0);
+        gl_FragColor = vec4(haze(colour * mix(1.0, focusShade(seenAt), 0.65), far_ * 0.75), 1.0);
       }`,
   });
 }
 
-// The fire behind a furnace door
+// The fire far back in a furnace: a bed of coals, low flames over it and black above them
 function buildFireMaterial(levelList, clock) {
   return new THREE.ShaderMaterial({
-    uniforms: {levelList: {value: levelList}, ...clock, ...HAZE_UNIFORMS},
-    vertexShader: `attribute float aBand; uniform float levelList[${BANDS}]; varying vec2 at; varying float high, far_, seed;
+    uniforms: {levelList: {value: levelList}, ...clock, ...HAZE_UNIFORMS, ...FOCUS_UNIFORMS},
+    vertexShader: `attribute float aBand; uniform float levelList[${BANDS}]; varying vec2 at; varying float high, far_, seed; varying vec3 seenAt;
       void main() { at = position.xy; high = levelList[int(aBand)]; seed = aBand;
-        vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0); far_ = -seen.z; gl_Position = projectionMatrix * seen; }`,
-    fragmentShader: `uniform float now, beat; varying vec2 at; varying float high, far_, seed; ${NOISE_GLSL} ${HAZE_GLSL}
+        vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0); seenAt = seen.xyz; far_ = -seen.z; gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `uniform float now, beat; varying vec2 at; varying float high, far_, seed; varying vec3 seenAt; ${NOISE_GLSL} ${HAZE_GLSL} ${FOCUS_GLSL}
       void main() {
-        vec3 p = vec3(at.x * 1.1 + seed * 3.0, at.y * 0.75 - now * 2.6, now * 0.7);
-        float flame = fCloud(p + fNoise(p * 1.7) * 0.9);
-        float heat = clamp((flame - 0.3) * 2.2 + (1.2 - (at.y + 2.6) * 0.34) * 0.5, 0.0, 1.0);
-        vec3 colour = mix(vec3(0.16, 0.012, 0.0), vec3(1.0, 0.24, 0.02), smoothstep(0.1, 0.55, heat));
-        colour = mix(colour, vec3(1.5, 0.8, 0.22), smoothstep(0.65, 1.0, heat));
-        float coal = smoothstep(-1.5, -2.7, at.y) * fNoise(vec3(at * 4.0, seed));
-        colour += vec3(1.4, 0.5, 0.1) * coal;
-        gl_FragColor = vec4(haze(colour * (0.35 + high * 0.95 + beat * 0.25), far_ * 0.75), 1.0);
+        vec3 p = vec3(at.x * 1.5 + seed * 3.0, at.y * 0.8 - now * 2.8, now * 0.7);
+        float flame = fCloud(p + fNoise(p * 1.7) * 1.3);
+        float low_ = clamp((-0.2 - at.y) * 0.42, -1.0, 1.0);
+        float heat = clamp((flame - 0.5) * 2.6 + low_ * (0.55 + high * 0.6), 0.0, 1.0);
+        vec3 colour = mix(vec3(0.012, 0.003, 0.002), vec3(0.75, 0.13, 0.008), smoothstep(0.05, 0.6, heat));
+        colour = mix(colour, vec3(1.7, 0.85, 0.2), smoothstep(0.65, 1.0, heat));
+        float coals = smoothstep(-2.2, -2.9, at.y + fNoise(vec3(at.x * 2.2, seed, 0.0)) * 0.7);
+        colour = mix(colour, mix(vec3(0.05, 0.01, 0.005), vec3(2.6, 1.0, 0.15), smoothstep(0.45, 0.75, fNoise(vec3(at * 3.6, now * 0.8 + seed)))), coals);
+        gl_FragColor = vec4(haze(colour * (0.45 + high * 0.8 + beat * 0.25) * mix(1.0, focusShade(seenAt), 0.55), far_ * 0.75), 1.0);
+      }`,
+  });
+}
+
+// The light that falls out of a furnace onto its sill and the wall under it
+function buildSpillMaterial(levelList, clock) {
+  return new THREE.ShaderMaterial({
+    uniforms: {levelList: {value: levelList}, ...clock},
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aBand; uniform float levelList[${BANDS}]; varying vec2 at; varying float high, far_;
+      void main() { at = position.xy; high = levelList[int(aBand)]; vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0); far_ = -seen.z; gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `uniform float beat; varying vec2 at; varying float high, far_;
+      void main() {
+        float body = max(0.0, 1.0 - length(vec2(at.x / (3.0 + max(0.0, -at.y - 4.0) * 0.45), (at.y + 5.2) / 4.6)));
+        gl_FragColor = vec4(vec3(1.0, 0.32, 0.04) * body * body * (0.2 + high * 0.55 + beat * 0.2) * exp(-far_ * 0.008), 1.0);
       }`,
   });
 }
@@ -141,7 +160,7 @@ function buildDoorMaterial(levelList) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.levelList = {value: levelList};
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\nattribute float aBand; uniform float levelList[${BANDS}];`)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y += 0.5 + clamp(levelList[int(aBand)] * 1.25 - 0.1, 0.0, 1.0) * 5.0;");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y += 2.6 + clamp(levelList[int(aBand)] * 1.25 - 0.1, 0.0, 1.0) * 3.4;");
   };
 
   return material;
@@ -181,12 +200,20 @@ function buildShapes() {
   const frameShape = arch(3.9, 5);
   const hole = arch(2.8, 3.9);
   frameShape.holes.push(new THREE.Path(hole.getPoints(20)));
-  const frame = weld([new THREE.ExtrudeGeometry(frameShape, {depth: 2.2, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.22, bevelSegments: 1}).translate(0, 0, -0.6),
-                      box(9, 0.9, 3.6, 0, -5.4, 1, 0.2), box(0.9, 8.5, 0.9, -3.5, -0.4, 2), box(0.9, 8.5, 0.9, 3.5, -0.4, 2),
+  // A deep recess: thick jambs from the fire at the back to the front, a sill, and bars half way in
+  const frame = weld([new THREE.ExtrudeGeometry(frameShape, {depth: 4, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.22, bevelSegments: 1}).translate(0, 0, -0.6),
+                      box(9, 0.9, 5.4, 0, -5.4, 1.9, 0.2), ...[-1.5, 0, 1.5].map((x) => box(0.3, 7.6, 0.3, x, -0.3, 1.7)), box(5.8, 0.32, 0.32, 0, -1.9, 1.75), box(5.8, 0.32, 0.32, 0, 1.2, 1.75),
                       ...Array.from({length: 15}, (_, number) => {
                         const turn = (number / 14) * Math.PI;
-                        return new THREE.SphereGeometry(0.22, 6, 4).translate(Math.cos(turn) * 3.35, 1.1 + Math.sin(turn) * 3.35, 1.85);
+                        return new THREE.SphereGeometry(0.22, 6, 4).translate(Math.cos(turn) * 3.35, 1.1 + Math.sin(turn) * 3.35, 3.65);
                       })]);
+  const spill = new THREE.PlaneGeometry(12, 12).translate(0, -4, 4.9);
+  const ladder = weld([box(0.22, TIER, 0.22, -0.85, -TIER / 2, 0), box(0.22, TIER, 0.22, 0.85, -TIER / 2, 0), ...Array.from({length: 22}, (_, number) => box(1.7, 0.12, 0.12, 0, -0.4 - number * 0.82, 0))]);
+  const rail = weld([new THREE.TorusGeometry(R - 3.1, 0.13, 4, 200).rotateX(Math.PI / 2).translate(0, 3, 0), new THREE.TorusGeometry(R - 3.1, 0.08, 4, 200).rotateX(Math.PI / 2).translate(0, 2.1, 0),
+                     ...Array.from({length: 120}, (_, number) => {
+                       const turn = (number / 120) * Math.PI * 2;
+                       return box(0.18, 2.1, 0.18, Math.cos(turn) * (R - 3.1), 2.05, Math.sin(turn) * (R - 3.1));
+                     })]);
   const fire = new THREE.ShapeGeometry(arch(2.85, 3.95), 16);
   const door = new THREE.ExtrudeGeometry(arch(2.9, 2.9), {depth: 0.35, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 1});
   const doorPlate = weld([door, box(5.6, 0.5, 0.35, 0, -1.7, 0.5), box(5.6, 0.5, 0.35, 0, 0.3, 0.5), ...rivetRow([-2.4, -1.7, 0.72], [2.4, -1.7, 0.72], 8), ...rivetRow([-2.4, 0.3, 0.72], [2.4, 0.3, 0.72], 8),
@@ -209,7 +236,7 @@ function buildShapes() {
                        }).flat(2),
                        ...rivetRow([-long / 2, -5, 3.1], [long / 2, -5, 3.1], 50, 0.2), ...rivetRow([-long / 2, 0, 3.05], [long / 2, 0, 3.05], 50, 0.2)]);
 
-  return {ringList: weld(ringList), studs, rib, gaugeFrame, tube, frame, fire, doorPlate, pipe, walkway, bridge};
+  return {ringList: weld(ringList), studs, rib, gaugeFrame, tube, frame, fire, doorPlate, pipe, walkway, bridge, spill, ladder, rail};
 }
 
 // A rib of an old beast: a curved, knotted bone that tapers, from the wall out into the shaft
@@ -254,6 +281,7 @@ export function buildShaft({random, deepest, findLevel, clock}) {
     gauge: buildGaugeMaterial(level, levelList, clock), lamp: buildGlow(glow, level === 0 ? 1.2 : 2.6),
   }));
 
+  const spillMaterial = buildSpillMaterial(levelList, clock);
   const chunkList = [];
   const chunkCount = Math.ceil((deepest + 220) / CHUNK) + 3;
   for (let number = -2; number < chunkCount; number += 1) {
@@ -298,8 +326,8 @@ export function buildShaft({random, deepest, findLevel, clock}) {
           const chance = random();
           if ((sector + whole) % 2 === 0) {
             frameList.push(onWall(angle, y - TIER / 2 - 0.6, SHAFT - 1.4));
-            fireList.push(onWall(angle, y - TIER / 2 - 0.6, SHAFT - 0.9));
-            doorList.push(onWall(angle, y - TIER / 2 - 0.6, SHAFT + 0.4));
+            fireList.push(onWall(angle, y - TIER / 2 - 0.6, SHAFT - 1.05));
+            doorList.push(onWall(angle, y - TIER / 2 - 0.6, SHAFT - 2.2));
             fireBands.push((sector * 5 + whole * 3 + 320) % BANDS);
           } else if (chance < 0.4) walkList.push(onWall(angle, y - TIER + 2.6, SHAFT - 0.6));
           else if (chance < 0.75 && level < 4) {
@@ -339,7 +367,12 @@ export function buildShaft({random, deepest, findLevel, clock}) {
       chunk.group.add(chain);
       chunk.chainList.push({mesh: chain, angle, phase: random() * 7});
     }
-    if (((number % 2) + 2) % 2 === 1) {                              // a bridge across one side of the shaft
+    const ladderList = [];
+    for (let count = 0; count < 3; count += 1) {
+      const angle = Math.floor(random() * RIBS) / RIBS * Math.PI * 2 + 0.07;
+      for (let tier = 0; tier < CHUNK_TIERS; tier += 1) ladderList.push(onWall(angle, top - tier * TIER, SHAFT - 3.3));
+    }
+    {                                                                 // a bridge across one side of the shaft
       const angle = random() * Math.PI * 2;
       dummy.position.set(Math.cos(angle) * 31, top - 20 - random() * 30, Math.sin(angle) * 31);
       dummy.rotation.set(0, wallTurn(angle), 0);
@@ -370,7 +403,15 @@ export function buildShaft({random, deepest, findLevel, clock}) {
     add(shapes.doorPlate, doorMaterial, doorList, fireBands);
     add(shapes.pipe, look.gear, pipeList);
     add(shapes.walkway, look.dark, walkList);
-    add(shapes.bridge, look.iron, bridgeList);
+    for (const matrix of bridgeList) {                                  // alone too: it would fill the picture from close by
+      const bridge = new THREE.Mesh(shapes.bridge, look.iron);
+      bridge.applyMatrix4(matrix);
+      chunk.group.add(bridge);
+      chunk.looseList.push(bridge);
+    }
+    add(shapes.spill, spillMaterial, fireList, fireBands);
+    add(shapes.ladder, look.gear, ladderList);
+    add(shapes.rail, look.dark, ringList.filter((_, place) => place % 2 === 0));
     for (const matrix of boneList) {                                   // each bone alone, so one before the lens can be left out
       const bone = new THREE.Mesh(boneShape, boneMaterial);
       bone.applyMatrix4(matrix);
@@ -390,13 +431,13 @@ export function buildShaft({random, deepest, findLevel, clock}) {
     group, levelList, chunkList,
     // `depth`: how deep the camera is; `beat` 0 to 1 just after a beat
     // `clearAt`: the angle round the shaft the camera stands at when it must see past everything that juts out of the wall there
-    show(t, depth, {beat = 0, clearAt = null} = {}) {
+    show(t, depth, {beat = 0, clearAt = null, above_ = 130, below = 190, bare = false} = {}) {       // `bare`: nothing juts out anywhere
       for (const chunk of chunkList) {
-        chunk.group.visible = chunk.depth + CHUNK > depth - 130 && chunk.depth < depth + 190;
+        chunk.group.visible = chunk.depth + CHUNK > depth - above_ && chunk.depth < depth + below;
         if (!chunk.group.visible) continue;
         for (const mesh of chunk.looseList) {
           const away = clearAt === null ? Math.PI : Math.abs(Math.atan2(Math.sin(Math.atan2(mesh.position.z, mesh.position.x) - clearAt), Math.cos(Math.atan2(mesh.position.z, mesh.position.x) - clearAt)));
-          mesh.visible = away > 1.5;
+          mesh.visible = !bare && away > 1.5;
         }
         for (const {mesh, turn, speed} of chunk.gearList) {
           mesh.rotation.set(0, turn, 0);

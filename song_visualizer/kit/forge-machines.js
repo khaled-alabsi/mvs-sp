@@ -158,7 +158,7 @@ function buildBillet() {
       void main() {
         float crust = fCloud(spot * 0.9 + vec3(0.0, now * 0.1, 0.0));
         float middle = 1.0 - clamp(length(spot.xz / vec2(4.6, 3.6)), 0.0, 1.0);
-        float heat = clamp(middle * 1.1 + (0.55 - crust) * 1.6 + flare * 0.5, 0.0, 1.0);
+        float heat = clamp(middle * 0.55 + (0.5 - crust) * 1.1 + flare * 0.85, 0.0, 1.0);    // bright on the blow, then it cools and crusts over
         vec3 colour = mix(vec3(0.12, 0.02, 0.01), vec3(1.25, 0.22, 0.01), smoothstep(0.05, 0.5, heat));
         colour = mix(colour, vec3(2.0, 1.15, 0.3), smoothstep(0.5, 0.9, heat));
         colour = mix(colour, vec3(2.6, 2.2, 1.5), smoothstep(0.85, 1.0, heat) * (0.4 + flare));
@@ -302,7 +302,7 @@ export function buildRig(shapes, {hitList, random, isFist = false, isStamp = fal
   }));
   ring.position.y = -0.6;
   group.add(ring);
-  const dust = buildPuffs(70, random, {colour: 0x8a6a5c, spread: 15, rise: 5, size: 3.6});
+  const dust = buildPuffs(150, random, {colour: 0x9a8a7c, spread: 22, rise: 3.5, size: 3.8});
   dust.position.y = -0.8;
   const rust = buildPuffs(50, random, {colour: 0x8a4a22, spread: 9, rise: 1, size: 0.55, fall: 22, ring: false});
   rust.position.set(0, BEAM_HIGH - 1, -2);
@@ -319,6 +319,9 @@ export function buildRig(shapes, {hitList, random, isFist = false, isStamp = fal
       const hit = age < 1.5 ? force * Math.exp(-age * 6) : 0;
       head.position.y = lift;
       head.position.x = hit * 0.16 * Math.sin(age * 90);
+      const jolt = age < 1 ? force * Math.exp(-age * 8) * Math.sin(age * 34) : 0;     // the whole forge gives way under the blow and rings
+      group.position.y -= jolt * 0.9;
+      const glowNow = age < 1.5 ? force * Math.exp(-age * 2.6) : 0;
       const top = lift + 14.4;
       rod.position.y = top;
       rod.scale.y = Math.max(0.1, BEAM_HIGH - 4 - top);
@@ -327,19 +330,23 @@ export function buildRig(shapes, {hitList, random, isFist = false, isStamp = fal
         chain.scale.y = Math.max(0.05, (BEAM_HIGH - lift - 10) / 34);
         chain.rotation.x = Math.sin(t * 5 + number * 2) * 0.012 + hit * 0.04 * Math.sin(age * 22 + number);
       }
-      for (const [number, chain] of hangList.entries()) chain.rotation.set(Math.sin(t * 2.1 + number * 1.7) * (0.04 + hit * 0.16), 0, Math.cos(t * 1.7 + number) * (0.04 + hit * 0.12));
+      for (const [number, chain] of hangList.entries()) {
+        chain.rotation.set(Math.sin(t * 2.1 + number * 1.7) * 0.04 + jolt * 0.3 * Math.sin(number * 2 + 1), 0, Math.cos(t * 1.7 + number) * 0.04 + jolt * 0.25 * Math.cos(number * 3));
+        chain.position.y = -9.5 + Math.max(0, jolt) * 2.6;      // they jump
+      }
       for (const [number, wheel] of wheelList.entries()) wheel.rotation.z = (number ? -1 : 1) * (lift * 0.28 + t * 0.15);
       for (const lamp of lamps) lamp.scale.setScalar(1 + hit * 0.45);
       hotMaterial.color.set(0xff6a18).multiplyScalar(0.9 + hit * 2.4);
-      faceMaterial.emissiveIntensity = isStamp ? 0.1 : 0.12 + hit * 1.3;
+      faceMaterial.emissiveIntensity = isStamp ? 0.1 : 0.12 + glowNow * 0.9;
+      anvilIron.emissive.setRGB(0.55, 0.11, 0.008).multiplyScalar(isStamp ? 0 : glowNow * 0.45);
       if (!isStamp) {
         work.material.uniforms.now.value = t;
-        work.material.uniforms.flare.value = hit;
+        work.material.uniforms.flare.value = glowNow;
       }
       sparks.show(t);
       flash.material.uniforms.shine.value = age < 0.3 ? force * (1 - age / 0.3) ** 2 * 1.3 : 0;
       ring.visible = age < 0.55;
-      ring.scale.setScalar(3 + 30 * (1 - Math.exp(-age * 4)));
+      ring.scale.setScalar(3 + 40 * (1 - Math.exp(-age * 5)));
       ring.material.uniforms.shine.value = force * Math.max(0, 1 - age / 0.55) ** 2 * 0.9;
       for (const puffs of [dust, rust]) puffs.setTall(height);
       dust.show(age, force * 0.9);

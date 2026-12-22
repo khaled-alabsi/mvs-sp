@@ -1,60 +1,161 @@
-// Molten iron: its skin of dark crust over bright metal, the channel a river of it runs in, the falls that break through the wall, the flood
-// that chases the camera down the shaft, and the splashes they throw.
+// Molten iron: thick round streams with a bright core, a darker skin and drops that leave them, the worn iron channel a river of it lies in, the
+// streams that burst through the wall, the flood that chases the camera down the shaft, and the light they throw on what is round them.
 import * as THREE from "three";
-import {HAZE_GLSL, HAZE_UNIFORMS, NOISE_GLSL, SHAFT, box, buildGlow, rivetRow, weld} from "./forge-common.js";
+import {HAZE_GLSL, HAZE_UNIFORMS, NOISE_GLSL, SHAFT, box, buildIron, rivetRow, weld} from "./forge-common.js";
 
-// Crust plates that drift on bright metal. `flow` is which way it runs, in the piece's own measure; `ragged` cuts the edges to tongues
-function buildMoltenMaterial(uniforms, {scale = 0.35, flow = [0, 0, 1], speed = 4, crust = 0.5, ragged = 0, power = 1, stretch = [1, 1, 1]} = {}) {
+// Where a stream is after the share `s` of its way: out along +x, then more and more down
+const PATH_GLSL = `vec3 path(float s, float out_, float high) { return vec3(out_ * (1.0 - (1.0 - s) * (1.0 - s)), -high * (0.22 * s + 0.78 * s * s), 0.0); }`;
+
+// A round stream: white-orange where it faces the eye, a red skin with dark scabs towards its edges, thicker and thinner as it runs
+function buildStreamMaterial(uniforms, {out, high, wide, speed = 1.5}) {
   return new THREE.ShaderMaterial({
-    uniforms: {...uniforms, ...HAZE_UNIFORMS, flow: {value: new THREE.Vector3(...flow).multiplyScalar(speed)}, scale: {value: new THREE.Vector3(...stretch).multiplyScalar(scale)},
-               crust: {value: crust}, ragged: {value: ragged}, power: {value: power}},
-    side: THREE.DoubleSide,
-    vertexShader: `uniform float now; varying vec3 spot; varying vec2 at; varying float far_;
-      void main() { spot = position; at = uv; vec4 seen = modelViewMatrix * vec4(position, 1.0); far_ = -seen.z; gl_Position = projectionMatrix * seen; }`,
-    fragmentShader: `uniform float now, beat, crust, ragged, power; uniform vec3 flow, scale; varying vec3 spot; varying vec2 at; varying float far_;
-      ${NOISE_GLSL} ${HAZE_GLSL}
+    uniforms: {...uniforms, ...HAZE_UNIFORMS, out_: {value: out}, high: {value: high}, wide: {value: wide}, speed: {value: speed}, lean: {value: 0}},
+    vertexShader: `uniform float now, out_, high, wide, speed; varying vec3 turned, seen_; varying float along, round_, far_; ${NOISE_GLSL} ${PATH_GLSL}
       void main() {
-        vec3 p = (spot - flow * now) * scale;
-        vec3 bent = p + (vec3(fNoise(p * 1.3), fNoise(p * 1.3 + 5.0), fNoise(p * 1.3 + 9.0)) - 0.5) * 1.8;
-        float cells = abs(fNoise(bent) - 0.5) * 2.0 + abs(fNoise(bent * 2.3 + 3.0) - 0.5);
-        float fine = fNoise(p * 7.0);
-        float dark = smoothstep(crust * 0.35, crust * 0.35 + 0.22, cells + (fine - 0.5) * 0.2);
-        float glowing = fCloud(bent * 0.55 + vec3(0.0, now * 0.3, 0.0));
-        vec3 metal = mix(vec3(0.85, 0.1, 0.005), vec3(1.7, 0.55, 0.03), smoothstep(0.3, 0.6, glowing));
-        metal = mix(metal, vec3(2.6, 1.7, 0.55), smoothstep(0.62, 0.82, glowing));
-        vec3 skin = mix(vec3(0.05, 0.02, 0.022), vec3(0.2, 0.04, 0.015), fine) + vec3(0.5, 0.09, 0.0) * smoothstep(0.55, 0.3, cells);
-        vec3 colour = mix(metal * power * (1.0 + beat * 0.55), skin, dark);
-        if (ragged > 0.0) {
-          float side = abs(at.x - 0.5) * 2.0;
-          float torn = fNoise(vec3(at.x * 9.0, at.y * 22.0 - now * 6.0, 1.0)) * 0.65 + fNoise(vec3(at.x * 23.0, at.y * 55.0 - now * 13.0, 4.0)) * 0.35;
-          if (torn < (side * side * 0.75 + at.y * 0.22 - 0.1) * ragged) discard;
-          colour += vec3(1.4, 0.55, 0.05) * smoothstep(0.6, 1.0, side) * 0.7;
-        }
+        float s = position.y, turn = position.x * 6.2831853;
+        vec3 middle = path(s, out_, high), ahead = normalize(path(min(1.0, s + 0.02), out_, high) - path(max(0.0, s - 0.02), out_, high));
+        vec3 side = vec3(0.0, 0.0, 1.0), up = normalize(cross(side, ahead));
+        float run = s * 14.0 - now * speed * 7.0;
+        float thick = wide * (1.0 + (fNoise(vec3(run, 3.0, 0.0)) - 0.5) * 0.85 + (fNoise(vec3(run * 2.7, position.x * 5.0, 1.0)) - 0.5) * 0.45) * (1.0 - s * 0.45) * smoothstep(1.0, 0.86, s);
+        vec3 way = up * cos(turn) + side * sin(turn);
+        vec3 spot = middle + way * thick + side * sin(run * 0.6) * 0.5 * s;
+        vec4 seen = modelViewMatrix * vec4(spot, 1.0);
+        turned = normalize(mat3(modelViewMatrix) * way); seen_ = seen.xyz; along = s; round_ = position.x; far_ = -seen.z;
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `uniform float now, beat, speed, high; varying vec3 turned, seen_; varying float along, round_, far_; ${NOISE_GLSL} ${HAZE_GLSL}
+      void main() {
+        float face = clamp(abs(dot(normalize(turned), normalize(-seen_))), 0.0, 1.0);
+        float run = along * high * 0.14 - now * speed * 3.0;
+        float streak = fNoise(vec3(sin(round_ * 6.2831853) * 2.2, run, cos(round_ * 6.2831853) * 2.2));
+        float fine = fNoise(vec3(round_ * 30.0, run * 4.0, 2.0));
+        float heat = clamp(face * face * 0.95 + (streak - 0.5) * 0.9 + (fine - 0.5) * 0.25 - along * 0.18, 0.0, 1.0);
+        vec3 colour = mix(vec3(0.16, 0.018, 0.004), vec3(1.0, 0.19, 0.008), smoothstep(0.02, 0.42, heat));
+        colour = mix(colour, vec3(2.2, 0.85, 0.08), smoothstep(0.42, 0.72, heat));
+        colour = mix(colour, vec3(3.1, 2.3, 1.0), smoothstep(0.74, 0.95, heat));
+        gl_FragColor = vec4(haze(colour * (1.0 + beat * 0.35), far_ * 0.6), 1.0);
+      }`,
+  });
+}
+
+// The drops that leave a stream and the splash where it breaks up: round glowing beads on their own ways
+function buildDropMaterial(uniforms, {out, high, spread}) {
+  return new THREE.ShaderMaterial({
+    uniforms: {...uniforms, ...HAZE_UNIFORMS, out_: {value: out}, high: {value: high}, spread: {value: spread}},
+    vertexShader: `attribute vec4 aSeed; uniform float now, out_, high, spread; varying vec3 turned, seen_; varying float far_, age; ${PATH_GLSL}
+      void main() {
+        age = fract(aSeed.x + now * (0.55 + aSeed.y * 0.5));
+        float leave = 0.25 + aSeed.z * 0.75;
+        vec3 spot = path(min(1.0, leave + age * 0.3), out_, high);
+        float turn = aSeed.w * 6.2831853;
+        spot += vec3(cos(turn), 0.0, sin(turn)) * age * spread * (0.4 + aSeed.y) + vec3(0.0, sin(age * 3.14159) * 2.4 * (1.0 - aSeed.z) - age * age * 9.0, 0.0);
+        float size = (0.08 + aSeed.y * aSeed.y * 0.3) * (1.0 - age * 0.7);
+        vec3 shape = position * size; shape.y *= 1.7;
+        vec4 seen = modelViewMatrix * vec4(spot + shape, 1.0);
+        turned = normalize(normalMatrix * normal); seen_ = seen.xyz; far_ = -seen.z; gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `uniform float beat; varying vec3 turned, seen_; varying float far_, age; ${HAZE_GLSL}
+      void main() {
+        float face = clamp(abs(dot(normalize(turned), normalize(-seen_))), 0.0, 1.0);
+        vec3 colour = mix(vec3(0.45, 0.05, 0.004), vec3(2.4, 1.0, 0.12), face * face) * (1.0 - age * 0.45);
         gl_FragColor = vec4(haze(colour, far_ * 0.6), 1.0);
       }`,
   });
 }
 
-// A trough of iron across the shaft with a river in it, along x; its bed is at y = 0
-export function buildRiver(iron, uniforms, long = 70) {
+// A round patch of light that the metal throws on what is behind it; faces the camera and lies over the picture
+function buildCast(size, power = 0.35) {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {size: {value: size}, power: {value: power}},
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "uniform float size; varying vec2 at; void main() { at = position.xy; vec4 seen = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); seen.xy += position.xy * size; seen.z += 3.0; gl_Position = projectionMatrix * seen; }",
+    fragmentShader: "uniform float power; varying vec2 at; void main() { float body = max(0.0, 1.0 - length(at)); gl_FragColor = vec4(vec3(1.0, 0.3, 0.03) * body * body * power, 1.0); }",
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  mesh.frustumCulled = false;
+
+  return mesh;
+}
+
+// The tube of a stream: x goes round it, y along it; the shader puts it in place
+function buildTubeShape() {
+  const shape = new THREE.PlaneGeometry(1, 1, 16, 70);
+  shape.translate(0.5, 0.5, 0);
+
+  return shape;
+}
+
+function buildDropShape(count, random) {
+  const ball = new THREE.IcosahedronGeometry(1, 1);
+  const shape = new THREE.InstancedBufferGeometry();
+  shape.setAttribute("position", ball.attributes.position);
+  shape.setAttribute("normal", ball.attributes.normal);
+  shape.setAttribute("aSeed", new THREE.InstancedBufferAttribute(Float32Array.from({length: count * 4}, () => random()), 4));
+  shape.instanceCount = count;
+
+  return shape;
+}
+
+// One stream with its drops: it leaves (0, 0, 0) along +x
+function buildStream(uniforms, tube, drops, options) {
   const group = new THREE.Group();
-  const walls = [-6.4, 6.4].flatMap((z) => [box(long, 3.6, 1.6, 0, 0.3, z, 0.3), box(long, 0.7, 2.6, 0, 2.3, z, 0.2), box(long, 0.7, 2.4, 0, -1.6, z, 0.2),
-                                             ...rivetRow([-long / 2, 1.3, z * 1.135], [long / 2, 1.3, z * 1.135], 60, 0.26),
-                                             ...Array.from({length: 11}, (_, number) => box(1.1, 4.6, 2.4, -long / 2 + 3 + number * (long - 6) / 10, 0.3, z, 0.2))]);
-  const bed = [box(long, 1.2, 14, 0, -2, 0, 0.3), ...Array.from({length: 8}, (_, number) => box(2, 3, 15, -long / 2 + 5 + number * (long - 10) / 7, -3.6, 0, 0.3))];
-  const frame = new THREE.Mesh(weld([...walls, ...bed]), iron);
-  frame.castShadow = frame.receiveShadow = true;
-  const river = new THREE.PlaneGeometry(long, 11.4, 260, 36).rotateX(-Math.PI / 2);
+  const stream = new THREE.Mesh(tube, buildStreamMaterial(uniforms, options));
+  const beads = new THREE.Mesh(drops, buildDropMaterial(uniforms, {...options, spread: options.wide * 2.4}));
+  stream.frustumCulled = beads.frustumCulled = false;
+  group.add(stream, beads);
+
+  return group;
+}
+
+// A skin of crust with bright cracks, drawn out along the way it runs: the surface of a river and the underside of the flood
+function buildCrustMaterial(uniforms, {scale = 0.3, speed = 6, open = 0.4, stretch = [0.4, 1, 1.5]} = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: {...uniforms, ...HAZE_UNIFORMS, scale: {value: new THREE.Vector3(...stretch).multiplyScalar(scale)}, speed: {value: speed}, open: {value: open}},
+    side: THREE.DoubleSide,
+    vertexShader: "varying vec3 spot; varying float far_; void main() { spot = position; vec4 seen = modelViewMatrix * vec4(position, 1.0); far_ = -seen.z; gl_Position = projectionMatrix * seen; }",
+    fragmentShader: `uniform float now, beat, speed, open; uniform vec3 scale; varying vec3 spot; varying float far_; ${NOISE_GLSL} ${HAZE_GLSL}
+      void main() {
+        vec3 p = (spot - vec3(now * speed, 0.0, 0.0)) * scale;
+        vec3 bent = p + (vec3(fNoise(p * 0.9), 0.0, fNoise(p * 0.9 + 9.0)) - 0.5) * 2.2;
+        float flow = fCloud(bent);
+        float vein = 1.0 - smoothstep(0.004 + open * 0.03, 0.02 + open * 0.2, abs(fNoise(bent * 1.6 + 4.0) - 0.5));
+        float melt = smoothstep(0.76 - open * 0.56, 0.9 - open * 0.5, flow);
+        vec3 skin = vec3(0.05, 0.022, 0.018) * (0.5 + fNoise(p * 9.0) * 1.3) + vec3(0.45, 0.05, 0.0) * smoothstep(0.35, 0.6, flow);
+        vec3 metal = mix(vec3(1.2, 0.26, 0.008), vec3(3.0, 1.9, 0.65), smoothstep(0.55, 0.85, fCloud(bent * 2.3 + now * 0.2)));
+        vec3 colour = mix(skin, metal * (1.0 + beat * 0.4), max(melt, vein * 0.85));
+        gl_FragColor = vec4(haze(colour, far_ * 0.6), 1.0);
+      }`,
+  });
+}
+
+// A trough of worn iron across the shaft, along x: thick walls with a lip, ribs under it, and the metal lying low inside
+export function buildRiver(uniforms, random, long = 70) {
+  const group = new THREE.Group();
+  const iron = buildIron(0x36343a, {rust: 0x5a2a14, much: 0.45, roughness: 0.55, grain: 0.9});
+  const lipIron = buildIron(0x5a5458, {rust: 0x6a3218, much: 0.3, roughness: 0.4, metalness: 0.75, grain: 1.4});
+  const section = new THREE.Shape([[-8.4, 3.4], [-6.3, 3.4], [-5.2, 0], [5.2, 0], [6.3, 3.4], [8.4, 3.4], [8.4, 2.3], [7.4, 2.3], [5.9, -2.2], [-5.9, -2.2], [-7.4, 2.3], [-8.4, 2.3]]
+    .map(([z, y]) => new THREE.Vector2(z, y)));
+  const trough = new THREE.ExtrudeGeometry(section, {depth: long, bevelEnabled: false}).translate(0, 0, -long / 2).rotateY(Math.PI / 2);
+  const bands = Array.from({length: 9}, (_, number) => {
+    const x = -long / 2 + 4 + number * (long - 8) / 8;
+    return [box(1.4, 0.8, 17.6, x, -2.6, 0, 0.2), box(1.4, 6.2, 0.9, x, 0.4, -8.1, 0.2), box(1.4, 6.2, 0.9, x, 0.4, 8.1, 0.2), ...rivetRow([x, -1.4, -8.6], [x, 3, -8.6], 4, 0.3), ...rivetRow([x, -1.4, 8.6], [x, 3, 8.6], 4, 0.3)];
+  }).flat();
+  const rivets = [-1, 1].flatMap((half) => rivetRow([-long / 2, 3.45, half * 7.35], [long / 2, 3.45, half * 7.35], Math.round(long), 0.24));
+  const shell = new THREE.Mesh(weld([trough, ...bands]), iron);
+  const lip = new THREE.Mesh(weld([...rivets, box(long, 0.45, 0.6, 0, 3.55, -8.4, 0.15), box(long, 0.45, 0.6, 0, 3.55, 8.4, 0.15)]), lipIron);
+  shell.castShadow = shell.receiveShadow = true;
+  const river = new THREE.PlaneGeometry(long, 11.6, 200, 30).rotateX(-Math.PI / 2);
   const spot = river.attributes.position;
   for (let index = 0; index < spot.count; index += 1) {
     const [x, z] = [spot.getX(index), spot.getZ(index)];
-    spot.setY(index, 0.5 + Math.sin(x * 0.9 + z * 0.7) * 0.18 + Math.sin(x * 0.33 - z * 1.4) * 0.24 + Math.sin(x * 2.3 + z * 2.9) * 0.07);
+    spot.setY(index, 1 + Math.sin(x * 0.9 + z * 0.7) * 0.14 + Math.sin(x * 0.33 - z * 1.4) * 0.2 - (z / 5.8) ** 6 * 0.4);
   }
-  const material = buildMoltenMaterial(uniforms, {scale: 0.36, flow: [1, 0, 0], speed: 7, crust: 0.55});
-  group.add(frame, new THREE.Mesh(river, material));
+  group.add(shell, lip, new THREE.Mesh(river, buildCrustMaterial(uniforms, {scale: 0.34, speed: 7, open: 0.55})));
+  const tube = buildTubeShape();
+  const drops = buildDropShape(50, random);
   for (const half of [-1, 1]) {                                     // what pours over its two ends
-    const fall = new THREE.Mesh(buildFallShape(30, 3, 5), buildMoltenMaterial(uniforms, {scale: 1.1, flow: [0, -1, 0], speed: 18, crust: 0.75, ragged: 1.6, stretch: [1.3, 0.32, 1.3]}));
-    fall.position.set(half * (long / 2 - 0.5), 0.5, 0);
+    const fall = buildStream(uniforms, tube, drops, {out: 4, high: 34, wide: 2.2});
+    fall.position.set(half * (long / 2 - 0.4), 0.4, 0);
     fall.rotation.y = half > 0 ? 0 : Math.PI;
     group.add(fall);
   }
@@ -62,45 +163,31 @@ export function buildRiver(iron, uniforms, long = 70) {
   return group;
 }
 
-// A fall of metal: it leaves along +x and drops in a curve, getting wider and breaking up. uv.y runs from the lip to its end
-function buildFallShape(high, out, wide) {
-  const shape = new THREE.PlaneGeometry(1, 1, 18, 50);
-  const spot = shape.attributes.position;
-  const uvs = shape.attributes.uv;
-  for (let index = 0; index < spot.count; index += 1) {
-    const across = spot.getX(index);                   // -0.5 to 0.5
-    const down = 0.5 - spot.getY(index);               // 0 to 1
-    const x = out * Math.sqrt(down) * 2 + (0.25 - across * across) * (1.6 + down * 2) + Math.sin(across * 19 + down * 13) * 0.3 * down;
-    spot.setXYZ(index, x, -high * down * down * 0.7 - high * down * 0.3, across * wide * (0.7 + down * 0.8) + Math.sin(down * 17 + across * 7) * 0.4 * down);
-    uvs.setXY(index, across + 0.5, down);
-  }
-  shape.computeVertexNormals();
-
-  return shape;
-}
-
-// The falls that burst through the wall. `jetList`: {angle, depth, t, wide}; each starts to pour at its t
-export function buildBreach(jetList, iron, uniforms) {
+// The streams that burst through the wall. `jetList`: {angle, depth, t, wide}; each starts to pour at its t
+export function buildBreach(jetList, iron, uniforms, random) {
   const group = new THREE.Group();
-  const shape = buildFallShape(48, 8, 5.4);
-  const thin = buildFallShape(40, 11, 1.7);
-  const material = buildMoltenMaterial(uniforms, {scale: 1.15, flow: [0, -1, 0], speed: 26, crust: 0.8, ragged: 1.6, stretch: [1.3, 0.3, 1.3]});
-  const hole = weld([new THREE.TorusGeometry(5.6, 1.5, 7, 14).rotateY(Math.PI / 2).scale(1, 0.62, 1),
+  const tube = buildTubeShape();
+  const drops = buildDropShape(90, random);
+  const main = {out: 15, high: 52, wide: 2.3};
+  const thin = {out: 20, high: 44, wide: 0.7};
+  const hole = weld([new THREE.TorusGeometry(3.6, 1.3, 8, 16).rotateY(Math.PI / 2),
                      ...Array.from({length: 9}, (_, number) => {
                        const turn = (number / 9) * Math.PI * 2;
-                       return box(1.2, 3.4, 1.6, 0, 0, 0, 0.3).rotateX(turn + Math.PI / 2 + 0.3).translate(1.2 + (number % 3) * 0.5, Math.sin(turn) * 4.4, Math.cos(turn) * 6.6);
+                       return box(1.2, 3, 1.4, 0, 0, 0, 0.3).rotateX(turn + Math.PI / 2 + 0.3).translate(1.2 + (number % 3) * 0.5, Math.sin(turn) * 5, Math.cos(turn) * 5);
                      })]);
-  const mouth = new THREE.CircleGeometry(1, 24).rotateY(Math.PI / 2).scale(1, 3.4, 5.6);
+  const mouth = new THREE.CircleGeometry(2.8, 24).rotateY(Math.PI / 2);
+  const mouthGlow = new THREE.MeshBasicMaterial({color: new THREE.Color(2.4, 0.7, 0.06)});
   const meshList = jetList.map((jet) => {
     const one = new THREE.Group();
-    const fall = new THREE.Mesh(shape, material);
-    fall.position.x = 2;
+    const fall = buildStream(uniforms, tube, drops, main);
     for (const half of [-1, 1]) {                                      // thin strands beside the stream
-      const strand = new THREE.Mesh(thin, material);
-      strand.position.set(0, -0.6 * (half + 1), half * 3.8);
+      const strand = buildStream(uniforms, tube, drops, thin);
+      strand.position.set(0, -0.8 * (half + 1), half * 3);
       fall.add(strand);
     }
-    one.add(fall, new THREE.Mesh(hole, iron), new THREE.Mesh(mouth, buildGlow(0xff6a10, 1.5)));
+    const cast = buildCast(12, 0.14);
+    cast.position.set(1, -2, 0);
+    one.add(fall, new THREE.Mesh(hole, iron), new THREE.Mesh(mouth, mouthGlow), cast);
     const radius = SHAFT - 1.6;
     one.position.set(Math.cos(jet.angle) * radius, -jet.depth, Math.sin(jet.angle) * radius);
     one.rotation.y = Math.PI - jet.angle;                              // its +x to the axis
@@ -114,9 +201,10 @@ export function buildBreach(jetList, iron, uniforms) {
     for (const {t: start, depth: own, one, fall, wide, angle} of meshList) {
       const open = Math.min(1, Math.max(0, (t - start) / 0.9));
       const away = Math.abs(Math.atan2(Math.sin(angle - facing), Math.cos(angle - facing)));
-      const isBeforeLens = Math.hypot(eye.x, eye.z) > 8 && away < 1.05 && -eye.y > own - 40 && -eye.y < own + 55;
-      one.visible = !isBeforeLens && open > 0 && own > depth - 90 && own < depth + 150;
-      fall.scale.set(wide * (0.3 + open * 0.7), open ** 0.6, wide * open ** 0.4);
+      const isBeforeLens = Math.hypot(eye.x, eye.z) > 8 && away < 0.9 && -eye.y > own - 40 && -eye.y < own + 55;
+      const isAtLens = Math.hypot(one.position.x - eye.x, one.position.z - eye.z) < 30 && eye.y - one.position.y < 16 && one.position.y - eye.y < 50;
+      one.visible = !isBeforeLens && !isAtLens && open > 0 && own > depth - 90 && own < depth + 150;
+      fall.scale.set(wide * (0.4 + open * 0.6), open ** 0.6, wide);
     }
   }};
 }
@@ -125,13 +213,13 @@ export function buildBreach(jetList, iron, uniforms) {
 export function buildFlood(uniforms) {
   const group = new THREE.Group();
   const disc = new THREE.RingGeometry(0.01, SHAFT - 0.4, 120, 60).rotateX(Math.PI / 2);
-  const material = buildMoltenMaterial(uniforms, {scale: 0.27, flow: [1, 0, 0.4], speed: 9, crust: 0.85, power: 0.9});
-  material.vertexShader = `uniform float now; varying vec3 spot; varying vec2 at; varying float far_; ${NOISE_GLSL}
+  const material = buildCrustMaterial(uniforms, {scale: 0.34, speed: 8, open: 0.05, stretch: [0.7, 1, 1.2]});   // mostly dark crust, torn by bright veins
+  material.vertexShader = `uniform float now; varying vec3 spot; varying float far_; ${NOISE_GLSL}
     void main() {
-      spot = position; at = uv; vec3 p = position;
+      spot = position; vec3 p = position;
       float lumps = fCloud(vec3(p.x * 0.11, p.z * 0.11, now * 0.9));
-      float drips = pow(fNoise(vec3(p.x * 0.3 + 4.0, p.z * 0.3, now * 0.5)), 5.0);
-      p.y -= lumps * 7.0 + drips * 17.0;
+      float drips = pow(clamp(fNoise(vec3(p.x * 0.3 + 4.0, p.z * 0.3, now * 0.5)), 0.0, 1.0), 5.0);
+      p.y -= lumps * 9.0 + drips * 17.0;
       vec4 seen = modelViewMatrix * vec4(p, 1.0); far_ = -seen.z; gl_Position = projectionMatrix * seen;
     }`;
   const skin = new THREE.Mesh(disc, material);

@@ -10,13 +10,19 @@ export const BANDS = 32;                // frequencies the gauges and the furnac
 
 // The six levels from the top: fog, the light from above and below, the key light, the iron, the rock, and what glows
 export const LEVELS = [
-  {name: "daylight", fog: 0x51697c, sky: 0xbcd8ff, ground: 0x454a58, key: 0xd2e6ff, keyPower: 2.9, hemi: 2.0, iron: 0x66758a, rust: 0x7a5a44, rock: 0x525a64, glow: 0xbfdcff},
-  {name: "hammers", fog: 0x222a4a, sky: 0x8aa2e8, ground: 0x6a3418, key: 0xa8beff, keyPower: 2.0, hemi: 1.8, iron: 0x3c4872, rust: 0x8a4a28, rock: 0x2e2c3c, glow: 0xff8a30},
-  {name: "wheels", fog: 0x103a38, sky: 0x70d8c0, ground: 0x4a3a18, key: 0x98f0dc, keyPower: 1.9, hemi: 1.8, iron: 0x2e5854, rust: 0x2f9a80, rock: 0x223632, glow: 0xffc460},
-  {name: "rivers", fog: 0x401a2a, sky: 0xb088b0, ground: 0xc05410, key: 0xffc0a0, keyPower: 1.8, hemi: 2.3, iron: 0x4e405c, rust: 0x8a3012, rock: 0x2c2028, glow: 0xff6a14},
-  {name: "bones", fog: 0x20142f, sky: 0xa892e0, ground: 0x4a2c60, key: 0xe8d8ff, keyPower: 1.8, hemi: 1.4, iron: 0x3e3054, rust: 0x8a4a58, rock: 0x3a2c48, glow: 0xb060ff},
-  {name: "grave", fog: 0x141a3c, sky: 0x86a0ff, ground: 0x6a2c50, key: 0xc0ccff, keyPower: 1.9, hemi: 1.8, iron: 0x2a3260, rust: 0x6a2c60, rock: 0x22203c, glow: 0xffd2a0},
+  // The iron stays near neutral in every level: the colour is in the light, with a second light of another colour beside it
+  {name: "daylight", fog: 0x4a5c6c, sky: 0xbcd8ff, ground: 0x2a2826, key: 0xcfe4ff, keyPower: 3.4, hemi: 1.25, iron: 0x656a72, rust: 0x6a4a36, rock: 0x4c4e52, glow: 0xbfdcff, second: 0xffa860},
+  {name: "hammers", fog: 0x222c3c, sky: 0x8a9cc0, ground: 0x3a2414, key: 0xffb468, keyPower: 2.6, hemi: 0.9, iron: 0x4a4c56, rust: 0x74401f, rock: 0x343234, glow: 0xff8a30, second: 0x5a86d8},
+  {name: "wheels", fog: 0x1a302e, sky: 0x78b8a8, ground: 0x32261a, key: 0x9ce8d4, keyPower: 2.4, hemi: 0.9, iron: 0x474a48, rust: 0x336a58, rock: 0x2e3230, glow: 0xffc460, second: 0xd88a40},
+  {name: "rivers", fog: 0x2a1c1a, sky: 0x8a90a8, ground: 0x80360c, key: 0xff9a50, keyPower: 2.4, hemi: 0.95, iron: 0x46444a, rust: 0x702c12, rock: 0x282426, glow: 0xff6a14, second: 0x4090b0},
+  {name: "bones", fog: 0x221e2e, sky: 0x9890bc, ground: 0x34241c, key: 0xd8ccf0, keyPower: 2.4, hemi: 0.9, iron: 0x48464e, rust: 0x684038, rock: 0x34302e, glow: 0xa070e0, second: 0xf09040},
+  {name: "grave", fog: 0x141c2c, sky: 0x8aa8d8, ground: 0x3a1c10, key: 0xbcd4ff, keyPower: 2.6, hemi: 0.8, iron: 0x42444e, rust: 0x54342c, rock: 0x2a2a30, glow: 0xffd2a0, second: 0xff7a28},
 ];
+
+// Only what stands near the main thing of a view is in full light; further round it falls into shadow. `place` is in the camera's measure
+export const FOCUS_UNIFORMS = {focusPlace: {value: new THREE.Vector3()}, focusWide: {value: 1000}, focusDim: {value: 0.4}};
+export const FOCUS_GLSL = `uniform vec3 focusPlace; uniform float focusWide, focusDim;
+  float focusShade(vec3 seen) { return mix(1.0, focusDim, smoothstep(focusWide, focusWide * 2.4, distance(seen, focusPlace))); }`;
 
 export const NOISE_GLSL = `
   float fChance(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -48,7 +54,7 @@ export function buildIron(colour, {rust = 0x8a4420, much = 0.5, roughness = 0.62
   const material = new THREE.MeshStandardMaterial({color: colour, roughness, metalness, emissive});
   const uniforms = {rustColour: {value: new THREE.Color(rust)}, rustMuch: {value: much}, grain: {value: grain}};
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, FOCUS_UNIFORMS);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 ironSpot;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         ironSpot = position;
@@ -56,7 +62,8 @@ export function buildIron(colour, {rust = 0x8a4420, much = 0.5, roughness = 0.62
           ironSpot += vec3(instanceMatrix[3].xyz) * 0.37;
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 ironSpot; uniform vec3 rustColour; uniform float rustMuch, grain; float ironRust, ironHigh, ironBare;\n${NOISE_GLSL}\n${BUMP_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 ironSpot; uniform vec3 rustColour; uniform float rustMuch, grain; float ironRust, ironHigh, ironBare;\n${NOISE_GLSL}\n${BUMP_GLSL}\n${FOCUS_GLSL}`)
+      .replace("#include <fog_fragment>", "gl_FragColor.rgb *= focusShade(-vViewPosition);\n#include <fog_fragment>")
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 at = ironSpot * grain;
         float patch_ = fCloud(at * 0.42);

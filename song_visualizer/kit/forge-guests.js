@@ -61,7 +61,7 @@ function buildGhosts() {
           // Long dim hollows where a face would be
           float hollows = (1.0 - smoothstep(0.02, 0.1, length((p - vec2(0.13, 0.52)) * vec2(1.3, 0.6)))) + (1.0 - smoothstep(0.02, 0.1, length((p - vec2(-0.06, 0.55)) * vec2(1.3, 0.6))));
           vec3 colour = mix(vec3(0.5, 0.68, 0.88), vec3(0.95, 0.97, 1.0), cloud) * (1.0 - hollows * 0.6);
-          gl_FragColor = vec4(colour, clamp(body * 1.05, 0.0, 0.7));
+          gl_FragColor = vec4(colour * 0.75, clamp(body * 0.85, 0.0, 0.55));
         }`,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
