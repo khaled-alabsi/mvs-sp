@@ -49,7 +49,7 @@ comes, `/api` answers 502 when the model server is not there, `nginx -t` passes)
 | --- | --- |
 | `npm test` | Vitest with Testing Library: the client, the error words, the model groups, the history store, the video job poller, and every tool and component, in a simulated browser |
 | `npm run test:e2e` | Playwright in Chromium at 1440, 1100, 768 (touch), 390 (an iPhone 13) and 320 (touch), against the built page and a stand-in model server made from answers saved from the real one (`tests/e2e/fixtures/`). It builds and serves the page itself |
-| `MSUI_LIVE_URL=http://127.0.0.1:8796 npx playwright test --config playwright.config.js --project=desktop-1440` | Only `tests/e2e/live.e2e.spec.js`, against the real model server through a running `npm run preview`. It reads the models and speaks one short line with Kokoro; it never calls the image, SVG, points, music or video endpoints |
+| `MSUI_LIVE_URL=http://127.0.0.1:8796 npx playwright test --config playwright.config.js --project=desktop-1440` | Only `tests/e2e/live.e2e.spec.js`, against the real model server through a running `npm run preview`. It reads the models, speaks one short line with Kokoro and draws one short song video (`MSUI_LIVE_SONG=<file>` draws the video of that song; it needs `ffprobe`); it never calls the image, SVG, points, music or presenter clip endpoints |
 
 The browser tests also check, at every width and in both colour schemes, that nothing overflows sideways, that no control is
 cut off by the screen, and that the page has no gradient and no purple. Screenshots go to `../temp/model-server-ui/`.

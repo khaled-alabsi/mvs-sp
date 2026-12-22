@@ -17,9 +17,18 @@ const proxy = {
   },
 };
 
+// Tells the page the address its requests go to, which it shows; the container's nginx does the same from its own setting.
+function answerServerAddress(server) {
+  server.middlewares.use("/api-config.json", (request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    response.end(JSON.stringify({modelServerUrl: MODEL_SERVER_URL}));
+  });
+}
+const addressPlugin = {name: "model-server-address", configureServer: answerServerAddress, configurePreviewServer: answerServerAddress};
+
 export default defineConfig({
   base: "./",
-  plugins: [react()],
+  plugins: [react(), addressPlugin],
   server: {port: 8796, strictPort: true, host: "127.0.0.1", proxy},
   preview: {port: 8796, strictPort: true, host: "127.0.0.1", proxy},   // `npm run preview` serves the built page the way `npm run dev` does
   build: {outDir: "dist", emptyOutDir: true},
