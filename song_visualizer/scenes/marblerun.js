@@ -280,12 +280,12 @@ export function buildMarbleRun({renderer, song, random}) {
   const beside = new THREE.Vector3();
   const eye = camera.position;
   const VIEWS = {
-    chase: (s) => { track.calmAt(s - 15, 10, eye).addScaledVector(UP, 9.5); track.calmAt(s + 11, 10, look); },
+    chase: (s) => { track.calmAt(s - 10.5, 8, eye).addScaledVector(UP, 6.4); track.calmAt(s + 11, 10, look); },
     low: (s) => { track.at(s - 6.4, spot); eye.copy(spot.p).addScaledVector(spot.u, 2.4 + track.liftAt(s) * 0.6); camera.up.copy(spot.u);
                   track.at(s + 7, spot); look.copy(spot.p).addScaledVector(spot.u, 1); },
     side: (s, shot, away) => { track.calmAt(s + 6 - away, 8, eye).addScaledVector(beside, shot.side * 8.5).addScaledVector(UP, 7.6); track.calmAt(s + 0.8, 3, look); },
     front: (s, shot) => { track.at(s + 9.5, spot); eye.copy(spot.p).addScaledVector(spot.u, 3.1).addScaledVector(spot.r, shot.side * 1.6); track.calmAt(s - 3, 5, look).addScaledVector(UP, 0.4); },
-    wide: (s, shot, away) => { track.calmAt(s + 26 - away, 30, eye).addScaledVector(beside, shot.side * 32).addScaledVector(UP, 17); track.calmAt(s + 8, 20, look); },
+    wide: (s, shot, away) => { track.calmAt(s + 13 - away * 1.5, 14, eye).addScaledVector(beside, shot.side * 12).addScaledVector(UP, 8.5); track.calmAt(s + 2.5, 8, look); },
     round: (s, shot, away) => { const at = shot.side * (0.6 + away * 0.32); track.calmAt(s, 4, look);
                                 eye.copy(look).addScaledVector(beside, Math.cos(at) * 11).addScaledVector(spot.f, Math.sin(at) * 11).addScaledVector(UP, 5.4); },
     sky: (s) => { track.calmAt(s + 17, 8, eye).addScaledVector(UP, 4); track.calmAt(s - 16, 8, look).addScaledVector(UP, 13); },
@@ -296,7 +296,7 @@ export function buildMarbleRun({renderer, song, random}) {
 
   function placeCamera(t, now, first, storm) {
     const shot = shotList.findLast((item) => item.t <= t) ?? shotList[0];
-    const loop = track.isLoopNear(first);
+    const loop = track.isLoopNear(first, 6, 3);
     camera.up.copy(UP);
     camera.fov = shot.name === "low" ? 72 : shot.name === "flee" || shot.name === "sky" ? 66 : 58;
     track.at(first, spot);
@@ -306,7 +306,7 @@ export function buildMarbleRun({renderer, song, random}) {
       const start = track.at(loop.from - 2, other);
       look.copy(start.p).add(middle).multiplyScalar(0.5);
       beside.set(-start.f.z, 0, start.f.x).normalize();
-      eye.copy(look).addScaledVector(beside, -loop.side * 25).addScaledVector(start.f, 9 - (first - loop.from) * 0.12).addScaledVector(UP, 2.5);
+      eye.copy(look).addScaledVector(beside, -loop.side * 21).addScaledVector(start.f, 9 - (first - loop.from) * 0.12).addScaledVector(UP, 2.5);
       look.lerp(track.at(first, other).p, 0.3);
     } else VIEWS[shot.name](first, shot, t - shot.t);
     const shake = storm * (now.kick * 0.3 + 0.05) + spanList.reduce((sum, span) => sum + [span.landing, span.to].reduce((more, hit) => more + (t > hit ? Math.exp(-(t - hit) * 2.6) * 1.1 : 0), 0)
