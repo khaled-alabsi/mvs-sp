@@ -7,7 +7,7 @@ import {RenderPass} from "three/addons/postprocessing/RenderPass.js";
 import {ShaderPass} from "three/addons/postprocessing/ShaderPass.js";
 import {UnrealBloomPass} from "three/addons/postprocessing/UnrealBloomPass.js";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
-import {buildPunk, buildPunkMaterial} from "./scream-gang.js";
+import {buildPunkMaterial} from "./scream-gang.js";
 import {NOISE} from "./scream-glsl.js";
 import {clamp, mix, smooth} from "./song.js";
 
@@ -19,11 +19,24 @@ export function buildFilm(renderer, scene, camera) {
   const size = renderer.getSize(new THREE.Vector2());
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, samples: 4}));
   const bend = new ShaderPass({
-    uniforms: {tDiffuse: {value: null}, ring: {value: Array.from({length: BENDS}, () => new THREE.Vector4())}, aspect: {value: size.x / size.y}},
+    uniforms: {tDiffuse: {value: null}, ring: {value: Array.from({length: BENDS}, () => new THREE.Vector4())}, aspect: {value: size.x / size.y},
+               mouth: {value: new THREE.Vector2()}, ahead: {value: new THREE.Vector2()}, spread: {value: 0.3}, gale: {value: 0}, now: {value: 0}},
     vertexShader: SCREEN,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 ring[${BENDS}]; uniform float aspect; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 ring[${BENDS}]; uniform float aspect, spread, gale, now; uniform vec2 mouth, ahead; varying vec2 vUv; ${NOISE}
       void main() {
         vec2 shift = vec2(0.0); float shine = 0.0;
+        // the cone of bent air from her mouth: the picture inside it shivers along its way
+        if (gale > 0.0) {
+          vec2 from = (vUv - mouth) * vec2(aspect, 1.0), to = (ahead - mouth) * vec2(aspect, 1.0);
+          float long_ = max(length(to), 0.05);
+          vec2 way = to / long_;
+          float along = dot(from, way), across = dot(from, vec2(-way.y, way.x));
+          float wide = 0.025 + max(along, 0.0) * spread;
+          float inside = smoothstep(wide, wide * 0.35, abs(across)) * smoothstep(-0.02, 0.07, along) * smoothstep(long_ * 1.8, long_ * 0.6, along);
+          float one = noise3(vec3(across / wide * 9.0, along * 9.0 - now * 9.0, 1.0)) - 0.5, two = noise3(vec3(across / wide * 17.0, along * 22.0 - now * 16.0, 4.0)) - 0.5;
+          shift += (vec2(-way.y, way.x) * (one * 1.3 + two * 0.7) + way * two) * inside * gale * 0.022 / vec2(aspect, 1.0);
+          shine += inside * gale * smoothstep(0.1, 0.5, one + two) * 0.25;
+        }
         for (int i = 0; i < ${BENDS}; i++) {
           if (ring[i].w <= 0.0) continue;
           vec2 away = (vUv - ring[i].xy) * vec2(aspect, 1.0);
@@ -34,10 +47,10 @@ export function buildFilm(renderer, scene, camera) {
         }
         vec3 colour = vec3(texture2D(tDiffuse, vUv - shift * 1.12).r, texture2D(tDiffuse, vUv - shift).g, texture2D(tDiffuse, vUv - shift * 0.88).b);
         // a tiny glint on polished stone or steel can be a hundred times white; held down, so it stays a glint in the glow
-        gl_FragColor = vec4(clamp(colour * (1.0 + shine * 0.22), 0.0, 2.6), 1.0);
+        gl_FragColor = vec4(clamp(colour * (1.0 + shine * 0.22), 0.0, 2.0), 1.0);
       }`,
   });
-  const bloom = new UnrealBloomPass(size, 0.4, 0.5, 0.88);
+  const bloom = new UnrealBloomPass(size, 0.34, 0.45, 0.92);
   const lens = new ShaderPass({
     uniforms: {tDiffuse: {value: null}, split: {value: 0}, seed: {value: 0}, lift: {value: 0}},
     vertexShader: SCREEN,
@@ -61,7 +74,8 @@ export function buildFilm(renderer, scene, camera) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   composer.addPass(lens);
-  return {bloom, bend: bend.uniforms.ring.value, render(t, split, lift) {
+  return {bloom, bend: bend.uniforms.ring.value, gale: bend.uniforms, render(t, split, lift) {
+    bend.uniforms.now.value = t;
     lens.uniforms.split.value = split;
     lens.uniforms.lift.value = lift;
     lens.uniforms.seed.value = (t * 60) % 97;
@@ -83,9 +97,9 @@ export function buildRings(count = 7) {
         float r = length(vAt.xy), turn = atan(vAt.y, vAt.x);
         vec3 p = vec3(cos(turn) * 5.0, sin(turn) * 5.0, seed + age * 3.0);
         float ragged = noise3(p * 1.4) * 0.09;
-        float front = exp(-pow((r - 0.99 + ragged * 0.5) / 0.012, 2.0));
-        float second = exp(-pow((r - 0.88 + ragged) / 0.02, 2.0)) * 0.4;
-        float body = smoothstep(0.64, 0.99, r) * step(r, 1.0) * pow(noise3(vec3(turn * 22.0, r * 2.0 - age * 4.0, seed)), 3.0) * 0.55;
+        float front = exp(-pow((r - 0.99 + ragged * 0.5) / 0.028, 2.0));
+        float second = exp(-pow((r - 0.86 + ragged) / 0.045, 2.0)) * 0.45;
+        float body = smoothstep(0.62, 0.99, r) * step(r, 1.04) * pow(noise3(vec3(turn * 22.0, r * 2.0 - age * 4.0, seed)), 2.0) * 0.6;
         gl_FragColor = vec4((tint * (second + body) + mix(tint, vec3(1.0), 0.65) * front) * power, 1.0);
       }`));
     mesh.renderOrder = 6;
@@ -232,10 +246,11 @@ export function buildBreath(random, count = 1500) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1));
-  const uniforms = {now: {value: 0}, power: {value: 0}, high: {value: 1}, from: {value: new THREE.Vector3()}, way: {value: new THREE.Vector3(0, 0, 1)}};
+  const uniforms = {now: {value: 0}, power: {value: 0}, high: {value: 1}, from: {value: new THREE.Vector3()}, way: {value: new THREE.Vector3(0, 0, 1)},
+                    tone: {value: new THREE.Color(1, 0.12, 0.5)}, other: {value: new THREE.Color(1, 0.68, 0.08)}};
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute float aSeed; uniform float now, high; uniform vec3 from, way; varying float vShine; varying vec3 vTint;
+    vertexShader: `attribute float aSeed; uniform float now, high; uniform vec3 from, way, tone, other; varying float vShine; varying vec3 vTint;
       void main() {
         float share = fract(position.x + now * (0.55 + aSeed * 0.5));
         float turn = position.z * 6.283 + share * 2.0;
@@ -245,7 +260,7 @@ export function buildBreath(random, count = 1500) {
         place.y -= share * share * 16.0;
         vec4 seen = viewMatrix * vec4(place, 1.0);
         vShine = smoothstep(0.0, 0.08, share) * pow(1.0 - share, 1.4) * smoothstep(3.0, 20.0, -seen.z);
-        vTint = aSeed < 0.55 ? vec3(1.0, 0.12, 0.5) : aSeed < 0.88 ? vec3(1.0, 0.68, 0.08) : vec3(0.85, 0.9, 1.0);
+        vTint = aSeed < 0.55 ? tone : aSeed < 0.88 ? other : vec3(0.85, 0.9, 1.0);
         gl_Position = projectionMatrix * seen;
         gl_PointSize = clamp(high * (0.15 + aSeed * aSeed * 0.6) / -seen.z, 1.0, 16.0);
       }`,
@@ -256,31 +271,167 @@ export function buildBreath(random, count = 1500) {
   return {points, uniforms};
 }
 
-// The blade of her voice: a long tall leaf of light
+// The blade of her voice: thin and sharp, a white edge that ends in a point, with a narrow skin of colour round it
 export function buildBlade() {
-  const uniforms = {now: {value: 0}, power: {value: 0}};
-  const fragment = `uniform float now, power; varying vec2 vUv; varying vec3 vAt; ${NOISE}
+  const uniforms = {now: {value: 0}, power: {value: 0}, tone: {value: new THREE.Color(0.45, 0.08, 1)}};
+  const fragment = `uniform float now, power; uniform vec3 tone; varying vec2 vUv; ${NOISE}
     void main() {
-      float along = vUv.x, across = abs(vUv.y - 0.5) * 2.0;
-      float run = noise3(vec3(along * 40.0 - now * 22.0, vUv.y * 7.0, now * 2.0));
-      float core = exp(-across * across * 60.0);
-      float leaf = pow(max(0.0, 1.0 - across), 2.0) * (0.35 + run);
-      vec3 colour = vec3(1.0, 0.96, 0.9) * core * 1.9 + mix(vec3(1.0, 0.05, 0.45), vec3(1.0, 0.7, 0.05), smoothstep(0.35, 0.7, run)) * leaf * 1.3;
-      gl_FragColor = vec4(colour * power * smoothstep(1.0, 0.75, along) * smoothstep(0.0, 0.015, along), 1.0);
+      float along = vUv.x;
+      float taper = (1.0 - pow(along, 3.0) * 0.92) * smoothstep(0.0, 0.05, along);
+      float across = abs(vUv.y - 0.5) * 2.0 / max(taper, 0.02);
+      float core = 1.0 - smoothstep(0.17, 0.25, across);
+      float skin = exp(-pow((across - 0.3) / 0.11, 2.0));
+      float soft = pow(max(0.0, 1.0 - across), 3.0) * 0.3;
+      float run = 0.7 + 0.6 * noise3(vec3(along * 90.0 - now * 30.0, 1.0, now * 3.0));
+      vec3 colour = mix(tone, vec3(1.0), 0.85) * core * 2.4 + tone * (skin * 1.5 * run + soft);
+      gl_FragColor = vec4(colour * power * smoothstep(1.0, 0.97, along), 1.0);
     }`;
   const material = additive(uniforms, fragment);
   const group = new THREE.Group();
   const flat = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
-  for (const [turn, high] of [[0, 13], [Math.PI / 2, 4.5]]) {
+  for (const [turn, high] of [[0, 6.5], [Math.PI / 2, 4.2]]) {
     const leaf = new THREE.Mesh(flat, material);
     leaf.rotation.x = turn;
-    leaf.scale.set(520, high, 1);
+    leaf.scale.set(430, high, 1);
     leaf.frustumCulled = false;
     leaf.renderOrder = 7;
     group.add(leaf);
   }
   group.visible = false;
   return {group, uniforms};
+}
+
+// The blast: a cone of bent air from her mouth, with fronts that run down it and streaks torn along it
+export function buildCone() {
+  const uniforms = {now: {value: 0}, power: {value: 0}, tone: {value: new THREE.Color(1, 0.8, 0.1)}};
+  const geometry = new THREE.CylinderGeometry(1, 0.05, 1, 96, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, additive(uniforms, `uniform float now, power; uniform vec3 tone; varying vec3 vAt, vN, vSeen; ${NOISE}
+    void main() {
+      float along = vAt.z, turn = atan(vAt.y, vAt.x);
+      vec2 round_ = vec2(cos(turn), sin(turn));
+      float ragged = noise3(vec3(round_ * 4.0, along * 3.0 - now * 4.0)) * 0.6;
+      float front = pow(fract(along * 5.0 - now * 3.6 + ragged), 7.0);
+      float streak = pow(noise3(vec3(round_ * 17.0, along * 5.0 - now * 11.0)), 4.0) * 3.0;
+      float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vSeen))), 2.0);
+      float fade = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.4, along) * smoothstep(8.0, 60.0, length(vSeen));
+      gl_FragColor = vec4(mix(tone, vec3(1.0), 0.35) * (front * 0.55 + streak * 0.5) * (0.12 + edge) * fade * power, 1.0);
+    }`, `varying vec3 vAt, vN, vSeen;
+    void main() { vAt = position; vN = normalMatrix * normal; vec4 seen = modelViewMatrix * vec4(position, 1.0); vSeen = seen.xyz; gl_Position = projectionMatrix * seen; }`));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  mesh.visible = false;
+  return {mesh, uniforms, show(t, {power, from, way, tone}) {
+    mesh.visible = power > 0.02;
+    if (!mesh.visible) return;
+    mesh.position.copy(from);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(way.x, way.y - 0.14, way.z).normalize());
+    mesh.scale.set(85, 85, 250);
+    uniforms.now.value = t;
+    uniforms.power.value = power;
+    uniforms.tone.value.copy(tone);
+  }};
+}
+
+// Clouds of dust: rolled over the plain by the blast, and thrown up along the crests while the earth shakes
+export function buildDust(random, count = 420) {
+  const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
+  const place = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const look = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute("aPlace", place);
+  geometry.setAttribute("aLook", look);
+  geometry.instanceCount = count;
+  const uniforms = {tone: {value: new THREE.Color(1, 0.8, 0.1)}};
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 aPlace; attribute vec2 aLook; varying vec2 vUv, vLook; varying float vNear;
+      void main() {
+        vUv = uv; vLook = aLook;
+        vec4 seen = viewMatrix * vec4(aPlace.xyz, 1.0);
+        seen.xy += position.xy * aPlace.w * vec2(1.35, 1.0);
+        vNear = smoothstep(10.0, 45.0, -seen.z);
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `uniform vec3 tone; varying vec2 vUv, vLook; varying float vNear; ${NOISE}
+      void main() {
+        vec2 p = vUv - 0.5;
+        float torn = fbm3(vec3(vUv * 4.0, vLook.y));
+        float body = smoothstep(0.5, 0.12, length(p) + (0.5 - torn) * 0.42);
+        float alpha = body * vLook.x * vNear * smoothstep(0.02, 0.3, vUv.y);
+        if (alpha < 0.004) discard;
+        vec3 colour = mix(vec3(0.09, 0.085, 0.11), vec3(0.42, 0.4, 0.46), smoothstep(0.25, 0.85, vUv.y + torn - 0.5)) + tone * 0.16 * torn;
+        gl_FragColor = vec4(colour, alpha);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  const list = Array.from({length: count}, () => [random(), random(), random(), random()]);
+  return {mesh, show(t, {blast, way, ridges, quake, tone}) {
+    // `way` is the angle atan2(x, z) the blast runs to, `ridges` the radii of the rolling crests
+    uniforms.tone.value.copy(tone);
+    list.forEach(([a, b, c, d], i) => {
+      let x = 0, y = -20, z = 0, size = 0.001, alpha = 0;
+      if (i < count * 0.55) {
+        const run = (t * (0.34 + b * 0.3) + a * 7) % 1;
+        const angle = way + (c - 0.5) * (0.5 + run * 0.9), far = 30 + run * 190;
+        size = (6 + d * 12) * (0.45 + run * 1.3);
+        [x, y, z] = [Math.sin(angle) * far, size * 0.3 + run * d * 9, Math.cos(angle) * far];
+        alpha = blast * smoothstepped(0, 0.12, run) * smoothstepped(1, 0.6, run) * 0.62;
+      } else if (quake > 0.01 && ridges.length) {
+        const radius = ridges[i % ridges.length] + (b - 0.5) * 14, angle = a * Math.PI * 2;
+        const rise = (t * (0.6 + c * 0.5) + d * 5) % 1;
+        size = (5 + d * 9) * (0.6 + rise);
+        [x, y, z] = [Math.sin(angle) * radius, size * 0.25 + rise * 8, Math.cos(angle) * radius];
+        alpha = quake * smoothstepped(0, 0.2, rise) * smoothstepped(1, 0.45, rise) * 0.55 * smoothstepped(40, 60, radius) * smoothstepped(270, 220, radius);
+      }
+      place.setXYZW(i, x, y, z, size);
+      look.setXY(i, alpha, i * 1.7);
+    });
+    place.needsUpdate = look.needsUpdate = true;
+  }};
+}
+
+// like GLSL smoothstep, also from a higher edge to a lower one
+const smoothstepped = (from, to, x) => { const s = clamp((x - from) / (to - from)); return s * s * (3 - 2 * s); };
+
+// A small one in a long coat, hair on the wind, holding a flag: built in the crowd's colours, about 2 high
+function buildStander() {
+  const parts = [];
+  const add = (geometry, colour) => {
+    const one = geometry.index ? geometry.toNonIndexed() : geometry;
+    const tint = new THREE.Color(colour), count = one.attributes.position.count;
+    one.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({length: count * 3}, (_, i) => [tint.r, tint.g, tint.b][i % 3]), 3));
+    one.deleteAttribute("uv");
+    parts.push(one);
+  };
+  const limb = (from, to, thick, thin, colour) => {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), way = b.clone().sub(a);
+    const geometry = new THREE.CylinderGeometry(thin, thick, way.length(), 9);
+    geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, way.normalize()));
+    add(geometry.translate(...a.clone().lerp(b, 0.5).toArray()), colour);
+    add(new THREE.SphereGeometry(thin * 1.05, 8, 6).translate(...b.toArray()), colour);
+  };
+  const coat = 0x8a1f45, skin = 0xc9b8b0, hair = 0x22d3ee;
+  for (const s of [-1, 1]) {
+    limb([s * 0.1, 0.9, 0], [s * 0.19, 0.12, 0], 0.09, 0.06, 0x23222e);
+    add(new THREE.BoxGeometry(0.13, 0.14, 0.27).translate(s * 0.2, 0.07, 0.05), 0x0e0d12);
+  }
+  // the coat: long, open to the wind, a collar turned up
+  add(new THREE.LatheGeometry([[0.34, 0.34], [0.25, 0.75], [0.16, 1.14], [0.21, 1.4], [0.25, 1.53], [0.1, 1.64]].map(([r, y]) => new THREE.Vector2(r, y)), 20).scale(1, 1, 0.7), coat);
+  add(new THREE.CylinderGeometry(0.11, 0.09, 0.12, 14, 1, true).translate(0, 1.66, 0), coat);
+  add(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 8).translate(0, 1.7, 0), skin);
+  add(new THREE.SphereGeometry(0.135, 16, 12).scale(0.9, 1.12, 0.95).translate(0, 1.86, 0.01), skin);
+  add(new THREE.SphereGeometry(0.162, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55).rotateX(-0.5).translate(0, 1.88, -0.005), hair);
+  for (let k = 0; k < 9; k += 1) {                  // long locks blown to one side
+    const u = (k - 4) * 0.045;
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[u, 1.93, -0.1], [u - 0.13, 1.8, -0.17], [u - 0.3 - (k % 3) * 0.07, 1.66 + (k % 2) * 0.09, -0.2]].map((p) => new THREE.Vector3(...p))), 12, 0.032, 6), hair);
+  }
+  limb([-0.23, 1.5, 0], [-0.33, 1.15, 0.03], 0.08, 0.055, coat);
+  limb([-0.33, 1.15, 0.03], [-0.33, 0.86, 0.08], 0.06, 0.042, coat);
+  limb([0.23, 1.5, 0], [0.48, 1.6, 0.1], 0.085, 0.06, coat);
+  limb([0.48, 1.6, 0.1], [0.52, 1.96, 0.14], 0.062, 0.042, coat);
+  add(new THREE.SphereGeometry(0.065, 9, 7).translate(0.52, 2.0, 0.14), skin);
+  add(new THREE.CylinderGeometry(0.022, 0.022, 2.3, 8).translate(0.52, 2.3, 0.14), 0xbfc2cc);
+  return mergeGeometries(parts);
 }
 
 // One guest at a time in the quiet parts: a microphone alone in the storm, crows, a torn poster on the wind, a small one who looks up
@@ -390,11 +541,16 @@ export function buildGuests(random, live) {
   // a small one who looks up at her, on a rock
   const small = new THREE.Group();
   const coat = buildPunkMaterial(live);
-  const watcher = new THREE.Mesh(buildPunk(random, 2), coat);
-  watcher.scale.setScalar(2.3);
-  watcher.position.y = 1.6;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0).scale(1.4, 0.65, 1.1), new THREE.MeshStandardMaterial({color: 0x20202b, roughness: 0.75, flatShading: true}));
-  small.add(watcher, rock);
+  const watcher = new THREE.Mesh(buildStander(), coat);
+  watcher.scale.setScalar(2.6);
+  watcher.position.y = 1.55;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0).scale(1.4, 0.65, 1.1), new THREE.MeshStandardMaterial({color: 0x34343f, roughness: 0.75, flatShading: true}));
+  // the flag from the pole in the raised hand
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.0, 24, 8).translate(1.65, 0, 0),
+                              new THREE.MeshStandardMaterial({color: 0xff1f7a, emissive: 0x7a0a38, roughness: 0.7, side: THREE.DoubleSide}));
+  const flatFlag = flag.geometry.attributes.position.array.slice();
+  flag.position.set(0.52 * 2.6, 1.55 + 3.42 * 2.6 - 1.05, 0.14 * 2.6);
+  small.add(watcher, rock, flag);
   group.add(small);
 
   const parts = {mic, crows, poster: sheet, watcher: small};
@@ -405,6 +561,15 @@ export function buildGuests(random, live) {
   small.rotation.y = Math.PI + 0.12;
   return {group, home: HOME, show(t, {guest, since, beat, level}) {
     for (const [name, part] of Object.entries(parts)) part.visible = name === guest;
+    if (guest === "watcher") {
+      const p = flag.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 1) {
+        const x = flatFlag[i * 3], y = flatFlag[i * 3 + 1];
+        p.setXYZ(i, x * 0.96, y - x * x * 0.03 + Math.sin(x * 2.1 - t * 9) * 0.06 * x, Math.sin(x * 2.6 - t * 11 + y) * 0.16 * x + Math.sin(x * 1.1 - t * 5) * 0.1 * x);
+      }
+      p.needsUpdate = true;
+      flag.geometry.computeVertexNormals();
+    }
     if (guest === "mic") {
       head.scale.setScalar(1 + beat * 0.1);
       core.material.color.set(0xff2a8a).multiplyScalar(0.6 + beat * 2.4 + level * 0.6);

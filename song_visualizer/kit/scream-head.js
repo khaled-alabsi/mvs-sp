@@ -1,65 +1,81 @@
-// The colossus of `scream`: a woman's head and shoulders of black obsidian, made from the free human form in `assets/` (see human.js),
-// reshaped to a statue's face and cut into flakes of glass with veins of light. It has a jaw that turns at its joint, a throat with ridges,
-// teeth, a tongue, eyes, iron bands over the mouth that burst, a mohawk of broken glass and a studded collar.
+// The colossus of `scream`: a woman's head, long neck and shoulders, a statue of white marble and clear crystal, made from the free human form in
+// `assets/` (see human.js) and reshaped to a woman's face. In the parts of see-through rose and violet crystal light moves. A jaw turns at its
+// joint, the whole face screams with it, behind the lips lies a wet ridged throat; lashes of thin glass, a mohawk of clear glass blades, and in
+// the first verse a thin skin of glass over her lips that cracks and bursts. Her bust ends below the collar bones in rough broken stone.
 // Everything is in the units of the human form (a head is 0.25 high); it looks to +z.
 import * as THREE from "three";
 import {buildPart} from "./human.js";
 import {NOISE} from "./scream-glsl.js";
+import {STORM} from "./scream-sky.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const PIVOT = new THREE.Vector3(0, 1.752, 0.062);    // of the jaw, below the ears
 const MOUTH_Y = 1.7055;
-const OPEN_MOST = 0.43;                              // radians of the jaw in the widest scream
+const OPEN_MOST = 0.47;                              // radians of the jaw in the widest scream
+const NECK_LONGER = 0.024;                           // the shoulders are set so much lower, which makes her neck longer
 export const MOUTH_AT = new THREE.Vector3(0, 1.69, 0.165);
+export const CRACK_STEPS = 5;
 
 const bump = (p, x, y, z, wide) => Math.exp(-((p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2) / (wide * wide));
 const sideBump = (p, x, y, z, wide) => bump(p, x, y, z, wide) + bump(p, -x, y, z, wide);
 
-// From the man's form to a woman of stone: a narrow jaw, high cheekbones, a fine nose, full lips, strong brows, a long neck
+// From the man's form to a woman: a fine jaw and a small chin, high cheekbones, a small nose, full lips, large eyes, a smooth brow, a long slim neck
 function shapeFace(p) {
-  const lower = smooth(1.74, 1.69, p.y) * smooth(0.03, 0.09, p.z);
-  p.x *= 1 - 0.1 * lower;
-  const cheek = sideBump(p, 0.052, 1.752, 0.125, 0.022);
-  p.x += Math.sign(p.x) * cheek * 0.0055;
-  p.z += cheek * 0.004;
-  const hollow = sideBump(p, 0.048, 1.718, 0.125, 0.017);
-  p.x -= Math.sign(p.x) * hollow * 0.004;
-  p.z -= hollow * 0.004;
-  const nose = bump(p, 0, 1.748, 0.185, 0.026);
-  p.x *= 1 - 0.2 * nose;
-  p.z -= bump(p, 0, 1.737, 0.19, 0.014) * 0.002;
-  p.z += bump(p, 0, 1.772, 0.17, 0.014) * 0.002;
-  const lip = Math.exp(-(p.x * p.x) / 0.00045 - ((p.z - 0.17) ** 2) / 0.0006);
-  p.z += lip * (Math.exp(-((p.y - 1.713) ** 2) / 0.000028) * 0.0055 + Math.exp(-((p.y - 1.697) ** 2) / 0.00003) * 0.006 - Math.exp(-((p.y - 1.684) ** 2) / 0.000014) * 0.002);
-  const along = clamp(Math.abs(p.x) / 0.06);
-  const browY = 1.794 + 0.012 * Math.sin(along * 2.2) - 0.004 * (1 - along);
-  const brow = Math.exp(-((p.y - browY) ** 2) / 0.00004) * smooth(0.075, 0.05, Math.abs(p.x)) * smooth(0.1, 0.14, p.z);
-  p.z += brow * 0.0065;
-  const eyes = sideBump(p, 0.034, 1.779, 0.155, 0.018);
-  const ex = Math.sign(p.x) * 0.034;
-  p.x = ex + (p.x - ex) * (1 + 0.14 * eyes);
-  p.y = 1.779 + (p.y - 1.779) * (1 + 0.2 * eyes);
-  const chin = bump(p, 0, 1.672, 0.162, 0.022);
-  p.z += chin * 0.003;
-  p.y -= chin * 0.003;
-  const neck = smooth(1.70, 1.66, p.y) * smooth(1.45, 1.56, p.y);
-  p.x *= 1 - 0.16 * neck * smooth(0.11, 0.07, Math.abs(p.x));
-  p.z = 0.02 + (p.z - 0.02) * (1 - 0.1 * neck * smooth(0.11, 0.07, Math.abs(p.x)));
+  const front = smooth(0.03, 0.09, p.z);
+  const lower = smooth(1.752, 1.695, p.y) * front * smooth(1.625, 1.668, p.y);
+  p.x *= 1 - 0.15 * lower;
+  const chinZone = smooth(1.71, 1.672, p.y) * smooth(0.09, 0.15, p.z) * smooth(1.64, 1.665, p.y);
+  p.x *= 1 - 0.12 * chinZone;
+  p.y += (1.70 - p.y) * 0.1 * chinZone;                                  // a shorter lower face
+  const cheek = sideBump(p, 0.05, 1.761, 0.128, 0.02);
+  p.x += Math.sign(p.x) * cheek * 0.006;
+  p.z += cheek * 0.0055;
+  const hollow = sideBump(p, 0.046, 1.72, 0.122, 0.019);
+  p.x -= Math.sign(p.x) * hollow * 0.0045;
+  p.z -= hollow * 0.003;
+  const nose = bump(p, 0, 1.746, 0.186, 0.028);
+  p.x *= 1 - 0.3 * nose;
+  p.z -= nose * 0.0038;
+  p.y += bump(p, 0, 1.737, 0.188, 0.016) * 0.0022;                       // the tip a little up
+  const lip = Math.exp(-(p.x * p.x) / 0.0004 - ((p.z - 0.17) ** 2) / 0.0007);
+  p.z += lip * (Math.exp(-((p.y - 1.7135) ** 2) / 0.000034) * 0.0046 + Math.exp(-((p.y - 1.696) ** 2) / 0.000038) * 0.0045 - Math.exp(-((p.y - 1.682) ** 2) / 0.000018) * 0.0022);
+  p.y += lip * (Math.exp(-((p.y - 1.715) ** 2) / 0.000028) * 0.0022 - Math.exp(-((p.y - 1.694) ** 2) / 0.000028) * 0.0022);
+  const brow = Math.exp(-((p.y - 1.798) ** 2) / 0.00012) * smooth(0.075, 0.045, Math.abs(p.x)) * smooth(0.1, 0.14, p.z);
+  p.z -= brow * 0.0042;                                                  // the man's brow ridge is taken away
+  p.z += bump(p, 0, 1.83, 0.14, 0.035) * 0.0028;                         // a rounder forehead
+  const eyes = sideBump(p, 0.034, 1.7795, 0.155, 0.0185);
+  const ex = Math.sign(p.x) * 0.0345;
+  p.x = ex + (p.x - ex) * (1 + 0.2 * eyes);
+  p.y = 1.7795 + (p.y - 1.7795) * (1 + 0.42 * eyes);
+  p.y += eyes * smooth(0.038, 0.056, Math.abs(p.x)) * 0.0022;            // the outer corners rise
+  const chin = bump(p, 0, 1.678, 0.162, 0.016);
+  p.z += chin * 0.0025;
+  const slim = smooth(1.70, 1.655, p.y) * smooth(1.45, 1.55, p.y) * smooth(0.115, 0.075, Math.abs(p.x));
+  p.x *= 1 - 0.25 * slim;
+  p.z = 0.025 + (p.z - 0.025) * (1 - 0.17 * slim);
+  p.y -= NECK_LONGER * smooth(1.66, 1.56, p.y);
   return p;
 }
 
-// The two strong muscles of the neck, the collar bones and the pit between them
+// Narrow sloping shoulders, the two muscles of the neck, fine collar bones and the pit between them
 function shapeBust(p) {
   const front = smooth(-0.02, 0.05, p.z);
-  const way = clamp((1.695 - p.y) / 0.135);            // from behind the ear (0) to the breast bone (1)
-  const sx = mix(0.058, 0.014, way), sz = mix(0.035, 0.085, way);
-  const muscle = Math.exp(-(((Math.abs(p.x) - sx) ** 2) + ((p.z - sz) ** 2) * 0.6) / 0.00019) * smooth(1.53, 1.56, p.y) * smooth(1.71, 1.68, p.y);
-  const bone = Math.exp(-((p.y - (1.545 + Math.abs(p.x) * 0.16 - 0.012 * Math.sin(Math.abs(p.x) * 30))) ** 2) / 0.00005) * smooth(0.012, 0.03, Math.abs(p.x)) * smooth(0.19, 0.14, Math.abs(p.x)) * front;
-  const pit = bump(p, 0, 1.56, 0.075, 0.018);
+  const muscle = neckString(p) * 0.0036;
+  const bone = Math.exp(-((p.y - (1.522 + Math.abs(p.x) * 0.1 - 0.011 * Math.sin(Math.abs(p.x) * 34))) ** 2) / 0.000035) * smooth(0.012, 0.028, Math.abs(p.x)) * smooth(0.17, 0.12, Math.abs(p.x)) * front;
+  const pit = bump(p, 0, 1.536, 0.07, 0.015);
   const out = new THREE.Vector3(p.x, 0, p.z - 0.01).normalize();
-  p.addScaledVector(out, muscle * 0.01 + bone * 0.009 - pit * 0.008);
-  p.x *= 1 - 0.14 * smooth(0.09, 0.2, Math.abs(p.x));
+  p.addScaledVector(out, muscle + bone * 0.0085 - pit * 0.0085);
+  const wide = Math.abs(p.x);
+  p.x *= 1 - 0.3 * smooth(0.055, 0.19, wide);
+  p.y -= Math.max(0, wide - 0.05) * 0.24 * smooth(1.48, 1.6, p.y);
   return p;
+}
+
+// How much a place lies on one of the two strings of the neck, from behind the ear to the breast bone
+function neckString(p) {
+  const way = clamp((1.695 - p.y) / 0.155);
+  const sx = mix(0.047, 0.012, way), sz = mix(0.035, 0.074, way);
+  return Math.exp(-(((Math.abs(p.x) - sx) ** 2) + ((p.z - sz) ** 2) * 0.6) / 0.00009) * smooth(1.52, 1.545, p.y) * smooth(1.70, 1.665, p.y);
 }
 
 // Welds points at the same place and gives {points, triangles}
@@ -180,74 +196,105 @@ function jawWeights({points, triangles}, mouthLoop) {
   return {weight, upper, corners};
 }
 
-// The surface of the statue: black glass cut into flakes, each at its own tilt, with worn edges, chips and two kinds of veins of light
-export function buildObsidian(live, {flake = 1, vein = 1, key = "head", side = THREE.FrontSide} = {}) {
-  const material = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.3, metalness: 0.0, clearcoat: 0.6, clearcoatRoughness: 0.18, ior: 1.6,
-                                                   specularIntensity: 1, specularColor: new THREE.Color(0.9, 0.92, 1.0), side});
+// The statue's stuff. White marble, soft, with fine grey veins and small chips; where `crystal` says so it is see-through rose and violet
+// crystal cut in facets, with the storm seen through it and light that moves inside
+export function buildMarble(live, {key, crystal = true, rose = false, side = THREE.FrontSide} = {}) {
+  const material = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.55, metalness: 0.0, sheen: 0.4, sheenRoughness: 0.5,
+                                                   sheenColor: new THREE.Color(0.55, 0.45, 0.6), specularIntensity: 0.55, envMapIntensity: 0.55, side});
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, live, {flakeAmount: {value: flake}, veinAmount: {value: vein}});
+    Object.assign(shader.uniforms, live);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aRest; varying vec3 vRest; varying vec3 vOwnX, vOwnY, vOwnZ;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vRest = aRest;
         vOwnX = normalize(mat3(modelViewMatrix) * vec3(1, 0, 0)); vOwnY = normalize(mat3(modelViewMatrix) * vec3(0, 1, 0)); vOwnZ = normalize(mat3(modelViewMatrix) * vec3(0, 0, 1));`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float now, beat, glow, bass, flakeAmount, veinAmount, wake; uniform vec3 pink, gold;
-        varying vec3 vRest; varying vec3 vOwnX, vOwnY, vOwnZ;
+        uniform float glow, bass, wake; varying vec3 vRest; varying vec3 vOwnX, vOwnY, vOwnZ;
         ${NOISE}
-        vec3 flakeNear, chipNear; vec3 flakeCell, chipCell;
-        float veinLine(vec3 p, float wide) {                     // a crack: the border between two broken cells
-          vec3 warp = vec3(noise3(p * 2.3 + 3.0), noise3(p * 2.3 + 9.0), noise3(p * 2.3 + 17.0)) - 0.5;
-          vec3 unused;
-          float v = cells(p + warp * 0.8, unused).y;
-          float aa = max(fwidth(v), 1e-5);
-          return smoothstep(wide + aa, max(wide - aa, 0.0), v) * min(1.0, wide / aa * 1.4);
+        ${STORM}
+        float gem, gemEdge, veinDark, faceLine; vec3 facet, facetNear, chip, chipNear;
+        // below 0 inside one of the parts of crystal: a cheek, a brow, half of the skull, a shoulder
+        float crystalAway(vec3 p) {
+          vec3 q = p + (vec3(noise3(p * 75.0), noise3(p * 75.0 + 5.0), noise3(p * 75.0 + 9.0)) - 0.5) * 0.02;
+          float cheek = length((q - vec3(-0.052, 1.742, 0.125)) * vec3(1.0, 0.9, 0.8)) - 0.024;
+          float brow = length((q - vec3(0.047, 1.812, 0.135)) * vec3(0.8, 1.25, 0.8)) - 0.022;
+          float skull = max(max(-q.x + 0.012, 1.79 - q.y), q.z - 0.095 - (q.y - 1.84) * 0.7);
+          float shoulder = max(q.x + 0.066 + (q.y - 1.51) * 0.55, q.y - 1.585);
+          return min(min(cheek, brow), min(skull, shoulder));
         }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        vec3 warped = vRest + (vec3(noise3(vRest * 60.0), noise3(vRest * 60.0 + 5.0), noise3(vRest * 60.0 + 11.0)) - 0.5) * 0.012;
-        flakeCell = cells(warped * vec3(62.0, 48.0, 62.0), flakeNear);
-        chipCell = cells(warped * 210.0, chipNear);
-        float near_ = smoothstep(0.0011, 0.0003, length(fwidth(vRest)));
-        float edge = smoothstep(0.07, 0.0, flakeCell.y) * flakeAmount;
-        float tone = mix(0.55, 1.5, flakeCell.z) * (0.85 + 0.3 * chipCell.z * near_);
-        diffuseColor.rgb = vec3(0.012, 0.011, 0.019) * tone;
-        float dust = smoothstep(0.45, 0.8, fbm3(vRest * 38.0));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.055, 0.07), dust * 0.45);
-        diffuseColor.rgb += edge * vec3(0.07, 0.08, 0.11) * smoothstep(0.3, 0.7, noise3(vRest * 90.0));`)
+        vec3 warp = vec3(noise3(vRest * 23.0), noise3(vRest * 23.0 + 5.0), noise3(vRest * 23.0 + 11.0)) - 0.5;
+        float wide = length(fwidth(vRest));
+        float one = abs(noise3(vRest * 19.0 + warp * 2.6) - 0.5), two = abs(noise3(vRest * 52.0 + warp * 3.4 + 20.0) - 0.5);
+        veinDark = smoothstep(0.009 + wide * 7.0, 0.0, one) * smoothstep(0.36, 0.66, noise3(vRest * 12.0 + 4.0))
+                 + smoothstep(0.008 + wide * 14.0, 0.0, two) * 0.45 * smoothstep(0.46, 0.7, noise3(vRest * 17.0 + 30.0));
+        float cloud = fbm3(vRest * 30.0 + warp);
+        diffuseColor.rgb = mix(vec3(0.42, 0.43, 0.48), vec3(0.57, 0.565, 0.585), smoothstep(0.3, 0.7, cloud));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.3, 0.37), clamp(veinDark, 0.0, 1.0) * 0.5 + smoothstep(0.09, 0.0, one) * 0.1);
+        diffuseColor.rgb *= 0.94 + 0.12 * noise3(vRest * 420.0);
+        chip = cells((vRest + warp * 0.008) * 95.0, chipNear);
+        ${rose ? "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.07, 0.2), 0.86);" : `{
+          // a fine arched line over each eye
+          float ax = abs(vRest.x), along = clamp((ax - 0.012) / 0.047, 0.0, 1.0);
+          float browY = 1.7985 + 0.0095 * sin(along * 2.3) - 0.004 * smoothstep(0.75, 1.0, along);
+          float thick = mix(0.0019, 0.0006, along);
+          faceLine = smoothstep(thick, thick * 0.3, abs(vRest.y - browY)) * step(0.011, ax) * step(ax, 0.06) * smoothstep(0.1, 0.13, vRest.z);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.11, 0.2), faceLine * 0.75);
+          // full rose lips with a bow, painted on the stone so that they stay whole however the mouth moves
+          float lx = ax / 0.0305, taper = max(0.0, 1.0 - lx * lx);
+          float top = 1.7062 + taper * (0.0112 - 0.0028 * exp(-vRest.x * vRest.x / 0.000016));
+          float bottom = 1.7048 - taper * 0.0142;
+          float lip = smoothstep(top + 0.0007, top - 0.0007, vRest.y) * smoothstep(bottom - 0.0007, bottom + 0.0007, vRest.y) * step(lx, 1.0) * smoothstep(0.125, 0.14, vRest.z);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.4, 0.06, 0.18), lip * 0.9);
+        }`}
+        float away = ${crystal ? "crystalAway(vRest)" : "1.0"};
+        gem = smoothstep(0.0007, -0.0007, away);
+        gemEdge = smoothstep(0.0022, 0.0004, abs(away));
+        if (gem > 0.0) {
+          facet = cells((vRest + warp * 0.005) * vec3(30.0, 24.0, 30.0), facetNear);
+          vec3 tint = mix(vec3(0.42, 0.1, 0.34), vec3(0.2, 0.09, 0.5), smoothstep(0.35, 0.65, noise3(vRest * 16.0 + 2.0)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, tint * 0.2, gem);
+        }`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(mix(0.16, 0.5, smoothstep(0.35, 0.85, fbm3(vRest * 55.0))) + (flakeCell.z - 0.5) * 0.16 + edge * 0.2 + dust * 0.15, 0.1, 0.75);`)
+        roughnessFactor = mix(clamp(0.44 + (fbm3(vRest * 48.0) - 0.5) * 0.4 + veinDark * 0.1, 0.34, 0.72), 0.09, gem);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         {
-          vec3 tilt = hash33(vec3(flakeCell.z * 91.0, 3.0, 7.0)) - 0.5;
-          vec3 scoop = flakeNear;          // a flake scar is a shallow bowl with ripples
-          vec3 small = hash33(vec3(chipCell.z * 73.0, 1.0, 5.0)) - 0.5;
-          vec3 n = tilt * 0.34 + scoop * (0.11 + 0.05 * sin(flakeCell.x * 34.0)) + small * 0.16 * near_ * smoothstep(0.45, 0.75, noise3(vRest * 44.0));
-          n += (vec3(noise3(vRest * 640.0), noise3(vRest * 640.0 + 4.0), noise3(vRest * 640.0 + 8.0)) - 0.5) * 0.09 * near_;
-          normal = normalize(normal + (vOwnX * n.x + vOwnY * n.y + vOwnZ * n.z) * flakeAmount);
+          vec3 n = (vec3(noise3(vRest * 640.0), noise3(vRest * 640.0 + 4.0), noise3(vRest * 640.0 + 8.0)) - 0.5) * 0.045 * smoothstep(0.0011, 0.0003, length(fwidth(vRest)));
+          float chipped = smoothstep(0.66, 0.8, noise3(vRest * 36.0 + 9.0)) * (1.0 - smoothstep(0.1, 0.14, vRest.z) * step(1.66, vRest.y) * (1.0 - step(1.84, vRest.y)));
+          n += (hash33(vec3(chip.z * 73.0, 1.0, 5.0)) - 0.5) * 0.42 * max(chipped, gemEdge);
+          if (gem > 0.0) n += ((hash33(vec3(facet.z * 91.0, 3.0, 7.0)) - 0.5) * 0.55 + facetNear * 0.12) * gem;
+          normal = normalize(normal + vOwnX * n.x + vOwnY * n.y + vOwnZ * n.z);
         }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
-          float wide = 0.022 + 0.014 * bass;
-          float where = smoothstep(0.47, 0.64, noise3(vRest * 19.0 + 2.0));
-          float one = veinLine(vRest * 27.0, wide) * where;
-          float two = veinLine(vRest * 34.0 + 40.0, wide * 0.8) * smoothstep(0.53, 0.7, noise3(vRest * 16.0 + 8.0));
+          // light sinks into the stone and comes out again, warmer where the form turns away
+          float turn = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+          totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.035, 0.03, 0.045), toneA * 0.12, pow(turn, 2.0)) * (1.0 - gem);
+          float line = smoothstep(0.012, 0.0, abs(noise3(vRest * 19.0 + (vec3(noise3(vRest * 23.0), noise3(vRest * 23.0 + 5.0), noise3(vRest * 23.0 + 11.0)) - 0.5) * 2.6) - 0.5));
           float run = length(vRest - vec3(0.0, 1.69, 0.1));
-          float wave = pow(0.5 + 0.5 * sin(run * 75.0 - now * 7.0), 6.0);
-          float power = (0.25 + 0.55 * glow + wave * (0.6 * beat + 0.5 * glow)) * wake;
-          totalEmissiveRadiance += (pink * one * 2.6 + gold * two * 2.0) * power * veinAmount;
-          totalEmissiveRadiance += pink * edge * beat * glow * 0.04;
-          ${key === "face" ? `{                                     // a stroke of war paint: a wing from each eye up to the temple
-            float ax = abs(vRest.x);
-            float along = clamp((ax - 0.018) / 0.056, 0.0, 1.0);
-            float lineY = 1.7875 + 0.019 * along * along - 0.003 * sin(along * 3.14);
-            float thick = mix(0.0014, 0.0052, smoothstep(0.1, 0.75, along)) * (1.0 - smoothstep(0.8, 1.0, along));
-            float rough = (noise3(vRest * 700.0) - 0.5) * 0.0026;
-            float paint = smoothstep(thick, thick * 0.55, abs(vRest.y - lineY + rough)) * step(0.018, ax) * step(ax, 0.074) * smoothstep(0.07, 0.1, vRest.z);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.0, 0.1), paint);
-            totalEmissiveRadiance += pink * paint * (0.16 + 0.22 * beat) * (0.5 + 0.5 * wake);
-          }` : ""}
+          float wave = pow(0.5 + 0.5 * sin(run * 70.0 - now * 7.0), 8.0);
+          totalEmissiveRadiance += mix(toneA, toneB, smoothstep(0.4, 0.6, noise3(vRest * 9.0))) * line * wave * (0.25 * beat + 0.55 * glow) * wake * smoothstep(0.35, 0.65, noise3(vRest * 12.0 + 4.0)) * (1.0 - gem);
+          if (gem > 0.0) {
+            vec3 look = normalize(-vViewPosition);
+            vec3 bent = refract(look, normal, 0.78);
+            vec3 world = normalize((vec4(bent, 0.0) * viewMatrix).xyz);
+            vec3 tint = mix(vec3(1.0, 0.42, 0.72), vec3(0.52, 0.34, 1.0), smoothstep(0.35, 0.65, noise3(vRest * 16.0 + 2.0)));
+            vec3 through = storm(normalize(vec3(world.x, abs(world.y) * 0.6 + 0.05, world.z))) * tint * 1.25;
+            // light that drifts at two depths under the surface
+            vec3 local = vec3(dot(bent - look * 0.4, vOwnX), dot(bent - look * 0.4, vOwnY), dot(bent - look * 0.4, vOwnZ));
+            float inner = 0.0;
+            for (int i = 1; i <= 3; i++) {
+              vec3 at = vRest + local * 0.009 * float(i);
+              float flow = noise3(at * vec3(46.0, 9.0, 46.0) + vec3(0.0, -now * 0.9, now * 0.4));
+              inner += pow(flow, 5.0) * 2.2 / float(i);
+            }
+            vec3 lit = mix(toneA, toneB, smoothstep(0.35, 0.65, noise3(vRest * 21.0 + now * 0.3))) * inner * (0.22 + 0.5 * glow + 0.45 * beat) * wake;
+            float ridge = smoothstep(0.045, 0.0, facet.y);
+            totalEmissiveRadiance += gem * (through * (0.55 + 0.55 * facet.z) + lit + tint * ridge * 0.22 + tint * pow(turn, 3.0) * 0.45 + tint * 0.035);
+          }
+          totalEmissiveRadiance += mix(vec3(1.0, 0.9, 1.0), toneA, 0.35) * gemEdge * (0.2 + 0.45 * beat * glow) * wake;
         }`);
   };
-  material.customProgramCacheKey = () => `scream stone ${key}`;
+  material.customProgramCacheKey = () => `scream marble ${key}`;
   return material;
 }
 
@@ -282,41 +329,7 @@ function buildReach(lists, axisZ = 0.06) {
   };
 }
 
-// A strip of iron round the face: `path(turn)` gives its height; it stands a little off the form
-function buildStrip(reach, path, from, to, wide, material, rivetMaterial, lift = 0.0035) {
-  const group = new THREE.Group();
-  const STEPS = 48, points = [], triangles = [];
-  const spot = (turn, up, out) => {
-    const y = path(turn) + up;
-    const far = reach(y, turn) + lift + out;
-    return new THREE.Vector3(Math.sin(turn) * far, y, 0.06 + Math.cos(turn) * far);
-  };
-  const profile = [[-0.5, 0], [-0.42, 0.0026], [0.42, 0.0026], [0.5, 0], [0.5, -0.0015], [-0.5, -0.0015]];
-  for (let step = 0; step <= STEPS; step += 1) {
-    const turn = mix(from, to, step / STEPS);
-    for (const [up, out] of profile) points.push(spot(turn, up * wide, out));
-  }
-  const n = profile.length;
-  for (let step = 0; step < STEPS; step += 1) for (let side = 0; side < n; side += 1) {
-    const a = step * n + side, b = step * n + (side + 1) % n;
-    triangles.push(a, a + n, b, b, a + n, b + n);
-  }
-  const geometry = toGeometry(points, triangles).toNonIndexed();
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  group.add(mesh);
-  const rivet = new THREE.SphereGeometry(0.0022, 8, 6);
-  for (let step = 1; step < 12; step += 1) {
-    const turn = mix(from, to, step / 12);
-    const bolt = new THREE.Mesh(rivet, rivetMaterial);
-    bolt.position.copy(spot(turn, 0, 0.003));
-    group.add(bolt);
-  }
-  return group;
-}
-
-// A blade of broken glass: a jagged outline with a raised middle, standing on y = 0, tip up, its flat side in the x-y plane
+// A blade of clear glass: a jagged outline with a raised middle, standing on y = 0, tip up, its flat side in the x-y plane
 function buildShard(random, long, wide) {
   const outline = [[-0.5, 0], [-0.46, 0.22], [-0.32, 0.3], [-0.36, 0.5], [-0.12, 0.74], [0.04 + (random() - 0.5) * 0.3, 1], [0.12, 0.78], [0.3, 0.62], [0.24, 0.46], [0.42, 0.28], [0.5, 0]]
     .map(([x, y]) => [(x + (random() - 0.5) * 0.12) * wide, (y + (y > 0 && y < 1 ? (random() - 0.5) * 0.08 : 0)) * long]);
@@ -336,31 +349,119 @@ function buildShard(random, long, wide) {
   return geometry;
 }
 
+// Clear glass: the storm seen through it, a reflection, and pink and yellow light along its edges
 function buildGlass(live) {
-  const material = new THREE.MeshPhysicalMaterial({color: 0x0c0a16, roughness: 0.08, metalness: 0.0, clearcoat: 1, ior: 1.7, side: THREE.DoubleSide});
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, live);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aEdge; varying float vEdge; varying vec3 vAt;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = aEdge; vAt = (instanceMatrix * vec4(position, 1.0)).xyz;")
-      .replace("#include <project_vertex>", "#include <project_vertex>");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float now, beat, glow, wake; uniform vec3 pink, gold; varying float vEdge; varying vec3 vAt;\n${NOISE}`)
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float rim = smoothstep(0.86, 0.99, vEdge);
-        float tip = smoothstep(1.78, 1.98, vAt.y);
-        vec3 tint = mix(pink, gold, smoothstep(0.35, 0.65, noise3(vAt * 30.0 + vec3(0.0, -now * 0.8, 0.0))));
-        totalEmissiveRadiance += tint * (rim * (0.55 + 1.3 * beat * glow) + pow(1.0 - vEdge, 3.0) * 0.015 + rim * tip * 0.9) * (0.35 + 0.65 * wake);
-        totalEmissiveRadiance += tint * smoothstep(0.012, 0.0, abs(noise3(vAt * 55.0) - 0.5)) * 0.5 * glow;`);
-  };
-  material.customProgramCacheKey = () => "scream glass";
-  return material;
+  return new THREE.ShaderMaterial({
+    uniforms: live, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute float aEdge; varying float vEdge; varying vec3 vAt, vWorld, vSide;
+      void main() {
+        vEdge = aEdge; vec4 own = instanceMatrix * vec4(position, 1.0); vAt = own.xyz;
+        vec4 world = modelMatrix * own; vWorld = world.xyz; vSide = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `uniform float glow, wake; varying float vEdge; varying vec3 vAt, vWorld, vSide; ${NOISE} ${STORM}
+      void main() {
+        vec3 look = normalize(vWorld - cameraPosition), n = normalize(vSide);
+        if (dot(n, look) > 0.0) n = -n;
+        float turn = pow(1.0 - abs(dot(n, look)), 2.0);
+        vec3 back = reflect(look, n);
+        vec3 colour = storm(normalize(vec3(look.x, abs(look.y) * 0.5 + 0.1, look.z))) * vec3(1.15, 1.2, 1.5) + storm(normalize(vec3(back.x, abs(back.y), back.z))) * turn * 1.3;
+        float rim = smoothstep(0.68, 0.97, vEdge);
+        vec3 tint = mix(toneA, toneB, smoothstep(0.35, 0.65, noise3(vAt * 30.0 + vec3(0.0, -now * 0.8, 0.0))));
+        colour += tint * (rim * (0.6 + 0.55 * beat * glow) +smoothstep(0.02, 0.0, abs(noise3(vAt * 55.0) - 0.5)) * 0.35 * glow) * (0.45 + 0.55 * wake);
+        colour += vec3(0.9, 0.95, 1.0) * pow(max(0.0, dot(back, normalize(vec3(-0.4, 0.7, 0.6)))), 30.0) * 1.2;
+        colour += tint * (0.16 + 0.22 * (1.0 - vEdge)) * (0.6 + 0.4 * wake) + vec3(0.09, 0.1, 0.14);
+        gl_FragColor = vec4(colour, clamp(0.55 + turn * 0.3 + rim * 0.45, 0.0, 1.0));
+      }`,
+  });
 }
 
-export function buildColossa(random) {
-  const live = {now: {value: 0}, beat: {value: 0}, glow: {value: 0}, bass: {value: 0}, wake: {value: 1},
-                pink: {value: new THREE.Color(1.0, 0.06, 0.4)}, gold: {value: new THREE.Color(1.0, 0.72, 0.03)}};
+// The thin skin of glass over her frozen lips: pieces of it, each with the step at which it falls, the last ones with the burst
+function buildLipGlass(live, head, headNormals, random) {
+  const inside = (p) => (p.x / 0.043) ** 2 + ((p.y - 1.702) / 0.028) ** 2 < 1 && p.z > 0.11;
+  const seeds = [];
+  for (let ring = 0; ring < 3; ring += 1) for (let k = 0; k < [3, 8, 12][ring]; k += 1) {
+    const turn = (k / [3, 8, 12][ring]) * Math.PI * 2 + random() * 0.5;
+    seeds.push({x: Math.cos(turn) * [0.009, 0.022, 0.035][ring] + (random() - 0.5) * 0.005, y: 1.702 + Math.sin(turn) * [0.004, 0.013, 0.022][ring] + (random() - 0.5) * 0.004,
+                falls: ring === 2 ? 1 + Math.floor((k / 12) * 4) : ring === 1 ? (k % 3 === 0 ? 4 : 5) : 9, luck: [random(), random(), random()]});
+  }
+  const position = [], center = [], info = [], luck = [], normal = [];
+  const lifted = (i) => {
+    const p = head.points[i], n = headNormals[i];
+    const out = p.clone().addScaledVector(n, 0.0012);
+    out.z += Math.exp(-(p.x * p.x) / 0.00055 - ((p.y - MOUTH_Y) ** 2) / 0.00016) * 0.0038;       // over the lips' rim
+    return out;
+  };
+  for (let i = 0; i < head.triangles.length; i += 3) {
+    const three = [head.triangles[i], head.triangles[i + 1], head.triangles[i + 2]];
+    if (!three.every((k) => inside(head.points[k]))) continue;
+    const x = three.reduce((sum, k) => sum + head.points[k].x, 0) / 3, y = three.reduce((sum, k) => sum + head.points[k].y, 0) / 3;
+    const seed = seeds.reduce((best, s) => (Math.hypot(s.x - x, (s.y - y) * 1.5) < Math.hypot(best.x - x, (best.y - y) * 1.5) ? s : best));
+    for (const k of three) {
+      const p = head.points[k], at = lifted(k);
+      position.push(at.x, at.y, at.z);
+      normal.push(headNormals[k].x, headNormals[k].y, headNormals[k].z);
+      center.push(seed.x, seed.y, 0.178);
+      const list = seeds.map((s) => Math.hypot(s.x - p.x, (s.y - p.y) * 1.5)).sort((a, b) => a - b);
+      info.push(list[1] - list[0], seed.falls, Math.hypot(p.x, (p.y - MOUTH_Y) * 1.5));
+      luck.push(...seed.luck);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, list] of [["position", position], ["normal", normal], ["aCenter", center], ["aInfo", info], ["aLuck", luck]]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  const uniforms = {...live, step_: {value: 0}, fallen: {value: new Array(10).fill(-1)}};
+  const material = new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 aCenter, aInfo, aLuck; uniform float fallen[10]; varying vec3 vInfo, vSide, vSeen, vAt; varying float vAge;
+      vec3 spin(vec3 v, vec3 axis, float angle) { return v * cos(angle) + cross(axis, v) * sin(angle) + axis * dot(axis, v) * (1.0 - cos(angle)); }
+      void main() {
+        vInfo = aInfo; vAt = position;
+        float age = max(0.0, fallen[int(aInfo.y + 0.5)]); vAge = age;
+        vec3 axis = normalize(aLuck * 2.0 - 1.0 + vec3(0.001)), place = position, side = normal;
+        if (age > 0.0) {
+          place = aCenter + spin(position - aCenter, axis, age * (3.0 + 5.0 * aLuck.x));
+          side = spin(normal, axis, age * (3.0 + 5.0 * aLuck.x));
+          vec3 out_ = normalize(vec3((aCenter.x) * 14.0 + aLuck.x - 0.5, (aCenter.y - ${MOUTH_Y}) * 16.0 + 0.2, 0.9));
+          place += out_ * age * (0.06 + 0.11 * aLuck.y);
+          place.y -= age * age * 0.11;
+        }
+        vec4 seen = modelViewMatrix * vec4(place, 1.0); vSeen = seen.xyz; vSide = normalMatrix * side;
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `uniform float step_, glow; varying vec3 vInfo, vSide, vSeen, vAt; varying float vAge; ${NOISE} ${STORM}
+      void main() {
+        vec3 n = normalize(vSide), look = normalize(vSeen);
+        if (dot(n, look) > 0.0) n = -n;
+        float turn = pow(1.0 - abs(dot(n, look)), 1.6);
+        vec3 back = normalize((vec4(reflect(look, n), 0.0) * viewMatrix).xyz);
+        vec3 colour = storm(normalize(vec3(back.x, abs(back.y) + 0.05, back.z))) * 0.9 + vec3(0.75, 0.6, 0.8) * 0.1;
+        float shine = pow(max(0.0, dot(back, normalize(vec3(-0.3, 0.55, 0.75)))), 24.0);
+        colour += vec3(1.0) * shine * 1.1;
+        float frost = smoothstep(0.55, 0.8, fbm3(vAt * 190.0));
+        // cracks of light that have run so far out from the lips
+        vec3 near;
+        float fine = cells(vAt * 150.0, near).y;
+        float reach = step_ * 0.0105;
+        float grown = smoothstep(reach, reach - 0.006, vInfo.z) * step(0.02, step_);
+        float line = max(smoothstep(0.0014, 0.0002, vInfo.x), smoothstep(0.07, 0.01, fine) * 0.55) * grown;
+        line += smoothstep(0.0016, 0.0002, abs(vInfo.x - 0.0006)) * step(0.001, vAge);
+        vec3 light = mix(vec3(1.0, 0.95, 1.0), toneA, 0.35) * line * (1.6 + 1.4 * beat);
+        float fade = 1.0 - smoothstep(0.6, 1.2, vAge);
+        float alpha = (0.04 + turn * 0.3 + frost * 0.07 + shine * 0.5 + step(0.001, vAge) * 0.35) * fade;
+        gl_FragColor = vec4(colour + light / max(alpha, 0.12) * 0.55, clamp(alpha + line * 0.8, 0.0, 1.0) * fade);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return {mesh, uniforms};
+}
+
+export function buildColossa(random, sky) {
+  const live = {...sky, glow: {value: 0}, bass: {value: 0}, wake: {value: 1}};
   const group = new THREE.Group();
 
-  // 1. The head: welded, subdivided, shaped into the statue's face
+  // 1. The head: welded, subdivided, shaped into a woman's face
   let head = weld(buildPart("skin"));
   const coarseLoops = borderLoops(head);
   const isMouth = (mesh, loop) => loop.every((i) => mesh.points[i].z > 0.13 && mesh.points[i].y < 1.73 && mesh.points[i].y > 1.68);
@@ -368,52 +469,71 @@ export function buildColossa(random) {
   const {weight: coarseWeight} = jawWeights(head, coarseMouth);
   head = subdivide({...head, extra: Array.from(coarseWeight)});
   head.points.forEach(shapeFace);
-  const mouthLoop = borderLoops(head).find((loop) => isMouth(head, loop));
+  const loops = borderLoops(head);
+  const mouthLoop = loops.find((loop) => isMouth(head, loop));
+  const eyeLoops = loops.filter((loop) => loop.every((i) => head.points[i].z > 0.12 && head.points[i].y > 1.76 && head.points[i].y < 1.80));
   const headWeight = Float32Array.from(head.extra);
   const headGeometry = toGeometry(head.points, head.triangles);
   const rest = headGeometry.attributes.position.array.slice();
-  const stone = buildObsidian(live, {flake: 0.62, vein: 0.8, key: "face", side: THREE.DoubleSide});
+  const stone = buildMarble(live, {key: "face", side: THREE.DoubleSide});
   const headMesh = new THREE.Mesh(headGeometry, stone);
   headMesh.castShadow = headMesh.receiveShadow = true;
   headMesh.frustumCulled = false;
   group.add(headMesh);
+  const restNormals = [];
+  for (let i = 0; i < head.points.length; i += 1) restNormals.push(new THREE.Vector3().fromBufferAttribute(headGeometry.attributes.normal, i));
 
-  // 2. Shoulders and breast, from the body's surface, down to a broken edge
-  const body = weld(buildPart("suit"), (x, y) => y > 1.385 && y < 1.72 && Math.abs(x) < 0.3);
+  // 2. The neck and shoulders, from the body's surface, down to a broken edge below the collar bones
+  const body = weld(buildPart("suit"), (x, y) => y > 1.475 && y < 1.72 && Math.abs(x) < 0.25);
+  const lowHead = head.points.filter((p) => p.y < 1.712);
   for (const p of body.points) {
     const keepInside = smooth(1.645, 1.668, p.y);
     const out = new THREE.Vector3(p.x, 0, p.z - 0.01).normalize();
     p.addScaledVector(out, -0.0052 * keepInside - 0.0035);
     shapeBust(shapeFace(p));
-    // the edges are broken stone: jagged at the chest and the arms
-    const jag = Math.sin(p.x * 131 + p.z * 57) * 0.006 + Math.sin(p.x * 47 - p.z * 93) * 0.009;
-    p.y = Math.max(p.y, 1.43 + jag + Math.max(0, Math.abs(p.x) - 0.2) * 0.9);
+    // where the two surfaces overlap, the lower one is laid just under the upper one, so no step and no seam shows
+    const join = smooth(1.632, 1.655, p.y);
+    if (join > 0) {
+      let best = null, least = 0.022 ** 2;
+      for (const q of lowHead) {
+        const far = q.distanceToSquared(p);
+        if (far < least) { least = far; best = q; }
+      }
+      if (best) p.lerp(out.set(best.x, 0, best.z - 0.025).normalize().multiplyScalar(-0.0011).add(best), join);
+    }
+    // the edge is broken stone: ragged along the chest and at the shoulders
+    const jag = Math.sin(p.x * 151 + p.z * 67) * 0.005 + Math.sin(p.x * 61 - p.z * 113) * 0.007 + Math.sin(p.x * 353 + p.z * 211) * 0.0022;
+    const floor = 1.478 + jag + Math.max(0, Math.abs(p.x) - 0.1) * 0.12;
+    if (p.y < floor) { p.y = floor; p.x *= 0.965; p.z = 0.01 + (p.z - 0.01) * 0.93; }
   }
   const bustGeometry = toGeometry(body.points, body.triangles);
-  const bust = new THREE.Mesh(bustGeometry, buildObsidian(live, {flake: 0.82, vein: 0.17, key: "bust", side: THREE.DoubleSide}));
+  const bustRest = bustGeometry.attributes.position.array.slice();
+  const bustNormal = bustGeometry.attributes.normal.array.slice();
+  const bust = new THREE.Mesh(bustGeometry, buildMarble(live, {key: "bust", side: THREE.DoubleSide}));
   bust.castShadow = bust.receiveShadow = true;
+  bust.frustumCulled = false;
   group.add(bust);
 
   const restPoints = head.points.map((p) => p.clone());
   const reach = buildReach([restPoints, body.points]);
 
-  // under the ears the head's surface and the shoulders' do not quite meet: a sleeve of the same stone lies just inside, open to the front
+  // under the ears the two surfaces do not quite meet: a sleeve of the same stone lies just inside, open to the front
   {
     const ROWS = 12, TURNS = 48, points = [], triangles = [];
     for (let row = 0; row <= ROWS; row += 1) for (let k = 0; k <= TURNS; k += 1) {
-      const y = mix(1.655, 1.722, row / ROWS), turn = mix(1.05, Math.PI * 2 - 1.05, k / TURNS);
-      const far = reach(y, turn) - 0.0035;
+      const y = mix(1.645, 1.722, row / ROWS), turn = mix(1.15, Math.PI * 2 - 1.15, k / TURNS);
+      const far = reach(y, turn) - 0.0045;
       points.push(new THREE.Vector3(Math.sin(turn) * far, y, 0.06 + Math.cos(turn) * far));
     }
     for (let row = 0; row < ROWS; row += 1) for (let k = 0; k < TURNS; k += 1) {
       const a = row * (TURNS + 1) + k, c = a + TURNS + 1;
       triangles.push(a, a + 1, c, c, a + 1, c + 1);
     }
-    group.add(new THREE.Mesh(toGeometry(points, triangles), buildObsidian(live, {flake: 0.6, vein: 0.4, key: "sleeve", side: THREE.DoubleSide})));
+    group.add(new THREE.Mesh(toGeometry(points, triangles), buildMarble(live, {key: "sleeve", side: THREE.DoubleSide})));
   }
 
-  // 3. The inside of the mouth: rings from the lips back into a ridged throat with light far inside
-  const RINGS = 96, AROUND = mouthLoop.length;
+  // 3. The inside of the mouth: rings from the lips back into a throat of smooth wet ridges and folds, with light far inside
+  const RINGS = 110, AROUND = mouthLoop.length;
   const corners = [mouthLoop.reduce((best, i) => (head.points[i].x < head.points[best].x ? i : best)), mouthLoop.reduce((best, i) => (head.points[i].x > head.points[best].x ? i : best))];
   const left = mouthLoop.indexOf(corners[0]), right = mouthLoop.indexOf(corners[1]);
   const isUpper = new Array(AROUND), turnList = new Array(AROUND);
@@ -433,59 +553,49 @@ export function buildColossa(random) {
     }
   }
   const mouthPoints = new Float32Array((RINGS + 1) * (AROUND + 1) * 3);
-  const mouthDeep = new Float32Array((RINGS + 1) * (AROUND + 1));
+  const mouthDeep = new Float32Array((RINGS + 1) * (AROUND + 1) * 2);
   const mouthIndex = [];
-  for (let ring = 0; ring <= RINGS; ring += 1) for (let k = 0; k <= AROUND; k += 1) mouthDeep[ring * (AROUND + 1) + k] = ring / RINGS;
+  for (let ring = 0; ring <= RINGS; ring += 1) for (let k = 0; k <= AROUND; k += 1) mouthDeep.set([ring / RINGS, turnList[k % AROUND]], (ring * (AROUND + 1) + k) * 2);
   for (let ring = 0; ring < RINGS; ring += 1) for (let k = 0; k < AROUND; k += 1) {
     const a = ring * (AROUND + 1) + k, b = a + 1, c = a + AROUND + 1, d = c + 1;
     mouthIndex.push(a, c, b, b, c, d);
   }
   const mouthGeometry = new THREE.BufferGeometry();
   mouthGeometry.setAttribute("position", new THREE.BufferAttribute(mouthPoints, 3));
-  mouthGeometry.setAttribute("aDeep", new THREE.BufferAttribute(mouthDeep, 1));
+  mouthGeometry.setAttribute("aDeep", new THREE.BufferAttribute(mouthDeep, 2));
   mouthGeometry.setIndex(mouthIndex);
-  const mouthMaterial = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.35, metalness: 0.0, side: THREE.DoubleSide});
+  const mouthMaterial = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.3, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 0.3, side: THREE.DoubleSide});
   mouthMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, live);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDeep; varying float vDeep; varying vec3 vAt;")
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aDeep; varying vec2 vDeep; varying vec3 vAt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDeep = aDeep; vAt = position;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float now, beat, glow, wake; uniform vec3 pink, gold; varying float vDeep; varying vec3 vAt;\n${NOISE}`)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float now, beat, glow, wake; uniform vec3 toneA, toneB; varying vec2 vDeep; varying vec3 vAt;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float grain = fbm3(vAt * 190.0);
-        vec3 lumpNear;
-        vec3 lump = cells(vAt * vec3(260.0, 260.0, 170.0), lumpNear);
-        diffuseColor.rgb = mix(vec3(0.085, 0.01, 0.032), vec3(0.022, 0.005, 0.018), smoothstep(0.0, 0.4, vDeep)) * (0.5 + grain) * (0.85 + lump.y * 0.3);`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        {
-          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
-          float size = dot(dx, r1);
-          float high = (smoothstep(0.0, 0.55, lump.y) * 0.3 + noise3(vAt * 420.0) * 0.09) * 0.05;
-          vec3 slope = sign(size) * (dFdx(high) * r1 + dFdy(high) * r2);
-          normal = normalize(abs(size) * normal - slope + normal * 1e-6);
-        }`)
+        float soft = noise3(vAt * 70.0);
+        diffuseColor.rgb = mix(vec3(0.22, 0.045, 0.14), vec3(0.05, 0.014, 0.075), smoothstep(0.0, 0.5, vDeep.x)) * (0.75 + 0.5 * soft);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float ridge = pow(max(0.0, sin(vDeep * 78.0 + grain * 2.0)), 6.0);
-        float vein = smoothstep(0.035, 0.0, abs(noise3(vAt * vec3(120.0, 120.0, 45.0) + vec3(0.0, 0.0, now * 1.6)) - 0.5));
-        float far = smoothstep(0.08, 0.75, vDeep);
-        vec3 tint = mix(pink, gold, smoothstep(0.45, 0.9, vDeep));
-        float pulse = 0.6 + 0.4 * sin(vDeep * 34.0 - now * 14.0);
-        totalEmissiveRadiance += tint * far * (0.35 + 1.8 * glow + beat) * (ridge * pulse * 1.6 + vein * 0.5 + 0.012);
-        totalEmissiveRadiance += vec3(1.0, 0.85, 0.55) * smoothstep(0.82, 1.0, vDeep) * (0.6 + 2.5 * glow) * (0.5 + noise3(vAt * 70.0 - now * 3.0));`);
+        // soft rings and long folds; the light lies in the valleys between them and comes from deep inside
+        float ring = 0.5 + 0.5 * sin(vDeep.x * 46.0 + soft * 1.6 + sin(vDeep.y * 3.0) * 0.8);
+        float fold = 0.5 + 0.5 * sin(vDeep.y * 11.0 + noise3(vAt * 36.0) * 4.0 + vDeep.x * 9.0);
+        float far = smoothstep(0.05, 0.85, vDeep.x);
+        vec3 tint = mix(mix(toneA, vec3(0.6, 0.15, 0.8), 0.35), toneB, smoothstep(0.55, 0.95, vDeep.x));
+        float pulse = 0.65 + 0.35 * sin(vDeep.x * 30.0 - now * 13.0);
+        totalEmissiveRadiance += tint * far * (0.22 + 0.9 * glow + 0.5 * beat) * (pow(1.0 - ring, 4.0) * pulse * 0.8 + pow(fold, 6.0) * 0.05 + 0.03);
+        totalEmissiveRadiance += mix(toneB, vec3(1.0), 0.6) * smoothstep(0.84, 1.0, vDeep.x) * (0.6 + 2.0 * glow) * (0.6 + noise3(vAt * 60.0 - now * 3.0));`);
   };
   const mouth = new THREE.Mesh(mouthGeometry, mouthMaterial);
   mouth.frustumCulled = false;
   group.add(mouth);
-  // the end of the throat: a small knot of light behind a last ridge
   const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(0.02, 4), new THREE.ShaderMaterial({
     uniforms: live, side: THREE.DoubleSide,
     vertexShader: "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float now, beat, glow; uniform vec3 pink, gold; varying vec3 vAt; ${NOISE}
-      void main() { float n = fbm3(vAt * 150.0 + vec3(0.0, 0.0, now * 2.5)); vec3 colour = mix(pink * 0.8, vec3(1.0, 0.8, 0.35), smoothstep(0.4, 0.68, n));
-        gl_FragColor = vec4(colour * (0.35 + 1.6 * glow + 0.7 * beat) * (0.35 + n), 1.0); }`}));
+    fragmentShader: `uniform float now, beat, glow; uniform vec3 toneA, toneB; varying vec3 vAt; ${NOISE}
+      void main() { float n = fbm3(vAt * 120.0 + vec3(0.0, 0.0, now * 2.5)); vec3 colour = mix(toneA * 0.8, mix(toneB, vec3(1.0), 0.5), smoothstep(0.4, 0.68, n));
+        gl_FragColor = vec4(colour * (0.3 + 1.4 * glow + 0.6 * beat) * (0.35 + n), 1.0); }`}));
   group.add(heart);
 
-  // The lips: a full rim that follows the mouth's border
-  const SIDES = 8;
+  // the lips: a full rose rim that follows the mouth's border
+  const SIDES = 10;
   const lipPoints = new Float32Array((AROUND + 1) * (SIDES + 1) * 3), lipRest = new Float32Array((AROUND + 1) * (SIDES + 1) * 3), lipIndex = [];
   for (let k = 0; k < AROUND; k += 1) for (let side = 0; side < SIDES; side += 1) {
     const a = k * (SIDES + 1) + side, b = a + 1, c = a + SIDES + 1, d = c + 1;
@@ -495,127 +605,109 @@ export function buildColossa(random) {
   lipGeometry.setAttribute("position", new THREE.BufferAttribute(lipPoints, 3));
   lipGeometry.setAttribute("aRest", new THREE.BufferAttribute(lipRest, 3));
   lipGeometry.setIndex(lipIndex);
-  const lips = new THREE.Mesh(lipGeometry, buildObsidian(live, {flake: 0.25, vein: 0, key: "lips", side: THREE.DoubleSide}));
-  lips.material.color.set(0xffffff);
-  lips.material.clearcoat = 1;
+  const lips = new THREE.Mesh(lipGeometry, buildMarble(live, {key: "lips", rose: true, crystal: false, side: THREE.DoubleSide}));
   lips.frustumCulled = false;
   group.add(lips);
 
-  // 4. Teeth and tongue
-  const toothStone = new THREE.MeshPhysicalMaterial({color: 0x8d8694, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0x1a0812});
+  // 4. Teeth of pearl and a tongue of rose stone
+  const pearl = new THREE.MeshPhysicalMaterial({color: 0xcfc6d4, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.6, emissive: 0x140a18});
   const upperTeeth = new THREE.Group(), lowerTeeth = new THREE.Group();
-  const toothShape = (long, wide, sharp) => {
-    const geometry = new THREE.BoxGeometry(wide, long, 0.0042, 4, 8, 3);
+  const toothShape = (long, wide) => {
+    const geometry = new THREE.BoxGeometry(wide, long, 0.0042, 5, 8, 3);
     const p = geometry.attributes.position;
     for (let i = 0; i < p.count; i += 1) {
-      const share = clamp(p.getY(i) / long + 0.5);                  // 0 the root, 1 the tip
+      const share = clamp(p.getY(i) / long + 0.5);                  // 0 the root, 1 the edge
       const x = p.getX(i) / (wide / 2), z = p.getZ(i) / 0.0021;
-      const narrow = mix(1, sharp ? 0.15 : 0.82, smooth(0.45, 1, share)) * (1 - 0.14 * x * x * z * z);
-      p.setXYZ(i, p.getX(i) * narrow * (1 - 0.12 * z * z), p.getY(i) - (sharp ? 0 : 0.0006 * x * x * smooth(0.75, 1, share)), p.getZ(i) * (1 - 0.35 * x * x) * mix(1, 0.45, share));
+      p.setXYZ(i, p.getX(i) * mix(0.84, 1, smooth(0, 0.6, share)) * (1 - 0.12 * z * z), p.getY(i) - 0.0009 * x ** 4 * smooth(0.6, 1, share), p.getZ(i) * (1 - 0.35 * x * x) * mix(1, 0.5, share));
     }
     geometry.computeVertexNormals();
     return geometry;
   };
-  const toothList = [[0.00325, 0.0062, 0.0115, false], [0.0092, 0.005, 0.01, false], [0.0142, 0.0046, 0.0125, true], [0.0186, 0.0046, 0.0085, false], [0.0228, 0.005, 0.008, false]];
-  for (const half of [-1, 1]) for (const [x, wide, long, sharp] of toothList) {
+  const toothList = [[0.0031, 0.0059, 0.0098], [0.0089, 0.0048, 0.0088], [0.0137, 0.0045, 0.0096], [0.0181, 0.0044, 0.0075], [0.0222, 0.0046, 0.0068]];
+  for (const half of [-1, 1]) for (const [x, wide, long] of toothList) {
     for (const [holder, isTop] of [[upperTeeth, true], [lowerTeeth, false]]) {
       const size = isTop ? 1 : 0.82;
-      const tooth = new THREE.Mesh(toothShape(long * size, wide * size, sharp), toothStone);
+      const tooth = new THREE.Mesh(toothShape(long * size, wide * size), pearl);
       const bend = x * (isTop ? 1 : 0.92);
-      tooth.position.set(half * bend, isTop ? MOUTH_Y + 0.0085 - long * 0.5 : MOUTH_Y - 0.0095 + long * 0.4, (isTop ? 0.1635 : 0.16) - (bend / 0.0228) ** 2 * 0.0165);
+      tooth.position.set(half * bend, isTop ? MOUTH_Y + 0.0082 - long * 0.45 : MOUTH_Y - 0.0095 + long * 0.36, (isTop ? 0.1625 : 0.159) - (bend / 0.0228) ** 2 * 0.0165);
       tooth.rotation.set(0, half * Math.atan(bend * 48), isTop ? Math.PI : 0);
       tooth.castShadow = true;
       holder.add(tooth);
     }
   }
-  for (const [holder, y, z] of [[upperTeeth, MOUTH_Y + 0.0095, 0.1605], [lowerTeeth, MOUTH_Y - 0.0105, 0.157]]) {      // the gums
+  const gumStone = new THREE.MeshPhysicalMaterial({color: 0x56163a, roughness: 0.3, clearcoat: 0.6});
+  for (const [holder, y, z] of [[upperTeeth, MOUTH_Y + 0.0095, 0.1595], [lowerTeeth, MOUTH_Y - 0.0105, 0.156]]) {
     const curve = new THREE.CatmullRomCurve3(Array.from({length: 9}, (_, k) => {
       const x = mix(-0.026, 0.026, k / 8);
       return new THREE.Vector3(x, y, z - (x / 0.0228) ** 2 * 0.0165);
     }));
-    holder.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.0042, 8), new THREE.MeshStandardMaterial({color: 0x3a0a20, roughness: 0.3})));
+    holder.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.004, 8), gumStone));
   }
-  const tongueGeometry = new THREE.SphereGeometry(1, 90, 60);
+  const tongueGeometry = new THREE.SphereGeometry(1, 72, 48);
   {
     const p = tongueGeometry.attributes.position;
     for (let i = 0; i < p.count; i += 1) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const groove = y > 0 ? Math.exp(-(x * x) / 0.02) * 0.45 : 0;
-      const bumps = y > 0 ? Math.sin(x * 38) * Math.sin(z * 55) * 0.07 + Math.sin(x * 71 + 1) * Math.sin(z * 89 + 2) * 0.045 : 0;
-      p.setXYZ(i, x * 0.0185 * (1 - 0.35 * smooth(0.2, 1, z)), (y - groove + bumps) * 0.0055 + z * z * 0.0012, z * 0.028);
+      const groove = y > 0 ? Math.exp(-(x * x) / 0.02) * 0.4 : 0;
+      p.setXYZ(i, x * 0.0175 * (1 - 0.35 * smooth(0.2, 1, z)), (y - groove) * 0.0052 + z * z * 0.0012, z * 0.028);
     }
     tongueGeometry.computeVertexNormals();
   }
-  const tongue = new THREE.Mesh(tongueGeometry, new THREE.MeshPhysicalMaterial({color: 0x4a0822, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.45, emissive: 0x12020a}));
+  const tongue = new THREE.Mesh(tongueGeometry, new THREE.MeshPhysicalMaterial({color: 0x6b1f4c, roughness: 0.36, clearcoat: 0.7, clearcoatRoughness: 0.3, envMapIntensity: 0.3, emissive: 0x170616}));
   lowerTeeth.add(tongue);
-  tongue.position.set(0, MOUTH_Y - 0.012, 0.128);
   group.add(upperTeeth, lowerTeeth);
 
-  // 5. Eyes: carved balls with a burning ring and a dark slit
+  // 5. Eyes: pale crystal balls with a violet iris; a dark line along each upper lid and long lashes of thin glass
   const eyeMaterial = new THREE.ShaderMaterial({
-    uniforms: {...live, open: {value: 1}},
+    uniforms: live,
     vertexShader: "varying vec3 vAt, vNormal_, vSeen; void main() { vAt = position; vNormal_ = normalize(normalMatrix * normal); vec4 seen = modelViewMatrix * vec4(position, 1.0); vSeen = -seen.xyz; gl_Position = projectionMatrix * seen; }",
-    fragmentShader: `uniform float now, beat, glow, wake, open; uniform vec3 pink, gold; varying vec3 vAt, vNormal_, vSeen; ${NOISE}
+    fragmentShader: `uniform float now, beat, glow, wake; uniform vec3 toneA, toneB; varying vec3 vAt, vNormal_, vSeen; ${NOISE}
       void main() {
         vec3 d = normalize(vAt);
         float r = length(d.xy);
-        float ray = noise3(vec3(atan(d.y, d.x) * 7.0, r * 9.0, now * 0.7));
-        float iris = smoothstep(0.5, 0.45, r) * step(0.0, d.z);
-        float ring = smoothstep(0.14, 0.2, r) * iris;
+        float ray = noise3(vec3(atan(d.y, d.x) * 9.0, r * 9.0, now * 0.7));
+        float iris = smoothstep(0.55, 0.51, r) * step(0.0, d.z);
+        vec3 colour = vec3(0.5, 0.48, 0.56) * (0.8 + 0.3 * noise3(d * 9.0)) * (0.55 + 0.45 * clamp(vNormal_.z, 0.0, 1.0));
+        vec3 ring = mix(vec3(0.16, 0.04, 0.34), vec3(0.62, 0.22, 0.9), smoothstep(0.2, 0.42, r)) * (0.55 + ray);
+        ring = mix(ring, toneB * (0.5 + ray), clamp(glow * 0.45 * wake, 0.0, 0.55));
+        ring *= smoothstep(0.1, 0.16, r) * 0.9 + 0.1;
+        colour = mix(colour, ring * (1.0 + 0.25 * glow + 0.2 * beat * glow), iris);
+        colour *= 1.0 - 0.85 * smoothstep(0.17, 0.12, r) * step(0.0, d.z);       // the pupil
         float shine = max(0.0, dot(reflect(-normalize(vSeen), normalize(vNormal_)), normalize(vec3(-0.4, 0.6, 0.7))));
-        vec3 colour = vec3(0.045, 0.04, 0.06) * (0.6 + noise3(d * 9.0));
-        colour = mix(colour, mix(gold, pink, smoothstep(0.3, 0.48, r)) * (0.5 + ray) * (0.15 + 1.7 * glow + 0.8 * beat * glow) * wake, ring);
-        colour += pow(shine, 40.0) * vec3(1.2);
+        colour += pow(shine, 60.0) * vec3(1.1);
         gl_FragColor = vec4(colour, 1.0);
       }`,
   });
   for (const half of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0138, 32, 24), eyeMaterial);
-    eye.position.set(half * 0.0338, 1.779, 0.1385);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0148, 40, 30), eyeMaterial);
+    eye.position.set(half * 0.0345, 1.7795, 0.1362);
     eye.rotation.y = half * 0.05;
     group.add(eye);
   }
-
-  // 6. Iron bands over the mouth, each in two halves that fly apart when it bursts
-  const iron = new THREE.MeshStandardMaterial({color: 0x45414a, metalness: 0.92, roughness: 0.42});
-  iron.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt;\n${NOISE}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\nfloat rust = smoothstep(0.45, 0.72, fbm3(vAt * 130.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.055, 0.025), rust);
-        diffuseColor.rgb *= 0.7 + 0.6 * noise3(vAt * 900.0);`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + rust * 0.3, 0.2, 0.9);");
-  };
-  const brass = new THREE.MeshStandardMaterial({color: 0x9a7b40, metalness: 1, roughness: 0.3});
-  const BANDS = [[(turn) => 1.7265 + 0.006 * turn * turn, 0.0105], [(turn) => 1.7065 + 0.012 * Math.sin(turn * 1.2), 0.009], [(turn) => 1.689 - 0.002 * turn * turn, 0.011],
-                 [(turn) => 1.6715 + 0.016 * turn * turn, 0.0105], [(turn) => 1.701 + 0.03 * turn, 0.0075]];
-  const bandList = BANDS.map(([path, wide], number) => {
-    const lift = number === 4 ? 0.0075 : 0.004;
-    return {number, path, halves: [-1, 1].map((half) => {
-      const strip = buildStrip(reach, path, half < 0 ? -1.75 : 0.004, half < 0 ? -0.004 : 1.75, wide, iron, brass, lift);
-      const holder = new THREE.Group();
-      holder.add(strip);
-      group.add(holder);
-      return {holder, strip, half};
-    })};
+  const lidInk = new THREE.MeshPhysicalMaterial({color: 0x2b1240, roughness: 0.25, clearcoat: 1});
+  const lashGlass = new THREE.MeshPhysicalMaterial({color: 0x6a50a8, roughness: 0.1, metalness: 0.3, clearcoat: 1, transparent: true, opacity: 0.92, emissive: 0x24104a, side: THREE.DoubleSide});
+  // each upper lid: the points of the eye's border that lie over its corners' line, from one corner to the other
+  const lids = eyeLoops.map((loop) => {
+    const sorted = [...loop].sort((a, b) => head.points[a].x - head.points[b].x);
+    const lowest = head.points[sorted[0]], highest = head.points[sorted.at(-1)];
+    const upper = sorted.filter((i) => head.points[i].y >= mix(lowest.y, highest.y, (head.points[i].x - lowest.x) / (highest.x - lowest.x)) - 0.0002);
+    const outward = Math.sign((lowest.x + highest.x) / 2);
+    if (outward < 0) upper.reverse();                                  // from the inner corner to the outer one
+    const line = new THREE.Mesh(new THREE.BufferGeometry(), lidInk);
+    const LASHES = 30, lashPoints = new Float32Array(LASHES * 4 * 3 * 3);
+    const lashGeometry = new THREE.BufferGeometry();
+    lashGeometry.setAttribute("position", new THREE.BufferAttribute(lashPoints, 3));
+    const lashes = new THREE.Mesh(lashGeometry, lashGlass);
+    line.frustumCulled = lashes.frustumCulled = false;
+    group.add(line, lashes);
+    return {upper, outward, line, lashGeometry, lashPoints, LASHES};
   });
-  const lock = new THREE.Group();
-  {
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.006, 8), iron);
-    plate.rotation.x = Math.PI / 2;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0022, 10, 28), brass);
-    ring.position.set(0, -0.013, 0.004);
-    lock.add(plate, ring);
-    for (const half of [-1, 1]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.074, 0.0035), iron);
-      bar.position.set(half * 0.0085, -0.004, -0.0005);
-      bar.rotation.z = half * 0.06;
-      lock.add(bar);
-    }
-  }
-  group.add(lock);
-  const lockHome = new THREE.Vector3(0, 1.699, 0.06 + reach(1.699, 0) + 0.0095);
 
-  // 7. The mohawk of glass blades along the middle of the skull, and short ones beside it
+  // 6. The thin skin of glass over her lips
+  const lipGlass = buildLipGlass(live, head, restNormals, random);
+  group.add(lipGlass.mesh);
+
+  // 7. The mohawk of clear glass blades along the middle of the skull, and short ones beside it
   const glass = buildGlass(live);
   const spot = (angle, side) => {                                        // on the skull: angle 0 is ahead, pi / 2 the crown, pi the back
     const ray = new THREE.Vector3(side, Math.sin(angle), Math.cos(angle));
@@ -628,11 +720,9 @@ export function buildColossa(random) {
     ray.normalize();
     return {at: new THREE.Vector3(0, 1.795, 0.062).addScaledVector(ray, best || 0.1), out: ray};
   };
-  const bladeList = [];
   const addBlade = (angle, side, long, wide, yaw, splay) => {
     const {at, out} = spot(angle, side);
-    const shard = buildShard(random, long, wide);
-    const mesh = new THREE.InstancedMesh(shard, glass, 1);
+    const mesh = new THREE.InstancedMesh(buildShard(random, long, wide), glass, 1);
     const place = new THREE.Object3D();
     place.position.copy(at).addScaledVector(out, -0.012);
     // up along the normal, leaning back; the flat side turned by `yaw` out of the middle plane so it shows from ahead
@@ -641,84 +731,69 @@ export function buildColossa(random) {
     place.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 + yaw, splay)));
     place.updateMatrix();
     mesh.setMatrixAt(0, place.matrix);
-    mesh.castShadow = true;
     mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
     group.add(mesh);
-    bladeList.push(mesh);
   };
-  for (let number = 0; number < 17; number += 1) {
-    const share = number / 16;
-    const angle = mix(0.72, 3.05, share);
-    const long = 0.052 + 0.075 * Math.sin(Math.PI * clamp(share * 0.85 + 0.08)) + random() * 0.02;
-    addBlade(angle, (random() - 0.5) * 0.08, long, 0.035 + random() * 0.012, (number % 2 ? 0.62 : -0.62) + (random() - 0.5) * 0.3, (random() - 0.5) * 0.16);
+  for (let number = 0; number < 19; number += 1) {
+    const share = number / 18;
+    const angle = mix(0.8, 3.05, share);
+    const long = 0.05 + 0.078 * Math.sin(Math.PI * clamp(share * 0.85 + 0.08)) + random() * 0.02;
+    addBlade(angle, (random() - 0.5) * 0.08, long, 0.033 + random() * 0.012, (number % 2 ? 0.95 : -0.95) + (random() - 0.5) * 0.3, (random() - 0.5) * 0.16);
   }
   for (let number = 0; number < 22; number += 1) {
     const share = number / 21;
     const side = number % 2 ? 1 : -1;
-    addBlade(mix(0.75, 3.1, share), side * (0.17 + random() * 0.08), 0.022 + random() * 0.028, 0.018 + random() * 0.008, side * (0.5 + random() * 0.6), side * 0.2);
+    addBlade(mix(0.85, 3.1, share), side * (0.17 + random() * 0.08), 0.022 + random() * 0.028, 0.017 + random() * 0.008, side * (0.5 + random() * 0.6), side * 0.2);
   }
 
-  // 8. A collar of stone and iron with spikes, and rings in her ears
-  const collar = new THREE.Group();
-  const leather = new THREE.MeshPhysicalMaterial({color: 0x100d14, roughness: 0.55, clearcoat: 0.3});
-  const collarPath = (turn) => 1.648 - 0.012 * Math.cos(turn);
-  collar.add(buildStrip(reach, collarPath, -Math.PI, Math.PI, 0.03, leather, brass, 0.002));
-  collar.add(buildStrip(reach, (turn) => collarPath(turn) + 0.017, -Math.PI, Math.PI, 0.004, brass, brass, 0.004));
-  collar.add(buildStrip(reach, (turn) => collarPath(turn) - 0.017, -Math.PI, Math.PI, 0.004, brass, brass, 0.004));
-  const studGeometry = new THREE.ConeGeometry(0.0065, 0.026, 6);
-  const steel = new THREE.MeshStandardMaterial({color: 0xb9bac6, metalness: 1, roughness: 0.28, flatShading: true});
-  for (let number = 0; number < 30; number += 1) {
-    const turn = (number / 30) * Math.PI * 2 - Math.PI;
-    const y = collarPath(turn);
-    const far = reach(y, turn) + 0.014;
-    const stud = new THREE.Mesh(studGeometry, steel);
-    stud.position.set(Math.sin(turn) * far, y, 0.06 + Math.cos(turn) * far);
-    stud.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn)));
-    stud.castShadow = true;
-    collar.add(stud);
-  }
-  group.add(collar);
-  for (const half of [-1, 1]) {
-    const turn = half * 1.62;
-    for (const [y, size] of [[1.728, 0.016], [1.75, 0.0075]]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(size, size * 0.14, 10, 30), brass);
-      ring.position.set(half * (reach(y + 0.012, turn) + 0.002), y, 0.06 + Math.cos(turn) * 0.08);
-      ring.rotation.y = 1.2;
-      group.add(ring);
-    }
-  }
-
-  // 9. How she stands at a moment
+  // 8. How she stands at a moment
   const position = headGeometry.attributes.position;
-  const restArray = rest;
+  const bustPosition = bustGeometry.attributes.position;
   let shown = "";
   const rotate = (y, z, angle) => {
     const c = Math.cos(angle), s = Math.sin(angle);
     const dy = y - PIVOT.y, dz = z - PIVOT.z;
     return [PIVOT.y + dy * c - dz * s, PIVOT.z + dy * s + dz * c];
   };
-  function pose(jaw, sneer) {
-    const key = `${jaw.toFixed(4)} ${sneer.toFixed(3)}`;
+  function pose(jaw, cry) {
+    const key = `${jaw.toFixed(4)} ${cry.toFixed(3)}`;
     if (key === shown) return;
     shown = key;
     const angle = jaw * OPEN_MOST;
     for (let i = 0; i < position.count; i += 1) {
-      let x = restArray[i * 3], y = restArray[i * 3 + 1], z = restArray[i * 3 + 2];
+      let x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2];
       const w = headWeight[i];
-      if (y > 1.62 && y < 1.84 && z > 0.04) {
+      if (y > 1.62 && y < 1.85 && z > 0.04) {
         const dy = y - MOUTH_Y;
         const around = Math.exp(-(x * x) / 0.0016 - (dy * dy) / 0.0009);
-        x *= 1 + around * jaw * 0.22;                               // the corners are pulled apart
-        z -= Math.exp(-((Math.abs(x) - 0.033) ** 2 + dy * dy) / 0.00025) * jaw * 0.006;
-        const up = Math.exp(-(x * x) / 0.0007 - ((y - 1.718) ** 2) / 0.00025) * smooth(0.12, 0.16, z) * (1 - w);
-        y += up * (sneer * 0.0065 + jaw * 0.004);
-        const side = Math.abs(x);
-        const nostril = Math.exp(-((side - 0.014) ** 2 + (y - 1.743) ** 2) / 0.00012) * smooth(0.14, 0.17, z);
-        x *= 1 + nostril * sneer * 0.12;
-        const brow = Math.exp(-((y - 1.797) ** 2) / 0.00012) * smooth(0.11, 0.15, z);
-        y -= brow * sneer * 0.0065 * Math.exp(-(side * side) / 0.0005);
-        y += brow * sneer * 0.004 * Math.exp(-((side - 0.047) ** 2) / 0.0003);
-        z += brow * sneer * 0.002 * Math.exp(-(side * side) / 0.001);
+        x *= 1 + around * (jaw * 0.3 + cry * 0.2);                  // the corners are pulled far apart
+        z -= Math.exp(-((Math.abs(x) - 0.031) ** 2 + dy * dy) / 0.00025) * jaw * 0.006;
+        const side = Math.abs(x), ahead = smooth(0.11, 0.15, z);
+        const up = Math.exp(-(x * x) / 0.0007 - ((y - 1.718) ** 2) / 0.00025) * ahead * (1 - w);
+        y += up * (cry * 0.0058 + jaw * 0.0035);
+        const nostril = Math.exp(-((side - 0.013) ** 2 + (y - 1.743) ** 2) / 0.00012) * smooth(0.14, 0.17, z);
+        x *= 1 + nostril * cry * 0.16;
+        y += nostril * cry * 0.003;
+        // the nose wrinkles: three short folds across its bridge
+        const bridge = Math.exp(-(x * x) / 0.0003 - ((y - 1.764) ** 2) / 0.00011) * ahead;
+        z += bridge * cry * 0.0022 * Math.sin((y - 1.764 + side * 0.35) * 800);
+        // the eyes narrow: the lids come towards the eye's middle line, the lower one pushed up by the cheek
+        const lid = Math.exp(-((side - 0.0345) ** 2) / 0.00035 - ((y - 1.7795) ** 2) / 0.00017) * ahead;
+        y += (1.7805 - y) * lid * (y > 1.7795 ? 0.26 + cry * 0.18 : 0.04 + cry * 0.46);       // at rest the upper lid lies low: a calm look
+        const cheek = Math.exp(-((side - 0.042) ** 2 + (y - 1.752) ** 2) / 0.00035) * ahead;
+        y += cheek * cry * 0.005;
+        z += cheek * cry * 0.0025;
+        const brow = Math.exp(-((y - 1.799) ** 2) / 0.00014) * ahead;
+        y -= brow * cry * 0.0072 * Math.exp(-(side * side) / 0.0005);
+        y += brow * cry * 0.0025 * Math.exp(-((side - 0.047) ** 2) / 0.0003);
+        z += brow * cry * 0.0022 * Math.exp(-(side * side) / 0.0006);
+      }
+      if (y < 1.70) {
+        const string = neckString({x, y, z}) * cry * 0.0048;
+        const len = Math.hypot(x, z - 0.02) || 1;
+        x += (x / len) * string;
+        z += ((z - 0.02) / len) * string;
       }
       if (w > 0.001) [y, z] = rotate(y, z, angle * w);
       position.array[i * 3] = x;
@@ -727,22 +802,32 @@ export function buildColossa(random) {
     }
     position.needsUpdate = true;
     headGeometry.computeVertexNormals();
+    // the two strings of the neck stand out, with a hollow between them
+    for (let i = 0; i < bustPosition.count; i += 1) {
+      const x = bustRest[i * 3], y = bustRest[i * 3 + 1], z = bustRest[i * 3 + 2];
+      const string = y > 1.51 ? (neckString({x, y, z}) * 0.0058 - Math.exp(-(x * x) / 0.00018 - ((y - 1.565) ** 2) / 0.0009) * 0.004) * cry : 0;
+      bustPosition.array[i * 3] = x + bustNormal[i * 3] * string;
+      bustPosition.array[i * 3 + 1] = y;
+      bustPosition.array[i * 3 + 2] = z + bustNormal[i * 3 + 2] * string;
+    }
+    bustPosition.needsUpdate = true;
+    bustGeometry.computeVertexNormals();
 
     // the throat follows the lips
     const loop = mouthLoop.map((i) => new THREE.Vector3().fromBufferAttribute(position, i));
-    const middleTop = MOUTH_Y + 0.004 * jaw, [bottomY, bottomZ] = rotate(MOUTH_Y, 0.165, angle);
+    const middleTop = MOUTH_Y + 0.004 * jaw, [bottomY] = rotate(MOUTH_Y, 0.165, angle);
     const open = (middleTop - bottomY);
     for (let ring = 0; ring <= RINGS; ring += 1) {
       const share = ring / RINGS;
-      const depth = share * 0.165;
+      const depth = share * 0.135;
       const center = new THREE.Vector3(0, mix((middleTop + bottomY) / 2, 1.704, smooth(0, 0.4, share)) - 0.022 * smooth(0.4, 1, share), 0.15 - depth);
-      const wide = mix(mix(0.031, 0.023, smooth(0.05, 0.3, share)), 0.015, smooth(0.3, 0.75, share));
+      const wide = mix(mix(0.036, 0.027, smooth(0.05, 0.3, share)), 0.016, smooth(0.3, 0.75, share));
       const high = mix(mix(0.006 + open * 0.62, 0.012 + open * 0.34, smooth(0.05, 0.35, share)), 0.013, smooth(0.35, 0.75, share));
-      const ridge = 1 - 0.17 * Math.pow(Math.max(0, Math.sin(share * 78)), 3) * smooth(0.08, 0.3, share);
       const blend = smooth(0.0, 0.3, share);
       for (let k = 0; k <= AROUND; k += 1) {
         const n = k % AROUND;
         const turn = turnList[n];
+        const ridge = 1 - smooth(0.1, 0.3, share) * (0.15 * Math.pow(0.5 + 0.5 * Math.sin(share * 76 + Math.sin(turn * 3) * 0.8), 2.5) + 0.045 * Math.sin(turn * 11 + share * 9) * smooth(0.2, 0.5, share));
         const below = Math.sin(turn) < 0 ? 1 - 0.45 * smooth(0.12, 0.45, share) : 1;       // the floor of the mouth stays inside the chin
         const own = new THREE.Vector3(center.x + Math.cos(turn) * wide * ridge, center.y + Math.sin(turn) * high * ridge * below, center.z + (Math.abs(Math.cos(turn))) * -0.006);
         const lip = loop[n];
@@ -759,11 +844,13 @@ export function buildColossa(random) {
       const ahead = new THREE.Vector3(0, 0, 1).addScaledVector(along, -along.z).normalize();
       const away = new THREE.Vector3().crossVectors(along, ahead).normalize();
       if (away.y * (isUpper[n] ? 1 : -1) < 0) away.negate();
-      const full = smooth(0.0, 0.35, Math.abs(Math.sin(turnList[n]))) * (isUpper[n] ? 0.9 : 1.1);
-      const thick = 0.0014 + 0.0028 * full;
+      const full = smooth(0.0, 0.4, Math.abs(Math.sin(turnList[n])));
+      // the upper lip has a bow in its middle, the lower one is the fuller
+      const bow = isUpper[n] ? 1 - 0.28 * Math.exp(-(loop[n].x * loop[n].x) / 0.000012) + 0.14 * Math.exp(-((Math.abs(loop[n].x) - 0.008) ** 2) / 0.00002) : 1.28;
+      const thick = 0.0011 + 0.0017 * full * bow;
       for (let side = 0; side <= SIDES; side += 1) {
         const a = (side / SIDES) * Math.PI * 2;
-        const point = loop[n].clone().addScaledVector(away, Math.cos(a) * thick + thick * 0.45).addScaledVector(ahead, Math.sin(a) * thick * 0.85 + 0.0008);
+        const point = loop[n].clone().addScaledVector(away, Math.cos(a) * thick + thick * 0.55).addScaledVector(ahead, Math.sin(a) * thick * 0.85 + 0.0012);
         point.toArray(lipPoints, (k * (SIDES + 1) + side) * 3);
         lipRest[(k * (SIDES + 1) + side) * 3] = loop[n].x + Math.cos(a) * 0.004;
         lipRest[(k * (SIDES + 1) + side) * 3 + 1] = MOUTH_Y + Math.sin(a) * 0.004;
@@ -773,58 +860,49 @@ export function buildColossa(random) {
     lipGeometry.attributes.position.needsUpdate = true;
     lipGeometry.attributes.aRest.needsUpdate = true;
     lipGeometry.computeVertexNormals();
-    heart.position.set(0, 1.683, -0.012);
-    heart.scale.set(0.72, 0.72, 0.35);
-    lowerTeeth.position.set(0, 0, 0);
+    // the lids' line and the lashes follow the lids
+    for (const {upper, outward, line, lashGeometry, lashPoints, LASHES} of lids) {
+      const curve = new THREE.CatmullRomCurve3(upper.map((i) => new THREE.Vector3().fromBufferAttribute(position, i).add(new THREE.Vector3(0, 0.0004, 0.0009))));
+      const tip = curve.getPoint(1), wing = tip.clone().add(new THREE.Vector3(outward * 0.0075, 0.0036, -0.0035));
+      line.geometry.dispose();
+      line.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...curve.getSpacedPoints(14), wing]), 40, 0.0016, 6);
+      for (let lash = 0; lash < LASHES; lash += 1) {
+        const share = (lash + 0.5) / LASHES;
+        const root = curve.getPoint(share);
+        const long = 0.0055 + 0.0085 * smooth(0.1, 0.9, share) - 0.002 * smooth(0.92, 1, share) + 0.0016 * Math.sin(lash * 7.3);
+        const fan = outward * mix(-0.25, 1.0, share);
+        const middle = root.clone().add(new THREE.Vector3(fan * long * 0.3, long * 0.24, long * 0.62));
+        const end = root.clone().add(new THREE.Vector3(fan * long * 0.66, long * 0.72, long * 0.8));
+        const wide = new THREE.Vector3(0.0009, 0, 0);
+        const corner = [root.clone().sub(wide), root.clone().add(wide), middle.clone().sub(wide.clone().multiplyScalar(0.6)), middle.clone().add(wide.clone().multiplyScalar(0.6))];
+        const tris = [corner[0], corner[1], corner[2], corner[2], corner[1], corner[3], corner[2], corner[3], end, corner[2], end, end];
+        tris.forEach((v, k) => v.toArray(lashPoints, (lash * 12 + k) * 3));
+      }
+      lashGeometry.attributes.position.needsUpdate = true;
+      lashGeometry.computeVertexNormals();
+    }
+    heart.position.set(0, 1.684, 0.018);
+    heart.scale.set(0.38, 0.38, 0.2);
     lowerTeeth.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle);
     lowerTeeth.position.copy(PIVOT).sub(PIVOT.clone().applyQuaternion(lowerTeeth.quaternion));
-    tongue.position.set(0, MOUTH_Y - 0.015, 0.128 + jaw * 0.006);
+    tongue.position.set(0, MOUTH_Y - 0.0148, 0.128 + jaw * 0.006);
     tongue.rotation.x = -jaw * 0.05;
   }
   pose(0, 0);
 
-  const flight = new THREE.Vector3();
-  return {group, live, reach,
-    // `jaw` 0 to 1, `bands`: the second each band bursts, `wake`: how much her light is on
-    show({t, jaw, sneer, bands, beat, bass, glow, wake}) {
-      live.now.value = t;
-      live.beat.value = beat;
+  return {group, live,
+    // `jaw` 0 to 1, `cry`: how much the whole face screams, `cracks`: the five seconds at which the glass cracks on, `burst`: when it goes
+    show({t, jaw, cry, cracks, burst, bass, glow, wake}) {
       live.bass.value = bass;
       live.glow.value = glow;
       live.wake.value = wake;
-      pose(jaw, sneer);
-      for (const {number, halves, path} of bandList) {
-        const burst = bands[number];
-        const age = t - burst;
-        const strain = clamp(1 - (burst - t) / 1.6) * (age < 0 ? 1 : 0);
-        for (const {holder, half} of halves) {
-          holder.visible = age < 2.2;
-          if (age < 0) {
-            holder.position.set(0, Math.sin(t * 61 + number) * 0.0007 * strain, strain * strain * 0.0016 * (1 + beat * 2));
-            holder.rotation.set(0, 0, 0);
-            continue;
-          }
-          // the halves swing open from their ends at the sides of the head, then tumble down
-          const endX = half * reach(path(half * 1.75), half * 1.75) * 0.98;
-          const hinge = flight.set(endX, path(half * 1.75), 0.046);
-          const swing = half * Math.min(2.2, age * 4.2);
-          holder.quaternion.setFromEuler(new THREE.Euler(age * 0.8 * (number % 2 ? 1 : -1), swing, half * age * (0.3 + number * 0.12)));
-          holder.position.copy(hinge).sub(hinge.clone().applyQuaternion(holder.quaternion));
-          holder.position.x += half * age * 0.09;
-          holder.position.y += age * 0.05 * (2 - number * 0.5) - age * age * 0.21;
-          holder.position.z += age * 0.11;
-        }
-      }
-      const age = t - bands[0];
-      lock.visible = age < 2.5;
-      lock.position.copy(lockHome);
-      lock.rotation.set(0, 0, 0);
-      if (age > 0) {
-        lock.position.add(flight.set(age * 0.03, age * 0.06 - age * age * 0.19, age * 0.12));
-        lock.rotation.set(age * 3, age * 1.4, age * 2);
-      } else lock.position.z += Math.sin(t * 47) * 0.0008 * clamp(1 + age / 1.5);
+      pose(jaw, cry);
+      let step = 0;
+      cracks.forEach((at) => { step += smooth(at - 0.05, at + 0.35, t); });
+      lipGlass.uniforms.step_.value = step;
+      const fallen = lipGlass.uniforms.fallen.value;
+      for (let k = 1; k < 10; k += 1) fallen[k] = k <= CRACK_STEPS && t > cracks[k - 1] + 0.1 && k < 5 ? t - cracks[k - 1] - 0.1 : t - burst;
+      lipGlass.mesh.visible = t < burst + 1.4;
     },
-    // where the lips' middle is now, in the units of the form
-    mouthAt: (into) => into.set(0, mix(MOUTH_Y, 1.68, live.glow.value), 0.165),
   };
 }

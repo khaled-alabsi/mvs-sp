@@ -7,7 +7,7 @@ import {NOISE} from "./scream-glsl.js";
 import {clamp, mix, smooth} from "./song.js";
 
 export const TOWERS = 11;
-const PINK = new THREE.Color(1.0, 0.05, 0.38), GOLD = new THREE.Color(1.0, 0.68, 0.02), WHITE = new THREE.Color(0.9, 0.95, 1.0);
+const WHITE = new THREE.Color(0.9, 0.95, 1.0);
 
 const paint = (geometry, colour) => {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -164,7 +164,7 @@ function stencilTexture(random) {
   });
 }
 
-export function buildTowers(random) {
+export function buildTowers(random, live) {
   const group = new THREE.Group();
   const driver = buildDriver();
   const tolexList = [buildTolex(0x141219), buildTolex(0x1c1a22), buildTolex(0x2a0f1e)];
@@ -307,8 +307,34 @@ export function buildTowers(random) {
     tower.body.add(sign);
   }
 
-  // cables: from tower to tower, and down onto the plain
-  const rubber = new THREE.MeshStandardMaterial({color: 0x0b0a10, roughness: 0.45, metalness: 0.2});
+  // the biggest loudspeaker of each tower, for a view that fills itself with it
+  for (const tower of list) {
+    tower.pivot.updateMatrixWorld(true);
+    const mesh = tower.body.children.find((child) => child.isInstancedMesh && child.geometry === driver);
+    const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), turned = new THREE.Quaternion(), grown = new THREE.Vector3();
+    let best = 0;
+    for (let i = 0; i < mesh.count; i += 1) {
+      mesh.getMatrixAt(i, matrix);
+      matrix.premultiply(mesh.matrixWorld).decompose(place, turned, grown);
+      // the lowest of the big ones is in no poster's shadow and near the eye
+      const worth = grown.x - place.y * 0.02;
+      if (worth <= best) continue;
+      best = worth;
+      tower.cone = {at: place.clone(), way: new THREE.Vector3(0, 0, 1).applyQuaternion(turned), radius: grown.x};
+    }
+  }
+
+  // cables: from tower to tower, and down onto the plain; the blast drags them out and down
+  const rubber = new THREE.MeshStandardMaterial({color: 0x17151f, roughness: 0.4, metalness: 0.25});
+  rubber.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, live);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float now, blast; uniform vec2 blastWay;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec2 out_ = position.xz / max(length(position.xz), 1.0);
+        float push = blast * smoothstep(0.4, 0.9, dot(out_, blastWay)) * clamp(position.y / 18.0, 0.0, 1.0);
+        transformed.xz += out_ * push * (9.0 + 2.5 * sin(now * 21.0 + position.x * 0.4 + position.y));
+        transformed.y -= push * position.y * 0.45 + push * 1.6 * sin(now * 27.0 + position.z * 0.5);`);
+  };
   const cables = new THREE.Group();
   const hang = (a, b, sag) => {
     const middle = a.clone().lerp(b, 0.5);
@@ -331,15 +357,20 @@ export function buildTowers(random) {
   group.add(cables);
 
   const colour = new THREE.Color();
+  const axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), yaw = new THREE.Quaternion();
   return {group, list, cables,
     // `level(band)` is how loud that frequency is now, `fallAt(tower)` how far it has tipped over (0 upright, 1 down)
-    show(t, {level, beat, kick, fallAt, lift}) {
+    show(t, {level, beat, kick, fallAt, lift, blast, way}) {
       list.forEach((tower, n) => {
+        // the blast leans it back, away from her
+        const outX = tower.home.x / tower.far, outZ = tower.home.z / tower.far;
+        const lean = blast * smooth(0.35, 0.9, outX * way.x + outZ * way.y) * (0.16 + 0.025 * Math.sin(t * 19 + n * 2));
+        tower.pivot.quaternion.setFromAxisAngle(axis.set(outZ, 0, -outX).normalize(), lean).multiply(yaw.setFromAxisAngle(up, tower.yaw));
         const own = clamp(level(tower.band));
         tower.punch.value = Math.pow(own, 1.6) * (0.35 + kick * 1.1) + Math.sin(t * 47 + n) * 0.06 * own;
         const lit = Math.round(clamp(Math.pow(own, 1.25) * 1.12) * 18);
         for (let i = 0; i < 18; i += 1) {
-          colour.copy(i < 7 ? GOLD : i < 14 ? PINK : WHITE).multiplyScalar(i < lit ? 2.1 + beat * 1.2 : 0.06);
+          colour.copy(i < 7 ? live.toneB.value : i < 14 ? live.toneA.value : WHITE).multiplyScalar(i < lit ? 2.1 + beat * 1.2 : 0.06);
           tower.column.setColorAt(i, colour);
         }
         tower.column.instanceColor.needsUpdate = true;
@@ -357,96 +388,122 @@ export function buildTowers(random) {
   };
 }
 
-// One punk: legs apart, a jacket, a head with a crest of hair, one fist high
-function buildPunk(random, pose) {
+const HAIR = [0xff1f7a, 0xffd200, 0x22d3ee, 0x8b5cf6, 0xd9d4e8, 0xe4572e];
+const JACKETS = [0x7a1230, 0x1c3d7a, 0x4b2170, 0x0f5c58, 0x8a6a12, 0x4a4c58];
+
+// One punk: legs apart in boots, an open jacket with shoulders and a flaring hem, a pale face, hair of one of four cuts, fists
+function buildPunk(random, kind) {
   const parts = [];
-  const limb = (from, to, thick, thin) => {
+  const jacket = JACKETS[kind % JACKETS.length], hair = HAIR[kind % HAIR.length];
+  const skin = 0xc9b8b0, cloth = 0x23222e, boot = 0x0e0d12;
+  const add = (geometry, colour) => parts.push(paint(geometry, colour));
+  const limb = (from, to, thick, thin, colour) => {
     const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
     const way = b.clone().sub(a);
-    const geometry = new THREE.CylinderGeometry(thin, thick, way.length(), 7, 1);
+    const geometry = new THREE.CylinderGeometry(thin, thick, way.length(), 9, 1);
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize()));
-    geometry.translate(...a.clone().lerp(b, 0.5).toArray());
-    parts.push(geometry);
-    parts.push(new THREE.SphereGeometry(thin * 1.05, 7, 5).translate(...b.toArray()));
+    add(geometry.translate(...a.clone().lerp(b, 0.5).toArray()), colour);
+    add(new THREE.SphereGeometry(thin * 1.04, 8, 6).translate(...b.toArray()), colour);
   };
+  const turned = (points, colour, deep) => add(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 16).scale(1, 1, deep), colour);
   for (const s of [-1, 1]) {
-    limb([s * 0.13, 0.95, 0], [s * 0.25, 0.5, 0.03], 0.12, 0.085);
-    limb([s * 0.25, 0.5, 0.03], [s * 0.3, 0.04, 0], 0.09, 0.075);
-    parts.push(new THREE.BoxGeometry(0.17, 0.13, 0.33).translate(s * 0.31, 0.06, 0.07));
+    limb([s * 0.11, 0.98, 0], [s * 0.21, 0.52, 0.03], 0.11, 0.075, cloth);
+    limb([s * 0.21, 0.52, 0.03], [s * 0.27, 0.1, 0], 0.08, 0.06, cloth);
+    add(new THREE.CylinderGeometry(0.085, 0.095, 0.3, 9).translate(s * 0.27, 0.19, 0), boot);
+    add(new THREE.SphereGeometry(0.1, 10, 6).scale(0.95, 0.6, 1.8).translate(s * 0.28, 0.05, 0.07), boot);
   }
-  parts.push(new THREE.CylinderGeometry(0.25, 0.17, 0.66, 9).scale(1, 1, 0.66).translate(0, 1.28, 0));
-  parts.push(new THREE.SphereGeometry(0.25, 10, 8).scale(1.15, 0.6, 0.72).translate(0, 1.55, 0));
-  parts.push(new THREE.CylinderGeometry(0.19, 0.2, 0.2, 9).scale(1, 1, 0.7).translate(0, 0.94, 0));
-  parts.push(new THREE.SphereGeometry(0.155, 12, 10).scale(0.9, 1.08, 0.95).translate(0, 1.84, 0.02));
-  for (let k = 0; k < 6; k += 1) {                  // the crest
-    const a = mix(-0.7, 1.3, k / 5);
-    const spike = new THREE.ConeGeometry(0.035, pose === 2 ? 0.1 : 0.24 - Math.abs(k - 2) * 0.02, 4).scale(0.5, 1, 1.2);
-    spike.translate(0, 0.1, 0).rotateX(-a).translate(0, 1.87 + Math.cos(a) * 0.1, 0.02 - Math.sin(a) * 0.14);
-    parts.push(spike);
+  turned([[0.001, 0.9], [0.2, 0.92], [0.19, 1.05], [0.15, 1.16]], cloth, 0.66);
+  // the jacket: a flaring hem, a narrow waist, a broad back
+  turned([[0.235, 1.04], [0.17, 1.17], [0.2, 1.38], [0.27, 1.53], [0.24, 1.6], [0.09, 1.66], [0.001, 1.66]], jacket, 0.68);
+  add(new THREE.BoxGeometry(0.09, 0.4, 0.04).translate(0, 1.38, 0.165), 0xd8d5e0);
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.07, 0.36, 0.05).rotateZ(-s * 0.3).translate(s * 0.09, 1.45, 0.165), jacket);
+    add(new THREE.SphereGeometry(0.115, 10, 8).scale(1.15, 0.8, 0.9).translate(s * 0.25, 1.55, 0), jacket);
   }
-  const raise = pose === 1 ? [[-1, true], [1, true]] : [[-1, pose !== 0], [1, pose === 0]];
+  add(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8).translate(0, 1.7, 0), skin);
+  add(new THREE.SphereGeometry(0.135, 16, 12).scale(0.9, 1.12, 0.95).translate(0, 1.85, 0.015), skin);
+  const cut = kind % 4;
+  if (cut === 0) {                                  // a crest
+    for (let k = 0; k < 9; k += 1) {
+      const a = mix(-0.8, 1.5, k / 8);
+      add(new THREE.ConeGeometry(0.04, 0.26 - Math.abs(k - 3) * 0.018, 5).scale(0.45, 1, 1.3).translate(0, 0.11, 0).rotateX(-a).translate(0, 1.86 + Math.cos(a) * 0.11, 0.015 - Math.sin(a) * 0.13), hair);
+    }
+  } else if (cut === 1) {                           // long, down the back
+    add(new THREE.SphereGeometry(0.158, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55).rotateX(-0.45).translate(0, 1.87, 0), hair);
+    add(new THREE.CylinderGeometry(0.13, 0.2, 0.46, 12, 3, true, Math.PI * 0.5, Math.PI).scale(1, 1, 0.8).translate(0, 1.65, -0.02), hair);
+  } else if (cut === 2) {                           // spikes all round
+    for (let k = 0; k < 24; k += 1) {
+      const turn = k * 2.4, up = 0.15 + (k / 24) * 1.35;
+      const way = new THREE.Vector3(Math.cos(turn) * Math.cos(up), Math.sin(up), Math.sin(turn) * Math.cos(up) - 0.2).normalize();
+      add(new THREE.ConeGeometry(0.035, 0.17, 5).translate(0, 0.085, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way)).translate(way.x * 0.11, 1.87 + way.y * 0.12, way.z * 0.11), hair);
+    }
+  } else {                                          // a round bob
+    add(new THREE.SphereGeometry(0.175, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62).rotateX(-0.55).translate(0, 1.87, -0.01), hair);
+  }
+  const raise = [[[-1, false], [1, true]], [[-1, true], [1, true]], [[-1, true], [1, false]]][kind % 3];
   for (const [s, up] of raise) {
-    const elbow = up ? [s * 0.52, 1.78, 0.06] : [s * 0.45, 1.18, 0.02], hand = up ? [s * 0.46, 2.3, 0.14] : [s * 0.4, 0.84, 0.16];
-    limb([s * 0.27, 1.55, 0], elbow, 0.1, 0.07);
-    limb(elbow, hand, 0.072, 0.055);
-    parts.push(new THREE.BoxGeometry(0.13, 0.15, 0.13).translate(hand[0], hand[1] + (up ? 0.07 : -0.05), hand[2]));
+    const elbow = up ? [s * 0.47, 1.76, 0.07] : [s * 0.4, 1.22, 0.02], hand = up ? [s * 0.42, 2.24, 0.15] : [s * 0.37, 0.93, 0.14];
+    limb([s * 0.27, 1.54, 0], elbow, 0.095, 0.065, jacket);
+    limb(elbow, hand, 0.068, 0.045, jacket);
+    add(new THREE.SphereGeometry(0.068, 9, 7).translate(hand[0], hand[1] + (up ? 0.06 : -0.05), hand[2]), skin);
   }
-  return mergeGeometries(parts.map((g) => { const flat = g.index ? g.toNonIndexed() : g; flat.deleteAttribute("uv"); return flat; }));
+  return mergeGeometries(parts);
 }
 
 export function buildPunkMaterial(live) {
-  const material = new THREE.MeshStandardMaterial({color: 0x0d0b14, roughness: 0.6, metalness: 0.2});
+  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.62, metalness: 0.1, envMapIntensity: 0.4, side: THREE.DoubleSide});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, live);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float beat, loud;")
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float beat, loud; uniform vec3 toneA, toneB;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
-          float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.4);
+          float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);
           vec3 world = (vec4(normal, 0.0) * viewMatrix).xyz;
-          vec3 tint = mix(vec3(1.0, 0.05, 0.4), vec3(1.0, 0.65, 0.03), smoothstep(-0.3, 0.3, world.x));
-          totalEmissiveRadiance += tint * rim * (0.3 + 0.7 * beat * loud);
+          vec3 tint = mix(toneA, toneB, smoothstep(-0.3, 0.3, world.x));
+          totalEmissiveRadiance += tint * rim * (0.25 + 0.6 * beat * loud) + diffuseColor.rgb * 0.08;
         }`);
   };
   material.customProgramCacheKey = () => "scream punk";
   return material;
 }
 
-export function buildCrowd(random, live, count = 900) {
+export function buildCrowd(random, live, count = 660) {
   const group = new THREE.Group();
   const material = buildPunkMaterial(live);
-  const meshes = [0, 1, 2].map((pose) => {
-    const mesh = new THREE.InstancedMesh(buildPunk(random, pose), material, count / 3);
+  const KINDS = 12;
+  const meshes = Array.from({length: KINDS}, (_, kind) => {
+    const mesh = new THREE.InstancedMesh(buildPunk(random, kind), material, count / KINDS);
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     group.add(mesh);
     return mesh;
   });
-  const knots = Array.from({length: 18}, (_, i) => {
-    const turn = (i / 18) * Math.PI * 2 + random() * 0.2;
-    return {turn, far: 52 + random() * 16 + (i % 3) * 3};
-  });
+  // groups with room between them, none straight ahead of her, so that the close views see her over no wall of fists
+  const knots = [0.36, -0.36, 0.82, -0.9, 1.42, -1.5, 2.05, -2.1, 2.7, -2.75].map((turn, i) => ({turn: turn + (random() - 0.5) * 0.12, far: 50 + (i % 3) * 9 + random() * 6}));
   const list = Array.from({length: count}, (_, i) => {
     const knot = knots[Math.floor(random() * knots.length)];
-    let turn = knot.turn + (random() - 0.5) * 0.22;
-    const far = knot.far + (random() - 0.5) * 11;
-    // a lane stays open straight ahead of her, so that the close views see her over no wall of fists
-    const ahead = Math.atan2(Math.sin(turn), Math.cos(turn));
-    if (Math.abs(ahead) < 0.3) turn = Math.sign(ahead || 1) * (0.3 + Math.abs(ahead));
+    const turn = knot.turn + (random() - 0.5) * 0.17;
+    const far = knot.far + (random() - 0.5) * 12;
     const x = Math.sin(turn) * far, z = Math.cos(turn) * far;
-    return {mesh: meshes[i % 3], number: Math.floor(i / 3), x, z, yaw: Math.atan2(-x, -z) + (random() - 0.5) * 0.7, size: 2.0 + random() * 0.8, high: 0.8 + random() * 2.0, late: random() * 0.08, half: random() < 0.3};
+    return {mesh: meshes[i % KINDS], number: Math.floor(i / KINDS), x, z, far, yaw: Math.atan2(-x, -z) + (random() - 0.5) * 0.9, size: 1.9 + random() * 0.8, high: 0.7 + random() * 1.9, late: random() * 0.09, half: random() < 0.3};
   });
   const place = new THREE.Object3D();
+  const axis = new THREE.Vector3(), turn = new THREE.Quaternion();
   return {group, list,
-    show(t, {beatShare, beatLength, power, number, lift}) {
+    show(t, {beatShare, beatLength, power, number, lift, blast, way}) {
       for (const one of list) {
         // every jumper leaves the ground on the beat and lands before the next
         const share = clamp(beatShare - one.late / Math.max(0.2, beatLength));
         const jumps = !one.half || number % 2 === 0;
         const up = jumps ? Math.sin(Math.min(1, share / 0.85) * Math.PI) * one.high * (0.3 + power) : 0;
         const ground = lift(one.x, one.z);
-        place.position.set(one.x, ground + up, one.z);
+        place.position.set(one.x, ground + up * (1 - blast * 0.6), one.z);
         place.rotation.set(ground ? Math.sin(t * 4 + one.x) * 0.25 : 0, one.yaw, Math.sin(t * 5.2 + one.z) * 0.06);
         place.scale.set(one.size, one.size * (1 - (share > 0.85 ? (share - 0.85) * 0.8 : 0)), one.size);
+        // the blast bends them back, away from her
+        const outX = one.x / one.far, outZ = one.z / one.far;
+        const lean = blast * smooth(0.35, 0.85, outX * way.x + outZ * way.y) * (0.6 + 0.12 * Math.sin(t * 17 + one.x));
+        if (lean > 0.001) place.quaternion.premultiply(turn.setFromAxisAngle(axis.set(outZ, 0, -outX).normalize(), lean));
         place.updateMatrix();
         one.mesh.setMatrixAt(one.number, place.matrix);
       }
