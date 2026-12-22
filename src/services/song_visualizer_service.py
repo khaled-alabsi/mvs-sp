@@ -30,7 +30,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("kraken", "a pirate ship on a glowing sea at night, with ghosts and dark birds; in loud parts a giant sea monster rises and they fight"),
                ("hero", "a superhero who protects a city at night; in loud parts he burns it down with his eyes or brings a rock from space"),
                ("blacksun", "a black sun that rises over a dark sea; in loud parts it breaks open and waves of fire roll in"),
-               ("crown", "a burning gold crown in a gothic hall; in loud parts it falls through the floor or the hall bursts apart"))
+               ("crown", "a burning gold crown in a gothic hall; in loud parts it falls through the floor or the hall bursts apart"),
+               ("colossus", "a giant knight buried in burning sand; in loud parts a sandstorm buries him, giant worms attack or burning swords fall"),
+               ("graveyard", "skeletons that rise from a graveyard under a giant moon; in loud parts their king, riders or a bone dragon come"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
