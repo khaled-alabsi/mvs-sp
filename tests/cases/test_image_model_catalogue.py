@@ -152,9 +152,11 @@ def test_the_model_is_chosen_by_what_the_server_lists_and_the_picture_needs():
                   _choose_listed(model_names=["klein", "sdxs"], need=one_thing) == "klein")
 
 
-def test_an_mflux_model_draws_through_its_command():
+def test_an_mflux_model_draws_through_its_command(monkeypatch, tmp_path):
     if sys.platform != "darwin":
         return                                  # mflux runs on Apple's MLX only, and the fake command is a `#!` script
+    # the command is a stand-in that reads no weights, so the test needs no model on this computer
+    monkeypatch.setattr(image_generation_service.models_folder_service, "find_hub_cache_dir", lambda **_: tmp_path)
     iris = image_generation_service.find_model(name="iris")
     working = image_model_catalogue_service._build_spec(
         entry={**_find_listed_entry(name="iris"), "mfluxCommand": str(_write_command(script=FAKE_MFLUX_SCRIPT))})

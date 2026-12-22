@@ -311,9 +311,11 @@ def test_ideogram_is_asked_for_the_width_and_the_height_and_for_the_first_pictur
                   and following.size == (64, 64), str(pipeline.call_list[2]))
 
 
-def test_the_mflux_command_is_given_the_width_and_the_height_asked():
+def test_the_mflux_command_is_given_the_width_and_the_height_asked(monkeypatch, tmp_path):
     if sys.platform == "win32":
         return                                            # the stand-in command is a `#!` script
+    # the command reads no weights, so the test needs no model on this computer
+    monkeypatch.setattr(image_generation_service.models_folder_service, "find_hub_cache_dir", lambda **_: tmp_path)
     script_path = Path(tempfile.mkdtemp()) / "fake-mflux"
     script_path.write_text(SIZED_MFLUX_SCRIPT, encoding="utf-8")
     script_path.chmod(script_path.stat().st_mode | stat.S_IXUSR)

@@ -350,10 +350,11 @@ def _narration_with(**update):
         config.settings.narration = saved
 
 
-def test_every_mood_the_studio_offers_has_emotion_numbers_for_zonos3():
+def test_every_mood_of_the_settings_but_neutral_has_emotion_numbers_for_zonos3():
     mood_list = list(config.settings.narration.chatterbox_moods)
-    harness.check("the studio's moods are the ten of chatterboxMoods", len(mood_list) == 10, str(mood_list))
-    for mood in mood_list:
+    harness.check("the settings hold the ten moods and neutral", len(mood_list) == 11 and "neutral" in mood_list, str(mood_list))
+    felt_mood_list = [mood for mood in mood_list if mood != "neutral"]
+    for mood in felt_mood_list:
         controls = zonos3_speech_service.find_controls(mood=mood)
         harness.check(f"{mood}: ZONOS3-Mini has numbers", bool(controls), str(controls))
     harness.check("neutral asks ZONOS3-Mini for no numbers", zonos3_speech_service.find_controls(mood="neutral") == {})
