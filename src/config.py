@@ -68,6 +68,24 @@ class MingSettings(_Overlayable):
     voices: dict[str, str] = Field(default_factory=dict)
 
 
+class NanoSettings(_Overlayable):
+    """Where MOSS-TTS Nano is on this machine, for `mvs-sp serve-nano`; every path belongs in playbook.local.json."""
+
+    python: str = ""                                          # the Python of an environment that holds torch and transformers
+    code_dir: str = ""                                        # Nano's repository, which holds `infer.py`
+    model_dir: str = ""                                       # the folder of the model (a short path on Windows, whose paths are limited)
+    tokenizer_dir: str = ""                                   # the folder of its audio tokenizer
+    voice_recording: str = ""                                 # the WAV of the voice it copies: a person's voice, never in git
+
+
+class HiggsSettings(_Overlayable):
+    """Where Higgs TTS 3 is on this machine, for `mvs-sp serve-higgs`; every path belongs in playbook.local.json."""
+
+    python: str = ""                                          # the Python of an environment that holds torch and transformers
+    models_dir: str = ""                                      # the Hugging Face folder that holds the model's files
+    voice_dir: str = ""                                       # `<voice>.wav` and `<voice>.txt` (its transcript) of each voice
+
+
 class PocketEnglishSettings(_Overlayable):
     """Kyutai's English Pocket TTS: the recording its voice `pocket-copy` copies."""
 
@@ -135,6 +153,8 @@ class NarrationSettings(_Overlayable):
     # angry both at 0.95, and the owner heard the moods as one; a mood missing here is refused by name
     chatterbox_moods: dict[str, ChatterboxDeliverySettings] = Field(default_factory=dict)
     ming: MingSettings = Field(default_factory=MingSettings)
+    nano: NanoSettings = Field(default_factory=NanoSettings)
+    higgs: HiggsSettings = Field(default_factory=HiggsSettings)
     pocket_english: PocketEnglishSettings = Field(default_factory=PocketEnglishSettings)
     zonos3: Zonos3Settings = Field(default_factory=Zonos3Settings)
     # the folder the sounds a person uploaded to copy a voice from are saved in; empty: `voices/` of this repository, which

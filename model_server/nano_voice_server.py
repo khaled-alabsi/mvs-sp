@@ -1,10 +1,7 @@
 """The MOSS-TTS Nano voice server: loads Nano once and speaks a request in the owner's cloned voice.
 
-Run with the Python of the Nano environment (it holds torch and transformers; the program's own environment does not):
-
-    C:/Users/Khale/tp/tts-test-venv/Scripts/python.exe model_server/nano_voice_server.py --port 8793
-
-`mvs-sp serve-nano` starts exactly that. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
+`mvs-sp serve-nano` starts it with the Python of the Nano environment (it holds torch and transformers; the program's own
+environment does not) and the folders of the setting `narration.nano`. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
 `speech_wire_service` writes: `voice`, `input`) with a mono WAV at the model's own rate (48 kHz); the program that asked
 (`nano_speech_service`) brings it to the 24 kHz the other voices speak at. The model runs on the CPU: Nano is as fast there
 as on a card, and the card is left to the other models.
@@ -24,11 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-REPOSITORY_DIR = Path(__file__).resolve().parents[1]
-NANO_CODE_DIR = Path("C:/Users/Khale/tp/tts-dl/nano/MOSS-TTS-Nano-main")   # the archive that holds `infer.py`
-NANO_MODEL_DIR = "C:/m/n"                                     # short paths: Windows' path limit
-NANO_TOKENIZER_DIR = "C:/m/a"
-VOICE_SAMPLES = {"owner-nano": REPOSITORY_DIR / "internal" / "voice" / "sample-3-small-room.wav"}   # voice -> the clip it copies
+VOICE_NAME = "owner-nano"                                     # the one voice it speaks: the copy of `--voice-recording`
 DEFAULT_PORT = 8793
 
 
@@ -77,7 +70,8 @@ class NanoVoice:
         return buffer.getvalue()
 
 
-def build_handler(voice: NanoVoice) -> type[BaseHTTPRequestHandler]:
+def build_handler(voice: NanoVoice,
+                  voice_recording: Path) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, body: bytes, content_type: str) -> None:
             self.send_response(status)
@@ -93,7 +87,7 @@ def build_handler(voice: NanoVoice) -> type[BaseHTTPRequestHandler]:
             if self.path == "/health":
                 self._send_json(200, {"status": "ok"})
             elif self.path.rstrip("/") == "/v1/models":
-                self._send_json(200, {"object": "list", "data": [{"id": name, "object": "model"} for name in VOICE_SAMPLES]})
+                self._send_json(200, {"object": "list", "data": [{"id": VOICE_NAME, "object": "model"}]})
             else:
                 self._send_json(404, {"error": {"message": f"no route {self.path}"}})
 
@@ -104,12 +98,12 @@ def build_handler(voice: NanoVoice) -> type[BaseHTTPRequestHandler]:
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
                 name, text = body.get("voice"), body.get("input")
-                if name not in VOICE_SAMPLES:
-                    raise ValueError(f"no voice {name!r}; this server speaks {sorted(VOICE_SAMPLES)}")
+                if name != VOICE_NAME:
+                    raise ValueError(f"no voice {name!r}; this server speaks {VOICE_NAME!r}")
                 if not isinstance(text, str) or not text.strip():
                     raise ValueError("'input' must be a non-empty text")
                 started = time.time()
-                wav = voice.speak(text=text, sample=VOICE_SAMPLES[name])
+                wav = voice.speak(text=text, sample=voice_recording)
                 print(f"spoke {len(text)} characters in {time.time() - started:.1f} s", flush=True)
             except ValueError as refused:
                 self._send_json(400, {"error": {"message": str(refused)}})
@@ -125,22 +119,30 @@ def build_handler(voice: NanoVoice) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """Give me the reader of the server's command line."""
+
     parser = argparse.ArgumentParser(description="Serve MOSS-TTS Nano in the owner's cloned voice.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--device", default="cpu", help="cpu (the default: as fast as a card for this model)")
-    parser.add_argument("--code-dir", default=str(NANO_CODE_DIR))
-    parser.add_argument("--model-dir", default=NANO_MODEL_DIR)
-    parser.add_argument("--tokenizer-dir", default=NANO_TOKENIZER_DIR)
-    args = parser.parse_args(argv)
+    parser.add_argument("--code-dir", required=True, help="Nano's repository, which holds `infer.py`")
+    parser.add_argument("--model-dir", required=True, help="the folder of the model")
+    parser.add_argument("--tokenizer-dir", required=True, help="the folder of its audio tokenizer")
+    parser.add_argument("--voice-recording", required=True, help="the WAV of the voice it copies")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     print("loading Nano ...", flush=True)
     voice = NanoVoice(code_dir=Path(args.code_dir), model_dir=args.model_dir, tokenizer_dir=args.tokenizer_dir,
                       device=args.device)
-    server = ThreadingHTTPServer((args.host, args.port), build_handler(voice))
+    handler = build_handler(voice=voice, voice_recording=Path(args.voice_recording))
+    server = ThreadingHTTPServer((args.host, args.port), handler)
     server.daemon_threads = True
-    print(f"nano voice server on http://{args.host}:{args.port}/v1 (voices: {', '.join(VOICE_SAMPLES)}); Ctrl-C stops it",
-          flush=True)
+    print(f"nano voice server on http://{args.host}:{args.port}/v1 (voice: {VOICE_NAME}); Ctrl-C stops it", flush=True)
     try:
         server.serve_forever()
     finally:

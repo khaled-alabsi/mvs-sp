@@ -1,11 +1,7 @@
 """The Higgs TTS 3 voice server: loads Higgs once on an NVIDIA card and speaks a request in the Arabic reference voice.
 
-Run with the Python of the Higgs environment (it holds torch, torchaudio and transformers; the program's own environment
-does not):
-
-    C:/Users/Khale/arabic-tts/higgs/Scripts/python.exe model_server/higgs_voice_server.py --port 8794
-
-`mvs-sp serve-higgs` starts exactly that. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
+`mvs-sp serve-higgs` starts it with the Python of the Higgs environment (it holds torch, torchaudio and transformers; the
+program's own environment does not) and the folders of the setting `narration.higgs`. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
 `speech_wire_service` writes: `voice`, `input`) with a mono WAV at the model's own rate (24 kHz); the program that asked
 (`higgs_speech_service`) brings it to the 24 kHz the other voices speak at. Its weights come from the models folder only,
 never from the network: Higgs TTS 3 is published as `bosonai/higgs-tts-3-4b` and run through the transformers packaging
@@ -25,10 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-REPOSITORY_DIR = Path(__file__).resolve().parents[1]
 MODEL_REPOSITORY = "multimodalart/higgs-audio-v3-tts-4b-transformers"   # the transformers packaging of the same weights
-MODELS_DIR = "C:/models/hf"                                   # where the PC keeps Hugging Face's model files
-VOICE_FOLDER = REPOSITORY_DIR / "internal" / "voice" / "higgs"   # `<voice>.wav` and `<voice>.txt` (its transcript) of each voice
 VOICE_NAMES = ("arabic-thaddeus",)                            # voice -> the first 5.2 s of Thaddeus's Arabic recording it copies
 SEED = 42                                                     # the model samples its output; a fixed seed makes a line repeatable
 TEMPERATURE = 0.7                                             # the model card's voice cloning example
@@ -39,7 +32,7 @@ DEFAULT_PORT = 8794
 class HiggsVoice:
     """The loaded model and its one call; one request runs at a time."""
 
-    def __init__(self, models_dir: str, voice_folder: Path) -> None:
+    def __init__(self, models_dir: str, voice_dir: Path) -> None:
         import torch
         import torchaudio
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -51,8 +44,8 @@ class HiggsVoice:
                                                           local_files_only=True).to("cuda").eval()
         self.reference_dict = {}                              # voice -> (samples, rate, transcript)
         for name in VOICE_NAMES:
-            samples, rate = torchaudio.load(str(voice_folder / f"{name}.wav"))
-            transcript = (voice_folder / f"{name}.txt").read_text(encoding="utf-8").strip()
+            samples, rate = torchaudio.load(str(voice_dir / f"{name}.wav"))
+            transcript = (voice_dir / f"{name}.txt").read_text(encoding="utf-8").strip()
             self.reference_dict[name] = (samples, rate, transcript)
         self.lock = threading.Lock()
 
@@ -123,15 +116,22 @@ def build_handler(voice: HiggsVoice) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """Give me the reader of the server's command line."""
+
     parser = argparse.ArgumentParser(description="Serve Higgs TTS 3 in the Arabic reference voice.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--models-dir", default=MODELS_DIR, help="the folder that holds the model's files")
-    parser.add_argument("--voice-folder", default=str(VOICE_FOLDER), help="the folder of each voice's .wav and .txt")
-    args = parser.parse_args(argv)
+    parser.add_argument("--models-dir", required=True, help="the folder that holds the model's files")
+    parser.add_argument("--voice-dir", required=True, help="the folder of each voice's .wav and .txt")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     print("loading Higgs TTS 3 ...", flush=True)
-    voice = HiggsVoice(models_dir=args.models_dir, voice_folder=Path(args.voice_folder))
+    voice = HiggsVoice(models_dir=args.models_dir, voice_dir=Path(args.voice_dir))
     server = ThreadingHTTPServer((args.host, args.port), build_handler(voice))
     server.daemon_threads = True
     print(f"higgs voice server on http://{args.host}:{args.port}/v1 (voices: {', '.join(VOICE_NAMES)}); Ctrl-C stops it",
