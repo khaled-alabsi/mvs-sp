@@ -88,6 +88,64 @@ export function buildSunset() {
   }};
 }
 
+// Towers of glass that stand in the clouds and mirror the sky. Light climbs inside each one: `set` gives how high, as a share of the tower
+export function buildGlassTowers(count, light) {
+  const geometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1).toNonIndexed().translate(0, 0.5, 0);
+  geometry.computeVertexNormals();
+  const lampList = new Float32Array(count * 4);
+  geometry.setAttribute("aLamp", new THREE.InstancedBufferAttribute(lampList, 4));
+  const material = new THREE.ShaderMaterial({
+    uniforms: {...light},
+    vertexShader: `attribute vec4 aLamp; varying vec4 vLamp; varying vec3 vPlace, vSide, vSpot;
+      void main() {
+        vec4 place = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vSide = normalize(mat3(instanceMatrix) * (normal / vec3(dot(instanceMatrix[0], instanceMatrix[0]), dot(instanceMatrix[1], instanceMatrix[1]), dot(instanceMatrix[2], instanceMatrix[2]))));
+        vPlace = place.xyz; vSpot = position; vLamp = aLamp;
+        gl_Position = projectionMatrix * viewMatrix * place;
+      }`,
+    fragmentShader: `${SKY} varying vec4 vLamp; varying vec3 vPlace, vSide, vSpot;
+      void main() {
+        vec3 look = normalize(vPlace - cameraPosition);
+        vec3 side = normalize(vSide);
+        float far = length(vPlace - cameraPosition);
+        float skin = 0.12 + 0.88 * pow(1.0 - clamp(-dot(look, side), 0.0, 1.0), 4.0);
+        float high = vSpot.y * vLamp.y;                                   // in the scene's measure, from the foot
+        float cell = high / 3.0;
+        float wide = fwidth(cell);
+        float pane = mix(smoothstep(0.1, 0.1 + wide * 1.5, fract(cell)) * smoothstep(1.0, 1.0 - wide * 1.5, fract(cell)), 0.85, clamp(wide * 2.0, 0.0, 1.0));
+        float lit = smoothstep(0.02, -0.02, floor(cell) * 3.0 / vLamp.y - vLamp.x);
+        float top = exp(-abs(high / vLamp.y - vLamp.x) * 14.0);
+        vec3 tint = 0.5 + 0.5 * cos(6.2832 * (vLamp.z + vSpot.y * 0.22 + vec3(0.0, 0.33, 0.67)));
+        tint = mix(tint, vec3(1.0, 0.35, 0.25), 0.25);
+        float round_ = fract((atan(vSpot.z, vSpot.x) / 6.2832 + 0.5) * 24.0);
+        float fine = clamp(fwidth(atan(vSpot.z, vSpot.x)) * 6.0, 0.0, 1.0);
+        pane *= mix(smoothstep(0.03, 0.09, round_) * smoothstep(0.97, 0.91, round_), 0.9, fine);
+        // dark blue glass: it takes the sky's light from above, where the evening is blue, and burns only where the sun stands
+        vec3 seen = reflect(look, side);
+        vec3 glass = vec3(0.025, 0.025, 0.08) + skyAt(normalize(seen + vec3(0.0, 0.35, 0.0))) * vec3(0.4, 0.45, 0.75) * (0.3 + skin);
+        glass += vec3(1.0, 0.6, 0.3) * pow(max(dot(normalize(seen), sun), 0.0), 24.0) * 1.6;
+        vec3 colour = glass * (0.35 + 0.65 * pane) + tint * pane * (lit * (0.3 + top * 1.6) * (0.6 + vLamp.w));
+        if (side.y > 0.5) colour = skyAt(reflect(look, side)) * 0.8 + tint * 0.3 * vLamp.x;
+        gl_FragColor = vec4(mix(colour, skyAt(normalize(vec3(look.x, 0.015, look.z))), smoothstep(110.0, 460.0, far) * 0.92), 1.0);
+      }`});
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.frustumCulled = false;
+  const matrix = new THREE.Matrix4();
+  const place = new THREE.Vector3();
+  const quaternion = new THREE.Quaternion();
+  const size = new THREE.Vector3();
+  mesh.set = (index, x, y, z, wide, high, {turn = 0, level = 0, tint = 0, shine = 0} = {}) => {
+    mesh.setMatrixAt(index, matrix.compose(place.set(x, y, z), quaternion.setFromAxisAngle(size.set(0, 1, 0), turn), size.set(wide, high, wide)));
+    lampList.set([level, Math.max(high, 0.01), tint, shine], index * 4);
+  };
+  mesh.finish = () => {
+    mesh.instanceMatrix.needsUpdate = true;
+    geometry.attributes.aLamp.needsUpdate = true;
+  };
+
+  return mesh;
+}
+
 // Many glass marbles. Each has coloured ribbons twisted inside; the shader follows the bent look through the glass, so they turn as it rolls.
 export function buildGlassMarbles(count, light, {detail = 40, steps = 14} = {}) {
   const geometry = new THREE.SphereGeometry(1, detail, Math.round(detail * 0.7));

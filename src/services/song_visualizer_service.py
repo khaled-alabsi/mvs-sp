@@ -25,7 +25,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("marbles", "hundreds of balls that jump through pins"),
                ("speakers", "a wall of loudspeakers"),
                ("robot", "a robot battle"),
-               ("fighter", "a fighter plane in a rainy city; in some loud parts a giant monster breaks out of a tower and fights it"))
+               ("fighter", "a fighter plane in a rainy city; in some loud parts a giant monster breaks out of a tower and fights it"),
+               ("marblerun", "glass marbles that race down a track above the clouds; in loud parts hundreds fall and a giant one chases them"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
