@@ -78,8 +78,8 @@ export function buildKraken({renderer, song, random}) {
     sparkEvents.push({t, x, y: 0.4, z, colour: "#a8ecff", count: Math.round(26 * size), speed: 6 + size * 3.4, life: 0.7 + size * 0.12, size: 0.35 + size * 0.07, lift: 1.7});
     for (let number = 0; number < 1 + size; number += 1) {
       const round = random() * Math.PI * 2;
-      waterEvents.push({t: t + random() * 0.05, x: x + Math.cos(round) * size * 0.5, y: 0.3 + random() * size * 0.7, z: z + Math.sin(round) * size * 0.5, size: size * (0.7 + random() * 0.6),
-                        life: 0.6 + random() * 0.4, seed: random(), move: [Math.cos(round) * size, 3 + size * (1.4 + random() * 1.6), Math.sin(round) * size]});
+      waterEvents.push({t: t + random() * 0.05, x: x + Math.cos(round) * size * 0.5, y: 0.3 + random() * size * 0.7, z: z + Math.sin(round) * size * 0.5, size: size * (0.5 + random() * 0.45),
+                        life: 0.5 + random() * 0.3, seed: random(), move: [Math.cos(round) * size, 3 + size * (1.4 + random() * 1.6), Math.sin(round) * size]});
     }
   };
   const addFire = (t, x, y, z, size, count, spread) => {
@@ -156,7 +156,7 @@ export function buildKraken({renderer, song, random}) {
   }
   ringEvents.sort((one, two) => one.t - two.t);
   const sparks = buildSparks(sparkEvents, random, {drag: 1.3, fall: 17});
-  const spray = buildFireballs(waterEvents, {most: 90, heat: [[0.1, 0.19, 0.22], [0.26, 0.42, 0.46], [0.62, 0.86, 0.9]], clear: 11, mist: [0.12, 0.2, 0.23]});
+  const spray = buildFireballs(waterEvents, {most: 90, heat: [[0.1, 0.19, 0.22], [0.26, 0.42, 0.46], [0.62, 0.86, 0.9]], clear: 27, mist: [0.12, 0.2, 0.23]});
   const fire = buildFireballs(fireEvents, {most: 110, clear: 4});
   const debris = buildDebris(debrisEvents, random, [0x7a1626, 0xc98474, 0x3d0f1c]);
   const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 14, 10), new THREE.MeshBasicMaterial({color: new THREE.Color(3.2, 1.3, 0.35)}), CANNONS.length * 2);
