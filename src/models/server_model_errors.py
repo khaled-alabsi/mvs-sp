@@ -1,4 +1,4 @@
-"""What goes wrong when `mvs setup-model-server` installs a model of the model server, or when a model the server runs
+"""What goes wrong when `mvs-sp setup-model-server` installs a model of the model server, or when a model the server runs
 in a process of its own gives nothing usable."""
 
 from __future__ import annotations

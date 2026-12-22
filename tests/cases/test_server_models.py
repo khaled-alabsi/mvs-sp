@@ -1,4 +1,4 @@
-"""The models `mvs serve-models` can install: which ones a system can run, which ones this machine lacks, how large each
+"""The models `mvs-sp serve-models` can install: which ones a system can run, which ones this machine lacks, how large each
 download is, and the warning the server prints at its start for a missing one. No test here reaches Hugging Face or
 loads a model: the disk check, the installed pictures and the repository's file list are stand-ins."""
 
@@ -146,7 +146,7 @@ def test_a_download_that_cannot_connect_is_a_failed_install_naming_the_model():
 
 def test_velvetvoice_setup_fetches_the_helper_models_a_described_voice_loads_defect():
     # Defect: a voice made from a description downloaded three helper models at its first request, and failed on WavLM.
-    # Fix: `mvs setup-model-server` fetches them with VelvetVoice, and VelvetVoice counts as missing without them.
+    # Fix: `mvs-sp setup-model-server` fetches them with VelvetVoice, and VelvetVoice counts as missing without them.
     real_fetch_model, real_fetch_file = asset_fetch_service.fetch_model, asset_fetch_service.fetch_file
     fetched_repository_list, fetched_file_list = [], []
     asset_fetch_service.fetch_model = lambda repository, file_patterns: fetched_repository_list.append(repository)
@@ -207,7 +207,7 @@ def test_the_server_warns_at_its_start_for_each_missing_model_and_does_not_list_
     warning = serve_models_command.build_missing_model_warning(model=background_removal_service.BEN3_MODEL)
     harness.check("the warning names the model, its kind, the HTTP 503 and the setup command",
                   warning == "warning: the background-removal model 'ben3' is not installed on this machine; its "
-                             "requests answer HTTP 503 until `mvs setup-model-server` installs it", warning)
+                             "requests answer HTTP 503 until `mvs-sp setup-model-server` installs it", warning)
     missing_model_list = [background_removal_service.BEN3_MODEL,
                           ServerModelSpec(kind="image", name="klein", repository="r", file_patterns=("*",), does="d")]
     handles = serve_models_command.build_host_handles(device=HostDeviceSpec("cpu", "cpu"),
@@ -370,5 +370,5 @@ def test_velvetvoice_not_installed_names_the_setup_command():
         missing = _find_velvet_refusal(lambda: velvet_speech_service._find_file(velvet_speech_service.BUNDLE_FILE))
     finally:
         huggingface_hub.hf_hub_download = original
-    harness.check("a missing file says VelvetVoice is not installed and names `mvs setup-model-server`",
-                  "not installed" in missing and "mvs setup-model-server" in missing, missing)
+    harness.check("a missing file says VelvetVoice is not installed and names `mvs-sp setup-model-server`",
+                  "not installed" in missing and "mvs-sp setup-model-server" in missing, missing)

@@ -1,4 +1,4 @@
-"""`mvs serve-nano --port 8793`: run the MOSS-TTS Nano voice server in the Python of its own environment.
+"""`mvs-sp serve-nano --port 8793`: run the MOSS-TTS Nano voice server in the Python of its own environment.
 
 Nano needs torch and transformers, which the program's environment does not hold, so the server is a separate program
 (`model_server/nano_voice_server.py`) started with the Nano environment's Python. The model server on port 8791 asks it

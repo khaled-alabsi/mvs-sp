@@ -1,5 +1,5 @@
 """Speech through a model server: `tts_service.speak_animation` sends the animation to `providers.speech.url` as `POST
-/v1/audio/speech` and caches what comes back under the URL and the request; `mvs serve-models` is the host-side server
+/v1/audio/speech` and caches what comes back under the URL and the request; `mvs-sp serve-models` is the host-side server
 that answers it over the program's own engines. Every engine here is a stand-in: no model is loaded."""
 
 from __future__ import annotations
@@ -571,7 +571,7 @@ def test_a_voice_made_from_a_description_is_saved_and_a_form_with_no_name_or_no_
                                           ("a description no voice fits", unfit, 400, "no voice fits"),
                                           ("a form with no file and no description", empty, 400, "'description'"),
                                           ("a describer that is not installed", not_installed, 503,
-                                           "mvs setup-model-server"),
+                                           "mvs-sp setup-model-server"),
                                           ("a server that makes no voice from a description", not_offered, 400,
                                            "send a 'file'")]:
         harness.check(f"{name} is HTTP {status} saying so", isinstance(refused, ModelEndpointError)

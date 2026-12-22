@@ -1,4 +1,4 @@
-"""`mvs serve-models --port 8791`: run the model server on this machine, so the program in a container calls the host's
+"""`mvs-sp serve-models --port 8791`: run the model server on this machine, so the program in a container calls the host's
 models by URL (`providers.speech.url` and the others of `playbook.default.json`).
 
 It serves the voices, new music, pictures, background removal (the singer's mask too), pointing and SVG drawings (both on a
@@ -6,7 +6,7 @@ Mac), presenter clips, video shots of Wan 2.1, the voice split of Demucs of this
 through the known providers' REST requests. Its own settings must name no URL for these kinds: a server whose
 `providers.*.url` points at itself would ask itself.
 
-It starts with the models this machine holds: a model `mvs setup-model-server` can install but has not is named in one
+It starts with the models this machine holds: a model `mvs-sp setup-model-server` can install but has not is named in one
 warning line at the start, and a request for it answers HTTP 503 naming the setup command.
 """
 
@@ -192,11 +192,11 @@ def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec
                                                "between lines"),
         ModelResidencySpec(model_id="nano", kind="speech", memory_control=model_residency.OTHER_PROGRAM_CONTROL,
                            is_loaded=lambda: None,
-                           load_note="Nano runs in a separate server program (`mvs serve-nano`) that this server cannot "
+                           load_note="Nano runs in a separate server program (`mvs-sp serve-nano`) that this server cannot "
                                      "load or free"),
         ModelResidencySpec(model_id="higgs", kind="speech", memory_control=model_residency.OTHER_PROGRAM_CONTROL,
                            is_loaded=lambda: None,
-                           load_note="Higgs runs in a separate server program (`mvs serve-higgs`) that this server cannot "
+                           load_note="Higgs runs in a separate server program (`mvs-sp serve-higgs`) that this server cannot "
                                      "load or free"),
         ModelResidencySpec(model_id=transcription_wire_service.TRANSCRIPTION_MODEL, kind="transcription",
                            memory_control=server_control, is_loaded=transcription_service.is_whisper_loaded,
@@ -319,7 +319,7 @@ def build_missing_model_warning(model: ServerModelSpec) -> str:
     """Give me the line the server prints at its start for a model this machine has not installed."""
 
     return (f"warning: the {model.kind} model {model.name!r} is not installed on this machine; its requests answer "
-            f"HTTP 503 until `mvs setup-model-server` installs it")
+            f"HTTP 503 until `mvs-sp setup-model-server` installs it")
 
 
 def cmd_serve_models(args: argparse.Namespace) -> int:

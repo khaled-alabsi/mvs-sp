@@ -192,7 +192,7 @@ def test_a_music_program_is_told_the_models_folder_that_holds_its_weights():
         _write_model(models_dir=extra_dir, repository=model.repository, file_names=("model.safetensors",))
         environment = music_generation_service._build_hub_environment(model=model)
     harness.check("with the weights in no folder the music is refused, naming the setup command",
-                  "mvs setup-model-server" in refusal_text, refusal_text)
+                  "mvs-sp setup-model-server" in refusal_text, refusal_text)
     harness.check("with the weights in the extra folder the program reads that folder",
                   environment == {"HF_HUB_CACHE": str(extra_dir / models_folder_service.HUB_FOLDER)}, str(environment))
 

@@ -1,6 +1,6 @@
 // What the page tells a person when the model server answers with an error, in plain words. Nothing is shown when all works.
 
-export const SETUP_COMMAND = "mvs setup-model-server";
+export const SETUP_COMMAND = "mvs-sp setup-model-server";
 const FIELD_NAME_LIST = ["model", "voice", "input", "language", "speed", "seconds", "prompt", "size", "seed", "steps", "guidance",
                          "image", "file", "name", "description", "loaded", "keep_others", "face", "audio"];
 const MAC_ONLY_TOOL_LIST = ["Find points", "Redraw as SVG"];

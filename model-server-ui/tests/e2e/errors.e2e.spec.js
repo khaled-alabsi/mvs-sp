@@ -42,7 +42,7 @@ test.describe("errors from the model server, in plain words under the form", () 
     await speakAndRun(page);
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("kokoro is not installed");
-    await expect(alert).toContainText("mvs setup-model-server");
+    await expect(alert).toContainText("mvs-sp setup-model-server");
     await expect(alert.getByRole("button", {name: "Copy the command"})).toBeVisible();
     await checkAndShoot(page, testInfo, "error-503");
   });
@@ -96,7 +96,7 @@ test.describe("errors from the model server, in plain words under the form", () 
     await openApp(page, "draw", {modelOptions: {skipKindList: ["image"]}});
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("No picture-drawing model is installed on the model server.");
-    await expect(alert).toContainText("mvs setup-model-server");
+    await expect(alert).toContainText("mvs-sp setup-model-server");
     await expect(page.getByRole("textbox", {name: "Describe the picture"})).toBeDisabled();
     await checkAndShoot(page, testInfo, "no-model");
   });

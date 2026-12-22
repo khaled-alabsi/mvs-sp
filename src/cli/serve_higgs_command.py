@@ -1,4 +1,4 @@
-"""`mvs serve-higgs --port 8794`: run the Higgs TTS 3 voice server in the Python of its own environment.
+"""`mvs-sp serve-higgs --port 8794`: run the Higgs TTS 3 voice server in the Python of its own environment.
 
 Higgs needs torch and transformers on an NVIDIA card, which the program's environment does not hold, so the server is a
 separate program (`model_server/higgs_voice_server.py`) started with the Higgs environment's Python. The model server on

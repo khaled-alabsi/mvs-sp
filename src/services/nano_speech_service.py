@@ -1,4 +1,4 @@
-"""Speak an animation with MOSS-TTS Nano in the owner's cloned voice, through the Nano voice server (`mvs serve-nano`,
+"""Speak an animation with MOSS-TTS Nano in the owner's cloned voice, through the Nano voice server (`mvs-sp serve-nano`,
 port 8793): the server holds the model, this module sends the line and brings the answer to the mono 24 kHz the other
 voices speak at."""
 

@@ -71,7 +71,7 @@ describe("the Voices tool", () => {
     await user.click(screen.getByRole("button", {name: "Save voice"}));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("VelvetVoice is not installed");
-    expect(alert.textContent).toContain("mvs setup-model-server");
+    expect(alert.textContent).toContain("mvs-sp setup-model-server");
     expect(screen.getByRole("textbox", {name: "Name of the new voice"}).value).toBe("calm");
   });
 });

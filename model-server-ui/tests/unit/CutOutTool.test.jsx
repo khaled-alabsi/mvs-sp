@@ -58,6 +58,6 @@ describe("the Cut out tool", () => {
     await screen.findByRole("button", {name: "Model: BEN3 (Background Erase Network)"});
     await user.upload(document.getElementById("cutout-file"), makeFile("cup.png", "image/png"));
     await user.click(screen.getByRole("button", {name: "Run"}));
-    expect((await screen.findByRole("alert")).textContent).toContain("mvs setup-model-server");
+    expect((await screen.findByRole("alert")).textContent).toContain("mvs-sp setup-model-server");
   });
 });

@@ -1,6 +1,6 @@
-# What a MODEL SERVER's computer installs on top of requirements.txt: `pip install -e ".[host]"` (the `host` extra of
-# pyproject.toml). `mvs serve-models` answers the program's calls with these packages; the program itself and the
-# container image never import them.
+# What the AI models need on top of requirements.txt: `pip install -e ".[models]"` (the `models` extra of
+# pyproject.toml), then `pip install --no-deps -r requirements/requirements-host-no-deps.txt` for the packages whose own
+# pins clash with these.
 
 # voices: Kokoro and Piper on the CPU, Zonos3-Mini's text normaliser and its voice lexicon store
 kokoro-onnx==0.6.1
@@ -8,9 +8,6 @@ kokoro-onnx==0.6.1
 piper-tts==1.8.0
 zyphra-textnorm==0.2.0
 lmdb==3.0.0
-# a Turkish voice with emotion tags ([mutlu], [üzgün], [şaşkın], [sakin], [kızgın]) that runs on the CPU: Pocket TTS
-# Turkish (CC-BY-4.0, credit wite-tech)
-pocket-tts-turkish==0.1.0
 # Kyutai's English Pocket TTS (voice `pocket-jean`, engine `pocket_en`): a small English voice on the CPU that also copies a
 # voice from a recording, once the Hugging Face token may read the gated cloning weights of kyutai/pocket-tts
 # 4.0.1, not 3.3.0: VelvetVoice's bundle (below) is built on 4.x's settings; the English Pocket voice speaks with both
@@ -20,9 +17,7 @@ pocket-tts==4.0.1
 # must match this code. tiny-voca's own dependencies (torch, numpy, soundfile) are pinned beside it
 dizione @ https://github.com/n4ze3m/dizione/archive/8cd889e4de7be6bd1dd2e6891344a0729fa14dd4.tar.gz
 tiny-voca @ https://github.com/n4ze3m/tiny-voca/archive/48981575582968fdb3cafc3465a97f712b1835d0.tar.gz
-# a female Turkish voice: Chatterbox Multilingual (MIT). It pins torch 2.6 and transformers 5.2, which would break the
-# other models here, so it is installed with `pip install --no-deps chatterbox-tts==0.1.7` and these packages beside
-# it (it loads and runs on the newer torch and transformers above)
+# what Chatterbox Multilingual needs, itself in requirements-host-no-deps.txt
 s3tokenizer==0.3.0
 conformer==0.3.2
 resemble-perth==1.0.1
@@ -46,7 +41,7 @@ huggingface_hub==2.4.0
 # huggingface_hub's HTTP library; the model server's setup reads its connection errors to say a size is unknown
 httpx2==2.16.0
 # BEN3's background removal (PramaLLC, MIT) builds its DINOv3 encoder with transformers; its own code comes with its
-# weights through `mvs setup-model-server`
+# weights through `mvs-sp setup-model-server`
 transformers==5.22.2
 # the photo enlarger 4xNomos8kDAT (Philip Hofmann, CC BY 4.0) is loaded by spandrel (MIT), which reads its DAT network
 spandrel==0.4.2
@@ -68,9 +63,7 @@ einops==0.8.2
 timm==1.0.31
 kornia==0.9.0
 
-# Ming-Image (MIT) draws transparent pictures itself, with mflux (MIT) on Apple's MLX. mflux pins huggingface_hub
-# below 2.0, which the diffusers models above need at 2.x, so it is installed with `pip install --no-deps mflux==0.24.0`
-# and these packages beside it (its Ming command runs on huggingface_hub 2.4)
+# what mflux needs, itself in requirements-host-no-deps.txt: it draws Ming-Image's transparent pictures on Apple's MLX
 # MLX runs on Apple's GPU only: mlx-metal has no Windows or Linux wheel, so both are installed on macOS alone
 mlx==0.32.4; sys_platform == "darwin"
 mlx-metal==0.32.4; sys_platform == "darwin"

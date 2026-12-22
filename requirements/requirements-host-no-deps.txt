@@ -1,0 +1,13 @@
+# Packages whose own pins clash with requirements-host.txt, though they run on the versions there. Install them after it,
+# without their dependencies: `pip install --no-deps -r requirements/requirements-host-no-deps.txt`
+
+# a Turkish voice with emotion tags ([mutlu], [üzgün], [şaşkın], [sakin], [kızgın]) that runs on the CPU: Pocket TTS
+# Turkish (CC-BY-4.0, credit wite-tech). It asks for pocket-tts below 3.4; VelvetVoice needs 4.x
+pocket-tts-turkish==0.1.0
+
+# a female Turkish voice: Chatterbox Multilingual (MIT). It pins torch 2.6 and transformers 5.2
+chatterbox-tts==0.1.7
+
+# Ming-Image (MIT) draws transparent pictures with mflux (MIT) on Apple's MLX. It pins huggingface_hub below 2.0; its
+# Ming command runs on 2.4
+mflux==0.24.0; sys_platform == "darwin"

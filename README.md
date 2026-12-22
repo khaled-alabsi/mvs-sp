@@ -16,8 +16,13 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-This is enough to start the server and to draw videos for songs. The packages of the AI models are listed in
-`requirements/requirements-host.txt`, with a note at each one that must be installed in its own way.
+This is enough to start the server and to draw videos for songs. The AI models need more packages, about 3.3 GB. On a Mac
+they need macOS 14 or later:
+
+```bash
+.venv/bin/pip install -e ".[models]"
+.venv/bin/pip install --no-deps -r requirements/requirements-host-no-deps.txt
+```
 
 ## Start it
 

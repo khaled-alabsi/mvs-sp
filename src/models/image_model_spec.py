@@ -17,7 +17,7 @@ class ImageModelSpec:
     name: str                           # its short name in a cached file's name and in settings: `klein`, `iris`
     runner: str                         # one of RUNNER_LIST
     repository: str                     # its Hugging Face repository
-    file_patterns: tuple[str, ...]      # the files it loads, fetched by `mvs fetch-assets`
+    file_patterns: tuple[str, ...]      # the files it loads, fetched by `mvs-sp setup-model-server`
     pipeline_class: str                 # diffusers: the pipeline that loads it; mflux: empty
     extra_module: str                   # diffusers: a module imported before it loads (`sdnq` for 4-bit weights)
     gpu_dtype: str                      # diffusers: the torch dtype on the GPU; the CPU always uses float32

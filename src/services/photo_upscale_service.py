@@ -1,8 +1,8 @@
 """Make a small photo four times as wide and as tall with 4xNomos8kDAT (Philip Hofmann, CC BY 4.0), a model made to
-enlarge real photos: the host side of `POST /v1/images/upscale`, run by `mvs serve-models` on the machine that holds the
+enlarge real photos: the host side of `POST /v1/images/upscale`, run by `mvs-sp serve-models` on the machine that holds the
 model. A video uses it when the only free photos of its subject are too small for the camera to move through.
 
-Its weights come from its Hugging Face repository into the models folder through `mvs setup-model-server`, and nothing
+Its weights come from its Hugging Face repository into the models folder through `mvs-sp setup-model-server`, and nothing
 is downloaded when a photo comes. Its packages (torch, spandrel) are imported when the first photo comes, so the program
 starts without them. The photo is enlarged in tiles with an overlap, so a large photo never holds more memory than a
 tile needs."""

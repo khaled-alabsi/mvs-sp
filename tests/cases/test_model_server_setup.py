@@ -128,7 +128,7 @@ def test_the_models_named_by_number_and_name_are_installed_after_one_yes_and_an_
     harness.check("the model already here is named as installed, never downloaded again",
                   f"{NAME_LIST[0]} is already installed." in line_list, "\n".join(line_list))
     harness.check("the last line says the server serves them from its next start",
-                  line_list[-1] == f"Installed: {NAME_LIST[1]}, ben3. `mvs serve-models` serves them from its next start.",
+                  line_list[-1] == f"Installed: {NAME_LIST[1]}, ben3. `mvs-sp serve-models` serves them from its next start.",
                   line_list[-1])
 
 
@@ -177,4 +177,4 @@ def test_a_model_whose_files_came_but_which_still_cannot_run_is_named_and_not_ca
                   f"{NAME_LIST[0]}: its files are here, but it still cannot run on this machine: an mflux model also "
                   f"needs mflux itself, installed as requirements-host.txt says." in line_list, "\n".join(line_list))
     harness.check("only BEN3 is called installed",
-                  line_list[-1] == "Installed: ben3. `mvs serve-models` serves them from its next start.", line_list[-1])
+                  line_list[-1] == "Installed: ben3. `mvs-sp serve-models` serves them from its next start.", line_list[-1])

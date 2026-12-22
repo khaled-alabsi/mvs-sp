@@ -97,7 +97,7 @@ def test_a_part_demucs_does_not_give_is_a_value_error_and_a_machine_without_demu
             harness.check("a models folder with no checkpoint raises", False, "a part was made")
         except VoiceNotSplitError as refused:
             harness.check("the refusal names Demucs and the setup command", "htdemucs" in str(refused)
-                          and "mvs setup-model-server" in str(refused), str(refused))
+                          and "mvs-sp setup-model-server" in str(refused), str(refused))
     finally:
         no_checkpoint.restore()
 

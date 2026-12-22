@@ -40,7 +40,7 @@ describe("the model picker", () => {
     expect(missing).toHaveLength(4);
     for (const option of missing) {
       expect(option.disabled).toBe(true);
-      expect(option.textContent).toContain("mvs setup-model-server");
+      expect(option.textContent).toContain("mvs-sp setup-model-server");
     }
   });
 

@@ -21,7 +21,7 @@ export const FIXTURE_PATH_DICT = {
 // one model installed that cannot run (it keeps the reason the live server gives for it).
 export const DEFAULT_READY_ID_LIST = ["zimage", "stable-audio-3-small-music"];
 export const DEFAULT_CANNOT_RUN_ID_LIST = ["heartmula-3b"];
-const NOT_INSTALLED_REASON = "not installed: run `mvs setup-model-server` on the machine that runs the server.";
+const NOT_INSTALLED_REASON = "not installed: run `mvs-sp setup-model-server` on the machine that runs the server.";
 
 // Give me the model list as the server answers it (models.json is its real answer to GET /v1/models?installed=all). Changes for the
 // tests: `kokoro` starts in memory; the ids in `readyIdList` are installed and can run; the ids in `cannotRunIdList` are installed and
@@ -64,7 +64,7 @@ export function createFakeApi({failures = {}, modelOptions = {}} = {}) {
       return refuse(400, "invalid_request_error", "the body needs a boolean `loaded`");
     }
     if (!entry.installed) {
-      return refuse(503, "model_not_installed", `${entry.id} is not installed; run mvs setup-model-server`);
+      return refuse(503, "model_not_installed", `${entry.id} is not installed; run mvs-sp setup-model-server`);
     }
     if (entry.available === false) {
       return refuse(409, "conflict", `${entry.id} cannot run on this machine: ${entry.unavailable_reason}`);

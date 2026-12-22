@@ -1,5 +1,5 @@
-"""One model `mvs serve-models` can install on this machine: the kind it serves, where it comes from and what it does;
-and the functions `mvs setup-model-server` checks, sizes and installs models with."""
+"""One model `mvs-sp serve-models` can install on this machine: the kind it serves, where it comes from and what it does;
+and the functions `mvs-sp setup-model-server` checks, sizes and installs models with."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ class ServerModelSpec:
     kind: str                                                 # the kind `GET /v1/models` lists it as: `image`, `background-removal`
     name: str                                                 # its name in a request's `model` field
     repository: str                                           # its Hugging Face repository
-    file_patterns: tuple[str, ...]                            # the files it loads, fetched by `mvs setup-model-server`
+    file_patterns: tuple[str, ...]                            # the files it loads, fetched by `mvs-sp setup-model-server`
     does: str                                                 # one line on what it does, shown when the setup asks what to install
     # other models it loads, fetched with it: (Hugging Face repository, its files), and (address of a file outside Hugging
     # Face, where it goes under the models folder)

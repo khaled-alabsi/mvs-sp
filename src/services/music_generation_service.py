@@ -1,5 +1,5 @@
 """Make new music from a description with a model that allows commercial use: the host side of `POST /v1/audio/music`, run by
-`mvs serve-models`. The music is new, made for the request, so a video can have music in the spirit of a film or a play
+`mvs-sp serve-models`. The music is new, made for the request, so a video can have music in the spirit of a film or a play
 without copying its music. The request's `model` picks one of six:
 
 - ACE-Step 1.5 (MIT), run here from `ace-step-1.5`: the 2B turbo model, instrumental, in its own Python environment.
@@ -13,7 +13,7 @@ without copying its music. The request's `model` picks one of six:
 
 Each model runs as a program of its own in the Python environment its folder holds (`music.<model>.directory` in the
 settings), so its pinned packages never meet this program's, and its memory is freed when the piece is done. The weights are
-read from the Hugging Face cache of the models folder, which `mvs setup-model-server` fills; the program may not reach the
+read from the Hugging Face cache of the models folder, which `mvs-sp setup-model-server` fills; the program may not reach the
 network. A model this machine cannot run (the wrong graphics chip, no program folder in the settings) is listed as
 unavailable with the reason, and a request for it is refused with HTTP 503.
 
@@ -175,7 +175,7 @@ def _find_checkpoint_dir(repository: str,
         return models_folder_service.find_snapshot_dir(repository=repository, file_patterns=file_patterns)
     except not_found_error as missing:
         raise MusicNotMadeError(f"the weights of {repository} are not in the models folder: install them with "
-                                f"`mvs setup-model-server`") from missing
+                                f"`mvs-sp setup-model-server`") from missing
 
 
 def _build_hub_environment(model: ServerModelSpec) -> dict[str, str]:
@@ -188,7 +188,7 @@ def _build_hub_environment(model: ServerModelSpec) -> dict[str, str]:
         cache_dir = models_folder_service.find_hub_cache_dir(repository=model.repository, file_patterns=model.file_patterns)
     except not_found_error as missing:
         raise MusicNotMadeError(f"the weights of {model.repository} are not in the models folder: install them with "
-                                f"`mvs setup-model-server`") from missing
+                                f"`mvs-sp setup-model-server`") from missing
 
     return {"HF_HUB_CACHE": str(cache_dir)}
 

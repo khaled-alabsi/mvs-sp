@@ -1,12 +1,12 @@
 """Redraw a picture as an SVG drawing with Unlimited SVG (Baidu, MIT; the 8-bit MLX copy `Xylolabs/Unlimited-SVG-MLX-8bit`):
 the drawing comes in named parts (a jaw, teeth, arms, hair) that a video can animate one by one, and a document page
-keeps its lines as real text. It is the host side of `POST /v1/images/svg`, run by `mvs serve-models` on a Mac, where
+keeps its lines as real text. It is the host side of `POST /v1/images/svg`, run by `mvs-sp serve-models` on a Mac, where
 Apple's MLX runs it; in bench-lab's open models trial a picture took 71 to 144 s, load included.
 
 The model's own script (`unlimited_svg_mlx.py`, installed with its weights) draws, in a process of its own, so its
 memory is freed when the drawing is done. Two settings come from the trial: temperature 0.3 (at 0 it repeated itself to
 the 30,000-token limit and closed no drawing) and MLX's buffer cache capped at 512 MB (uncapped, it grew past 11 GB).
-`mvs setup-model-server` fetches the files into the models folder, and nothing is downloaded when a picture comes.
+`mvs-sp setup-model-server` fetches the files into the models folder, and nothing is downloaded when a picture comes.
 """
 
 from __future__ import annotations

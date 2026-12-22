@@ -55,7 +55,7 @@ export function explainUnusable(model) {
     return model.unavailable_reason;
   }
   return model.installed === false
-    ? "Not installed: run mvs setup-model-server on the server's machine."
+    ? "Not installed: run mvs-sp setup-model-server on the server's machine."
     : "The server says this model cannot run on this machine.";
 }
 

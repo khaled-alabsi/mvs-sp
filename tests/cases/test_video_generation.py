@@ -158,7 +158,7 @@ def test_a_shot_with_no_weights_anywhere_says_which_command_installs_them_and_a_
             harness.check("no weights raise", False, "a clip was made")
         except VideoNotMadeError as refused:
             harness.check("the refusal names the repository and the setup command",
-                          "DeepBeepMeep/Wan2.1" in str(refused) and "mvs setup-model-server" in str(refused), str(refused))
+                          "DeepBeepMeep/Wan2.1" in str(refused) and "mvs-sp setup-model-server" in str(refused), str(refused))
         video_generation_service.make_video(shot=_build_shot(model_path=own_weights), clip_path=clip_path)
     finally:
         seams.restore()

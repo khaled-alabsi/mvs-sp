@@ -114,7 +114,7 @@ def test_every_entry_of_the_model_list_says_whether_it_is_installed_loaded_and_h
     harness.check("every entry has `loaded` and `memory_control`, whatever the host can tell",
                   all("loaded" in entry and "memory_control" in entry for entry in answer["data"]), str(answer))
     harness.check("an entry keeps its old fields",
-                  _find_entry(answer, "klein") == {"id": "klein", "object": "model", "owned_by": "media-vibe-studio",
+                  _find_entry(answer, "klein") == {"id": "klein", "object": "model", "owned_by": "mvs-sp",
                                                    "kind": "image", "device": "cpu", "installed": True, "available": True,
                                                    "unavailable_reason": None, "loaded": None,
                                                    "memory_control": "other-program", "idle_minutes": None,
@@ -184,7 +184,7 @@ def test_a_model_the_machine_lacks_or_cannot_run_is_not_available_and_says_why_i
                   (_find_entry(listed, "klein")["available"], _find_entry(listed, "klein")["unavailable_reason"])
                   == (True, None), str(_find_entry(listed, "klein")))
     harness.check("a model the machine lacks says to run the setup", _find_entry(listed, "zimage")["available"] is False
-                  and "mvs setup-model-server" in _find_entry(listed, "zimage")["unavailable_reason"],
+                  and "mvs-sp setup-model-server" in _find_entry(listed, "zimage")["unavailable_reason"],
                   str(_find_entry(listed, "zimage")))
     harness.check("a gated model the machine lacks also says its licence must be accepted first",
                   "licence must be accepted on Hugging Face" in gated["unavailable_reason"], str(gated))
@@ -511,7 +511,7 @@ def test_an_unknown_model_is_404_and_a_model_this_machine_lacks_is_503_before_an
     harness.check("the id is checked before the body", unknown_bad_status == 404)
     harness.check("a missing model is HTTP 503 `model_not_installed` naming the setup command",
                   missing_status == 503 and missing["error"]["type"] == "model_not_installed"
-                  and "mvs setup-model-server" in missing["error"]["message"], str(missing))
+                  and "mvs-sp setup-model-server" in missing["error"]["message"], str(missing))
     harness.check("the list itself takes no PATCH", no_id_status == 404)
     harness.check("the other image model was not freed by the refused request", memory.call_list == [], str(memory.call_list))
 

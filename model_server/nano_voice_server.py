@@ -4,7 +4,7 @@ Run with the Python of the Nano environment (it holds torch and transformers; th
 
     C:/Users/Khale/tp/tts-test-venv/Scripts/python.exe model_server/nano_voice_server.py --port 8793
 
-`mvs serve-nano` starts exactly that. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
+`mvs-sp serve-nano` starts exactly that. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
 `speech_wire_service` writes: `voice`, `input`) with a mono WAV at the model's own rate (48 kHz); the program that asked
 (`nano_speech_service`) brings it to the 24 kHz the other voices speak at. The model runs on the CPU: Nano is as fast there
 as on a card, and the card is left to the other models.

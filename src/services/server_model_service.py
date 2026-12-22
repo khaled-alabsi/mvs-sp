@@ -1,11 +1,11 @@
-"""The models `mvs serve-models` can install on this machine: every image model of `image-models.json` this system can
+"""The models `mvs-sp serve-models` can install on this machine: every image model of `image-models.json` this system can
 run, BEN3 for background removal, 4xNomos8kDAT to enlarge photos, on a Mac Molmo 3 for pointing and Unlimited SVG for SVG drawings, VelvetVoice's
 voice, six music models (ACE-Step 1.5, Magenta RealTime 2 small, HeartMuLa 3B, Stable Audio 3 small-music and medium,
 ACE Music V1 Flash), Vidu S3 Avatar for the talking presenter, two video models (Wan 2.1 VACE 1.3B and Wan 2.1
 text-to-video 1.3B) and Demucs for the voice split. It says which of them are here, how large each download
 is, and installs the ones
 asked for into the models folder. The server starts with the ones it finds and warns about the others; nothing is
-downloaded until `mvs setup-model-server` is asked to.
+downloaded until `mvs-sp setup-model-server` is asked to.
 
 Host side: huggingface_hub and its HTTP library are imported when a model is checked, sized or fetched, so the program
 starts without them."""

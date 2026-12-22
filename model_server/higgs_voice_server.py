@@ -5,7 +5,7 @@ does not):
 
     C:/Users/Khale/arabic-tts/higgs/Scripts/python.exe model_server/higgs_voice_server.py --port 8794
 
-`mvs serve-higgs` starts exactly that. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
+`mvs-sp serve-higgs` starts exactly that. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
 `speech_wire_service` writes: `voice`, `input`) with a mono WAV at the model's own rate (24 kHz); the program that asked
 (`higgs_speech_service`) brings it to the 24 kHz the other voices speak at. Its weights come from the models folder only,
 never from the network: Higgs TTS 3 is published as `bosonai/higgs-tts-3-4b` and run through the transformers packaging

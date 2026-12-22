@@ -1,5 +1,5 @@
 """Transcription, pictures and the presenter's clips through a model server: each client sends its request to
-`providers.<kind>.url` (the presenter: `providers.presenter.urls`, tried in order), and `mvs serve-models` answers it over
+`providers.<kind>.url` (the presenter: `providers.presenter.urls`, tried in order), and `mvs-sp serve-models` answers it over
 the program's own functions. The cut-out runs inside the program, with a stand-in for its model's session. Every model
 here is a stand-in: no model is loaded and the cut-out weights are never read."""
 
@@ -712,9 +712,9 @@ def test_a_model_the_machine_lacks_is_not_listed_and_its_request_is_http_503_nam
                   "ben3" not in listed_name_list and "sdxs" not in listed_name_list and "klein" in listed_name_list,
                   str(listed_name_list))
     for name, refused, model in (("background removal", no_ben3, "ben3"), ("a picture", no_sdxs, "sdxs")):
-        harness.check(f"{name} with a model the machine lacks is HTTP 503 naming {model!r} and `mvs setup-model-server`",
+        harness.check(f"{name} with a model the machine lacks is HTTP 503 naming {model!r} and `mvs-sp setup-model-server`",
                       refused is not None and refused.status == 503 and f"'{model}'" in str(refused)
-                      and "mvs setup-model-server" in str(refused), str(refused))
+                      and "mvs-sp setup-model-server" in str(refused), str(refused))
     harness.check("no model ran for a missing model, and the model it holds still draws",
                   remover.picture_list == [] and [request.model for request in painter.request_list] == ["klein"]
                   and "b64_json" in drawn["data"][0], str(painter.request_list))
@@ -787,7 +787,7 @@ def test_the_points_route_refuses_a_form_with_no_picture_no_sentence_a_file_that
                 ("a form with no sentence", {"model": "molmo3"}, photo, 400, "'prompt'"),
                 ("a file that is no picture", asked, b"not a picture", 400, "not a picture"),
                 ("a model the server does not know", {**asked, "model": "florence"}, photo, 404, "'florence'"),
-                ("a model the machine lacks", {**asked, "model": "molmo3-missing"}, photo, 503, "mvs setup-model-server")):
+                ("a model the machine lacks", {**asked, "model": "molmo3-missing"}, photo, 503, "mvs-sp setup-model-server")):
             refused = _find_refusal(lambda: _send_pointing(endpoint=endpoint, field_dict=field_dict,
                                                            picture_bytes=picture_bytes))
             harness.check(f"{name} is HTTP {status} naming {wanted!r}", refused is not None and refused.status == status
@@ -807,7 +807,7 @@ def test_molmo3_missing_is_not_listed_and_its_points_request_is_http_503():
                                                        picture_bytes=photo))
     harness.check("molmo3 is not listed", "molmo3" not in [model["id"] for model in listed["data"]], str(listed))
     harness.check("its request is HTTP 503 naming 'molmo3' and the setup command", refused is not None
-                  and refused.status == 503 and "'molmo3'" in str(refused) and "mvs setup-model-server" in str(refused),
+                  and refused.status == 503 and "'molmo3'" in str(refused) and "mvs-sp setup-model-server" in str(refused),
                   str(refused))
 
 
@@ -871,7 +871,7 @@ def test_the_svg_route_refuses_a_form_with_no_picture_a_file_that_is_no_picture_
         listed = model_endpoint_client.get_json(endpoint=endpoint, path="models")
         cases = [("a form with no picture", {"model": "unlimited-svg"}, None, 400, "'image'"),
                  ("a model the server does not know", {"model": "starvector"}, photo, 404, "'starvector'"),
-                 ("the model the machine lacks", {}, photo, 503, "mvs setup-model-server")]
+                 ("the model the machine lacks", {}, photo, 503, "mvs-sp setup-model-server")]
         refusal_list = [(name, status, wanted, _find_refusal(
             lambda field_dict=field_dict, picture_bytes=picture_bytes: _send_svg(
                 endpoint=endpoint, field_dict=field_dict, picture_bytes=picture_bytes)))
@@ -951,7 +951,7 @@ def test_the_music_route_refuses_no_description_no_length_a_length_too_long_an_u
     with model_server_fakes.serving(missing):
         missing_endpoint = _build_endpoint(missing)
         listed = model_endpoint_client.get_json(endpoint=missing_endpoint, path="models")
-        refusal_list.append(("the model the machine lacks", 503, "mvs setup-model-server", _find_refusal(
+        refusal_list.append(("the model the machine lacks", 503, "mvs-sp setup-model-server", _find_refusal(
             lambda: model_endpoint_client.send_json_for_bytes(endpoint=missing_endpoint, path="audio/music",
                                                               body={"input": "calm piano", "seconds": 5}))))
     for name, status, wanted, refused in refusal_list:
@@ -1190,7 +1190,7 @@ def test_two_presenter_models_are_listed_and_a_video_request_runs_the_one_it_nam
     harness.check("a model the server does not serve is HTTP 404 naming the presenter models",
                   unknown is not None and unknown.status == 404 and vidu in str(unknown), str(unknown))
     harness.check("a model this machine has not installed is HTTP 503 naming the setup command, with no job started",
-                  not_installed is not None and not_installed.status == 503 and "mvs setup-model-server" in str(not_installed)
+                  not_installed is not None and not_installed.status == 503 and "mvs-sp setup-model-server" in str(not_installed)
                   and maker.model_list.count(vidu) == 1, str(not_installed))
     harness.check("a presenter model not installed is left out of the list",
                   [item["id"] for item in lacking_listed["data"]] == ["flashhead"], str(lacking_listed["data"]))
@@ -1260,7 +1260,7 @@ def test_every_kind_the_serve_models_command_serves_is_listed_with_its_model():
 
 
 def test_a_server_without_huggingface_hub_lists_no_picture_model_and_still_starts():
-    # a voice-only machine (skill mode's `least` or `voice` setup) has no huggingface_hub: `mvs serve-models` stopped
+    # a voice-only machine (skill mode's `least` or `voice` setup) has no huggingface_hub: `mvs-sp serve-models` stopped
     # with ModuleNotFoundError before serving its voices
     hidden = sys.modules.get("huggingface_hub", None)
     sys.modules["huggingface_hub"] = None                     # makes `import huggingface_hub` raise ModuleNotFoundError

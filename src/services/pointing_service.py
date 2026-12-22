@@ -1,10 +1,10 @@
 """Point at what a sentence names in a picture with Molmo 3 8B (Ai2, Apache 2.0): "Point to each engine." gives one
 point per engine, in the picture's own pixels, so a video can aim an arrow or a zoom there. It is the host side of
-`POST /v1/images/points`, run by `mvs serve-models` on a Mac, where Apple's MLX runs it (the 4-bit MLX copy
+`POST /v1/images/points`, run by `mvs-sp serve-models` on a Mac, where Apple's MLX runs it (the 4-bit MLX copy
 `VisualInference/Molmo3-8B-MLX-4bit`; in bench-lab's open models trial it put 10 of 10 points right, 7 to 12 s a
 question).
 
-`mvs setup-model-server` fetches its files into the models folder, and nothing is downloaded when a picture comes.
+`mvs-sp setup-model-server` fetches its files into the models folder, and nothing is downloaded when a picture comes.
 Its packages (mlx, mlx-vlm, huggingface_hub) are imported when the first picture comes, so the program starts without
 them.
 """

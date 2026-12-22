@@ -1,4 +1,4 @@
-"""`mvs setup-model-server` asks which models the model server (`mvs serve-models`) should have on this machine: it lists
+"""`mvs-sp setup-model-server` asks which models the model server (`mvs-sp serve-models`) should have on this machine: it lists
 each one with what it does, its download size and whether it is here, then installs the ones you name. Nothing is
 downloaded until you name it; the server runs with whatever is installed and warns about the rest."""
 
@@ -143,7 +143,7 @@ def cmd_setup_model_server(args: argparse.Namespace,
                             f"also needs mflux itself, installed as requirements-host.txt says.")
     installed_name_list = [model.name for model in to_install_list if model not in still_missing_list]
     if installed_name_list:
-        args.logger.info(f"Installed: {', '.join(installed_name_list)}. `mvs serve-models` serves them from its next "
+        args.logger.info(f"Installed: {', '.join(installed_name_list)}. `mvs-sp serve-models` serves them from its next "
                          f"start.")
 
     return 0

@@ -15,7 +15,7 @@ PIPER_VOICE_DICT = {"de_DE-thorsten-medium": "de/de_DE/thorsten/medium",     # e
 KOKORO_MODEL = config.MODELS_DIR / "kokoro" / "kokoro-v1.0.int8.onnx"
 KOKORO_VOICES = config.MODELS_DIR / "kokoro" / "voices-v1.0.bin"               # Kokoro's voice table
 PIPER_DIR = config.MODELS_DIR / "piper"                                        # `<voice>.onnx` with `<voice>.onnx.json`
-SETUP_COMMAND = "mvs setup-model-server"
+SETUP_COMMAND = "mvs-sp setup-model-server"
 
 
 def _build_setup_model(name: str,

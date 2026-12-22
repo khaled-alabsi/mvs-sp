@@ -1,4 +1,4 @@
-"""Speak an animation with Higgs TTS 3 in the Arabic reference voice, through the Higgs voice server (`mvs serve-higgs`,
+"""Speak an animation with Higgs TTS 3 in the Arabic reference voice, through the Higgs voice server (`mvs-sp serve-higgs`,
 port 8794): the server holds the model on an NVIDIA card, this module sends the line and brings the answer to the mono
 24 kHz the other voices speak at."""
 

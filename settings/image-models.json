@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "The image models d2v can draw a picture with, kept in git. A machine uses the ones it holds; `image.models` in playbook.local.json names the ones it may use (empty: all). `mvs fetch-assets` downloads them.",
+    "The image models the server can draw a picture with, kept in git. A machine uses the ones it holds; `image.models` in playbook.local.json names the ones it may use (empty: all). `mvs-sp setup-model-server` downloads them.",
     "runner: diffusers (a diffusers pipeline, on the GPU or the CPU), mflux (Apple's MLX, through the named command) or ideogram (Ideogram's own `ideogram4` package, on Apple's GPU or an NVIDIA card).",
     "repository is the build a Mac (and any machine with no cudaRepository) loads; cudaRepository, when given, is the build a machine that is not a Mac loads.",
     "conditions: what the licence asks beyond its name; followsReferenceSize: an edit with no size comes back at the size of its first reference picture; isGated: Hugging Face hands the files only to a token whose owner accepted the licence.",

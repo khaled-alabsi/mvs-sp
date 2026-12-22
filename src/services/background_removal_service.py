@@ -1,9 +1,9 @@
 """Cut a person or a thing out of a picture with BEN3 (PramaLLC, MIT): the picture comes back the same size with its
 background see-through, hair included. It is the host side of `POST /v1/images/background-removal`, run by
-`mvs serve-models` on the machine that holds the model.
+`mvs-sp serve-models` on the machine that holds the model.
 
 BEN3's own code (`ben3.py`) and its weights (`ben3.pth`) come together from its Hugging Face repository into the models
-folder; `mvs setup-model-server` fetches them, and nothing is downloaded when a picture comes. Its packages (torch,
+folder; `mvs-sp setup-model-server` fetches them, and nothing is downloaded when a picture comes. Its packages (torch,
 transformers, opencv, huggingface_hub) are imported when the first picture comes, so the program starts without them.
 """
 

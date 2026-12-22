@@ -35,7 +35,7 @@ describe("the kinds of model", () => {
     expect(list.map(findMemoryGroup)).toEqual(["installed", "unavailable", "missing", "missing"]);
     expect(groupModelsByMemory(list).map((group) => group.title)).toEqual(["On disk", "Cannot run on this machine", "Not installed"]);
     expect(list.map(isUsable)).toEqual([true, false, false, false]);
-    expect(list.map(explainUnusable)).toEqual(["", "needs an NVIDIA graphics card", "Not installed: run mvs setup-model-server on the server's machine.", "needs a Mac"]);
+    expect(list.map(explainUnusable)).toEqual(["", "needs an NVIDIA graphics card", "Not installed: run mvs-sp setup-model-server on the server's machine.", "needs a Mac"]);
     expect(explainUnusable({available: false})).toBe("The server says this model cannot run on this machine.");
     expect(canControlMemory({memory_control: "server", available: false})).toBe(false);
   });
@@ -63,7 +63,7 @@ describe("the kinds of model", () => {
     expect(explainMemoryControl({memory_control: "own-process"})).toContain("program of its own");
     expect(explainMemoryControl({memory_control: "other-program"})).toContain("Another program");
     expect(explainMemoryControl({memory_control: null})).toContain("does not say");
-    expect(explainMemoryControl({installed: false})).toContain("mvs setup-model-server");
+    expect(explainMemoryControl({installed: false})).toContain("mvs-sp setup-model-server");
     expect(explainMemoryControl({memory_control: "server"})).toBe("");
   });
 });

@@ -1,6 +1,6 @@
 """Ideogram 4.6 dev on the model server (`ideogram` in `image-models.json`): its catalogue entry with the licence's
 conditions and credit line, the build a Mac and an NVIDIA machine each load, the three states of its files (installed,
-missing, installed by `mvs setup-model-server`) and the one of a machine that cannot run it, and its drawing and its edit
+missing, installed by `mvs-sp setup-model-server`) and the one of a machine that cannot run it, and its drawing and its edit
 from reference pictures through the server, which run its package under the server's lock. The `ideogram4` package, torch,
 the model files and the card are stand-ins: nothing is loaded or downloaded."""
 
@@ -429,17 +429,17 @@ def test_ideogram_missing_is_warned_at_the_start_left_out_of_the_list_and_answer
     warning = serve_models_command.build_missing_model_warning(model=model)
     harness.check("the start warns in one line naming the model and the setup command",
                   warning == "warning: the image model 'ideogram' is not installed on this machine; its requests answer "
-                             "HTTP 503 until `mvs setup-model-server` installs it", warning)
+                             "HTTP 503 until `mvs-sp setup-model-server` installs it", warning)
     harness.check("the default list leaves it out", _find_entry(default_list, "ideogram") is None, str(default_list))
     entry = _find_entry(full_list, "ideogram")
     harness.check("`installed=all` lists it as not installed, and says the licence must be accepted on Hugging Face",
                   entry is not None and entry["installed"] is False and entry["available"] is False
-                  and "mvs setup-model-server" in entry["unavailable_reason"]
+                  and "mvs-sp setup-model-server" in entry["unavailable_reason"]
                   and "licence must be accepted on Hugging Face" in entry["unavailable_reason"], str(entry))
     for name, (status, answer) in (("a drawing", generations), ("an edit", edits)):
         harness.check(f"{name} answers HTTP 503 `model_not_installed` naming the model and the setup command",
                       status == 503 and answer["error"]["type"] == "model_not_installed"
-                      and "'ideogram'" in answer["error"]["message"] and "mvs setup-model-server" in answer["error"]["message"],
+                      and "'ideogram'" in answer["error"]["message"] and "mvs-sp setup-model-server" in answer["error"]["message"],
                       str(answer))
 
 
