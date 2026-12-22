@@ -309,7 +309,7 @@ export function buildRubble(random) {
   const slabs = listOf(slab, 26, () => ({z: 24 - random() * 110, out: 1.6 + random() ** 1.5 * 4.5, size: 0.6 + random() * 1.3, lean: 0.12 + random() * 0.5, turn: random() * 6, up: random()}));
   const small = listOf(chunk, 80, () => ({z: 30 - random() * 170, out: random() ** 2 * 3.4 + 0.4, high: random(), size: 0.1 + random() ** 3 * 0.5, turn: random() * 6, speed: 0.1 + random() * 0.45}));
   const great = listOf(island, 7, () => ({x: 16 + random() * 34, y: 8 + random() * 22, z: -20 - random() * 60, size: 1.4 + random() * 2.6, turn: random() * 6}));
-  const circling = listOf(chunk, 34, () => ({far: 9 + random() * 26, y: random() ** 1.6 * 30, size: 0.25 + random() ** 2 * 1.1, turn: random() * 6.3, speed: 0.05 + random() * 0.18}));
+  const circling = listOf(chunk, 34, () => ({far: 23 + random() * 24, y: random() ** 1.6 * 34, size: 0.25 + random() ** 2 * 1.1, turn: random() * 6.3, speed: 0.05 + random() * 0.18}));
   const place = new THREE.Object3D();
   const put = (mesh, number, size) => {
     place.scale.setScalar(Math.max(0.0001, size));
@@ -432,7 +432,7 @@ function buildPetal(long, wide, open) {
   for (let index = 0; index < spotList.count; index += 1) {
     const u = spotList.getX(index) * 2;
     const v = spotList.getY(index) + 0.5;
-    const half = wide * 0.5 * Math.sin(Math.PI * clamp(v * 0.9 + 0.03)) ** 0.8 * (1 - v ** 5 * 0.85);
+    const half = wide * 0.5 * Math.sin(Math.PI * clamp(v * 0.9 + 0.03)) ** 0.8 * (1 - v ** 2.2);        // runs out to a sharp point
     const bow = Math.sin(v * Math.PI * 0.85) * 0.2 - v ** 4 * 0.3;
     const lean = open + v ** 3 * 0.75;
     spotList.setXYZ(index, u * half, Math.cos(lean) * v * long - Math.sin(lean) * bow * long * 0.3, Math.sin(lean) * v * long + Math.cos(lean) * bow * long * 0.3 + u * u * half * 0.55);
@@ -456,40 +456,42 @@ export function buildFlower(uniforms) {
         float vein = 1.0 - smoothstep(0.02, 0.1, abs(fract((on.x - 0.5) * (7.0 - on.y * 4.0) + sin(on.y * 3.0) * 0.2) - 0.5));
         float gloss = pow(max(dot(reflect(-eye, face * sign(dot(face, eye))), normalize(vec3(0.3, 0.7, 0.6))), 0.0), 24.0);
         #ifdef BURNING
-          float gnaw = fbm2(on * vec2(7.0, 11.0) + vec2(0.0, -uTime * 1.4));
-          float burnt = edge + (gnaw - 0.5) * 0.9;
-          if (burnt > 1.02) discard;
-          vec3 colour = mix(vec3(0.16, 0.004, 0.012), vec3(0.62, 0.02, 0.03), on.y + vein * 0.2) + vec3(0.9, 0.2, 0.1) * pow(1.0 - facing, 2.0) * 0.45;
-          colour *= 1.0 - smoothstep(0.62, 0.82, burnt) * 0.85;
-          colour += vec3(2.8, 0.85, 0.05) * smoothstep(0.78, 0.98, burnt) * (0.8 + uBeat * 0.7);
-          float alpha = clamp(0.72 + pow(1.0 - facing, 2.0) * 0.3 + smoothstep(0.7, 0.9, burnt), 0.0, 1.0);
+          // deep red, a dark edge gnawed by fire, and one thin line of ember just inside it
+          float gnawed = edge + (fbm2(on * vec2(8.0, 13.0) + vec2(0.0, -uTime * 0.9)) - 0.5) * 0.28;
+          if (gnawed > 1.0) discard;
+          vec3 colour = mix(vec3(0.1, 0.002, 0.008), vec3(0.42, 0.012, 0.02), on.y * 0.7 + vein * 0.35);
+          colour = mix(colour, vec3(0.012, 0.002, 0.002), smoothstep(0.72, 0.8, gnawed));
+          colour += vec3(1.5, 0.4, 0.02) * smoothstep(0.86, 0.9, gnawed) * smoothstep(0.98, 0.93, gnawed) * (0.8 + uBeat * 0.4);
         #else
-          float frost = smoothstep(0.62, 0.95, edge + (fbm2(on * vec2(16.0, 24.0)) - 0.5) * 1.1);
-          vec3 colour = mix(vec3(0.05, 0.22, 0.55), vec3(0.45, 0.78, 1.1), on.y * 0.8 + vein * 0.25);
-          colour += vec3(0.8, 0.95, 1.1) * (pow(1.0 - facing, 2.5) * 0.8 + frost * 0.85);
-          colour += vec3(1.0) * step(0.93, noise2(on * 70.0)) * frost * 0.8;
-          float alpha = clamp(0.4 + pow(1.0 - facing, 2.0) * 0.45 + frost * 0.55 + vein * 0.15, 0.0, 1.0);
+          // clear blue ice with a white midrib, a bright frost line and a dark outline
+          vec3 colour = mix(vec3(0.015, 0.09, 0.3), vec3(0.14, 0.42, 0.72), on.y * 0.8 + vein * 0.45);
+          colour = mix(colour, vec3(0.75, 0.88, 1.0), (1.0 - smoothstep(0.015, 0.05, abs(on.x - 0.5))) * (1.0 - on.y));
+          colour = mix(colour, vec3(0.85, 0.94, 1.05), smoothstep(0.64, 0.7, edge) * smoothstep(0.84, 0.78, edge));
+          colour = mix(colour, vec3(0.004, 0.012, 0.06), smoothstep(0.82, 0.9, edge));
         #endif
-        gl_FragColor = vec4(colour + gloss * 1.3, alpha);
+        gl_FragColor = vec4(colour + gloss * 0.25, 0.97);
       }`,
   }));
   const head = new THREE.Group();
   head.position.set(0.05, 2.75, 0);
   head.rotation.x = 0.42;
   const petalList = [];
-  [[10, 1.35, 0.5, 0.85], [8, 1.3, 0.46, 0.5], [6, 1.12, 0.38, 0.24], [4, 0.85, 0.28, 0.06]].forEach(([count, long, wide, open], ring) => {
+  // three rows of thin pointed petals, and between the frozen half and the burning half a clear gap
+  [[4, 1.55, 0.42, 1.05], [3, 1.3, 0.36, 0.6], [2, 0.95, 0.28, 0.2]].forEach(([count, long, wide, open]) => {
     const shape = buildPetal(long, wide, open);
-    for (let number = 0; number < count; number += 1) {
-      const turn = (number / count) * Math.PI * 2 + ring * 0.55;
-      const holder = new THREE.Group();
-      holder.rotation.y = turn;
-      const mesh = new THREE.Mesh(shape, skin[Math.sin(turn) > 0 ? 1 : 0]);
-      holder.add(mesh);
-      head.add(holder);
-      petalList.push(mesh);
+    for (const isBurning of [0, 1]) {
+      for (let number = 0; number < count; number += 1) {
+        const holder = new THREE.Group();
+        holder.rotation.y = (isBurning ? 1 : -1) * (0.45 + (number / (count - 1)) * (Math.PI - 0.9));
+        holder.position.x = isBurning ? 0.1 : -0.1;
+        const mesh = new THREE.Mesh(shape, skin[isBurning]);
+        holder.add(mesh);
+        head.add(holder);
+        petalList.push(mesh);
+      }
     }
   });
-  const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 2), new THREE.MeshBasicMaterial({color: new THREE.Color(2.4, 1.8, 0.8)}));
+  const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 2), new THREE.MeshBasicMaterial({color: new THREE.Color(1.3, 1.0, 0.5)}));
   heart.position.y = 0.16;
   head.add(heart);
   const green = new THREE.MeshStandardMaterial({color: 0x335a3c, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide, emissive: 0x0a1a10});

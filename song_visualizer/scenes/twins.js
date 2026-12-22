@@ -20,7 +20,7 @@ const TURN = 0.62;                    // how far each giant is turned from its o
 const BLADE_RISE = 0.7;               // rad: how steeply each blade goes up to where the two cross
 const GRIP_FAR = 6;                   // from a fist to where its blade is met
 const CLASH_HIGH = 15.4;
-const MERGED_SIZE = 1.75;
+const MERGED_SIZE = 2.2;
 const WAVE_HIGH = 15;
 const GUESTS = ["feathers", "birds", "rocks"];
 // every view and how far it stands: two in a row never stand equally far
@@ -29,7 +29,7 @@ const PLACE_OF_VIEW = {top: "far", epic: "far", tiny: "far", wide: "far", should
 const DUEL_VIEWS = ["feet", "shoulderL", "blade", "alongTear", "shoulderE", "helmets", "tiny", "wings", "backL", "groundSide", "epic", "backE", "top", "wide"];
 const CALM_VIEWS = ["tiny", "chest", "flower", "alongTear", "helmets", "backL", "stone", "epic", "top", "backE"];
 const MOST_OFTEN = {stone: 1, flower: 2, wide: 2};            // times in a song
-const MERGED_VIEWS = ["mergedLow", "mergedFar", "mergedFace", "mergedLow", "mergedRound", "mergedHigh"];
+const MERGED_VIEWS = ["mergedLow", "mergedFar", "mergedFace", "mergedLow", "mergedRound", "mergedRound", "mergedRound"];
 const TIDE_VIEWS = ["tideFront", "tideTower", "tideCrest", "tideSide", "tideHigh"];
 const SKY_VIEWS = ["skyRound", "skyBelow", "skyNear"];
 
@@ -141,6 +141,8 @@ export function buildTwins({renderer, song, random}) {
     last = {view, guest};
     return {t, view, guest, thread, side: random() < 0.5 ? -1 : 1, high: random()};
   });
+  // how often a view was there before, so that it comes back as another picture
+  shotList.forEach((shot, place) => { shot.nth = shotList.slice(0, place).filter((item) => item.view === shot.view).length; });
   const shotAt = (t) => shotList.findLast((shot) => shot.t <= t) ?? shotList[0];
 
   // each blow is the one its view shows whole
@@ -331,7 +333,7 @@ export function buildTwins({renderer, song, random}) {
       const wingHit = blow.kind === "wing" ? blow.hit : 0;
       const wingDrawn = blow.kind === "wing" ? blow.wind : 0;
       wing.spread = clamp(mix(0.84 + bump * 0.1, 0.42, rest) + calmFly * 0.3 + air * 0.25 + wingBlow * 0.3);
-      wing.raise = mix(0.06 + bump * 0.14, -0.2, rest) + air * Math.sin(beat.share * Math.PI * 2 + index * 0.4) * 0.34 + blow.wind * 0.3 + blow.recoil * 0.28 + wingHit * 0.3 + (isTall ? 0.26 : 0) + rushing * 0.3 + calmFly * 0.15;
+      wing.raise = mix(0.06 + bump * 0.14, -0.2, rest) + air * Math.sin(beat.share * Math.PI * 2 + index * 0.4) * 0.34 + blow.wind * 0.3 + blow.recoil * 0.28 + wingHit * 1.0 +(isTall ? 0.26 : 0) + rushing * 0.3 + calmFly * 0.15;
       wing.sweep = mix(isTall ? 0.6 : 0.42, 0.75, rest) + wingDrawn * 0.6 - wingHit * 1.75 + blow.recoil * 0.45 + blow.wind * 0.15 + rushing * 0.4;
       wing.curl = 1.6 - blow.hit * 1.2 + blow.wind * 0.8;
       wing.size = 1 + wingBlow * 0.15;
@@ -376,26 +378,32 @@ export function buildTwins({renderer, song, random}) {
       const tear = smooth(span.split - 1.6, span.split, t);
       const size = MERGED_SIZE * mix(0.82, 1, born);
       merged.size = size;
-      merged.spot.set(x * 0.5 + Math.sin(t * 47) * tear * 0.3, (1 - born) * 3 - bump * 0.3 + Math.sin(t * 1.1) * 0.5 + 1.2, -5);
-      merged.yaw = Math.sin(t * 0.35) * 0.12;
+      merged.spot.set(x * 0.5 + Math.sin(t * 47) * tear * 0.3, (1 - born) * 3 - bump * 0.3 - 0.4, -5);
+      merged.yaw = Math.sin(t * 0.35) * 0.08;
+      // the great sword in both fists: planted before him, lifted slantwise past his shoulder, and driven into the ground on a blow
+      const raised = Math.max(blow.wind, smooth(span.crash + 11, span.crash + 11.8, t) * (1 - smooth(span.crash + 16.5, span.crash + 17.3, t)));
+      const lifted = raised * (1 - blow.hit);
+      const grip = mixed.set(0, 10.9, 4.3).lerp(other.set(0.5, 11.8, 5.2), lifted);      // low enough that the fists never hide the helm
+      grip.y -= blow.hit * 0.8;
+      const way = other.set(0, -1, 0.02).lerp(f.set(-0.93, 0.36, 0.05), lifted).normalize();        // raised aside, under the chin
+      r.set(Math.cos(merged.yaw), 0, -Math.sin(merged.yaw));
+      f.set(Math.sin(merged.yaw), 0, Math.cos(merged.yaw));
       for (const [index, hand] of merged.hands.entries()) {
         const sign = index ? 1 : -1;
-        hand.at.set(merged.spot.x + sign * size * (6.6 + blow.wind * 0.8), merged.spot.y + size * (13 + blow.wind * 4 + bump * 0.6), merged.spot.z + size * (2.4 - blow.wind));
-        hand.way.set(sign * 0.55, 0.83, 0.05 - blow.wind * 0.4).normalize();
-        mixed.set(merged.spot.x + sign * size * 5.2, merged.spot.y + size * 10.4, merged.spot.z + size * 4);
-        hand.at.lerp(mixed, blow.hit);
-        hand.way.lerp(other.set(sign * 0.16, -1, 0.12).normalize(), blow.hit).normalize();
+        hand.way.copy(r).multiplyScalar(way.x).addScaledVector(UP, way.y).addScaledVector(f, way.z).normalize();
+        hand.at.copy(merged.spot).addScaledVector(r, grip.x * size).addScaledVector(UP, grip.y * size).addScaledVector(f, grip.z * size)
+          .addScaledVector(hand.way, -index * 1.8 * size);      // the second fist behind the first on the long grip
         hand.pull = 0;
-        merged.feet[index].set(merged.spot.x + sign * size * 2.6, merged.spot.y - 1.2, merged.spot.z + sign * 0.8);
+        merged.feet[index].set(merged.spot.x + sign * size * 4.5, 0, merged.spot.z + sign * size * 0.7);
       }
-      merged.wing.spread = 0.8 + born * 0.2;
-      merged.wing.raise = mix(-0.5, 0.12, born) + bump * 0.18 + blow.wind * 0.3 - blow.hit * 0.2 + (isTall ? 0.5 : 0);
-      merged.wing.sweep = (isTall ? 0.55 : 0.02) - blow.hit * 0.2;
-      merged.wing.curl = 0.6;
-      merged.wing.size = 1.85;
-      merged.lean = blow.hit * 0.16 - blow.wind * 0.08;
+      merged.wing.spread = 0.82 + born * 0.18;
+      merged.wing.raise = mix(-0.5, 0.45, born) + bump * 0.14 + blow.wind * 0.25 - blow.hit * 0.12 + (isTall ? 0.3 : 0);
+      merged.wing.sweep = (isTall ? 0.55 : 0.2) - blow.hit * 0.15;
+      merged.wing.curl = 0.5;
+      merged.wing.size = 1.28;
+      merged.lean = blow.hit * 0.08 - blow.wind * 0.04;
       merged.tear = tear;
-      clash.set(merged.spot.x, merged.spot.y + 18 * size, merged.spot.z + 6);
+      clash.set(merged.spot.x, merged.spot.y + 18 * size, merged.spot.z + 8);
     }
   };
 
@@ -450,7 +458,7 @@ export function buildTwins({renderer, song, random}) {
   const kindList = [false, true].map((isEmber) => buildKind(isEmber, uniforms));
   const giantList = [buildGiant([kindList[0], kindList[0]], {swordSides: [0]}), buildGiant([kindList[1], kindList[1]], {swordSides: [1]})];
   const mergedGiant = spanList.some((span) => span.kind === "merge") ? buildGiant(kindList, {swordSides: [0, 1], fused: buildFusedMaterial(uniforms)}) : null;
-  mergedGiant?.head.scale.setScalar(1.45);                 // the one giant wears a greater helm
+  mergedGiant?.head.scale.setScalar(2.15);                 // the one giant wears a greater helm
   scene.add(...giantList, ...(mergedGiant ? [mergedGiant] : []));
 
   // ---- 5. What bursts, worked out before the first picture ----
@@ -477,11 +485,11 @@ export function buildTwins({renderer, song, random}) {
     place(strike.t + 0.01);
     const lead = merged.seen ? merged.spot : null;
     const feetY = lead ? 0 : Math.max(0, stateList[0].spot.y);
-    const z = lead ? lead.z + 6 : stateList[0].spot.z;
+    const z = lead ? lead.z + 11 : stateList[0].spot.z;    // where the great sword's point goes in
     const x = lead ? lead.x : edgeAt(strike.t);
     if (lead || strike.kind === "wave") {                  // where the points go into the ground
       for (const side of [-1, 1]) {
-        const spot = {x: x + side * (lead ? 9 : 3.4), y: feetY + 0.5, z: z + 1.5};
+        const spot = {x: x + side * (lead ? 1.2 : 3.4), y: feetY + 0.5, z: z + 1.5};
         shardList.push({t: strike.t, ...spot, power: strike.power * 0.8});
         sparkList.push({...spot, t: strike.t, colour: side < 0 ? "#7fc4ff" : "#ffa030", count: 130, speed: 24, life: 0.9, size: 1.1, lift: 1.7});
         flashList.push({t: strike.t, ...spot, y: spot.y + 1, power: strike.power * 0.55});
@@ -547,11 +555,18 @@ export function buildTwins({renderer, song, random}) {
     return 52;
   };
   // from behind giant `index` with its wings open
-  const behind = (index, since, side) => {
+  const behind = (index, {side, nth}, since) => {
     const own = stateList[index];
     const armSign = index ? 1 : -1;
     facing(own, ahead);
     sideways(own, across);
+    if (nth > 0) {                                         // back again: from the floor at its side, up past its knees to the other
+      eye.copy(own.spot).addScaledVector(across, armSign * (13 - since)).addScaledVector(ahead, isTall ? -12 : -5);
+      eye.y = 2.6 + since * 0.5;
+      look.copy(stateList[1 - index].spot).lerp(own.spot, 0.45);
+      look.y += isTall ? 17 : 14;
+      return isTall ? 66 : 62;
+    }
     eye.copy(own.spot).addScaledVector(ahead, -(isTall ? 34 : 25) + since * 1.3).addScaledVector(across, armSign * (isTall ? 7 : 10));
     eye.y += (side > 0 ? 8 : 27) + since * 0.4;            // level with its back, or looking down over its wings
     look.copy(own.spot).lerp(stateList[1 - index].spot, 0.42);
@@ -569,7 +584,18 @@ export function buildTwins({renderer, song, random}) {
       eye.set(x + side * (isTall ? 18 : 19) - side * since * 1.6, 2.0 + since * 0.25, isTall ? 30 : 27);
       return 56;
     },
-    tiny: ({side}, since, {x}) => {
+    tiny: ({side, nth}, since, {x}) => {
+      if (nth === 0) {                                     // the first time the eye falls from far off down to the two
+        const near = smooth(0, 3.4, since);
+        look.set(x, mix(isTall ? 34 : 24, isTall ? 17 : 13, near), 0);
+        eye.set(x + side * mix(20, 8, near), mix(30, 8, near), mix(isTall ? 130 : 105, isTall ? 46 : 34, near));
+        return 48;
+      }
+      if (nth === 3) {                                     // later from high up beside the tear, across it
+        look.set(x, 8, 0);
+        eye.set(x + side * (58 - since * 4), 48 - since * 1.5, (isTall ? 76 : 50) - since * 2);
+        return 46;
+      }
       look.set(x, isTall ? 40 : 29, 0);
       eye.set(x + side * (16 - since * 2), 15, (isTall ? 148 : 128) - since * 4);
       return 44;
@@ -586,8 +612,8 @@ export function buildTwins({renderer, song, random}) {
     },
     shoulderL: (shot, since) => overShoulder(0, since),
     shoulderE: (shot, since) => overShoulder(1, since),
-    backL: ({side}, since) => behind(0, since, side),
-    backE: ({side}, since) => behind(1, since, side),
+    backL: (shot, since) => behind(0, shot, since),
+    backE: (shot, since) => behind(1, shot, since),
     helmets: ({side}, since, {x}) => {
       look.set(x, 19.2, 0);
       eye.set(x + side * (2.4 - since * 0.8), 24.5 + since * 0.2, (isTall ? 27 : 19) - since * 0.6);
@@ -622,39 +648,37 @@ export function buildTwins({renderer, song, random}) {
     },
     flower: ({side}, since) => {
       // the flower low in the picture, both of them whole behind it
-      look.copy(flowerSpot).add(middle.set(-side * 0.2, isTall ? 6.2 : 5.2, -3));
-      eye.copy(flowerSpot).add(middle.set(side * (1.6 - since * 0.3), 3.0 + since * 0.08, (isTall ? 10 : 7.6) - since * 0.25));
-      return 50;
+      look.copy(flowerSpot).add(middle.set(-side * 0.2 + 1.2, isTall ? 6 : 4.6, -3));
+      eye.copy(flowerSpot).add(middle.set(side * (1.4 - since * 0.3), 4.6 + since * 0.08, (isTall ? 9 : 6.6) - since * 0.2));
+      return isTall ? 66 : 62;
     },
     stone: ({side}, since) => {
       look.copy(stone.position).add(middle.set(isTall ? 2.4 : 5, isTall ? 8.5 : 6.8, -10));
       eye.copy(stone.position).add(middle.set(-1 + side * 0.8 - side * since * 0.15, 3.2, (isTall ? 17 : 11.5) - since * 0.25));
       return 52;
     },
-    mergedLow: ({side}, since) => {
-      look.set(merged.spot.x, isTall ? 31 : 29, merged.spot.z);
-      eye.set(merged.spot.x + side * (13 - since * 2), 2.2, isTall ? 62 : 36);
-      return 66;
+    mergedLow: ({side}, since) => {                        // from the floor close to his feet, he towers to the top
+      look.set(merged.spot.x, isTall ? 27 : 25, merged.spot.z);
+      eye.set(merged.spot.x + side * (9 - since * 2), 2.4, merged.spot.z + (isTall ? 52 : 49) - since * 1.2);
+      return isTall ? 62 : 66;
     },
-    mergedFar: ({side}, since) => {
-      look.set(merged.spot.x, 28, merged.spot.z);
-      round(look, side * (isTall ? 0.18 : 0.16) + side * since * 0.05, isTall ? -0.16 : -0.3, (isTall ? 88 : 60) - since * 2.4);
-      return 58;
+    mergedFar: ({side}, since) => {                        // a little farther, all four wings
+      look.set(merged.spot.x, isTall ? 27 : 28, merged.spot.z);
+      eye.set(merged.spot.x - side * (16 - since * 2), 3, merged.spot.z + (isTall ? 66 : 54) - since * 2.2);
+      return 60;
     },
-    mergedFace: ({side}, since) => {
-      look.set(merged.spot.x, merged.spot.y + 32, merged.spot.z);
-      eye.set(merged.spot.x + side * (9 - since * 1.4), merged.spot.y + 28 + since * 0.4, merged.spot.z + (isTall ? 40 : 28) - since * 0.8);
+    mergedFace: ({side}, since) => {                       // the split helm and the breast
+      look.set(merged.spot.x, merged.spot.y + 41, merged.spot.z);
+      eye.set(merged.spot.x + side * (8 - since), merged.spot.y + 36 + since * 0.5, merged.spot.z + (isTall ? 50 : 33) - since * 0.8);
       return 48;
     },
-    mergedRound: ({side}, since) => {
-      look.set(merged.spot.x, 26, merged.spot.z);
-      round(look, side * (0.6 - since * 0.22), -0.18, isTall ? 92 : 54);
-      return 58;
-    },
-    mergedHigh: ({side}, since) => {
-      look.set(merged.spot.x, 22, merged.spot.z);
-      round(look, side * (0.45 - since * 0.1), 0.45, (isTall ? 100 : 60) - since);
-      return 54;
+    mergedRound: (shot, since) => {                        // half a circle round him from low down, and for one second from above
+      const first = shotList.find((item) => item.view === "mergedRound");
+      const gone = shot.t + since - first.t;
+      const over = smooth(4.6, 5.0, gone) * smooth(6.0, 5.6, gone);
+      look.set(merged.spot.x, mix(isTall ? 25 : 23, 22, over), merged.spot.z);
+      round(look, first.side * (0.85 - 1.45 * clamp(gone / 10)),mix(isTall ? -0.45 : -0.42, 0.7, over), mix(isTall ? 52 : 50, isTall ? 80 : 66, over));
+      return 62;
     },
     tideFront: ({side}, since, {wave}) => {
       look.set(0, wave.high * 0.6 + 8, wave.z);
@@ -667,8 +691,8 @@ export function buildTwins({renderer, song, random}) {
       return 56;
     },
     tideCrest: ({side}, since, {x}) => {
-      look.set(x, stateList[0].spot.y + 13, stateList[0].spot.z);
-      eye.set(x + side * (9 - since * 1.6), stateList[0].spot.y + 11 + since * 0.4, stateList[0].spot.z + (isTall ? 40 : 27) - since);
+      look.set(x, stateList[0].spot.y + 14, stateList[0].spot.z);
+      eye.set(x + side * (6 - since * 1.2), stateList[0].spot.y + 19 + since * 0.4, stateList[0].spot.z + (isTall ? 44 : 31) - since);
       return 52;
     },
     tideSide: ({side}, since, {wave}) => {
@@ -735,7 +759,8 @@ export function buildTwins({renderer, song, random}) {
 
     // 2. The camera
     const flash = flashList.reduce((most, item) => (t >= item.t && t - item.t < 1.2 ? Math.max(most, item.power * Math.exp(-(t - item.t) * 8)) : most), 0);
-    flowerSpot.set(readEdge(isTall ? 27 : 23, t, x), 0, isTall ? 27 : 23);
+    // beside the tear, not on it: its petals are read against the dark floor
+    flowerSpot.set(readEdge(isTall ? 27 : 23, t, x) - 2.6, 0, isTall ? 27 : 23);
     // the named stone is seen in its own view only, at the lip of the tear, lit from it
     stone.visible = shot.view === "stone";
     stone.position.set(readEdge(13, shot.t, edgeAt(shot.t)) - (isTall ? 3.6 : 4.6), -0.1, 13);
@@ -776,14 +801,15 @@ export function buildTwins({renderer, song, random}) {
     wall.show(wave.high, wave.z);
     rubble.show(t, x, clamp((span ? 0.8 : 0.15) + now.intensity * 0.3 + beat * 0.1), shot.guest === "rocks" ? 1 : 0, {round: merged.seen ? merged.spot : null, eye: camera.position});
     falling.show(t, x, shot.guest === "feathers" ? 0.8 : findCalm(t) && !shot.guest ? 0.45 : 0, camera.position);
-    flock.visible = shot.guest === "birds";
+    flock.visible = shot.guest === "birds" || merged.seen;
     if (flock.visible) {
       const next = shotList[shotList.indexOf(shot) + 1]?.t ?? song.seconds;
-      flock.show(t, {edgeX: x, gone: clamp(since / Math.max(3, next - shot.t)) * 0.7 + 0.15, way: shot.side, share: beatNow.share, z: -16, high: 17 + shot.high * 6});
+      // beside the one giant they fly past its breast and show how great it is
+      flock.show(t, {edgeX: x, gone: clamp(since / Math.max(3, next - shot.t)) * 0.7 + 0.15, way: shot.side, share: beatNow.share, z: merged.seen ? -12 : -16, high: merged.seen ? 22 : 17 + shot.high * 6});
     }
     flower.visible = shot.view === "flower";
     flower.position.copy(flowerSpot);
-    flower.scale.setScalar(0.85);
+    flower.scale.setScalar(1.1);
     flower.bloom(beat);
     stone.glow(0.55 + beat * 1.1);
     motes.show(t, x, beat, renderer.domElement.height / 1080);
@@ -828,17 +854,17 @@ export function buildTwins({renderer, song, random}) {
     }
     if (merged.seen) {                                     // a crown of lightning stands round its helm
       mergedGiant.head.getWorldPosition(crownAt);
-      crownAt.y += 1.7 * merged.size;
-      const spot = (number, out) => out.set(crownAt.x + Math.cos(number * 0.698 + t * 0.9) * 2.6 * merged.size, crownAt.y + Math.sin(number * 2.1 + t * 2) * 0.4, crownAt.z + Math.sin(number * 0.698 + t * 0.9) * 2.6 * merged.size);
+      crownAt.y += 3.3 * merged.size;
+      const spot = (number, out) => out.set(crownAt.x + Math.cos(number * 0.698 + t * 0.9) * 3.0 * merged.size, crownAt.y + Math.sin(number * 2.1 + t * 2) * 0.4, crownAt.z + Math.sin(number * 0.698 + t * 0.9) * 3.0 * merged.size);
       for (let number = 0; number < 9; number += 1) {
         const long = (2.6 + (number % 3) * 1.4 + beat * 2.5) * merged.size;
         const colour = number % 2 ? [2.4, 1.6, 0.6] : [1.0, 1.4, 2.6];
         spot(number, from);
         to.copy(from).sub(crownAt).multiplyScalar(0.55).add(from);
         to.y += long;
-        bolts.strike(camera, from, to, {seed: tick + number * 5.7, wide: 0.2 * merged.size, jag: 0.6, rgb: colour});
+        bolts.strike(camera, from, to, {seed: tick + number * 5.7, wide: 0.11 * merged.size, jag: 0.6, rgb: colour});
         spot(number + 1, to);
-        bolts.strike(camera, from, to, {seed: tick + number * 11.3, wide: 0.13 * merged.size, jag: 0.35, rgb: colour, arc: 0.6});
+        bolts.strike(camera, from, to, {seed: tick + number * 11.3, wide: 0.07 * merged.size, jag: 0.35, rgb: colour, arc: 0.6});
       }
       if (merged.tear > 0.05) {
         mergedGiant.readCore(from);

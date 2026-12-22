@@ -36,12 +36,18 @@ const OWN_COLOUR = `
   float greyed = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
   vec3 own = pow(greyed, 1.38) * 0.9 * mix(vec3(0.36, 0.74, 1.6), vec3(1.14, 1.05, 0.9), smoothstep(0.14, 0.72, greyed));`;
 export const KEEP_COLD = `${OWN_COLOUR}
-  outgoingLight = mix(outgoingLight, own, 0.9);
+  outgoingLight = min(mix(outgoingLight, own, 0.9), vec3(0.82, 0.92, 1.1));          // never a white patch that swallows a helm
   #include <opaque_fragment>`;
 
-// The same for his ivory, whose rolled rims stay gold white
-const KEEP_IVORY = `${OWN_COLOUR}
-  outgoingLight = mix(mix(outgoingLight, own, 0.9), greyed * vec3(1.25, 0.86, 0.38) + vec3(0.12, 0.08, 0.025), rimShare * 0.9);
+// His ivory stays warm in shade: the glow of the tear comes up to him from below, from its side and round his outline. The gold keeps its shine.
+const KEEP_IVORY = `
+  float greyed = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
+  vec3 outward = inverseTransformDirection(normal, viewMatrix);
+  float grazing = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
+  vec3 ivory = pow(greyed, 1.3) * 0.72 *mix(vec3(0.98, 0.95, 0.9), vec3(1.06, 1.05, 1.0), smoothstep(0.14, 0.72, greyed));
+  ivory += diffuseColor.rgb * vec3(1.0, 0.8, 0.6) * (0.07 + 0.18 * max(-outward.y, 0.0) + 0.1 * max(outward.x, 0.0) + 0.24 * grazing);
+  vec3 gold = vec3(dot(outgoingLight, vec3(0.3, 0.55, 0.15))) * vec3(1.25, 0.98, 0.52) + vec3(0.05, 0.035, 0.008);
+  outgoingLight = mix(mix(outgoingLight, ivory, 0.88), gold, rimShare * 0.92);
   #include <opaque_fragment>`;
 
 // Clear ice with light inside: deep blue where one looks into it, white at its rims, with veins that shine on the beat
@@ -101,7 +107,7 @@ export function buildFusedMaterial(uniforms) {
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 p = vSpot;
         float swirl = soft3(p * 0.85 + vec3(0.0, -uTime * 0.55, 0.0)) * 0.65 + soft3(p * 2.1 + vec3(3.0, -uTime * 0.9, 0.0)) * 0.35;
-        float flow = p.x * 0.8 + (swirl - 0.5) * 4.2;
+        float flow = p.x * 0.6 + (swirl - 0.5) * 3.6 + sin(p.y * 3.1 + swirl * 5.0 + uTime * 1.2) * 0.75;        // long tongues of each reach into the other
         molten = smoothstep(-0.1, 0.1, flow);
         seam = exp(-abs(flow) * 7.0);
         rimShare = smoothstep(0.5, 0.62, vEdge) * smoothstep(0.25, 0.6, abs(p.x));
@@ -134,7 +140,7 @@ function buildPlateMaterial(isEmber, uniforms) {
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 p = vSpot;
         fadeFine = clamp(1.4 - length(fwidth(p)) * 4.0, 0.0, 1.0);
-        rimShare = smoothstep(0.5, 0.62, vEdge);
+        rimShare = ${isEmber ? "smoothstep(0.5, 0.62, vEdge)" : "smoothstep(0.73, 0.78, vEdge)"};        // his gold is a fine line
         float cloud = soft3(p * 1.1) * 0.6 + soft3(p * 3.3) * 0.4;
         float grit = soft3(p * 9.0);
         ${isEmber ? `
@@ -159,14 +165,16 @@ function buildPlateMaterial(isEmber, uniforms) {
         float crack = (1.0 - smoothstep(0.004, 0.018, abs(soft3(p * 3.6 + soft3(p * 8.0) * 0.5 + 21.0) - 0.5))) * smoothstep(0.45, 0.65, soft3(p * 1.3 + 9.0)) * fadeFine;
         float frost = smoothstep(0.62, 0.8, soft3(p * 2.0 + 17.0) * 0.6 + soft3(p * 7.0) * 0.25 + vEdge * 0.4);
         lineShare = engraved;
-        plateHigh = -engraved * 0.06 - crack * 0.025 + frost * soft3(p * 16.0) * 0.03 * fadeFine + rimShare * 0.02;
+        // the lines are cut into the ivory, old cracks cross it and its edges are worn and chipped
+        float worn = smoothstep(0.55, 0.72, vEdge) * smoothstep(0.45, 0.7, soft3(p * 6.0 + 5.0));
+        plateHigh = -engraved * 0.11 - crack * 0.04 - worn * 0.05 + frost * soft3(p * 16.0) * 0.03 * fadeFine + rimShare * 0.02;
         diffuseColor.rgb *= 0.82 + cloud * 0.34;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.95, 1.0), frost * 0.75);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.24, 0.5), max(engraved * 0.85, crack * 0.7));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.7, 0.32), rimShare);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.95, 1.0), frost * 0.55);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.2, 0.11), max(engraved * 0.75, max(crack * 0.85, worn * 0.6)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.64, 0.25), rimShare);
         `}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(${isEmber ? "roughness + (cloud - 0.5) * 0.45 - rimShare * 0.2" : "roughness + (cloud - 0.5) * 0.2 - rimShare * 0.1"}, 0.16, 1.0);`)
+        roughnessFactor = clamp(${isEmber ? "roughness + (cloud - 0.5) * 0.45 - rimShare * 0.2" : "roughness + (cloud - 0.5) * 0.2 - rimShare * 0.3"}, 0.16, 1.0);`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalness, 0.9, rimShare);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = bumpBy(-vViewPosition, normal, plateHigh);")
@@ -176,7 +184,7 @@ function buildPlateMaterial(isEmber, uniforms) {
         totalEmissiveRadiance += mix(vec3(1.5, 0.2, 0.01), vec3(2.2, 0.85, 0.12), lineShare * flow * 0.6) * lineShare * flow * (0.85 + uBeat * 1.5);
         totalEmissiveRadiance += vec3(0.75, 0.16, 0.02) * rimShare * (0.3 + uBeat * 0.7);
         ` : `
-        totalEmissiveRadiance += vec3(0.2, 0.65, 1.3) * lineShare * (0.1 + uBeat * 1.4) + vec3(0.5, 0.36, 0.14) * rimShare * (0.08 + uBeat * 0.3);
+        totalEmissiveRadiance += vec3(0.2, 0.65, 1.3) * lineShare * uBeat * 0.7 + vec3(0.5, 0.36, 0.14) * rimShare * uBeat * 0.3;
         `}`);
     if (!isEmber) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", KEEP_IVORY);
   };
@@ -229,7 +237,8 @@ export function buildKind(isEmber, uniforms) {
     under: new THREE.MeshStandardMaterial(isEmber ? {color: 0x17100f, roughness: 0.5, metalness: 0.7, flatShading: true} : {color: 0x1d3c6e, roughness: 0.75, metalness: 0.2, flatShading: true, emissive: 0x06162e}),
     ice: isEmber ? null : buildIceMaterial(uniforms),
     cloth: isEmber ? null : buildClothMaterial(uniforms),
-    glow: isEmber ? glow(3.2, 0.95, 0.12) : glow(0.7, 2.1, 3.4),
+    inner: isEmber ? null : glow(1.7, 1.15, 0.55),           // the light that shows in the gaps between his plates
+    glow:isEmber ? glow(3.2, 0.95, 0.12) : glow(0.7, 2.1, 3.4),
     blade: isEmber ? new THREE.MeshStandardMaterial({color: 0x191210, roughness: 0.3, metalness: 0.8, flatShading: true, emissive: 0x3a0a02})
                    : new THREE.MeshPhysicalMaterial({color: 0x86c2f0, roughness: 0.1, metalness: 0.6, clearcoat: 1, flatShading: true, emissive: 0x0c3058, iridescence: 0.5}),
   };
@@ -303,6 +312,109 @@ function buildPanel(material, {wide, long, x, z, turn}) {
 const buildRodOf = (top, foot) => asPlate(new THREE.CylinderGeometry(top, foot, 1, 9, 1, false), 0);
 const limbUnder = (length, top, foot) => asPlate(new THREE.CylinderGeometry(top, foot, length, 10, 1, true).translate(0, -length / 2, 0), 0);
 const buildRing = (radius, thick) => asPlate(new THREE.TorusGeometry(radius, thick, 8, 24), 0.8);
+
+// A line of light that runs round a body part, seen in the gap between two of its plates
+const buildSeam = (wide, deep, y, thick = 0.07, from = 0, arc = Math.PI * 2) =>
+  asPlate(new THREE.TorusGeometry(1, thick / wide, 6, 28, arc).rotateX(Math.PI / 2).rotateY(from).scale(wide, 1, deep).translate(0, y, 0), 0);
+
+// The arm, the belly and the back of the one of light: thick plates one over another, their gold edges fine, with light in the gaps
+const LIGHT_PLATE = {thick: 0.2, rim: 0.035};
+function buildLightUpperArm() {
+  return [[0.55, 1.65, 0.7, 0.82], [1.78, 2.6, 0.64, 0.77], [2.73, 3.45, 0.57, 0.72]]
+    .map(([from, to, top, foot]) => buildSleeve(UPPER_ARM, (v) => mix(top, foot, v * v), {from, to, nv: 5, ...LIGHT_PLATE}));
+}
+function buildLightForeArm() {
+  const shell = (a0, a1) => buildSleeve(FORE_ARM, (v) => 0.6 + Math.sin(Math.min(1, v * 1.5) * Math.PI) * 0.22 - v * 0.14, {from: 0.3, to: 2.75, a0, a1, nv: 8, ...LIGHT_PLATE});
+
+  return [shell(-Math.PI + 0.16, -0.16), shell(0.16, Math.PI - 0.16),
+          buildSleeve(FORE_ARM, (v) => 0.5 + v * 0.22, {from: 2.9, to: 3.66, nv: 4, ...LIGHT_PLATE}),
+          buildSleeve(FORE_ARM, (v) => 0.66 + v * 0.14, {from: -0.05, to: 0.75, nv: 3, ...LIGHT_PLATE})];
+}
+function buildLightBack(side) {
+  return [0, 1, 2, 3].map((number) => buildSheet((u, v) => {
+    const x = side * mix(0.12, 2.1 - number * 0.28, u);
+    const y = 3.5 - number * 0.82 - v * 0.95 - u * 0.25;
+    return at.set(x, y, -(1.42 - number * 0.09 + v * 0.3) + (Math.abs(x) / 2.5) ** 2 * 0.8);
+  }, {nu: 9, nv: 4, middle: (spot) => new THREE.Vector3(spot.x * 0.4, spot.y, 1), ...LIGHT_PLATE}));
+}
+
+// What the merged one carries more than each of the two: ledges like the courses of a wall on the breast, and battlements round the neck
+function buildBastion(side) {
+  const ledgeList = [0, 1, 2].map((number) => buildSheet((u, v) => {
+    const x = side * mix(0.16, 2.5 - number * 0.45, u);
+    const y = 3.35 - number * 0.85 - v * 0.5 + u * 0.25;
+    return at.set(x, y, 2.3 - number * 0.2 + v * 0.22 - (Math.abs(x) / 3) ** 2 * 1.1);
+  }, {nu: 9, nv: 3, thick: 0.24, rim: 0.05, middle: (spot) => new THREE.Vector3(spot.x * 0.4, spot.y, -1)}));
+  const merlonList = [0.35, 0.85, 1.35, 1.85, 2.3].map((angle, number) =>
+    asPlate(new THREE.BoxGeometry(0.42, 0.75 + (number % 2) * 0.45, 0.3).rotateY(side * angle).translate(side * Math.sin(angle) * 1.75, 4.35 + (number % 2) * 0.22, Math.cos(angle) * 1.2 - 0.1), 0.5));
+
+  return [...ledgeList, ...merlonList];
+}
+
+// The one great sword of both, along +x from the fist at the guard: one half of the blade ice, the other cooled lava
+function buildGreatSword(kindList) {
+  const group = new THREE.Group();
+  kindList.forEach((kind, index) => {
+    const half = index ? -1 : 1;
+    const blade = new THREE.Mesh(buildFin([[1.3, 0], [1.3, half * 0.95], [3.2, half * 0.7], [6.5, half * 0.85], [10.2, half * 1.08], [11.6, half * 0.62], [14, 0]], 0.26), kind.blade);
+    blade.castShadow = true;
+    const edge = new THREE.CatmullRomCurve3([[1.4, half * 0.99], [3.2, half * 0.74], [6.5, half * 0.89], [10.2, half * 1.12], [11.6, half * 0.66], [14, 0]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "catmullrom", 0.05);
+    group.add(blade, new THREE.Mesh(new THREE.TubeGeometry(edge, 40, 0.075, 6, false), kind.glow));
+    fill(group, kind.plate, [buildFin([[0.7, 0], [0.9, half * 1.0], [0.3, half * 2.6], [1.9, half * 1.8], [1.5, half * 0.6], [1.9, 0]], 0.5),
+                             asPlate(new THREE.CylinderGeometry(0.26, 0.28, 3.6, 8, 1, true, index ? 0 : Math.PI, Math.PI).rotateZ(Math.PI / 2).translate(-1.1, 0, 0), 0.15),
+                             buildRing(0.3, 0.06).rotateY(Math.PI / 2).translate(index ? -0.75 : -1.25, 0, 0), buildEgg(0.42, 0.4, 0.4, 1).translate(-3.05 - index * 0.05, 0, 0)]);
+  });
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.12, 0.72).translate(7, 0, 0), new THREE.MeshBasicMaterial({color: new THREE.Color(2.6, 2.0, 1.1)})));
+
+  return group;
+}
+
+// A vein of light or of fire that leaves its own half over the breast and runs far into the other one
+function buildVein(colour, towards, y, rise) {
+  const way = new THREE.CatmullRomCurve3([[-1.0, 0], [-0.35, 0.3], [0.15, -0.12], [0.9, 0.38], [1.7, 0.1], [2.6, 0.55]].map(([x, up]) => {
+    const spot = towards * x;
+    return new THREE.Vector3(spot, y + up * rise, 2.62 - (spot / 2.6) ** 2 * 1.1);        // before the breast is broadened
+  }));
+
+  return new THREE.Mesh(new THREE.TubeGeometry(way, 40, 0.085, 6, false), new THREE.MeshBasicMaterial({color: new THREE.Color(...colour)}));
+}
+
+// The merged one is built broad: a breast like a fortress, great limbs, legs set wide, its wings rooted far back
+function broaden({hips, waist, chest, neck, armList, legList, wingList, lowerList, coreList}) {
+  const widen = (group, x, y, z) => {
+    for (const item of group.children) {
+      if (item.isMesh && !coreList.includes(item)) {
+        item.scale.set(x, y, z);
+        item.position.x *= x;
+        item.position.z *= z;
+      }
+    }
+  };
+  widen(chest, 1.5, 1.08, 1.45);
+  widen(waist, 1.6, 1, 1.45);
+  widen(hips, 1.6, 1.05, 1.4);
+  widen(neck, 1.55, 2.4, 1.45);
+  neck.position.y += 1.75;                                  // the helm stands clear above the breast
+  neck.position.z += 0.7;
+  for (const core of coreList) core.position.z = 3.75;
+  for (const arm of armList) {
+    arm.shoulder.position.x *= 1.45;
+    arm.pauldron.scale.setScalar(1.5);
+    widen(arm.upper, 1.55, 1, 1.55);
+    widen(arm.fore, 1.65, 1, 1.65);
+    arm.hand.scale.setScalar(1.55);
+  }
+  for (const leg of legList) {
+    leg.far = 2.3;
+    widen(leg.thigh, 1.75, 1, 1.75);
+    widen(leg.shin, 1.8, 1, 1.8);
+    leg.foot.scale.setScalar(1.7);
+  }
+  for (const wing of [...wingList, ...lowerList]) {
+    wing.position.x *= 1.5;
+    wing.position.z -= 1.2;
+  }
+}
 
 // Meshes of one bone: all its pieces of one material in one mesh
 function fill(group, material, pieceList) {
@@ -567,7 +679,11 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
                             buildRing(0.36, 0.09).translate(0, 0.4, 1.13)]);
     // the waist: narrow lames one over another
     fill(waist, kind.under, [asPlate(new THREE.CylinderGeometry(0.95, 0.95, 2.6, 12, 1, true, index ? 0 : Math.PI, Math.PI).scale(1, 1, 0.75).translate(0, 1.2, 0), 0)]);
-    fill(waist, body_, [0, 1, 2].map((number) => band(number * 0.64 - 0.1, number * 0.64 + 0.72, (v) => mix(1.2, 1.3, v) + number * 0.09, (v) => mix(0.93, 1.02, v) + number * 0.08, {keel: 0.12, dip: 0.3})));
+    fill(waist, body_, [0, 1, 2].map((number) => band(number * 0.68 - 0.1, number * 0.68 + (isLight ? 0.46 : 0.72), (v) => mix(1.2, 1.36, v) + number * 0.09, (v) => mix(0.93, 1.08, v) + number * 0.08,
+                                                     {keel: 0.12, dip: 0.3, sheet: isLight ? LIGHT_PLATE : {}})));
+    if (isLight) fill(waist, kind.inner, [0, 1, 2].map((number) => buildSeam(1.25 + number * 0.09, 0.98 + number * 0.08, number * 0.68 - 0.18, 0.07, 0, Math.PI)));
+    if (isLight && !fused) fill(chest, body_, buildLightBack(side));
+    if (fused) fill(chest, body_, buildBastion(side));
     // the breast: broad and bulged, with a second plate on it, and the closing over the shoulders
     fill(chest, kind.under, [buildEgg(1.7, 1.9, 1.05).translate(side * 0.35, 1.8, 0)]);
     if (isLight) {                                        // inlays of clear ice on the breast and shards at the collar
@@ -635,7 +751,10 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
     ]);
     if (fused && index === 0) {                            // the helm of the merged one is split down the middle by a line of white gold
       const split = new THREE.CatmullRomCurve3([[0, -1.25, 1.02], [0, -0.45, 1.2], [0, 0.3, 1.27], [0, 0.95, 0.86], [0, 1.22, 0.05], [0, 0.95, -0.75]].map((point) => new THREE.Vector3(...point)));
-      head.add(new THREE.Mesh(new THREE.TubeGeometry(split, 24, 0.05, 6, false), new THREE.MeshBasicMaterial({color: new THREE.Color(3, 2.3, 1.2)})));
+      head.add(new THREE.Mesh(new THREE.TubeGeometry(split, 24, 0.085, 6, false), new THREE.MeshBasicMaterial({color: new THREE.Color(3, 2.3, 1.2)})));
+      for (const [towards, y, rise, colour] of [[1, 3.0, 0.9, [0.6, 1.7, 3.2]], [-1, 2.35, 0.8, [3.2, 0.9, 0.08]], [1, 1.05, -0.7, [0.6, 1.7, 3.2]], [-1, 0.45, -0.9, [3.2, 0.9, 0.08]]]) {
+        chest.add(buildVein(colour, towards, y, rise));
+      }
     }
     // the slit of light in place of eyes, and the breathing lines
     const slit = new THREE.CatmullRomCurve3([[side * 0.05, -0.01, 1.18], [side * 0.36, 0.11, 1.06], [side * 0.7, 0.3, 0.66]].map((point) => new THREE.Vector3(...point)));
@@ -676,21 +795,26 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
     root.add(upper, fore, hand);
     fill(upper, kind.under, [limbUnder(UPPER_ARM, 0.56, 0.44), buildEgg(...(isLight ? [0.48, 0.48, 0.48] : [0.7, 0.7, 0.7]), 1), buildEgg(0.46, 0.46, 0.46, 1).translate(0, -UPPER_ARM, 0)]);
     if (isLight) fill(fore, kind.ice, [buildCrystal([side * 0.1, -0.25, -0.5], [side * 0.3, 0.7, -0.8], 1.9, 0.22), buildCrystal([side * 0.55, -1.7, -0.1], [side, 0.55, -0.3], 1.0, 0.15)]);
-    fill(upper, kind.plate, [buildSleeve(UPPER_ARM, (v) => 0.73 - v * 0.17 + Math.sin(v * Math.PI) * 0.08, {from: 0.7, to: 3.35}),
-                             buildSleeve(UPPER_ARM, (v) => 0.62 + v * 0.06, {from: 3.0, to: 3.45, nv: 2, rim: 0.07})]);
+    fill(upper, kind.plate, isLight ? buildLightUpperArm() : [buildSleeve(UPPER_ARM, (v) => 0.73 - v * 0.17 + Math.sin(v * Math.PI) * 0.08, {from: 0.7, to: 3.35}),
+                                                              buildSleeve(UPPER_ARM, (v) => 0.62 + v * 0.06, {from: 3.0, to: 3.45, nv: 2, rim: 0.07})]);
     fill(fore, kind.under, [limbUnder(FORE_ARM, 0.46, 0.34)]);
-    fill(fore, kind.plate, [buildSleeve(FORE_ARM, (v) => 0.55 + Math.sin(Math.min(1, v * 1.5) * Math.PI) * 0.22 - v * 0.14, {from: 0.3, to: 3.2}),
-                            buildSleeve(FORE_ARM, (v) => 0.45 + v * v * 0.24, {from: 2.95, to: 3.66, nv: 4}),
+    fill(fore, kind.plate, [...(isLight ? buildLightForeArm() : [buildSleeve(FORE_ARM, (v) => 0.55 + Math.sin(Math.min(1, v * 1.5) * Math.PI) * 0.22 - v * 0.14, {from: 0.3, to: 3.2}),
+                                                                 buildSleeve(FORE_ARM, (v) => 0.45 + v * v * 0.24, {from: 2.95, to: 3.66, nv: 4})]),
                             buildCap(0.66, 0.62, 0.66, {to: 0.55}).rotateX(-Math.PI / 2).translate(0, 0, -0.15),
                             buildFin([[0, 0], [1.3, 0.75], [0.35, -0.75]], 0.12).rotateY(Math.PI / 2).translate(0, -0.1, -0.55)]);
+    if (isLight) {
+      fill(upper, kind.inner, [buildSeam(0.63, 0.63, -1.71), buildSeam(0.58, 0.58, -2.66)]);
+      fill(fore, kind.inner, [buildSeam(0.56, 0.56, -2.83), buildSeam(0.62, 0.62, -0.8),
+                              ...[-1, 1].map((half) => asPlate(new THREE.BoxGeometry(0.09, 2.2, 0.09).translate(0, -1.55, half * 0.66), 0))]);
+    }
     const isArmed = swordSides.includes(index);
     fill(hand, kind.plate, buildHand(isArmed ? 1.45 : 0.42));
     let sword = null;
-    if (isArmed) {
-      sword = buildSword(kind);
+    if (isArmed && !(fused && index)) {                    // the merged one holds one great sword in both hands
+      sword = fused ? buildGreatSword(kindList) : buildSword(kind);
       root.add(sword);
     }
-    armList.push({side, index, shoulder, pauldron, upper, fore, hand, sword, wrist: new THREE.Vector3(), grip: new THREE.Vector3()});
+    armList.push({side, index, shoulder, pauldron, upper, fore, hand, sword, holds: isArmed, wrist: new THREE.Vector3(), grip: new THREE.Vector3()});
 
     // leg
     const thigh = new THREE.Group();
@@ -723,7 +847,7 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
       asPlate(new THREE.BoxGeometry(1.15, 0.22, 2.4).translate(0, -ANKLE_HIGH + 0.11, 0.45), 0.2),
       buildCap(0.62, 0.55, 0.66, {to: 0.7}).translate(0, -0.1, -0.08),
     ]);
-    legList.push({side, thigh, shin, foot});
+    legList.push({side, thigh, shin, foot, far: 1.1});
 
     const wing = buildWing(kind, side);
     wing.position.set(side * 1.15, 2.9, -1.75);
@@ -737,7 +861,9 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
     }
   });
 
-  const [from, to, target, way, bend, pole, axisX, axisY, axisZ, middle] = Array.from({length: 10}, () => new THREE.Vector3());
+  if (fused) broaden({hips, waist, chest, neck, armList, legList, wingList, lowerList, coreList});
+
+  const [from, to, target, way, bend, pole, axisX, axisY, axisZ, middle] =Array.from({length: 10}, () => new THREE.Vector3());
   const matrix = new THREE.Matrix4();
   const quaternion = new THREE.Quaternion();
   const inverse = new THREE.Matrix4();
@@ -799,7 +925,7 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
       // the wrist stands back from the middle of the fist
       middle.copy(target).sub(from).normalize();
       to.copy(target).addScaledVector(middle, -0.95);
-      reach(from, to, UPPER_ARM, FORE_ARM, none.set(side * 1, -0.55, -0.75));
+      reach(from, to, UPPER_ARM, FORE_ARM, none.set(side * 1, fused ? -0.4 : -0.55, fused ? 0.15 : -0.75));
       arm.pauldron.position.copy(arm.shoulder.position).add(middle.set(side * 0.35, 0.3, 0));
       const raised = clamp((bend.y - from.y) / UPPER_ARM + 0.6, 0, 1.3);
       arm.pauldron.rotation.set(0, 0, side * (raised * 0.42 - 0.12));
@@ -808,7 +934,7 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
       // the hand: its grip along the sword, the rest along the forearm
       bladeWay.copy(hand.way).transformDirection(inverse);
       way.subVectors(to, bend).normalize();
-      if (arm.sword) {
+      if (arm.holds) {
         axisX.copy(bladeWay);
         axisY.copy(way).addScaledVector(axisX, -way.dot(axisX)).negate();
         if (axisY.lengthSq() < 1e-4) axisY.set(0, 1, 0).addScaledVector(axisX, -axisX.y);
@@ -821,7 +947,7 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
       }
       arm.hand.position.copy(to);
       arm.hand.quaternion.setFromRotationMatrix(matrix.makeBasis(axisX, axisY, axisZ));
-      arm.grip.set(0, -1.0, 0.3).applyQuaternion(arm.hand.quaternion).add(to);
+      arm.grip.set(0, -1.0, 0.3).multiplyScalar(arm.hand.scale.x).applyQuaternion(arm.hand.quaternion).add(to);
       if (arm.sword) {
         arm.sword.position.copy(arm.grip);
         if (hand.pull > 0) {                                // at a blow the blade goes through the spot where the two meet
@@ -832,13 +958,14 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
         if (axisY.lengthSq() < 1e-4) axisY.set(0, 1, 0);
         axisZ.crossVectors(bladeWay, axisY);
         arm.sword.quaternion.setFromRotationMatrix(matrix.makeBasis(bladeWay, axisY, axisZ));
+        if (fused) arm.sword.scale.y = bladeWay.y < 0 ? -1 : 1;        // the ice half stays on the ice side
       }
     }
 
     for (const leg of legList) {
-      inRoot(hips, middle.set(leg.side * 1.1, -0.35, 0), from);
+      inRoot(hips, middle.set(leg.side * leg.far, -0.35, 0), from);
       const stands = feet?.[leg.side > 0 ? 1 : 0];
-      if (stands) to.copy(stands).applyMatrix4(inverse).setY(to.y + ANKLE_HIGH);
+      if (stands) to.copy(stands).applyMatrix4(inverse).setY(to.y + ANKLE_HIGH * leg.foot.scale.y);
       else to.set(leg.side * 1.5, from.y - 9.0 + (leg.side > 0 ? 0.9 : 0) + Math.sin(now * 1.7 + leg.side) * 0.25, leg.side > 0 ? 0.4 : -1.6);
       reach(from, to, THIGH, SHIN, none.set(leg.side * 0.22, 0, 1));
       aim(leg.thigh, from, bend, front.set(leg.side * 0.2, 0, 1));
@@ -852,9 +979,9 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
       item.scale.setScalar(wing.size ?? 1);
       item.pose({...wing, now, readGlow});
     });
-    lowerList.forEach((item) => {                          // the lower pair of the merged one points out and down
-      item.scale.setScalar((wing.size ?? 1) * 0.74);
-      item.pose({...wing, spread: wing.spread * 0.95, raise: wing.raise * 0.5 - 1.0, sweep: wing.sweep + 0.12, now: now + 0.4, readGlow});
+    lowerList.forEach((item) => {                          // the lower pair of the merged one sweeps out and back, clear of the legs
+      item.scale.setScalar((wing.size ?? 1) * 0.8);
+      item.pose({...wing, spread: wing.spread * 0.95, raise: wing.raise - 0.4, sweep: wing.sweep + 0.6, now: now + 0.4, readGlow});
     });
     for (const item of coreList) item.scale.setScalar(core);
     root.updateMatrixWorld(true);
