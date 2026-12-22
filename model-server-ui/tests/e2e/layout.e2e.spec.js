@@ -6,7 +6,7 @@ import {expectInScreen, expectScrollsToLast, expectTapSize} from "./page_checks.
 import {checkAndShoot, goToTool, layoutOf, openApp, openHistory, press, SCREENSHOT_DIR, TOOL_TITLE_DICT, waitForModels} from "./helpers.js";
 
 fs.mkdirSync(SCREENSHOT_DIR, {recursive: true});
-const TOOL_WITH_MODEL_LIST = ["speak", "transcribe", "music", "draw", "cut-out", "points", "svg", "presenter"];
+const TOOL_WITH_MODEL_LIST = ["speak", "transcribe", "music", "draw", "cut-out", "points", "svg", "presenter", "song-video"];
 
 for (const scheme of ["light", "dark"]) {
   test.describe(`in the ${scheme} scheme`, () => {

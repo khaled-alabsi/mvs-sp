@@ -10,6 +10,7 @@ export const KIND_LIST = [
   {kind: "pointing", noun: "point-finding"},
   {kind: "svg-drawing", noun: "SVG-drawing"},
   {kind: "presenter", noun: "presenter"},
+  {kind: "song-video", noun: "song-video"},
 ];
 
 export const MEMORY_GROUP_LIST = [

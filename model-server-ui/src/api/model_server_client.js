@@ -218,13 +218,26 @@ export async function drawSvg({image, model, signal}) {
   return {model: reply.model, svg};
 }
 
-// ---- presenter clips -----------------------------------------------------------------------------------------------
+// ---- videos: presenter clips and song videos -----------------------------------------------------------------------
 
 export async function startPresenterClip({face, audio, signal}) {
   const form = new FormData();
   form.append("input_reference", face, PICTURE_FILE_NAME);
   form.append("audio", audio, audio.name || AUDIO_FILE_NAME);
   form.append("prompt", PRESENTER_PROMPT);
+  const response = await send("/videos", {method: "POST", form, signal});
+  return readJson(response);
+}
+
+// Start the video of a song. `seed` and `smear` (the motion blur) are left out when empty, so the server's own apply.
+export async function startSongVideo({model, song, effect, size, seed, smear, signal}) {
+  const form = new FormData();
+  form.append("audio", song, song.name || AUDIO_FILE_NAME);
+  for (const [name, value] of Object.entries({model, effect, size, seed, smear})) {
+    if (value !== undefined && value !== null && value !== "") {
+      form.append(name, String(value));
+    }
+  }
   const response = await send("/videos", {method: "POST", form, signal});
   return readJson(response);
 }

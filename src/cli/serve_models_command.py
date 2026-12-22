@@ -207,7 +207,8 @@ def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec
                                        load_note=f"{model.full_name} runs in Wan2GP, a program of its own for each shot, "
                                                  f"so it holds no memory between shots")
           for model in video_generation_service.VIDEO_MODEL_LIST],
-        _build_own_process_residency(model_id=song_visualizer_service.SONG_VISUALIZER_NAME, kind="video",
+        _build_own_process_residency(model_id=song_visualizer_service.SONG_VISUALIZER_NAME,
+                                     kind=song_visualizer_service.SONG_VIDEO_KIND,
                                      load_note="Song Visualizer draws in a program of its own for each song, so it holds no "
                                                "memory between songs"),
         _build_own_process_residency(model_id=voice_split_service.DEMUCS_MODEL.name, kind="audio-separation",

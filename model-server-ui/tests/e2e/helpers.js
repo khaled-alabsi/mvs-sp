@@ -8,11 +8,12 @@ export const SCREENSHOT_DIR = path.resolve(process.cwd(), "../temp/model-server-
 
 export const TOOL_TITLE_DICT = {
   speak: "Speak text", voices: "Voices", transcribe: "Write down a recording", music: "Make music", draw: "Draw a picture",
-  "cut-out": "Cut out", points: "Find points", svg: "Redraw as SVG", presenter: "Presenter clip", models: "Models",
+  "cut-out": "Cut out", points: "Find points", svg: "Redraw as SVG", presenter: "Presenter clip",
+  "song-video": "Song video", models: "Models",
 };
 const GROUP_OF_TOOL = {
   speak: "Sound", voices: "Sound", transcribe: "Sound", music: "Sound", draw: "Pictures", "cut-out": "Pictures", points: "Pictures",
-  svg: "Pictures", presenter: "Video", models: "Server",
+  svg: "Pictures", presenter: "Video", "song-video": "Video", models: "Server",
 };
 
 // "wide" (1440 and up), "laptop" (1100), "tablet" (768) or "phone" (under 768).

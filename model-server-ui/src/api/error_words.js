@@ -2,7 +2,8 @@
 
 export const SETUP_COMMAND = "mvs-sp setup-model-server";
 const FIELD_NAME_LIST = ["model", "voice", "input", "language", "speed", "seconds", "prompt", "size", "seed", "steps", "guidance",
-                         "image", "file", "name", "description", "loaded", "keep_others", "face", "audio"];
+                         "image", "file", "name", "description", "loaded", "keep_others", "face", "audio",
+                         "effect", "smear"];
 const MAC_ONLY_TOOL_LIST = ["Find points", "Redraw as SVG"];
 
 // Give me the field a server message names ("seconds must be at most 30"), or "" when it names none.

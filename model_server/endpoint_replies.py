@@ -133,7 +133,7 @@ def _list_installed_kind_by_name(handles: HostHandles) -> list[tuple[str, str]]:
         kind_by_name_list.extend((model, "video") for model in handles.video_model_name_list
                                  if model not in handles.missing_model_name_list)
     if handles.make_song_video is not None:
-        kind_by_name_list.append((handles.song_video_model_name, "video"))
+        kind_by_name_list.append((handles.song_video_model_name, "song-video"))
     if handles.split_voice is not None and handles.audio_separation_model_name not in handles.missing_model_name_list:
         kind_by_name_list.append((handles.audio_separation_model_name, "audio-separation"))
 

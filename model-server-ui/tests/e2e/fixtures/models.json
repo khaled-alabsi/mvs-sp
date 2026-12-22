@@ -11,6 +11,7 @@
   {"id": "zonos3", "object": "model", "owned_by": "mvs-sp", "kind": "speech", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": false, "memory_control": "server"},
   {"id": "whisper-small", "object": "model", "owned_by": "mvs-sp", "kind": "transcription", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": false, "memory_control": "server"},
   {"id": "flashhead", "object": "model", "owned_by": "mvs-sp", "kind": "presenter", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": null, "memory_control": "own-process"},
+  {"id": "song-visualizer", "object": "model", "owned_by": "mvs-sp", "kind": "song-video", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": null, "memory_control": "own-process"},
   {"id": "ben3", "object": "model", "owned_by": "mvs-sp", "kind": "background-removal", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": false, "memory_control": "server"},
   {"id": "molmo3", "object": "model", "owned_by": "mvs-sp", "kind": "pointing", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": false, "memory_control": "server"},
   {"id": "unlimited-svg", "object": "model", "owned_by": "mvs-sp", "kind": "svg-drawing", "device": "mlx", "installed": true, "available": true, "unavailable_reason": null, "loaded": null, "memory_control": "own-process"},

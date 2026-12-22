@@ -28,6 +28,8 @@ export const TOOL_LIST = [
    summary: "Redraws a picture as an SVG drawing you can edit. It takes 1 to 2.5 minutes."},
   {id: "presenter", group: "video", title: "Presenter clip", kind: "presenter", endpoint: "POST /v1/videos",
    summary: "Makes a clip of a face that speaks a recording."},
+  {id: "song-video", group: "video", title: "Song video", kind: "song-video", endpoint: "POST /v1/videos",
+   summary: "Draws a video that moves with the drums, the beats and the loud parts of a song."},
   {id: "models", group: "server", title: "Models", kind: "", endpoint: "GET, PATCH /v1/models",
    summary: "Shows every model the server offers and loads or frees each one in memory."},
 ];

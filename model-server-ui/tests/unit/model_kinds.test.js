@@ -9,7 +9,7 @@ const real = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../e2
 describe("the kinds of model", () => {
   it("names every kind the live server lists", () => {
     const kindSet = new Set(real.map((model) => model.kind));
-    expect([...kindSet].sort()).toEqual(["background-removal", "image", "music", "pointing", "presenter", "speech", "svg-drawing", "transcription"]);
+    expect([...kindSet].sort()).toEqual(["background-removal", "image", "music", "pointing", "presenter", "song-video", "speech", "svg-drawing", "transcription"]);
     for (const kind of kindSet) {
       expect(KIND_LIST.some((entry) => entry.kind === kind), kind).toBe(true);
     }

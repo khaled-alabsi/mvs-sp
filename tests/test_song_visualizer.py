@@ -146,7 +146,7 @@ def test_the_model_list_names_song_visualizer_and_its_record_names_every_effect(
     with _serve(_build_server(_StandInDrawer())) as url:
         _, listed = _fetch(f"{url}/models")
         _, record = _fetch(f"{url}/models/{NAME}")
-    assert [(entry["id"], entry["kind"]) for entry in json.loads(listed)["data"]] == [(NAME, "video")]
+    assert [(entry["id"], entry["kind"]) for entry in json.loads(listed)["data"]] == [(NAME, "song-video")]
     assert json.loads(record)["details"]["effects"] == dict(song_visualizer_service.EFFECT_LIST)
 
 

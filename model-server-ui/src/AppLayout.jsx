@@ -20,6 +20,7 @@ import {ModelsScreen} from "./tools/ModelsScreen.jsx";
 import {MusicTool} from "./tools/MusicTool.jsx";
 import {PointsTool} from "./tools/PointsTool.jsx";
 import {PresenterTool} from "./tools/PresenterTool.jsx";
+import {SongVideoTool} from "./tools/SongVideoTool.jsx";
 import {SpeakTool} from "./tools/SpeakTool.jsx";
 import {SvgTool} from "./tools/SvgTool.jsx";
 import {TranscribeTool} from "./tools/TranscribeTool.jsx";
@@ -28,7 +29,7 @@ import {useWorkbench} from "./workbench_context.jsx";
 
 const TOOL_COMPONENT_DICT = {
   speak: SpeakTool, voices: VoicesTool, transcribe: TranscribeTool, music: MusicTool, draw: DrawTool, "cut-out": CutOutTool,
-  points: PointsTool, svg: SvgTool, presenter: PresenterTool, models: ModelsScreen,
+  points: PointsTool, svg: SvgTool, presenter: PresenterTool, "song-video": SongVideoTool, models: ModelsScreen,
 };
 const GROUP_ICON_DICT = {sound: IconWaveSine, pictures: IconPhoto, video: IconMovie, server: IconServer2};
 const SWITCHER_LIMIT = 3;   // up to this many tools in a group, the phone shows them as buttons; more become a dropdown

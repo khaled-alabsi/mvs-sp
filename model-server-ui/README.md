@@ -1,8 +1,8 @@
 # Model workbench
 
 A web app for the model server. One screen for every endpoint it offers: speak text, voices, write down a recording, make
-music, draw a picture, cut out, find points, redraw as SVG, presenter clip, and the models in memory. It fits a phone (from 320 px),
-a tablet, a laptop and a big screen, in a light and a dark colour scheme.
+music, draw a picture, cut out, find points, redraw as SVG, presenter clip, song video, and the models in memory. It fits a phone
+(from 320 px), a tablet, a laptop and a big screen, in a light and a dark colour scheme.
 
 Each tool has a dropdown of every model the server lists, with a switch "Swap" (default, frees the previous model of that kind) or
 "Keep both loaded", and an (i) button per model with its full name, size, licence and the facts the server knows. A model that

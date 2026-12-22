@@ -17,6 +17,7 @@ from models.song_video_request import SongVideoRequest
 from models.video_generation_errors import VideoNotMadeError
 
 SONG_VISUALIZER_NAME = "song-visualizer"
+SONG_VIDEO_KIND = "song-video"                                # a kind of its own: a "video" model makes a shot from words
 EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `visualizer_page.html`, each with what it shows
                ("reactor", "rings of blocks round a ball of energy, with block people who rise and dance"),
                ("city", "a neon city by the water with fireworks and lightning"),
@@ -75,7 +76,7 @@ def find_unavailable_reason() -> str | None:
 def describe_song_visualizer() -> dict:
     """Give me what `GET /v1/models/song-visualizer` says of it, in the shape every model's record has."""
 
-    return {"kind": "video", "install_name": SONG_VISUALIZER_NAME, "name": "Song Visualizer", "maker": "this program",
+    return {"kind": SONG_VIDEO_KIND, "install_name": SONG_VISUALIZER_NAME, "name": "Song Visualizer", "maker": "this program",
             "repository": "https://github.com/khaled-alabsi/mvs-sp", "huggingface_url": None, "licence": "AGPL-3.0",
             "does": "Draws a video that moves with a song: send the song as `audio` and an `effect`; no AI model",
             "is_gated": False, "size_on_disk_bytes": None, "memory_gb": 1.0, "seconds_per_item": 200,

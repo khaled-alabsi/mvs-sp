@@ -11,11 +11,12 @@ import {useWorkbench} from "../workbench_context.jsx";
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {dateStyle: "short", timeStyle: "short"});
 
-// Where a result can go on: a picture to the picture tools and the presenter's face, a recording to the presenter's narration
-// and to writing down.
+// Where a result can go on: a picture to the picture tools and the presenter's face, a recording to the presenter's narration,
+// to writing down and to a song video.
 const USE_IN_DICT = {
   picture: [["cut-out", "Cut out"], ["points", "Find points"], ["svg", "Redraw as SVG"], ["presenter", "Presenter clip, as the face"]],
-  audio: [["transcribe", "Write down a recording"], ["presenter", "Presenter clip, as the narration"]],
+  audio: [["transcribe", "Write down a recording"], ["presenter", "Presenter clip, as the narration"],
+          ["song-video", "Song video, as the song"]],
 };
 
 export function summariseEntry(entry) {
