@@ -29,6 +29,7 @@ from services import image_generation_service
 from services import music_generation_service
 from services import photo_upscale_service
 from services import pointing_service
+from services import small_voice_service
 from services import svg_drawing_service
 from services import velvet_speech_service
 from services import vidu_avatar_service
@@ -58,7 +59,7 @@ def list_server_models(platform_name: str = sys.platform) -> list[ServerModelSpe
     """Give me every model the model server can install on this system: the allowed image models (an mflux one only on
     macOS, where Apple's MLX runs), BEN3, 4xNomos8kDAT, on macOS Molmo 3 and Unlimited SVG, which run on MLX too, VelvetVoice's voice,
     which runs on the processor, the six music models, Vidu S3 Avatar, the two video models and Demucs, each of which the
-    server lists as unavailable on a machine that cannot run it."""
+    server lists as unavailable on a machine that cannot run it, and the small voices Kokoro and Piper, which run everywhere."""
 
     is_mac = platform_name == "darwin"
     image_spec_list = [spec for spec in image_generation_service.MODEL_LIST if spec.runner != "mflux" or is_mac]
@@ -73,7 +74,7 @@ def list_server_models(platform_name: str = sys.platform) -> list[ServerModelSpe
     return [*image_model_list, background_removal_service.BEN3_MODEL, photo_upscale_service.NOMOS_MODEL, *mlx_model_list,
             velvet_speech_service.VELVETVOICE_MODEL, *music_generation_service.MUSIC_MODEL_LIST,
             vidu_avatar_service.VIDU_AVATAR_MODEL, *video_generation_service.VIDEO_MODEL_LIST,
-            voice_split_service.DEMUCS_MODEL]
+            voice_split_service.DEMUCS_MODEL, *small_voice_service.SETUP_MODEL_LIST]
 
 
 def _list_repositories(model: ServerModelSpec) -> list[tuple[str, tuple[str, ...]]]:

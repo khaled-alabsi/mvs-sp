@@ -37,8 +37,8 @@ MFLUX_NAME_LIST = [spec.name for spec in image_generation_service.MODEL_LIST if 
 IMAGE_NAME_LIST = [spec.name for spec in image_generation_service.MODEL_LIST]
 MUSIC_NAME_LIST = [spec.name for spec in music_generation_service.MUSIC_MODEL_LIST]
 PRESENTER_NAME_LIST = [vidu_avatar_service.VIDU_AVATAR_MODEL.name]      # the presenter the setup installs; FlashHead is set up by hand
-# what follows the music models in the setup's list: the presenter, the two video models and the voice split
-TAIL_NAME_LIST = [*PRESENTER_NAME_LIST, "wan2.1-vace-1.3b", "wan2.1-t2v-1.3b", "htdemucs"]
+# what follows the music models in the setup's list: the presenter, the two video models, the voice split and the small voices
+TAIL_NAME_LIST = [*PRESENTER_NAME_LIST, "wan2.1-vace-1.3b", "wan2.1-t2v-1.3b", "htdemucs", "kokoro", "piper"]
 
 
 class _StandInHfApi:

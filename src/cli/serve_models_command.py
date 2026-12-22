@@ -41,6 +41,7 @@ from services import presenter_service
 from services import presenter_wire_service
 from services import saved_voice_service
 from services import server_model_service
+from services import small_voice_service
 from services import song_visualizer_service
 from services import svg_drawing_service
 from services import tiny_voca_speech_service
@@ -100,6 +101,8 @@ def _find_unavailable_reason(model_id: str,
         return vidu_avatar_service.find_unavailable_reason()
     if model_id in [model.name for model in video_generation_service.VIDEO_MODEL_LIST]:
         return video_generation_service.find_unavailable_reason()
+    if model_id in [model.name for model in small_voice_service.SETUP_MODEL_LIST]:
+        return small_voice_service.find_unavailable_reason(model_id=model_id)
     if model_id == song_visualizer_service.SONG_VISUALIZER_NAME:
         return song_visualizer_service.find_unavailable_reason()
     if model_id == voice_split_service.DEMUCS_MODEL.name:

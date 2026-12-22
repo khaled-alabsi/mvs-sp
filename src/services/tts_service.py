@@ -33,6 +33,7 @@ from services import pocket_english_speech_service
 from services import pocket_speech_service
 from services import pronunciation_service
 from services import saved_voice_service
+from services import small_voice_service
 from services import speech_wire_service
 from services import tiny_voca_speech_service
 from services import velvet_speech_service
@@ -41,12 +42,11 @@ from services import word_recording_service
 from services import zonos3_speech_service
 from utils import srt_utils
 
-ASSET_DIR = config.PLAYBOOK_ROOT / "assets" / "downloaded"   # what `fetch-assets` downloads
 CACHE_DIR = config.PLAYBOOK_ROOT / ".cache" / "tts"          # one WAV per distinct (engine, voice, speed, text)
 WORD_RECORDING_PEAK = 0.9                                     # a real recording's peak, near the voices' own
-KOKORO_MODEL = ASSET_DIR / "kokoro" / "kokoro-v1.0.int8.onnx"  # Kokoro-82M, int8, Apache-2.0 weights
-KOKORO_VOICES = ASSET_DIR / "kokoro" / "voices-v1.0.bin"      # Kokoro's voice table
-PIPER_DIR = ASSET_DIR / "piper"                               # Piper voices: `<voice>.onnx` with `<voice>.onnx.json`
+KOKORO_MODEL = small_voice_service.KOKORO_MODEL                # Kokoro-82M, int8, Apache-2.0 weights
+KOKORO_VOICES = small_voice_service.KOKORO_VOICES              # Kokoro's voice table
+PIPER_DIR = small_voice_service.PIPER_DIR                      # Piper voices: `<voice>.onnx` with `<voice>.onnx.json`
 KOKORO_LANGUAGES = {"en": "en-us"}                            # Kokoro's language code per `--language`
 # a presenter face's own voice is a Kokoro voice id, spoken by Kokoro itself or copied by Chatterbox, in English only
 FACE_VOICE_LANGUAGE = "en"
@@ -88,7 +88,8 @@ class NarrationUnavailable(RuntimeError):
 def _load_kokoro():
     for path in (KOKORO_MODEL, KOKORO_VOICES):
         if not path.is_file():
-            raise NarrationUnavailable(f"{path.name} is missing in {path.parent}: run `mvs fetch-assets`")
+            raise NarrationUnavailable(f"{path.name} is missing in {path.parent}: run "
+                                       f"`{small_voice_service.SETUP_COMMAND} --models kokoro`")
     _set_phonemizer_to_errors_only()
     # imported here: a model package, which only the model server's computer has
     kokoro_onnx = importlib.import_module("kokoro_onnx")
@@ -122,7 +123,8 @@ def _speak_kokoro(text: str,
 def _load_piper(voice: str):
     model = PIPER_DIR / f"{voice}.onnx"
     if not model.is_file() or not model.with_suffix(".onnx.json").is_file():
-        raise NarrationUnavailable(f"Piper voice {voice} is missing in {PIPER_DIR}: run `mvs fetch-assets`")
+        raise NarrationUnavailable(f"Piper voice {voice} is missing in {PIPER_DIR}: run "
+                                   f"`{small_voice_service.SETUP_COMMAND} --models piper`")
 
     piper = importlib.import_module("piper")        # a model package: only the model server's computer has it
 

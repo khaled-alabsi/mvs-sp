@@ -150,7 +150,8 @@ def list_model_id_list() -> list[str]:
 
     setup_name_list = [spec.name for spec in server_model_service.list_server_models(platform_name="darwin")]
     velvet_id_list = [model_id for model_id, install_name in INSTALL_NAME_DICT.items() if install_name in setup_name_list]
-    not_engine_name_list = [name for name in setup_name_list if name not in INSTALL_NAME_DICT.values()]
+    not_engine_name_list = [name for name in setup_name_list
+                            if name not in INSTALL_NAME_DICT.values() and name not in speech_engine_facts.ENGINE_FACT_DICT]
 
     return [*speech_engine_facts.ENGINE_FACT_DICT, *velvet_id_list, *not_engine_name_list]
 
@@ -165,7 +166,8 @@ def describe_model(model_id: str) -> dict | None:
         return None
     if model_id == song_visualizer_service.SONG_VISUALIZER_NAME:   # no model: nothing to install and no files to measure
         return song_visualizer_service.describe_song_visualizer()
-    spec = _find_server_model(model_id=model_id)
+    # a voice engine has its facts and its files in lists of their own, also when the setup installs it (Kokoro, Piper)
+    spec = None if model_id in speech_engine_facts.ENGINE_FACT_DICT else _find_server_model(model_id=model_id)
     image_spec = _find_image_model(model_id=model_id)
     if image_spec is not None:
         facts = _build_image_facts(spec=image_spec)

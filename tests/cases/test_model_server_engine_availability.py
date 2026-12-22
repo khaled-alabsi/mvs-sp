@@ -249,18 +249,20 @@ def test_velvet_whose_package_is_missing_says_which_package_and_where_it_is_pinn
     harness.check("an installed package gives no reason", present_reason is None, str(present_reason))
 
 
-def test_the_serve_models_command_asks_each_engine_whether_it_can_run_here():
+def test_the_serve_models_command_asks_each_engine_whether_it_can_run_here(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)       # a computer with no Kokoro files
     saved_narration = config.settings.narration
     machine = _PocketMachine(is_downloaded=False)
     saved_url = _set_nano_url(url=_find_closed_url())
     config.settings.narration = saved_narration.model_copy(update={"ming": config.MingSettings()})
     try:
         reason_by_model = {model: serve_models_command._find_unavailable_reason(model_id=model, backend="mlx")
-                           for model in ("pocket", "ming", "nano", "kokoro")}
+                           for model in ("pocket", "ming", "nano", "kokoro", "chatterbox")}
     finally:
         config.settings.narration = saved_narration
         machine.restore()
         _set_nano_url(url=saved_url)
-    harness.check("Pocket, Ming and Nano each give a reason, and Kokoro none",
-                  all(reason_by_model[model] for model in ("pocket", "ming", "nano")) and reason_by_model["kokoro"] is None,
+    needing_list = [reason_by_model[model] for model in ("pocket", "ming", "nano", "kokoro")]
+    harness.check("Pocket, Ming, Nano and Kokoro each give a reason, and Chatterbox none",
+                  all(needing_list) and reason_by_model["chatterbox"] is None,
                   str(reason_by_model))
