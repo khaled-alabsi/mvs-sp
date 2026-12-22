@@ -47,7 +47,7 @@ export class Song {
   // The beat from the first second to the last: [{t, s}]. Where no beat was found, the same step goes on from drum hit to drum hit.
   // `s` says how loud the song is there
   buildPulse() {
-    const beatList = this.pulse ?? this.beats;                 // a song read before `pulse` was written has only `beats`
+    const beatList = this.steadyBeats ?? this.beats;           // a song read before `steadyBeats` was written has only `beats`
     const stepList = beatList.slice(1).map((beat, place) => beat - beatList[place]).sort((one, two) => one - two);
     const step = stepList[Math.floor(stepList.length / 2)] ?? 60 / (this.tempo || 120);
     const hitList = [...this.kicks, ...this.snares];

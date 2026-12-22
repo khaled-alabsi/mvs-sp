@@ -115,8 +115,8 @@ def analyze_song(song: Path) -> dict:
     tempo, beat_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time")
     beat_list = [round(float(beat), 3) for beat in beat_array]
     # The same beat, also through the parts with soft drums, where the list above ends. The older scenes keep the list above
-    _, pulse_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time", trim=False)
-    pulse_list = _move_to_attacks(wave=wave, beat_array=pulse_array)
+    _, steady_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time", trim=False)
+    steady_list = _move_to_attacks(wave=wave, beat_array=steady_array)
     point_array = np.linspace(0, HOP * 1.2, WAVE_POINTS).astype(int)
     padded = np.pad(wave, (0, HOP * 2)) / (np.abs(wave).max() + 1e-9)
     wave_array = np.array([padded[frame * HOP + point_array] for frame in range(frame_count)])
@@ -127,7 +127,7 @@ def analyze_song(song: Path) -> dict:
             "kicks": _find_hits(spectrum=spectrum, hertz=KICK_HZ, least_gap_seconds=0.2),
             "snares": _find_hits(spectrum=spectrum, hertz=SNARE_HZ, least_gap_seconds=0.12),
             "hats": _find_hits(spectrum=spectrum, hertz=HAT_HZ, least_gap_seconds=0.08),
-            "beats": beat_list, "pulse": pulse_list, "parts": _find_parts(bands=bands, loudness=loudness, beat_list=beat_list)}
+            "beats": beat_list, "steadyBeats": steady_list, "parts": _find_parts(bands=bands, loudness=loudness, beat_list=beat_list)}
 
 
 if __name__ == "__main__":
