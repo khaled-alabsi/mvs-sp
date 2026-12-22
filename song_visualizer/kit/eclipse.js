@@ -60,8 +60,10 @@ export const SKY = `${NOISE}
     vec2 unit = p / max(r, 0.0001);
     float angle = atan(p.x, p.y + 0.00001);
     float outer = max(r - 1.0, 0.0);
+    // the streamers die away softly towards the horizon, so the far sea never cuts them off in a straight line
+    float low = mix(1.0, smoothstep(-0.015, 0.125, way.y), smoothstep(0.02, 0.4, outer));
     // a large sun has a corona shorter beside itself, so that it stays a sun and not a wheel
-    float size = clamp(pow(0.115 / sunR, 0.55), 0.55, 1.0);
+    float size =clamp(pow(0.115 / sunR, 0.55), 0.55, 1.0);
     float flow = soft(vec3(unit * 5.0, r * 1.5 - now * 0.8));
     float fine = soft(vec3(unit * 19.0 + flow, r * 2.6 - now * 1.5));
     float hair = pow(soft(vec3(unit * 46.0, r * 0.7 - now * 0.45)), 2.0);
@@ -85,6 +87,7 @@ export const SKY = `${NOISE}
     float tip = 1.18 + peakList[one] * 1.95 * size * reach;
     vec2 bead = vec2((fract(along) - 0.5) * r * ${(Math.PI / RAYS).toFixed(5)}, r - tip);
     sum += vec3(1.2, 0.5, 0.18) * exp(-dot(bead, bead) * 1400.0 / size) * ignited * (0.2 + peakList[one] * 0.9);
+    sum *= low;
     // 3. the rim, and loops of fire that stand on it
     float thin = mix(1.0, 0.16, rough_);
     sum += vec3(1.3, 0.72, 0.36) * exp(-abs(r - 1.0) * 75.0 * thin / max(size, 0.6)) * (0.55 + fine) * (1.0 - rough_ * 0.55);
@@ -191,6 +194,10 @@ export const HEIGHT = `uniform float swell, rift, seaTime, surge, surgeHigh; uni
       float ragged = 0.62 + 0.3 * sin(p.y * 0.23 + seaTime * 2.6 + sin(p.y * 0.11) * 3.0) * sin(p.y * 0.57 - seaTime * 4.0) + 0.2 * sin(p.y * 1.05 + p.x * 0.8 + sin(p.y * 0.39 + seaTime) * 4.0 + seaTime * 6.0) * sin(p.y * 0.71 - seaTime * 3.0);
       float wall = (away - wide * 1.4) / (away < wide * 1.4 ? 0.9 : 3.4);
       sum += rift * ahead * (exp(-abs(wall) * 1.3) * 4.2 * ragged - smoothstep(wide * 1.35, wide * 0.4, away) * 7.0);
+      // the walls are broken water: lumps and tongues of every size run up them
+      float lumps = sin(p.x * 1.9 + sin(p.y * 0.83) * 3.0 + seaTime * 7.0) * sin(p.y * 1.57 + sin(p.x * 0.71) * 2.0 - seaTime * 8.0) * 0.62
+                  + sin(p.x * 3.7 + p.y * 2.9 + sin(p.y * 1.3) * 2.0 + seaTime * 11.0) * 0.24 + sin(p.y * 6.1 - p.x * 2.3 + seaTime * 13.0) * 0.1;
+      sum += rift * ahead * exp(-abs(wall) * 1.1) * lumps * 1.25;
     }
     for (int number = 0; number < ${RINGS}; number++) {
       vec4 ring = ringList[number];
@@ -206,7 +213,7 @@ export function buildEclipse() {
                  opened: {value: 0}, flash: {value: 0}, shock: {value: 9}, rage: {value: 0}, reach: {value: 1}, storm: {value: 0}, stormSide: {value: 1},
                  bandList: {value: new Array(RAYS).fill(0)}, peakList: {value: new Array(RAYS).fill(0)}};
   const water = {swell: {value: 1}, rift: {value: 0}, seaTime: {value: 0}, surge: {value: -500}, surgeHigh: {value: 0}, ringList: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}};
-  const extra = {beatAge: {value: 9}, beatPower: {value: 0}, wallList: {value: Array.from({length: WALL_COUNT}, () => new THREE.Vector4())},
+  const extra = {beatAge: {value: 9}, beatPower: {value: 0}, pulseRing: {value: new THREE.Vector4()},wallList: {value: Array.from({length: WALL_COUNT}, () => new THREE.Vector4())},
                  footList: {value: Array.from({length: FOOT_COUNT}, () => new THREE.Vector3())}};
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 32), new THREE.ShaderMaterial({
@@ -228,7 +235,7 @@ export function buildEclipse() {
     vertexShader: `${HEIGHT} varying vec3 vPlace; varying float vHigh;
       void main() { vec3 place = position; vHigh = highAt(place.xz); place.y += vHigh; vPlace = place; gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0); }`,
     fragmentShader: `${SKY} ${HEIGHT} ${WALLS}
-      uniform float beatAge, beatPower; uniform vec4 wallList[${WALL_COUNT}]; uniform vec3 footList[${FOOT_COUNT}]; varying vec3 vPlace; varying float vHigh;
+      uniform float beatAge, beatPower; uniform vec4 pulseRing; uniform vec4 wallList[${WALL_COUNT}]; uniform vec3 footList[${FOOT_COUNT}]; varying vec3 vPlace; varying float vHigh;
       void main() {
         vec2 p = vPlace.xz;
         float far = length(vPlace - cameraPosition);
@@ -257,6 +264,13 @@ export function buildEclipse() {
         float net = pow(clamp(1.0 - abs(soft(vec3(p * 0.33 + slope, seaTime * 0.3)) - soft(vec3(p * 0.37 - slope, 9.0 - seaTime * 0.25))) * 1.7, 0.0, 1.0), 10.0);
         float front = (p.y + 330.0 - beatAge * 640.0) / (7.0 + far * 0.05);
         colour += vec3(1.25, 0.2, 0.045) * exp(-front * front) * max(0.0, 1.0 - beatAge * 1.6) * beatPower * (0.05 + net * 0.8 + max(slope.y, 0.0) * 0.6) * lit;
+        // in the calm parts every beat drops a bright ring on the water before the eye: {x, z, its age, how strong}
+        if (pulseRing.w > 0.001) {
+          float reach_ = distance(p, pulseRing.xy) + (soft(vec3(p * 0.7, seaTime)) - 0.5) * 2.6 + (soft(vec3(p * 0.16, 5.0)) - 0.5) * 4.0;
+          float one = reach_ - 1.0 - pulseRing.z * 30.0, two = reach_ - pulseRing.z * 19.0 + 1.5;
+          float ring = exp(-one * one * 0.9) + exp(-two * two * 1.6) * 0.5 * step(0.08, pulseRing.z);
+          colour += vec3(1.5, 0.45, 0.1) * ring * pulseRing.w * exp(-pulseRing.z * 3.2) * (0.55 + max(slope.y, 0.0) * 2.0 + skin);
+        }
         // the light that shafts out of the torn sun lies on the water in long bands towards the eye
         if (opened > 0.015) {
           vec2 from_ = p - cameraPosition.xz;
@@ -297,10 +311,24 @@ export function buildEclipse() {
             // water pouring down: dark, thin and red at its crest, with a few falling threads of foam
             float fall = soft(vec3(p.x * 2.6, p.y * 1.5, vHigh * 0.8 + seaTime * 6.0));
             float thread = pow(clamp(soft(vec3(p.x * 5.0, p.y * 3.3, vHigh * 0.5 + seaTime * 9.0)) * 1.6 - 0.55, 0.0, 1.0), 2.0);
-            vec3 sheet = vec3(0.012, 0.002, 0.006) + min(skyAt(mirror, 0.0), vec3(0.5, 0.14, 0.1)) * skin * 0.16;
-            sheet += vec3(0.3, 0.025, 0.006) * smoothstep(2.4, 4.6, vHigh) * (0.4 + fall) + vec3(0.55, 0.09, 0.012) * pow(fall, 4.0) * smoothstep(3.5, 0.0, vHigh) * 2.2;
+            float chop = heap(vec3(p.x * 4.0, p.y * 3.0, vHigh * 2.0 + seaTime * 7.0));
+            vec3 sheet = vec3(0.006, 0.0015, 0.008) + min(skyAt(mirror, 0.0), vec3(0.45, 0.12, 0.1)) * skin * 0.1 * smoothstep(0.35, 0.65, chop);
+            sheet += vec3(0.2, 0.016, 0.005) * smoothstep(1.8, 4.6, vHigh) * fall * chop * 1.6 + vec3(0.55, 0.09, 0.012) * pow(fall, 4.0) * smoothstep(3.0, 0.0, vHigh) * 1.6;
             sheet += vec3(0.42, 0.16, 0.09) * thread * 0.55;
+            // foam on the crest, thick and torn, and running down from it in clots
+            float speck = soft(vec3(p * 9.0, seaTime * 6.0));
+            float crest = smoothstep(2.2, 4.0, vHigh + (chop - 0.5) * 3.2) * smoothstep(0.36, 0.62, speck * 0.55 + chop * 0.55);
+            float clot = smoothstep(0.62, 0.75, fall * 0.6 + speck * 0.45) * smoothstep(0.8, 2.6, vHigh);
+            sheet = mix(sheet, vec3(0.6, 0.27, 0.2) * (0.55 + speck * 0.8) * (0.8 + beat * 0.4), clamp(crest + clot * 0.6, 0.0, 0.92));
             colour = mix(colour, sheet, walled);
+          }
+          // the heaped water further out and close to the eye is as broken: dark, mottled, with torn foam where it stands highest
+          float heaped = smoothstep(0.5, 2.0, vHigh) * (1.0 - walled) * min(rift * 1.5, 1.0);
+          if (heaped > 0.001) {
+            float lump = heap(vec3(p.x * 1.6, p.y * 1.3, seaTime * 3.0)), bits = soft(vec3(p * 6.5, seaTime * 5.0));
+            vec3 broken = min(colour, vec3(0.5, 0.17, 0.1)) * (0.12 + 0.85 * smoothstep(0.3, 0.75, lump)) * vec3(1.0, 0.62, 0.5) + vec3(0.07, 0.006, 0.004) * bits;
+            broken = mix(broken, vec3(0.55, 0.24, 0.17) * (0.5 + bits * 0.9), smoothstep(0.58, 0.72, lump * 0.55 + bits * 0.5) * smoothstep(1.4, 3.2, vHigh) * 0.85);
+            colour = mix(colour, broken, heaped);
           }
           float hot = pow(clamp(lava * 1.35 - 0.12 + (soft(vec3(p * 1.3, seaTime * 2.4)) - 0.5) * 0.5, 0.0, 1.0), 3.0);
           vec3 river = fireRamp(0.92 - hot * 1.15) * (0.18 + hot * 1.35) * (0.85 + beat * 0.6);
@@ -323,7 +351,7 @@ export function buildEclipse() {
         }
         foam += smoothstep(1.3, 2.5, vHigh / max(swell, 0.1) * 0.6 + froth * 1.6) * smoothstep(0.55, 0.75, froth) * 0.3 * swell * calm * step(rift, 0.001);
         colour = mix(colour, vec3(0.3, 0.07, 0.048) * power + vec3(0.14, 0.15, 0.34) * bolt, clamp(foam * 0.75 * smoothstep(0.3, 0.75, soft(vec3(p * 5.0, seaTime * 2.0))) * 1.5, 0.0, 0.7));
-        colour += vec3(0.08, 0.09, 0.2) * bolt * (0.1 + max(slope.x, 0.0));
+        colour += vec3(0.08, 0.09, 0.2) * bolt * (0.1 + clamp(slope.x, 0.0, 0.5)) * (1.0 - 0.8 * min(rift, 1.0));      // the chasm's steep walls would turn blue all over
         colour = mix(colour, hazeAt(look), smoothstep(140.0, 520.0, far));
         gl_FragColor = vec4(colour, 1.0);
       }`}));

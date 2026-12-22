@@ -10,7 +10,6 @@
 // No stone may cover the sun or fill much of the picture: before the first frame each view is looked through, and what would do so is left out.
 import * as THREE from "three";
 import {buildStones} from "../kit/basalt.js";
-import {buildBreaker} from "../kit/breaker.js";
 import {buildCrust} from "../kit/crust.js";
 import {buildEclipse, RAYS, WALL_COUNT} from "../kit/eclipse.js";
 import {buildArcs, buildAsh, buildBolt, buildFireWalls, buildMeteors, buildSpray} from "../kit/solarfire.js";
@@ -37,7 +36,10 @@ const WALL_SPEED = 58;               // so fast
 const MOST_SHARE = 0.2;              // of the picture that one stone may fill
 const EVENTS = ["maw", "flares", "rift"];
 const WILD_VIEWS = {maw: ["close", "worm", "steep", "fly", "arc"], flares: ["worm", "close", "steep", "wide", "fly"], rift: ["high", "worm", "close", "steep", "fly"]};
-const CALM_VIEWS = ["fly", "pillar", "steep", "arc", "under", "strafe", "glide", "side", "high"];
+const CALM_VIEWS = ["fly", "pillar", "arc", "strafe", "glide", "side", "high"];
+// after the kick the sun has another size and height in each view: [times its size, radians higher]
+const VIEW_SUN = {close: [1.1, -0.035], worm: [0.68, -0.03], fly: [0.8, 0.075], arc: [0.95, 0.04], wide: [0.74, 0.085], steep: [0.9, 0], high: [0.62, 0.02],
+                  glide: [0.8, 0.09], side: [1.08, -0.04], strafe: [0.9, 0.05], pillar: [1.12, 0.015]};
 const GUESTS = ["stars", "rock", "storm", "ash"];
 const riftLine = (z) => Math.sin(z * 0.055 + 1) * 4 + Math.sin(z * 0.17) * 1.4;        // the same as in the sea's shader
 
@@ -100,12 +102,19 @@ export function buildBlackSun({renderer, song, random}) {
     if (!guestBag.length) guestBag = shuffle([...GUESTS]);
     if (guestBag[0] === lastGuest) guestBag.push(guestBag.shift());
     lastGuest = guestBag.shift();
-    let name = calmBag.shift();
-    if (name === "under" && sunAtTime(t + 2).wide > 0.19) name = "glide";         // a large sun would be hidden by the wave's lip
-    return {t, side, name, guest: name === "steep" ? "ash" : lastGuest};           // looking down, only what falls is seen
+    return {t, side, name: calmBag.shift(), guest: lastGuest};
   });
   shotList.forEach((shot, number) => { shot.number = number; shot.to = shotList[number + 1]?.t ?? song.seconds; });
   const shotAt = (t) => shotList.findLast((shot) => shot.t <= t) ?? shotList[0];
+
+  // the sun as one view has it. `level` is how high the view tilts for it, so that what `VIEW_SUN` adds is seen on the picture
+  const seenAt = (shot, t) => {
+    const {wide, high} = sunAtTime(t);
+    const [times, over] = VIEW_SUN[shot.name] ?? [1, 0];
+    const built = smooth(payoff - 0.05, payoff + 0.5, t);
+    const large = wide * mix(1, times, built);
+    return {wide: large, high: mix(high, Math.max(0.15, large + 0.045) + over, built), level: high};
+  };
 
   // 4. The camera. `way` is how far the eye has come in this view; `level` views look at the sun and tilt up with it
   const VIEWS = {
@@ -114,10 +123,9 @@ export function buildBlackSun({renderer, song, random}) {
     burst: (age) => ({at: [0, 10, 4 + age * 3], pitch: 0.13, yaw: 0, fov: mix(isTall ? 44 : 42, 62, smooth(0, 1.6, age)), level: true}),
     glide: (age, side, way) => ({at: [side * (10 - way * 0.4), 4.2, 34 - way * 1.2], pitch: 0.135, yaw: side * 0.04, fov: 50, level: true}),
     // fast and low, between columns
-    fly: (age, side, way) => ({at: [side * 6 + Math.sin(way * 0.13) * 2.6, 2.6 + Math.sin(age * 1.7) * 0.5, 34 - way * 3.2], pitch: 0.17, yaw: side * 0.02 + Math.sin(way * 0.13) * 0.05, fov: 72, level: true, roll: -Math.cos(way * 0.13) * 0.09}),
-    skim: (age, side, way) => ({at: [side * 3, 1.4 + Math.sin(age * 1.3) * 0.3, 30 - way * 2.4], pitch: 0.2, yaw: -side * (isTall ? 0.01 : 0.08), fov: 70, level: true, roll: side * 0.05}),
+    fly: (age, side, way) => ({at: [side * 6 + Math.sin(way * 0.13) * 2.6, 2.6 + Math.sin(age * 1.7) * 0.5, 34 - way * 3.2], pitch: 0.17, yaw: -side * 0.17 + Math.sin(way * 0.13) * 0.05, fov: 72, level: true, roll: -Math.cos(way * 0.13) * 0.09}),
     // a long lens into the large sun
-    close: (age, side, way) => ({at: [side * 2, 7, 12 - way * 0.4], pitch: 0.2, yaw: side * 0.02, fov: (isTall ? 50 : 55) - smooth(0, 4, age) * 4, level: true, roll: side * (0.1 - age * 0.02)}),
+    close: (age, side, way) => ({at: [side * 2, 7 + age * 1.4, 12 - way * 0.4], pitch: 0.2, yaw: side * 0.24, fov: (isTall ? 50 : 55) - smooth(0, 4, age) * 4, level: true, roll: side * (0.1 - age * 0.02)}),
     // from just over the water, a very wide lens, the sun off to one side
     worm: (age, side, way) => ({at: [side * 10, 1.0 + age * 0.15, 16 - way * 1.8], pitch: 0.2, yaw: side * 0.3, fov: 78, level: true, roll: side * (0.13 - age * 0.015)}),
     // a slow half circle round the middle of the sea
@@ -135,17 +143,15 @@ export function buildBlackSun({renderer, song, random}) {
     },
     side: (age, side, way) => ({at: [side * (isTall ? 12 : 34), 3.5 + age * 0.9, -14 - way], pitch: 0.13, yaw: side * (isTall ? 0.1 : 0.34), fov: 52, level: true, roll: side * 0.025}),
     pillar: (age, side, way) => ({at: [side * 2, 2.0 + age * 1.1, 28 - way * 0.9], pitch: 0.19, yaw: side * 0.02, fov: 58, level: true}),
-    // under the lip of a wave that breaks over the eye
-    under: (age, side, way) => ({at: [side * 2, 2.6, 12 - way * 0.6], pitch: 0.2, yaw: -side * 0.03, fov: 64, level: true, wave: smooth(0, 3.6, age), roll: side * 0.04}),
   };
   const aimAt = (lens, shot, t) => {
     const view = VIEWS[shot.name](t - shot.t, shot.side, (wayAt(t) - wayAt(shot.t)) * 3);
-    const sun = sunAtTime(t);
+    const sun = seenAt(shot, t);
     // a large sun stays whole: the view tilts up to it and turns towards it
-    const lift = Math.max(0, sun.high - SUN_HIGH);
+    const lift = Math.max(0, sun.level - SUN_HIGH);
     const large = smooth(SUN_LOUD - 0.04, SUN_EXTREME, sun.wide);
     const pitch = view.level ? mix(view.pitch, Math.max(view.pitch, 0.12), large) + lift * 1.12 : view.pitch;
-    const most = mix(0.6, isTall ? 0.04 : 0.3, large);          // so far the sun may stand off the middle and still be whole
+    const most = clamp((isTall ? 0.43 : 0.72) - sun.wide, 0.03, 0.6);          // so far the sun may stand off the middle and still be whole
     const yaw = view.level ? clamp(view.yaw, -most, most) : view.yaw;
     lens.position.set(...view.at);
     lens.up.set(0, 1, 0);
@@ -169,13 +175,12 @@ export function buildBlackSun({renderer, song, random}) {
   const torn = buildStones(TORN, light, random, {ignite, kind: "shard", detail: 6});
   const rock = buildStones(5, light, random, {ignite, kind: "shard", detail: 24});
   const crust = buildCrust(random);
-  const breaker = buildBreaker(light, random);
   const walls = buildFireWalls(WALL_COUNT + 2, water);
   const arcs = buildArcs(ARCS);
   const ash = buildAsh(random);
   const snow = buildAsh(random, {count: 5200, isSnow: true});
   const spray = buildSpray(extra.footList, random);
-  scene.add(crust.group, pillars, spikes, reefs, gates, named, torn, rock, breaker.group, walls.group, arcs.group, ash, snow, spray);
+  scene.add(crust.group, pillars, spikes, reefs, gates, named, torn, rock, walls.group, arcs.group, ash, snow, spray);
 
   // Where each stone stands. `key` names it in the views' lists of what to leave out
   const riseBeats = pulseList.filter(({t}) => t > payoff * 0.45 && t < payoff - 0.2).map(({t}) => t);
@@ -288,7 +293,8 @@ export function buildBlackSun({renderer, song, random}) {
     if (shot.guest !== "stars") continue;
     pulseList.filter(({t}) => t >= shot.t && t < shot.to).forEach(({t}) => {
       const half = random() < 0.5 ? -1 : 1;
-      meteorEvents.push({t, from: new THREE.Vector3(half * (20 + random() * 110), 75 + random() * 70, -260 - random() * 90), way: new THREE.Vector3(-half * (0.4 + random() * 0.6), -0.55 - random() * 0.3, 0.1).normalize(), long: 30 + random() * 30, life: 1.3});
+      // they fall away from the sun, never across its disk
+      meteorEvents.push({t, from: new THREE.Vector3(half * (120 + random() * 110), 90 + random() * 80, -260 - random() * 90), way: new THREE.Vector3(half * (0.25 + random() * 0.6), -0.55 - random() * 0.3, 0.1).normalize(), long: 30 + random() * 30, life: 1.3});
     });
   }
   ringEvents.sort((one, two) => one.t - two.t);
@@ -303,8 +309,10 @@ export function buildBlackSun({renderer, song, random}) {
   scene.add(...bolts);
   const boltList = song.pickHits(song.snares, 0.42, 0.25).filter(({t}) => t > payoff && (spanAt(t) || shotAt(t).guest === "storm")).map(({t, s}, number) => {
     const shot = shotAt(t);
-    return spanAt(t) ? {t, s, shape: number % 6, x: (random() < 0.5 ? -1 : 1) * (80 + random() * (isTall ? 90 : 200)), z: -300 - random() * 180}
-      : {t, s, shape: number % 6, x: shot.side * (isTall ? 90 + random() * 50 : 170 + random() * 90), z: -330 - random() * 80};
+    // always to one side of the sun, never before its disk
+    const z = -300 - random() * 180;
+    const half = spanAt(t) ? (random() < 0.5 ? -1 : 1) : shot.side;
+    return {t, s, shape: number % 6, x: half * -z * (isTall ? 0.37 + random() * 0.08 : 0.45 + random() * 0.3), z};
   });
 
   // 8. Each view is looked through: a stone that would cover the sun, or fill much of the picture, is left out of it
@@ -344,6 +352,24 @@ export function buildBlackSun({renderer, song, random}) {
     }
   }
 
+  // PJ ABSI is met now and then, never often: of the views that would hold the column, at most two in any minute
+  const shownList = [];
+  for (const shot of shotList) {
+    if (shot.hidden.has("name")) continue;
+    // whole for all of the view: a name the edge cuts is no name
+    const isInFrame = [0, 0.25, 0.5, 0.75, 1].every((share) => {
+      aimAt(probe, shot, mix(shot.t, shot.to - 0.02, share));
+      if (isTall) probe.fov = Math.min(95, probe.fov * 1.45);
+      probe.updateProjectionMatrix();
+      probe.updateMatrixWorld();
+      corner.set(nameSpot.x, nameSpot.base + nameSpot.high * 0.6, nameSpot.z).project(probe);
+      return corner.z < 1 && Math.abs(corner.x) < 0.84 && Math.abs(corner.y) < 0.9;
+    });
+    const recent = shownList.filter((time) => shot.t - time < 60);
+    if (isInFrame && recent.length < 2 && shot.t - (shownList.at(-1) ?? -99) > 15) shownList.push(shot.t);
+    else shot.hidden.add("name");
+  }
+
   const sunSpot = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -352,13 +378,14 @@ export function buildBlackSun({renderer, song, random}) {
   const place = (angle, wide) => sunSpot.clone().addScaledVector(right, Math.sin(angle) * wide).addScaledVector(up, Math.cos(angle) * wide);
   const footList = [];
 
-  function setSun(t, now, beat, progress) {
+  function setSun(shot, t, now, beat, progress) {
     const opened = envelope(t, "maw", 1.7, 0.8);
     const rage = envelope(t, null, 0.6, 1.4);
+    const calm = 1 - rage;              // where the music holds back, the beat moves the rays and the sun further
     const built = t >= payoff;
-    const {wide, high} = sunAtTime(t);
+    const {wide, high} = seenAt(shot, t);
     light.sunDir.value.set(0, Math.sin(high), -Math.cos(high));
-    light.sunR.value = wide * (1 + beat * (0.02 + rage * 0.025));
+    light.sunR.value = wide * (1 + beat * (0.02 + rage * 0.025 + calm * 0.04));
     light.power.value = built ? 0.72 + now.intensity * 0.14 + rage * 0.03 + beat * 0.16 : mix(0.55, 0.78, progress ** 1.5) * (0.9 + beat * 0.28);
     // before the kick the rays catch fire one after another, each on a beat
     const passed = pulseList.filter((pulse) => pulse.t > payoff * 0.1 && pulse.t <= t).length;
@@ -374,13 +401,13 @@ export function buildBlackSun({renderer, song, random}) {
     light.flash.value = Math.exp(-since * (isPayoff ? 1.7 : 2.8));
     light.shock.value = since;
     light.reach.value = 1 + (isPayoff ? 2.6 : 0.9) * Math.exp(-since * (isPayoff ? 0.85 : 1.8)) * smooth(0, 0.12, since);
-    ignite.value = (isPayoff ? 1 : 0.55) * Math.exp(-since * (isPayoff ? 0.65 : 1.8));
+    ignite.value = (isPayoff ? 1 : 0.55) * Math.exp(-since * (isPayoff ? 0.65 : 1.8)) + (built ? beat * calm * 0.32 : 0);
     // the shock wave runs from far off under the eye
     water.surge.value = -330 + since * 205;
     water.surgeHigh.value = since < 3 ? (isPayoff ? 7.5 : 4) * smooth(0, 0.18, since) * smooth(2.7, 1.8, since) : 0;
     const grow = built ? 1 : mix(0.55, 0.85, progress);
     for (let number = 0; number < RAYS; number += 1) {
-      light.bandList.value[number] = clamp((heardAt(t, number) * (0.8 + beat * 0.42) + 0.08 + beat * 0.08) * grow, 0, 1.15);
+      light.bandList.value[number] = clamp((heardAt(t, number) * (0.8 - calm * 0.14 + beat * (0.42 + calm * 0.7)) + 0.08 + beat * (0.08 + calm * 0.3)) * grow, 0, 1.15);
       let peak = 0;
       for (let step = 0; step < 8; step += 1) peak = Math.max(peak, levelAt(t - step * 0.085, number) - step * step * 0.009);
       light.peakList.value[number] = clamp(peak * grow + 0.07, 0, 1.15);
@@ -459,14 +486,18 @@ export function buildBlackSun({renderer, song, random}) {
   // the guest of a calm view: one great rock that hangs beside the sun, with small ones round it
   function drawRock(t, beat, shot) {
     const shown = shot.guest === "rock";
-    const [from] = [VIEWS[shot.name](0, shot.side, 0)];
+    const from = VIEWS[shot.name](0, shot.side, 0);
+    // it hangs clear of the disk, on the side of the sun where this view has the more sky
+    const {sun} = aimAt(probe, shot, shot.t + 0.5);
+    probe.getWorldDirection(spot);
+    const looking = Math.atan2(-spot.x, -spot.z);
+    const turn = (Math.abs(looking) > 0.02 ? Math.sign(looking) : -shot.side) * Math.max(sun.wide + (isTall ? 0.11 : 0.2), isTall ? 0.29 : 0.5);
     for (let number = 0; number < 5; number += 1) {
       if (!shown) { rock.hide(number); continue; }
-      const turn = -shot.side * (isTall ? 0.29 : 0.5) + from.yaw * 0.6;
       const far = 74;
       const drift = (t - shot.t) * 0.35;
       const [ox, oy, oz] = number ? [Math.sin(number * 2.4 + t * 0.3) * (7 + number), Math.cos(number * 1.9 + t * 0.24) * 6 - 1, Math.sin(number * 3.1) * 7] : [0, 0, 0];
-      rock.set(number, {x: from.at[0] - Math.sin(turn) * far + ox + drift * shot.side, y: from.at[1] + Math.tan(0.2) * far + oy + Math.sin(t * 0.8) * 0.7 + (number ? 0 : beat * 0.5), z: from.at[2] - Math.cos(turn) * far + oz,
+      rock.set(number, {x: from.at[0] - Math.sin(turn) * far + ox * (isTall ? 0.5 : 1) + drift * Math.sign(-turn), y: from.at[1] + Math.tan(0.24) * far + oy + Math.sin(t * 0.8) * 0.7 + (number ? 0 : beat * 0.5), z: from.at[2] - Math.cos(turn) * far + oz,
                         wide: number ? 0.8 + (number % 3) * 0.5 : (isTall ? 4.4 : 6), turnX: 0.3 + t * 0.11 * (number + 1) * 0.5, turnY: t * 0.17 + number, glow: 0.5 + beat * 0.4});
     }
     rock.finish();
@@ -480,7 +511,7 @@ export function buildBlackSun({renderer, song, random}) {
       if (wall) {
         const age = t - wall.t;
         const z = WALL_FROM + age * WALL_SPEED;
-        const high = wall.high * smooth(0, 0.35, age) * smooth(WALL_LASTS, WALL_LASTS - 0.8, age) * (0.72 + beat * 0.75) * smooth(5, 24, camera.position.z - z);
+        const high = wall.high * smooth(0, 0.35, age) * smooth(WALL_LASTS, WALL_LASTS - 0.8, age) * (0.72 + beat * 0.75) * smooth(10, 44, camera.position.z - z);
         shown = {z, high, x: wall.x, half: wall.half};
       }
       // its place in the list follows the wall, so its flames stay its own
@@ -512,11 +543,11 @@ export function buildBlackSun({renderer, song, random}) {
     const beatNow = beatAt(t);
     const beat = beatNow.power * Math.exp(-beatNow.age * 7);
     const progress = clamp(t / payoff);
-    const {opened, rage} = setSun(t, now, beat, progress);
+    const shot = shotAt(t);
+    const {opened, rage} = setSun(shot, t, now, beat, progress);
     sunSpot.copy(light.sunDir.value).multiplyScalar(SUN_FAR);
     right.crossVectors(light.sunDir.value, up.set(0, 1, 0)).normalize();
     up.crossVectors(right, light.sunDir.value);
-    const shot = shotAt(t);
 
     // 1. Lightning, and the storm it comes from
     let flashed = 0;
@@ -543,7 +574,7 @@ export function buildBlackSun({renderer, song, random}) {
     eclipse.splash(t, ringEvents);
 
     // 3. The camera
-    const {view} = aimAt(camera, shot, t);
+    aimAt(camera, shot, t);
     const hurt = hurtList.reduce((most, item) => (t >= item.t && t - item.t < 0.5 ? Math.max(most, item.power * Math.exp(-(t - item.t) * 9)) : most), 0);
     const landed = spanList.reduce((most, span) => (t >= span.from ? Math.max(most, Math.exp(-(t - span.from) * 2.4)) : most), 0);
     const shake = now.kick * 0.06 + rage * beat * 0.3 + hurt * 0.55 + landed * 0.9;
@@ -554,7 +585,10 @@ export function buildBlackSun({renderer, song, random}) {
     camera.fov *= 1 - beat * (0.035 + rage * 0.03);
     camera.updateMatrixWorld();
     eclipse.dome.position.copy(camera.position);
-    breaker.show(view.wave === undefined ? null : camera.position, view.wave ?? 0);
+    // the calm beat's ring starts before the eye and runs out over the water to it
+    camera.getWorldDirection(spot).setY(0).normalize();
+    const ringed = beatNow.number < 0 || progress < 0.16 ? 0 : (0.55 + beatNow.power * 0.45) * (1 - rage) * (t < payoff ? smooth(0.16, 0.5, progress) : 1);
+    extra.pulseRing.value.set(camera.position.x + spot.x * 34, camera.position.z + spot.z * 34, beatNow.age, ringed);
 
     // 4. What stands, flies and burns
     crust.show(t, {eye: camera.position, sunDir: light.sunDir.value, sunR: light.sunR.value, opened: light.opened.value, beat});
