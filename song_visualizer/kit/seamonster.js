@@ -336,6 +336,9 @@ export function buildHead(skin, armSkin) {
     readSkull(-0.83, 0.2, half * 0.52, near);                      // the eye sits in the surface, whatever lump is there
     eye.position.set(near.x + 1.05, near.y, near.z - half * 0.65);
     eye.rotation.y = -half * 0.42;
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(2.86, 40, 26, 0, Math.PI * 2, 0, Math.PI * 0.64).rotateZ(-Math.PI / 2), skin);        // skin round the ball, open to the front
+    lid.castShadow = true;
+    eye.add(lid);
     const brow = new THREE.Mesh(new THREE.TorusGeometry(3, 1.15, 16, 40, Math.PI * 1.15), skin);
     brow.position.copy(eye.position).add(far.set(-0.8, 0.3, 0));
     brow.rotation.set(half * 0.42 + 0.1, -Math.PI / 2 - half * 0.42, 0, "YXZ");

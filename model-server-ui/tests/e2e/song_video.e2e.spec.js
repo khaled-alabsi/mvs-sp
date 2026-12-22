@@ -13,7 +13,7 @@ test.describe("the Song video tool", () => {
     await expectInScreen(page.getByRole("option", {name: "Kraken"}), "the last effect");
     await checkAndShoot(page, testInfo, "song-video-effects-open");
     await press(page.getByRole("option", {name: "Kraken"}));
-    await expect(page.getByText(/^Shows a sailing ship on a glowing sea/)).toBeVisible();
+    await expect(page.getByText(/^Shows a pirate ship on a glowing sea/)).toBeVisible();
     await press(page.getByText("Tall", {exact: true}));
     await press(page.getByRole("button", {name: "More settings"}));
     await page.locator("#song-video-smear").fill("4");
