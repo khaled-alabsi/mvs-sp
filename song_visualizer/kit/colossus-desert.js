@@ -23,7 +23,6 @@ export function readDune(x, z) {
 
 const GROUND_SHAPE = `
   uniform float clock, bass, mound, moundPeak, splitLong, splitOpen, splitWide, quake;
-  uniform vec3 surge;
   uniform float bandList[${DUNE_BANDS}];
   uniform vec3 ringList[${RINGS}];
   ${NOISE3}
@@ -52,26 +51,32 @@ const GROUND_SHAPE = `
     if (mound > 0.001) {
       float r = length(p);
       float lump = soft3(vec3(p * 0.22, clock * 1.4)) * 0.65 + soft3(vec3(p * 0.6, clock * 2.3)) * 0.35;
-      float swirl = sin(atan(p.y, p.x) * 5.0 + r * 0.7 - clock * 6.0);
-      float ridge = 1.0 - abs(soft3(vec3(p * 0.55 + swirl * 0.4, clock * 1.1)) * 2.0 - 1.0);
+      // broad and uneven: it reaches further and lies lower on one side, slides have cut gullies down it, and ledges have broken off its flanks
+      float ang = atan(p.y, p.x);
+      vec2 round_ = vec2(cos(ang), sin(ang));
+      float lowSide = cos(ang - 0.6);
+      float reach = 13.0 + lowSide * 6.0 + (soft3(vec3(round_ * 2.3, 3.0)) - 0.5) * 9.0;
+      float flank = smoothstep(3.0, 9.0, r);
+      float slide = smoothstep(0.34, 0.72, soft3(vec3(round_ * 4.2 + r * 0.05, r * 0.11 - clock * 0.35)));
+      float ledge = smoothstep(0.47, 0.53, soft3(vec3(p * 0.19, 7.0 + clock * 0.3))) - 0.5;
+      float ridge = 1.0 - abs(soft3(vec3(p * 0.55, clock * 1.1)) * 2.0 - 1.0);
       float rough = soft3(vec3(p * 1.3, clock * 3.0));
-      float clod = abs(soft3(vec3(p * 1.05 - swirl * 0.3, clock * 4.0)) - 0.5);
-      high += mound * exp(-pow(r / 12.8, 4.0)) * (moundPeak + (lump - 0.5) * 6.0 + swirl * 1.0 + ridge * 2.6 + rough * 1.6 + clod * 4.0 - 1.0);
+      float lower = 1.0 - 0.42 * smoothstep(-0.2, 1.0, lowSide) * flank;
+      float body = moundPeak * lower + (lump - 0.5) * 5.0 + ridge * 2.0 + rough * 1.2 - 1.0 - flank * (slide * 5.0 - ledge * 5.0);
+      float heap = exp(-pow(r / reach, 3.0)) * max(body, 0.0);
+      // a second, lower shoulder on the low side, where one slide came to rest
+      vec2 shoulder = p - vec2(12.0, 8.0);
+      heap = max(heap, moundPeak * 0.46 * exp(-pow(length(shoulder) / 8.0, 4.0)) * (0.8 + rough * 0.4));
+      // the flanks have broken off in steps: flat ledges with steep edges, their line pushed about so no ring shows
+      float steps_ = heap / 3.6 + (soft3(vec3(p * 0.24, 11.0 + clock * 0.2)) - 0.5) * 1.6;
+      float stepped = heap + (floor(steps_) + smoothstep(0.66, 0.96, fract(steps_)) - steps_) * 3.6;
+      high += mound * mix(heap, max(stepped, 0.0), flank * 0.85);
     }
     if (splitOpen > 0.001 && p.y > 6.0 && p.y < 6.0 + splitLong) {
       float aside = p.x - (soft3(vec3(p.y * 0.14, 3.0, 1.0)) - 0.5) * 7.0;
       float width = (1.2 + (p.y - 6.0) * 0.035) * splitWide;
       float ends = smoothstep(6.0, 10.0, p.y) * smoothstep(6.0 + splitLong, splitLong - 4.0, p.y);
-      high += splitOpen * ends * (exp(-pow((abs(aside) - width * 2.2) / (width * 0.9), 2.0)) * (2.2 + soft3(vec3(p * 0.7, 2.0)) * 2.4) - exp(-pow(aside / width, 2.0)) * 3.0);
-    }
-    // the wave that runs at him from one side: steep in front, broken along its crest
-    if (surge.z > 0.001) {
-      float off = surge.x * p.x - surge.y;
-      float along = exp(-pow(p.y / 34.0, 4.0));
-      float face = exp(-pow(off / (off < 0.0 ? 3.2 : 11.0), 2.0));
-      float teeth = soft3(vec3(p.y * 0.23, off * 0.2, clock * 2.2));
-      float broken = abs(soft3(vec3(p * 0.62, clock * 3.5)) - 0.5);
-      high += surge.z * along * face * (0.55 + teeth * 0.9 + broken * 0.7);
+      high += splitOpen * ends * (exp(-pow((abs(aside) - width * 2.2) / (width * 0.9), 2.0)) * (0.2 + abs(soft3(vec3(p * 1.7, 2.0)) - 0.5) * 2.2) * smoothstep(48.0, 18.0, p.y) - exp(-pow(aside / width, 2.0)) * 3.0);
     }
     return high + quake * (soft3(vec3(p * 0.5, clock * 9.0)) - 0.5);
   }`;
@@ -82,7 +87,7 @@ export function buildGround() {
   const spots = geometry.attributes.position;
   const widen = (value) => Math.sign(value) * (Math.abs(value) * 0.16 + Math.abs(value) ** 2.6 * 0.84) * size;
   for (let index = 0; index < spots.count; index += 1) spots.setXYZ(index, widen(spots.getX(index)), 0, widen(spots.getZ(index)) + 6);
-  const uniforms = {clock: {value: 0}, bass: {value: 0}, mound: {value: 0}, moundPeak: {value: 12}, splitLong: {value: 0}, splitOpen: {value: 0}, splitWide: {value: 1}, surge: {value: new THREE.Vector3()},
+  const uniforms = {clock: {value: 0}, bass: {value: 0}, mound: {value: 0}, moundPeak: {value: 12}, splitLong: {value: 0}, splitOpen: {value: 0}, splitWide: {value: 1},
                     quake: {value: 0},
                     bandList: {value: new Float32Array(DUNE_BANDS)}, ringList: {value: Array.from({length: RINGS}, () => new THREE.Vector3())},
                     beat: {value: 0}, burn: {value: 0.5}, splitHeat: {value: 0}, glass: {value: 0}, sandTint: {value: new THREE.Color(1, 1, 1)}};
@@ -155,8 +160,10 @@ export function buildGround() {
           float streak = soft3(along) * 0.6 + soft3(along * 2.7) * 0.4;
           float sandy = soft3(vec3(p * 3.0, vGround.y * 3.0 - clock * 8.0));
           float within = exp(-pow(r / 16.0, 4.0));
-          diffuseColor.rgb *= mix(1.0, 0.45 + sandy * 1.1, mound * within);
-          totalEmissiveRadiance += vec3(1.3, 0.3, 0.015) * smoothstep(0.62, 0.82, streak) * (0.3 + sandy * 1.2) * mound * within;
+          // the broken edge of each ledge is in shadow below and catches the light above
+          float ledgeAt = fract(vGround.y / 3.6 + (soft3(vec3(p * 0.24, 11.0 + clock * 0.2)) - 0.5) * 1.6);
+          diffuseColor.rgb *= mix(1.0, (0.45 + sandy * 1.1) * (0.5 + smoothstep(0.05, 0.6, ledgeAt) * 0.75), mound * within);
+          totalEmissiveRadiance += vec3(0.42, 0.1, 0.006) * smoothstep(0.66, 0.86, streak) * (0.3 + sandy * 1.2) * mound * within;
         }
         float melted = smoothstep(0.62, 0.7, soft3(vec3(p * 0.13 + 31.0, 1.0))) * glass * smoothstep(90.0, 40.0, near_) * smoothstep(12.0, 20.0, near_);
         totalEmissiveRadiance += vec3(0.02, 0.3, 0.36) * melted * (0.25 + beat) * (0.2 + grain * 1.2);`);

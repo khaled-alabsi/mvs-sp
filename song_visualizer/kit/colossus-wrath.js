@@ -5,7 +5,7 @@ import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {NOISE3, asPlate, buildIron, buildRivet, buildSheet} from "./colossus-armour.js";
 import {readDune} from "./colossus-desert.js";
-import {smooth} from "./song.js";
+import {clamp, smooth} from "./song.js";
 
 // ---- A wall of fire in a ring ----
 
@@ -224,6 +224,141 @@ export function buildSandFalls(spoutList, random, perSpout = 1500) {
   return points;
 }
 
+// A desert sandstorm: a tall front of dense dust on an arc round him, behind and beside him, that closes in. No solid surface: veils of dust, one
+// behind the other, their billows and dark folds made of noise, puffs that tumble at the foot, and streaks of sand blown ahead over the ground.
+// `show(t, {front, high, mid, power, glow, glowAt})`: how far from him its face stands, how high, towards which side, how dense, and the
+// lightning inside it (its strength and where along the arc).
+export function buildSandstorm(random) {
+  const uniforms = {clock: {value: 0}, front: {value: 150}, high: {value: 50}, mid: {value: Math.PI}, power: {value: 0}, glow: {value: 0}, glowAt: {value: 0.5}};
+  const shared = `uniform float clock, front, high, mid, power, glow, glowAt; ${NOISE3}
+    const float SPAN = 4.1;
+    // rounded billows with dark creases between them, as in a cauliflower
+    float billow(vec3 p) { float sum = 0.0, much = 0.54; for (int i = 0; i < 4; i++) { sum += abs(soft3(p) * 2.0 - 1.0) * much; p = p * 2.13 + 4.7; much *= 0.52; } return sum; }
+    vec3 dust(float lit, float crest) {
+      vec3 colour = mix(vec3(0.022, 0.008, 0.004), vec3(0.2, 0.066, 0.018), smoothstep(0.12, 0.66, lit));
+      return mix(colour, vec3(1.05, 0.52, 0.18), smoothstep(0.52, 0.98, lit) * (0.2 + crest * 0.8));
+    }`;
+  const material = (extra) => new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms, ...extra});
+
+  // 1. The veils: nearest the camera drawn last
+  const LAYERS = 7;
+  const curtain = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 180, 40));
+  curtain.setAttribute("aLayer", new THREE.InstancedBufferAttribute(new Float32Array(Array.from({length: LAYERS}, (_, number) => LAYERS - 1 - number)), 1));
+  curtain.instanceCount = LAYERS;
+  const veils = new THREE.Mesh(curtain, material({
+    vertexShader: `attribute float aLayer; varying vec3 vWorld; varying vec3 vWall; ${shared}
+      void main() {
+        float angle = mid + (uv.x - 0.5) * SPAN;
+        // the ones behind stand higher, so their towers rise over the ones in front
+        float tall = high * (0.52 + aLayer * 0.1);
+        float out_ = front + aLayer * 5.5;
+        out_ -= sin(clamp(uv.y / 0.34, 0.0, 1.0) * 3.14159) * (aLayer < 0.5 ? 7.0 : 2.5);        // the rolling foot
+        out_ += uv.y * uv.y * 9.0 + (soft3(vec3(angle * 14.0, uv.y * 5.0 - clock * 0.5, aLayer * 7.0)) - 0.5) * 9.0;
+        vWorld = vec3(sin(angle) * out_, uv.y * tall * 1.45 - 0.6, cos(angle) * out_);
+        vWall = vec3(angle, uv.y * 1.45, aLayer);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `varying vec3 vWorld; varying vec3 vWall; ${shared}
+      void main() {
+        float angle = vWall.x, up = vWall.y, layer = vWall.z;
+        // billows grow with the height of the wall, so a far one shows heads as large to the eye as a near one
+        // anchored in space, so nothing stretches into stripes as the arc grows small; the wall moves through it and churns
+        vec3 q = vec3(vWorld.x, vWorld.y * 1.15 - clock * 4.5, vWorld.z) * (2.9 / max(high, 45.0)) + layer * 7.3;
+        q.xy += (vec2(soft3(q * 0.7 + vec3(0.0, 0.0, clock * 0.22)), soft3(q * 0.7 + 9.0)) - 0.5) * 1.5;
+        float body = billow(q);
+        float above = billow(q + vec3(0.12, 0.27, 0.0));
+        // the outline against the sky: big heads of cloud with small ones on them
+        float edge = 0.62 + (soft3(vec3(vWorld.xz * 0.045 + layer * 3.0, clock * 0.12)) - 0.5) * 0.62 + (soft3(vec3(vWorld.xz * 0.12 + layer, clock * 0.25)) - 0.5) * 0.3;
+        float height_ = up - (body - 0.42) * 0.5;
+        float thick = smoothstep(edge + 0.09, edge - 0.09, height_);
+        float ends = smoothstep(0.0, 0.34, 0.5 - abs(angle - mid) / SPAN);
+        float alpha = thick * ends * smoothstep(-0.3, 3.5, vWorld.y) * smoothstep(34.0, 96.0, distance(cameraPosition, vWorld)) * power * (layer < 0.5 ? 0.8 : 0.93);
+        // a veil seen edge on would show as a hard line, so it thins there
+        alpha *= smoothstep(0.06, 0.45, abs(dot(normalize(cameraPosition.xz - vWorld.xz), vec2(sin(angle), cos(angle)))));
+        if (alpha < 0.004) discard;
+        float rim = smoothstep(edge - 0.2, edge - 0.02, height_);          // the low sun catches the outline of every head
+        float lit = clamp((body - above) * 3.1 + 0.3 + up * 0.16 + rim * 0.4, 0.0, 1.0);
+        float fold = smoothstep(0.08, 0.4, body);
+        // the body of the wall is heavy and dark, the heads along its top stand in the light
+        vec3 colour = dust(lit, smoothstep(edge - 0.3, edge, height_)) * (0.3 + fold * 0.95) * (0.45 + 0.55 * smoothstep(0.0, edge, up));
+        // the foot rolls over the ground: a lit, tumbling lip of dust under the dark body
+        float foot = smoothstep(0.24, 0.02, up) * smoothstep(0.3, 0.6, body);
+        colour = mix(colour, vec3(0.5, 0.2, 0.055) * (0.6 + body), foot * 0.75);
+        // lightning deep inside, seen through the dust
+        vec2 off = vec2((angle - mid - (glowAt - 0.5) * 2.4) * 7.0, (up - 0.3) * 3.6);
+        colour += vec3(1.15, 0.95, 1.35) * glow * exp(-dot(off, off)) * (0.25 + (1.0 - body) * 1.3) * step(1.5, layer) * step(layer, 4.5);
+        gl_FragColor = vec4(colour, alpha);
+      }`}));
+
+  // 2. and 3. Puffs that tumble at the foot, and streaks of sand thrown ahead
+  const sprites = (count, vertexShader, fragmentShader) => {
+    const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2));
+    const data = new Float32Array(count * 4);
+    for (let index = 0; index < count; index += 1) data.set([random(), random(), random(), random()], index * 4);
+    geometry.setAttribute("aData", new THREE.InstancedBufferAttribute(data, 4));
+    geometry.instanceCount = count;
+
+    return new THREE.Mesh(geometry, material({vertexShader, fragmentShader}));
+  };
+  const puffs = sprites(1500, `attribute vec4 aData; varying vec3 vWorld; varying vec2 corner; varying float crest, seed; ${shared}
+      void main() {
+        float angle = mid + (aData.x - 0.5) * SPAN * 0.9;
+        float level = pow(aData.y, 2.2);
+        float roll = clock * (1.3 + aData.w) + aData.w * 6.28;
+        float out_ = front - 3.0 - aData.z * 7.0 * (1.0 - level) + level * 8.0 + cos(roll) * 2.6;
+        float size = high * (0.045 + aData.z * aData.z * 0.085) * (1.15 - level * 0.4);
+        vec3 place = vec3(sin(angle) * out_, level * high * 0.66 + size * 0.35 + sin(roll) * 1.8, cos(angle) * out_);
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), over = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        corner = position.xy; seed = aData.w; crest = level;
+        vWorld = place + (right * corner.x + over * corner.y) * size;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    `varying vec3 vWorld; varying vec2 corner; varying float crest, seed; ${shared}
+      void main() {
+        float body = billow(vWorld * 0.2 + vec3(seed * 40.0, -clock * 0.7, 0.0));
+        float far = length(corner);
+        float alpha = smoothstep(1.0, 0.25, far + (0.45 - body) * 1.15) * smoothstep(1.0, 0.8, far) * smoothstep(-0.2, 2.5, vWorld.y)
+          * smoothstep(14.0, 45.0, distance(cameraPosition, vWorld)) * power * 0.6;
+        if (alpha < 0.004) discard;
+        float lit = clamp(0.3 + corner.y * 0.42 - corner.x * 0.12 + (body - 0.42) * 1.25 + crest * 0.15, 0.0, 1.0);
+        gl_FragColor = vec4(dust(lit, crest) * (0.6 + body * 0.75), alpha);
+      }`);
+  const streaks = sprites(1300,`attribute vec4 aData; varying vec2 corner; varying float fade, tone; ${shared}
+      void main() {
+        float angle = mid + (aData.x - 0.5) * SPAN * 0.75;
+        float age = fract(aData.y + clock * (0.7 + aData.w * 0.8));
+        float out_ = front - 6.0 - age * (18.0 + aData.z * 30.0);
+        vec3 inward = -vec3(sin(angle), 0.0, cos(angle));
+        vec3 place = vec3(sin(angle), 0.0, cos(angle)) * out_ + vec3(0.0, 0.4 + pow(aData.z, 1.6) * 15.0 + sin(age * 9.0 + aData.w * 30.0) * 1.4, 0.0);
+        // each at its own slant, so they never line up into bands
+        inward = normalize(inward + vec3(aData.w - 0.5, (fract(aData.z * 17.0) - 0.4) * 0.7, fract(aData.w * 13.0) - 0.5) * 0.8);
+        vec3 side = normalize(cross(inward, cameraPosition - place));
+        corner = position.xy; tone = aData.z;
+        fade = (1.0 - age) * smoothstep(0.0, 0.15, age) * step(3.0, out_) * 0.7;
+        vec3 world = place + inward * corner.x * (0.8 + aData.w * 1.8) + side * corner.y * (0.07 + aData.z * 0.11);
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+      }`,
+    `varying vec2 corner; varying float fade, tone; uniform float power;
+      void main() {
+        float alpha = (1.0 - corner.x * corner.x) * (1.0 - abs(corner.y)) * fade * power * 0.6;
+        gl_FragColor = vec4(mix(vec3(0.55, 0.25, 0.09), vec3(1.25, 0.72, 0.3), tone), alpha);
+      }`);
+
+  const group = new THREE.Group();
+  [veils, puffs, streaks].forEach((mesh, number) => {
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1 + number;
+    group.add(mesh);
+  });
+  group.show = (t, state) => {
+    group.visible = state.power > 0.01;
+    uniforms.clock.value = t;
+    for (const name of ["front", "high", "mid", "power", "glow", "glowAt"]) uniforms[name].value = state[name];
+  };
+
+  return group;
+}
+
 // A wide glow in the dust behind him, so that in the storm he stands dark against it
 export function buildDustGlow() {
   const uniforms = {clock: {value: 0}, power: {value: 0}, flash: {value: 0}};
@@ -419,11 +554,39 @@ export function buildWorm() {
     head.add(hinge);
     return jaw;
   });
-  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshBasicMaterial({color: new THREE.Color(1.7, 0.42, 0.03)}));
-  throat.position.y = 0.5;
-  const glow = new THREE.PointLight(0xff5a10, 80, 30, 1.5);
-  glow.position.y = 1.3;
-  head.add(hoodMesh, throat, glow);
+  // The throat: a ribbed funnel of dark red flesh that goes down into the head, rings of teeth going inward, and a glow only at its bottom,
+  // which flares when it roars
+  const roar = {value: 0};
+  const gullet = new THREE.MeshStandardMaterial({color: 0x3c0604, roughness: 0.6, metalness: 0, side: THREE.DoubleSide});
+  gullet.onBeforeCompile = (shader) => {
+    shader.uniforms.roar = roar;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float roar; varying vec3 vSpot; ${NOISE3}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float deep = smoothstep(1.55, 0.2, vSpot.y);
+        float rib = 0.55 + 0.45 * abs(sin(vSpot.y * 13.0 + soft3(vSpot * 3.0) * 2.0));
+        diffuseColor.rgb *= rib * (1.0 - deep * 0.75) * (0.7 + soft3(vSpot * 6.0) * 0.6);`)
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.6, 0.22, 0.01) * pow(deep, 4.0) * (0.25 + roar * 2.2);");
+  };
+  gullet.customProgramCacheKey = () => "worm gullet";
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 0.14, 1.35, 28, 12, true).translate(0, 0.9, 0), gullet);
+  const gulletTeeth = [];
+  for (const [high, radius, count, long] of [[1.54, 1.18, 18, 0.5], [1.14, 0.86, 14, 0.4], [0.78, 0.56, 11, 0.29], [0.5, 0.34, 8, 0.19]]) {
+    for (let tooth = 0; tooth < count; tooth += 1) {
+      const angle = ((tooth + high * 3) / count) * Math.PI * 2;
+      // each points to the middle and a little down the throat
+      const cone = asPlate(new THREE.ConeGeometry(long * 0.17, long, 5).translate(0, long / 2, 0), 0.5).rotateZ(Math.PI / 2 + 0.45);
+      gulletTeeth.push(cone.rotateY(-angle).translate(Math.cos(angle) * radius, high, Math.sin(angle) * radius));
+    }
+  }
+  const lip = asPlate(new THREE.TorusGeometry(1.24, 0.13, 8, 40).rotateX(Math.PI / 2).translate(0, 1.57, 0), 0.4);
+  const teeth = new THREE.Mesh(mergeGeometries(gulletTeeth), horn);
+  const ember = new THREE.MeshBasicMaterial();
+  const heart = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16).rotateX(-Math.PI / 2), ember);
+  heart.position.y = 0.26;
+  const glow = new THREE.PointLight(0xff3a08, 8, 6, 1.5);
+  glow.position.y = 0.6;
+  head.add(hoodMesh, funnel, teeth, new THREE.Mesh(lip, shell), heart, glow);
   head.traverse((part) => { if (part.isMesh) part.castShadow = true; });
 
   const group = new THREE.Group();
@@ -488,8 +651,10 @@ export function buildWorm() {
     head.quaternion.copy(place.quaternion);
     head.scale.copy(place.scale);
     jawList.forEach((jaw, number) => { jaw.rotation.x = 0.12 + gape * 0.95 + Math.sin(t * 9 + number) * 0.04; });
-    glow.intensity = 14 + beat * 45;
-    glow.distance = 30 * thick;
+    roar.value = clamp(gape * 1.4 - 0.55) * (0.6 + beat);
+    ember.color.setRGB(1.4 + roar.value * 2.5, 0.22 + roar.value * 0.8, 0.01);
+    glow.intensity = 5 + roar.value * 26;
+    glow.distance = 7 * thick;
   }};
 }
 

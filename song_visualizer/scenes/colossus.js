@@ -2,7 +2,7 @@
 // the equalizer, and the crests of the far dunes jump with the bass. On the beat his sword strikes the ground: light runs up the blade, a wall of
 // fire runs through the sand, embers burst from his joints and the sand leaps; between the strokes he raises the sword to the sky or swings it. In
 // the calm parts one guest comes into each view: vultures, a caravan, dust devils, falling stars, or lightning that turns the sand to glass. In the
-// loud parts one of three things happens, in an order picked at random: a rough wave of burning sand buries him to the helmet in a storm until he
+// loud parts one of three things happens, in an order picked at random: a sandstorm rolls in from the horizon and buries him to the helmet until he
 // bursts out and splits the dune with one stroke; burning swords rain down on the drums and he sweeps them away; or a giant worm of bone plates
 // breaks out of the sand and he cuts it. When one of them comes again it is worse: he is buried deeper and rises to his knees, or a second worm
 // winds itself round him. The last is the greatest, with the swords raining on top of it.
@@ -10,10 +10,10 @@ import * as THREE from "three";
 import {buildGiant} from "../kit/colossus-armour.js";
 import {DUNE_BANDS, RINGS, buildCaravan, buildDustDevils, buildEmbers, buildFlames, buildGlassStorm, buildGround, buildRuins, buildSky, buildSwordRows,
         buildVultures, readDune} from "../kit/colossus-desert.js";
-import {buildBladeRain, buildDustGlow, buildFireRings, buildGrains, buildSandFalls, buildStorm, buildWorm} from "../kit/colossus-wrath.js";
+import {buildBladeRain, buildDustGlow, buildFireRings, buildGrains, buildSandFalls, buildSandstorm, buildStorm, buildWorm} from "../kit/colossus-wrath.js";
 import {buildLightning} from "../kit/sea.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
-import {clamp, mix, smooth} from "../kit/song.js";
+import {buildRandom, clamp, mix, smooth} from "../kit/song.js";
 
 const SHOT_BEATS = 8;
 const SALUTE_BEATS = 24;         // about every so many beats he raises or swings the sword
@@ -185,6 +185,8 @@ export function buildColossus({renderer, song, random}) {
   const storm = buildStorm(random);
   const sandFalls = buildSandFalls([[-11.4, 13.4, 0.6, 3], [11.4, 13.4, 0.6, 3], [-8.3, 12.4, 4, 4.5], [8.3, 12.4, 4, 4.5], [-3.9, 21.6, 1.4, 1.6], [3.9, 21.6, 1.4, 1.6],[-12, 8, 2.4, 2], [12, 8, 2.4, 2]], random);
   const dustGlow = buildDustGlow();
+  const sandstorm = buildSandstorm(buildRandom(4021));        // its own stream, so nothing else that is drawn at random moves
+  scene.add(sandstorm, giant.point);
   const boltGroupList = Array.from({length: 8}, (_, number) => {
     const x = (number % 2 ? 1 : -1) * (12 + random() * 34);
     const bolt = buildLightning(new THREE.Vector3(x * 1.7, 130, -90), new THREE.Vector3(x, 2, -42 - random() * 25), random);
@@ -243,14 +245,16 @@ export function buildColossus({renderer, song, random}) {
     }
   };
   const boltAt = [];
+  // Every later pick (views, their sides, the guests) comes from the same stream of chance. The spray of a wave that is gone drew from it, so
+  // the same number of draws is still taken, here and behind the grains, and the views of the song stay as they were accepted.
+  let spentDraws = 0;
+  const spend = (count) => { for (let draw = 0; draw < count; draw += 1) random(); };
   for (const event of eventList) {
     if (event.kind === "burial") {
       for (let t = event.from + 0.5; t < event.burstAt - 1; t += 0.45) addSparks(t, (random() - 0.5) * 24, 4 + random() * 12, (random() - 0.5) * 24, 10, 16, 0.7, 0.55);
-      // spray off the crest of the wave
       for (let t = event.from + 0.3; t < event.from + (event.burstAt - event.from) * 0.36; t += 0.12) {
-        const share = smooth(event.from + 0.3, event.from + (event.burstAt - event.from) * 0.38, t);
-        const x = event.side * mix(75, 4, share);
-        for (const z of [-14, 0, 14]) addGrains(t, x, (event.isGreater ? 21 : 16) * smooth(event.from, event.from + 1.5, t), z + (random() - 0.5) * 8, 130, 8, 10, 5, 1.3, {size: 0.5, hot: 1});
+        spend(3);
+        spentDraws += 3 * 130 * 7;                  // three puffs of 130 grains, seven draws a grain
       }
       const much = event.isGreater ? 1.6 : 1;
       addGrains(event.burstAt, 0, 6, 0, Math.round(5200 * much), 62, 24 * much, 14, 2.4, {hot: 1, size: 0.4});
@@ -290,6 +294,7 @@ export function buildColossus({renderer, song, random}) {
     for (let t = event.from; t < event.to; t = findBeat(t + (event.isFinale ? 1.9 : 3.6))) boltAt.push(t);
   }
   const grains = buildGrains(grainList, random);
+  spend(spentDraws);
   const sparks = buildSparks(sparkList, random, {drag: 1.9, fall: 14});
   const rain = buildBladeRain(bladeList, random);
   scene.add(grains, sparks, rain.group);
@@ -327,6 +332,8 @@ export function buildColossus({renderer, song, random}) {
       if (isAt(t, event.burstAt)) shot.view = "burst";
       else if (isAt(t, event.splitAt - 0.5)) shot.view = "split";
       else shot.view = t < event.burstAt ? draw_("storm", ["storm", "stormLow", "helm"]) : draw_("after", ["splitLow", "bladeUp", "hero", "after"]);
+      // while the sandstorm is still on its way the view stays wide, so it is seen coming; changed after the draw, so no later view moves
+      if (shot.view === "helm" && t < event.from + (event.burstAt - event.from) * 0.42) shot.view = "storm";
     } else if (event.kind === "blades") shot.view = draw_("blades", ["rain", "back", "rainLow", "helm", "rows"]);
     else {
       shot.view = draw_(`worm${event.isGreater}`, event.firstCutAt ? ["duelHigh", "duelLow", "duel", "helm", "duelBack"] : ["duel", "duelLow", "back", "duelBack"]);
@@ -356,7 +363,7 @@ export function buildColossus({renderer, song, random}) {
       return [[s * x, 6.5, rowAt(x) + 11], [s * x * 0.28, 11.5, 5], 60, 0.9];
     },
     profile: (a, s, h) => [[s * (38 - a), 8 + a * 0.5, 13 + a * 2], [h * 2, 13, 6], 46, 0.8],
-    back: (a, s) => [[-13 + a * 1.2, 25 - a * 0.4, -29 + a * 1.2], [s * 6, 12, 13], 58, 0.95],
+    back: (a, s) => [[-27 + a * 1.4, 24 - a * 0.4, -21 + a * 1.1], [s * 4, 11, 11], 58, 0.95],     // well to one side, so what he looks at shows past him
     salute: (a, s) => [[s * (15 - a * 1.5), 3, 46 - a], [s * 1, 21, 4], 60, 0.86],
     storm: (a, s, h) => [[s * (16 - a * 2), 9, 49 - a * 1.2], [h * 4, 14, 0], 54, 0.8],
     stormLow: (a, s, h) => [[s * (22 - a * 2), 3, 38 - a * 0.6], [h * 3, 16, 0], 60, 0.86],
@@ -390,7 +397,7 @@ export function buildColossus({renderer, song, random}) {
 
   // ---- 6. What the sword does ----
 
-  const planted = {x: 0, y: 10.9, z: 7.6, pitch: 0, yaw: 0};     // the pommel stands under the chin, so the eye slit shows over the gauntlets
+  const planted = {x: 0, y: 10.5, z: 7.6, pitch: 0, yaw: 0};     // the upper gauntlet ends under the chin, so the eye slit shows over it
   const blend = (one, two, share) => Object.fromEntries(Object.keys(one).map((name) => [name, mix(one[name], two[name], share)]));
   // poses one after another: each {at, pose, ease}; `ease` shapes the way from the pose before
   const readPath = (t, keyframes) => {
@@ -529,15 +536,24 @@ export function buildColossus({renderer, song, random}) {
     let hit = 0;
     let rise = 0;
     let pouring = 0;
-    const surge = ground.uniforms.surge.value.set(0, 0, 0);
+    const front = {front: 170, high: 0, mid: Math.PI, power: 0};     // the sandstorm on the horizon
     for (const item of eventList) {
       if (item.kind !== "burial" || t < item.from || t > item.to + 3.5) continue;
       const long = item.burstAt - item.from;
       stormPower = smooth(item.from, item.from + 1.4, t) * smooth(item.burstAt + 2.6, item.burstAt, t);
       moundPeak = item.isGreater ? 18.5 : 11.5;
       mound = smooth(item.from + long * 0.3, item.from + long * 0.8, t) * (t < item.burstAt ? 1 : Math.max(0, 1 - (t - item.burstAt) / 0.28));
-      // the wave: it rears up far to one side, runs at him and breaks over him
-      surge.set(item.side, mix(75, 2, smooth(item.from + 0.3, item.from + long * 0.38, t)), (item.isGreater ? 22 : 16) * smooth(item.from, item.from + 1.3, t) * smooth(item.from + long * 0.46, item.from + long * 0.34, t));
+      const reach = item.from + long * 0.42;
+      const came = clamp((t - item.from) / (reach - item.from));
+      const thrown = t - item.splitAt;
+      const tallness = (item.isGreater ? 60 : 50) * (1 + beat * 0.1);
+      front.mid = Math.PI - item.side * 0.6;
+      if (t < reach + 0.9) {
+        // as it arrives the veils thin out and the burial storm has him, so no veil ever passes close by the camera
+        Object.assign(front, {front: mix(165, 8, came), high: tallness * (1 + (1 - came) * 1.1), power: smooth(item.from - 0.01, item.from + 0.8, t) * smooth(reach + 0.9, reach - 0.6, t)});
+      } else if (thrown > 0 && thrown < 7.5) {
+        Object.assign(front, {front: mix(60, 180, thrown / 7.5), high: tallness * 0.8, power: smooth(0, 0.8, thrown) * smooth(7.5, 4.5, thrown)});
+      }
       if (item.isGreater) rise = RISE * smooth(item.burstAt + 0.1, item.burstAt + 1.8, t) * smooth(item.to + 3.4, item.to + 0.6, t);
       pouring = Math.max(stormPower * 0.8, t >= item.burstAt ? Math.exp(-(t - item.burstAt) * 0.45) * smooth(item.to + 3, item.to, t) : 0);
       shake += stormPower * 0.12 + (t > item.burstAt ? Math.exp(-(t - item.burstAt) * 2.2) * 1.5 : 0);
@@ -665,6 +681,11 @@ export function buildColossus({renderer, song, random}) {
     devils.group.visible = shot.guest === "devils";
     if (devils.group.visible) devils.show(t);
     storm.show(t, {power: stormPower, beat, high});
+    sandstorm.show(t, {...front, glow: beatNow.age < 0.3 ? Math.exp(-beatNow.age * 8) * 1.3 : 0, glowAt: (Math.abs(Math.sin(beatNow.number * 12.9898)) * 43758.5453) % 1});
+    // while he lies under the mound only the point of his sword stands out of its low side
+    giant.point.visible = mound > 0.55;
+    giant.point.position.set(8.6, moundPeak * mound - 11.5, 5.5);
+    giant.point.rotation.set(0.14, 0, Math.PI - 0.3);
     sandFalls.position.y = rise;
     sandFalls.show(t, pouring, high);
     const fighting = eventList.find((item) => item.kind === "worm" && t >= item.from && t < item.to + 1.2);
@@ -691,6 +712,7 @@ export function buildColossus({renderer, song, random}) {
       eye.x *= 0.85;
       eye.sub(look).multiplyScalar(near).add(look);
       if (shot.view !== "rows" && shot.view !== "back") eye.y = mix(eye.y, look.y, 0.16);
+      if (shot.view === "back") look.z *= 0.25;              // the narrow picture keeps him inside its edges
     }
     eye.y = Math.max(eye.y, readDune(eye.x, eye.z) + 1.4);
     const jolt = shake * 0.55 + struck * (isLoud(t) ? 0.42 : 0.22);

@@ -13,7 +13,9 @@ const FORE_LONG = 9;
 const SHOULDER = [8.4, 13.3, 0];
 const UP = new THREE.Vector3(0, 1, 0);
 const BLADE_LONG = 15.5;
-const HAND_APART = 1.2;                             // of each gauntlet from the middle of the grip
+const LOW_HAND = 1.85;                              // heights above the guard: the gauntlet that holds the grip,
+const POMMEL_HIGH = 4.6;                            // the flat disc of the pommel,
+const TOP_HAND = 6.45;                              // and the gauntlet that rests over it
 export const GRIP_HIGH = 3;                         // the middle of the grip above the guard
 
 export const NOISE3 = `
@@ -37,14 +39,15 @@ const BUMP = `
 
 // Blackened iron. `aEdge` of the geometry says how near a spot is to an edge: there the black is worn off to bright steel.
 // `uniforms.heat` lights embers in the deepest dirt, `uniforms.clock` moves them. `sandy`: how much sand lies on it.
-export function buildIron(uniforms, {colour = 0x3b3d42, roughness = 0.6, metalness = 0.76, grain = 1, wear = 1, sandy = 1} = {}) {
+export function buildIron(uniforms, {colour = 0x3b3d42, roughness = 0.6, metalness = 0.76, grain = 1, wear = 1, sandy = 1, dull = 0} = {}) {
+  // `dull` 1: the knight's own iron, with 30 parts in 100 less shine, more scratches and sand packed into its hollows
   const material = new THREE.MeshStandardMaterial({color: colour, roughness, metalness});
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, {grain: {value: grain}, wear: {value: wear}, sandy: {value: sandy}});
+    Object.assign(shader.uniforms, uniforms, {grain: {value: grain}, wear: {value: wear}, sandy: {value: sandy}, dull: {value: dull}});
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aEdge; varying vec3 vSpot; varying float vEdge;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position; vEdge = aEdge;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float heat, clock, grain, wear, sandy; varying vec3 vSpot; varying float vEdge;
+        uniform float heat, clock, grain, wear, sandy, dull; varying vec3 vSpot; varying float vEdge;
         ${NOISE3}${BUMP}
         float ironHigh, bare, rust, soot, scratch;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -56,8 +59,8 @@ export function buildIron(uniforms, {colour = 0x3b3d42, roughness = 0.6, metalne
         soot = smoothstep(0.55, 0.85, soft3(vec3(p.x * 3.6, p.y * 0.3, p.z * 3.6))) * wear;
         float lineOne = abs(soft3(vec3(p.x * 1.1 + p.y * 0.8, (p.y - p.x * 0.75) * 11.0, p.z * 1.2)) - 0.5);
         float lineTwo = abs(soft3(vec3((p.x + p.y * 0.55) * 10.0, p.y * 1.3 - p.x * 0.4, p.z * 9.0)) - 0.5);
-        scratch = max((1.0 - smoothstep(0.012, 0.05, lineOne)) * smoothstep(0.45, 0.68, soft3(p * 1.4 + 3.0)),
-                      (1.0 - smoothstep(0.01, 0.04, lineTwo)) * smoothstep(0.52, 0.72, soft3(p * 1.1 + 13.0))) * fade * wear;
+        scratch = max((1.0 - smoothstep(0.012, 0.05, lineOne)) * smoothstep(0.45 - dull * 0.14, 0.68 - dull * 0.14, soft3(p * 1.4 + 3.0)),
+                      (1.0 - smoothstep(0.01, 0.04, lineTwo)) * smoothstep(0.52 - dull * 0.14, 0.72 - dull * 0.14, soft3(p * 1.1 + 13.0))) * fade * wear;
         float chip = soft3(p * 4.5) * 0.6 + soft3(p * 11.0) * 0.4;
         bare = clamp(smoothstep(0.46, 0.95, vEdge + (chip - 0.5) * 1.25) * wear + scratch * 0.75, 0.0, 1.0);
         float dent = smoothstep(0.6, 0.84, soft3(p * 1.35 + 11.0));
@@ -69,15 +72,18 @@ export function buildIron(uniforms, {colour = 0x3b3d42, roughness = 0.6, metalne
         diffuseColor.rgb *= 1.0 - soot * 0.55 - pit * 0.4;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.38) * (0.7 + chip * 0.6), bare * 0.85);`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(mix(roughness + (cloud - 0.5) * 0.3 + rust * 0.35 + soot * 0.2, 0.46, bare), 0.34, 1.0);`)
+        roughnessFactor = clamp(mix(roughness + (cloud - 0.5) * 0.3 + rust * 0.35 + soot * 0.2, 0.46, bare) + dull * 0.18, 0.34 + dull * 0.2, 1.0);`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-        metalnessFactor = clamp(mix(metalness * (1.0 - rust * 0.7), 0.92, bare), 0.0, 1.0);`)
+        metalnessFactor = clamp(mix(metalness * (1.0 - rust * 0.7), 0.92, bare), 0.0, 1.0) * (1.0 - dull * 0.2);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = bumpBy(-vViewPosition, normal, ironHigh);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         // sand lies on all that looks up, and in a crust round the belt
         float upward = inverseTransformDirection(normal, viewMatrix).y;
         float grit = soft3(p * 8.0) * 0.6 + soft3(p * 23.0) * 0.4;
         float dust = smoothstep(0.72, 1.15, upward + (soft3(p * 1.7) - 0.5) * 0.8 + (grit - 0.5) * 0.9) * sandy;
+        // sand packed into the hollows and joints, whichever way they look
+        float packed = smoothstep(0.55, 0.74, soft3(p * 1.15 + 21.0)) * smoothstep(0.3, 0.75, grit) * (1.0 - bare) * dull;
+        dust = max(dust, packed);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.11, 0.055) * (0.55 + grit * 0.9), dust * 0.72);
         roughnessFactor = mix(roughnessFactor, 0.96, dust);
         metalnessFactor = mix(metalnessFactor, 0.05, dust);
@@ -606,8 +612,32 @@ function buildEngraving() {
   return mesh;
 }
 
-// `iron` is the old bronze of its guard and pommel, so the hilt stands out against the black of his armour
-function buildSword(iron, steel, leather) {
+// Three claw cuts chiselled into the flat of the pommel
+function buildPommelMark() {
+  const canvas = Object.assign(document.createElement("canvas"), {width: 256, height: 256});
+  const pen = canvas.getContext("2d");
+  pen.lineCap = "round";
+  for (const [width, colour, shift] of [[20, "#0a0807", 0], [6, "#8d877d", 7]]) {
+    pen.lineWidth = width;
+    pen.strokeStyle = colour;
+    for (const x of [-48, 0, 48]) {
+      pen.beginPath();
+      pen.moveTo(156 + x + shift, 62);
+      pen.quadraticCurveTo(128 + x + shift, 120, 92 + x + shift, 196);
+      pen.stroke();
+    }
+    pen.beginPath();
+    pen.arc(128, 128, 112 - shift, 0, Math.PI * 2);
+    pen.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  return new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshStandardMaterial({map: texture, transparent: true, roughness: 0.8, metalness: 0.3, depthWrite: false}));
+}
+
+// `iron` is the old bronze of its guard, so the hilt stands out against the black of his armour; the pommel is a flat disc of `dark` iron
+function buildSword(iron, steel, leather, dark) {
   const group = new THREE.Group();
   const shape = buildBladeShape();
   const blade = new THREE.Mesh(shape, steel);
@@ -624,25 +654,28 @@ function buildSword(iron, steel, leather) {
   partList.push(asPlate(new THREE.CylinderGeometry(1.5, 1.5, 1.35, 8).rotateX(Math.PI / 2).scale(1.15, 0.85, 1), 0.3), asPlate(new THREE.TorusGeometry(1.15, 0.22, 8, 28), 0.8).translate(0, 0, 0.7),
                 asPlate(new THREE.OctahedronGeometry(0.62, 0), 0.6).translate(0, 0, 0.85));
   for (const angle of [0, 1, 2, 3, 4, 5, 6, 7]) partList.push(buildRivet(spot.set(Math.cos(angle * 0.785) * 1.45, Math.sin(angle * 0.785) * 1.08, 0.66), 0.15));
-  // Pommel: a faceted wheel with a ring round it
-  partList.push(asPlate(new THREE.OctahedronGeometry(1.15, 0), 0.45).scale(1, 1.05, 0.8).translate(0, 6.4, 0), asPlate(new THREE.TorusGeometry(0.75, 0.24, 8, 20), 0.6).translate(0, 5.45, 0),
-                asPlate(new THREE.TorusGeometry(0.95, 0.15, 8, 24), 0.8).translate(0, 6.4, 0));
   const fittings = buildSolid(partList, iron);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 5, 16).translate(0, 3, 0), leather);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 3, 16).translate(0, 2, 0), leather);
   const wrap = [];
-  for (let turn = 0; turn < 14;turn += 1) wrap.push(new THREE.TorusGeometry(0.6 - turn * 0.004, 0.1, 6, 20).rotateX(Math.PI / 2 + 0.22).translate(0, 0.8 + turn * 0.32, 0));
-  group.add(blade, surge.mesh, engraving, fittings, grip, new THREE.Mesh(mergeGeometries(wrap), leather));
-  group.traverse((part) => { part.castShadow = part !== engraving && part !== surge.mesh; part.receiveShadow = true; });
+  for (let turn = 0; turn < 9; turn += 1) wrap.push(new THREE.TorusGeometry(0.6 - turn * 0.004, 0.1, 6, 20).rotateX(Math.PI / 2 + 0.22).translate(0, 0.75 + turn * 0.3, 0));
+  // Pommel: a flat disc with a rolled rim and a cut sign on its face
+  const pommel = buildSolid([asPlate(new THREE.CylinderGeometry(1.45, 1.45, 0.6, 36).rotateX(Math.PI / 2), 0.12).translate(0, POMMEL_HIGH, 0),
+                             asPlate(new THREE.TorusGeometry(1.45, 0.17, 8, 36), 0.55).translate(0, POMMEL_HIGH, 0.26),
+                             asPlate(new THREE.CylinderGeometry(0.62, 0.72, 0.5, 12), 0.5).translate(0, 3.35, 0)], dark);
+  const mark = buildPommelMark();
+  mark.position.set(0, POMMEL_HIGH, 0.33);
+  group.add(blade, surge.mesh, engraving, fittings, grip, new THREE.Mesh(mergeGeometries(wrap), leather), pommel, mark);
+  group.traverse((part) => { part.castShadow = part !== engraving && part !== surge.mesh && part !== mark; part.receiveShadow = true; });
   surge.mesh.receiveShadow = false;
 
-  return {group, surge: surge.uniforms};
+  return {group, surge: surge.uniforms, blade: shape};
 }
 
 // A gauntlet that holds the grip at the height `y` of the sword: the back of the hand on the side `side`, four fingers with their three bones
 // closed round the front, and the thumb laid along the grip, upwards (`thumb` 1) or downwards (-1)
-function buildHand(iron, side, y, thumb) {
+function buildHand(iron, side, isOnTop) {
   const partList = [];
-  const at = (angle, far, high) => new THREE.Vector3(Math.sin(angle * side) * far, high, Math.cos(angle * side) * far);
+  const at = (x, high, z) => new THREE.Vector3(x * side, high, z);          // x > 0 is towards the arm of this hand
   const bone = (from, to, thickFrom, thickTo) => {
     const way = new THREE.Vector3().subVectors(to, from);
     const long = way.length();
@@ -655,21 +688,27 @@ function buildHand(iron, side, y, thumb) {
     pointList.slice(1).forEach((point, number) => bone(pointList[number], point, thick * (1 - number * 0.13), thick * (0.87 - number * 0.13)));
     pointList.forEach((point, number) => partList.push(buildRivet(point, thick * (number === 0 ? 1.3 : 1.03 - number * 0.14))));
   };
-  // the back of the hand
-  partList.push(buildSheet((u, v) => {
-    const angle = side * mix(0.3, 2.1, u);
-    const far = 1.28 + Math.sin(v * Math.PI) * 0.22 + Math.sin(u * Math.PI) * 0.12;
-    return spot.set(Math.sin(angle) * far, y + (v - 0.5) * 2.75, Math.cos(angle) * far);
-  }, {nu: 12, nv: 7, thick: 0.4, rim: 0.13, rivets: 3, rivetSize: 0.14, middle: (place) => e4.set(0, place.y, 0)}));
-  for (let number = 0; number < 4; number += 1) {
-    const high = y - 0.99 + number * 0.66;
-    const short = number === 0 ? 0.35 : 0;                                  // the little finger
-    finger([at(0.28, 1.68, high), at(-0.62, 1.55, high - 0.06), at(-1.5, 1.28, high - 0.15), at(-2.3 + short, 0.95, high - 0.24)], number === 0 ? 0.23 : 0.28);
-    // the sharp knuckle
-    const knuckle = asPlate(new THREE.ConeGeometry(0.2, 0.62, 5).translate(0, 0.3, 0), 0.6).rotateX(Math.PI / 2).rotateY(side * 0.3);
-    partList.push(knuckle.translate(Math.sin(side * 0.3) * 1.92, high, Math.cos(side * 0.3) * 1.92));
+  // the back of the hand: a flat broad plate turned to the front
+  const plate = (from, to, spotAt) => buildSheet((u, v) => spotAt(mix(from, to, u), v),
+    {nu: 12, nv: 8, thick: 0.34, rim: 0.12, rivets: 3, rivetSize: 0.13, middle: (place) => e4.set(place.x, place.y - (isOnTop ? 1.6 : 0), place.z - 2)});
+  if (isOnTop) {
+    // It lies over the pommel: the plate slants from behind the disc's top down to its front, the fingers go sideways across and hang over the
+    // far side, one below the other, and the thumb goes down the near side.
+    partList.push(plate(0.3, 2.35, (x, v) => spot.set(x * side, mix(TOP_HAND + 0.95, TOP_HAND - 0.85, v), mix(-0.2, 1.3, v ** 0.7) + Math.sin(v * Math.PI) * 0.2)));
+    [[0.65, -0.1], [0.22, 0.5], [-0.22, 0.95], [-0.66, 1.15]].forEach(([up, deep], number) => {
+      const high = TOP_HAND + up;
+      finger([at(0.3, high + 0.04, deep + 0.15), at(-0.6, high + 0.04, deep + 0.25), at(-1.35, high - 0.3, deep + 0.15), at(-1.68, high - 0.95, deep - 0.05)], number === 3 ? 0.19 : 0.215);
+    });
+    finger([at(1.9, TOP_HAND - 0.6, 0.7), at(1.82, TOP_HAND - 1.5, 0.85), at(1.3, TOP_HAND - 2.2, 0.75)], 0.32);
+  } else {
+    // It holds the grip: the knuckles stand in a line beyond the grip, the fingers go on sideways round it, the thumb lies across the top
+    partList.push(plate(-0.05, 2.2, (x, v) => spot.set(x * side, LOW_HAND + (v - 0.5) * 2.3, 1.1 + Math.sin(v * Math.PI) * 0.18 + Math.sin(clamp(x / 2.2) * Math.PI) * 0.22)));
+    for (let number = 0; number < 4; number += 1) {
+      const high = LOW_HAND - 0.87 + number * 0.58;
+      finger([at(-0.12, high, 1.2), at(-0.85, high - 0.04, 0.95), at(-1.12, high - 0.09, 0.05), at(-0.6, high - 0.14, -0.8)], number === 0 ? 0.19 : 0.225);
+    }
+    finger([at(1.75, LOW_HAND + 0.95, 0.9), at(0.85, LOW_HAND + 1.4, 1.25), at(-0.05, LOW_HAND + 1.45, 1.25), at(-0.85, LOW_HAND + 1.28, 0.8)], 0.3);
   }
-  finger([at(1.75, 1.6, y - thumb * 0.5), at(1.1, 1.9, y + thumb * 0.5), at(0.5, 1.85, y + thumb * 1.3), at(-0.05, 1.45, y + thumb * 1.9)], 0.38);
 
   return buildSolid(partList, iron);
 }
@@ -755,7 +794,7 @@ function buildBanner(iron, uniforms) {
 function buildCape(uniforms) {
   const texture = paintCloth(640, 896, (pen) => {
     const fade = pen.createLinearGradient(0, 0, 0, 896);
-    for (const [at, tint] of [[0, "#1d2e36"], [0.5, "#16242c"], [1, "#221416"]]) fade.addColorStop(at, tint);
+    for (const [at, tint] of [[0, "#2e4650"], [0.5, "#263a44"], [1, "#35201c"]]) fade.addColorStop(at, tint);
     pen.fillStyle = fade;
     pen.fillRect(0, 0, 640, 896);
     // folds of uneven width that wander, and patches of wear
@@ -774,16 +813,56 @@ function buildCape(uniforms) {
       pen.ellipse((Math.sin(patch * 13.3) * 0.5 + 0.5) * 640, (Math.sin(patch * 5.9 + 2) * 0.5 + 0.5) * 896, 12 + (patch % 5) * 9, 20 + (patch % 7) * 11, patch, 0, Math.PI * 2);
       pen.fill();
     }
-    pen.fillStyle = "#6c5136";
+    pen.fillStyle = "#2c2a24";
     for (const x of [14, 610]) pen.fillRect(x, 0, 14, 896);
     pen.fillRect(0, 26, 640, 14);
+    // burnt holes, thick towards the foot, and a foot eaten into long tongues: each with a charred brown rim
+    const burn = (draw) => {
+      draw();
+      pen.strokeStyle = "#1c0c06";
+      pen.lineWidth = 14;
+      pen.stroke();
+      draw();
+      pen.strokeStyle = "#030201";
+      pen.lineWidth = 6;
+      pen.stroke();
+      pen.globalCompositeOperation = "destination-out";
+      draw();
+      pen.fill();
+      pen.globalCompositeOperation = "source-over";
+    };
+    const chance = (number) => Math.abs(Math.sin(number * 127.1 + 3.7) * 43758.5453) % 1;
+    for (let hole = 0; hole < 26; hole += 1) {
+      const [x, y] = [40 + chance(hole) * 560, 896 * (0.25 + chance(hole + 40) ** 0.6 * 0.68)];
+      const size = 6 + chance(hole + 80) ** 2 * 34;
+      burn(() => {
+        pen.beginPath();
+        for (let corner = 0; corner <= 11; corner += 1) {
+          const [angle, far] = [(corner / 11) * Math.PI * 2, size * (0.45 + chance(hole * 13 + corner % 11) * 1.1)];
+          pen.lineTo(x + Math.cos(angle) * far * 0.7, y + Math.sin(angle) * far * 1.4);
+        }
+        pen.closePath();
+      });
+    }
+    burn(() => {
+      pen.beginPath();
+      pen.moveTo(-40, 940);
+      for (let tooth = 0; tooth <= 28; tooth += 1) pen.lineTo((tooth * 640) / 28 + (chance(tooth) - 0.5) * 18, tooth % 2 ? 560 + chance(tooth + 7) * 230 : 810 + chance(tooth + 9) * 70);
+      pen.lineTo(680, 940);
+      pen.closePath();
+    });
   });
+  // deep folds, and flat faces so each fold catches the side light
   const cloth = buildCloth(texture, uniforms, "colossus cape", `
     float low = 1.0 - uv.y;
+    float wind = 1.0 + gale * 0.8;
     transformed.x *= 0.82 + low * 0.55;
-    transformed.x -= low * low * (2.2 + gale * 3.0) + sin(clock * 2.1 + position.y * 0.4) * low * (0.5 + gale * 0.7);
-    transformed.z -= low * 2.6 * (1.0 + gale * 0.8) + (sin(position.x * 1.15 + clock * 2.7 - position.y * 0.5) * 0.75 + sin(position.x * 2.6 - clock * 4.1) * 0.25) * (0.25 + low);`, 0x05090c);
-  const cape = new THREE.Mesh(new THREE.PlaneGeometry(13, 21, 40, 44).translate(0, -10.5, 0), cloth);
+    transformed.x -= low * low * (2.2 + gale * 3.0) + sin(clock * 2.6 + position.y * 0.4) * low * (1.1 + gale);
+    transformed.z -= low * 3.4 * wind + (sin(position.x * 1.5 + sin(position.y * 0.31) * 1.6 - clock * 2.4 * wind) * 1.15 + sin(position.x * 0.62 - position.y * 0.55 + clock * 3.3) * 0.9
+                     + sin(position.x * 3.1 + position.y * 0.8 - clock * 5.0) * 0.22) * (0.3 + low);
+    transformed.y += sin(position.x * 0.9 + clock * 3.0) * low * low * 1.2;`, 0x05090c);
+  cloth.flatShading = true;
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(13, 21, 56, 64).translate(0, -10.5, 0), cloth);
   cape.position.set(0, 16, -4.4);
   cape.castShadow = true;
 
@@ -795,9 +874,9 @@ function buildCape(uniforms) {
 // Gives the spots of the joints.
 export function buildGiant() {
   const uniforms = {heat: {value: 0.5}, clock: {value: 0}, rage: {value: 0.2}, gale: {value: 0}};
-  const iron = buildIron(uniforms);
+  const iron = buildIron(uniforms, {dull: 1});
   const steel = buildIron(uniforms, {colour: 0x4c5563, roughness: 0.4, metalness: 0.86, grain: 0.85, wear: 0.9, sandy: 0.15});
-  const bronze = buildIron(uniforms, {colour: 0x8e6432,roughness: 0.45, metalness: 0.85, grain: 1.2, wear: 0.6, sandy: 0.2});
+  const bronze = buildIron(uniforms, {colour: 0x8e6432,roughness: 0.45, metalness: 0.85, grain: 1.2, wear: 0.6, sandy: 0.2, dull: 1});
   const leather = new THREE.MeshStandardMaterial({color: 0x2b130a, roughness: 0.75, metalness: 0.1});
   const texture = paintMail();
 
@@ -818,12 +897,16 @@ export function buildGiant() {
   group.add(body, legs);
 
   // the great blade is of paler steel than all his armour, so it reads as a sword of its own against his body
-  const bladeSteel = buildIron(uniforms, {colour: 0x8793a6, roughness: 0.44, metalness: 0.84, grain: 0.85, wear: 0.9, sandy: 0.1});
-  const sword = buildSword(bronze, bladeSteel, leather);
+  const bladeSteel = buildIron(uniforms, {colour: 0x8793a6, roughness: 0.44, metalness: 0.84, grain: 0.85, wear: 0.9, sandy: 0.1, dull: 0.5});
+  const sword = buildSword(bronze, bladeSteel, leather, iron);
   group.add(sword.group);
+  // the point of the blade alone, to stick out of the sand while he lies buried
+  const point = new THREE.Mesh(sword.blade, bladeSteel);
+  point.castShadow = true;
+  point.visible = false;
   // the gauntlets are of brighter steel than the arms, so their fingers are told apart
-  const handSteel = buildIron(uniforms, {colour: 0x6a6e78, roughness: 0.46, metalness: 0.82, grain: 1.2, sandy: 0.3});
-  const handList = [buildHand(handSteel, -1, GRIP_HIGH + HAND_APART, 1), buildHand(handSteel, 1, GRIP_HIGH - HAND_APART, -1)];
+  const handSteel = buildIron(uniforms, {colour: 0x6a6e78, roughness: 0.46, metalness: 0.82, grain: 1.2, sandy: 0.3, dull: 1});
+  const handList = [buildHand(handSteel, -1, true), buildHand(handSteel, 1, false)];
   sword.group.add(...handList);
 
   const armList = [-1, 1].map((side) => {
@@ -831,7 +914,7 @@ export function buildGiant() {
     const fore = buildForeArm(iron, buildMail(texture, 8, 8));
     body.add(buildPauldron(iron, side));
     group.add(upper, fore);
-    return {side, upper, fore, at: GRIP_HIGH - side * HAND_APART, shoulder: new THREE.Vector3(), elbow: new THREE.Vector3(), wrist: new THREE.Vector3()};
+    return {side, upper, fore, at: side < 0 ? TOP_HAND : LOW_HAND, shoulder: new THREE.Vector3(), elbow: new THREE.Vector3(), wrist: new THREE.Vector3()};
   });
 
   const right = new THREE.Vector3(1, 0, 0);
@@ -841,7 +924,7 @@ export function buildGiant() {
   const roll = new THREE.Quaternion();
   const jointList = Array.from({length: 4}, () => new THREE.Vector3());
 
-  return {group, sword: sword.group, surge: sword.surge, rowSteel: steel, legs, uniforms, jointList, eyeLight: helmet.light,
+  return {group, sword: sword.group, surge: sword.surge, rowSteel: steel, point, legs, uniforms, jointList, eyeLight: helmet.light,
     pose({grip, pitch = 0, yaw = 0, breathe = 0, nod = 0, turn = 0, lean = 0}) {
       body.position.set(0, breathe * 0.22, 0);
       body.rotation.set(lean, turn * 0.35, 0);
@@ -857,13 +940,13 @@ export function buildGiant() {
       armList.forEach(({side, upper, fore, at, shoulder, elbow, wrist}, number) => {
         shoulder.set(side * SHOULDER[0], SHOULDER[1], SHOULDER[2]).applyMatrix4(body.matrix);
         // The wrist: at the outer back of the hand
-        wrist.set(side * 2.15, at, -0.5).applyMatrix4(sword.group.matrix);
+        wrist.set(side * 2.55, at, 0.45).applyMatrix4(sword.group.matrix);
         reach.subVectors(wrist, shoulder);
         const far = clamp(reach.length(), 1.5, UPPER_LONG + FORE_LONG - 0.05);
         reach.normalize();
         const along = (UPPER_LONG ** 2 - FORE_LONG ** 2 + far ** 2) / (2 * far);
         const out = Math.sqrt(Math.max(0, UPPER_LONG ** 2 - along ** 2));
-        pole.set(side, -0.72, -0.3);
+        pole.set(side, -0.62, -0.2);                                   // the elbows stand out to the sides
         pole.addScaledVector(reach, -pole.dot(reach)).normalize();
         elbow.copy(shoulder).addScaledVector(reach, along).addScaledVector(pole, out);
         upper.position.copy(shoulder);
