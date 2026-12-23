@@ -24,8 +24,16 @@ function roughen(shape, much, seed = 1) {
   return shape;
 }
 
-// `blowList` holds {t, kind, side, spot, way, size, seed}: `spot` is where it strikes, `way` out of the bull's side toward where it comes from
-export function buildBlows(blowList, random, {listEvent = []} = {}) {
+// In the storm each waits for a while in its own place of an arc over him; a tall picture has a narrow, high arc
+const ARC = [160, 20, 122, 58, 180, 0, 90];
+export function stormSpot(turn, isTall) {
+  const angle = (ARC[turn] * Math.PI) / 180;
+  return new THREE.Vector3(1 + Math.cos(angle) * (isTall ? 10 : 21), (isTall ? 14 : 9) + Math.sin(angle) * (isTall ? 17 : 14), -1);
+}
+
+// `blowList` holds {t, kind, side, spot, way, size, seed}: `spot` is where it strikes, `way` out of the bull's side toward where it comes from.
+// A storm's blow also has `arrive`, when it comes to its waiting place, and `turn`, which place that is.
+export function buildBlows(blowList, random, {listEvent = [], isTall = false} = {}) {
   const group = new THREE.Group();
   const iron = new THREE.MeshStandardMaterial({color: 0x3a3d46, metalness: 0.85, roughness: 0.38});
   const rust = new THREE.MeshStandardMaterial({color: 0x6e3a22, metalness: 0.6, roughness: 0.55, flatShading: true});
@@ -99,8 +107,10 @@ export function buildBlows(blowList, random, {listEvent = []} = {}) {
   const harpoonHeads = instanced(new THREE.ConeGeometry(0.34, 1.1, 8).translate(0, 3, 0), rust, 60);
   // lightning: a jagged path of thin lights, a wide faint one round a white one
   const boltShape = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
-  const boltCore = instanced(boltShape, new THREE.MeshBasicMaterial({color: new THREE.Color(5, 5.4, 7)}), 160);
-  const boltGlow = instanced(boltShape, new THREE.MeshBasicMaterial({color: 0x6a7cff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false}), 160);
+  const boltCore = instanced(boltShape, new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 2.5, 3.6)}), 160);
+  const boltGlow = instanced(boltShape, new THREE.MeshBasicMaterial({color: 0x6a7cff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false}), 160);
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 3), new THREE.MeshBasicMaterial({color: new THREE.Color(1.5, 1.8, 3.0)}));
+  group.add(orb);
   boltCore.castShadow = boltGlow.castShadow = false;
   for (const blow of blowList) {
     if (blow.kind !== "bolt") continue;
@@ -115,6 +125,11 @@ export function buildBlows(blowList, random, {listEvent = []} = {}) {
     };
     const main = path(top, blow.spot, 18, 7);
     blow.pathList = [...main.map((pair) => [...pair, 0.2]), ...[5, 9, 12].flatMap((at) => path(main[at][0], main[at][0].clone().add(new THREE.Vector3((random() - 0.5) * 20, -12 - random() * 8, (random() - 0.5) * 20)), 7, 4).map((pair) => [...pair, 0.08]))];
+    if (blow.isStorm) {          // from the sky into its ball of light, and from there into him
+      const spot = stormSpot(blow.turn, isTall);
+      blow.holdPath = path(spot.clone().add(new THREE.Vector3((random() - 0.5) * 14, 60, -6)), spot, 14, 6).map((pair) => [...pair, 0.2]);
+      blow.rushPath = path(spot, blow.spot, 10, 5).map((pair) => [...pair, 0.34]);
+    }
   }
 
   // 2. Porcelain that breaks off, dust, fire and sparks of every blow
@@ -144,14 +159,18 @@ export function buildBlows(blowList, random, {listEvent = []} = {}) {
       const turn = (number / 12) * Math.PI * 2 + random() * 0.4;
       dust(t + 0.06, Math.cos(turn) * 7, 0.5, Math.sin(turn) * 3.5, 1.2 + random() * 1.4, 1.5 + random() * 0.6, [Math.cos(turn) * (5 + random() * 4), 1.0, Math.sin(turn) * (5 + random() * 4)]);
     }
-    if (kind === "meteor") {
+    if (blow.isStorm) {
+      const held = stormSpot(blow.turn, isTall);
+      sparkList.push({t: blow.arrive + 0.2, x: held.x, y: held.y, z: held.z, colour: "#ffd28a", count: 90, speed: 16, life: 0.6, size: 0.6});
+      if (kind === "meteor") for (let when = blow.arrive; when < t - 0.3; when += 0.05) fireList.push({t: when, x: held.x + (random() - 0.5), y: held.y + 1 + random(), z: held.z - 1, size: 1.2 + random(), life: 0.45, seed: random()});
+    } else if (kind === "meteor") {
       for (let left = FLY_S; left > 0.06; left -= 0.045) {
         const at = spot.clone().addScaledVector(way, left * 34).addScaledVector(UP, left * 30);
         fireList.push({t: t - left, x: at.x, y: at.y, z: at.z, size: 0.8 + random() * 0.7, life: 0.38, seed: random()});
       }
       for (let number = 0; number < 9; number += 1) fireList.push({t: t + number * 0.02, x: spot.x + way.x * 1.5 + (random() - 0.5) * 5, y: spot.y + (random() - 0.3) * 5, z: spot.z + way.z * 2 + (random() - 0.5) * 3, size: 2 + random() * 2.2, life: 0.6 + random() * 0.3, seed: random()});
     }
-    if (kind === "bolt") sparkList.push({t, x: spot.x, y: spot.y, z: spot.z, colour: "#aebcff", count: 200, speed: 40, life: 0.6, size: 0.55});
+    if (kind === "bolt") sparkList.push({t, x: spot.x, y: spot.y, z: spot.z, colour: "#aebcff", count: 80, speed: 34, life: 0.5, size: 0.4});
   }
   for (const event of listEvent) {
     if (event.dust) dust(...event.dust);
@@ -180,6 +199,23 @@ export function buildBlows(blowList, random, {listEvent = []} = {}) {
     mesh.instanceMatrix.needsUpdate = true;
   };
 
+  // A jagged path of light from its pieces; gives the next free number
+  const drawBolt = (pathList, strength, number) => {
+    for (const [one, two, thick] of pathList) {
+      if (number >= boltCore.count) break;
+      place.position.copy(one).add(two).multiplyScalar(0.5);
+      place.quaternion.setFromUnitVectors(UP, at.copy(two).sub(one).normalize());
+      const long = one.distanceTo(two);
+      place.scale.set(thick * strength, long, thick * strength);
+      place.updateMatrix();
+      boltCore.setMatrixAt(number, place.matrix);
+      place.scale.set(thick * 3.4, long, thick * 3.4);
+      place.updateMatrix();
+      boltGlow.setMatrixAt(number++, place.matrix);
+    }
+    return number;
+  };
+
   const sightWay = new THREE.Vector3();
   const sightSpot = new THREE.Vector3();
 
@@ -191,7 +227,8 @@ export function buildBlows(blowList, random, {listEvent = []} = {}) {
       const share = clamp(sightSpot.copy(position).sub(camera.position).dot(sightWay) / sightWay.lengthSq(), 0, 1.1);
       return sightSpot.copy(camera.position).addScaledVector(sightWay, share).distanceTo(position) < 6;
     };
-    const activeList = blowList.filter((blow) => t >= blow.t - FLY_S && t < blow.t + AFTER_S);
+    const activeList = blowList.filter((blow) => !blow.isStorm && t >= blow.t - FLY_S && t < blow.t + AFTER_S);
+    orb.visible = false;
     const used = {ball: 0, meteor: 0, pillar: 0};
     let [anvil, stone, harpoon, bolt] = [0, 0, 0, 0];
     for (const list of [balls, meteors, pillars]) for (const one of list) one.visible = false;
@@ -280,18 +317,79 @@ export function buildBlows(blowList, random, {listEvent = []} = {}) {
           harpoonHeads.setMatrixAt(harpoon++, place.matrix);
         }
       } else if (blow.kind === "bolt" && age >= 0 && age < 0.34 && !(age > 0.1 && age < 0.15)) {
-        for (const [one, two, thick] of blow.pathList) {
-          if (bolt >= boltCore.count) break;
-          place.position.copy(one).add(two).multiplyScalar(0.5);
-          place.quaternion.setFromUnitVectors(UP, at.copy(two).sub(one).normalize());
-          const long = one.distanceTo(two);
-          place.scale.set(thick * (1 - age), long, thick * (1 - age));
+        bolt = drawBolt(blow.pathList, 1 - age, bolt);
+      }
+    }
+
+    // the storm: each comes to its place on its own beat, waits there trembling, and all rush in together
+    for (const blow of blowList) {
+      if (!blow.isStorm || t < blow.arrive - 0.02 || t >= blow.t) continue;
+      const held = stormSpot(blow.turn, isTall);
+      const come = 1 - (1 - clamp((t - blow.arrive) / 0.32)) ** 3;
+      const rush = clamp((t - (blow.t - 0.34)) / 0.34) ** 2;
+      const here = new THREE.Vector3().copy(held).sub(new THREE.Vector3(1, 8, -1)).multiplyScalar(1 + (1 - come) * 2.2).add(new THREE.Vector3(1, 8, -1));
+      here.y += Math.sin(t * 9 + blow.turn * 2) * 0.3;
+      here.lerp(blow.spot, rush);
+      const toBull = new THREE.Vector3().copy(blow.spot).sub(here).normalize();
+      if (blow.kind === "ball") {
+        const whole = balls[0];
+        const {head, links} = whole.userData;
+        head.position.copy(here);
+        head.quaternion.identity();
+        head.scale.setScalar(1.5);
+        for (let link = 0; link < links.count; link += 1) {
+          place.position.copy(here).addScaledVector(UP, 3 + link * 1.05);
+          place.rotation.set(0, (link % 2) * Math.PI / 2, 0);
+          place.scale.setScalar(1.3);
           place.updateMatrix();
-          boltCore.setMatrixAt(bolt, place.matrix);
-          place.scale.set(thick * 4, long, thick * 4);
-          place.updateMatrix();
-          boltGlow.setMatrixAt(bolt++, place.matrix);
+          links.setMatrixAt(link, place.matrix);
         }
+        links.instanceMatrix.needsUpdate = true;
+        whole.visible = true;
+      } else if (blow.kind === "meteor") {
+        meteors[0].position.copy(here);
+        meteors[0].rotation.set(t * 3, t * 2, 0);
+        meteors[0].scale.setScalar(2.4);
+        meteors[0].visible = true;
+      } else if (blow.kind === "pillar") {
+        const whole = pillars[0];
+        whole.position.copy(here);
+        whole.rotation.set(0, 0, 0.35 + rush * 1.2);
+        whole.userData.pieces.forEach((piece, number) => {
+          piece.position.set(0, (number - 2) * 2.5, 0);
+          piece.rotation.set(0, number, 0);
+          piece.scale.setScalar(0.62);
+        });
+        whole.visible = true;
+      } else if (blow.kind === "stones") {
+        for (let number = 0; number < 40; number += 1) {
+          const turn = number * 2.4 + t * 2.5;
+          const wide = 0.6 + ((number * 0.618) % 1) * 2.8;
+          at.set(here.x + Math.cos(turn) * wide, here.y + (((number * 0.382) % 1) - 0.5) * 3, here.z + Math.sin(turn) * wide);
+          put(stones, stone++, at, 0.35 + ((number * 0.517) % 1) * 0.6, t * 4 + number, number, 0);
+        }
+      } else if (blow.kind === "anvils") {
+        for (let number = 0; number < 5; number += 1) {
+          at.set(here.x + (number - 2) * 2.3 * (1 - rush), here.y + Math.abs(number - 2) * 0.8 * (1 - rush), here.z);
+          put(anvils, anvil++, at, 0.95, 0, 0.2, -toBull.x * 0.5);
+        }
+      } else if (blow.kind === "harpoons") {
+        for (let number = 0; number < 11; number += 1) {
+          const off = number - 5;
+          at.set(here.x - toBull.y * off * 0.55, here.y + toBull.x * off * 0.55, here.z);
+          place.position.copy(at);
+          place.quaternion.setFromUnitVectors(UP, toBull);
+          place.scale.setScalar(1.15);
+          place.updateMatrix();
+          harpoonShafts.setMatrixAt(harpoon, place.matrix);
+          harpoonHeads.setMatrixAt(harpoon++, place.matrix);
+        }
+      } else if (blow.kind === "bolt") {
+        orb.visible = true;
+        orb.position.copy(here);
+        orb.scale.setScalar(come * (1 + Math.sin(t * 40) * 0.12));
+        if (rush > 0) bolt = drawBolt(blow.rushPath, 1, bolt);
+        else if (Math.sin(t * 31) > -0.4) bolt = drawBolt(blow.holdPath, 0.8, bolt);
       }
     }
     blank(anvils, anvil);

@@ -1,81 +1,116 @@
-// The things only the loudest parts bring: a row of iron towers that burst as he charges through them, and the wave of his roar.
+// The things only the loudest parts bring: a row of broken towers that burst as he charges through them, and the wave of his roar.
 import * as THREE from "three";
-import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {clamp} from "./song.js";
 
-const LAYERS = 11;
-const HIGH = 2.1;
+const HIDE_HEAD = 4.5;         // a piece this near the line from the camera to his head is left out
+const THIN_BODY = 10;          // of the flying pieces this near the line to his body, one in three stays
 
-// `towerList` holds {x, z, t, seed, high}: it stands until `t`, then bursts away along +x
+// A shape with no two sides alike
+function breakShape(shape, much) {
+  const spots = shape.attributes.position;
+  for (let index = 0; index < spots.count; index += 1) {
+    const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+    const wobble = (seed) => 1 + much * Math.sin(x * 12.7 + y * 7.3 + z * 9.1 + seed);
+    spots.setXYZ(index, x * wobble(1), y * wobble(3), z * wobble(5));
+  }
+  shape.computeVertexNormals();
+
+  return shape;
+}
+
+// `towerList` holds {x, z, t, seed, high}: a stack of broken slabs, standing stones and beams, `high` units tall, that bursts away along +x at `t`
 export function buildTowers(towerList, random) {
   const group = new THREE.Group();
-  // riveted plates of rusted iron: a bright worn rim, streaks, and a seam of fire in some
-  const iron = new THREE.MeshStandardMaterial({color: 0xffffff, metalness: 0.5, roughness: 0.46});
-  iron.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBlock; varying float vOwn;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBlock = position; vOwn = fract(float(gl_InstanceID) * 0.37);");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        varying vec3 vBlock; varying float vOwn;
-        float tHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float tSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(tHash(i), tHash(i + vec2(1, 0)), f.x), mix(tHash(i + vec2(0, 1)), tHash(i + vec2(1, 1)), f.x), f.y); }`)
-      .replace("#include <color_fragment>", `#include <color_fragment>
-        vec3 b = abs(vBlock) / vec3(1.15, 0.99, 1.15);
-        float rim = smoothstep(0.82, 0.9, max(min(b.x, b.y), max(min(b.y, b.z), min(b.x, b.z))));
-        float rust = tSoft(vec2((vBlock.x + vBlock.z) * 2.6 + vOwn * 30.0, vBlock.y * 0.9)) * 0.65 + tSoft((vBlock.xz + vBlock.y) * 7.0) * 0.35;
-        vec3 plate = mix(vec3(0.075, 0.055, 0.06), vec3(0.34, 0.13, 0.05), smoothstep(0.42, 0.72, rust)) * (0.75 + vOwn * 0.6);
-        float rivet = 1.0 - smoothstep(0.05, 0.08, length(vec2(fract((vBlock.x + vBlock.z) * 1.9) - 0.5, (abs(vBlock.y) - 0.72) * 1.9)));
-        diffuseColor.rgb = mix(plate, vec3(0.6, 0.45, 0.36), max(rim, rivet * 0.7));`)
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float seam = (1.0 - smoothstep(0.02, 0.07, abs(vBlock.y + (tSoft(vec2((vBlock.x - vBlock.z) * 3.0, vOwn * 9.0)) - 0.5) * 0.5))) * step(0.7, vOwn);
-        totalEmissiveRadiance += vec3(1.3, 0.45, 0.06) * seam;`);
+  const paint = new THREE.MeshStandardMaterial({color: 0xffffff, metalness: 0.25, roughness: 0.7, flatShading: true});
+  const shapes = {slab: breakShape(new THREE.BoxGeometry(1, 1, 1, 4, 1, 4), 0.14), beam: breakShape(new THREE.BoxGeometry(1, 1, 1, 1, 5, 1), 0.08),
+                  stone: breakShape(new THREE.IcosahedronGeometry(0.62, 1), 0.24)};
+  const pieceList = {slab: [], beam: [], stone: []};
+  const lampList = [];
+  const addPiece = (kind, tower, [x, y, z], size, turn) => {
+    const number = pieceList[kind].length;
+    pieceList[kind].push({tower, x: tower.x + x, y, z: tower.z + z, size, turn, number,
+      colour: [0x6a5750, 0x8a7a70, 0x4a3b3c, 0x9a4a2c, 0x5c5660, 0xb5a79c][Math.floor(random() * 6)],
+      speed: [12 + random() * 32, -3 + random() * 14 + y * 0.55, (z < 0 ? -1 : 1) * (4 + random() * 22)], spin: [random() * 7 - 3.5, random() * 7 - 3.5, random() * 7 - 3.5], late: random() * 0.05 + y * 0.006});
   };
-  const window_ = new THREE.MeshBasicMaterial({color: new THREE.Color(2.6, 0.95, 0.18)});
-  const blockShape = new RoundedBoxGeometry(2.3, HIGH * 0.94, 2.3, 2, 0.16);
-  const perTower = LAYERS * 4;
-  const blocks = new THREE.InstancedMesh(blockShape, iron, towerList.length * perTower);
-  const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.8, 0.34), window_, towerList.length * perTower);
-  for (const mesh of [blocks, lights]) {
-    mesh.frustumCulled = false;
-    mesh.castShadow = mesh === blocks;
-    group.add(mesh);
+  for (const tower of towerList) {
+    let floor = 0;
+    while (floor < tower.high) {
+      // one storey: posts or heaped stones, then a slab across them
+      const high = 1.6 + random() * 2.6;
+      const wide = 2.6 + random() * 2.6;
+      if (random() < 0.5) {
+        for (let post = 0; post < 3; post += 1) addPiece("beam", tower, [(random() - 0.5) * wide * 0.8, floor + high / 2, (post - 1) * wide * 0.33], [0.4 + random() * 0.45, high * (1 + random() * 0.25), 0.4 + random() * 0.45], [0, random(), (random() - 0.5) * 0.2]);
+        if (random() < 0.4) lampList.push({tower, x: tower.x + wide * 0.3, y: floor + high * 0.6, z: tower.z});
+      } else {
+        for (let lump = 0; lump < 3; lump += 1) {
+          const size = 1.1 + random() * 1.8;
+          addPiece("stone", tower, [(random() - 0.5) * wide * 0.6, floor + high * (0.3 + random() * 0.4), (random() - 0.5) * wide * 0.6], [size, size * (0.6 + random() * 0.6), size], [random() * 3, random() * 3, random() * 3]);
+        }
+      }
+      floor += high;
+      const thick = 0.4 + random() * 0.8;
+      addPiece("slab", tower, [(random() - 0.5) * 1.2, floor + thick / 2, (random() - 0.5) * 1.2], [wide * (0.9 + random() * 0.7), thick, wide * (0.7 + random() * 0.6)], [(random() - 0.5) * 0.14, random() * 1.2, (random() - 0.5) * 0.14]);
+      floor += thick;
+    }
+    addPiece("beam", tower, [0, floor + 0.3, 0], [0.35, 4 + random() * 3, 0.35], [0, 0, 0.8 + random() * 0.8]);
   }
-  const pieceList = towerList.flatMap((tower) => Array.from({length: perTower}, (_, number) => {
-    const layer = Math.floor(number / 4);
-    const [u, w] = [number % 2 ? 1 : -1, number % 4 < 2 ? 1 : -1];
-    const isGone = layer >= tower.high;
-    return {tower, isGone, x: tower.x + u * 1.18, y: (layer + 0.5) * HIGH, z: tower.z + w * 1.18, lit: (number * 7 + Math.round(tower.seed * 11)) % 5 === 0,
-            speed: [14 + random() * 34, -2 + random() * 16 + layer * 1.2, w * (5 + random() * 24)], spin: [random() * 8 - 4, random() * 8 - 4, random() * 8 - 4], late: random() * 0.05 + layer * 0.012, side: [u, w]};
+  const meshes = Object.fromEntries(Object.entries(shapes).map(([kind, shape]) => {
+    const mesh = new THREE.InstancedMesh(shape, paint, Math.max(1, pieceList[kind].length));
+    const colour = new THREE.Color();
+    pieceList[kind].forEach((piece, index) => mesh.setColorAt(index, colour.set(piece.colour)));
+    mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    return [kind, mesh];
   }));
-  const place = new THREE.Object3D();
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.9, 0.5), new THREE.MeshBasicMaterial({color: new THREE.Color(2.4, 0.9, 0.16)}), Math.max(1, lampList.length));
+  lamps.frustumCulled = false;
+  group.add(lamps);
 
-  // `eye`: a block this near the camera is left out, so none fills the picture
-  return {group, show(t, seen, eye) {
+  const place = new THREE.Object3D();
+  const way = new THREE.Vector3();
+  const spot = new THREE.Vector3();
+  const readGap = (from, to) => {          // how far `place` is from the line between two points
+    way.copy(to).sub(from);
+    const share = clamp(spot.copy(place.position).sub(from).dot(way) / way.lengthSq(), 0, 0.96);
+    return spot.copy(from).addScaledVector(way, share).distanceTo(place.position);
+  };
+
+  // `eye` the camera, `body` and `head` the places of his chest and head, which must stay readable
+  return {group, show(t, seen, eye, body, head) {
     group.visible = seen;
     if (!seen) return;
-    pieceList.forEach((piece, index) => {
-      const age = t - piece.tower.t - piece.late;
-      let [x, y, z] = [piece.x, piece.y, piece.z];
+    for (const [kind, list] of Object.entries(pieceList)) {
+      list.forEach((piece, index) => {
+        const age = t - piece.tower.t - piece.late;
+        let [x, y, z] = [piece.x, piece.y, piece.z];
+        place.rotation.set(...piece.turn);
+        if (age > 0) {
+          const land = (piece.speed[1] + Math.sqrt(piece.speed[1] ** 2 + 4 * 13 * piece.y)) / 26;
+          const flown = Math.min(age, land);
+          x += piece.speed[0] * flown;
+          y = Math.max(0.5, piece.y + piece.speed[1] * flown - 13 * flown * flown);
+          z += piece.speed[2] * flown;
+          place.rotation.set(piece.turn[0] + piece.spin[0] * flown, piece.turn[1] + piece.spin[1] * flown, piece.turn[2] + piece.spin[2] * flown);
+        }
+        place.position.set(x, y, z);
+        let size = clamp((place.position.distanceTo(eye) - 11) / 5) * clamp(1.9 - age * 0.9);      // what has burst crumbles away
+        if (size > 0 && readGap(eye, head) < HIDE_HEAD) size = 0;
+        else if (size > 0 && age > 0 && piece.number % 3 && readGap(eye, body) < THIN_BODY) size = 0;
+        place.scale.set(piece.size[0] * size, piece.size[1] * size, piece.size[2] * size);
+        place.updateMatrix();
+        meshes[kind].setMatrixAt(index, place.matrix);
+      });
+      meshes[kind].instanceMatrix.needsUpdate = true;
+    }
+    lampList.forEach((lamp, index) => {
+      place.position.set(lamp.x, lamp.y, lamp.z);
       place.rotation.set(0, 0, 0);
-      if (age > 0) {
-        const land = (piece.speed[1] + Math.sqrt(piece.speed[1] ** 2 + 4 * 13 * piece.y)) / 26;
-        const flown = Math.min(age, land);
-        x += piece.speed[0] * flown;
-        y = Math.max(0.9, piece.y + piece.speed[1] * flown - 13 * flown * flown);
-        z += piece.speed[2] * flown;
-        place.rotation.set(piece.spin[0] * flown, piece.spin[1] * flown, piece.spin[2] * flown);
-      }
-      place.position.set(x, y, z);
-      const near = clamp((place.position.distanceTo(eye) - 13) / 5);
-      place.scale.setScalar(piece.isGone ? 0 : near * clamp(1.9 - age * 0.9));        // what has burst crumbles away, so it never buries him
+      place.scale.setScalar(t < lamp.tower.t && readGap(eye, head) >= HIDE_HEAD ? 1 : 0);
       place.updateMatrix();
-      blocks.setMatrixAt(index, place.matrix);
-      place.position.set(x + piece.side[0] * 1.12, y, z + piece.side[1] * 1.12);
-      place.scale.setScalar(piece.isGone || !piece.lit || age > 0 ? 0 : 1);
-      place.updateMatrix();
-      lights.setMatrixAt(index, place.matrix);
+      lamps.setMatrixAt(index, place.matrix);
     });
-    blocks.instanceMatrix.needsUpdate = true;
-    lights.instanceMatrix.needsUpdate = true;
+    lamps.instanceMatrix.needsUpdate = true;
   }};
 }
 

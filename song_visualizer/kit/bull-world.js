@@ -11,9 +11,12 @@ export const MOODS = {
   dawn: {top: 0x2c4670, low: 0xd9a9a4, sun: 0xffe2c4, at: [-35, 13], power: 2.9, sky: 0x9db8e8, ground: 0x9a8a92, cloud: 0xf2c9c0, amount: 0.35, rim: 0xaecbff, night: 0.05, bolt: 0},
   violet: {top: 0x0d0822, low: 0x5b3784, sun: 0xd2c2ff, at: [40, 30], power: 2.6, sky: 0x7a62c0, ground: 0x2c1e48, cloud: 0x9a6fd0, amount: 0.8, rim: 0xc08cff, night: 0.45, bolt: 0.5},
   night: {top: 0x030716, low: 0x16294e, sun: 0xa9c4ff, at: [-55, 38], power: 1.5, sky: 0x35508c, ground: 0x0e1426, cloud: 0x1d2c55, amount: 0.4, rim: 0x6f9cff, night: 1, bolt: 0},
-  red: {top: 0x2e0b12, low: 0xc2562c, sun: 0xffa463, at: [30, 11], power: 2.5, sky: 0xc090a0, ground: 0x4a2a30, cloud: 0x7a2a1c, amount: 0.6, rim: 0xff7a3c, night: 0.2, bolt: 0},
-  green: {top: 0x02141a, low: 0x1d6b55, sun: 0xc4ffe4, at: [-25, 34], power: 2.2, sky: 0x4fb894, ground: 0x0e2e28, cloud: 0x3f9c7a, amount: 0.75, rim: 0x6fffc4, night: 0.55, bolt: 1},
+  red: {top: 0x1c1030, low: 0xb04c2c, sun: 0xffb070, at: [30, 11], power: 2.4, sky: 0x5a6cb8, ground: 0x241c30, cloud: 0x7a2a1c, amount: 0.6, rim: 0x86a8ff, night: 0.2, bolt: 0},
+  green: {top: 0x03101c, low: 0x17503f, sun: 0xd8f4e8, at: [-25, 34], power: 1.7, sky: 0x5a86a0, ground: 0x101c26, cloud: 0x2f7a62, amount: 0.75, rim: 0x6fffc4, night: 0.5, bolt: 1},
   blue: {top: 0x0b1c4c, low: 0x6f86c4, sun: 0xffb08a, at: [62, 8], power: 2.4, sky: 0x6f8fe0, ground: 0x2a3560, cloud: 0x9a8fc4, amount: 0.45, rim: 0x7fb0ff, night: 0.35, bolt: 0},
+  storm: {top: 0x161004, low: 0x8a7008, sun: 0xffd870, at: [10, 25], power: 1.5, sky: 0x66581c, ground: 0x241a06, cloud: 0x7a6410, amount: 0.9, rim: 0xfff090, night: 0.15, bolt: 1},
+  rift: {top: 0x140000, low: 0xc41c02, sun: 0xff7a30, at: [30, 9], power: 2.0, sky: 0x902810, ground: 0x200400, cloud: 0x3a0400, amount: 0.85, rim: 0xffa060, night: 0.45, bolt: 0},
+  rush: {top: 0x16021c, low: 0xc01870, sun: 0xffd8f4, at: [-25, 30], power: 1.9, sky: 0x8a3a90, ground: 0x200620, cloud: 0x701458, amount: 0.8, rim: 0xff70d0, night: 0.5, bolt: 1},
   gold: {top: 0x3a6aab, low: 0xffc98a, sun: 0xffc77a, at: [38, 12], power: 3.2, sky: 0xbfd2ff, ground: 0xb98a5a, cloud: 0xffdcae, amount: 0.4, rim: 0xffd9a0, night: 0.04, bolt: 0},
 };
 const KEYS = ["top", "low", "sun", "sky", "ground", "cloud", "rim"];
@@ -48,10 +51,10 @@ export function mixMood(from, to, share) {
 
 export function buildSky() {
   const uniforms = {top: {value: new THREE.Color()}, low: {value: new THREE.Color()}, sun: {value: new THREE.Color()}, cloud: {value: new THREE.Color()}, way: {value: new THREE.Vector3(0, 1, 0)},
-                    amount: {value: 0.4}, night: {value: 0}, now: {value: 0}, flash: {value: 0}, clear: {value: 0}, below: {value: new THREE.Color()}};
+                    amount: {value: 0.4}, night: {value: 0}, now: {value: 0}, flash: {value: 0}, front: {value: 2}, below: {value: new THREE.Color()}, freshTop: {value: new THREE.Color()}, freshLow: {value: new THREE.Color()}, vortex: {value: 0}};
   const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), new THREE.ShaderMaterial({uniforms, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 way_; void main() { way_ = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec3 top, low, sun, cloud, way, below; uniform float amount, night, now, flash, clear; varying vec3 way_; ${NOISE}
+    fragmentShader: `uniform vec3 top, low, sun, cloud, way, below, freshTop, freshLow; uniform float amount, night, now, flash, front, vortex; varying vec3 way_; ${NOISE}
       void main() {
         vec3 d = normalize(way_);
         float high = clamp(d.y, 0.0, 1.0);
@@ -62,20 +65,35 @@ export function buildSky() {
         vec2 spot = d.xz / (high + 0.14);
         vec2 warp = vec2(wCloud(spot * 0.7 + now * 0.01), wCloud(spot * 0.7 + 9.0));
         float mass = wCloud(spot * vec2(0.75, 1.25) + warp * 1.7 + vec2(now * 0.025, 0.0));
-        float body = smoothstep(0.72 - amount * 0.38, 0.95 - amount * 0.25, mass) * (1.0 - clear) * smoothstep(-0.01, 0.12, d.y);
+        // the edge of what the roar has swept clear, ragged, with the clouds rolled up thick before it
+        float edge = front + (wCloud(normalize(d.xz + 1e-5) * 5.0 + now * 1.5) - 0.5) * 0.16;
+        float swept = smoothstep(edge - 0.02, edge + 0.03, d.y);
+        float bank = front < 1.5 ? exp(-pow((d.y - edge + 0.045) / 0.045, 2.0)) : 0.0;
+        float body = clamp(smoothstep(0.72 - amount * 0.38, 0.95 - amount * 0.25, mass) * smoothstep(-0.01, 0.12, d.y) * (1.0 - swept) + bank * (0.55 + mass * 0.7), 0.0, 1.0);
+        colour = mix(colour, mix(freshLow, freshTop, pow(high, 0.45)), swept);
         float thin = wCloud(spot * vec2(0.75, 1.25) + warp * 1.7 + vec2(now * 0.025, 0.0) + way.xz * 0.2);
         vec3 lit = cloud * (0.32 + clamp((mass - thin) * 5.0 + 0.45, 0.0, 1.0) * 0.8) + sun * pow(near, 8.0) * (1.0 - body) * 0.6;
         colour = mix(colour, lit, body * 0.92);
-        colour += cloud * flash * (body + 0.18) * 1.1;
+        colour += vec3(0.75, 0.66, 0.6) * bank * 0.45;
+        colour += cloud * flash * (body + 0.1) * 0.45;
         if (night > 0.01) {
           vec2 star = d.xz / (abs(d.y) + 0.35) * 160.0;
           colour += vec3(0.75, 0.82, 1.0) * step(0.985, wHash(floor(star))) * smoothstep(0.45, 0.0, length(fract(star) - 0.5)) * night * (1.0 - body) * smoothstep(0.03, 0.2, d.y);
         }
+        // the storm: the whole sky wound into a wheeling spiral of sulphur over black
+        if (vortex > 0.0) {
+          float a = length(spot) * 1.15 - now * 1.4;
+          vec2 wound = mat2(cos(a), -sin(a), sin(a), cos(a)) * spot;
+          float arm = wCloud(wound * 1.4 + wCloud(wound * 0.8) * 1.6);
+          vec3 wild = mix(vec3(0.01, 0.006, 0.001), vec3(0.42, 0.27, 0.006), smoothstep(0.42, 0.66, arm));
+          wild += vec3(0.9, 0.65, 0.1) * pow(smoothstep(0.58, 0.82, arm), 3.0) * (0.7 + flash);
+          colour = mix(colour, wild, vortex * (1.0 - swept) * smoothstep(-0.02, 0.07, d.y));
+        }
         // far mountains: two thin ridges in the haze
-        float turn = atan(d.x, d.z);
+        vec2 turn = normalize(d.xz + 1e-5);      // round the horizon with no seam
         for (int i = 0; i < 2; i++) {
           float k = float(i);
-          float ridge = 0.006 + 0.04 * pow(wCloud(vec2(turn * (5.0 + k * 3.0) + k * 17.0, k)), 2.0) * (1.0 - k * 0.45);
+          float ridge = 0.006 + 0.04 * pow(wCloud(turn * (5.0 + k * 3.0) + k * 17.0), 2.0) * (1.0 - k * 0.45);
           if (d.y < ridge) colour = mix(colour, mix(top, low, 0.45 + k * 0.25) * (0.55 + k * 0.15), 0.85);
         }
         if (d.y < 0.0) colour = mix(mix(low, below, 0.5), below, clamp(-d.y * 5.0, 0.0, 1.0));
@@ -83,7 +101,9 @@ export function buildSky() {
       }`}));
   dome.renderOrder = -10;
   dome.frustumCulled = false;
-  const show = (mood, t, flash, clear) => {
+  // `roll` 0 to 1: how far the wave has driven the clouds down from over him; `fresh`: the mood of the sky it leaves
+  const show = (mood, t, flash, roll = 0, fresh = mood, vortex = 0) => {
+    uniforms.vortex.value = vortex;
     for (const key of ["top", "low", "sun", "cloud"]) uniforms[key].value.copy(mood[key]);
     uniforms.below.value.copy(mood.ground);
     uniforms.way.value.copy(mood.way);
@@ -91,7 +111,9 @@ export function buildSky() {
     uniforms.night.value = mood.night;
     uniforms.now.value = t;
     uniforms.flash.value = flash;
-    uniforms.clear.value = clear;
+    uniforms.front.value = roll > 0 ? 0.95 - roll * 0.99 : 2;
+    uniforms.freshTop.value.copy(fresh.top);
+    uniforms.freshLow.value.copy(fresh.low);
   };
 
   return {dome, show};
@@ -236,7 +258,7 @@ function buildWalls(armList, uniforms, random) {
     for (let band = 0; band < BANDS; band += 1) {
       const own = 0.75 + random() * 0.5;
       const readSpot = (share) => {
-        const at = 1 + (band + 0.08 + share * 0.84) * 1.45;
+        const at = 1 + (band + 0.025 + share * 0.95) * 1.45;
         return arm.spotList[Math.floor(at)].clone().lerp(arm.spotList[Math.floor(at) + 1], at % 1);
       };
       // two faces that meet at the top and at the ends
@@ -270,16 +292,15 @@ function buildWalls(armList, uniforms, random) {
         int band = int(aData.x);
         float seedOwn = aData.w, share = aData.y;
         float tall = uHigh[band] * aData.z * step(aData.x / ${BANDS}.0, reach);
-        float ends = pow(sin(clamp(share, 0.01, 0.99) * 3.14159), 0.07);
-        float splash = wSoft(vec2(share * 4.0 + seedOwn * 9.0, now * 3.5)) * 0.2 + wSoft(vec2(share * 13.0 + seedOwn, now * 6.0)) * 0.1;
-        high = tall * (0.86 + splash) * ends;
+        float ends = pow(sin(clamp(share, 0.01, 0.99) * 3.14159), 0.06);      // round shoulders
+        high = tall * (0.93 + 0.07 * sin(share * 8.0 + seedOwn * 2.0 + now * 3.0)) * ends;
         // a wall between the camera and him stays low, so it never hides him
         float facing = dot(normalize(position.xz), normalize(cameraPosition.xz + 0.001));
         float before = smoothstep(0.72, 0.94, facing) * step(length(position.xz), length(cameraPosition.xz) + 6.0) * step(cameraPosition.y, 45.0);
         high *= 1.0 - before * 0.78;
         up = position.y;
         float thick = (0.2 + aData.x * 0.014 + 0.5 * pow(1.0 - up, 5.0)) * (1.0 - up * up * 0.6) * ends * step(0.2, tall);
-        thick *= 0.75 + wSoft(vec2(share * 7.0 + seedOwn, up * high * 1.3 - now * 4.0)) * 0.7;
+        thick *= 1.0 + 0.4 * sin(share * 17.0 + seedOwn * 3.0 + sin(up * 3.0 - now * 2.0) * 1.6);      // the folds of a pouring metal
         vec3 place = vec3(position.x + aSide.x * thick, up * high - 0.05, position.z + aSide.y * thick);
         at = place; seed = seedOwn; along = share;
         side = normalize(vec3(aSide.x, 0.35, aSide.y));
@@ -288,17 +309,29 @@ function buildWalls(armList, uniforms, random) {
     fragmentShader: `uniform float now, night, shine; varying vec3 at, side; varying float up, high, seed, along; ${NOISE}
       void main() {
         if (high < 0.7) discard;
-        // the crest tears into tongues and drops
-        float tongue = wSoft(vec2(along * 9.0 + seed * 3.0, up * high * 0.6 - now * 5.0)) * 0.65 + wSoft(vec2(along * 23.0 + seed, up * high * 1.6 - now * 8.0)) * 0.35;
-        if (up > 0.6 && tongue < (up - 0.6) * 1.7) discard;
-        vec2 p = vec2((at.x + at.z) * 1.7, at.y * 0.3 - now * 2.2);
-        float run = wCloud(p + vec2(wCloud(p * 1.7) * 1.4, 0.0));
-        float ridge = wCloud(p * vec2(2.2, 0.8) + 5.0);
-        // it shines by itself: deep orange at the foot, yellow toward the crest, white threads running up
-        vec3 colour = mix(vec3(0.46, 0.09, 0.0), vec3(0.74, 0.31, 0.004), smoothstep(0.05, 0.8, up));
-        colour = mix(colour, vec3(1.05, 0.66, 0.12), smoothstep(0.56, 0.74, run));
-        colour *= 0.55 + ridge * 0.85;
-        colour += vec3(0.95, 0.66, 0.2) * (smoothstep(0.84, 0.98, up) * 0.7 + smoothstep(0.1, 0.0, up) * 0.4);
+        // a skin of liquid metal: smooth folds that mirror a light sky above and a dark floor below
+        vec3 lengthways = normalize(vec3(-side.z, 0.0, side.x));
+        float fold = cos(along * 17.0 + seed * 3.0 + sin(up * 3.0 - now * 2.0) * 1.6);
+        float swell = cos(along * 6.0 - up * 4.0 + now * 2.5 + seed);
+        vec3 normal_ = normalize(side + lengthways * (fold * 0.85 + swell * 0.35) + vec3(0.0, swell * 0.45, 0.0));
+        vec3 look = normalize(cameraPosition - at);
+        if (dot(normal_, look) < 0.0) normal_ = reflect(normal_, look);
+        vec3 mirrored = reflect(-look, normal_);
+        vec3 lamp = normalize(vec3(0.4, 0.65, 0.65));
+        vec3 colour = vec3(0.42, 0.17, 0.008) * (0.55 + 0.45 * max(dot(normal_, lamp), 0.0));
+        colour += mix(vec3(0.14, 0.045, 0.0), vec3(0.8, 0.52, 0.11), smoothstep(-0.45, 0.6, mirrored.y)) * 0.55;
+        colour += vec3(1.3, 1.02, 0.55) * pow(max(dot(mirrored, lamp), 0.0), 36.0);
+        colour += vec3(0.55, 0.17, 0.0) * smoothstep(0.42, 0.0, up);
+        // drips run down from the crest, each ending in a round bead
+        float column = floor(along * 5.0 + seed);
+        float aside = fract(along * 5.0 + seed) - 0.5;
+        float chance = wHash(vec2(column, seed));
+        float low = 0.78 - chance * 0.55 - 0.06 * sin(now * 2.0 + chance * 9.0);
+        float run = (1.0 - smoothstep(0.05, 0.13, abs(aside))) * step(low, up) * step(0.35, chance);
+        float bead = (1.0 - smoothstep(0.11, 0.17, length(vec2(aside * 1.4, (up - low) * high * 0.7)))) * step(0.35, chance);
+        colour = mix(colour, vec3(0.95, 0.56, 0.07) * (0.75 + 0.5 * (0.5 - abs(aside))), max(run * 0.75, bead));
+        // and the thin edge of the crest glows
+        colour += vec3(1.25, 0.82, 0.25) * (smoothstep(0.93, 0.985, up) + bead * 0.25);
         gl_FragColor = vec4(colour * shine * (0.82 + night * 0.18), 1.0);
       }`}));
   mesh.frustumCulled = false;
@@ -394,7 +427,7 @@ export function buildCracks(random) {
 
   return {group, armList, uniforms,
     // `levelAt(band)` 0 to 1 the loudness of a band; `high` how tall a full one is; `beat` {age, power} of the last beat
-    show(t, {levelAt, high, beat, night, reach}) {
+    show(t, {levelAt, high, beat, night, reach, eye}) {
       uniforms.now.value = t;
       uniforms.night.value = night;
       uniforms.shine.value = 0.82 + beat.power * Math.exp(-beat.age * 5) * 0.5;
@@ -411,7 +444,8 @@ export function buildCracks(random) {
         const up = tall * (0.9 + fly * 1.5) - fly * fly * (5 + tall * 0.9);
         place.position.set(spot.x + (two - 0.5) * fly * 5, up, spot.y + (three - 0.5) * fly * 5);
         place.rotation.set(one * 6, fly * 4, 0);
-        const size = tall > 1 && up > 0 ? 0.1 + three * 0.16 : 0;
+        // a drop before the lens would fill the picture with a flat disc
+        const size = tall > 1 && up > 0 && (!eye || eye.distanceTo(place.position) > 14) ? 0.1 + three * 0.16 : 0;
         place.scale.set(size, size * 1.8, size);
         place.updateMatrix();
         dropList.setMatrixAt(index, place.matrix);
@@ -424,14 +458,31 @@ export function buildCracks(random) {
 // A second equalizer: thick slabs of salt around him that lift with the bands, gold light under each
 export function buildSlabs(random) {
   const count = 72;
-  const shape = new THREE.CylinderGeometry(1, 0.86, 1, 7, 3).translate(0, -0.5, 0);
+  // a broken crust: layer over layer, each set in or out, its top edge in points of crystal
+  const shape = new THREE.CylinderGeometry(1, 0.92, 1, 11, 9).translate(0, -0.5, 0);
   const spots = shape.attributes.position;
   for (let index = 0; index < spots.count; index += 1) {
     const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
-    const rough = 1 + 0.12 * Math.sin(x * 7 + y * 9) * Math.sin(z * 8 + 1);
-    spots.setXYZ(index, x * rough, y, z * rough);
+    const turn = Math.atan2(z, x);
+    const layer = Math.round(-y * 9);
+    const out = 1 + Math.sin(layer * 4.7) * 0.11 + Math.sin(turn * 5 + layer * 2.3) * 0.09 + Math.sin(turn * 3 + 1) * 0.12;
+    const point = y > -0.01 && Math.hypot(x, z) > 0.5 ? (Math.sin(turn * 11 + 2) * 0.5 + Math.sin(turn * 4)) * 0.11 : 0;
+    spots.setXYZ(index, x * out, y + point, z * out);
   }
-  const salt = new THREE.MeshStandardMaterial({color: 0xaba4a2, roughness: 0.55, flatShading: true});
+  const salt = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.42, flatShading: true});
+  salt.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCrust;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCrust = (instanceMatrix * vec4(position, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vCrust; ${NOISE}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float bed = vCrust.y * 2.1 + wSoft(vCrust.xz * 1.3) * 0.9;
+        float own = wHash(vec2(floor(bed), 3.0));
+        vec3 crust = mix(mix(vec3(0.38, 0.33, 0.33), vec3(0.62, 0.5, 0.47), step(0.45, own)), vec3(0.86, 0.84, 0.82), step(0.72, own));
+        crust *= 0.55 + 0.45 * smoothstep(0.0, 0.16, fract(bed));      // the dark seam under each bed
+        crust = mix(crust, vec3(0.93, 0.92, 0.9), step(0.8, wSoft(vCrust.xz * 4.0 + vCrust.y)));
+        diffuseColor.rgb = crust;`);
+  };
+  salt.customProgramCacheKey = () => "bull-crust";
   const slabs = new THREE.InstancedMesh(shape, salt, count);
   const glows = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 0.8, 1, 9, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({color: new THREE.Color(0.85, 0.3, 0.03)}), count);
   const group = new THREE.Group();
@@ -535,6 +586,42 @@ export function buildLeftovers(random) {
   return group;
 }
 
+// What stands near the camera in a view from far off, so the floor before him is not empty: a leaning pole with its torn wire, and wreckage
+export function buildForeground(random) {
+  const group = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({color: 0x3a2c24, roughness: 0.9});
+  const rust = new THREE.MeshStandardMaterial({color: 0x6e3822, roughness: 0.55, metalness: 0.65, flatShading: true});
+  const solid = (parent, shape, paint, x, y, z) => {
+    const mesh = new THREE.Mesh(shape, paint);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const pole = new THREE.Group();
+  solid(pole, new THREE.CylinderGeometry(0.13, 0.22, 6.4, 8), wood, 0, 3.1, 0);
+  solid(pole, new THREE.BoxGeometry(0.18, 0.18, 2.4), wood, 0, 5.8, 0);
+  for (const z of [-0.95, 0.95]) solid(pole, new THREE.SphereGeometry(0.13, 8, 6), rust, 0, 6.0, z);
+  pole.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 6, 0.95), new THREE.Vector3(1.2, 0.6, 2.4), new THREE.Vector3(4.5, 0.15, 3.0)).getPoints(30)),
+                          new THREE.LineBasicMaterial({color: 0x1c1a19})));
+  pole.rotation.z = 0.13;
+  const wreck = new THREE.Group();
+  const junk = [new THREE.BoxGeometry(2.2, 0.28, 0.45), new THREE.TetrahedronGeometry(0.8), new THREE.CylinderGeometry(0.34, 0.34, 1.9, 10), new THREE.TorusGeometry(0.9, 0.22, 8, 16), new THREE.BoxGeometry(0.9, 0.7, 1.1)];
+  for (let number = 0; number < 34; number += 1) {
+    const mesh = solid(wreck, junk[number % junk.length], rust, (random() - 0.5) * 5.5, random() ** 2 * 1.5 + 0.1, (random() - 0.5) * 3);
+    mesh.rotation.set(random() * 6, random() * 6, random() * 6);
+  }
+  group.add(pole, wreck);
+
+  // `before` gives a place on the camera's way to him
+  return {group, show(seen, before, side) {
+    group.visible = seen;
+    if (!seen) return;
+    before(0.4, -side * 0.72, pole.position);
+    before(0.3, side * 0.6, wreck.position);
+  }};
+}
+
 // The calm views' guests, one at a time: white birds that land on his back, dust devils, a lone tree of salt, rain
 export function buildGuests(random) {
   const group = new THREE.Group();
@@ -567,19 +654,19 @@ export function buildGuests(random) {
   const dataList = new Float32Array(devilCount * 3);
   for (let index = 0; index < devilCount; index += 1) dataList.set([random(), random(), random()], index * 3);
   devilShape.setAttribute("position", new THREE.BufferAttribute(dataList, 3));
-  const devilUniforms = {now: {value: 0}, shine: {value: 0}, tint: {value: new THREE.Color(0xd9c6b8)}};
+  const devilUniforms = {now: {value: 0}, shine: {value: 0}, tint: {value: new THREE.Color(0xd9c6b8)}, feet: {value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]}};
   const devils = new THREE.Points(devilShape, new THREE.ShaderMaterial({uniforms: devilUniforms, transparent: true, depthWrite: false,
-    vertexShader: `uniform float now; varying float soft;
+    vertexShader: `uniform float now; uniform vec3 feet[3]; varying float soft;
       void main() {
-        float which = floor(position.z * 3.0), high = fract(position.x + now * (0.12 + position.y * 0.1));
-        vec3 foot = which < 1.0 ? vec3(-24.0, 0.0, 6.0) : which < 2.0 ? vec3(30.0, 0.0, -26.0) : vec3(-52.0, 0.0, -48.0);
-        float turn = position.y * 20.0 + now * (5.0 - high * 2.0), wide = 0.5 + high * high * 4.5 + position.y * 0.8;
-        vec3 place = foot + vec3(cos(turn) * wide + sin(now * 0.4 + which) * 5.0 + high * 2.0, high * 17.0, sin(turn) * wide);
+        int which = int(floor(position.z * 3.0));
+        float high = fract(position.x + now * (0.12 + position.y * 0.1));
+        float turn = position.y * 20.0 + now * (5.0 - high * 2.0), wide = 0.35 + high * high * 2.6 + position.y * 0.5;
+        vec3 place = feet[which] + vec3(cos(turn) * wide + sin(now * 0.7 + float(which)) * 1.5 + high * 1.2, high * 10.0, sin(turn) * wide);
         vec4 seen = modelViewMatrix * vec4(place, 1.0);
-        soft = (1.0 - high) * smoothstep(0.0, 0.08, high);
-        gl_Position = projectionMatrix * seen; gl_PointSize = clamp((260.0 + position.y * 300.0) / -seen.z, 1.0, 34.0);
+        soft = (1.0 - high * 0.8) * smoothstep(0.0, 0.05, high);
+        gl_Position = projectionMatrix * seen; gl_PointSize = clamp((340.0 + position.y * 340.0) / -seen.z, 1.5, 40.0);
       }`,
-    fragmentShader: "uniform float shine; uniform vec3 tint; varying float soft; void main() { float away = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(tint, smoothstep(1.0, 0.1, away) * soft * 0.3 * shine); }"}));
+    fragmentShader: "uniform float shine; uniform vec3 tint; varying float soft; void main() { float away = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(tint, smoothstep(1.0, 0.1, away) * soft * 0.55 * shine); }"}));
   devils.frustumCulled = false;
   group.add(devils);
 
@@ -620,9 +707,10 @@ export function buildGuests(random) {
 
   const spot = new THREE.Vector3();
 
-  // `backAt(share)` gives a place on his back; `age` seconds since the view began
-  return {group, show(t, guest, {age, backAt, beat}) {
+  // `backAt(share)` gives a place on his back; `before` a place on the camera's way to him; `age` seconds since the view began
+  return {group, show(t, guest, {age, backAt, beat, before, eye, isDistant}) {
     devils.visible = guest === "devils";
+    if (devils.visible) devilUniforms.feet.value.forEach((foot, number) => before([0.55, 0.7, 1.35][number], [-0.55, 0.6, 0.35][number], foot));
     devilUniforms.shine.value = smooth(0, 1, age);
     devilUniforms.now.value = t;
     tree.visible = guest === "tree";
@@ -647,6 +735,14 @@ export function buildGuests(random) {
         wing.scale.z = (half ? 1 : -1) * (flies ? 1 : 0.55);
       });
       bird.scale.setScalar(0.85);
+      // in a view from far off a few cross close before the camera
+      if (guest === "birds" && isDistant && number >= 14 && number < 22) {
+        const across = (((seed * 3 + t * (0.05 + where * 0.04)) % 1) - 0.5) * 2.2;
+        before(0.22 + where * 0.22, across, bird.position);
+        bird.position.y = 1.2 + side * eye.y * 0.65 + Math.sin(t * 2 + seed * 9) * 0.5;
+        bird.rotation.y = Math.atan2(eye.z, -eye.x) + Math.PI / 2;
+        bird.scale.setScalar(1.25);
+      }
     });
   }};
 }
