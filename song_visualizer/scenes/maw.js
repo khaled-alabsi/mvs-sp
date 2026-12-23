@@ -1057,7 +1057,8 @@ export function buildMaw({renderer, song, random, study}) {
     } else {
       const corner = (x, y, z) => new THREE.Vector3(x, y, z);
       // in a tall picture the lens stands further round, so he is before the moon and the moon never covers him
-      const moonTurn = (wide) => (isTall ? 2.15 : wide);
+      // (from the bite on a tall picture looks more from the side, so his wheel does not cover his head)
+      const moonTurn = (wide, tall = 1.75) => (isTall ? tall : wide);
       if (shot.view === "block") framed(1.25, 0.16, "front", 36, 1.06, [corner(0, 0, 27), corner(0, 2, 19)]);
       else if (shot.view === "blockLow") framed(0.55, -0.08, "all", 46, 1.04, [beast.state.mouth.clone().add(corner(0, -6, 6)), corner(0, 0, 20)], 1.0);
       else if (shot.view === "throat") {                  // straight at the open jaws, and into them
@@ -1083,9 +1084,9 @@ export function buildMaw({renderer, song, random, study}) {
       else if (shot.view === "stormTop") framed(2.45, 0.42, "all", 46, 1.45, [corner(0, 16, 42)]);
       else if (shot.view === "stormFace") framed(0.35, 0.05, "head", 34, 1.5, []);
       // from a little behind his side, so he stands before the moon and never behind it
-      else if (shot.view === "moonFar") framed(moonTurn(1.45), 0.02, "all", 40, 0.98, [moon.group.position.clone().add(corner(0, moon.R * 0.55, 0)), moon.group.position.clone().add(corner(0, 0, moon.R * 0.45)), corner(0, -2, 0)]);
-      else if (shot.view === "moonSide") framed(moonTurn(1.7), -0.04, "all", 36, 0.96, [moon.group.position.clone().add(corner(0, moon.R * 0.4, 0))]);
-      else if (shot.view === "moonNear") framed(1.6, -0.08, "head", 40, 1.0, [moon.group.position.clone().add(corner(0, 4, -12)), moon.group.position.clone().add(corner(0, -20, -20))]);
+      else if (shot.view === "moonFar") framed(moonTurn(1.45, 2.15), 0.02, "all", 40, 0.98, [moon.group.position.clone().add(corner(0, moon.R * 0.55, 0)), moon.group.position.clone().add(corner(0, 0, moon.R * 0.45)), corner(0, -2, 0)]);
+      else if (shot.view === "moonSide") framed(moonTurn(1.7, 2.15), -0.04,"all", 36, 0.96, [moon.group.position.clone().add(corner(0, moon.R * 0.4, 0))]);
+      else if (shot.view === "moonNear") framed(moonTurn(1.6), -0.08,"head", 40, 1.0, [moon.group.position.clone().add(corner(0, 4, -12)), moon.group.position.clone().add(corner(0, -20, -20))]);
       // after the bite he stays the largest thing beside the moon: the lens frames him and only the moon's middle
       else if (shot.view === "moonAfter") framed(moonTurn(1.45), 0.0, "all", 38, 0.98, [moon.group.position.clone().multiplyScalar(0.8)]);
       else if (shot.view === "moonLow") framed(moonTurn(1.25), -0.12, "all", 54, 0.96, [moon.group.position.clone().multiplyScalar(0.8)], 0.9);

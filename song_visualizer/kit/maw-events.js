@@ -485,33 +485,44 @@ export function buildMoon(random) {
       }`}));
   moon.frustumCulled = false;
   const halo = buildGlow(0x9fb8ff, 46, 0.25);
+  // the halo lies behind the moon along each sight line: a flat card through its middle would show inside the hole
+  halo.material.vertexShader = `varying vec2 vUv; void main() { vUv = uv; vec4 mid = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float back = 1.0 + ${(R * 1.1).toFixed(1)} / length(mid.xyz);
+    float size = length(modelMatrix[0].xyz); gl_Position = projectionMatrix * vec4((mid.xyz + vec3(position.xy * size, 0.0)) * back, 1.0); }`;
   group.add(halo, moon);
-  // the inside of the hole: broken layers of rock, hotter the deeper they lie
-  const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 72), new THREE.ShaderMaterial({uniforms, side: THREE.BackSide,
-    vertexShader: `uniform vec4 bite; varying vec3 spot; ${NOISE}
+  // the inside of the hole: beds of rock of unequal thickness, broken off in steps, each with its lit top and its shadow
+  const BEDS = `float beds(vec3 at) { float r = length(at) + (wf(at * 0.4) - 0.5) * 4.2 + (wn(at * 1.5) - 0.5) * 1.1;
+      return r * 0.44 + wn(vec3(r * 0.27, 1.0, 2.0)) * 1.5 + wn(vec3(r * 0.71, 4.0, 2.0)) * 0.45; }`;
+  const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 180, 140), new THREE.ShaderMaterial({uniforms, side: THREE.BackSide,
+    vertexShader: `uniform vec4 bite; varying vec3 spot; ${NOISE} ${BEDS}
       void main() { vec3 p = normalize(position);
-        float stairs = wf(p * 3.0) * 6.0;                                        // broken ledges, one under the other
-        float lump = 1.16 + (floor(stairs) + smoothstep(0.55, 1.0, fract(stairs))) * 0.085 - 0.22 + (wn(p * 11.0) - 0.5) * 0.09;
+        float lump = 1.06 + (wf(p * 2.6) - 0.5) * 0.3 + (wn(p * 9.0) - 0.5) * 0.08;
+        float bed = beds(bite.xyz + p * bite.w * lump);
+        lump += (smoothstep(0.0, 0.8, fract(bed)) - 0.5) * (0.05 + wn(vec3(floor(bed), 7.0, 1.0)) * 0.09);    // every bed juts out by its own measure
         spot = bite.xyz + p * bite.w * lump; gl_Position = projectionMatrix * modelViewMatrix * vec4(spot, 1.0); }`,
-    fragmentShader: `uniform float t; uniform vec4 bite; varying vec3 spot; ${NOISE}
+    fragmentShader: `uniform float t; uniform vec4 bite; varying vec3 spot; ${NOISE} ${BEDS}
       void main() {
         if (length(spot) > ${R.toFixed(1)} - 0.15) discard;
         float deep = clamp((${R.toFixed(1)} - length(spot)) / 19.0, 0.0, 1.0);      // how far under the skin of the moon
-        float crag = wf(spot * 0.8);
-        float down = length(spot) * 0.75 + wf(spot * 0.22) * 2.6;
-        float layer = wn(vec3(floor(down), 3.0, 1.0));
-        float edge = smoothstep(0.82, 0.97, fract(down));                        // the lip of each layer catches the light
+        float crag = wf(spot * 0.8), bed = beds(spot), id = floor(bed), in_ = fract(bed);
+        float tone = wh(vec3(id, 3.0, 1.0));
+        float reach = 0.25 + 1.3 * wn(spot * 0.55 + id);                          // how broad its lit top is here
+        float top = smoothstep(0.2, 1.6, beds(spot + vec3(0.0, reach, 0.0)) - bed) * step(id + 0.5, floor(beds(spot + vec3(0.0, reach, 0.0))));
+        float under = step(floor(beds(spot - vec3(0.0, reach * 1.3, 0.0))) + 0.5, id);    // the shadow below the bed above
         vec3 face = normalize(cross(dFdx(spot), dFdy(spot)));
+        if (dot(face, bite.xyz - spot) < 0.0) face = -face;
         vec3 sun = normalize(vec3(0.72, 0.42, -0.3));
-        float wall = smoothstep(-0.25, 0.75, dot(normalize(bite.xyz - spot), sun));    // one wall stands in the sun, the other in shadow
-        float lit = wall * (0.55 + 0.75 * abs(dot(face, sun)));
-        vec3 rock = mix(vec3(0.07, 0.072, 0.085), vec3(0.4, 0.38, 0.39), layer) * (0.55 + crag * 0.9);
-        rock += vec3(0.3, 0.3, 0.34) * edge * smoothstep(0.35, 0.75, wn(spot * 0.55));      // the lips are broken, not ruled
-        rock *= 0.45 + 1.1 * smoothstep(0.2, 0.8, wf(spot * 0.32 + 11.0)) * (0.6 + 0.8 * wn(spot * 1.9));   // blocks of rock and black clefts
-        vec3 colour = rock * (0.1 + lit * 1.15) * mix(1.0, 0.05, smoothstep(0.1, 0.72, deep));   // and less light reaches down
-        float core = length(spot - (bite.xyz - normalize(bite.xyz) * bite.w)) / bite.w + (crag - 0.5) * 0.55;   // from the deepest point
-        colour += vec3(0.8, 0.17, 0.01) * smoothstep(1.15, 0.35, core) * (0.1 + edge * 0.5);
-        colour = mix(colour, vec3(2.3, 0.8, 0.09) * (0.25 + wn(spot * 0.9 - t * 0.9) * 1.3), smoothstep(0.48, 0.16, core));
+        float wall = smoothstep(-0.35, 0.75, dot(normalize(bite.xyz - spot), sun));    // one wall stands in the sun, the other in shadow
+        vec3 rock = mix(vec3(0.075, 0.07, 0.072), vec3(0.37, 0.34, 0.32), tone) * (0.35 + 1.2 * crag) * (0.55 + 0.9 * wn(spot * 2.3));
+        rock *= 0.35 + 0.65 * smoothstep(0.02, 0.09, abs(wn(spot * 0.75 + id * 5.0) - 0.5));      // cracks through the bed
+        float lit = (0.12 + wall * (0.4 + 1.0 * max(0.0, dot(face, sun)))) * (1.0 + top * 1.5) * (1.0 - under * 0.72);
+        vec3 colour = rock * lit * (0.75 + 0.5 * in_) * mix(1.0, 0.07, smoothstep(0.12, 0.7, deep));   // less light reaches down
+        vec3 floor_ = bite.xyz - normalize(bite.xyz) * bite.w;                    // the deepest point, where the core shows
+        float core = length(spot - floor_) / bite.w + (crag - 0.5) * 0.7 + (tone - 0.5) * 0.2;
+        float glow = smoothstep(1.35, 0.3, core);                                  // its light falls on the faces turned to it
+        colour += vec3(1.25, 0.3, 0.02) * glow * glow * (0.25 + 2.2 * rock) * (0.15 + max(0.0, dot(face, normalize(floor_ - spot)))) * (1.0 - top * 0.6) * (1.0 + under * 0.8);
+        float molten = smoothstep(0.5, 0.18, core + (wn(spot * 1.6) - 0.5) * 0.35);
+        colour = mix(colour, vec3(2.3, 0.8, 0.09) * (0.15 + wf(spot * 0.9 - t * 0.5) * wf(spot * 0.9 - t * 0.5) * 3.2), molten);
         gl_FragColor = vec4(colour, 1.0);
       }`}));
   cavity.frustumCulled = false;
@@ -520,33 +531,40 @@ export function buildMoon(random) {
   const COUNT = 420;
   // dark rock with glowing seams, jagged: no two of the same length in each direction
   // every piece is a piece of the moon: grey and cratered outside, and on one side the flat break, still glowing
-  const BROKEN = 0.42;
+  const BROKEN = 0.3;                              // two of its sides are broken off flat, so one of them is nearly always seen
   const chip = (detail, deep) => {
     const one = new THREE.IcosahedronGeometry(1, detail);
     const corners = one.attributes.position;
     for (let i = 0; i < corners.count; i += 1) {
       const x = corners.getX(i), y = corners.getY(i), z = corners.getZ(i);
       const lump = 1 + deep * Math.sin(x * 4 + y * 3) * Math.sin(z * 5 - x * 2) + deep * 0.5 * Math.sin(x * 11 + z * 7) * Math.sin(y * 13);
-      corners.setXYZ(i, Math.min(BROKEN + 0.1 * Math.sin(y * 9) * Math.sin(z * 8), x * lump), y * lump * 0.85, z * lump);
+      corners.setXYZ(i, Math.min(BROKEN + 0.1 * Math.sin(y * 9) * Math.sin(z * 8), x * lump), y * lump * 0.85,
+        Math.min(BROKEN + 0.1 * Math.sin(x * 8) * Math.sin(y * 10), z * lump));
     }
     one.computeVertexNormals();
     return one;
   };
   const broken = () => {
-    const material = new THREE.MeshStandardMaterial({color: 0x9a9ca8, roughness: 0.92, flatShading: true});
+    const material = new THREE.MeshStandardMaterial({color: 0x9c988f, roughness: 0.92, flatShading: true});
     material.onBeforeCompile = (shader) => {
+      // whatever colour the night lamps have, its rock stays as grey as the moon it came from
+      shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `{ vec3 lit_ = max(outgoingLight - totalEmissiveRadiance, 0.0);
+        outgoingLight = mix(lit_, vec3(dot(lit_, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.94), 0.92) * 1.5 + totalEmissiveRadiance; }
+        #include <opaque_fragment>`);
       shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRock, vOwn;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvOwn = position; vRock = position + float(gl_InstanceID) * 1.93;");
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vRock, vOwn; ${NOISE}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
-          float open_ = smoothstep(${(BROKEN - 0.16).toFixed(2)}, ${(BROKEN - 0.08).toFixed(2)}, vOwn.x);
+          float alongX = smoothstep(${(BROKEN - 0.14).toFixed(2)}, ${(BROKEN - 0.07).toFixed(2)}, vOwn.x);
+          float open_ = max(alongX, smoothstep(${(BROKEN - 0.14).toFixed(2)}, ${(BROKEN - 0.07).toFixed(2)}, vOwn.z));
+          vec2 face_ = alongX > 0.5 ? vOwn.yz : vOwn.xy;
           float pit = smoothstep(0.34, 0.12, abs(wn(vRock * 3.2) - 0.75));
           diffuseColor.rgb *= (0.45 + wf(vRock * 3.0)) * (1.0 - pit * 0.45);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.035, 0.03) * (0.5 + wn(vRock * 6.0)), open_);`)
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-          float band_ = wn(vec3(length(vOwn.yz) * 7.0 + wf(vRock * 2.0) * 3.0, 1.0, 2.0));
-          float heat = smoothstep(0.85, 0.1, length(vOwn.yz) + (wf(vRock * 4.0) - 0.5) * 0.7);
-          totalEmissiveRadiance += open_ * (vec3(2.6, 0.75, 0.05) * heat * (0.4 + band_) + vec3(1.0, 0.22, 0.01) * smoothstep(0.66, 0.8, band_));`);
+          float band_ = wn(vec3(length(face_) * 7.0 + wf(vRock * 2.0) * 3.0, 1.0, 2.0));
+          float heat = smoothstep(1.05, 0.1, length(face_) + (wf(vRock * 4.0) - 0.5) * 0.7);
+          totalEmissiveRadiance += open_ * (vec3(3.2, 0.95, 0.07) * heat * (0.45 + band_) + vec3(1.3, 0.3, 0.01) * smoothstep(0.55, 0.8, band_));`);
     };
     return material;
   };
@@ -559,10 +577,26 @@ export function buildMoon(random) {
   // pieces as large as cities: they break out of the hole, turn slowly, fall and strike the world
   const BIG = 14;
   const boulders = new THREE.InstancedMesh(chip(4, 0.3), shardMaterial, BIG);
-  const fireballs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({color: 0xff8a28, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false}), BIG);
-  const shocks = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.018, 4, 80).rotateX(q), new THREE.MeshBasicMaterial({color: 0x8a5a3c, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false}), BIG);
-  boulders.frustumCulled = fireballs.frustumCulled = shocks.frustumCulled = false;
-  group.add(boulders, fireballs, shocks);
+  // where one strikes: a broken ring of dust clouds, near and far, and chips of its own rock thrown up
+  const PUFFS = 34, CHIPS = 14;
+  const puffFade = new THREE.InstancedBufferAttribute(new Float32Array(BIG * PUFFS), 1);
+  const puff = new THREE.PlaneGeometry(2, 2);
+  puff.setAttribute("aFade", puffFade);
+  const clouds = new THREE.InstancedMesh(puff, new THREE.ShaderMaterial({transparent: true, depthWrite: false,
+    vertexShader: `attribute float aFade; varying vec2 vUv; varying float vFade, vSeed;
+      void main() { vUv = uv; vFade = aFade; vSeed = float(gl_InstanceID) * 1.7;
+        vec4 mid = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        gl_Position = projectionMatrix * (mid + vec4(position.xy * length(instanceMatrix[0].xyz), 0.0, 0.0)); }`,
+    fragmentShader: `varying vec2 vUv; varying float vFade, vSeed; ${NOISE}
+      void main() { vec2 p = vUv * 2.0 - 1.0; float n = wf(vec3(p * 2.8, vSeed));
+        float soft = smoothstep(1.0, 0.1, length(p) + (n - 0.5) * 1.5);
+        vec3 colour = mix(vec3(0.085, 0.062, 0.055), vec3(0.3, 0.27, 0.26), smoothstep(0.25, 0.75, n + p.y * 0.3));
+        gl_FragColor = vec4(colour, soft * vFade); }`}), BIG * PUFFS);
+  const thrown = new THREE.InstancedMesh(chip(0, 0.3), shardMaterial, BIG * CHIPS);
+  const grain = (i) => { const v = Math.sin(i * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); };
+  boulders.frustumCulled = clouds.frustumCulled = thrown.frustumCulled = false;
+  clouds.renderOrder = 4;
+  group.add(boulders, clouds, thrown);
   const bigList = Array.from({length: BIG}, (_, i) => {
     const side = i % 2 ? 1 : -1;
     // all of them fly to the side away from the lens, so none comes between it and him
@@ -576,7 +610,7 @@ export function buildMoon(random) {
   const dummy = new THREE.Object3D(), Y = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3();
   const show = (t, {since, at, beat}) => {
     uniforms.t.value = t;
-    shards.visible = trails.visible = boulders.visible = fireballs.visible = shocks.visible = since > 0;
+    shards.visible = trails.visible = boulders.visible = clouds.visible = thrown.visible = since > 0;
     cavity.visible = uniforms.bite.value.w > 0;
     halo.material.uniforms.power.value = 0.2 + beat * 0.15;
     if (since <= 0) return;
@@ -595,18 +629,34 @@ export function buildMoon(random) {
       dummy.scale.setScalar(Math.max(0.0001, since < item.late ? 0 : item.size * clamp(own * 3) * (1 - smooth(0, 0.3, down))));
       dummy.updateMatrix();
       boulders.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = 0;
+      // the strike: dust that runs outward in clumps with gaps between them, and chips on their own arcs
+      const x = dummy.position.x, z = dummy.position.z, live = down > 0 && down < 1.8;
+      const ground = (px, pz) => -(px * px + pz * pz) / 260;       // the world curves away from under him
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(down > 0 && down < 0.9 ? item.size * (0.6 + down * 2.2) * (1 - down / 0.9) : 0.0001);
-      dummy.scale.y *= 0.22;                                       // a flash spread over the ground, never a ball in the air
-      dummy.updateMatrix();
-      fireballs.setMatrixAt(i, dummy.matrix);
-      const wide = down > 0 && down < 1.8 ? item.size * (1 + down * 4) : 0.0001;
-      dummy.scale.set(wide, down > 0 && down < 1.8 ? item.size * (1 - down / 1.8) : 0.0001, wide);
-      dummy.updateMatrix();
-      shocks.setMatrixAt(i, dummy.matrix);
+      for (let k = 0; k < PUFFS; k += 1) {
+        const n = i * PUFFS + k, a = grain(n), b = grain(n + 500), c = grain(n + 900);
+        const turn = ((k + a) / PUFFS) * Math.PI * 2;
+        const far = item.size * (0.6 + down * 3.4) * (0.55 + b * 0.8);
+        dummy.position.set(x + Math.cos(turn) * far, 0, z + Math.sin(turn) * far);
+        dummy.position.y = ground(dummy.position.x, dummy.position.z) + c * item.size * (0.3 + down * 1.3);
+        const there = live && Math.sin(turn * 3 + i) + Math.sin(turn * 5 + i * 2.3) > -0.55;    // whole arcs are missing
+        dummy.scale.setScalar(there ? item.size * (0.25 + c * c * 0.9) * (0.6 + down * 0.8) : 0.0001);
+        dummy.updateMatrix();
+        clouds.setMatrixAt(n, dummy.matrix);
+        puffFade.array[n] = there ? 0.75 * smooth(0, 0.15, down) * (1 - down / 1.8) * (0.5 + a) : 0;
+      }
+      for (let k = 0; k < CHIPS; k += 1) {
+        const n = i * CHIPS + k, a = grain(n + 40), b = grain(n + 77), c = grain(n + 123);
+        const turn = a * Math.PI * 2, far = down * item.size * (1.5 + b * 4);
+        dummy.position.set(x + Math.cos(turn) * far, 0, z + Math.sin(turn) * far);
+        dummy.position.y = ground(dummy.position.x, dummy.position.z) + down * (6 + c * 9) - down * down * GRAVITY / 2;
+        dummy.rotation.set(t * 3 + n, t * 2 + n * 2, n);
+        dummy.scale.setScalar(live && dummy.position.y > ground(x, z) ? item.size * (0.08 + c * c * 0.22) : 0.0001);
+        dummy.updateMatrix();
+        thrown.setMatrixAt(n, dummy.matrix);
+      }
     });
-    boulders.instanceMatrix.needsUpdate = fireballs.instanceMatrix.needsUpdate = shocks.instanceMatrix.needsUpdate = true;
+    boulders.instanceMatrix.needsUpdate = clouds.instanceMatrix.needsUpdate = thrown.instanceMatrix.needsUpdate = puffFade.needsUpdate = true;
     const spotOf = (item, i, age, into) => {
       if (i < 220) return into.copy(at).addScaledVector(item.way, item.speed * (1 - Math.exp(-age * 1.6)) / 1.6).setY(Math.max(0.5, at.y + item.way.y * item.speed * (1 - Math.exp(-age * 1.6)) / 1.6 - age * age * 2.2));
       return into.set(item.x + age * 6, Math.max(0.5, 75 - age * item.fall), item.z + age * 3);
