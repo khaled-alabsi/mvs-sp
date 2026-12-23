@@ -115,8 +115,8 @@ class Zonos3SteerSettings(BaseModel):
 class Zonos3Settings(_Overlayable):
     """Zyphra's ZONOS3-Mini (Apache-2.0): a server of its own, started by this one as a child process the first time a line is
     spoken with it (Zyphra's MLX server on a Mac with Apple silicon, `model_server/zonos3_cuda_server.py` on a computer with
-    an NVIDIA card): where its files are, how a voice is copied from a sound, and the emotion numbers each mood is asked for
-    with."""
+    an NVIDIA card, Zyphra's processor server on any other): where its files are, how a voice is copied from a sound, and the
+    emotion numbers each mood is asked for with."""
 
     # the folder of the model's GGUF files (`backbone-ptq`, `zac-keep2`, `spk-encoder`, `steer`) that the Mac's server reads;
     # empty: `assets/downloaded/models/zonos3-mini/gguf`, where the first line spoken fetches them (1.2 GB) from `repository`
@@ -127,6 +127,9 @@ class Zonos3Settings(_Overlayable):
     # the Python that holds ZONOS3's packages for an NVIDIA card (`scripts/setup_zonos3_cuda.py` makes one); empty: the one
     # that script makes in `assets/downloaded/models/zonos3-mini/venv`
     cuda_python: str = ""
+    # Zyphra's server for a computer with neither chip, `zonos3-server`, built from `servers/ggml` of its source code: it runs on
+    # the processor with the Mac's GGUF files; empty: such a computer does not speak with ZONOS3-Mini
+    server_program: str = ""
     # Zyphra's server code and its 27 stock voices, a GitHub archive of one commit unpacked here; empty:
     # `assets/downloaded/models/zonos3-mini/src`
     source_dir: str = ""

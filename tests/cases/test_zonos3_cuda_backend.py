@@ -182,6 +182,61 @@ def test_the_cuda_server_starts_in_the_python_that_holds_the_packages_and_finds_
                   and mlx_launch.ready_line == zonos3_speech_service.MLX_READY_LINE, str(mlx_launch.command))
 
 
+def test_a_computer_with_neither_chip_speaks_with_zyphras_processor_server_once_its_program_is_named():
+    root = Path(tempfile.mkdtemp())
+    program_path = root / "zonos3-server"
+    program_path.write_bytes(b"")
+    with _zonos3_settings_with(server_program=str(program_path), model_dir=str(root / "gguf"), source_dir=str(root / "src")), \
+            _computer_with(backend="cpu"):
+        backend = zonos3_speech_service.find_backend()
+        launch = zonos3_speech_service.build_processor_launch(port=8797)
+    command = launch.command
+    harness.check("the computer runs the processor server", backend == "cpu", backend)
+    harness.check("the command runs that program on the processor, with the Mac's small model files, on the port",
+                  command[:3] == [str(program_path), str(root / "gguf" / "backbone-ptq.gguf"), "--cpu"]
+                  and command[command.index("--host") + 1] == "127.0.0.1"
+                  and command[command.index("--port") + 1] == "8797", str(command))
+    harness.check("the stock voices come from Zyphra's source folder",
+                  command[command.index("--tts-default-voices-dir") + 1] == str(root / "src" / "assets" / "default_voices"),
+                  str(command))
+    harness.check("its own ready line is waited for", launch.ready_line == "zonos3-server: listening on", launch.ready_line)
+
+
+def test_a_named_processor_server_that_is_not_there_is_refused_naming_its_setting():
+    missing_path = Path(tempfile.mkdtemp()) / "zonos3-server"
+    with _zonos3_settings_with(server_program=str(missing_path)), _computer_with(backend="cpu"):
+        try:
+            zonos3_speech_service.find_backend()
+            harness.check("a missing program is refused", False, "it was served")
+        except zonos3_speech_service.Zonos3Unavailable as refused:
+            harness.check("the refusal names the program and its setting",
+                          str(missing_path) in str(refused) and "narration.zonos3.serverProgram" in str(refused), str(refused))
+
+
+def test_a_line_on_a_computer_with_neither_chip_starts_the_processor_server_on_the_small_files():
+    call_list: list[str] = []
+    program_path = Path(tempfile.mkdtemp()) / "zonos3-server"
+    program_path.write_bytes(b"")
+    saved = (zonos3_speech_service.build_processor_launch, zonos3_speech_service.build_mlx_launch,
+             zonos3_speech_service.fetch_files_if_missing, zonos3_speech_service.SERVER_LOG_PATH)
+    stand_in_launch = ServerLaunchSettings(command=[sys.executable, "-u", "-c", STAND_IN_SERVER_SCRIPT], environment={},
+                                           working_dir=Path(tempfile.mkdtemp()), ready_line=zonos3_speech_service.CUDA_READY_LINE)
+    zonos3_speech_service.build_processor_launch = lambda port: call_list.append("processor launch") or stand_in_launch
+    zonos3_speech_service.build_mlx_launch = lambda port: call_list.append("mlx launch") or stand_in_launch
+    zonos3_speech_service.fetch_files_if_missing = lambda: call_list.append("small files")
+    zonos3_speech_service.SERVER_LOG_PATH = Path(tempfile.mkdtemp()) / "zonos3-server.log"
+    try:
+        with _zonos3_settings_with(server_program=str(program_path)), _computer_with(backend="cpu"):
+            url = zonos3_speech_service.find_server_url()
+    finally:
+        zonos3_speech_service.stop_server()
+        (zonos3_speech_service.build_processor_launch, zonos3_speech_service.build_mlx_launch,
+         zonos3_speech_service.fetch_files_if_missing, zonos3_speech_service.SERVER_LOG_PATH) = saved
+    harness.check("the small files were fetched, then the processor server started, and never the Mac's",
+                  call_list == ["small files", "processor launch"], str(call_list))
+    harness.check("the server's address is a local one", url.startswith("http://127.0.0.1:"), url)
+
+
 def test_a_missing_python_for_the_cuda_server_is_said_before_ten_gigabytes_are_fetched():
     call_list: list[str] = []
     saved_fetch = zonos3_speech_service.fetch_cuda_files_if_missing

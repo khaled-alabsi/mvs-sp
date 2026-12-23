@@ -2,9 +2,10 @@
 sound, with a mood given as emotion numbers.
 
 The model runs in a small web server of its own, which the voice server starts as a child process the first time a line is
-asked for and ends when it ends: Zyphra's MLX server (`python -m zonos3_mlx`) on a Mac with Apple silicon, and the program's
-`model_server/zonos3_cuda_server.py` on a computer with an NVIDIA card. Both take the same request. First line spoken
-downloads the model's files and Zyphra's server code (58 MB) into `narration.zonos3.sourceDir`: on a Mac the model's GGUF files
+asked for and ends when it ends: Zyphra's MLX server (`python -m zonos3_mlx`) on a Mac with Apple silicon, the program's
+`model_server/zonos3_cuda_server.py` on a computer with an NVIDIA card, and on any other computer Zyphra's processor server, the
+built program `narration.zonos3.serverProgram` names. All take the same request. First line spoken downloads the model's files and
+Zyphra's server code (58 MB) into `narration.zonos3.sourceDir`: on a Mac and for the processor server the model's GGUF files
 (1.2 GB) into `narration.zonos3.modelDir`, on an NVIDIA card its PyTorch files (10.3 GB) into `narration.zonos3.cudaModelDir`."""
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ ZONOS3_ENGINE = "zonos3"                                      # the engine name 
 SEED = 7                                                      # the same line comes out the same, so the cache holds
 MLX_BACKEND = "mlx"                                           # a Mac with Apple silicon: Zyphra's MLX server
 CUDA_BACKEND = "cuda"                                         # a computer with an NVIDIA card: `model_server/zonos3_cuda_server.py`
+PROCESSOR_BACKEND = "cpu"                                     # any other computer: Zyphra's `zonos3-server`, built for a processor
+PROCESSOR_READY_LINE = "zonos3-server: listening on"          # the words Zyphra's processor server prints when it is up
 MLX_READY_LINE = "Uvicorn running on"
 CUDA_READY_LINE = "ZONOS3 CUDA server ready"                  # the words `model_server/zonos3_cuda_server.py` prints when it is up
 CUDA_SERVER_PATH = config.PLAYBOOK_ROOT / "model_server" / "zonos3_cuda_server.py"
@@ -110,15 +113,22 @@ def find_source_dir() -> Path:
 
 
 def find_backend() -> str:
-    """Give me `mlx` on a Mac with Apple silicon and `cuda` on a computer with an NVIDIA card; no other computer speaks with
-    ZONOS3-Mini."""
+    """Give me `mlx` on a Mac with Apple silicon, `cuda` on a computer with an NVIDIA card, and `cpu` on any other computer
+    whose settings name Zyphra's processor server."""
 
     backend = device_service.detect_device().backend
-    if backend not in (MLX_BACKEND, CUDA_BACKEND):
+    if backend in (MLX_BACKEND, CUDA_BACKEND):
+        return backend
+    server_program = config.settings.narration.zonos3.server_program
+    if not server_program:
         raise Zonos3Unavailable("ZONOS3-Mini runs on a Mac with Apple silicon or on a computer with an NVIDIA card, and this "
-                                "computer has neither: set another voice")
+                                "computer has neither: set another voice, or name Zyphra's server for a processor in "
+                                "`narration.zonos3.serverProgram`")
+    if not Path(server_program).is_file():
+        raise Zonos3Unavailable(f"Zyphra's server for a processor is not at {server_program}: set "
+                                f"`narration.zonos3.serverProgram` to the built `zonos3-server`")
 
-    return backend
+    return PROCESSOR_BACKEND
 
 
 def find_cuda_model_dir() -> Path:
@@ -276,6 +286,18 @@ def build_cuda_launch(port: int) -> ServerLaunchSettings:
     return ServerLaunchSettings(command=command, environment=environment, working_dir=source_dir, ready_line=CUDA_READY_LINE)
 
 
+def build_processor_launch(port: int) -> ServerLaunchSettings:
+    """Give me what starts Zyphra's processor server on `port`, on the GGUF files and the stock voices of the source folder."""
+
+    source_dir = find_source_dir()
+    command = [config.settings.narration.zonos3.server_program, str(find_model_dir() / BACKBONE_FILE), "--cpu",
+               "--host", "127.0.0.1", "--port", str(port),
+               "--tts-default-voices-dir", str(source_dir / "assets" / "default_voices")]
+
+    return ServerLaunchSettings(command=command, environment=dict(os.environ), working_dir=source_dir,
+                                ready_line=PROCESSOR_READY_LINE)
+
+
 def _find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
@@ -356,6 +378,10 @@ def _start_server() -> _RunningServer:
         launch = build_cuda_launch(port=port)             # first: a missing Python is said before 10.3 GB are fetched
         fetch_cuda_files_if_missing()
         needs_hint = "it needs the packages `python scripts/setup_zonos3_cuda.py` installs"
+    elif backend == PROCESSOR_BACKEND:
+        fetch_files_if_missing()
+        launch = build_processor_launch(port=port)
+        needs_hint = "it needs the program `narration.zonos3.serverProgram` names, built on this kind of computer"
     else:
         fetch_files_if_missing()
         launch = build_mlx_launch(port=port)
