@@ -60,7 +60,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("fractal", "an endless zoom into a living 3D fractal world, coloured and eerie; in the drops a mouth opens in its wall "
                            "and the same world waits inside"),
                ("silk", "two long silks, one red and one blue, dance with each other through a city, a room of lamps and a moonlit sea of cloth; "
-                        "at the end they open into a giant flower"))
+                        "at the end they open into a giant flower"),
+               ("pinball", "a red sports car is the ball in a pinball machine as big as a city; in loud parts the table is lifted, "
+                           "a crowd of cars crashes in or the car is shot high above the towers"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

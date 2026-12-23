@@ -239,7 +239,6 @@ export function buildHarbour(random) {
 // The salt cave: rough rock round a wide hall, hanging gardens of crystal in strings and clusters
 export function buildCave(random) {
   const group = new THREE.Group();
-  const rock = buildSaltMaterial(0x8a5c58, {side: THREE.DoubleSide, flatShading: true});
   const shell = new THREE.SphereGeometry(150, 90, 60, 0, Math.PI * 2, 0, Math.PI / 2);
   const spots = shell.attributes.position;
   const at = V();
@@ -259,7 +258,18 @@ export function buildCave(random) {
     if (at.angleTo(V(0.1, 0.55, -0.83)) > 0.3 && at.angleTo(V(-0.3, 0.95, 0.1)) > 0.22) index_.push(source[corner], source[corner + 1], source[corner + 2]);
   }
   shell.setIndex(index_);
-  group.add(new THREE.Mesh(shell, rock));
+  // beds of salt in the wall: white, rose and amber bands that fold with the rock
+  const bands = [];
+  for (let index = 0; index < spots.count; index += 1) {
+    at.fromBufferAttribute(spots, index);
+    const bed = at.y * 0.21 + Math.sin(at.x * 0.045) * 1.8 + Math.sin(at.z * 0.06 + at.x * 0.02) * 1.3;
+    const pale = Math.max(0, Math.sin(bed)) ** 4;
+    const rose = 0.5 + 0.5 * Math.sin(bed * 0.43 + 2);
+    bands.push(0.55 + rose * 0.35 + pale * 1.1, 0.5 + pale * 1.15, 0.75 - rose * 0.25 + pale);
+  }
+  shell.setAttribute("color", new THREE.Float32BufferAttribute(bands, 3));
+  const beds = buildSaltMaterial(0x8a5c58, {side: THREE.DoubleSide, vertexColors: true});
+  group.add(new THREE.Mesh(shell, beds));
   // Columns and fangs of rough rock salt, near and far, so the hall has depth
   const fang = new THREE.CylinderGeometry(0.12, 1, 1, 14, 22);
   const points = fang.attributes.position;
@@ -285,11 +295,12 @@ export function buildCave(random) {
     fangs.setMatrixAt(number, stand.matrix);
   }
   group.add(fangs);
-  const gem = mergeGeometries([new THREE.CylinderGeometry(0.6, 1, 3, 6).translate(0, -1.5, 0).toNonIndexed(), new THREE.ConeGeometry(0.6, 1.3, 6).rotateX(Math.PI).translate(0, -3.65, 0).toNonIndexed()]);
-  const material = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.18, metalness: 0.35, flatShading: true, emissive: 0xffffff, emissiveIntensity: 0.22, transparent: true, opacity: 0.93});
+  const gem = mergeGeometries([new THREE.CylinderGeometry(0.42, 0.34, 3.4, 6).translate(0, -1.7, 0).toNonIndexed(), new THREE.ConeGeometry(0.42, 1.0, 6).rotateX(Math.PI).translate(0, -3.9, 0).toNonIndexed()]);
+  const material = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.22, metalness: 0.35,flatShading: true, emissive: 0xffffff, emissiveIntensity: 0.3, transparent: true, opacity: 0.62, depthWrite: false});
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      totalEmissiveRadiance *= vColor.rgb * (0.4 + pow(abs(dot(normalize(vViewPosition), normal)), 3.0) * 2.2);`);
+      float facing = abs(dot(normalize(vViewPosition), normal));
+      totalEmissiveRadiance *= vColor.rgb * (0.25 + pow(facing, 6.0) * 2.0 + pow(1.0 - facing, 2.0) * 2.6);`);
   };
   const COUNT = 1100;
   const gems = new THREE.InstancedMesh(gem, material, COUNT);
@@ -482,7 +493,7 @@ export function buildGuests(random) {
     boats.forEach((boat, copy) => {
       boat.visible = name === "boat";
       const then = t - copy * echo * 1.6;
-      boat.position.set(wrap(then * 2.6, 70) - 35, 0.1 + Math.sin(then * 2.2) * 0.3, 19 + Math.sin(then * 0.3) * 3);
+      boat.position.set(wrap(then * 2.6, 70) - 35, 0.1 + Math.sin(then * 2.2) * 0.3, -25 + Math.sin(then * 0.3) * 3);
       boat.rotation.set(Math.sin(then * 2.2 + 1) * 0.08, Math.PI / 2, Math.sin(then * 1.7) * 0.14);
       boat.scale.setScalar(1.3 * (1 - copy * 0.085));
     });

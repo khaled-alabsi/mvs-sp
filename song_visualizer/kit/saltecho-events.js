@@ -153,7 +153,7 @@ export function buildCathedral(random) {
   tops[0].forEach((top, number) => rib(top, tops[1][Math.round(number * 1.6) % 16], 6, 0.3, 0.5));
   tops[2].forEach((top, number) => { if (number % 2 === 0) rib(top, tops[1][Math.floor(number * 16 / 22)], 9, 0.3, 0.7); });
   const RAIN = 9000;
-  const rain = buildDust(RAIN, {size: 0.3});
+  const rain = buildDust(RAIN, {size: 0.85});
   group.add(rain);
   const spot = new THREE.Object3D();
   const colour = new THREE.Color();
@@ -181,7 +181,7 @@ export function buildCathedral(random) {
       const item = columnList[number % columnList.length];
       const high = item.high * hash(number * 1.7);
       const gone = age - FALL - hash(number * 2.3) * 1.6 - (1 - high / 60) * 0.3;
-      const y = Math.max(0.1, high - (gone > 0 ? 6 * gone * gone + gone * 3 : 0));
+      const y = Math.max(0.1, high - (gone > 0 ? 2.4 * gone * gone + gone * 2.5 : 0));
       colour.set(ECHO_HUES[number % 3 ? 0 : 1 + number % 6]).lerp(new THREE.Color(0xffc4a0), 0.45);
       rain.put(number, item.x + (hash(number * 3.1) - 0.5) * (4 + Math.max(0, gone) * 3), y, item.z + (hash(number * 4.9) - 0.5) * (4 + Math.max(0, gone) * 3),
                gone > -0.15 && age < FALL + 5.5 ? (y > 0.11 ? 1 : 0.6 * clamp(1 - (age - FALL - 3) / 2.5)) : 0, colour, 0.9);

@@ -46,7 +46,7 @@ export function buildSaltecho({renderer, song, random}) {
     const last = pulse.findLast((beat) => beat.t <= t);
     return last ? last.s * Math.exp(-(t - last.t) * 7) : 0;
   };
-  const kicks = song.pickHits(song.kicks, 0.65, 0.3);
+  const kicks = song.pickHits(song.kicks, 0.65, 0.7);                         // the grains must have time to lie still in each pattern
   const voices = song.pickHits([...song.snares, ...song.kicks].sort((one, two) => one.t - two.t), 0.72, 0.25);
 
   // The events in the three longest loud parts, in an order by chance
@@ -68,10 +68,10 @@ export function buildSaltecho({renderer, song, random}) {
   const water = buildMirror(size);
   const sky = buildSky();
   const sea = buildHangingSea();
-  const grains = buildGrains(random, 210000, 16, {size: 0.115, lift: 2.1});
+  const grains = buildGrains(random, 210000, 16, {size: 0.115, lift: 1.35});
   grains.points.position.y = 0.72;
   const plate = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 17.3, 0.75, 128), new THREE.MeshStandardMaterial({color: 0x161a30, roughness: 0.5, metalness: 0.4, envMapIntensity: 0.35}));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 17.3, 0.75, 128), new THREE.MeshStandardMaterial({color: 0x161a30, roughness: 0.82, metalness: 0.2, envMapIntensity: 0.2}));
   const rim = new THREE.Mesh(new THREE.TorusGeometry(16.7, 0.28, 12, 160).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({color: 0xd8a878, roughness: 0.3, metalness: 0.9, emissive: 0x3a2010}));
   disc.position.y = 0.33;
   rim.position.y = 0.72;
@@ -125,7 +125,8 @@ export function buildSaltecho({renderer, song, random}) {
   const tall = stage.isTall;
   const VIEWS = {
     float: (a) => [[tall ? 16 + a : 30 + a * 1.4, 17 - a * 0.3, tall ? 62 : 52 - a], [0, 4, -12], 48],
-    low: (a) => [[-9 + a * 1.3, 2.4, 38 - a * 0.8], [0, 5, -20], 52],
+    low: (a) => [[-9 + a * 1.3, 5.2, 40 - a * 0.8], [0, 4, -20], 52],
+    breath: (a) => [[9 - a * 0.7, 12, 54 - a], [0, 2, 16], 46],
     top: (a) => [[Math.sin(a * 0.12) * 4, tall ? 50 - a : 40 - a, 9], [0, 0, 0], 48],
     choir: (a) => [[-20 + a * 1.7, 6.5, -20 - Math.sin(a * 0.3) * 4], [8 + a * 0.6, 6, -38], 56],
     crystal: (a) => [[25 - a * 0.7, 4.6, 26 - a * 0.5], [-4, 3, -8], 46],
@@ -156,7 +157,7 @@ export function buildSaltecho({renderer, song, random}) {
     if (event) {
       const views = EVENT_VIEWS[event.kind].filter(([at]) => at < to - from - 1);
       views.forEach(([at, view], number) => addShot(snap(from + at), number + 1 < views.length ? snap(from + views[number + 1][0]) : to, view));
-    } else if (from >= BREATH - 0.1 && to <= snap(155.3) + 0.1) addShot(from, to, "low");
+    } else if (from >= BREATH - 0.1 && to <= snap(155.3) + 0.1) addShot(from, to, "breath");
     else {
       const count = Math.max(1, Math.round((to - from) / 6));
       const borders = [from, ...Array.from({length: count - 1}, (_, number) => snap(from + (to - from) * (number + 1) / count)), to];
@@ -177,14 +178,14 @@ export function buildSaltecho({renderer, song, random}) {
 
   // Views of the events: [eye, look, lens], `a` the seconds since the view began, `e` since the event began
   Object.assign(VIEWS, {
-    waveRise: (a) => [[tall ? 34 : 50, 6 + a, 108 - a * 6], [2, 30, 0], 64],
+    waveRise: (a) => [[tall ? 68 : 88 - a * 3, 7 + a, 70 - a * 5], [0, 28, -24], 66],
     waveIn: (a) => [[-6 + Math.sin(a * 0.9) * 4, 17 + Math.sin(a * 0.7) * 3, 52 - a * 68], [6, 24, -50 - a * 68], 78],
     waveSide: (a) => [[tall ? -170 : -200, 34 + a * 2, 60 - a * 14], [0, 22, -250], 52],
     waveHigh: (a) => [[125 - a * 5, 150, 100], [0, 0, -240], 54],
     growTop: (a) => [[8 - a, 96 - a * 2, 62], [0, 6, 0], 52],
     growLow: (a) => [[10 - a * 2.4, 2.6, 27 - a], [0, 24, -8], 74],
     growWide: (a) => [[tall ? 66 : 92 - a * 3, 30, tall ? 116 : 92], [0, 20, 0], 46],
-    rainIn: (a) => [[9 - a, 3.5, 11], [-6, 20, -12], 72],
+    rainIn: (a) => [[9 - a, 3.5, 11], [-6, 13, -12], 72],
     skyTip: (a) => [[0, 10, 50 - a], [0, 16, -40], 62],
     skyMoon: (a) => [[10 - a, 4, 46], [-4, 62, -70], 70],
     skyWide: (a) => [[0, 3, 40 - a * 2], [0, 92, -36], 82],
@@ -274,7 +275,7 @@ export function buildSaltecho({renderer, song, random}) {
     const list = PATTERNS[landAt(t)];
     grains.uniforms.from.value.set(...list[Math.max(0, count - 1) % list.length]);
     grains.uniforms.to.value.set(...list[count % list.length]);
-    grains.uniforms.share.value = count ? clamp((t - kicks[count - 1].t) / 0.42) : 1;
+    grains.uniforms.share.value = count ? clamp((t - kicks[count - 1].t) / 0.3) : 1;
     grains.uniforms.sunWay.value.copy(way);
     grains.uniforms.sun.value.set(land.sun);
     grains.uniforms.sky.value.set(land.sky);

@@ -90,16 +90,19 @@ export const GUESTS = {
   moth(into, flame, motes, at, t, size) {
     const place = at.clone().add(V(Math.sin(t * 0.8) * size, Math.sin(t * 1.7) * size * 0.35, Math.cos(t * 0.8) * size * 0.5));
     const beat = Math.sin(t * 13) * 0.75;
-    into.tube([place.clone().add(V(0, 0, -size * 0.32)), place.clone(), place.clone().add(V(0, 0, size * 0.3))], (share) => size * 0.09 * Math.sin(3.0 * share + 0.1), tone(0x6a543c), {sides: 8, ridge: 0.6});
+    // seen with its wings spread to the viewer: two great ones above, two small ones below, pale, with eyes of light
+    into.tube([place.clone().add(V(0, -size * 0.34, 0)), place.clone(), place.clone().add(V(0, size * 0.3, 0))], (share) => size * 0.08 * Math.sin(3.0 * share + 0.1), tone(0xc8a878), {sides: 8, ridge: 0.6});
     for (const side of [-1, 1]) {
-      for (const [long, wide, back] of [[0.95, 0.42, 0.12], [0.66, 0.34, -0.3]]) {
-        into.sheet(9, 6, (u, v, p) => {
-          const across = wide * size * Math.sin(Math.PI * Math.min(0.96, u * 0.8 + 0.12)) * v;
-          return p.set(side * Math.cos(beat) * u * long * size, Math.sin(beat) * u * long * size, back * size - u * back * size * 0.4 + across).add(place);
-        }, tone(0xb89064), (u, v) => (Math.hypot(u - 0.66, v) < 0.3 ? 0.55 : Math.abs(v) > 0.82 ? 0.3 : 0.03));
+      for (const [long, wide, up, rise] of [[1.05, 0.34, 0.14, 0.5], [0.68, 0.27, -0.14, -0.55]]) {
+        into.sheet(12, 8, (u, v, p) => {
+          const across = wide * size * Math.pow(Math.sin(Math.PI * Math.min(0.97, u * 0.82 + 0.06)), 0.7) * (0.35 + u * 0.75) * v;
+          const out = u * long * size * Math.cos(rise);
+          return p.set(side * out * Math.cos(beat * 0.8), up * size + u * long * size * Math.sin(rise) + across, out * Math.sin(Math.abs(beat) * 0.8)).add(place);
+        }, tone(0xf0d8b0), (u, v) => (Math.hypot(u - 0.68, v) < 0.28 ? 0.8 : Math.abs(v) > 0.8 || u > 0.93 ? 0.45 : 0.14));
       }
-      into.tube([place.clone().add(V(0, 0, size * 0.3)), place.clone().add(V(side * size * 0.2, size * 0.2, size * 0.55))], () => size * 0.012, tone(0x8a6a48), {sides: 3});
+      into.tube([place.clone().add(V(0, size * 0.3, 0)), place.clone().add(V(side * size * 0.26, size * 0.68, 0))], () => size * 0.014, tone(0xc8a878), {sides: 3});
     }
+    motes.add(place.x, place.y, place.z, size * 2.6, 1.0, 0.72, 0.36, 0.22);
     for (let number = 0; number < 46; number += 1) {
       const age = (t * 0.45 + hash(number)) % 1;
       motes.add(place.x + (hash(number + 1) - 0.5) * size * 1.6, place.y - age * size * 2.2, place.z + (hash(number + 2) - 0.5) * size, size * 0.09, 1.0, 0.55, 0.15, (1 - age) * 0.8);
@@ -176,7 +179,7 @@ export function buildLabel() {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   const group = new THREE.Group();
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshStandardMaterial({map, roughness: 0.22, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16, side: THREE.DoubleSide}));
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshStandardMaterial({map, roughness: 0.22, color: 0xc8c0a8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.07,side: THREE.DoubleSide}));
   plate.position.y = 2.7;
   plate.rotation.x = -0.18;
   const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 3.4, 8), new THREE.MeshStandardMaterial({color: 0x3a342c, roughness: 0.55, metalness: 0.6}));
@@ -192,19 +195,21 @@ export function buildWall(random) {
   let count = 0;
   for (let column = 0; column < 150; column += 1) {
     const turn = Math.PI * (0.86 + column / 149 * 1.28);
-    const x = Math.cos(turn) * 74, z = Math.sin(turn) * 60;
     const door = Math.abs((column % 30) - 15);
-    const top = 11 + Math.sin(column * 0.21) * 1.6 + (door < 7 ? 3 : 0);
-    for (let course = 0; course * 1.5 < top && count < 2400; course += 1) {
-      const y = course * 1.5;
+    const top = 9 + Math.sin(column * 0.21) * 2.4 + Math.sin(column * 0.67) * 1.1 + (door < 7 ? 3 : 0);
+    for (let course = 0; course * 1.3 < top && count < 2400; course += 1) {
+      const y = course * 1.3 + (random() - 0.5) * 0.5;
       if (door < 5 && y < 6 + Math.sqrt(Math.max(0, 25 - door * door)) * 0.9) continue;
-      one.position.set(x + (random() - 0.5) * 0.5, groundAt(x, z) + y + 0.4, z + (random() - 0.5) * 0.5);
-      one.rotation.set((random() - 0.5) * 0.3, -turn + Math.PI / 2 + (random() - 0.5) * 0.2, (random() - 0.5) * 0.16);
-      one.scale.set(1.15 + random() * 0.35, 0.82 + random() * 0.18, 0.9);
+      // every other course sits half a stone along, and no two stones are of a size
+      const at = turn + (course % 2) * 0.012 + (random() - 0.5) * 0.008;
+      const x = Math.cos(at) * 74, z = Math.sin(at) * 60;
+      one.position.set(x + (random() - 0.5) * 0.9, groundAt(x, z) + y + 0.4, z + (random() - 0.5) * 0.9);
+      one.rotation.set((random() - 0.5) * 0.9, -turn + Math.PI / 2 + (random() - 0.5) * 0.6, (random() - 0.5) * 0.45);
+      one.scale.set(0.8 + random() * 1.0, 0.6 + random() * 0.5, 0.75 + random() * 0.4);
       one.updateMatrix();
       stones.setMatrixAt(count, one.matrix);
-      const moss = random() < 0.2;
-      stones.setColorAt(count, colour.setHSL(moss ? 0.31 : 0.62, moss ? 0.34 : 0.1, 0.14 + random() * 0.13));
+      const moss = random() < 0.34;
+      stones.setColorAt(count, colour.setHSL(moss ? 0.34 : 0.55 + random() * 0.12, moss ? 0.36 : 0.08, 0.1 + random() * 0.13));
       count += 1;
     }
   }
