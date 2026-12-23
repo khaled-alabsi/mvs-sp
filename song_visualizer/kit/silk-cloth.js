@@ -90,7 +90,7 @@ const VERTEX = `
 
 const FRAGMENT = `
   uniform vec3 faceColour, faceGloss, backColour, backGloss;
-  uniform float glow, thin, seed, fade, hem, time;
+  uniform float glow, thin, seed, fade, hem, time, near_, edgeLight;
   varying vec3 vPlace, vNormal_, vAlong;
   varying vec2 vThread;
   varying float vU, vV, vFold;
@@ -111,20 +111,20 @@ const FRAGMENT = `
     vec3 along = normalize(vAlong - normal * dot(vAlong, normal));
     vec3 across = normalize(cross(normal, along));
 
-    // 2. The weave, only where a thread is wider than a pixel
-    vec2 woven = vThread * 34.0;
+    // 2. The weave, only where a thread is wider than a pixel. Seen close, its threads are drawn coarse enough to be read
+    vec2 woven = vThread * mix(34.0, 13.0, near_);
     float near = 1.0 - smoothstep(0.18, 0.5, max(fwidth(woven.x), fwidth(woven.y)));
     float warp = sin(woven.x * 6.2832), weft = sin(woven.y * 6.2832);
     float over = step(0.5, fract((floor(woven.x) + floor(woven.y) * 2.0) / 5.0) + 0.25);
     float slub = soft(vec2(vThread.y * 17.0 + seed, vThread.x * 0.55)) * 0.65 + soft(vec2(vThread.y * 53.0, vThread.x * 1.9)) * 0.35;
     normal = normalize(normal + (across * cos(woven.y * 6.2832) * over + along * cos(woven.x * 6.2832) * (1.0 - over)) * 0.2 * near
                        + across * (slub - 0.5) * 0.12);
-    float weave = 1.0 + near * (mix(warp, weft, over) * 0.17 - 0.02);
+    float weave = 1.0 + near * (mix(warp, weft, over) * (0.17 + 0.2 * near_) - 0.02);
     float streak = slub;
 
     vec3 base = (isFront ? faceColour : backColour) * (0.86 + 0.28 * soft(vThread * vec2(0.5, 2.2) + seed)) * weave;
     vec3 gloss = (isFront ? faceGloss : backGloss) * (0.75 + 0.25 * weave);
-    float shade = mix(0.42, 1.0, smoothstep(-1.0, 0.65, vFold * (isFront ? 1.0 : -1.0)));
+    float shade = mix(mix(0.42, 0.12, near_), 1.0, smoothstep(-1.0, 0.65, vFold * (isFront ? 1.0 : -1.0)));      // deeper shadow in a fold seen close
     float facing = clamp(dot(normal, look), 0.0, 1.0);
 
     // 3. Two lights, the lamps of the room, and the room mirrored in the satin
@@ -143,6 +143,12 @@ const FRAGMENT = `
     colour += (isFront ? faceGloss : backGloss) * glow * (0.1 + 0.55 * pow(1.0 - facing, 2.0)) * (0.5 + streak);
     colour += rimColour * gloss * pow(1.0 - facing, 4.0) * 0.45;
     colour = mix(colour, colour * 1.5 + gloss * 0.12, smoothstep(0.07, 0.035, edge) * hem);
+    // Seen close, the hem is turned over and sewn: a dark crease with a row of stitches beside it
+    float crease = exp(-pow((edge - 0.11) * 70.0, 2.0));
+    float stitch = exp(-pow((edge - 0.075) * 110.0, 2.0)) * step(0.42, fract(vThread.x * 7.0));
+    colour = colour * (1.0 - crease * 0.6 * near_) + (gloss * 0.45 + 0.06) * stitch * near_;
+    // Where the cloth is thinnest, at its edges, the light comes through
+    colour += dye * (rimColour + keyColour) * smoothstep(0.3, 0.03, edge) * edgeLight * 0.55;
     gl_FragColor = vec4(fogged(colour, distance(cameraPosition, vPlace)), alpha * fade);
   }`;
 
@@ -172,7 +178,7 @@ export function buildCloth(light, dye, {seed = 0, long = 360, wide = 90} = {}) {
       spots: {value: Array.from({length: SPOTS}, () => new THREE.Vector4())}, turns: {value: new Float32Array(SPOTS)},
       time: {value: 0}, seed: {value: seed}, waveAmp: {value: 0.3}, foldAmp: {value: 0.6}, belly: {value: 0}, wideMost: {value: 3.4}, curlAmp: {value: 0.6},
       faceColour: vector(dye.faceColour), faceGloss: vector(dye.faceGloss), backColour: vector(dye.backColour), backGloss: vector(dye.backGloss),
-      glow: {value: 0}, thin: {value: 1}, fade: {value: 1}, hem: {value: 1}, level: {value: 0},
+      glow: {value: 0}, thin: {value: 1}, fade: {value: 1}, hem: {value: 1}, level: {value: 0}, near_: {value: 0}, edgeLight: {value: 0},
     },
     vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, alphaToCoverage: true,
   });
@@ -195,6 +201,8 @@ export function buildCloth(light, dye, {seed = 0, long = 360, wide = 90} = {}) {
     uniforms.wideMost.value = pose.widest ?? 3.4;
     uniforms.level.value = pose.level ?? 0;
     uniforms.thin.value = pose.thin ?? 1;
+    uniforms.near_.value = pose.near ?? 0;
+    uniforms.edgeLight.value = pose.edgeLight ?? 0;
   };
 
   return mesh;

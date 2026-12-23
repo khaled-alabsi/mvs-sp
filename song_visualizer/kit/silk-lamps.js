@@ -70,12 +70,16 @@ export function buildCandles(light, spotList, snapList, random, {wax = true, poo
     float soft = pow(max(1.0 - length(vAt), 0.0), 2.0);
     gl_FragColor = vec4(vec3(1.0, 0.4, 0.1) * soft * min(vLit, 1.3) * shine * poolShine * 0.2, 1.0);`, 2));
   if (wax) {
-    const body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.21, 1, 14).translate(0, -0.5, 0), buildSolid(light, {colour: 0x8a5a3a, gloss: 0.2, glow: 0x2a1004}), count);
+    // A low candle that has burnt a while: a soft rim, a hollow top, a foot where the wax ran down
+    const shape = new THREE.LatheGeometry([[0.01, -1], [0.44, -1], [0.34, -0.86], [0.27, -0.6], [0.26, -0.15], [0.3, -0.03], [0.26, 0.03], [0.17, -0.07], [0.01, -0.09]].map((spot) => new THREE.Vector2(...spot)), 18);
+    const body = new THREE.InstancedMesh(shape, buildSolid(light, {colour: 0x8a5a3a, gloss: 0.2, glow: 0x3a1604}), count);
     const place = new THREE.Object3D();
     order.forEach((spot, turn) => {
       const [x, y, z, size] = spotList[spot];
+      // Only the near ones have a body: far off a candle is its flame and its glow, or it reads as a peg
+      const stands = Math.hypot(x, z) < 23 ? 1 : 0;
       place.position.set(x, y, z);
-      place.scale.set(size, size * (0.5 + seed[turn] * 1.1), size);
+      place.scale.set(size * stands, size * (0.32 + seed[turn] * 0.45) * stands, size * stands);
       place.updateMatrix();
       body.setMatrixAt(turn, place.matrix);
     });

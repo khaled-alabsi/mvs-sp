@@ -323,9 +323,26 @@ export function buildRoom(light, random) {
     curtain.rotation.y = turn;
     group.add(curtain);
   }
-  // `isBare`: only the record and its floor stay, when the walls of the room are gone
-  group.show = (song, at, beat, glow, rise, isBare = false) => {
+  // On the second visit a metronome stands on the record where the cup stood: a wooden tower, its brass arm swinging with the beat
+  const metronome = new THREE.Group();
+  const wood = buildSolid(light, {colour: 0x5a2410, gloss: 0.7, sharp: 70, mirror: 0.3, grain: 1, scale: 1.2});
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.7, 5.4, 4).rotateY(Math.PI / 4).translate(0, 2.7, 0), wood);
+  const arm = new THREE.Group();
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 10).translate(0, 2.6, 0), brass);
+  const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.7, 4).rotateY(Math.PI / 4), brass);
+  weight.position.y = 3.7;
+  arm.add(rod, weight);
+  arm.position.set(0, 0.9, 1.3);
+  metronome.add(tower, arm);
+  metronome.position.set(8.5, ROOM_FLOOR + 0.1, 5.5);
+  metronome.rotation.y = -0.25;
+  group.add(metronome);
+
+  // `isBare`: only the record and its floor stay, when the walls of the room are gone. `beats`: beats since the song began, on a second visit
+  group.show = (song, at, beat, glow, rise, isBare = false, beats = null) => {
     for (const part of group.children) part.visible = !isBare || part === record || part === floor;
+    metronome.visible = beats !== null;
+    if (beats !== null) arm.rotation.z = 0.55 * Math.cos(beats * Math.PI);        // it stands at a side on each beat
     record.show(song, at, at * 0.55, beat, rise);
     valveList.forEach((valve, number) => { valve.heat.value = 0.55 + glow * 0.6 + song.bandAt(at, (number + 0.5) / valveList.length) * 1.3; });
   };

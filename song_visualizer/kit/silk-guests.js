@@ -6,7 +6,8 @@ import {buildBent, buildSolid, buildTurned} from "./silk-things.js";
 const paintWing = (random, isFront) => {
   const canvas = Object.assign(document.createElement("canvas"), {width: 512, height: 512});
   const pen = canvas.getContext("2d");
-  const outline = isFront ? [[20, 300], [120, 120], [320, 40], [496, 70], [470, 190], [350, 290], [180, 340]] : [[20, 200], [200, 210], [360, 260], [390, 370], [290, 470], [150, 440], [60, 320]];
+  // A moth's wings: the fore one long and narrow to a blunt tip, the hind one small and round beneath it
+  const outline = isFront ? [[10, 250], [200, 190], [380, 170], [502, 215], [490, 300], [330, 335], [120, 320]] : [[10, 240], [150, 250], [300, 300], [330, 370], [260, 420], [130, 400], [40, 320]];
   pen.beginPath();
   pen.moveTo(...outline[0]);
   for (let number = 1; number <= outline.length; number += 1) {
@@ -16,30 +17,29 @@ const paintWing = (random, isFront) => {
   }
   pen.closePath();
   pen.clip();
-  const ground = pen.createRadialGradient(30, 270, 20, 60, 270, 460);
-  ground.addColorStop(0, "#5a3a26");
-  ground.addColorStop(0.45, "#b08a60");
-  ground.addColorStop(0.75, "#d8bc8c");
-  ground.addColorStop(1, "#7a5236");
+  // Dusty brown, broad broken bands of old gold across it, one small dark mark
+  const ground = pen.createLinearGradient(10, 0, 502, 0);
+  ground.addColorStop(0, "#3a2416");
+  ground.addColorStop(0.35, "#6e4c2c");
+  ground.addColorStop(0.7, "#8a6436");
+  ground.addColorStop(1, "#4a301c");
   pen.fillStyle = ground;
   pen.fillRect(0, 0, 512, 512);
-  pen.strokeStyle = "rgba(60,32,20,0.45)";
-  for (let number = 0; number < 11; number += 1) {
-    pen.lineWidth = 2.5;
+  for (const [at, wide, tint] of [[150, 20, "rgba(196,150,70,0.8)"], [185, 7, "rgba(40,22,12,0.85)"], [360, 26, "rgba(206,160,76,0.75)"], [398, 8, "rgba(40,22,12,0.8)"], [455, 12, "rgba(180,132,62,0.6)"]]) {
+    pen.strokeStyle = tint;
+    pen.lineWidth = wide;
     pen.beginPath();
-    pen.moveTo(20, isFront ? 300 : 210);
-    pen.quadraticCurveTo(200, 150 + number * 25, 510, number * 52);
+    pen.moveTo(at - 40, 120);
+    for (let step = 1; step <= 14; step += 1) pen.lineTo(at - 40 + step * 4 + (step % 2 ? 14 : -10), 120 + step * 24);
     pen.stroke();
   }
-  for (const [radius, tint] of [[34, "#3a1c10"], [24, "#e8c070"], [13, "#2a2240"], [4, "#f4e8d0"]]) {
-    pen.fillStyle = tint;
-    pen.beginPath();
-    pen.arc(isFront ? 320 : 250, isFront ? 140 : 350, radius, 0, Math.PI * 2);
-    pen.fill();
-  }
-  for (let number = 0; number < 9000; number += 1) {
-    pen.fillStyle = random() < 0.5 ? "rgba(255,240,210,0.35)" : "rgba(50,26,14,0.3)";
-    pen.fillRect(random() * 512, random() * 512, 2, 2);
+  pen.fillStyle = "#2a180e";
+  pen.beginPath();
+  pen.ellipse(isFront ? 270 : 180, isFront ? 245 : 340, 24, 13, -0.3, 0, Math.PI * 2);
+  pen.fill();
+  for (let number = 0; number < 26000; number += 1) {
+    pen.fillStyle = random() < 0.5 ? "rgba(214,184,130,0.3)" : "rgba(34,18,8,0.34)";
+    pen.fillRect(random() * 512, random() * 512, 3, 3);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -48,28 +48,34 @@ const paintWing = (random, isFront) => {
 
 function buildMoth(light, random) {
   const moth = new THREE.Group();
-  const fur = buildSolid(light, {colour: 0x8a6a4a, gloss: 0.1, mirror: 0.03, grain: 2, scale: 14, glow: 0x140a04});
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), fur);
-  body.scale.set(0.8, 0.8, 2.6);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), fur);
-  head.position.z = -0.55;
-  moth.add(body, head);
+  const fur = buildSolid(light, {colour: 0x7a5630, gloss: 0.05, mirror: 0.02, grain: 2, scale: 14, glow: 0x140a04});
+  const bands = buildSolid(light, {colour: 0xa8813c, gloss: 0.1, mirror: 0.03, grain: 2, scale: 18, glow: 0x1a0e04});
+  // A thick furred body: the chest, the belly ringed with gold, a small head
+  for (const [size, x, at, long, skin] of [[0.34, 0, -0.3, 1.25, fur], [0.3, 0, 0.22, 1.5, bands], [0.25, 0, 0.62, 1.4, fur], [0.17, 0, 0.95, 1.4, bands], [0.2, 0, -0.72, 1, fur]]) {
+    const piece = new THREE.Mesh(new THREE.SphereGeometry(size, 22, 16), skin);
+    piece.position.set(x, 0, at);
+    piece.scale.z = long;
+    moth.add(piece);
+  }
   for (const side of [-1, 1]) moth.add(buildBent(fur, [[side * 0.07, 0.08, -0.65], [side * 0.3, 0.32, -0.95], [side * 0.55, 0.36, -1.15]], 0.018, {along: 16, around: 5}));
   const textures = [paintWing(random, true), paintWing(random, false)];
   const wingList = [-1, 1].map((side) => {
     const wing = new THREE.Group();
     textures.forEach((map, number) => {
-      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2).translate(0.82, 0, 0),
-                                   new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xc8b8a8}));
-      sheet.position.set(0, -number * 0.02, number * 0.38 - 0.2);
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3).rotateX(-Math.PI / 2).translate(1.12, 0, 0),
+                                   new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xc0b0a0}));
+      sheet.position.set(0, 0.05 - number * 0.07, number * 0.3 - 0.15);
       sheet.scale.x = number ? 0.82 : 1;
       wing.add(sheet);
     });
     wing.scale.x = side;
+    wing.position.set(side * 0.1, 0.24, -0.25);
+    wing.rotation.y = -side * 0.85;            // swept back over the body
     moth.add(wing);
     return {wing, side};
   });
-  moth.flap = (now) => { for (const {wing, side} of wingList) wing.rotation.z = side * (0.25 + 0.75 * Math.sin(now * 17)); };
+  // Held like a roof, sloping down on both sides, and shivering fast
+  moth.flap = (now) => { for (const {wing, side} of wingList) wing.rotation.z = -side * (0.5 + 0.2 * Math.sin(now * 23)); };
   return moth;
 }
 

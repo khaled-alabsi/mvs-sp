@@ -20,7 +20,9 @@ export function buildBloom(light, random) {
   const petalList = [];
   PETALS.forEach((ring, rank) => {
     for (let number = 0; number < ring.count; number += 1) {
-      const petal = buildCloth(light, rank % 2 ? MIDNIGHT : ROSE, {seed: rank * 3 + number * 0.7, long: 90, wide: 56});
+      // The silks' own cloth, its shine and colour held back
+      const dye = Object.fromEntries(Object.entries(rank % 2 ? MIDNIGHT : ROSE).map(([name, colour]) => [name, colour.map((value) => value * (name.endsWith("Gloss") ? 0.62 : 0.6))]));
+      const petal = buildCloth(light, dye, {seed: rank * 3 + number * 0.7, long: 90, wide: 56});
       group.add(petal);
       petalList.push({petal, rank, ring, turn: ((number + (rank % 2) * 0.5) / ring.count) * Math.PI * 2 + rank * 0.3, late: number / ring.count});
     }
@@ -42,31 +44,38 @@ export function buildBloom(light, random) {
 
   group.show = (now, age, beats, pulse, tall) => {
     for (const {petal, rank, ring, turn, late} of petalList) {
-      const open = smooth(rank * 2.2 + late * 2, rank * 2.2 + late * 2 + 3.4, beats);
-      const lift = mix(1.5, ring.open, open) + 0.05 * Math.sin(now * 0.7 + turn * 3) - pulse * 0.04;
+      // From a closed bud: the outer petals let go first, the inner ones after them
+      const starts = 2 + (PETALS.length - 1 - rank) * 2.2 + late * 2;
+      const open = smooth(starts, starts + 4.5, beats);
+      const lift = mix(0.5, ring.open, open) + 0.05 * Math.sin(now * 0.7 + turn * 3) * open - pulse * 0.04 * open;
       const spin = turn + age * 0.028 * (rank % 2 ? 1 : -1);
-      const reach = ring.reach * (0.25 + 0.75 * open);
+      const reach = ring.reach * (0.45 + 0.55 * open);
       const cos = Math.cos(spin), sin = Math.sin(spin);
       const spotList = Array.from({length: SPOTS}, (_, place) => {
         const u = place / (SPOTS - 1);
         const bend = lift * (1 - u * 0.62) + u * u * 0.34;               // it leaves the heart steeply and lays itself out at its tip
-        const out = 0.5 + reach * u * Math.sin(Math.min(1.55, bend * 0.9 + 0.12));
-        const up = reach * u * Math.cos(Math.min(1.55, bend)) * 0.75 + u ** 3 * open * 1.2 - rank * 0.9;
-        const wide = ring.wide * (0.2 + 0.8 * open) * Math.max(0.02, Math.sin(Math.PI * Math.min(0.97, u * 0.86 + 0.06)) ** 0.85) * (u > 0.93 ? 0.3 : 1);
-        return [cos * out, sin * out, up, wide, 0.12 * Math.sin(u * 3 + turn)];
+        const belly = Math.sin(Math.PI * Math.min(0.97, u * 0.86 + 0.06));
+        // In the bud each ring is a shell round the one inside it, its tips drawn together before the heart
+        const shut = [(1.2 + rank * 0.65) * Math.sin(Math.PI * (0.1 + 0.84 * u)) ** 0.8, u * (6.6 + rank * 0.55) - 1.2 - rank * 0.5];
+        const out = mix(shut[0], 0.5 + reach * u * Math.sin(Math.min(1.55, bend * 0.9 + 0.12)), open);
+        const up = mix(shut[1], reach * u * Math.cos(Math.min(1.55, bend)) * 0.75 + u ** 3 * open * 1.2 - rank * 0.9, open);
+        const round = (Math.PI * 2 * shut[0] / ring.count) * 1.25;       // as wide as its share of the shell, lapping its neighbours
+        const wide = mix(round, ring.wide * Math.max(0.02, belly ** 0.85) * (u > 0.93 ? 0.3 : 1), open) * (u > 0.97 ? 0.3 : 1);
+        return [cos * out, sin * out, up, Math.max(0.05, wide), 0.12 * Math.sin(u * 3 + turn) * open];
       });
-      petal.visible = beats > rank * 2.2 + late * 2 - 1;
-      petal.show(now + rank, {spots: spotList, fold: 0.42, wave: 0.08, curl: 1.3, widest: ring.wide, glow: 0.05 + pulse * 0.16 * (rank === Math.floor(beats) % 4 ? 2 : 1)});
+      petal.show(now + rank, {spots: spotList, fold: mix(0.08, 0.42, open), wave: 0.08 * open, curl: mix(0.15, 1.3, open), widest: ring.wide, thin: 1.25, edgeLight: 1, near: 0.45,
+                              glow: pulse * 0.07 * (rank === Math.floor(beats) % 4 ? 2 : 1)});
     }
     threadList.forEach(({turn, out, long, phase}, number) => {
       const a = turn + age * 0.05;
       const r = out * 1.9 * (1 + pulse * 0.08);
-      const top = long * smooth(0, 6, beats) + Math.sin(now * 1.3 + phase) * 0.12;
+      const top = long * smooth(9, 16, beats) + Math.sin(now * 1.3 + phase) * 0.12 * smooth(9, 16, beats);      // the heart shows when the bud has opened
       const root = [Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, -1];
       const tip = [Math.cos(a) * r * (1 + top * 0.35), Math.sin(a) * r * (1 + top * 0.35), -1 + top * 1.7 * (1.2 - out * 0.6)];
       spots.set([...root, ...tip], number * 6);
       tips.set(tip, number * 3);
     });
+    lines.visible = dots.visible = beats > 9;
     lineShape.attributes.position.needsUpdate = true;
     tipShape.attributes.position.needsUpdate = true;
     motes.show(now, 0.8 + pulse, tall);
@@ -109,11 +118,14 @@ export function buildSilkSea(light) {
       ${NOISE}
       ${ROOM}
       ${SATIN}
-      // Folds of the cloth that the light catches, finer than the mesh
+      // Folds of the cloth that the light catches, finer than the mesh: long soft-backed ridges that run, fork and die away
+      float fold_(vec2 at, vec2 way, float long, float pace) {
+        float bent = dot(at, way) * long + cloud(at * 0.045) * 5.0 + cloud(at * 0.11) * 1.4 - now * pace;
+        float ridge = 0.5 + 0.5 * sin(bent);
+        return ridge * ridge * smoothstep(0.2, 0.75, cloud(at * 0.06 + way * 9.0));
+      }
       float creases(vec2 at) {
-        float drift = cloud(at * 0.07);
-        float ridge = 1.0 - abs(sin(at.x * 0.55 + at.y * 0.2 + drift * 17.0 - now * 0.4));
-        return ridge * ridge * ridge * 0.75 + sin(at.x * 0.4 - at.y * 1.1 + drift * 11.0) * 0.16 + cloud(at * 0.6 + drift * 4.0) * 0.2;
+        return fold_(at, vec2(0.94, 0.34), 0.75, 0.5) * 1.5 + fold_(at, vec2(0.5, -0.87), 0.5, 0.35) * 0.9 + fold_(at, vec2(0.99, -0.1), 1.9, 0.8) * 0.32 + cloud(at * 0.9) * 0.08;
       }
       void main() {
         vec3 flat_ = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
@@ -122,16 +134,11 @@ export function buildSilkSea(light) {
         float near = 1.0 - smoothstep(0.3, 1.4, fwidth(vPlace.x) + fwidth(vPlace.z));
         vec2 slope = vec2(creases(vPlace.xz + vec2(0.15, 0.0)) - creases(vPlace.xz - vec2(0.15, 0.0)), creases(vPlace.xz + vec2(0.0, 0.15)) - creases(vPlace.xz - vec2(0.0, 0.15))) * 2.0 * near;
         vec3 normal = normalize(flat_ + vec3(-slope.x, 0.0, -slope.y) * 1.1);
-        // Lengths of cloth side by side: rose, midnight and a thread of copper between
-        float turned = vPlace.x * 0.022 + vPlace.z * 0.009 + sin(vPlace.z * 0.05 + vPlace.x * 0.012 + now * 0.12) * 0.35 + cloud(vPlace.xz * 0.028) * 2.6;
-        float part = fract(turned);
-        float isBlue = smoothstep(0.46, 0.5, part) * (1.0 - smoothstep(0.96, 1.0, part));
-        float seam = smoothstep(0.022, 0.0, min(abs(part - 0.48), min(part, 1.0 - part))) * 0.75;
+        // One cloth with two sides to it: the flank of a fold that turns one way shows rose, the other midnight blue
+        float isBlue = smoothstep(-0.22, 0.26, normal.x + normal.z * 0.35);
         vec3 base = mix(vec3(0.23, 0.006, 0.045), vec3(0.008, 0.028, 0.17), isBlue);
         vec3 gloss = mix(vec3(0.95, 0.24, 0.3), vec3(0.2, 0.36, 0.95), isBlue);
-        base = mix(base, vec3(0.3, 0.1, 0.02), seam);
-        gloss = mix(gloss, vec3(1.0, 0.6, 0.22), seam);
-        float streak = soft(vec2(part * 260.0, vPlace.z * 0.3));
+        float streak = soft(vec2(vPlace.x * 7.0, vPlace.z * 0.3));
         vec3 thread = normalize(vec3(0.25, 0.0, 1.0) - normal * normal.z);
         float shade = mix(0.35, 1.0, smoothstep(-2.0, 2.2, vHigh + creases(vPlace.xz) * 1.5));
         vec3 colour = satinLit(base, gloss, normal, thread, look, keyDir, keyColour, shade, streak);
@@ -140,7 +147,9 @@ export function buildSilkSea(light) {
         float facing = clamp(dot(normal, look), 0.0, 1.0);
         colour += gloss * roomSeen(reflect(-look, normal), 2.0) * (0.05 + 0.75 * pow(1.0 - facing, 3.0)) * shade;
         colour += (base * 1.6 + gloss * 0.08) * rimColour * pow(max(dot(-look, rimDir), 0.0), 3.0) * smoothstep(0.5, 3.0, vHigh) * 0.8;    // thin crests glow
-        colour += gloss * beat * seam * 0.5;
+        // The moon lies on the backs of the folds that lie between it and the eye
+        float moonlit = pow(max(dot(reflect(-look, normal), normalize(vec3(0.08, 0.2, -1.0))), 0.0), 14.0);
+        colour += vec3(1.0, 0.72, 0.45) * moonlit * (0.55 + streak * 0.6) * (0.8 + beat * 0.3);
         gl_FragColor = vec4(fogged(colour, distance(cameraPosition, vPlace)), 1.0);
       }`,
   }));

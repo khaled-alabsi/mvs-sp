@@ -2,6 +2,7 @@
 // A spot is [x, y, z, width, turn]. Who sings unrolls wider; who listens only breathes.
 import {SPOTS} from "./silk-cloth.js";
 import {CHAIR_TOP, WINDOW_FLOOR} from "./silk-garden.js";
+import {clamp, mix, smooth} from "./song.js";
 
 const along = (read) => Array.from({length: SPOTS}, (_, place) => read(place / (SPOTS - 1), place));
 const taper = (u) => 0.22 + 0.78 * Math.sin(Math.PI * (0.08 + 0.84 * u)) ** 0.8;
@@ -76,6 +77,70 @@ export function readPose(pose, who, {now, voice, kick, beat, tall, lift = 0, shi
 
   return {spots, level: isStill ? 1 : 0, wave: isStill ? 0.02 : 0.14 + voice * 0.34 + kick * 0.05, fold: isStill ? 0.36 : 0.66, curl: isStill ? 0.2 : 0.8,
           belly: isStill ? beat * 0.03 : kick * 0.45 + beat * 0.3 * (0.4 + voice), glow: voice * (0.06 + beat * 0.16), widest: 5 * size};
+}
+
+const CLEAR = 2.6;            // between the two spines where they lie over each other: the room their folds and waves need
+const SAMPLES = 44;
+
+// The lines across a cloth, as its shader lays them: from one edge to the other at places along its spine
+function crossLines(spots) {
+  return Array.from({length: SAMPLES}, (_, number) => {
+    const share = number / (SAMPLES - 1);
+    const [before, after, middle] = [spotAt(spots, Math.max(0, share - 0.02)), spotAt(spots, Math.min(1, share + 0.02)), spotAt(spots, share)];
+    const way = after.map((value, axis) => value - before[axis]);
+    const long = Math.hypot(...way) || 1;
+    const [ax, ay, az] = way.map((value) => value / long);
+    const flat = Math.hypot(ax, ay) || 1;
+    const side = [-ay / flat, ax / flat, 0];
+    const front = [ay * side[2] - az * side[1], az * side[0] - ax * side[2], ax * side[1] - ay * side[0]];
+    const [width, turn] = [3, 4].map((part) => {
+      const at = share * (SPOTS - 1);
+      const one = Math.min(SPOTS - 2, Math.floor(at));
+      return mix(spots[one][part], spots[one + 1][part], at - one);
+    });
+    const half = side.map((value, axis) => (value * cos(turn) + front[axis] * sin(turn)) * width * 0.5);
+    return {share, middle, half};
+  });
+}
+
+// Where the two cloths lie over each other, one bends to the front and the other to the back, so neither passes through.
+// `frontAt(z)`: 1 where the rose one belongs in front of the midnight one, -1 where behind, by how deep the midnight one lies there
+export function keepApart(rose, blue, frontAt) {
+  const [lineList, otherList] = [crossLines(rose), crossLines(blue)];
+  const pushList = [new Float64Array(SPOTS), new Float64Array(SPOTS)];
+  for (const one of lineList) {
+    for (const two of otherList) {
+      if (Math.hypot(one.middle[0] - two.middle[0], one.middle[1] - two.middle[1]) > 9) continue;
+      // The nearest places of the two cross lines, seen from the front
+      let [best, depthOne, depthTwo] = [1e9, 0, 0];
+      for (let across = -1; across <= 1; across += 0.25) {
+        const [x, y, z] = one.middle.map((value, axis) => value + one.half[axis] * across);
+        const [hx, hy, hz] = two.half;
+        const at = clamp(((x - two.middle[0]) * hx + (y - two.middle[1]) * hy) / (hx * hx + hy * hy || 1), -1, 1);
+        const far = Math.hypot(x - two.middle[0] - hx * at, y - two.middle[1] - hy * at);
+        if (far < best) [best, depthOne, depthTwo] = [far, z, two.middle[2] + hz * at];
+      }
+      const weight = smooth(2.6, 0.9, best);
+      if (!weight) continue;
+      const side = frontAt(two.middle[2]);
+      const need = Math.max(0, CLEAR - side * (depthOne - depthTwo)) * weight * side;
+      for (const [push, share] of [[pushList[0], one.share], [pushList[1], two.share]]) {
+        for (let place = 0; place < SPOTS; place += 1) {
+          const reach = need * smooth(2.4, 0.5, Math.abs(share * (SPOTS - 1) - place));
+          if (Math.abs(reach) > Math.abs(push[place])) push[place] = reach;
+        }
+      }
+    }
+  }
+  rose.forEach((spot, place) => { spot[2] += pushList[0][place] * 0.55; });
+  blue.forEach((spot, place) => { spot[2] -= pushList[1][place] * 0.55; });
+}
+
+// The upper hem at a share of the length, where a close look is turned
+export function hemAt(spots, share) {
+  const line = crossLines(spots)[Math.round(share * (SAMPLES - 1))];
+  const side = line.half[1] < 0 ? -0.8 : 0.8;
+  return line.middle.map((value, axis) => value + line.half[axis] * side);
 }
 
 // The place on the spine at a share of its length

@@ -5,9 +5,53 @@ import {ROOM, buildCanvas, buildGlow, chanceOf, textureOf} from "./oneroom-room.
 
 export const WORLDS = ["courtyard", "roofs", "cloud", "oil", "stars"];
 
+// The light each world throws into the room: dusk, night, storm. `from` is where the outside light comes from
+export const MOODS = {
+  courtyard: {sky: "#56689a", floor: "#2a1c18", hemi: 0.42, key: "#8aa4e0", strength: 1.6, from: [3, 8, -11], env: 0.17, lamp: 30, rim: "#a8c0ff", edge: 1.7, fill: 0.1},
+  roofs: {sky: "#2e3c78", floor: "#161018", hemi: 0.34, key: "#6f8ae8", strength: 1.1, from: [-9, 7, -6], env: 0.13, lamp: 38, rim: "#5c8cff", edge: 2.3, fill: 0.06},
+  cloud: {sky: "#8c6cae", floor: "#3c2028", hemi: 0.42, key: "#ff9440", strength: 2.8, from: [10, 4.5, -5], env: 0.22, lamp: 18, rim: "#ffd28c", edge: 2.4, fill: 0.1},
+  oil: {sky: "#3c5c74", floor: "#221424", hemi: 0.34, key: "#50d4c4", strength: 1.5, from: [-8, 8, 6], env: 0.18, lamp: 28, rim: "#ff6c8c", edge: 2.5, fill: 0.08},
+  stars: {sky: "#342a72", floor: "#130c22", hemi: 0.3, key: "#8c7aff", strength: 1.2, from: [6, 9, 8], env: 0.12, lamp: 36, rim: "#50e4ff", edge: 2.6, fill: 0.05},
+};
+
 const SKY = `
-uniform float time, kick, world, blend, before;
+uniform float time, kick, world, blend, before, flash;
+uniform vec3 eye;
 varying vec3 way;
+float hash3(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+// How thick the cloud is at a place: heaps with round tops, some of them towers
+float cloudAt(vec3 p, bool fine) {
+  vec3 q = p * 0.07 + vec3(time * 0.03, 0.0, time * 0.012);
+  float n = noise3(q) * 0.55 + noise3(q * 2.3) * 0.27 + (fine ? noise3(q * 5.1) * 0.13 + noise3(q * 11.0) * 0.06 : 0.09);
+  float top = -26.0 + 24.0 * smoothstep(0.42, 0.78, noise3(vec3(p.x, 0.0, p.z) * 0.024 + 7.0));
+  float under = smoothstep(-48.0, -38.0, p.y), over = 1.0 - smoothstep(top - 13.0, top + 3.0, p.y);
+  return clamp((n * under * over - 0.34) * 4.2, 0.0, 1.0);
+}
+vec3 cloudSea(vec3 d, vec3 behind) {
+  if (d.y > 0.16) return behind;
+  vec3 sun = normalize(vec3(0.7, 0.34, -0.62));
+  float t = d.y < -0.03 ? max(0.0, (1.0 - eye.y) / d.y) : 18.0;
+  float cover = 0.0; vec3 sum = vec3(0.0);
+  for (int i = 0; i < 48; i++) {
+    vec3 p = eye + d * t;
+    if (p.y < -48.0 && d.y < 0.0) break;
+    float thick = cloudAt(p, t < 120.0);
+    if (thick > 0.01) {
+      float lit = clamp((thick - cloudAt(p + sun * 3.5, false)) * 1.5 + 0.28 + (p.y + 30.0) * 0.018, 0.0, 1.0);
+      vec3 colour = mix(vec3(0.13, 0.09, 0.25), mix(vec3(0.72, 0.36, 0.40), vec3(1.0, 0.82, 0.55), lit), lit);
+      colour += vec3(1.0, 0.6, 0.3) * pow(max(dot(d, sun), 0.0), 6.0) * (1.0 - thick) * 0.7;
+      colour = mix(colour, behind, smoothstep(90.0, 250.0, t));
+      float share = thick * 0.55 * (1.0 - cover);
+      sum += colour * share; cover += share;
+      if (cover > 0.97) break;
+    }
+    t += 1.3 + t * 0.028;
+  }
+  return sum + behind * (1.0 - cover);
+}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
@@ -16,15 +60,17 @@ vec3 sky(float kind, vec3 d) {
   float up = clamp(d.y, -1.0, 1.0), around = atan(d.x, d.z);
   float across = d.x * 2.6 + d.z * 1.3;          // runs on round the sky without a seam
   vec2 p = vec2(across, up * 4.0 + d.z * 1.1);
-  if (kind < 0.5) return mix(vec3(0.36, 0.40, 0.44), vec3(0.62, 0.68, 0.74), soft(p * 1.3 + vec2(time * 0.03, 0.0))) * (0.8 + up * 0.25);
-  if (kind < 1.5) { vec3 c = mix(vec3(0.55, 0.28, 0.36), vec3(0.07, 0.09, 0.26), smoothstep(-0.05, 0.5, up));
-    vec2 cell = floor(p * 26.0); float star = step(0.992, hash(cell)) * smoothstep(0.1, 0.4, up);
-    return c + star * (0.5 + 0.5 * sin(time * 3.0 + hash(cell + 3.0) * 6.0)) + soft(p * 1.5 - vec2(time * 0.02, 0.0)) * 0.08; }
-  if (kind < 2.5) { vec3 c = mix(vec3(1.0, 0.72, 0.52), vec3(0.22, 0.44, 0.78), smoothstep(-0.05, 0.55, up));
-    float cloud = smoothstep(0.45, 0.85, soft(vec2(across * 2.0 + time * 0.02, up * 12.0)));
-    float sea = smoothstep(0.08, -0.12, up);
-    vec3 white = mix(vec3(0.62, 0.55, 0.72), vec3(1.0, 0.88, 0.78), soft(vec2(across * 3.5 - time * 0.05, up * 22.0 + d.z * 6.0)));
-    return mix(c + cloud * 0.16 * smoothstep(0.4, 0.0, up), white, sea); }
+  if (kind < 0.5) { float roll = soft(p * 1.3 + vec2(time * 0.05, 0.0)), more = soft(p * 3.1 - vec2(time * 0.09, 1.0));
+    vec3 c = mix(vec3(0.045, 0.06, 0.12), vec3(0.22, 0.27, 0.40), smoothstep(0.3, 0.75, roll * 0.7 + more * 0.3));
+    c = mix(vec3(0.42, 0.24, 0.20), c, smoothstep(-0.08, 0.2, up));          // the last of the dusk under the storm
+    return c + vec3(0.55, 0.65, 0.95) * flash * smoothstep(0.4, 0.8, roll); }
+  if (kind < 1.5) { vec3 c = mix(vec3(0.28, 0.13, 0.22), vec3(0.012, 0.022, 0.09), smoothstep(-0.05, 0.4, up));
+    vec2 cell = floor(p * 26.0); float star = step(0.985, hash(cell)) * smoothstep(0.02, 0.3, up);
+    return c + star * (0.5 + 0.5 * sin(time * 3.0 + hash(cell + 3.0) * 6.0)) + soft(p * 1.5 - vec2(time * 0.02, 0.0)) * 0.04; }
+  if (kind < 2.5) { vec3 c = mix(vec3(1.0, 0.50, 0.26), vec3(0.07, 0.10, 0.34), smoothstep(-0.02, 0.42, up));
+    c = mix(c, vec3(0.62, 0.22, 0.42), smoothstep(0.55, 0.85, soft(vec2(across * 2.0 + time * 0.02, up * 14.0))) * smoothstep(0.35, 0.05, abs(up - 0.12)));
+    c += vec3(1.0, 0.7, 0.4) * pow(max(dot(d, normalize(vec3(0.7, 0.34, -0.62))), 0.0), 40.0);
+    return cloudSea(d, c); }
   if (kind < 3.5) { vec2 q = p * 0.9;
     q += 1.3 * vec2(soft(q + time * 0.06), soft(q.yx + 4.0 - time * 0.05));
     q += 0.8 * vec2(soft(q * 1.7 - time * 0.04), soft(q * 1.7 + 9.0));

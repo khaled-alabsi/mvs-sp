@@ -37,7 +37,9 @@ const LOOKS = {
          fog: 0x3a1a38, fogThick: 0.0022, low: 0x3a1430, middle: 0xd0643c, high: 0x141450, stars: 1, mist: 1},
   window: {keyDir: [-0.75, 0.45, 0.45], key: 0xffc890, keyPower: 1.7, rimDir: [-0.4, 0.4, -0.8], rim: 0xff9a78, rimPower: 1.3, fill: 0x8a5070, sky: 0x6a4a90, ground: 0x4a241a,
            fog: 0x1a0c14, fogThick: 0.001, low: 0x2a1418, middle: 0x6a3a40, high: 0x2a2048},
-  bloom: {keyDir: [-0.75, 0.55, 0.35], key: 0xffd098, keyPower: 1.15, rimDir: [0.5, -0.2, -0.85], rim: 0xff8a50, rimPower: 1.6, fill: 0x6a2a90, sky: 0x40204a, ground: 0x2a0c18,
+  late: {keyDir: [-0.5, 0.75, 0.3], key: 0x9ab4ff, keyPower: 1.9, rimDir: [0.75, 0.25, -0.6], rim: 0xff5a8a, rimPower: 2.4, fill: 0x20307a, sky: 0x161c48, ground: 0x0a0c1c,
+         fog: 0x0a0c22, fogThick: 0.004, low: 0x080a18, middle: 0x1c2450, high: 0x0a0a2a, lampOne: 0x50a0ff, lampTwo: 0x9060ff, lamps: 0.45, stars: 0.6},
+  bloom: {keyDir: [-0.75, 0.55, 0.35], key: 0xffd098, keyPower: 0.95, rimDir: [0.5, -0.2, -0.85], rim: 0xff8a50, rimPower: 1.4,fill: 0x6a2a90, sky: 0x40204a, ground: 0x2a0c18,
           fog: 0x1a0820, fogThick: 0.001, low: 0x2a0a24, middle: 0x7a2c40, high: 0x1a1050, lampOne: 0xffb050, lampTwo: 0xff5080, lamps: 0.7, stars: 1, mist: 1},
   flood: {keyDir: [-0.6, 0.45, 0.45], key: 0xffc890, keyPower: 1.4, rimDir: [0.03, 0.16, -1], rim: 0xffb478, rimPower: 1.8, fill: 0x403080, sky: 0x1c2460, ground: 0x140818,
           fog: 0x3a1c44, fogThick: 0.0032, low: 0x3a1c44, middle: 0x8a3c54, high: 0x0c1040, stars: 1, mist: 1},
@@ -48,27 +50,30 @@ const LOOKS = {
 // The views of each calm place. `from` and `to` are [round, up, far] of the eye round `look`; the eye glides from one to the other
 const VIEWS = {
   crossing: [{pose: "pair", from: [-0.12, 0.08, 34], to: [0.08, 0.02, 24], look: [0, 0, 0]},
-             {close: 0, from: [-0.5, 0.15, 6.5], to: [0.15, -0.05, 4.6]},
+             {close: 0, from: [-0.5, 0.15, 8.7], to: [0.15, -0.05, 6.2]},
              {pose: "hang", from: [0.3, -0.12, 25], to: [-0.12, 0.0, 21], look: [0, 1.5, 0]},
              {pose: "drape", from: [0.42, 0.14, 24], to: [0.1, 0.05, 19], look: [0, 0.5, 0]}],
   room: [{pose: "circle", from: [-0.25, 0.2, 31], to: [0.15, 0.13, 26], look: [0, 0, 0]},
          {pose: "pair", grooves: true, lift: 4.5, from: [0.5, 0.12, 20], to: [0.12, 0.09, 17], look: [0, -2.6, 7]},
          {pose: "drape", from: [0.35, 0.3, 27], to: [-0.1, 0.16, 21], look: [0, 0, 0]}],
   garden: [{pose: "hang", from: [-0.25, 0.05, 25], to: [0.15, -0.06, 20], look: [0, 1.5, 0]},
-           {close: 1, from: [0.8, 0.14, 9], to: [0.25, 0.04, 6.5]},
+           {close: 1, from: [0.8, 0.14, 12], to: [0.25, 0.04, 8.7]},
            {pose: "circle", from: [0.3, 0.1, 27], to: [-0.1, 0.02, 23], look: [0, 0.5, 0]}],
   lake: [{pose: "pair", lift: 2.2, from: [0.12, 0.04, 31], to: [-0.1, 0.02, 27], look: [0, -0.5, 0]},
          {pose: "drape", lift: 2.5, from: [-0.3, 0.1, 24], to: [0.05, 0.05, 20], look: [0, 0, 0]},
          {pose: "hang", lift: 0.4, from: [0.15, 0.02, 31], to: [-0.2, -0.01, 26], look: [0, 1, 0]},
          {pose: "circle", lift: 2, from: [0.1, 0.06, 46], to: [-0.12, 0.08, 40], look: [0, 0, 0]},
-         {close: 0, lift: 1.5, from: [-0.4, 0.2, 7], to: [0.2, 0.05, 4.8]},
+         {close: 0, lift: 1.5, from: [-0.4, 0.2, 9.3], to: [0.2, 0.05, 6.4]},
          {pose: "tunnel", lift: 1.5, tunnel: true}],
-  window: [{pose: "chair", from: [0.65, 0.18, 26], to: [0.05, 0.14, 14], look: [-1.3, -0.3, 0]},
+  // The room again: seen from high over the record, then low from behind its rings
+  late: [{pose: "drape", grooves: false, from: [-0.5, 0.72, 34], to: [-0.1, 0.55, 27], look: [1, -2.5, 1]},
+         {pose: "circle", from: [0.75, 0.05, 30], to: [0.35, 0.16, 25], look: [1.5, -0.5, 1]}],
+  window: [{pose: "chair", from: [0.65, 0.18, 26],to: [0.05, 0.14, 14], look: [-1.3, -0.3, 0]},
            {pose: "chair", from: [-0.5, 0.3, 15], to: [-0.2, 0.2, 12.5], look: [0, -1.4, 0]},
            {pose: "chair", from: [0.15, 0.08, 27], to: [0.25, 0.1, 32], look: [-2, 1, 0]}],
 };
-const GUESTS = {crossing: ["train", "moth", null], room: ["cup", "moth", null], garden: ["moth", null, "plane"], lake: ["plane", "train", "moth"], window: ["cup", "moth"]};
-const FLOORS = {crossing: CROSSING_FLOOR, room: ROOM_FLOOR + 0.14, garden: GARDEN_FLOOR, lake: LAKE_FLOOR, window: WINDOW_FLOOR};
+const GUESTS = {crossing: ["train", "moth", null], room: ["cup", "moth", null], garden: ["moth", null, "plane"], lake: ["plane", "train", "moth"], window: ["cup", "moth"], late: [null, "moth"]};
+const FLOORS = {crossing: CROSSING_FLOOR, room: ROOM_FLOOR + 0.14, late: ROOM_FLOOR + 0.14,garden: GARDEN_FLOOR, lake: LAKE_FLOOR, window: WINDOW_FLOOR};
 
 // The best parts for the events, by their level between the song's own quiet and loud: the loudest first, each widened by its louder
 // neighbour until it lasts long enough, and no two near each other
@@ -127,7 +132,7 @@ export function buildSilk({renderer, song, random}) {
   const eventList = findPeaks(song).map((peak, place) => ({kind: order[place], from: snapTo(peak.from), to: snapTo(peak.to)}));
   const lastEnd = eventList.at(-1)?.to ?? 0;
   const windowFrom = lastEnd > song.seconds - 30 ? lastEnd : song.seconds - 14;
-  const edgeList = [...PLACE_BARS.map(([place, bar]) => ({place, to: onBar(bar)})), {place: "room", to: windowFrom}, {place: "window", to: song.seconds + 1}];
+  const edgeList = [...PLACE_BARS.map(([place, bar]) => ({place, to: onBar(bar)})), {place: "late", to: windowFrom},{place: "window", to: song.seconds + 1}];
   const placeAt = (t) => (t >= windowFrom ? "window" : edgeList.find(({to}) => t < to).place);
   const shotList = [];
   const used = {};
@@ -160,7 +165,7 @@ export function buildSilk({renderer, song, random}) {
   const guests = buildGuests(light, random);
   const dust = buildMotes(900, random, {spread: [46, 24, 30], middle: [0, 2, -4], colour: 0xffcf90, size: 0.055});
   scene.add(...Object.values(places), bloom, sea, still, beads, guests, dust);
-  const candleDict = Object.fromEntries(Object.entries(CANDLE_SPOTS).map(([name, read]) => {
+  const candleDict = Object.fromEntries(Object.entries(CANDLE_SPOTS).map(([name, read]) => {       // one set for each place that is built
     const spotList = buildSpots(random, snapList.length + 6, read);
     const candles = buildCandles(light, spotList, snapList, buildRandom(11), {wax: name !== "crossing" && name !== "lake"});
     scene.add(candles);
@@ -171,6 +176,7 @@ export function buildSilk({renderer, song, random}) {
   }));
   const silks = [ROSE, MIDNIGHT].map((dye, who) => buildCloth(light, dye, {seed: who * 3 + 1}));
   scene.add(...silks);
+  const groupOf = (place) => (place === "late" ? "room" : place);      // the second visit to the room is the same room in another light
   // The lake shows everything twice
   const mirrorList = [...silks.map((silk) => new THREE.Mesh(silk.geometry, silk.material)), buildBeads(light), candleDict.lake[1]];
   for (const mirrored of mirrorList) {
@@ -242,14 +248,14 @@ export function buildSilk({renderer, song, random}) {
     setLight(light, {...LOOKS[lookName], keyPower: LOOKS[lookName].keyPower * (1 + beat * 0.12), rimPower: LOOKS[lookName].rimPower * (1 + beat * 0.2)});
     sky.paint(LOOKS[lookName], stillAt, event === "slow" ? 0 : beat);
 
-    for (const [name, group] of Object.entries(places)) group.visible = name === place || (event === "slow" && name === "room");
+    for (const [name, group] of Object.entries(places)) group.visible = name === groupOf(place) || (event === "slow" && name === "room");
     bloom.visible = event === "bloom";
     sea.visible = event === "flood";
     still.visible = event === "slow";
     for (const boat of boatList) boat.visible = event === "flood";
     for (const [name, list] of Object.entries(candleDict)) {
       for (const [number, candles] of list.entries()) {
-        candles.visible = name === place || (event === "slow" && name === "room");
+        candles.visible = name === groupOf(place) || (event === "slow" && name === "room");
         candles.show(stillAt, event === "slow" ? 0.3 : bow, (number ? 0.45 : 1) * (1 + beat * 0.3));
       }
     }
@@ -260,20 +266,28 @@ export function buildSilk({renderer, song, random}) {
     const poseName = event === "flood" ? "pair" : event === "slow" ? "circle" : view?.close !== undefined ? "pair" : view?.pose;
     // A tall picture stands the poses up, so over the water they hang higher
     const raised = isTall && place === "lake" && !view.close && !view.tunnel ? 3.5 : 0;
-    const lift = event === "flood" ? 6 : (view?.lift ?? 0) + raised;
-    const poseList = silks.map((silk, who) => {
-      const pose = poseName ? readPose(poseName, who, {now: t, voice: voices[who], kick: now.kick, beat, tall: isTall, lift, floor: view?.tunnel ? undefined : FLOORS[place],
-                                                        shift: event === "flood" ? [0, -since * 2.2 - 6] : [0, 0], size: event === "flood" ? 0.85 : 1}) : null;
+    // Over the sea the two are twice as large as elsewhere
+    const lift = event === "flood" ? (isTall ? 14 : 11) : (view?.lift ?? 0) + raised;
+    const poseList = silks.map((silk, who) => (poseName ? readPose(poseName, who, {now: t, voice: voices[who], kick: now.kick, beat, tall: isTall, lift, floor: view?.tunnel ? undefined : FLOORS[place],
+                                                                                   shift: event === "flood" ? [0, -since * 2.2 - 8] : [0, 0], size: event === "flood" ? (isTall ? 1.35 : 1.7) : 1}) : null));
+    // Where they cross, one bends round the other. In the circle she is in front while he goes behind her
+    const [rose, blue] = poseList;
+    if (rose && blue && poseName !== "chair" && poseName !== "tunnel") {
+      keepApart(rose.spots, blue.spots, poseName === "circle" ? (depth) => (depth > 0 ? -1 : 1) : poseName === "hang" ? () => -1 : () => 1);
+    }
+    silks.forEach((silk, who) => {
+      const pose = poseList[who];
       silk.visible = Boolean(pose);
-      if (pose) silk.show(t, event === "flood" ? {...pose, thin: 0.3, glow: pose.glow * 0.4} : pose);
-      return pose;
+      if (!pose) return;
+      const seenClose = view?.close !== undefined || (event === "slow" && share >= 0.52 && share < 0.76);
+      silk.show(t, event === "flood" ? {...pose, thin: 0.3, glow: pose.glow * 0.4} : seenClose ? {...pose, near: 1, fold: 1.05, edgeLight: 0.35, glow: pose.glow * 0.4} : pose);
     });
     for (const twin of [roseTwin, blueTwin]) twin.visible = place === "lake";
 
     // 2. The curtain of beads
     // As the flower begins, the curtain that was the wall parts and gives way
     const givesWay = event === "bloom" ? smooth(0.3, 5, since) : 0;
-    const showBeads = event === "slow" || (event === "bloom" && givesWay < 0.99) || (place && place !== "window" && !view.close && !view.tunnel && !view.grooves);
+    const showBeads = event === "slow" || (event === "bloom" && givesWay < 0.99) || (place && place !== "window" && !view.tunnel && !view.grooves);
     beads.visible = Boolean(showBeads);
     beadTwin.visible = place === "lake" && beads.visible;
     if (beads.visible) {
