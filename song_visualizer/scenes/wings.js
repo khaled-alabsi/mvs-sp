@@ -1,42 +1,49 @@
-// A mechanical falcon under a sky city of stone rulers. In each loud part it flies, its wings beating on the beat; in each silence they fold and it
-// falls slowly through cloud; on the first beat after, they snap open and it tears upwards. The feathers of its wings are the equalizer. In the three
-// loudest parts, in an order `random` picks, it cuts down the largest ruler and the row falls with it, it breaks through the ceiling into the first
-// open sky, or every broken chain rises as a bird and they stand as one wing across the horizon. At the end it sits on the last broken crown.
+// A falcon that is a war machine, under a sky city of carved stone rulers. In each loud part it flies, its wings beating on the beat; in each silence
+// they fold and it tumbles like a dart through the cloud; on the first beat after, they snap open and it tears upwards. The blades of its wings are
+// the equalizer. In the three loudest parts, in an order `random` picks, it cuts the largest ruler apart and the heads fall behind it, it breaks
+// through the ceiling into the first open sky, or every broken chain rises as a bird and they stand as one wing across the horizon. At the end it
+// sits on the last broken crown.
 //
 // The way goes along -z. Where the bird is, how it stands and what it does are all worked out from the time, so any moment can be drawn alone.
 import * as THREE from "three";
 import {buildBird, buildFeatherShape} from "../kit/wings-bird.js";
-import {birdLight, buildCopies, buildRock, buildSteel} from "../kit/wings-glsl.js";
-import {CEILING, ROW, SIDE, buildArch, buildCeiling, buildCrownSeat, buildGround, buildHand, buildPuffs, buildRulerMaker, buildSky} from "../kit/wings-world.js";
+import {birdLight, buildCopies, buildRock, buildSteel, stoneLight} from "../kit/wings-glsl.js";
+import {buildGround, buildRulerMaker, buildShard} from "../kit/wings-stone.js";
+import {CEILING, ROW, SIDE, buildArch, buildCeiling, buildCrownSeat, buildHand, buildPuffs, buildSky, buildWall} from "../kit/wings-world.js";
 import {buildBonds, buildBursts, buildCrack, buildDebris, buildFire, buildFlock, buildSlash} from "../kit/wings-events.js";
+import {buildLightning, buildShafts, buildStreaks} from "../kit/wings-air.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 import {buildRandom, clamp, mix, smooth} from "../kit/song.js";
 
 const QUIET_SHARE = 0.57;            // a part below this share of the loudest part's level is a silence: 0.38 is one in this song, 0.50 is not
 const EVENT_SHARE = 0.95;            // of the loudest part's level, for an extreme event (the design of the effect)
 const EVENT_LEAST_S = 6;             // a shorter loud part has no room for an event
+const CEILING_LEAST_S = 9.2;         // the break and the open sky need more than the design's 8 seconds
 const END_S = 7.6;                   // the last seconds: on the broken crown
 const SHOT_BEATS = 8;
 const GATHER_BEATS = 8;              // of speed before the ceiling breaks
 const PERCH_HIGH = 118;              // where the crown seat's top is
-const FEET = 5.6;                    // from the bird's middle down to its talons as it sits
-const CRUISE = [92, 118, 138, 160, 178, 196, 214, 230];          // each rise higher
-const FLOORS = [62, 50, 40, 31, 23, 17, 12, 10];                  // each fall deeper
-const SPEED = {perch: 0, chains: 0, fly: 66, fall: 7, topple: 0, ceiling: 16, flock: 10, end: 0};
+const FEET = 6.3;                    // from the bird's middle down to its talons as it sits
+const CRUISE = [92, 112, 130, 148, 164, 180, 196, 212];          // each rise higher
+const FLOORS = [62, 50, 40, 31, 23, 17, 14, 12];                 // each fall deeper
+const SPEED = {perch: 0, chains: 0, fly: 74, fall: 7, topple: 0, ceiling: 16, flock: 8, end: 0};
 
-// The light of each mood. `key` is [colour, strength], `ambient` [from above, from below, strength]
+// The light of each mood. `key` is [colour, strength], `ambient` [from above, from below, strength]; `second` is the colour that stands against the
+// key, `disc` how large the sun is seen, `air` what flies past the lens
 const MOODS = {
-  under: {zenith: 0x232e2b, horizon: 0x93a596, below: 0x2f3a33, sun: 0xd8ecd0, cloud: 0x55685c, fog: 0x718478, thick: 0.00125, key: [0xf4f0e4, 2.3], ambient: [0xbccac4, 0x34302c, 1.0], rim: 0x9fc4b0, stars: 0, cover: 0.62, light: 0xb9c8bc, shade: 0x46584f, ember: 0.8},
-  ember: {zenith: 0x1d1a22, horizon: 0xd98a4a, below: 0x3a2620, sun: 0xffb066, cloud: 0x6a3d32, fog: 0x8c6048, thick: 0.00125, key: [0xffc08a, 2.6], ambient: [0xc0a090, 0x3a241c, 0.9], rim: 0xffa050, stars: 0, cover: 0.56, light: 0xf2b078, shade: 0x5a3a34, ember: 1.5},
-  white: {zenith: 0x5f7079, horizon: 0xd2dbda, below: 0x78868a, sun: 0xffffff, cloud: 0xb4c0c2, fog: 0xaab7ba, thick: 0.0016, key: [0xf4f8ff, 2.0], ambient: [0xdbe6ec, 0x4a5256, 0.95], rim: 0xbfd4de, stars: 0, cover: 0.7, light: 0xe6ecec, shade: 0x8b999c, ember: 0.15},
-  storm: {zenith: 0x070c22, horizon: 0x4a74b8, below: 0x101a30, sun: 0x5f7cac, cloud: 0x1f2f58, fog: 0x27406e, thick: 0.0007, key: [0xaecbff, 2.6], ambient: [0x7090d0, 0x10142a, 1.0], rim: 0x7fb0ff, stars: 0, cover: 0.75, light: 0x6f8cc8, shade: 0x16203c, ember: 0.6},
-  gold: {zenith: 0x141c4a, horizon: 0xe09038, below: 0x4a2c12, sun: 0xd89c4c, cloud: 0xa8582a, fog: 0x8c5c34, thick: 0.0005, key: [0xffd28a, 2.4], ambient: [0xb0a0d0, 0x6a4420, 0.85], rim: 0xffc060, stars: 1, cover: 0.4, light: 0xffd28a, shade: 0x7a4a48, ember: 0.3},
+  blue: {zenith: 0x050b26, horizon: 0x4f7fd0, below: 0x0a1430, sun: 0x8fb4ff, cloud: 0x2a3f78, second: 0x10e0ff, fog: 0x22385e, thick: 0.00075, key: [0xbcd4ff, 3.4], ambient: [0x3c5a9c, 0x05060e, 0.75], rim: 0x40d8ff, stars: 0.3, cover: 0.66, disc: 0, light: 0x7f9ada, shade: 0x0c1636, lava: 0x1a7cff, shaft: 0.16, air: [0x6f90c8, -1], ember: 0.5},
+  blood: {zenith: 0x14030a, horizon: 0xd8341a, below: 0x1a0505, sun: 0xff6a30, cloud: 0x5a0d0c, second: 0xffb020, fog: 0x4a1410, thick: 0.00075, key: [0xff5a34, 4.2], ambient: [0x702018, 0x020000, 0.55], rim: 0xff3018, stars: 0, cover: 0.55, disc: 0.075, light: 0xe85a30, shade: 0x200406, lava: 0xff4a06, shaft: 0.13, air: [0xff7a28, 1], ember: 1.6},
+  violet: {zenith: 0x120628, horizon: 0x9a4ad8, below: 0x140a22, sun: 0xd890ff, cloud: 0x3c1c66, second: 0x40ff90, fog: 0x2c1848, thick: 0.00075, key: [0xc890ff, 3.4], ambient: [0x54389c, 0x02120a, 0.7], rim: 0x40ff90, stars: 0.6, cover: 0.58, disc: 0, light: 0xa878e0, shade: 0x1a0c36, lava: 0x0c8c3c, shaft: 0.12, air: [0x50ff90, 1], ember: 1.3},
+  goldblue: {zenith: 0x06123c, horizon: 0xffb64a, below: 0x0a1030, sun: 0xffc050, cloud: 0x2a3c80, second: 0x3068ff, fog: 0x40406a, thick: 0.0007, key: [0xffc060, 4.0], ambient: [0x3454b0, 0x0a0806, 0.85], rim: 0x4080ff, stars: 0.4, cover: 0.55, disc: 0.04, light: 0xffc476, shade: 0x1c2458, lava: 0xff8a10, shaft: 0.18, air: [0xffc860, 1], ember: 0.9},
+  white: {zenith: 0x55636b, horizon: 0xd8dedd, below: 0x6c787c, sun: 0xffffff, cloud: 0x9aa6aa, second: 0x8c969a, fog: 0x99a5a9, thick: 0.0012, key: [0xf4f8ff, 2.2], ambient: [0xd4dee4, 0x30363a, 0.8], rim: 0xc8d4da, stars: 0, cover: 0.7, disc: 0, light: 0xdde3e5, shade: 0x8e9a9f, lava: 0x6a6a6a, shaft: 0.07, air: [0x8a9498, 1], ember: 0.1},
+  storm: {zenith: 0x050a1e, horizon: 0x6a98e0, below: 0x0c1428, sun: 0x6c88bc, cloud: 0x1c2c58, second: 0xff7a20, fog: 0x2a4474, thick: 0.00055, key: [0xaecbff, 3.0], ambient: [0x5070b0, 0x080a18, 0.8], rim: 0x7fb0ff, stars: 0, cover: 0.75, disc: 0, light: 0x6f8cc8, shade: 0x10182e, lava: 0xff5a10, shaft: 0.0, air: [0x6f90c8, -1], ember: 0.6},
+  gold: {zenith: 0x081244, horizon: 0xff9c30, below: 0x3a1c12, sun: 0xffc868, cloud: 0x8a3c40, second: 0x4060e0, fog: 0x8c5444, thick: 0.0003, key: [0xffd28a, 3.2], ambient: [0x6a70c0, 0x4a2410, 0.8], rim: 0xffc060, stars: 1, cover: 0.38, disc: 0.13, light: 0xffc880, shade: 0x4a2850, lava: 0xff7a08, shaft: 0.2, air: [0xffd890, 1], ember: 0.3},
 };
-const FLY_MOODS = ["under", "under", "ember", "under", "storm", "ember"];
+const FLY_MOODS = ["violet", "blue", "blood", "goldblue", "violet", "blue"];
 
 export function buildWings({renderer, song, random}) {
   renderer.shadowMap.enabled = true;
-  const stage = buildStage(renderer, {fov: 55, glow: 0.45, glowRadius: 0.55, glowFrom: 0.86, tallWider: 1.35, contrast: 0.32});
+  const stage = buildStage(renderer, {fov: 55, glow: 0.45, glowRadius: 0.55, glowFrom: 0.86, tallWider: 1.35, contrast: 0.38});
   const {scene, camera, isTall} = stage;
   camera.near = 0.6;
   camera.far = 9000;
@@ -62,6 +69,9 @@ export function buildWings({renderer, song, random}) {
   const nameList = ["topple", "ceiling", "flock"].map((name) => [random(), name]).sort().map(([, name]) => name);
   const endFrom = onBeat(song.seconds - END_S);
   const eventList = spanList.map((span, number) => ({kind: nameList[number], from: onBeat(span.from), to: Math.min(onBeat(span.to), endFrom)}));
+  eventList.forEach((event, number) => {
+    if (event.kind === "ceiling") event.to = Math.max(event.to, Math.min(onBeat(event.from + CEILING_LEAST_S), eventList[number + 1]?.from ?? endFrom));
+  });
 
   // 2. The segments: what the bird does from when to when
   const segmentList = [];
@@ -70,60 +80,63 @@ export function buildWings({renderer, song, random}) {
     let kind = part.level < loudest * QUIET_SHARE ? "fall" : "fly";
     if (!place) kind = "perch";
     else if (kind === "fall" && !segmentList.some((item) => item.kind === "chains")) kind = "chains";
-    for (const [start, end] of [[from, Math.min(to, endFrom)]]) {
-      if (end - start < 0.3) continue;
-      const event = eventList.find((item) => (start + end) / 2 >= item.from && (start + end) / 2 < item.to);
-      if (event) { if (!segmentList.includes(event)) segmentList.push(event); }
-      else if (segmentList.at(-1)?.kind === kind && !segmentList.at(-1).isEvent) segmentList.at(-1).to = end;
-      else segmentList.push({kind, from: start, to: end});
-    }
+    const [start, end] = [from, Math.min(to, endFrom)];
+    if (end - start < 0.3) return;
+    const event = eventList.find((item) => (start + end) / 2 >= item.from && (start + end) / 2 < item.to);
+    if (event) { if (!segmentList.includes(event)) segmentList.push(event); }
+    else if (segmentList.at(-1)?.kind === kind && !eventList.includes(segmentList.at(-1))) segmentList.at(-1).to = end;
+    else segmentList.push({kind, from: start, to: end});
   });
   segmentList.push({kind: "end", from: endFrom, to: song.seconds + 1});
+  segmentList.forEach((segment, number) => {
+    const before = segmentList[number - 1];
+    if (before && eventList.includes(before)) segment.from = Math.max(segment.from, before.to);
+  });
   segmentList.forEach((segment, number) => { segment.to = segmentList[number + 1]?.from ?? segment.to; });
   const segmentAt = (t) => segmentList.findLast((segment) => segment.from <= t) ?? segmentList[0];
 
   // 3. The heights: every rise higher than the one before it, every fall deeper
   let [high, rises, falls, flyNumber] = [PERCH_HIGH + FEET, 0, 0, 0];
-  for (const segment of segmentList) {
-    const {kind, from, to} = segment;
+  segmentList.forEach((segment, number) => {
+    const {kind, from} = segment;
     segment.startY = high;
     if (kind === "fly") {
       segment.cruise = CRUISE[Math.min(rises, CRUISE.length - 1)];
       segment.mood = FLY_MOODS[flyNumber % FLY_MOODS.length];
       [rises, flyNumber, high] = [rises + 1, flyNumber + 1, segment.cruise];
     } else if (kind === "fall") {
-      segment.floor = FLOORS[Math.min(falls, FLOORS.length - 1)];
-      if (segmentList[segmentList.indexOf(segment) - 1]?.kind === "topple") segment.floor = 74;          // the fallen rulers lie there, so this fall ends above them
+      segment.floor = segmentList[number - 1]?.kind === "topple" ? 74 : FLOORS[Math.min(falls, FLOORS.length - 1)];          // the fallen rulers lie there
       [falls, high] = [falls + 1, segment.floor];
-    } else if (kind === "chains") high = 112;
+    } else if (kind === "chains") high = 108;
     else if (kind === "topple") high = 130;
     else if (kind === "ceiling") { segment.breaks = beatAfter(from, GATHER_BEATS); high = CEILING + 150; }
     else if (kind === "flock") { rises += 1; high = 160; }
     segment.endY = high;
-  }
+  });
   const ceilingEvent = segmentList.find((segment) => segment.kind === "ceiling");
   const moodOf = (segment, t) => {
     const broken = ceilingEvent && t >= ceilingEvent.breaks;
-    if (segment.kind === "ceiling") return broken ? "gold" : "under";
+    if (segment.kind === "ceiling") return broken ? "gold" : "blue";
     if (segment.kind === "flock") return "storm";
-    if (broken && segment.kind !== "topple") return "gold";
     if (segment.kind === "fall") return "white";
-    if (segment.kind === "topple" || segment.kind === "chains") return "ember";
-    return segment.mood ?? (segment.kind === "perch" ? "under" : "gold");
+    if (segment.kind === "topple" || segment.kind === "chains") return "blood";
+    if (segment.kind === "perch") return "blue";
+    if (segment.kind === "end") return broken ? "gold" : "goldblue";
+    return broken ? "gold" : segment.mood;
   };
 
   // 4. The way forward, added up from the speed. Falls and breaks are slow; the race before the falling rulers is fast
   const topple = segmentList.find((segment) => segment.kind === "topple");
   if (topple) {
     const long = topple.to - topple.from;
-    topple.cut = beatAfter(topple.from + long * 0.4, 0);
-    topple.race = beatAfter(topple.from + long * 0.55, 0);
+    topple.cut = beatAfter(topple.from + long * 0.34, 0);
+    topple.race = beatAfter(topple.from + long * 0.48, 0);
   }
   const speedAt = (t) => {
     const segment = segmentAt(t);
     if (segment.kind === "topple") return t > segment.race ? mix(30, 135, smooth(segment.race, segment.race + 1.2, t)) : 0;
     let speed = SPEED[segment.kind];
-    if (segment.kind === "fly") speed = mix(14, speed, smooth(segment.from, segment.from + 1.6, t)) * (0.7 + song.read(song.intensity, t) * 0.55) + kickAt(t) * 9;
+    if (segment.kind === "fly") speed = mix(14, speed, smooth(segment.from, segment.from + 1.6, t)) * (0.7 + song.read(song.intensity, t) * 0.55) + kickAt(t) * 12;
     return speed;
   };
   const wayList = [0];
@@ -133,10 +146,13 @@ export function buildWings({renderer, song, random}) {
     const frame = Math.floor(place);
     return mix(wayList[frame], wayList[frame + 1], place - frame);
   };
-  const great = topple ? {x: 0, z: -wayAt(topple.from) - 175, scale: 1.2} : null;
-  if (ceilingEvent) ceilingEvent.hole = {x: 0, z: -wayAt(ceilingEvent.breaks), t: ceilingEvent.breaks, radius: 190};
+  const great = topple ? {x: 0, z: -wayAt(topple.from) - 175, scale: 1.15} : null;
+  if (ceilingEvent) ceilingEvent.hole = {x: 0, z: -wayAt(ceilingEvent.breaks), t: ceilingEvent.breaks, radius: 210};
   const flock = segmentList.find((segment) => segment.kind === "flock");
-  if (flock) flock.stroke = beatAfter(mix(flock.from, flock.to, 0.66), 0);
+  if (flock) {
+    flock.stroke = beatAfter(mix(flock.from, flock.to, 0.66), 0);
+    flock.second = beatAfter(mix(flock.from, flock.to, 0.44), 0);
+  }
   const chainsSegment = segmentList.find((segment) => segment.kind === "chains");
   const burstList = chainsSegment ? [4, 8, 11, 13].map((count) => beatAfter(chainsSegment.from, Math.min(count, Math.floor((chainsSegment.to - chainsSegment.from) / beatLength) - 1))) : [];
 
@@ -147,6 +163,7 @@ export function buildWings({renderer, song, random}) {
     const [top, bottom] = [0.66 * deep, -0.52 * deep];
     return {lift: share < 0.22 ? mix(top, bottom, smooth(0, 0.22, share)) : mix(bottom, top, smooth(0.22, 1, share)), rising: share > 0.22 ? Math.sin(Math.PI * clamp((share - 0.22) / 0.78)) : 0};
   };
+  const bankList = [];                            // where it banks hard: close by a wall, or between the fingers of the hand
   function readBird(t) {
     const segment = segmentAt(t);
     const {kind, from, to, startY, endY} = segment;
@@ -160,29 +177,34 @@ export function buildWings({renderer, song, random}) {
       const long = to - from;
       const low = long > 9 ? dive(long * 0.56) : 0;
       state.y = mix(startY, segment.cruise, 1 - (1 - rise) ** 2) + Math.sin(since * 0.8) * 7 * rise - low * 34;
-      state.x = (Math.sin(since * 0.55 + from) * 17 + Math.sin(since * 1.3) * 4) * smooth(1.2, 3, since);
-      state.roll = -Math.cos(since * 0.55 + from) * 0.3 * smooth(1.2, 3, since);
-      state.yaw = -Math.cos(since * 0.55 + from) * 0.12 * smooth(1.2, 3, since);
+      state.x = (Math.sin(since * 0.55 + from) * 14 + Math.sin(since * 1.3) * 4) * smooth(1.2, 3, since);
+      state.roll = -Math.cos(since * 0.55 + from) * 0.55 * smooth(1.2, 3, since);
+      state.yaw = -Math.cos(since * 0.55 + from) * 0.14 * smooth(1.2, 3, since);
       state.pitch = (1 - rise) * 0.85 * smooth(0, 0.25, since) - (long > 9 ? (since - long * 0.56) * low * 0.55 : 0);
       state.fold = (1 - smooth(0, 0.16, since)) + low * 0.55 * smooth(long * 0.56 - 1.6, long * 0.56 - 0.6, since);
       state.deep = 1 + (1 - rise) * 0.45;
-      state.flap = 1 - state.fold;
-    } else if (kind === "fall") {
+      for (const bank of bankList) {
+        const near = Math.exp(-(((t - bank.t) / 0.85) ** 2));
+        state.x = mix(state.x, bank.x, near);
+        state.roll = mix(state.roll, bank.roll, near);
+        state.fold = Math.max(state.fold, near * 0.22);
+      }
+      state.flap = 1 - clamp(state.fold * 1.3);
+    } else if (kind === "fall") {                  // wings folded tight, nose down, it tumbles like a thrown dart
       const eased = smooth(0, 1, share) * 0.35 + share * share * 0.65;
       state.y = mix(startY, segment.floor, eased);
       state.x = Math.sin(since * 0.5 + from) * 6 * smooth(0, 1.5, since);
-      const loose = smooth(0, 1.1, since) * (1 - smooth(to - from - 0.9, to - from, since) * 0.6);
-      state.fold = smooth(0, 0.8, since) * 0.56;                                   // half closed, and blown up over its back
-      state.raised = smooth(0, 1.2, since) * (0.95 + Math.sin(since * 2.3) * 0.2 + Math.sin(t * 19) * 0.03);
-      state.roll = Math.sin(since * 0.75 + from) * 1.05 * loose;
-      state.pitch = (-0.55 + Math.sin(since * 0.53) * 0.3) * loose;
-      state.yaw = Math.sin(since * 0.4) * 0.6 * loose;
-      state.flap = 1 - smooth(0, 0.5, since);
-      state.headPitch = -0.2 * loose;
-      state.fan = 0.8;
-      state.tailFan = 0.25;
-      state.legs = loose * 0.45;
-      state.eye = mix(1, 0.45, loose);
+      const loose = smooth(0, 1.0, since) * (1 - smooth(to - from - 0.7, to - from, since) * 0.55);
+      state.fold = smooth(0, 0.6, since) * 0.93;
+      state.pitch = (-1.05 + Math.sin(since * 1.9) * 0.42) * loose;
+      state.roll = (since * 1.7 + Math.sin(since * 0.9 + from) * 0.8) * loose;
+      state.yaw = Math.sin(since * 1.1) * 0.7 * loose;
+      state.flap = 1 - smooth(0, 0.4, since);
+      state.headPitch = -0.15 * loose;
+      state.fan = 0.7;
+      state.tailFan = 0.15;
+      state.legs = loose * 0.2;
+      state.eye = mix(1, 0.6, loose);
     } else if (kind === "perch" || kind === "end") {
       const isEnd = kind === "end";
       state.y = PERCH_HIGH + FEET;
@@ -197,7 +219,7 @@ export function buildWings({renderer, song, random}) {
         const turned = smooth(3, 4.1, since);
         state.headYaw = mix(0.75, -0.3, turned);
         state.headPitch = mix(-0.3, -0.52, turned);
-        state.eye = 1 + smooth(3.8, 4.6, since) * 0.5;
+        state.eye = 1 + smooth(3.8, 4.6, since) * 0.6;
       } else {
         const wake = smooth(from + 1, from + 2.2, t);
         state.fold = 1 - smooth(to - beatLength * 4, to - beatLength * 1.5, t) * 0.85;       // it opens them before it leaps
@@ -207,28 +229,26 @@ export function buildWings({renderer, song, random}) {
       }
     } else if (kind === "chains") {
       const come = smooth(0, 2.2, since);
-      state.y = mix(startY, 100, come) + burstList.filter((burst) => burst <= t).length * 3;
+      state.y = mix(startY, 96, come) + burstList.filter((burst) => burst <= t).length * 3;
       state.pitch = 0.55 * come - 0.15;
       state.legs = 0.7;
       state.deep = 1.15;
-      state.flap = 1;
       state.shake = kickAt(t) * 0.6;
       state.roll = burstList.reduce((sum, burst, number) => sum + (t > burst ? Math.exp(-(t - burst) * 3) * Math.sin((t - burst) * 11) * (number % 2 ? 0.24 : -0.24) : 0), 0);
       state.headPitch = -0.15;
-      const never = smooth(to - beatLength * 2, to, t);
-      state.fold = never * 0.45;
+      state.fold = smooth(to - beatLength * 2, to, t) * 0.45;
     } else if (kind === "topple") {
       const circle = clamp(since / (segment.race - from));
       const turn = Math.PI * 3 * (circle * 0.55 + smooth(0, 1, circle) * 0.45);
-      const radius = 138 - Math.sin(Math.PI * circle) * 28;
+      const radius = 132 - Math.sin(Math.PI * circle) * 26;
       const gone = smooth(segment.race - 0.3, segment.race + 1.3, t);
       state.x = Math.sin(turn) * radius * (1 - gone);
       state.z = mix(great.z + Math.cos(turn) * radius, great.z - 140 - (wayAt(t) - wayAt(segment.race)), smooth(segment.race - 0.4, segment.race + 0.4, t));
-      state.y = mix(mix(startY, 70, smooth(0, 1.2, since)), 300, smooth(0.12, 1, circle));
-      state.y = mix(state.y, 128 + Math.sin(since * 2) * 8, gone);
+      state.y = mix(mix(startY, 70, smooth(0, 1.2, since)), 290, smooth(0.12, 1, circle));
+      state.y = mix(state.y, 92 + Math.sin(since * 2) * 8, gone);
       const travel = Math.atan2(-Math.cos(turn), Math.sin(turn));          // the yaw along the circle
-      state.yaw = circle < 1 ? Math.atan2(-Math.cos(turn), Math.sin(turn)) : travel * (1 - gone);
-      state.roll = 0.62 * (1 - gone) * smooth(0, 1, since) + Math.sin(since * 1.6) * 0.3 * gone;
+      state.yaw = circle < 1 ? travel : travel * (1 - gone);
+      state.roll = 0.75 * (1 - gone) * smooth(0, 1, since) + Math.sin(since * 1.6) * 0.45 * gone;
       state.pitch = 0.22 * (1 - gone) - Math.exp(-(((t - segment.race) / 0.8) ** 2)) * 0.5;
       state.fold = Math.exp(-(((t - segment.race) / 0.7) ** 2)) * 0.5;
       state.flap = 1 - state.fold;
@@ -236,50 +256,53 @@ export function buildWings({renderer, song, random}) {
       const {breaks, hole} = segment;
       const gather = clamp(since / (breaks - from));
       const after = Math.max(0, t - breaks);
-      state.x = 0;
       state.z = t < breaks ? -wayAt(t) : hole.z - (wayAt(t) - wayAt(breaks)) * smooth(0, 3, after);
-      state.y = t < breaks ? mix(startY, CEILING - 8, gather ** 1.7) : CEILING - 8 + (endY - CEILING + 8) * (1 - Math.exp(-after * 1.25)) + Math.sin(after) * 6 * smooth(1, 3, after);
-      const upright = smooth(0, 1.2, since) * (1 - smooth(breaks + 0.6, breaks + 2.4, t));
-      const spear = smooth(from + beatLength * 3, breaks - 0.3, t) * (1 - smooth(breaks + 0.5, breaks + 1.5, t));
+      state.y = t < breaks ? mix(startY, CEILING - 58, gather ** 1.7) : CEILING - 58 + (endY - CEILING + 58) * (1 - Math.exp(-after * 0.95)) + Math.sin(after) * 6 * smooth(1, 3, after);
+      const upright = smooth(0, 1.2, since) * (1 - smooth(breaks + 1.4, breaks + 3.4, t));
+      const spear = smooth(from + beatLength * 3, breaks - 0.3, t) * (1 - smooth(breaks + 1.0, breaks + 2.2, t));
       state.pitch = upright * 1.42;
       state.fold = spear * 0.72;
       state.flap = 1 - spear;
       state.heat = spear;
-      state.roll = spear * after * 5 + (t < breaks ? spear * Math.sin(t * 3) * 0.2 : 0);
-      state.roll = t > breaks + 1.5 ? Math.sin(after * 0.9) * 0.25 : spear * Math.sin(t * 4) * 0.18;
+      state.roll = t > breaks + 2.2 ? Math.sin(after * 0.9) * 0.25 : spear * Math.sin(t * 4) * 0.18 + spear * after * 3;
       state.shake = spear;
       state.deep = 1.3;
     } else if (kind === "flock") {
+      const faces = smooth(segment.second - 0.3, segment.second, t);      // then it turns and comes before the wing, its eyes to the lens
       state.y = mix(startY, 150, smooth(0, 2.5, since)) + Math.sin(since * 1.2) * 5;
-      state.x = Math.sin(since * 0.35) * 10;
-      state.pitch = 0.18 + Math.sin(since) * 0.06;
+      state.x = Math.sin(since * 0.35) * 10 * (1 - faces);
+      state.pitch = mix(0.18, 0.3, faces) + Math.sin(since) * 0.06;
+      state.yaw = faces * Math.PI;
+      state.headYaw = 0.25 * faces;
+      state.headPitch = -0.3 * faces;
       state.roll = Math.sin(since * 0.6) * 0.18;
       state.deep = 1.1;
       state.legs = 0.25;
+      state.eye = 1 + faces * 0.5;
     }
     return state;
   }
 
   // 6. The world
   const sky = buildSky();
-  const ground = buildGround(random);
+  const ground = buildGround(buildRandom(4));
   const ceiling = buildCeiling(random);
   scene.add(sky, ground.group, ceiling.group);
-  scene.fog = new THREE.FogExp2(0x718478, 0.0012);
+  scene.fog = new THREE.FogExp2(0x22385e, 0.001);
   const environmentDict = {};
   const pmrem = new THREE.PMREMGenerator(renderer);
   for (const [name, mood] of Object.entries(MOODS)) {
     const mirrored = new THREE.Scene();
     const half = buildSky();
-    for (const key of ["zenith", "horizon", "below"]) half.uniforms[key].value.set(mood[key]);
+    for (const key of ["zenith", "horizon", "below", "second"]) half.uniforms[key].value.set(mood[key]);
     half.uniforms.sunColour.value.set(mood.sun).multiplyScalar(2.2);
     half.uniforms.sunWay.value.set(-0.4, 0.55, -0.6).normalize();
     half.uniforms.cloudColour.value.set(mood.cloud);
     half.uniforms.cover.value = mood.cover;
     half.scale.setScalar(0.1);
     mirrored.add(half);
-    for (const [x, y, z, size, power] of [[-60, 70, -50, 16, 5], [80, 30, 40, 9, 3], [20, 90, 60, 12, 2]]) {
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(size, 16, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(mood.sun).multiplyScalar(power)}));
+    for (const [x, y, z, size, power, tint] of [[-60, 70, -50, 16, 5, mood.sun], [80, 30, 40, 9, 1.5, mood.second], [20, 90, 60, 12, 2, mood.sun]]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(size, 16, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(tint).multiplyScalar(power)}));
       lamp.position.set(x, y, z);
       mirrored.add(lamp);
     }
@@ -289,7 +312,7 @@ export function buildWings({renderer, song, random}) {
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, {left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 200});
+  Object.assign(key.shadow.camera, {left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 220});
   key.shadow.bias = -0.0005;
   key.shadow.normalBias = 0.06;
   const back = new THREE.DirectionalLight(0xffffff, 2);
@@ -298,33 +321,43 @@ export function buildWings({renderer, song, random}) {
 
   // Clouds: a layer it falls through, more round the path of every fall, and a sea of them above the ceiling
   const layerRandom = buildRandom(9001);
-  const layer = buildPuffs(Array.from({length: 170}, () => ({x: (layerRandom() - 0.5) * 1500, y: 34 + layerRandom() * 30, z: (layerRandom() - 0.5) * 1500, size: 50 + layerRandom() * 90})), {strength: 0.62});
-  const above = buildPuffs(Array.from({length: 130}, () => ({x: (layerRandom() - 0.5) * 3200, y: CEILING + 22 + layerRandom() * 26, z: (layerRandom() - 0.5) * 3200, size: 120 + layerRandom() * 240})), {stretch: 0.34, strength: 0.75});
+  const layer = buildPuffs(Array.from({length: 190}, () => ({x: (layerRandom() - 0.5) * 1500, y: 6 + layerRandom() * 50, z: (layerRandom() - 0.5) * 1500, size: 60 + layerRandom() * 120})), {stretch: 0.3, strength: 0.55});
+  const above = buildPuffs(Array.from({length: 130}, () => ({x: (layerRandom() - 0.5) * 3200, y: CEILING + 22 + layerRandom() * 40, z: (layerRandom() - 0.5) * 3200, size: 130 + layerRandom() * 260})), {stretch: 0.36, strength: 0.75});
   const fallSpots = [];
   for (const segment of segmentList.filter((item) => item.kind === "fall")) {
-    for (let number = 0; number < 30; number += 1) {
-      const t = mix(segment.from, segment.to, number / 30);
+    for (let number = 0; number < 34; number += 1) {
+      const t = mix(segment.from, segment.to, number / 34);
       const spot = readBird(t);
       const round = layerRandom() * Math.PI * 2;
-      const far = 30 + layerRandom() * 75;
-      fallSpots.push({x: spot.x + Math.cos(round) * far, y: spot.y - 12 + (layerRandom() - 0.5) * 60, z: spot.z + Math.sin(round) * far, size: 16 + layerRandom() * 38});
+      const far = 16 + layerRandom() * 80;
+      fallSpots.push({x: spot.x + Math.cos(round) * far, y: spot.y - 18 + (layerRandom() - 0.5) * 60, z: spot.z + Math.sin(round) * far, size: 18 + layerRandom() * 44});
     }
   }
-  const around = buildPuffs(fallSpots.length ? fallSpots : [{size: 0.001}], {strength: 0.72});
+  const around = buildPuffs(fallSpots.length ? fallSpots : [{size: 0.001}], {stretch: 0.46, strength: 0.7});
   for (const puffs of [layer, above, around]) puffs.renderOrder = 2;
   scene.add(layer, above, around);
 
+  // The air: shafts through the ceiling, rain or sparks by the mood, and streaks that rush past as it flies
+  const shaftRandom = buildRandom(61);
+  const shafts = buildShafts(Array.from({length: 16}, (_, number) => ({x: (number % 2 ? 1 : -1) * (40 + shaftRandom() * 230), y: CEILING, z: -number * 100 + 300, wide: 14 + shaftRandom() * 30, long: CEILING, lean: (shaftRandom() - 0.5) * 0.3})));
+  const flood = buildShafts([{wide: 190, long: CEILING + 40}, {wide: 90, long: CEILING + 40, x: 40, lean: 0.1}]);
+  const weather = buildStreaks(700, 5);
+  const rush = buildStreaks(260, 6);
+  const boltList = Array.from({length: 6}, (_, number) => buildLightning(number + 1));
+  scene.add(shafts, flood, weather, rush, ...boltList);
+
   // The rulers in two rows. Those past the great one fall after it, one after the other
   const makeRuler = buildRulerMaker(buildRandom(77));
-  const buildPlace = () => {
+  const buildPlace = (isGreat) => {
     const tip = new THREE.Group();
-    const ruler = makeRuler();
+    const ruler = makeRuler(isGreat);
     tip.add(ruler.group);
     scene.add(tip);
     return {tip, ruler};
   };
-  const pool = Array.from({length: 12}, buildPlace);
-  const rowSize = (row, side) => 0.9 + (Math.abs(Math.sin(row * 12.9898 + side * 4.1) * 43758.5453) % 1) * 0.24;
+  const pool = Array.from({length: 16}, () => buildPlace(false));
+  const rowSize = (row, side) => 0.92 + (Math.abs(Math.sin(row * 12.9898 + side * 4.1) * 43758.5453) % 1) * 0.2;
+  const TURN = 0.72;                               // a ruler's turn from the front of the way, so that its seated form is read
   const firstRow = great ? Math.round(-great.z / ROW) : 0;
   const FALL_S = 1.7;
   // A row begins to fall when the racing falcon is just past it, so its heads come down behind it, before the lens that looks back
@@ -338,25 +371,26 @@ export function buildWings({renderer, song, random}) {
     return fallStartDict.get(row);
   };
   const tipAt = (row, t) => {                    // how far a ruler of the rows has tipped over, forwards
-    if (!topple || row < firstRow) return 0;
+    if (!topple || row <= firstRow) return 0;
     const start = fallStart(row);
     const share = clamp((t - start) / FALL_S);
     return share ** 2.1 * 1.42 - (t > start + FALL_S ? Math.sin(Math.min(1, (t - start - FALL_S) * 3) * Math.PI) * 0.04 : 0);
   };
-  const greatPlace = great ? buildPlace() : null;
+  const greatPlace = great ? buildPlace(true) : null;
 
-  // Arches, the hand, the crown seats
-  const rock = buildRock(0x848c7e);
+  // The crown seats, arches, walls and the hand
+  const rock = buildRock(0x948b7e);                       // for laid blocks: arches and anchors
+  const carved = buildRock(0x9c9384, {edged: false, rim: 0.7, streak: 0.8, side: THREE.DoubleSide});
   const obstacleList = [];
-  const seatStart = buildCrownSeat(PERCH_HIGH, buildRandom(5), rock);
-  const seatEnd = buildCrownSeat(PERCH_HIGH, buildRandom(5), rock);
+  const seatStart = buildCrownSeat(PERCH_HIGH, buildRandom(5), carved);
+  const seatEnd = buildCrownSeat(PERCH_HIGH, buildRandom(5), carved);
   seatEnd.position.z = -wayAt(endFrom + 1);
   scene.add(seatStart, seatEnd);
 
   // 7. The views of the calm and loud flights, another one every eight beats
   const shotList = [];
   const bag = [];
-  const FLY_VIEWS = ["back", "side", "arch", "wing", "stone", "front", "hand", "talons", "dive"];
+  const FLY_VIEWS = ["court", "wall", "gaze", "back", "arch", "side", "wing", "court", "stone", "front", "wall", "talons", "hand", "dive"];
   for (const segment of segmentList.filter((item) => item.kind === "fly")) {
     let from = segment.from;
     let number = 0;
@@ -373,16 +407,20 @@ export function buildWings({renderer, song, random}) {
     }
   }
   for (const shot of shotList) {
-    const middle = mix(shot.from, shot.to, 0.55);
-    shot.mark = onBeat(middle);
+    const {view, side} = shot;
+    shot.mark = onBeat(mix(shot.from, shot.to, 0.55));
+    if (view === "wall") bankList.push({t: shot.mark, x: side * 15, roll: -side * 1.2});
+    if (view === "hand") bankList.push({t: shot.mark, x: 0, roll: side * 0.75});
     const spot = readBird(shot.mark);
-    if (shot.view === "arch" || shot.view === "hand") {
-      const piece = shot.view === "arch" ? buildArch(Math.max(20, spot.y - 8), 33, buildRandom(obstacleList.length + 3), rock) : buildHand(spot.y + 34, buildRandom(obstacleList.length + 21), rock);
-      piece.position.set(spot.x, 0, spot.z);
-      piece.visible = false;
-      scene.add(piece);
-      obstacleList.push({piece, from: shot.from - 2.5, to: shot.to + 2.5});
-    }
+    let piece = null;
+    if (view === "arch") piece = buildArch(Math.max(20, spot.y - 6), 33, buildRandom(obstacleList.length + 3), rock);
+    else if (view === "hand") piece = buildHand(spot.y + 34, buildRandom(obstacleList.length + 21), carved);
+    else if (view === "wall") piece = buildWall(spot.y, side, buildRandom(obstacleList.length + 41), carved);
+    if (!piece) continue;
+    piece.position.set(view === "wall" ? side * 30 : spot.x, 0, spot.z);
+    piece.visible = false;
+    scene.add(piece);
+    obstacleList.push({piece, from: shot.from - 2.5, to: shot.to + 2.5});
   }
 
   // 8. The bird and what belongs to it
@@ -391,31 +429,31 @@ export function buildWings({renderer, song, random}) {
   const fire = buildFire();
   scene.add(fire);
   const feather = buildFeatherShape();
-  const DRIFT = 46;
-  const drift = buildCopies(feather, buildSteel(0x39465c, {side: THREE.DoubleSide, rim: 0.8, roughness: 0.28}), Array.from({length: DRIFT}, () => ({})));
+  const DRIFT = 70;
+  const drift = buildCopies(feather, buildSteel(0x454c59, {side: THREE.DoubleSide, rim: 0.9, roughness: 0.22}), Array.from({length: DRIFT}, () => ({})));
   drift.frustumCulled = false;
   scene.add(drift);
   const bondSpots = [[-52, -96, 34], [55, -96, 26], [-95, -40, -20], [98, -52, -36]];
   const chainsAt = chainsSegment ? readBird(chainsSegment.from + 3) : {x: 0, y: 100, z: 0};
-  const bondList = chainsSegment ? bondSpots.map(([x, y, z], number) => ({far: new THREE.Vector3(x, Math.max(2, chainsAt.y + y), chainsAt.z + z), burst: burstList[number]})) : [];
+  const bondList = chainsSegment ? bondSpots.map(([x, y, z], number) => ({far: new THREE.Vector3(x, Math.max(6, chainsAt.y + y), chainsAt.z + z), burst: burstList[number]})) : [];
   const bonds = chainsSegment ? buildBonds(bondList, random) : null;
   if (bonds) scene.add(bonds);
   const anchorList = [];
   for (const {far} of bondList) {
-    for (let y = 0; y < far.y - 2; y += 6) anchorList.push({x: far.x, y: y + 3, z: far.z, w: 9 - (y % 18 ? 2 : 0), h: 5.8, d: 9 - (y % 18 ? 2 : 0), colour: 0x8a9082});
-    anchorList.push({x: far.x, y: far.y, z: far.z, w: 12, h: 4, d: 12, colour: 0x767c70});
+    for (let y = -60; y < far.y - 2; y += 6) anchorList.push({x: far.x, y: y + 3, z: far.z, w: 9 - (y % 18 ? 2 : 0), h: 5.8, d: 9 - (y % 18 ? 2 : 0), ry: y * 0.07, colour: 0xb0a696});
+    anchorList.push({x: far.x, y: far.y, z: far.z, w: 12, h: 4, d: 12, colour: 0x968c7e});
   }
-  if (anchorList.length) scene.add(buildCopies(new THREE.BoxGeometry(1, 1, 1), rock, anchorList, {shadow: true}));
+  if (anchorList.length) scene.add(buildCopies(new THREE.CylinderGeometry(0.62, 0.66, 1, 9), rock, anchorList, {shadow: true}));
 
   // Cracks in the faces of the rulers, one for each burst chain
   const chainsRow = Math.round(-chainsAt.z / ROW) + 1;
   const crackPlaceList = [[chainsRow, -1], [chainsRow, 1], [chainsRow + 1, -1], [chainsRow + 1, 1]];
   const crackList = burstList.map((burst, number) => {
-    const crack = buildCrack(buildRandom(number + 40), {long: 52, thick: 2.2});
+    const crack = buildCrack(buildRandom(number + 40), {long: 56, thick: 2.4});
     const [row, side] = crackPlaceList[number];
     const size = rowSize(row, side);
-    crack.position.set((number % 2 ? 6 : -6), 240, 0.6).multiplyScalar(size).applyAxisAngle(new THREE.Vector3(0, 1, 0), -side * 0.82).add(new THREE.Vector3(side * SIDE, 0, -row * ROW));
-    crack.rotation.y = -side * 0.82;
+    crack.position.set((number % 2 ? 6 : -6), 258, 3).multiplyScalar(size).applyAxisAngle(new THREE.Vector3(0, 1, 0), -side * TURN).add(new THREE.Vector3(side * SIDE, 0, -row * ROW));
+    crack.rotation.y = -side * TURN;
     crack.scale.setScalar(size);
     scene.add(crack);
     return {crack, burst, row, side};
@@ -426,6 +464,7 @@ export function buildWings({renderer, song, random}) {
   const dustList = [];
   const sparkList = [];
   const flashList = [];
+  const starList = [];
   const burstAt = (t, {x, y, z}, count, {spread = 20, size = 14, life = 2.4, tone = 1, speed = 24, rise = 4} = {}) => {
     for (let number = 0; number < count; number += 1) {
       const way = [random() - 0.5, random() - 0.5, random() - 0.5];
@@ -435,17 +474,17 @@ export function buildWings({renderer, song, random}) {
   const rubbleAt = (t, {x, y, z}, count, {spread = 30, size = 5, speed = 40, up = 25, life = 4.5} = {}) => {
     for (let number = 0; number < count; number += 1) {
       debrisList.push({t: t + random() * 0.35, x: x + (random() - 0.5) * spread, y: y + (random() - 0.5) * spread * 0.5, z: z + (random() - 0.5) * spread,
-                       vx: (random() - 0.5) * speed * 2, vy: random() * up, vz: (random() - 0.5) * speed * 2, size: size * (0.3 + random() ** 2 * 1.6), life: life * (0.7 + random() * 0.6)});
+                       vx: (random() - 0.5) * speed * 2, vy: random() * up, vz: (random() - 0.5) * speed * 2, size: size * (0.4 + random() ** 2 * 1.8), life: life * (0.7 + random() * 0.6)});
     }
   };
   // The shock wave as the wings snap open after a fall: a ring of torn cloud and sparks that runs outwards
-  const snapList = segmentList.filter((segment, number) => number && segment.kind !== "end" && ["fall", "chains", "perch"].includes(segmentList[number - 1].kind) && segment.kind !== "chains" && segment.kind !== "fall").map((segment) => segment.from);
+  const snapList = segmentList.filter((segment, number) => number && segment.kind !== "end" && segment.kind !== "chains" && segment.kind !== "fall" && ["fall", "chains", "perch"].includes(segmentList[number - 1].kind)).map((segment) => segment.from);
   for (const t of snapList) {
     const spot = readBird(t + 0.05);
-    for (let number = 0; number < 46; number += 1) {
-      const turn = (number / 46) * Math.PI * 2 + random() * 0.1;
-      const speed = 90 + random() * 50;
-      dustList.push({t, x: spot.x + Math.cos(turn) * 12, y: spot.y - 5 + random() * 4, z: spot.z + Math.sin(turn) * 12, size: 6 + random() * 9, life: 0.9 + random() * 0.5, tone: 1.1, vx: Math.cos(turn) * speed, vz: Math.sin(turn) * speed, vy: -8});
+    for (let number = 0; number < 64; number += 1) {
+      const turn = (number / 64) * Math.PI * 2 + random() * 0.1;
+      const speed = 110 + random() * 70;
+      dustList.push({t, x: spot.x + Math.cos(turn) * 14, y: spot.y - 5 + random() * 4, z: spot.z + Math.sin(turn) * 14, size: 5 + random() * 10, life: 0.8 + random() * 0.5, tone: 1.1, vx: Math.cos(turn) * speed, vz: Math.sin(turn) * speed, vy: -8});
     }
     sparkList.push({x: spot.x, y: spot.y, z: spot.z, t, colour: 0xbfe0ff, count: 170, speed: 110, life: 0.6, size: 1});
     flashList.push({t, spot: new THREE.Vector3(spot.x, spot.y - 8, spot.z), power: 1});
@@ -456,8 +495,8 @@ export function buildWings({renderer, song, random}) {
     sparkList.push({x: spot.x, y: spot.y, z: spot.z, t: burst, colour: 0xffa030, count: 380, speed: 70, life: 1, size: 1.2}, {x: spot.x, y: spot.y, z: spot.z, t: burst, colour: 0xfff0c0, count: 16, speed: 10, life: 0.3, size: 4});
     flashList.push({t: burst, spot: spot.clone(), power: 1.3});
     const [row, side] = crackPlaceList[number];
-    rubbleAt(burst, {x: side * (SIDE - 14), y: 232, z: -row * ROW}, 30, {spread: 26, size: 4, speed: 12, up: 8});
-    burstAt(burst, {x: side * (SIDE - 14), y: 232, z: -row * ROW}, 7, {spread: 24, size: 20, speed: 8, rise: -6});
+    rubbleAt(burst, {x: side * (SIDE - 24), y: 250, z: -row * ROW}, 34, {spread: 30, size: 4.5, speed: 14, up: 8});
+    burstAt(burst, {x: side * (SIDE - 24), y: 250, z: -row * ROW}, 7, {spread: 24, size: 20, speed: 8, rise: -6, tone: 0.8});
   }
   const slashList = [];
   if (topple) {
@@ -466,29 +505,41 @@ export function buildWings({renderer, song, random}) {
       const spot = readBird(t);
       const toLens = new THREE.Vector3(spot.x - great.x, 0, spot.z - great.z).normalize();
       const slash = buildSlash();
-      slash.position.set(great.x + toLens.x * 62, spot.y - 6, great.z + toLens.z * 62);
+      slash.position.set(great.x + toLens.x * 58, spot.y - 6, great.z + toLens.z * 58);
       slash.rotation.set(0, Math.atan2(toLens.x, toLens.z), (slashList.length % 2 ? 1 : -1) * 0.22);
       scene.add(slash);
       slashList.push({slash, t});
-      sparkList.push({x: slash.position.x, y: slash.position.y, z: slash.position.z, t, colour: 0xffa030, count: 500, speed: 75, life: 1.1, size: 3});
-      burstAt(t, slash.position, 8, {spread: 60, size: 16, speed: 14, tone: 0.9});
-      rubbleAt(t, slash.position, 26, {spread: 50, size: 4, speed: 30});
+      sparkList.push({x: slash.position.x, y: slash.position.y, z: slash.position.z, t, colour: 0xffa030, count: 600, speed: 85, life: 1.1, size: 2.6});
+      burstAt(t, slash.position, 8, {spread: 60, size: 16, speed: 14, tone: 0.8});
+      rubbleAt(t, slash.position, 30, {spread: 50, size: 4.5, speed: 34});
       flashList.push({t, spot: slash.position.clone(), power: 0.8});
     }
     for (let number = 0; number < 6; number += 1) {
       const t = cut + number * beatLength / 2;
       const y = 60 + number * 45;
-      burstAt(t, {x: great.x, y, z: great.z + 20}, 12, {spread: 110, size: 34, life: 3.5, speed: 24, tone: 0.95});
-      rubbleAt(t, {x: great.x, y, z: great.z + 30}, 60, {spread: 100, size: 8, speed: 46});
-      sparkList.push({x: great.x, y, z: great.z + 40, t, colour: 0xff8a20, count: 700, speed: 90, life: 1.6, size: 4});
+      rubbleAt(t, {x: great.x, y, z: great.z + 30}, 40, {spread: 100, size: 6, speed: 46});
+      sparkList.push({x: great.x, y, z: great.z + 40, t, colour: 0xff8a20, count: 700, speed: 90, life: 1.6, size: 3.4});
     }
-    for (let number = 0; number < 6; number += 1) {                          // where the falling heads strike the ground
+    // The first ruler comes down forwards: its head breaks on the ground behind the falcon, and the wave of dust catches it up
+    const impact = race + 2.1;
+    const head = {x: 0, y: 14, z: great.z - 285};
+    rubbleAt(impact, head, 260, {spread: 90, size: 9, speed: 90, up: 120});
+    burstAt(impact, head, 40, {spread: 110, size: 44, life: 2.4, speed: 60, rise: 24, tone: 0.8});
+    sparkList.push({...head, t: impact, colour: 0xffa030, count: 1400, speed: 130, life: 1.6, size: 4});
+    flashList.push({t: impact, spot: new THREE.Vector3(head.x, 40, head.z), power: 2.4});
+    for (let number = 0; number < 16; number += 1) {
+      const t = impact + number * 0.07;
+      const spot = readBird(impact + 0.75);
+      const z = mix(head.z, spot.z - 20, number / 15);
+      burstAt(t, {x: (random() - 0.5) * 80, y: 40 + number * 3.4, z}, 5, {spread: 44, size: 27, life: 1.7, speed: 30, rise: 10, tone: 0.75});
+    }
+    for (let number = 1; number < 6; number += 1) {                          // where the falling heads of the rows strike the ground
       const row = firstRow + number;
       const t = fallStart(row) + FALL_S - 0.05;
       for (const side of [-1, 1]) {
-        const spot = {x: side * 55, y: 14, z: -row * ROW - 250};
+        const spot = {x: side * 50, y: 14, z: -row * ROW - 250};
         sparkList.push({...spot, t, colour: 0xffa030, count: 600, speed: 100, life: 1.5, size: 5});
-        burstAt(t, spot, 24, {spread: 90, size: 46, life: 4, speed: 40, rise: 16, tone: 0.95});
+        burstAt(t, spot, 20, {spread: 80, size: 40, life: 3, speed: 40, rise: 16, tone: 0.8});
         rubbleAt(t, spot, 70, {spread: 60, size: 9, speed: 70, up: 90});
         flashList.push({t, spot: new THREE.Vector3(spot.x, 30, spot.z), power: 1.5});
       }
@@ -497,30 +548,47 @@ export function buildWings({renderer, song, random}) {
   if (ceilingEvent) {
     const {hole, breaks, from} = ceilingEvent;
     const spot = {x: hole.x, y: CEILING - 6, z: hole.z};
-    rubbleAt(breaks, spot, 420, {spread: 100, size: 8, speed: 90, up: 80, life: 5});
-    rubbleAt(breaks + 0.7, {...spot, y: CEILING - 40}, 200, {spread: 260, size: 7, speed: 12, up: 2, life: 6});
-    burstAt(breaks, spot, 50, {spread: 90, size: 34, life: 3, speed: 60, rise: 20, tone: 1.1});
-    sparkList.push({...spot, t: breaks, colour: 0xffc040, count: 3000, speed: 190, life: 2.4, size: 6}, {...spot, t: breaks, colour: 0xfff4d8, count: 600, speed: 90, life: 1.4, size: 5});
-    flashList.push({t: breaks, spot: new THREE.Vector3(spot.x, spot.y, spot.z), power: 4});
+    rubbleAt(breaks, spot, 420, {spread: 120, size: 8, speed: 100, up: 80, life: 5});
+    rubbleAt(breaks + 0.7, {...spot, y: CEILING - 40}, 200, {spread: 260, size: 7, speed: 14, up: 2, life: 6});
+    burstAt(breaks, spot, 24, {spread: 150, size: 18, life: 2.2, speed: 100, rise: 20, tone: 0.75});
+    sparkList.push({...spot, t: breaks, colour: 0xffc040, count: 1400, speed: 230, life: 2.4, size: 1.7}, {...spot, t: breaks, colour: 0xfff4d8, count: 160, speed: 140, life: 1.0, size: 1.1});
+    flashList.push({t: breaks, spot: new THREE.Vector3(spot.x, spot.y - 40, spot.z), power: 1.2});
     for (let t = from + beatLength * 3; t < breaks; t += beatLength) {
       const at = readBird(t);
-      sparkList.push({x: at.x, y: at.y - 8, z: at.z, t, colour: 0xff8020, count: 200, speed: 30, life: 1.3, size: 3.4});
+      sparkList.push({x: at.x, y: at.y - 8, z: at.z, t, colour: 0xff8020, count: 160, speed: 30, life: 1.0, size: 1.6});
     }
+    for (let number = 0; number < 9; number += 1) {                    // the star of cracks round the hole
+      const crack = buildCrack(buildRandom(number + 300), {long: 300 + (number % 3) * 60, thick: 3.2, colour: [2.2, 1.35, 0.5]});
+      const spoke = new THREE.Group();
+      spoke.position.set(hole.x, CEILING - 14, hole.z);
+      spoke.rotation.y = (number / 9) * Math.PI * 2 + 0.2;
+      crack.rotation.x = -Math.PI / 2;
+      spoke.add(crack);
+      scene.add(spoke);
+      starList.push(crack);
+    }
+    flood.position.set(hole.x, CEILING + 20, hole.z);
   }
   if (flock) {
     const spot = readBird(flock.from);
     for (let number = 0; number < 9; number += 1) {
       const at = {x: (random() - 0.5) * 380, y: 8, z: spot.z - 200 - random() * 340};
-      burstAt(flock.from + number * 0.25, at, 10, {spread: 60, size: 30, life: 3.5, speed: 20, rise: 18, tone: 0.8});
+      burstAt(flock.from + number * 0.25, at, 8, {spread: 60, size: 30, life: 3, speed: 20, rise: 18, tone: 0.8});
       rubbleAt(flock.from + number * 0.25, at, 30, {spread: 40, size: 6, speed: 40, up: 60});
-      sparkList.push({...at, t: flock.from + number * 0.25, colour: 0x7fb8ff, count: 220, speed: 55, life: 1.6, size: 3.4});
+      sparkList.push({...at, t: flock.from + number * 0.25, colour: 0x7fb8ff, count: 220, speed: 55, life: 1.6, size: 3});
+    }
+    // its one beat drives a wall of air out to the horizon that sweeps the clouds away
+    const middle = readBird(flock.stroke);
+    for (let number = 0; number < 90; number += 1) {
+      const turn = (number / 90) * Math.PI * 2;
+      const speed = 330 + random() * 60;
+      dustList.push({t: flock.stroke + 0.2, x: Math.cos(turn) * 60, y: 26 + random() * 10, z: middle.z - 200 + Math.sin(turn) * 60, size: 30 + random() * 30, life: 2.2, tone: 1.2, vx: Math.cos(turn) * speed, vz: Math.sin(turn) * speed});
     }
     flashList.push({t: flock.stroke, spot: new THREE.Vector3(0, 60, spot.z - 420), power: 1.1});
-    burstAt(flock.stroke + 0.25, {x: 0, y: 14, z: spot.z - 420}, 46, {spread: 460, size: 56, life: 3.4, speed: 70, rise: 10, tone: 0.85});
   }
   sparkList.sort((one, two) => one.t - two.t);
-  const debris = buildDebris(debrisList, random, ground.rock);
-  const dust = buildBursts(dustList, {strength: 0.8});
+  const debris = buildDebris(debrisList, random, buildRock(0x8a847a, {edged: false}), buildShard(9));
+  const dust = buildBursts(dustList, {strength: 0.72});
   const sparks = buildSparks(sparkList, random, {drag: 1.4, fall: 22});
   const birds = flock ? buildFlock(10000, buildRandom(12)) : null;
   scene.add(debris, dust, sparks);
@@ -533,7 +601,8 @@ export function buildWings({renderer, song, random}) {
   const look = new THREE.Vector3();
   const upward = new THREE.Vector3();
   const stretch = isTall ? 1.22 : 1;
-  const rel = (state, x, y, z) => eye.set(state.x + x * stretch, state.y + y * stretch, state.z + z * stretch);
+  let trail = null;                                 // the lens comes a little behind the bird
+  const rel = (state, x, y, z) => eye.set(trail.x + x * stretch, trail.y + y * stretch, trail.z + z * stretch);
   const aim = (state, x, y, z) => look.set(state.x + x, state.y + y, state.z + z);
   let roll = 0;
   let fov = 55;
@@ -545,56 +614,71 @@ export function buildWings({renderer, song, random}) {
     const held = readBird(mark);
     if (view === "rise") {                                // the first view after the wings open: from above and ahead, it tears up to the lens
       const start = readBird(shot.from + 0.02);
-      eye.set(start.x + side * (30 - since * 3), mix(start.y, state.y, 0.82) + 15, state.z - 34 - since * 2);
-      aim(state, 0, -1, -1);
-      fov = 58;
+      eye.set(start.x + side * (28 - since * 3), mix(start.y, state.y, 0.82) + 11, state.z - 32 - since * 2);
+      aim(state, 0, 0, -1);
+      fov = 60;
+    } else if (view === "court") {                        // low behind it: the rulers stand on both sides ahead, and it is small before them
+      rel(state, side * (13 - since * 2), -7 + since * 0.8, 32 + since * 2);
+      aim(state, 0, 13, -60);
+      roll = state.roll * 0.3;
+      fov = 68;
+    } else if (view === "gaze") {                         // ahead and under it, looking back past it at the rulers it left
+      rel(state, side * (17 - since * 2), -10 + since, -27 + since * 2);
+      aim(state, -side * 3, 4, 6);
+      roll = -state.roll * 0.3;
+      fov = 66;
     } else if (view === "back") {
-      rel(state, side * (6 - since * 1.4), 9.5 + since, 20 + since * 1.2);
-      aim(state, 0, 0.5, -13);
-      roll = state.roll * 0.45;
-      fov = 62;
+      rel(state, side * (7 - since * 1.4), 7 + since * 0.6, 21 + since);
+      aim(state, 0, 5, -36);
+      roll = state.roll * 0.55;
+      fov = 68;
     } else if (view === "side") {
-      rel(state, side * 31, 9 + since * 1.6, -19 + since * 4);
-      aim(state, 0, 0.5, -2.5);
-      fov = 46;
+      rel(state, side * 30, -5 + since * 1.4, -17 + since * 4);
+      aim(state, 0, 3, -5);
+      fov = 54;
     } else if (view === "front") {
-      rel(state, side * (14 - since * 2), 9 - since, -32 + since * 2.5);
-      aim(state, 0, 0.5, -2);
-      fov = 50;
+      rel(state, side * (14 - since * 2), -6 + since, -31 + since * 2.5);
+      aim(state, 0, 2, -2);
+      fov = 58;
+    } else if (view === "wall") {                         // behind it as it banks past the broken wall, which rushes by
+      eye.set(trail.x - side * 17, trail.y + 4 - since, trail.z + 25);
+      aim(state, side * 3, 1, -20);
+      roll = state.roll * 0.35;
+      fov = 70;
     } else if (view === "talons") {
-      rel(state, side * 15, -19 + since, -7 + since * 1.5);
+      rel(state, side * 16, -18 + since, -8 + since * 1.5);
       aim(state, 0, -0.5, -3);
-      fov = 56;
+      fov = 58;
     } else if (view === "wing") {                         // one spread wing across the picture: the equalizer
       if (isTall) {
-        eye.set(state.x + side * 12, state.y + 44, state.z + 9 - since);
-        aim(state, side * 10, 0, -0.5);
+        eye.set(state.x + side * 14, state.y + 48, state.z + 10 - since);
+        aim(state, side * 12, 0, -0.5);
         upward.set(side, 0, -0.25);
       } else {
-        eye.set(state.x + side * 12.5, state.y + 26 - since, state.z + 15);
-        aim(state, side * 10, 0, -0.5);
+        eye.set(state.x + side * 14.5, state.y + 28 - since, state.z + 17);
+        aim(state, side * 12, 0, -0.5);
       }
-      fov = 52;
-    } else if (view === "stone") {                        // from the height of a ruler's face, as the bird shoots past
+      fov = 54;
+    } else if (view === "stone") {                        // from beside a ruler's face, as the bird shoots past
       const row = Math.round(-held.z / ROW);
-      eye.set(side * (SIDE - 64), 236, -row * ROW + 24);
+      eye.set(side * (SIDE - 74), 258, -row * ROW + 30);
       eye.lerp(spot.set(state.x + side * 46, state.y + 14, state.z - 30), 0.45);
-      aim(state, 0, 0, -3);
-      fov = clamp(2 * Math.atan(17 / eye.distanceTo(look)) * 180 / Math.PI, 16, 50);
+      aim(state, 0, 2, -3);
+      fov = clamp(2 * Math.atan(21 / eye.distanceTo(look)) * 180 / Math.PI, 20, 56);
     } else if (view === "arch") {
-      eye.set(held.x + side * (isTall ? 9 : 26), held.y - 14, Math.min(held.z - 108, state.z - 44));          // it backs away before the falcon reaches it
+      eye.set(held.x + side * (isTall ? 9 : 24), held.y - 13, Math.min(held.z - 100, state.z - 46));          // it backs away before the falcon reaches it
       aim(state, 0, 0, -3);
-      look.lerp(spot.set(held.x, held.y + 6, held.z), isTall ? 0.15 : 0.35);
-      fov = clamp(2 * Math.atan(52 / eye.distanceTo(look)) * 180 / Math.PI, 30, 62);
+      look.lerp(spot.set(held.x, held.y + 6, held.z), (isTall ? 0.15 : 0.35) * clamp((state.z - eye.z - 46) / 60));       // on the bird as it comes close
+      fov = clamp(2 * Math.atan(36 / eye.distanceTo(look)) * 180 / Math.PI, 26, 58);
     } else if (view === "hand") {
-      eye.set(held.x + side * (62 - since * 4), held.y - 34, held.z + 270 - since * 10);
-      look.set(held.x, held.y - 30, held.z).lerp(spot.set(state.x, state.y, state.z), 0.3);
-      fov = 44;
+      eye.set(held.x + side * (58 - since * 4), held.y - 34, held.z + 220 - since * 10);
+      look.set(held.x, held.y - 26, held.z).lerp(spot.set(state.x, state.y, state.z), 0.3);
+      fov = 46;
     } else if (view === "dive") {
-      rel(state, side * 7, 36 - since * 2, 14);
-      aim(state, 0, -3, -7);
-      roll = since * 0.16 * side;
-      fov = 58;
+      rel(state, side * 8, 34 - since * 2, 17);
+      aim(state, 0, -3, -8);
+      roll = since * 0.2 * side;
+      fov = 60;
     }
   }
 
@@ -603,6 +687,7 @@ export function buildWings({renderer, song, random}) {
     const {kind, from, to} = segment;
     const since = t - from;
     const share = clamp(since / (to - from));
+    trail = readBird(Math.max(from, t - 0.07));
     camera.up.set(0, 1, 0);
     upward.set(0, 1, 0);
     roll = 0;
@@ -610,125 +695,113 @@ export function buildWings({renderer, song, random}) {
     if (kind === "fly") flyView(t, state);
     else if (kind === "perch") {
       if (t < onBeat(3.3)) {                         // out of the dark, close to its head as the eye lights
-        eye.set(17 - t * 1.6, state.y + 0.5, -17 + t * 0.4);
-        look.set(0, state.y + 2.4, -4.5);
-        fov = isTall ? 36 : 40;
+        eye.set(17 - t * 1.5, state.y + 0.2, -16 + t * 0.4);
+        look.set(0, state.y + 2.2, -5);
+        fov = isTall ? 38 : 40;
       } else {
         const out = smooth(onBeat(3.3), to, t);
-        eye.set(mix(-24, -38, out) * stretch, state.y - 8 - out * 5, mix(-26, -44, out) * stretch);
-        look.set(0, state.y + mix(0, 2, out), -1);
-        fov = 50;
+        eye.set(mix(-24, -40, out) * stretch, state.y - 9 - out * 6, mix(-28, -48, out) * stretch);
+        look.set(0, state.y + mix(1, 5, out), -1);
+        fov = 54;
       }
     } else if (kind === "chains") {
       const cut = beatAfter(from, 6);
       const cut2 = beatAfter(from, 10);
-      if (t < cut) { rel(state, -36 + since * 3, -15, -27); aim(state, 0, -3, -1); fov = 56; }
-      else if (t < cut2) { rel(state, 21, -7 + (t - cut), -14); aim(state, 0, -1.6, -2.5); fov = isTall ? 54 : 48; }          // close: the head, the legs, the name on the link
+      if (t < cut) { rel(state, -36 + since * 3, -15, -30); aim(state, 0, 0, -1); fov = 60; }
+      else if (t < cut2) { rel(state, 23, -9 + (t - cut), -15); aim(state, 0, -2, -2.5); fov = isTall ? 56 : 50; }          // close: the head, the legs, the name on the link
       else if (t < beatAfter(from, 14)) {
         const [row, side] = crackPlaceList[2];
         const size = rowSize(row, side);
-        eye.set(state.x - side * 13, state.y - 2, state.z + 34 - (t - cut2) * 4);
-        look.set(state.x + side * 4, state.y + 9, state.z - 30).lerp(spot.set(side * SIDE, 215 * size, -row * ROW), 0.1);
-        fov = 62;
-      } else { rel(state, 22, -12, -40); aim(state, 0, 1, -2); fov = 54; }
-    } else if (kind === "fall") {
-      const half = mix(from, to, 0.55);
-      const turn = from * 1.7 + since * 0.13;
-      if (t < onBeat(half) || to - from < 5) {
-        rel(state, Math.sin(turn) * 34, 17 - since, Math.cos(turn) * 34);
-        aim(state, 0, -3, 0);
-        fov = 52;
-      } else if (Math.round(from) % 2) {
-        rel(state, Math.sin(turn) * 24, 21, Math.cos(turn) * 24);
-        aim(state, 0, -3, -1);
-        roll = (t - half) * 0.12;
-        fov = 56;
-      } else {
-        bird.readHead(spot);
-        eye.set(spot.x + 11, spot.y - 4, spot.z - 17);
-        look.copy(spot).lerp(headSpot.set(state.x, state.y, state.z), 0.25);
-        fov = 48;
-      }
+        eye.set(state.x - side * 16, state.y - 4, state.z + 38 - (t - cut2) * 4);
+        look.set(state.x + side * 4, state.y + 12, state.z - 30).lerp(spot.set(side * SIDE, 225 * size, -row * ROW), 0.1);
+        fov = 66;
+      } else { rel(state, 24, -13, -42); aim(state, 0, 4, -2); fov = 58; }
+    } else if (kind === "fall") {                      // one take: from above and behind, past the tumbling falcon to the ground that comes
+      const turn = from * 1.7 + since * 0.16;
+      rel(state, Math.sin(turn) * 13, 25 - share * 7, Math.cos(turn) * 13 + 7);
+      aim(state, 0, -7, -3);
+      roll = since * 0.07;
+      fov = 58 - share * 6;
     } else if (kind === "topple") {
       const {cut, race} = segment;
-      if (t < beatAfter(from, 8)) {                     // low and far: the giant, and the bird starting up round it
+      if (t < beatAfter(from, 6)) {                     // low and far: the giant, and the bird starting up round it
         eye.set(-62, 24 + since * 6, great.z + 345 - since * 8);
-        look.set(great.x, 150, great.z).lerp(spot.set(state.x, state.y, state.z), 0.4);
-        fov = 56;
+        look.set(great.x, 165, great.z).lerp(spot.set(state.x, state.y, state.z), 0.4);
+        fov = 60;
       } else if (t < cut) {                              // beside the bird as it cuts
         const out = spot.set(state.x - great.x, 0, state.z - great.z).normalize();
-        eye.set(state.x + out.x * 44 * stretch + out.z * 26, state.y - 8, state.z + out.z * 44 * stretch - out.x * 26);
+        eye.set(state.x + out.x * 48 * stretch + out.z * 28, state.y - 8, state.z + out.z * 48 * stretch - out.x * 28);
         look.set(state.x - out.x * 14, state.y - 1, state.z - out.z * 14);
-        fov = 60;
-      } else if (t < race) {
-        eye.set(215 - (t - cut) * 8, 46, great.z + 330);
-        look.set(0, 190, great.z);
-        look.lerp(spot.set(state.x, state.y, state.z), 0.3);
         fov = 64;
-      } else if (t < race + 3) {                         // ahead of the bird, looking back at the heads that fall behind it
+      } else if (t < race) {                             // the slices part, their cuts aglow
+        eye.set(195 - (t - cut) * 8, 70, great.z + 300);
+        look.set(0, 180, great.z);
+        look.lerp(spot.set(state.x, state.y, state.z), 0.25);
+        fov = 66;
+      } else if (t < race + 3.3) {                       // ahead of the bird, looking back: the head comes down behind it and fills the picture
         const late = t - race;
-        rel(state, -17 + late * 5, 9, -46);
-        aim(state, 0, 26, 90);
-        look.lerp(spot.set(state.x, state.y, state.z), 0.45);
-        fov = 68;
-      } else {                                           // close under it: the falcon large, and the rulers coming down over its back
-        const late = t - race - 3;
-        rel(state, 24 - late * 4, -17 + late * 2, -25 - late * 2);
-        aim(state, -3, 6, 70);
-        look.lerp(spot.set(state.x, state.y, state.z), 0.55);
-        roll = 0.12 - late * 0.05;
-        fov = 68;
+        rel(state, -13 + late * 4, -5 + late, -35 - late * 2);
+        aim(state, 0, mix(26, 9, smooth(1.2, 2.3, late)), 70);
+        look.lerp(spot.set(state.x, state.y, state.z), isTall ? 0.62 : 0.3);
+        fov = 66;
+      } else {                                           // close under it: it has burst out, and the rulers come down over its back
+        const late = t - race - 3.3;
+        rel(state, 25 - late * 4, -17 + late * 2, -27 - late * 2);
+        aim(state, -3, 8, 70);
+        look.lerp(spot.set(state.x, state.y, state.z), isTall ? 0.85 : 0.5);
+        roll = 0.14 - late * 0.05;
+        fov = 70;
       }
     } else if (kind === "ceiling") {
       const {breaks, hole} = segment;
-      if (t < from + beatLength * 4) { rel(state, 30, -22, 30); aim(state, 0, 9, -8); fov = 64; }
-      else if (t < breaks - beatLength * 0.5) { rel(state, 42, -28 - (t - from), 24); aim(state, 0, -2, 0); fov = 56; }          // from the side of the fire, not along it
-      else if (t < breaks + 1.5) {                       // from above the ceiling, as it bursts through
-        eye.set(hole.x + 180 * stretch, CEILING + 112, hole.z + 215 * stretch);
-        look.set(hole.x, CEILING + 6, hole.z).lerp(spot.set(state.x, state.y, state.z), 0.6);
-        fov = 60;
-      } else if (t < breaks + 4.6) {                     // low behind it: the open sky, the stars, the morning
-        const late = t - breaks - 1.5;
-        rel(state, -11 + late * 2, -8 + late, 26 + late * 2);
-        aim(state, 0, 4, -20);
+      if (t < from + beatLength * 4) { rel(state, 34, -24, 34); aim(state, 0, 10, -10); fov = 66; }
+      else if (t < breaks - beatLength * 2) { rel(state, 40, -28 - (t - from), 24); aim(state, 0, -2, 0); fov = 60; }
+      else if (t < breaks + 3.4) {                       // one take from below: the dark, the break, and up through it into the morning
+        const late = Math.max(0, t - breaks);
+        rel(state, 20 - late * 3, -48 + late * 6, 36 - late * 2);
+        aim(state, 0, mix(12, 6, smooth(0, 3, late)), mix(-6, -24, smooth(1.6, 3.4, late)));
+        fov = 72;
+      } else if (t < breaks + 5.8) {                     // low behind it: the open sky, the stars, the huge sun
+        const late = t - breaks - 3.4;
+        rel(state, -11 + late * 2, -9 + late, 28 + late * 2);
+        aim(state, 0, 9, -34);
         roll = -0.08 + late * 0.03;
-        fov = 68;
+        fov = 74;
       } else {
-        const late = t - breaks - 4.6;
-        rel(state, 40 - late * 2, 17, -30 + late);
-        aim(state, -2, -2, 2);
-        fov = 56;
+        const late = t - breaks - 5.8;
+        rel(state, 42 - late * 2, 12, -30 + late);
+        aim(state, -2, 0, 2);
+        fov = 60;
       }
     } else if (kind === "flock") {
-      const first = from + (to - from) * 0.24;
-      const second = from + (to - from) * 0.46;
-      if (t < onBeat(first)) {
-        eye.set(state.x - 24, state.y + 13, state.z + 46);
+      const first = onBeat(from + (to - from) * 0.22);
+      if (t < first) {
+        eye.set(state.x - 26, state.y + 14, state.z + 50);
         look.set(state.x + 2, state.y - 20, state.z - 85);
-        fov = 66;
-      } else if (t < onBeat(second)) {
-        eye.set(state.x + 17 * stretch, state.y - 9, state.z - 34 * stretch);
+        fov = 68;
+      } else if (t < segment.second - 0.3) {
+        eye.set(state.x + 19 * stretch, state.y - 10, state.z - 36 * stretch);
         look.set(state.x - 3, state.y + 5, state.z + 10);
-        fov = 72;
+        fov = 74;
       } else {                                            // the great wing across the horizon, the falcon before it
-        const late = t - onBeat(second);
-        eye.set(state.x - 9 + late * 0.7, state.y - 6, state.z + 44 + late * 2.4);
-        look.set(state.x * 0.5, state.y + 42, state.z - 90);
+        const late = t - segment.second;
+        eye.set(state.x + 7 - late * 0.6, state.y - 10, state.z + 82 + late * 2.4);
+        look.set(state.x * 0.5, state.y + 9, state.z - 90);
         fov = isTall ? 68 : 66;
       }
     } else if (kind === "end") {
       const near = smooth(2.2, to - from - 1.2, since);
-      rel(state, mix(-30, -9, near), mix(-2, 2.2, near), mix(-48, -24, near));
-      aim(state, 0, mix(-1.5, 2.6, near), -3);
-      fov = mix(46, isTall ? 34 : 38, near);
+      rel(state, mix(-32, -10, near), mix(-3, 2, near), mix(-50, -26, near));
+      aim(state, 0, mix(0, 2.6, near), -3);
+      fov = mix(50, isTall ? 36 : 40, near);
     }
-    // Shaking: on each beat a little, at a burst and a snap much
-    let shake = kickAt(t) * 0.16;
-    for (const {t: at, power} of flashList) if (t >= at) shake += Math.exp(-(t - at) * 4) * power * 0.55;
+    // Shaking: on each beat, with the speed, and much at a burst and a snap
+    let shake = kickAt(t) * (kind === "fly" ? 0.5 : 0.2) + (kind === "fly" || kind === "topple" ? speedAt(t) / 420 : 0);
+    for (const {t: at, power} of flashList) if (t >= at) shake += Math.exp(-(t - at) * 4) * power * 0.65;
     const distance = eye.distanceTo(look);
-    eye.x += Math.sin(t * 61) * shake * distance * 0.006;
-    eye.y += Math.cos(t * 53) * shake * distance * 0.006;
-    eye.y = Math.max(3, eye.y);
+    eye.x += Math.sin(t * 61) * shake * distance * 0.0055;
+    eye.y += Math.cos(t * 53) * shake * distance * 0.0055;
+    eye.y = Math.max(kind === "fall" ? 6 : 8, eye.y);
     camera.position.copy(eye);
     camera.up.copy(upward);
     camera.lookAt(look);
@@ -740,44 +813,58 @@ export function buildWings({renderer, song, random}) {
 
   const colour = new THREE.Color();
   const second = new THREE.Color();
+  const flow = new THREE.Vector3();
   const blend = (one, two, share, into) => into.set(one).lerp(second.set(two), share);
   const part = new THREE.Object3D();
   const driftSeed = Array.from({length: DRIFT}, () => [random(), random(), random(), random()]);
+  const sunDict = {blood: [0.3, 0.14, -1], goldblue: [-0.35, 0.2, -1], gold: [0.06, 0.3, -1]};
 
-  // Light and air: the mood of this moment, fading over from the one before at each change
-  function paint(t, state) {
+  // Light and air: the mood of this moment, fading over from the one before at each change. Before the ceiling breaks, the light is pressed out
+  function paint(t, state, bolt) {
     const segment = state.segment;
     const name = moodOf(segment, t);
     const changes = [segment.from, segment.kind === "ceiling" ? segment.breaks : -9];
     const change = Math.max(...changes.filter((at) => at <= t));
     const before = change > 0.1 ? moodOf(segmentAt(change - 0.05), change - 0.05) : name;
-    const share = smooth(change - 0.001, change + 0.35, t);
+    const share = smooth(change - 0.001, change + 0.3, t);
     const [one, two] = [MOODS[before], MOODS[name]];
+    const press = segment.kind === "ceiling" && t < segment.breaks ? smooth(segment.breaks - beatLength * 2.4, segment.breaks - beatLength * 1.2, t) : 0;
+    const dim = 1 - press * 0.72;
+    const clear = segment.kind === "flock" ? smooth(segment.stroke + 0.2, segment.stroke + 1.6, t) : 0;
     const {uniforms} = sky;
-    for (const [uniform, field] of [["zenith", "zenith"], ["horizon", "horizon"], ["below", "below"], ["sunColour", "sun"], ["cloudColour", "cloud"]]) blend(one[field], two[field], share, uniforms[uniform].value);
+    for (const [uniform, field] of [["zenith", "zenith"], ["horizon", "horizon"], ["below", "below"], ["sunColour", "sun"], ["cloudColour", "cloud"], ["second", "second"]]) blend(one[field], two[field], share, uniforms[uniform].value).multiplyScalar(dim);
+    uniforms.sunWay.value.set(...(sunDict[name] ?? [0.1, 0.3, -1])).normalize();
+    uniforms.sunSize.value = mix(one.disc, two.disc, share);
     uniforms.stars.value = mix(one.stars, two.stars, share);
-    uniforms.cover.value = mix(one.cover, two.cover, share);
+    uniforms.cover.value = mix(one.cover, two.cover, share) * (1 - clear * 0.82);
     uniforms.time.value = t;
-    uniforms.flash.value = segment.kind === "flock" ? kickAt(t) * 1.4 : 0;
-    blend(one.fog, two.fog, share, scene.fog.color);
-    scene.fog.density = mix(one.thick, two.thick, share);
+    uniforms.flash.value = bolt;
+    blend(one.fog, two.fog, share, scene.fog.color).multiplyScalar(dim);
+    scene.fog.density = mix(one.thick, two.thick, share) * (1 + press * 1.4) * (1 - clear * 0.4);
     scene.environment = environmentDict[share < 0.5 ? before : name];
-    scene.environmentIntensity = mix(one === MOODS.white ? 0.55 : 1.25, two === MOODS.white ? 0.55 : 1.25, share);
+    scene.environmentIntensity = mix(before === "white" ? 0.55 : 1.15, name === "white" ? 0.55 : 1.15, share) * dim;
     blend(one.ambient[0], two.ambient[0], share, hemisphere.color);
     blend(one.ambient[1], two.ambient[1], share, hemisphere.groundColor);
-    hemisphere.intensity = mix(one.ambient[2], two.ambient[2], share);
+    hemisphere.intensity = mix(one.ambient[2], two.ambient[2], share) * dim;
     blend(one.key[0], two.key[0], share, key.color);
-    key.intensity = mix(one.key[1], two.key[1], share) * (1 + kickAt(t) * 0.12);
+    key.intensity = mix(one.key[1], two.key[1], share) * (1 + kickAt(t) * 0.18 + bolt * 0.9) * dim;
     blend(one.rim, two.rim, share, back.color);
-    birdLight.rim.value.copy(back.color).multiplyScalar(0.22 + kickAt(t) * 0.14);
-    back.intensity = 2.6;
+    birdLight.rim.value.copy(back.color).multiplyScalar(0.12 + kickAt(t) * 0.09);
+    stoneLight.rim.value.copy(back.color).multiplyScalar((0.14 + kickAt(t) * 0.08) * dim);
+    blend(one.lava, two.lava, share, stoneLight.lava.value).multiplyScalar(dim * (0.85 + kickAt(t) * 0.45));
+    back.intensity = 0.8 * dim;
     for (const puffs of [layer, above, around, dust]) {
-      blend(one.light, two.light, share, puffs.uniforms.light.value);
-      blend(one.shade, two.shade, share, puffs.uniforms.shade.value);
+      blend(one.light, two.light, share, puffs.uniforms.light.value).multiplyScalar(dim);
+      blend(one.shade, two.shade, share, puffs.uniforms.shade.value).multiplyScalar(dim);
       puffs.uniforms.haze.value.copy(scene.fog.color);
       puffs.uniforms.time.value = t;
+      puffs.uniforms.bird.value.set(state.x, state.y, state.z);
     }
-    return mix(one.ember, two.ember, share);
+    layer.uniforms.strength.value = 0.55 * (1 - clear);
+    shafts.uniforms.colour.value.copy(key.color);
+    shafts.uniforms.power.value = mix(one.shaft, two.shaft, share) * (1 + kickAt(t) * 0.7) * dim;
+    shafts.uniforms.time.value = t;
+    return {ember: mix(one.ember, two.ember, share), mood: two, name, press};
   }
 
   const bandNow = (t) => (share) => clamp(song.bandAt(t, share) * 1.05);
@@ -785,8 +872,16 @@ export function buildWings({renderer, song, random}) {
   function draw(t, now) {
     const state = readBird(t);
     const {segment} = state;
+    const {kind} = segment;
     const bandOf = bandNow(t);
-    const ember = paint(t, state);
+
+    // Lightning, where the sky is stormy: a fork on each fourth beat
+    const beat = beatAt(t);
+    const stormy = moodOf(segment, t) === "blue" && kind !== "perch" && kind !== "ceiling" || kind === "flock";
+    const boltBeat = beat.number - (beat.number % 4);
+    const boltAge = t - (pulseList[Math.max(0, boltBeat)]?.t ?? 0);
+    const bolt = stormy && boltAge < 0.34 ? Math.exp(-boltAge * 9) * (boltAge > 0.09 && boltAge < 0.14 ? 0.25 : 1) : 0;
+    const {ember, mood, name, press} = paint(t, state, bolt);
 
     // The falcon: the stroke of its wings, its body that rises as they come down
     const strokes = [0, 0.05, 0.1].map((late) => strokeAt(t, late, state.deep));
@@ -795,23 +890,24 @@ export function buildWings({renderer, song, random}) {
     const lift = strokes.map((stroke, bone) => mix(rest[bone], stroke.lift * (bone ? 0.82 : 1), flap));
     const fold = clamp(state.fold + strokes[1].rising * 0.22 * flap);
     const fan = state.fan * mix(1, 1 - strokes[0].rising * 0.4, flap);
-    bird.group.position.set(state.x, state.y - strokeAt(t, 0.07, 1).lift * 2.1 * flap, state.z);
-    bird.group.rotation.set(state.pitch - strokes[2].lift * 0.07 * flap, state.yaw, state.roll, "YXZ");
+    bird.group.position.set(state.x, state.y - strokeAt(t, 0.07, 1).lift * 2.6 * flap, state.z);
+    bird.group.rotation.set(state.pitch - strokes[2].lift * 0.09 * flap, state.yaw, state.roll, "YXZ");
     birdLight.heat.value = state.heat * (0.7 + kickAt(t) * 0.5);
     const speed = speedAt(t);
-    const hang = segment.kind === "fall" ? {x: 0.1, y: 1, z: 0.2} : {x: 0, y: -1 + clamp(speed / 90) * 0.75, z: 0.12 + clamp(speed / 60)};
-    bird.pose({lift, fold, fan, sweep: (1 - flap) * 0.02, tailFan: state.tailFan + kickAt(t) * 0.25, tailPitch: -strokes[2].lift * 0.12 * flap, headYaw: state.headYaw, headPitch: state.headPitch - state.pitch * (segment.kind === "ceiling" ? 0 : 0.3),
-               legs: state.legs, grip: state.grip, band: bandOf, glow: segment.kind === "fall" ? 0.25 : 1.15, eye: state.eye, time: t, shake: state.shake, hang,
-               flutter: segment.kind === "perch" || segment.kind === "end" ? 0.05 : 0.3, raised: state.raised});
+    const hang = kind === "fall" ? {x: 0, y: 0.12, z: 1} : {x: 0, y: -1 + clamp(speed / 90) * 0.75, z: 0.12 + clamp(speed / 60)};
+    bird.pose({lift, fold, fan, sweep: 0, tailFan: state.tailFan + kickAt(t) * 0.25, tailPitch: -strokes[2].lift * 0.12 * flap, headYaw: state.headYaw, headPitch: state.headPitch - state.pitch * (kind === "ceiling" || kind === "fall" ? 0 : 0.3),
+               legs: state.legs, grip: state.grip, band: bandOf, glow: kind === "fall" ? 0.25 : 1.15, eye: state.eye, time: t, shake: state.shake, hang,
+               flutter: kind === "perch" || kind === "end" ? 0.05 : kind === "fall" ? 0.7 : 0.3, raised: state.raised, bass: clamp(bandOf(0.04) * 0.8 + kickAt(t) * 0.5)});
     placeCamera(t, state);
 
     // The lights that follow it: the key from above and the side of the lens, the rim from behind it
     spot.set(state.x, state.y, state.z);
     const toLens = headSpot.copy(camera.position).sub(spot).normalize();
-    key.position.copy(spot).add(look.set(toLens.x * 40 - toLens.z * 34, 62, toLens.z * 40 + toLens.x * 34));
+    key.position.copy(spot).add(look.set(toLens.x * 30 - toLens.z * 60, 46, toLens.z * 30 + toLens.x * 60));
     key.target.position.copy(spot);
     back.position.copy(spot).add(look.set(-toLens.x * 60, 34 - toLens.y * 20, -toLens.z * 60));
     back.target.position.copy(spot);
+    if (kind === "flock" && t > segment.second - 0.3) back.intensity = 0.7;           // there it stands dark before the wing
     let strongest = 0;
     for (const flash of flashList) {
       const power = t >= flash.t && t - flash.t < 1.5 ? flash.power * Math.exp(-(t - flash.t) * 4) : 0;
@@ -829,22 +925,22 @@ export function buildWings({renderer, song, random}) {
     bird.group.getWorldDirection(upward);
     fire.position.set(state.x, state.y, state.z).addScaledVector(upward, -4);
     fire.quaternion.copy(bird.group.quaternion);
-    fire.scale.set(5.5, 5.5, 42 + kickAt(t) * 14);
+    fire.scale.set(5.5, 5.5, 46 + kickAt(t) * 16);
     fire.show(t, state.heat * 0.75);
 
-    // Feathers it loses as it falls, left behind above it
-    const falling = segment.kind === "fall";
+    // Feathers it loses as it falls: they rise past it and past the lens
+    const falling = kind === "fall";
     drift.visible = falling;
     if (falling) {
+      const since = t - segment.from;
       for (let number = 0; number < DRIFT; number += 1) {
         const [a, b, c, d] = driftSeed[number];
-        const released = segment.from + 0.2 + a * (segment.to - segment.from) * 0.85;
-        const age = t - released;
-        const then = readBird(Math.min(released, t));
-        part.position.set(then.x + (b - 0.5) * 34 + Math.sin(age * 2 + d * 9) * 2, then.y + (c - 0.5) * 8 - Math.max(0, age) * (1 + d * 3), then.z + (d - 0.5) * 30);
-        part.rotation.set(age * (b - 0.5) * 2.4 + c * 6, age * (c - 0.5) * 2 + d * 6, age * (a - 0.5) * 3);
-        part.scale.set(0.45 + c * 0.4, 0.8, 1.6 + d * 1.6).multiplyScalar(clamp(age * 4));
-        if (part.position.distanceTo(camera.position) < 14) part.scale.setScalar(0);
+        const high = ((c * 70 + since * (14 + d * 22)) % 70) - 30;
+        const along = clamp((high + 30) / 70);                                  // higher ones lean towards the lens
+        part.position.set(mix(state.x, camera.position.x, along * a) + (b - 0.5) * 30 + Math.sin(since * 2 + d * 9) * 2, state.y + high, mix(state.z, camera.position.z, along * a) + (d - 0.5) * 28);
+        part.rotation.set(since * (b - 0.5) * 3 + c * 6, since * (c - 0.5) * 2.4 + d * 6, since * (a - 0.5) * 3);
+        part.scale.set(0.45 + c * 0.45, 0.8, 1.5 + d * 2).multiplyScalar(smooth(0.2, 0.9, since));
+        if (part.position.distanceTo(camera.position) < 9) part.scale.setScalar(0);
         part.updateMatrix();
         drift.setMatrixAt(number, part.matrix);
       }
@@ -853,7 +949,7 @@ export function buildWings({renderer, song, random}) {
 
     // Chains that hold it
     if (bonds) {
-      bonds.visible = segment.kind === "chains" || (t >= chainsSegment.to && t < burstList.at(-1) + 1.4);
+      bonds.visible = kind === "chains" || (t >= chainsSegment.to && t < burstList.at(-1) + 1.4);
       if (bonds.visible) {
         const nearList = [bird.cuffList[0], bird.cuffList[1]].map((cuff) => cuff.getWorldPosition(new THREE.Vector3()));
         nearList.push(bird.readWing(-1, 0.66, new THREE.Vector3()), bird.readWing(1, 0.66, new THREE.Vector3()));
@@ -865,66 +961,105 @@ export function buildWings({renderer, song, random}) {
     const centre = Math.round(-camera.position.z / ROW);
     pool.forEach(({tip, ruler}, number) => {
       const side = number % 2 ? 1 : -1;
-      const row = centre - 1 + Math.floor(number / 2);
+      const row = centre - 2 + Math.floor(number / 2);
       const size = rowSize(row, side);
       tip.position.set(side * SIDE, 0, -row * ROW);
       tip.rotation.set(-tipAt(row, t), 0, side * tipAt(row, t) * 0.46);        // forwards and into the way
-      ruler.group.rotation.y = -side * 0.82;          // turned to the way and to what comes along it, so its seated form is read
+      ruler.group.rotation.y = -side * TURN;
       ruler.group.scale.setScalar(size);
-      ruler.light(bandOf, segment.kind === "fall" ? 0.3 : 1);
+      ruler.light(bandOf, falling ? 0.3 : 1);
     });
     if (greatPlace) {
       const {tip, ruler} = greatPlace;
       tip.visible = t > topple.from - 7;
       tip.position.set(great.x, 0, great.z);
+      // Cut into slices that part along the cuts; then the whole of it comes down forwards behind the falcon
+      const over = clamp((t - topple.race + 0.2) / 2.3);
+      tip.rotation.x = -(over ** 2) * 1.52;
       ruler.group.scale.setScalar(great.scale);
-      // Cut into slices: they slide apart along the cuts, lean, and go down with the whole
       ruler.bandList.forEach(({band, middle}, number) => {
         const late = Math.max(0, t - topple.cut - number * 0.09);
         const way = number % 2 ? 1 : -1;
         const slide = smooth(0, 1.1, late);
-        const drop = Math.max(0, late - 0.9);
-        band.position.set(way * slide * (7 + number * 2.4) + way * drop * drop * 6, Math.max(8, middle - drop * drop * (3 + number * 4.6)), -drop * drop * (4 + number * 6));
-        band.rotation.set(-Math.min(1.5, drop * drop * (0.04 + number * 0.045)), way * slide * 0.09, way * (slide * 0.07 + Math.min(0.5, drop * 0.14)));
+        const fallen = smooth(topple.race + 2.0, topple.race + 2.5, t);
+        band.position.set(way * slide * (5 + number * 2.6) + way * fallen * number * 6, middle + slide * number * 4.5, -fallen * number * 3);
+        band.rotation.set(-fallen * number * 0.07, way * slide * 0.1, way * (slide * 0.06 + fallen * 0.1));
       });
       ruler.light(bandOf, t > topple.cut ? Math.max(0, 1 - (t - topple.cut)) : 1);
+      ruler.cut(t > topple.cut ? smooth(topple.cut, topple.cut + 0.15, t) * Math.exp(-(t - topple.cut) * 0.28) * (1 + kickAt(t) * 0.4) : 0);
     }
     for (const {crack, burst, row} of crackList) {
       crack.show(smooth(burst, burst + 0.5, t), 0.55 + kickAt(t) * 0.6 + Math.exp(-Math.max(0, t - burst) * 2) * 1.5);
       if (tipAt(row, t) > 0.05) crack.visible = false;
     }
-    for (const {slash, t: at} of slashList) slash.show(t >= at ? Math.exp(-(t - at) * 3.2) * 1.3 : 0);
-    for (const {slash, t: at} of slashList) slash.scale.set(115, 26 + 22 * smooth(at, at + 0.4, t), 1);
+    for (const {slash, t: at} of slashList) {
+      slash.show(t >= at ? Math.exp(-(t - at) * 3.2) * 1.3 : 0);
+      slash.scale.set(115, 26 + 22 * smooth(at, at + 0.4, t), 1);
+    }
     for (const {piece, from, to} of obstacleList) piece.visible = t > from && t < to;
     seatStart.visible = t < segmentList[1].from + 6;
-    seatEnd.visible = segment.kind === "end";
+    seatEnd.visible = kind === "end";
 
-    // The ceiling, the ground, the sky and the clouds
-    ground.show(camera, ember);
-    ceiling.show(t, camera, bandOf, kickAt(t), ceilingEvent && segment.kind !== "end" ? ceilingEvent.hole : null);
-    ceiling.group.visible = segment.kind !== "flock";
+    // The ceiling, its star of cracks and the flood of light through it
+    ceiling.show(t, camera, bandOf, kickAt(t), ceilingEvent && kind !== "end" ? ceilingEvent.hole : null, press * 30);
+    ceiling.group.visible = kind !== "flock";
+    if (ceilingEvent) {
+      const {breaks} = ceilingEvent;
+      for (const crack of starList) {
+        crack.show(kind === "ceiling" && t < breaks + 0.12 ? smooth(breaks - beatLength * 1.3, breaks, t) : 0, 0.6 + smooth(breaks - 0.3, breaks, t) * 0.5);
+      }
+      const poured = kind === "ceiling" ? smooth(breaks - 0.02, breaks + 0.25, t) * Math.exp(-Math.max(0, t - breaks - 0.3) * 0.5) : 0;
+      flood.visible = poured > 0.01;
+      flood.uniforms.colour.value.set(0xffdca0);
+      flood.uniforms.power.value = poured * 0.13;
+      flood.uniforms.time.value = t;
+    } else flood.visible = false;
+    shafts.visible = kind !== "flock" && !(ceilingEvent && t >= ceilingEvent.breaks);
+    shafts.position.set(0, 0, Math.round(camera.position.z / 200) * 200);
+
+    // The ground, the sky and the clouds
+    ground.show(t, camera, ember, scene.fog.color);
     sky.position.copy(camera.position);
     const wrap = (value, middle, span) => Math.round((middle - value) / span) * span;
     layer.position.set(wrap(0, camera.position.x, 1500), 0, wrap(0, camera.position.z, 1500));
     above.position.set(wrap(0, camera.position.x, 3200), 0, wrap(0, camera.position.z, 3200));
     above.visible = camera.position.y > CEILING + 10;
-    layer.visible = !["perch", "end", "ceiling"].includes(segment.kind);        // the climb begins low, and the lens must not sit in it
+    layer.visible = !["perch", "end", "ceiling"].includes(kind);        // the climb begins low, and the lens must not sit in it
     around.visible = falling;
 
+    // Rain or sparks by the mood, and the streaks of speed
+    const [airTone, airWay] = mood.air;
+    weather.visible = kind !== "end";
+    flow.set(6, airWay < 0 ? -95 : falling ? 46 : 14, airWay < 0 ? 24 : 0);
+    weather.show({t, middle: camera.position, flow, long: airWay < 0 ? 0.035 : 0.022, colour: colour.set(airTone).multiplyScalar(0.55 + kickAt(t) * 0.7), thick: airWay < 0 ? 0.07 : 0.11, span: 55});
+    rush.visible = (kind === "fly" || (kind === "topple" && t > segment.race) || (kind === "ceiling" && t > segment.from + 1.5)) && speed + state.heat * 60 > 20;
+    if (rush.visible) {
+      if (kind === "ceiling") flow.set(0, -150, 0);
+      else flow.set(0, 0, speed * 2.2);
+      rush.show({t, middle: camera.position, flow, long: 0.07, colour: colour.copy(key.color).multiplyScalar(0.22 + kickAt(t) * 0.3), thick: 0.09, span: 46});
+    }
+    boltList.forEach((fork, number) => {
+      fork.visible = bolt > 0.2 && number === ((boltBeat / 4) % boltList.length + boltList.length) % boltList.length;
+      if (!fork.visible) return;
+      const side = (boltBeat / 4) % 2 ? 1 : -1;
+      fork.position.set(camera.position.x + side * (260 + (boltBeat % 7) * 50), -20, camera.position.z - 900 - (boltBeat % 5) * 90);
+      if (kind === "flock") fork.position.x = camera.position.x + side * (520 + (boltBeat % 7) * 40);
+    });
+
     if (birds) {
-      const inFlock = segment.kind === "flock";
+      const inFlock = kind === "flock";
       birds.visible = inFlock;
       if (inFlock) {
         birds.uniforms.haze.value.copy(scene.fog.color);
-        birds.show({u: clamp((t - segment.from) / (segment.to - segment.from)), t, foot: spot.set(0, 0, state.z - 240), middle: headSpot.set(0, 196, state.z - 470),
-                    beat: clamp((t - segment.stroke) / (beatLength * 4)), pulse: kickAt(t), bandOf});
+        birds.show({u: clamp((t - segment.from) / (segment.to - segment.from)), t, foot: spot.set(0, 0, state.z - 240), middle: headSpot.set(-20, 160, state.z - 470),
+                    beat: clamp((t - segment.stroke) / (beatLength * 4)), pulse: kickAt(t), bandOf, wide: isTall ? 600 : 960});
       }
     }
-    debris.show(t);
+    debris.show(t, camera.position, spot.set(state.x, state.y, state.z));
     dust.show(t);
     sparks.show(t);
-    stage.bloom.strength = 0.42 + strongest * 0.14 + now.kick * 0.08;
-    stage.render(t, strongest * 0.45 + now.drop * 0.2);
+    stage.bloom.strength = 0.42 + strongest * 0.14 + now.kick * 0.08 + (name === "gold" ? 0.05 : 0);
+    stage.render(t, Math.min(0.5, strongest * 0.3 + now.drop * 0.2 + (kind === "fly" ? kickAt(t) * 0.12 : 0)));
   }
 
   // Whether the bird's head is outside the picture: what a viewer's eye follows must never be cut off

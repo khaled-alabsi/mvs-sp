@@ -76,22 +76,30 @@ export function buildSteel(colour, {metalness = 0.82, roughness = 0.34, rim = 1,
   return material;
 }
 
-// Cut stone, block by block: each block has worn and chipped edges, grain, rain streaks, cracks and dust on top. For instanced unit boxes.
-export function buildRock(colour, {roughness = 0.9, streak = 1} = {}) {
-  const material = new THREE.MeshStandardMaterial({color: colour, roughness, metalness: 0});
+// The light on the outline of carved stone, and the glow of the lava in the depth; the scene sets them for each frame
+export const stoneLight = {rim: {value: new THREE.Color(0.2, 0.2, 0.2)}, lava: {value: new THREE.Color(1.0, 0.3, 0.03)}};
+
+// Weathered stone: grain, strata, rain streaks, cracks and dust on top. `edged` is for instanced unit boxes, whose edges are then worn and
+// chipped; broken and carved shapes leave it out. `rim` lights the outline of a carved form against what is behind it
+export function buildRock(colour, {roughness = 0.9, streak = 1, edged = true, rim = 0, side = THREE.FrontSide, flat = false} = {}) {
+  const material = new THREE.MeshStandardMaterial({color: colour, roughness, metalness: 0, side, flatShading: flat});
   material.onBeforeCompile = (shader) => {
     shader.uniforms.streak = {value: streak};
+    shader.uniforms.edged = {value: edged ? 1 : 0};
+    shader.uniforms.rimPower = {value: rim};
+    shader.uniforms.rimColour = stoneLight.rim;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${PLACE}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${SET_PLACE}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec3 vSpot, vScale, vNormalLocal, vWorld; uniform float streak;
+        varying vec3 vSpot, vScale, vNormalLocal, vWorld; uniform float streak, edged, rimPower; uniform vec3 rimColour;
         ${NOISE}\n${BUMP}
         float stoneHigh, edgeAt, dustAt;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 room = vScale * 0.5 - abs(vSpot);
         vec3 facing_ = abs(vNormalLocal);
         float edgeFar = facing_.x > 0.6 ? min(room.y, room.z) : facing_.y > 0.6 ? min(room.x, room.z) : min(room.x, room.y);
+        edgeFar = mix(99.0, edgeFar, edged);
         float wear = noise3(vWorld * 0.55) * 1.3 + noise3(vWorld * 2.1) * 0.45;
         edgeAt = 1.0 - smoothstep(0.1, 0.35 + wear * 0.9, edgeFar);
         float fine = clamp(1.0 - length(fwidth(vWorld)) * 0.45, 0.0, 1.0);
@@ -109,7 +117,9 @@ export function buildRock(colour, {roughness = 0.9, streak = 1} = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45, (1.0 - smoothstep(0.0, 0.16 + length(fwidth(vWorld)), edgeFar)) * 0.85);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.29, 0.25), dustAt * 0.3);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        normal = bumpBy(-vViewPosition, normal, stoneHigh * 0.45 * clamp(1.0 - length(fwidth(vWorld)) * 0.3, 0.0, 1.0));`);
+        normal = bumpBy(-vViewPosition, normal, stoneHigh * 0.45 * clamp(1.0 - length(fwidth(vWorld)) * 0.3, 0.0, 1.0));`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        totalEmissiveRadiance += rimColour * rimPower * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);`);
   };
   material.customProgramCacheKey = () => "wings rock";
 

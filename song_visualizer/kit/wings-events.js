@@ -6,15 +6,19 @@ import {buildPuffs} from "./wings-world.js";
 import {clamp, mix} from "./song.js";
 
 // Blocks that fly from their moment on: `list` holds {t, x, y, z, vx, vy, vz, size, life, colour}
-export function buildDebris(list, random, material, {fall = 40} = {}) {
+export function buildDebris(list, random, material, shape, {fall = 40} = {}) {
   const sorted = [...list].sort((one, two) => one.t - two.t);
   const most = 1400;
-  const mesh = buildCopies(new THREE.BoxGeometry(1, 1, 1), material, Array.from({length: most}, () => ({colour: 0x8a9082})));
+  const mesh = buildCopies(shape, material, Array.from({length: most}, () => ({colour: 0xa49a8c})));
   mesh.frustumCulled = false;
   const seedList = sorted.map(() => [random() * 6, random() * 6, (random() - 0.5) * 7, (random() - 0.5) * 7, 0.4 + random(), 0.3 + random() * 0.8, 0.5 + random()]);
   const part = new THREE.Object3D();
-  mesh.show = (t) => {
+  const [sight, away] = [new THREE.Vector3(), new THREE.Vector3()];
+  // `eye` and `mark`: the lens and the bird. A block on the line between them gives way, so no stone covers the bird
+  mesh.show = (t, eye, mark) => {
     let count = 0;
+    sight.copy(mark).sub(eye);
+    const long = sight.lengthSq() || 1;
     for (let number = 0; number < sorted.length && count < most; number += 1) {
       const piece = sorted[number];
       const age = t - piece.t;
@@ -25,7 +29,9 @@ export function buildDebris(list, random, material, {fall = 40} = {}) {
       part.position.set(piece.x + piece.vx * age, Math.max(y, piece.size * 0.3), piece.z + piece.vz * age);
       const turned = y > piece.size * 0.3 ? age : 0.8;
       part.rotation.set(a + c * turned, b + d * turned, a * b);
-      part.scale.set(w, h, deep).multiplyScalar(piece.size * clamp((piece.life - age) * 3));
+      const share = clamp(away.copy(part.position).sub(eye).dot(sight) / long);
+      const off = away.copy(sight).multiplyScalar(share).add(eye).distanceTo(part.position);
+      part.scale.set(w, h, deep).multiplyScalar(piece.size * clamp((piece.life - age) * 3) * clamp((off - piece.size) / 14));
       part.updateMatrix();
       mesh.setMatrixAt(count, part.matrix);
       count += 1;
@@ -250,34 +256,36 @@ export function buildFlock(count, random) {
         spot.y += sin(go * 3.14159) * (30.0 + aOne.z * 70.0);
         return spot;
       }
-      // The one great wing, as a falcon's is seen from the front: an arm with a row of pointed feathers hanging from it, and from its wrist
-      // nine long fingers that fan out, each apart from the next
+      // The one great wing: its front edge runs from the shoulder up to the elbow, along to the wrist and out to the tip, and from that edge hang
+      // twenty-two long pointed feathers, each apart from the next, turning from straight down at the shoulder to outwards and up at the tip
+      vec2 edgeAt(float k) {
+        vec2 shoulder = vec2(0.0, -0.02), elbow = vec2(0.24, 0.17), wrist = vec2(0.46, 0.14), tip = vec2(0.68, 0.24);
+        if (k < 0.36) return mix(shoulder, elbow, k / 0.36);
+        if (k < 0.66) return mix(elbow, wrist, (k - 0.36) / 0.3);
+        return mix(wrist, tip, (k - 0.66) / 0.34);
+      }
       vec3 wingAt() {
         vec2 at;
         float along;
-        if (aOne.w < 0.46) {
-          float s = aOne.x;
-          float quill = fract(s * 11.0);                  // of the eleven hanging feathers, where across one of them
-          float hang = (0.085 + 0.075 * s) * (1.0 - pow(abs(quill - 0.5) * 2.0, 2.0) * 0.45);
-          float c = pow(aOne.y, 1.5);
-          at = vec2(s * 0.22, 0.012 + sin(s * 2.1) * 0.085 - c * hang * 1.15 * (aOne.z < 0.2 ? 0.25 : 1.0));
-          along = s * 0.4;
+        if (aOne.w < 0.14) {
+          along = aOne.x;
+          at = edgeAt(along) + vec2(0.0, (aOne.y - 0.4) * 0.038 * (1.0 - along * 0.6));
         } else {
-          float number = floor(aOne.x * 9.0), share = number / 8.0;
+          float k = floor(aOne.x * 22.0) / 21.0;
           float run = aOne.y;
-          float turn = mix(-1.05, 0.62, share);
-          float long_ = mix(0.17, 0.33, sin(share * 2.5));
-          float thick = 0.022 * sin(min(1.0, run * 1.05 + 0.14) * 3.14159) + 0.003;
-          vec2 root = vec2(0.2 + share * 0.035, 0.012 + sin(2.1) * 0.085 - (1.0 - share) * 0.085);
+          float outer = clamp((k - 0.55) / 0.45, 0.0, 1.0);
+          float turn = k < 0.55 ? mix(-1.75, -1.4, k / 0.55) : mix(-1.4, 0.42, outer);
+          float long_ = k < 0.55 ? 0.19 + k * 0.1 : 0.245 + 0.14 * sin(outer * 2.3);
+          float half_ = 0.021 * (1.0 - pow(run, 3.0)) * (0.55 + 0.45 * min(1.0, run * 4.0)) + 0.0012;
           vec2 way = vec2(cos(turn), sin(turn));
-          at = root + way * long_ * run + vec2(-way.y, way.x) * ((aOne.z - 0.5) * 2.0 * thick - run * run * 0.035);
-          along = 0.4 + run * 0.6;
+          at = edgeAt(k * 0.97) + way * long_ * run + vec2(-way.y, way.x) * ((aOne.z - 0.5) * 2.0 * half_);
+          along = k;
         }
         float level = bands[int(min(along, 0.999) * 16.0)];
         float stroke = sin(beat * 6.2832) * (beat < 0.5 ? 1.0 : 1.45);
-        float x = (at.x - 0.25) * wide * 1.7 * (1.0 + level * 0.04 * along);         // one wing: its root at the left, its tip at the right
-        float y = at.y * wide * 1.45 + stroke * pow(along, 1.4) * wide * 0.2;
-        float z = sin(beat * 6.2832 + 1.2) * along * wide * 0.1 + along * along * wide * 0.05 + (aTwo.x - 0.5) * 12.0;
+        float x = (at.x - 0.47) * wide * (1.0 + level * 0.025 * along);
+        float y = at.y * wide + stroke * pow(along, 1.4) * wide * 0.13;
+        float z = sin(beat * 6.2832 + 1.2) * along * wide * 0.08 + along * along * wide * 0.04 + (aTwo.x - 0.5) * 6.0;
         return middle + vec3(x, y, z);
       }
       void main() {
@@ -294,7 +302,7 @@ export function buildFlock(count, random) {
         float flap = sin(time * (11.0 + aOne.w * 5.0) + aOne.z * 40.0) * (0.75 - form * 0.45);
         local.y += sin(flap) * out_ * 0.85;
         local.x *= cos(flap * 0.6);
-        float size = (1.5 + pow(aTwo.z, 3.0) * 3.2) * smoothstep(0.0, 0.06 + aTwo.y * 0.3, u) * (1.0 + pulse * 0.25) * mix(1.0, 1.9, form);
+        float size = (1.5 + pow(aTwo.z, 3.0) * 3.2) * smoothstep(0.0, 0.06 + aTwo.y * 0.3, u) * (1.0 + pulse * 0.25) * mix(1.0, 1.5, form) * mix(1.0, wide / 1000.0, form);
         vec3 world = spot + (right * local.x + up * local.y - forward * local.z) * size;
         vec4 seen = viewMatrix * vec4(world, 1.0);
         vSeen = seen.xyz; vTone = aOne.w; vFar = -seen.z; vForm = form;
@@ -318,7 +326,8 @@ export function buildFlock(count, random) {
   }));
   mesh.frustumCulled = false;
   mesh.uniforms = uniforms;
-  mesh.show = ({u, t, foot, middle, beat, pulse, bandOf}) => {
+  mesh.show = ({u, t, foot, middle, beat, pulse, bandOf, wide}) => {
+    uniforms.wide.value = wide;
     uniforms.u.value = u;
     uniforms.time.value = t;
     uniforms.foot.value.copy(foot);
