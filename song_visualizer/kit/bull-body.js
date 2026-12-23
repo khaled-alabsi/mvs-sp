@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {BONES, buildEyeGround, buildSkinShape, EYE, EYE_WAY, NOSTRIL} from "./bull-shape.js";
 
-export const HOLES = 6;
+export const HOLES = 10;
 export const HEART = new THREE.Vector3(1.6, 8.0, 0);
 
 const NOISE = `

@@ -5,12 +5,13 @@
 import * as THREE from "three";
 import {Reflector} from "three/addons/objects/Reflector.js";
 import {buildFireballs} from "../kit/arsenal.js";
-import {buildBlows, KINDS, stormSpot} from "../kit/bull-blows.js";
+import {buildBlows, KINDS, POWERS, stormSpot} from "../kit/bull-blows.js";
+import {buildPath} from "../kit/bull-path.js";
 import {buildBullBody, buildBullUniforms, HEART, HOLES} from "../kit/bull-body.js";
 import {EYE, EYE_WAY, NOSTRIL} from "../kit/bull-shape.js";
 import {buildTowers, buildWave} from "../kit/bull-events.js";
 import {buildCyclone} from "../kit/bull-cyclone.js";
-import {blendPose, chargePose, holdPose, hitPose, LEG_LONG, roarPose, stampPose, standPose, WALK_REACH, WALK_STANCE, walkPose} from "../kit/bull-poses.js";
+import {blendPose, chargePose, gaitPose, holdPose, hookPose, hitPose, knockPose, LEG_LONG, roarPose, stampPose, standPose, WALK_REACH, WALK_STANCE, walkPose} from "../kit/bull-poses.js";
 import {buildChasm, buildCracks, buildForeground, buildGuests, buildLeftovers, buildPlain, buildSaltTowers, buildSky, buildSlabs, mixMood, readMood} from "../kit/bull-world.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -36,7 +37,10 @@ const TARGETS = [[1.6, 9.5, 3.0, "chest"], [-1.0, 8.6, 2.4, "spine"], [3.4, 10.2
                  [5.4, 10.4, 2.7, "neck1"], [-5.6, 7.8, 2.5, "hips"], [3.2, 7.4, 3.2, "chest"], [1.0, 6.6, 2.7, "chest"], [-2.6, 10.6, 1.3, "spine"],
                  [3.4, 4.6, 3.1, "fUp"], [-5.0, 5.8, 2.6, "rThigh"], [9.2, 9.2, 1.7, "head"], [7.0, 9.4, 1.9, "neck2"]];
 // The first holes open onto the heart and ribs
-const HOLE_SPOTS = [[1.6, 8.3, 3.0, 1.6], [0.0, 9.5, -2.7, 1.1], [3.0, 8.2, -2.9, 1.0], [-1.2, 8.8, 2.4, 1.0], [1.5, 7.0, -2.8, 0.9], [-5.0, 8.9, 1.9, 0.75]];
+const HOLE_SPOTS = [[1.6, 8.3, 3.0, 1.75], [0.0, 9.5, -2.7, 1.4], [3.0, 8.2, -2.9, 1.25], [-1.2, 8.8, 2.4, 1.2], [1.5, 7.0, -2.8, 1.05], [-5.0, 8.9, 1.9, 1.0],
+                    [2.8, 12.2, 1.5, 1.1], [-4.7, 9.2, -2.1, 1.1], [5.3, 10.3, 2.6, 0.95], [-2.6, 10.4, -1.5, 1.0]];
+// Where a blow meets his horns
+const HORN_SPOT = [11.0, 11.4, 2.6];
 
 // The points that must stay in a picture that shows all of him, and those of his head
 const BODY_POINTS = [["head", 11.0, 6.9, 0], ["head", 12.05, 13.8, 2.7], ["head", 12.05, 13.8, -2.7], ["chest", 2.8, 14.4, 0], ["hips", -8.7, 10.2, 0], ["tail4", -10, 3.6, 0],
@@ -101,6 +105,7 @@ export function buildBull({renderer, song, random}) {
   let part = -1;
   let kind = null;
   let lastBlow = -9;
+  let countInPart = 0;
   pulseList.forEach(({t, s}, number) => {
     if (t < startAt - 0.2 || t > endAt - 0.8 || eventList.some((event) => t > event.from - 0.9 && t < event.to + 0.9)) return;
     const here = partAt(t + 0.1);
@@ -109,10 +114,12 @@ export function buildBull({renderer, song, random}) {
       part = here;
       if (!bag.length) bag = KINDS.map((name) => [random(), name]).sort().map(([, name]) => name);
       kind = bag.shift();
+      countInPart = 0;
     }
     if (t - lastBlow < gap * 0.92) return;
     lastBlow = t;
-    blowList.push({t, kind, strength: clamp(s), number});
+    countInPart += 1;
+    blowList.push({t, kind: countInPart % 3 ? kind : "ball", strength: clamp(s), number});      // every third one is the wrecking ball
   });
   if (storm) KINDS.forEach((name, turn) => blowList.push({t: hitAt + turn * 0.015, arrive: pulseList[firstStorm + turn].t, turn, kind: name, strength: 1, isStorm: true}));
   blowList.sort((one, two) => one.t - two.t);
@@ -129,9 +136,21 @@ export function buildBull({renderer, song, random}) {
     blow.seed = random();
   });
 
-  // 3. The holes that open, one after another, and where their first blows strike
+  // every third wrecking ball he meets himself: his horns hook it back up where it came from
+  blowList.filter((blow) => blow.kind === "ball" && !blow.isStorm).forEach((blow, number) => {
+    blow.isMet = number % 3 === 2;
+    if (!blow.isMet) return;
+    const [x, y, z] = HORN_SPOT;
+    blow.spot.set(x, y, z * blow.side);
+    blow.way.set(0.25, 0.18, blow.side).normalize();
+    blow.bone = "head";
+  });
+
+  // 3. The holes that open, one after another, and where their first blows strike: the heavy ones, spread over the song
+  const heavyList = blowList.filter((blow) => !blow.isStorm && !blow.isMet && POWERS[blow.kind] >= 1.9);
+  const breakList = heavyList.length >= HOLES ? heavyList : blowList.filter((blow) => !blow.isStorm && !blow.isMet);
   const holeList = HOLE_SPOTS.map(([x, y, z, radius], number) => {
-    const blow = blowList[Math.min(blowList.length - 1, [2, 5, 11, 17, 24, 31][number])];
+    const blow = breakList[Math.floor((number * breakList.length) / HOLES)];
     if (!blow.isStorm) {
       blow.spot.set(x, y, z);
       blow.side = Math.sign(z);
@@ -155,7 +174,7 @@ export function buildBull({renderer, song, random}) {
     for (const blow of blowList) {
       const away = point.distanceTo(blow.spot);
       const wobble = Math.sin(point.x * 1.7 + blow.seed * 9) * Math.sin(point.y * 1.9 + blow.seed * 4) * 0.8;
-      if (away + wobble < 1.5 + blow.size * 1.3) found = Math.min(found, blow.t + Math.max(away + wobble, 0) / 7);
+      if (!blow.isMet && away + wobble < 1.2 + blow.size * 1.2 + (POWERS[blow.kind] - 1) * 0.45) found = Math.min(found, blow.t + Math.max(away + wobble, 0) / 7);
     }
     crackList.setX(index, found);
   }
@@ -215,11 +234,10 @@ export function buildBull({renderer, song, random}) {
       for (let number = 0; number < 5; number += 1) extraList.push({dust: [t + number * 0.03, runAt(t) - 8 + random() * 9, 0.3, (number % 2 ? 1 : -1) * (2.4 + random() * 2), 0.6 + random() * 0.8, 0.9, [-6 - random() * 6, 2.5, (random() - 0.5) * 7]]});
     }
   }
-  const blows = buildBlows(blowList, random, {listEvent: extraList, isTall});
-  scene.add(blows.group);
-
-  // 5. The poses
-  const poseAt = (t) => {
+  // 5. His way over the plain between the blows, and the poses. `isCalm`: without what the blows do to him, for the camera
+  const path = buildPath({stopList: blowList.filter((blow) => !blow.isStorm).map((blow) => ({t: blow.t, rest: POWERS[blow.kind] >= 1.9 ? 1.1 : 0.7})), levelAt: (t) => song.parts[Math.max(0, partAt(t))].level,
+    isHeld: (t) => eventList.some((event) => t > event.from - 0.5 && t < event.to + 0.3), beatLong: (pulseList.at(-1).t - pulseList[0].t) / (pulseList.length - 1), from: startAt, to: endAt - 0.4, seconds: song.seconds, random});
+  const poseAt = (t, isCalm = false) => {
     const beat = beatAt(t);
     const nod = beat.power * Math.exp(-beat.age * 7) * smooth(startAt - 1, startAt, t) * smooth(endAt + 0.5, endAt - 0.5, t);
     let pose = standPose(t);
@@ -235,10 +253,13 @@ export function buildBull({renderer, song, random}) {
       const walked = Math.min(t, WALK_END - 0.3) + (clamp((t - WALK_END + 0.3) / 1.2) * (1 - clamp((t - WALK_END + 0.3) / 1.2) / 2)) * 1.2;
       pose = blendPose({...walkPose(phase), x: speed * (walked - (WALK_END + 0.3))}, pose, rest);
     } else {
+      const step = path.at(t);
+      if (isCalm) return {...standPose(0), x: eventAt(t) ? 0 : path.softAt(t)};
+      if (step.much > 0) pose = blendPose(pose, gaitPose(step.gait, step.phase), clamp(step.much * 1.6));
       // while nothing reaches him he paws the ground, one fore hoof and then the other, his head going down with it
       const turn = (t - WALK_END) / PAW_EVERY;
       const share = (t - WALK_END - Math.floor(turn) * PAW_EVERY) / 1.5;
-      const isFree = t > WALK_END + 1.5 && t < endAt - 1 && !eventAt(t) && !eventAt(t + 2) && !blowList.some((blow) => t > blow.t - 1.3 && t < blow.t + 1.8);
+      const isFree = t > WALK_END + 1.5 && step.much === 0 && t < endAt - 1 && !eventAt(t) && !eventAt(t + 2) && !blowList.some((blow) => t > blow.t - 1.3 && t < blow.t + 1.8);
       if (isFree && share < 1) {
         const much = Math.sin(share * Math.PI) ** 0.5;
         const stroke = (share * 2) % 1;
@@ -250,18 +271,25 @@ export function buildBull({renderer, song, random}) {
     }
     for (const blow of blowList) {
       const age = t - blow.t;
-      if (age < -0.5 || age > 1.7 || blow.isStorm) continue;
+      if (age < -0.95 || age > 2.6 || blow.isStorm) continue;
+      if (blow.isMet) {
+        const hook = hookPose(age, blow.side);
+        for (const [key, value] of Object.entries(hook)) pose[key] = (pose[key] ?? 0) + value;
+        continue;
+      }
       if (age < 0) { pose = blendPose(pose, {...pose, neck: pose.neck - 0.1, head: pose.head - 0.08}, smooth(-0.5, -0.05, age)); continue; }
-      const force = smooth(0, 0.07, age) * Math.exp(-age * 3.2) * (0.75 + blow.size * 0.5);
-      const hit = hitPose(force, blow.side);
+      const power = POWERS[blow.kind] * (0.8 + blow.size * 0.2);
+      const hit = knockPose(age, power, blow.side);
       for (const [key, value] of Object.entries(hit)) {
         if (key !== "legs") pose[key] = (pose[key] ?? 0) + value;
       }
-      pose.legs = blendPose(pose, hit, 1).legs;
-      const stamp = smooth(0.55, 0.95, age) * smooth(1.2, 1.05, age);
-      if (stamp > 0) pose = blendPose(pose, {...pose, ...stampPose(stamp, blow.number % 2 ? 0 : 1)}, clamp(stamp * 1.3));
+      // his legs belong to the blow until he goes on
+      pose.legs = blendPose(pose, hit, smooth(0, 0.05, age) * smooth(1.35, 0.85, age)).legs;
+      const stamp = smooth(0.8, 1.0, age) * smooth(1.25, 1.1, age);
+      if (stamp > 0 && path.at(t).much < 0.05) pose = blendPose(pose, {...pose, ...stampPose(stamp, blow.number % 2 ? 0 : 1)}, clamp(stamp * 1.3));
     }
     const event = eventAt(t);
+    if (t > WALK_END + 0.9) pose.x = event ? 0 : path.xAt(t);
     if (charge && t >= charge.from && t < charge.to) {
       const stride = (beat.number + beat.share) / 2;
       pose = {...chargePose(stride), x: runAt(t)};
@@ -285,9 +313,22 @@ export function buildBull({renderer, song, random}) {
       pose = blendPose(pose, {...standPose(0), breath: breath * 1.8, neck: 0.05 + breath * 0.07, head: breath * 0.08, jaw: 0.02, tail: 0, turn: 0, tailSide: 0}, smooth(endAt, endAt + 1.2, t));
     }
     pose.beat = beat.power * Math.exp(-beat.age * 6);
+    if (t > endAt) pose.x = path.xAt(t);
 
     return pose;
   };
+
+  // Where each blow finds him: he may be running then. What flies lives in places of his way, and that way is laid under each picture anew
+  for (const blow of blowList) {
+    blow.x = blow.isStorm ? 0 : path.xAt(blow.t);
+    bull.pose(poseAt(blow.t - 0.005));
+    blow.at = blow.isStorm ? blow.spot : bull.where(blow.bone, blow.spot, new THREE.Vector3());
+  }
+  const flying = new THREE.Group();
+  const flownList = blowList.map((blow) => ({...blow, spot: blow.at}));
+  const blows = buildBlows(flownList, random, {listEvent: extraList, isTall});
+  flying.add(blows.group);
+  scene.add(flying);
 
   // Steam from his nostrils, more when he works hard
   const steamList = [];
@@ -307,7 +348,7 @@ export function buildBull({renderer, song, random}) {
     }
   }
   const steam = buildFireballs(steamList, {most: 40, mist: [0.3, 0.3, 0.36], clear: 4});
-  scene.add(steam);
+  flying.add(steam);
 
   // 6. The light: one sun or moon with long shadows, the sky's own light, and the sky mirrored in the glaze
   const hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 1);
@@ -395,7 +436,10 @@ export function buildBull({renderer, song, random}) {
       const last = spanList.pop();
       spanList.push({from: last.from, to: event.from}, {from: event.to, to: last.to});
     }
-    const kinds = ["mid", "close", "mid", "far"];
+    const kinds = ["strike", "mid", "strike", "strike", "far", "mid"];
+    const beatOf = (when) => pulseList.findIndex((pulse) => pulse.t >= when - 0.02);
+    let closeNext = false;
+    let heavySeen = 0;
     let place = 0;
     let guestBag = [];
     let lastView = "";
@@ -404,14 +448,27 @@ export function buildBull({renderer, song, random}) {
       while (t < span.to - 1.2) {
         const isCalm = song.parts[partAt(t + 0.1)].level < CALM;
         const number = pulseList.findIndex((pulse) => pulse.t >= t);
+        // a picture starts four beats before a blow and ends after it, so the blow is seen coming and seen landing, and never falls on a cut
+        const blow = blowList.find((item) => !item.isStorm && item.t >= t - 0.05 && item.t < t + 3.2);
+        const next = blowList.find((item) => !item.isStorm && item.t > (blow ? blow.t + 0.1 : t + 2.4) && item.t < span.to);
+        const isBroken = blow && !blow.isMet && POWERS[blow.kind] >= 1.9;
         let end = pulseList[number + (isCalm ? 14 : 8)]?.t ?? span.to;
-        if (end > span.to - 2.6) end = span.to;
-        const group = kinds[place++ % kinds.length];
+        if (next) end = Math.min(end, pulseList[beatOf(next.t) - 4]?.t ?? end);
+        // after every third heavy blow the picture goes close to what it broke
+        const goesClose = isBroken && !closeNext && heavySeen++ % 3 === 0;
+        if (blow && goesClose) end = Math.min(end, pulseList[beatOf(blow.t) + 2]?.t ?? end);
+        // a close picture ends before the next blow is on its way, since nobody would see it come
+        if (closeNext && blow) end = Math.min(end, pulseList[beatOf(blow.t) - (blow.kind === "ball" ? 4 : 3)]?.t ?? end);
+        if (end < t + 0.85) end = pulseList[number + (closeNext ? 2 : 3)]?.t ?? span.to;
+        if (end > span.to - 1.4) end = span.to;
+        const group = closeNext || (!blow && place % 3 === 1) ? "close" : blow && isBroken ? "strike" : kinds[place % kinds.length];
+        place += 1;
         const holes = holeList.filter((hole) => hole.t < t).length;
-        const choices = {close: ["crack", "head", ...(holes ? ["heart"] : []), "eye", "crack"], mid: ["profile", "front", "low", "rear", "quarter"], far: ["far", "star", "wide"]}[group];
-        let view = draw(group, choices);
-        if (view === lastView || (view === "heart" && !holes)) view = draw(group, choices);
+        const choices = {close: ["crack", ...(holes ? ["heart"] : []), "crack", "head", "eye"], mid: ["profile", "front", "low", "rear", "quarter"], far: ["far", "wide", "star"], strike: ["strike", "strike-low", "strike-behind", "strike", "strike-high"]}[group];
+        let view = closeNext ? "crack" : blow?.kind === "ball" ? "swing" : draw(group, choices);
+        if ((view === lastView && view !== "swing") || (view === "heart" && !holes)) view = draw(group, choices);
         if (view === "heart" && !holes) view = "crack";
+        closeNext = Boolean(goesClose);
         lastView = view;
         if (view === "eye") end = Math.min(end, pulseList[number + 4]?.t ?? end);
         let guest = null;
@@ -420,7 +477,7 @@ export function buildBull({renderer, song, random}) {
           if (isCalm || random() < 0.35) guest = guestBag.shift();
           if (guest === "water" && !["profile", "quarter", "front", "wide"].includes(view)) view = "quarter";
         }
-        add(t, view, {guest});
+        add(t, view, {guest, ...(blow ? {side: blow.side} : {})});
         t = end;
       }
     }
@@ -493,8 +550,26 @@ export function buildBull({renderer, song, random}) {
     const drift = (share - 0.5) * (shot.lean < 0.5 ? -1 : 1);
     const turned = (azimuth) => (isTall ? azimuth * 0.55 : azimuth);      // a tall picture sees him more from the front
     const run = runAt(t);
+    const here = bull.group.position.x;
     camera.up.set(0, 1, 0);
+    // a blow comes from the side `s`: the picture holds him and the air it comes through
+    const coming = [...BODY_POINTS, [null, here + 2, 10, s * (isTall ? 9 : 15)], [null, here + 1, 0, s * (isTall ? 8 : 12)]];
     switch (shot.view) {
+      case "strike": frame(coming, s * (isTall ? 14 : 26) + drift * 12, 4, {fov: 44, fill: 0.88 + share * 0.05, shift: 0.05}); break;
+      // the wrecking ball comes down from far up: the picture holds the arc of its last second, seen from low
+      // and rushes in with it, so that he fills the picture as it lands
+      case "swing": {
+        const ball = blowList.find((blow) => blow.kind === "ball" && blow.t > shot.t);
+        const near = ball ? smooth(ball.t - 0.32, ball.t + 0.12, t) : 1;
+        // a tall picture is narrow: there it stays wide enough for the ball itself, and sees him more from the side it comes from
+        const air = [[null, here + 2, 21 - near * 7, s * ((isTall ? 16 : 21) - near * (isTall ? 5 : 13))], [null, here + 1, 0, s * (isTall ? 11 - near * 2 : 13 - near * 6)]];
+        frame([...BODY_POINTS, ...air], s * (isTall ? 34 : 26 + shot.lean * 18) + drift * 10, shot.lean < 0.5 ? -7 : 4, {fov: 54 - near * 6, fill: 0.92 - near * 0.04, shift: 0.02});
+        break;
+      }
+      case "strike-low": frame(coming, s * (isTall ? 20 : 34) + drift * 8, -13, {fov: 60, fill: 0.92, shift: 0.02}); break;
+      case "strike-high": frame(coming, s * (isTall ? 26 : 50) + drift * 14, 30, {fov: 46, fill: 0.9, shift: 0.02}); break;
+      // over his far side, so what strikes comes at the lens
+      case "strike-behind": frame(BODY_POINTS, -s * (isTall ? 42 : 62) + drift * 12, 7, {fov: 44, fill: isTall ? 0.84 : 0.74, shift: 0.1}); break;
       case "profile": frame(BODY_POINTS, turned(88 * s) + drift * 16, 5, {fov: 34, fill: 0.86, shift: isTall ? 0.02 : 0.1}); break;
       case "quarter": frame(BODY_POINTS, s * (isTall ? 30 : 48) + drift * 22, 9, {fov: 42, fill: 0.88, shift: 0.06}); break;
       case "front": frame(BODY_POINTS, s * (isTall ? 14 : 22) + drift * 18, 2, {fov: 46, fill: 0.82 + share * 0.05, shift: 0.02}); break;
@@ -509,8 +584,8 @@ export function buildBull({renderer, song, random}) {
       case "star": {
         const turn = shot.lean * 6 + age * 0.09;
         camera.fov = 46;
-        eye.set(Math.cos(turn) * 14, (isTall ? 84 : 72) - age * 3, Math.sin(turn) * 14);
-        look.set(0, 0, 0);
+        eye.set(here + Math.cos(turn) * 14, (isTall ? 84 : 72) - age * 3, Math.sin(turn) * 14);
+        look.set(here, 0, 0);
         camera.up.set(-Math.cos(turn), 0, -Math.sin(turn));
         break;
       }
@@ -632,10 +707,15 @@ export function buildBull({renderer, song, random}) {
       const event = eventAt(t);
       const {mood, name} = moodAt(t);
       const ending = smooth(endAt, endAt + 2.5, t);
-      const run = runAt(t);
+      // the plain is laid anew under each picture, so that he crosses its middle halfway through; what flies and lies moves with his way
+      const laid = event || shot.t < startAt - 1 ? 0 : path.xAt(shot.t + length / 2);
+      flying.position.x = -laid;
+      flying.updateMatrixWorld(true);
 
       // 1. The bull
       const pose = poseAt(t);
+      if (!event) pose.x -= laid;
+      const run = pose.x;
       bull.pose(pose);
       const landed = blowList.reduce((sum, blow) => sum + (blow.isStorm ? 0 : smooth(blow.t, blow.t + 0.6, t)), 0) / Math.max(1, blowList.filter((blow) => !blow.isStorm).length);
       uniforms.uNow.value = t;
@@ -665,7 +745,7 @@ export function buildBull({renderer, song, random}) {
       const recent = blowList.filter((blow) => blow.t <= t && t - blow.t < 1.4).slice(-4);
       plain.uniforms.uRings.value.forEach((ring, index) => {
         const blow = recent[index];
-        if (blow) ring.set(-blow.spot.z * 0.3, blow.spot.x * 0.3, t - blow.t, 0.7);
+        if (blow) ring.set(-blow.spot.z * 0.3, blow.x - laid + (blow.at.x - blow.x) * 0.3, t - blow.t, 0.7);
         else ring.set(0, 0, -1, 0);
       });
       chasm.show(t, {open: torn, far: torn > 0 ? 9 + smooth(split.from + 0.5, split.to, t) * 11 + thump * 1.3 : 0, beat: thump, from: split?.from ?? 0, eye: camera.position});
@@ -676,7 +756,14 @@ export function buildBull({renderer, song, random}) {
       mirror.visible = shot.guest === "water" && !event;
 
       // 3. The camera, and then what stands before it
+      // it is set by where he would stand with no blow, softly, so that a blow is seen to throw him through the picture
+      const isSteady = !event && t > startAt - 0.5 && t < endAt && !["eye", "crack", "heart", "star"].includes(shot.view);
+      if (isSteady) {
+        const calm = poseAt(t, true);
+        bull.pose({...calm, x: calm.x - laid});
+      }
       placeCamera(t, shot, length);
+      if (isSteady) bull.pose(pose);
       if (aimed) {
         camera.position.set(aimed[0], aimed[1], aimed[2]);
         camera.lookAt(aimed[3], aimed[4], aimed[5]);
@@ -699,18 +786,20 @@ export function buildBull({renderer, song, random}) {
         const far = forward.length() * share;
         forward.normalize();
         const half = far * Math.tan(((isTall ? Math.min(95, camera.fov * 1.45) : camera.fov) * Math.PI) / 360) * camera.aspect;
-        return into.set(eye.x + forward.x * far - forward.z * off * half, 0, eye.z + forward.z * far + forward.x * off * half);
+        // it stands still while the camera goes with him
+        return into.set(eye.x - (event ? 0 : run) + forward.x * far - forward.z * off * half, 0, eye.z + forward.z * far + forward.x * off * half);
       };
       guests.show(t, event || aimed ? null :isDistant && !shot.guest ? "birds" : shot.guest, {age: t - shot.t, beat: thump, before, eye, isDistant, opening: shot.opening,
         backAt: (share, side, into) => bull.where(share < 0.3 ? "hips" : share < 0.55 ? "spine" : "chest", away.set(-6.5 + share * 11, share > 0.6 ? 14.8 - (share - 0.6) * 5 : 11.1 + share * 0.9, side * 1.4), into)});
       foreground.show(isDistant && !event, before, shot.side);
-      const shakeList = blowList.filter((blow) => t >= blow.t && t - blow.t < 0.8);
-      let shake = shakeList.reduce((most, blow) => Math.max(most, Math.exp(-(t - blow.t) * 7) * 0.45), 0) + (event ? thump * 0.3 : thump * 0.05);
+      const shakeList = [...blowList.map((blow) => ({t: blow.t, power: POWERS[blow.kind]})), ...blows.thudList.map((thud) => ({t: thud.t, power: thud.power * 0.4}))].filter((blow) => t >= blow.t && t - blow.t < 1.2);
+      const jolt = shakeList.reduce((most, blow) => Math.max(most, Math.exp(-(t - blow.t) * 5.5) * blow.power), 0);
+      let shake = jolt * 0.42 + (event ? thump * 0.3 : thump * 0.05);
       if (t > roarAt) shake += Math.exp(-(t - roarAt) * 1.3) * 0.8;
       const near = eye.distanceTo(look) / 40;
       eye.x += Math.sin(t * 47) * shake * near;
       eye.y += Math.sin(t * 59 + 1) * shake * near;
-      camera.fov *= 1 - thump * 0.02;
+      camera.fov *= 1 - thump * 0.02 - Math.min(jolt, 3) * 0.022;
       camera.lookAt(look);
       if (aimed) camera.lookAt(aimed[3], aimed[4], aimed[5]);
       camera.updateMatrixWorld();
@@ -730,7 +819,7 @@ export function buildBull({renderer, song, random}) {
       plain.uniforms.uLow.value.copy(mood.low);
       plain.uniforms.uTop.value.copy(mood.top);
       plain.uniforms.uNow.value = t;
-      plain.uniforms.uDull.value = isRunning ? 1 : 0;      // in the charge the sun's spot on the wet salt would wash him out
+      plain.uniforms.uDull.value = 1;      // the light's glaring spot on the wet salt would wash out what strikes him
       scene.fog.density = shot.view === "star" ? 0.0012 : isRunning ? 0.004 : 0.0028;
       hemi.color.copy(mood.sky);
       hemi.groundColor.copy(mood.ground);
@@ -748,9 +837,12 @@ export function buildBull({renderer, song, random}) {
       rimLight.color.copy(mood.rim);
       rimLight.intensity = 1.6 + thump * 0.8;
       const struck = blowList.findLast((blow) => blow.t <= t && t - blow.t < 1);
-      strike.intensity = struck ? Math.exp(-(t - struck.t) * 6) * (struck.isStorm ? 45 : struck.kind === "bolt" ? 50 : 80) * (isCharge ? 0.25 : 1) : 0;
-      if (struck) strike.position.copy(struck.spot).addScaledVector(struck.way, 3);
-      belowLight.position.set(0, torn > 0.04 ? -7 : 1.2, torn > 0.04 ? 0 : 5);
+      strike.intensity = struck ? Math.exp(-(t - struck.t) * 6) * (struck.isStorm ? 45 : struck.kind === "bolt" ? 50 : 45 + POWERS[struck.kind] * 35) * (isCharge ? 0.25 : 1) : 0;
+      if (struck) {
+        strike.position.copy(struck.at).addScaledVector(struck.way, 3);
+        if (!struck.isStorm) strike.position.x -= laid;
+      }
+      belowLight.position.set(event ? 0 : run, torn > 0.04 ? -7 : 1.2, torn > 0.04 ? 0 : 5);
       belowLight.intensity = torn > 0.04 ? 45 + thump * 60 : mood.night * (1 - ending) * (30 + thump * 70);
 
       // 5. What flies, after the camera stands, since what is too near it is left out
