@@ -241,7 +241,7 @@ export function buildFlock(count, random) {
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 aOne, aTwo; uniform float u, time, wide, beat, pulse; uniform vec3 foot, middle; uniform float bands[16];
-      varying vec3 vSeen; varying float vTone, vHot, vFar, vForm;
+      varying vec3 vSeen; varying float vTone, vHot, vFar, vForm, vWave;
       // the storm: a turning column that widens upwards
       vec3 stormAt(float at) {
         float high = pow(aOne.y, 0.8);
@@ -256,8 +256,9 @@ export function buildFlock(count, random) {
         spot.y += sin(go * 3.14159) * (30.0 + aOne.z * 70.0);
         return spot;
       }
-      // The one great wing: its front edge runs from the shoulder up to the elbow, along to the wrist and out to the tip, and from that edge hang
-      // twenty-two long pointed feathers, each apart from the next, turning from straight down at the shoulder to outwards and up at the tip
+      // The two great wings, the falcon between them as their body. Each front edge runs from the shoulder up to the elbow, along to the wrist and
+      // out to the tip. Under it the birds overlap to a closed surface near the shoulder, which parts into long pointed feathers and loosens at
+      // the tips
       vec2 edgeAt(float k) {
         vec2 shoulder = vec2(0.0, -0.02), elbow = vec2(0.24, 0.17), wrist = vec2(0.46, 0.14), tip = vec2(0.68, 0.24);
         if (k < 0.36) return mix(shoulder, elbow, k / 0.36);
@@ -267,34 +268,37 @@ export function buildFlock(count, random) {
       vec3 wingAt() {
         vec2 at;
         float along;
-        if (aOne.w < 0.14) {
-          along = aOne.x;
-          at = edgeAt(along) + vec2(0.0, (aOne.y - 0.4) * 0.038 * (1.0 - along * 0.6));
+        if (aOne.w < 0.5) {
+          along = pow(aOne.x, 1.35) * 0.74;
+          float depth = mix(0.25, 0.13, along / 0.74);
+          at = edgeAt(along) - vec2(0.0, pow(aOne.y, 1.15) * depth - 0.012);
         } else {
-          float k = floor(aOne.x * 22.0) / 21.0;
+          float k = 0.3 + floor(aOne.x * 14.0) / 13.0 * 0.7;
           float run = aOne.y;
           float outer = clamp((k - 0.55) / 0.45, 0.0, 1.0);
-          float turn = k < 0.55 ? mix(-1.75, -1.4, k / 0.55) : mix(-1.4, 0.42, outer);
-          float long_ = k < 0.55 ? 0.19 + k * 0.1 : 0.245 + 0.14 * sin(outer * 2.3);
-          float half_ = 0.021 * (1.0 - pow(run, 3.0)) * (0.55 + 0.45 * min(1.0, run * 4.0)) + 0.0012;
+          float turn = k < 0.55 ? mix(-1.6, -1.35, (k - 0.3) / 0.25) : mix(-1.35, 0.4, outer);
+          float long_ = k < 0.55 ? 0.23 + k * 0.08 : 0.27 + 0.14 * sin(outer * 2.3);
+          float half_ = 0.03 * (1.0 - pow(run, 2.4)) + 0.002;
           vec2 way = vec2(cos(turn), sin(turn));
           at = edgeAt(k * 0.97) + way * long_ * run + vec2(-way.y, way.x) * ((aOne.z - 0.5) * 2.0 * half_);
-          along = k;
+          along = k * (0.6 + 0.4 * run);
         }
+        at += (vec2(aTwo.x, aOne.z) - 0.5) * (0.008 + 0.06 * smoothstep(0.62, 1.0, along));           // loose at the tips
         float level = bands[int(min(along, 0.999) * 16.0)];
         float stroke = sin(beat * 6.2832) * (beat < 0.5 ? 1.0 : 1.45);
-        float x = (at.x - 0.47) * wide * (1.0 + level * 0.025 * along);
-        float y = at.y * wide + stroke * pow(along, 1.4) * wide * 0.13;
-        float z = sin(beat * 6.2832 + 1.2) * along * wide * 0.08 + along * along * wide * 0.04 + (aTwo.x - 0.5) * 6.0;
+        float x = aTwo.w * (0.015 + at.x * 0.5) * wide * (1.0 + level * 0.025 * along);
+        float wave = sin(along * 17.0 - time * 5.5);
+        float y = at.y * wide * 0.66 + stroke * pow(along, 1.4) * wide * 0.1 + wave * along * wide * 0.012;
+        float z = sin(beat * 6.2832 + 1.2) * along * wide * 0.08 + along * along * wide * 0.04 + (aTwo.x - 0.5) * 8.0 + wave * 7.0;
         return middle + vec3(x, y, z);
       }
       void main() {
         float rise = clamp(u / 0.42, 0.0, 1.0);
-        float form = smoothstep(aTwo.z * 0.18 + 0.36, aTwo.z * 0.18 + 0.56, u);
+        float form = smoothstep(aTwo.z * 0.14 + 0.28, aTwo.z * 0.14 + 0.44, u);
         float at = time * (0.9 + rise);
         vec3 spot = mix(riseAt(at, rise), wingAt(), form);
         vec3 ahead = mix(riseAt(at + 0.05, rise), wingAt(), form) - spot;
-        vec3 forward = normalize(mix(ahead + vec3(0.0001, 0.0, 0.0), vec3(aTwo.w * 0.35, 0.1, 1.0) * length(ahead + 0.001), form * 0.9) + vec3(0.0, 0.0, 0.0001));
+        vec3 forward = normalize(mix(ahead + vec3(0.0001, 0.0, 0.0), vec3(aTwo.w * 0.45, 1.0, 0.5) * length(ahead + 0.001), form * 0.95) + vec3(0.0, 0.0, 0.0001));
         vec3 right = normalize(cross(forward, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0));
         vec3 up = cross(right, forward);
         vec3 local = position;
@@ -302,14 +306,15 @@ export function buildFlock(count, random) {
         float flap = sin(time * (11.0 + aOne.w * 5.0) + aOne.z * 40.0) * (0.75 - form * 0.45);
         local.y += sin(flap) * out_ * 0.85;
         local.x *= cos(flap * 0.6);
-        float size = (1.5 + pow(aTwo.z, 3.0) * 3.2) * smoothstep(0.0, 0.06 + aTwo.y * 0.3, u) * (1.0 + pulse * 0.25) * mix(1.0, 1.5, form) * mix(1.0, wide / 1000.0, form);
+        float size = (1.1 + pow(aTwo.z, 2.0) * 3.6) * smoothstep(0.0, 0.06 + aTwo.y * 0.3, u) * (1.0 + pulse * 0.25) * mix(1.0, 1.6, form) * mix(1.0, wide / 1000.0, form);
         vec3 world = spot + (right * local.x + up * local.y - forward * local.z) * size;
         vec4 seen = viewMatrix * vec4(world, 1.0);
         vSeen = seen.xyz; vTone = aOne.w; vFar = -seen.z; vForm = form;
-        vHot = form * pow(clamp(bands[int(min(aOne.x, 0.999) * 16.0)], 0.0, 1.0), 2.0) * step(0.72, aTwo.x);
+        vHot = form * pow(clamp(bands[int(min(aOne.x, 0.999) * 16.0)], 0.0, 1.0), 2.0) * step(0.9, aTwo.x);
+        vWave = form * pow(max(sin(length(spot.xy - middle.xy) / wide * 40.0 - time * 7.0), 0.0), 6.0);
         gl_Position = projectionMatrix * seen;
       }`,
-    fragmentShader: `uniform vec3 haze, lamp; varying vec3 vSeen; varying float vTone, vHot, vFar, vForm;
+    fragmentShader: `uniform vec3 haze, lamp; varying vec3 vSeen; varying float vTone, vHot, vFar, vForm, vWave;
       void main() {
         vec3 side = cross(dFdx(vSeen), dFdy(vSeen));
         side = length(side) > 1e-9 ? normalize(side) : vec3(0.0, 0.0, 1.0);
@@ -321,6 +326,7 @@ export function buildFlock(count, random) {
         colour += vec3(1.6, 0.62, 0.12) * vHot;
         // standing as the wing they are dark against the sky, so its outline is read; some of them still catch the light
         colour = mix(colour, vec3(0.012, 0.018, 0.035) + colour * step(0.86, vTone) * 1.4, vForm * 0.92) + vec3(1.6, 0.62, 0.12) * vHot * vForm;
+        colour += lamp * vWave * (0.05 + 0.22 * vTone);                // the waves that run through the wings
         gl_FragColor = vec4(mix(colour, haze, smoothstep(500.0, 2600.0, vFar) * 0.6), 1.0);
       }`,
   }));

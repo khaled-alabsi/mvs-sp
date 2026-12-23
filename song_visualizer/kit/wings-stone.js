@@ -3,7 +3,7 @@
 // rivers of lava.
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
-import {NOISE, buildCopies, buildRock, buildSteel, stoneLight} from "./wings-glsl.js";
+import {BUMP, NOISE, buildCopies,buildRock, buildSteel, stoneLight} from "./wings-glsl.js";
 import {buildSweep} from "./wings-bird.js";
 import {buildRandom, clamp, mix} from "./song.js";
 
@@ -102,7 +102,11 @@ export function buildSlab(pointList, deep, {bevel = 1, holeList = []} = {}) {
 
 const roughBall = (w, h, d, seed) => roughen(new THREE.SphereGeometry(1, 20, 14), 0.08, 3 + seed).scale(w, h, d);
 
-// The parts of one seated ruler, facing +z, about 310 high with its towers: {throne, figure} as lists of geometries, and its windows
+const LEAN = 0.2;                                  // how far a ruler's upper body leans forward
+const [HIPS, NECK] = [new THREE.Vector3(0, 96, -8), new THREE.Vector3(0, 196, 0)];
+const [SIDEWAYS, FORWARD] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)];
+
+// The parts of one seated ruler, facing +z, about 350 high with its towers: {throne, figure} as lists of geometries, and its windows
 function planRuler(random) {
   const throne = [];
   const figure = [];
@@ -145,47 +149,84 @@ function planRuler(random) {
   cloth.computeVertexNormals();
   put(figure, cloth, 0, 58, 40);
   put(figure, limb([[-31, 97, 24], [0, 90, 46], [31, 97, 24]], 3.6, 3.6, {around: 10}));
-  // The body: a waist, a chest that stands out, broad shoulders, folds that run down the robe, a belt and a collar
-  put(figure, buildLoft([[94, 0, -10, 32, 20], [112, 0, -9, 27, 17], [132, 0, -8, 27.5, 18], [156, 0, -6, 37, 24], [172, 0, -6, 45, 23], [184, 0, -8, 46, 18], [193, 0, -8, 26, 13]], {around: 96, fold: 0.085, folds: 26, square: 0.72}));
-  put(figure, limb([[-28, 115, 4], [0, 111, 10], [28, 115, 4]], 3.4, 3.4, {around: 10}));
-  put(figure, limb([[-34, 188, 2], [0, 169, 19], [34, 188, 2]], 4, 4, {around: 10}));
-  put(figure, roughen(new THREE.CylinderGeometry(9, 9, 5, 8, 1).rotateX(Math.PI / 2), 0.3, 0.3), 0, 150, 19);
-  put(figure, roughen(new THREE.TorusGeometry(6, 1.3, 6, 8), 0.2, 0.4), 0, 150, 21.6);
+  // The upper body leans forward from the hips, as if it looked down at what flies before it
+  const lean = (geometry) => geometry.translate(0, -96, 8).rotateX(LEAN).translate(0, 96, -8);
+  const leaned = (x, y, z) => new THREE.Vector3(x, y, z).sub(HIPS).applyAxisAngle(SIDEWAYS, LEAN).add(HIPS).toArray();
+  const body = (geometry, x = 0, y = 0, z = 0, turn = [0, 0, 0]) => {
+    put(figure, geometry, x, y, z, turn);
+    lean(geometry);
+  };
+  // The body: a waist, a chest as broad as the throne, a belt, and folds of stone that fall from the shoulders to the lap
+  body(buildLoft([[94, 0, -10, 34, 21], [112, 0, -9, 28, 18], [132, 0, -8, 31, 20], [156, 0, -6, 46, 25], [170, 0, -6, 55, 25], [180, 0, -8, 56, 21], [187, 0, -9, 42, 15], [190, 0, -10, 18, 10]],
+                 {around: 110, fold: 0.1, folds: 24, square: 0.72}));
+  body(limb([[-29, 115, 4], [0, 111, 11], [29, 115, 4]], 4, 4, {around: 10}));
   for (const side of [-1, 1]) {
-    put(figure, roughBall(19, 14, 18, 2), side * 47, 180, -7);
-    put(figure, buildSlab([[-17, -3], [17, -3], [21, 3], [0, 9], [-21, 3]], 34, {bevel: 2}), side * 49, 190, -7, [0, 0, -side * 0.2]);
-    put(figure, limb([[side * 50, 178, -8], [side * 63, 146, -10], [side * 69, 108, -8]], 11.5, 9, {bulge: 0.12}));
-    put(figure, roughBall(10.5, 10, 11, 3), side * 69, 105, -8);
-    put(figure, limb([[side * 69, 103, -8], [side * 69, 99, 18], [side * 67, 98, 40]], 9.6, 7.2, {bulge: 0.08}));
-    put(figure, roughen(new THREE.CylinderGeometry(9, 9, 7, 14, 1).rotateX(Math.PI / 2), 0.3, 0.3), side * 67.2, 98, 34);
-    put(figure, roughBall(10.5, 5, 10, 4), side * 67, 97.5, 47);
-    for (let finger = 0; finger < 4; finger += 1) {
-      const x = side * 67 - 7.2 + finger * 4.8;
-      put(figure, limb([[x, 98.5, 50], [x, 98.5, 58], [x, 95, 63], [x, 87, 64.5], [x, 79, 62.5]], 2.5, 1.7, {around: 10, steps: 20, square: 0.8}));
-      for (const [y, z] of [[97.6, 59.5], [89, 64.6]]) put(figure, roughBall(2.7, 2.7, 2.7, finger), x, y, z);
+    for (let fold = 0; fold < 3; fold += 1) {
+      body(limb([[side * (47 - fold * 9), 185 - fold * 3, 8], [side * (30 - fold * 7), 166 - fold * 9, 21 - fold], [side * (12 - fold * 2), 140 - fold * 9, 15], [side * (5 + fold * 5), 112, 10 - fold]], 4.4 - fold * 0.5, 2, {around: 10, steps: 30}));
     }
-    put(figure, limb([[side * 59, 97, 44], [side * 54, 96, 52], [side * 54, 89, 57]], 3, 2.1, {around: 10}));
+    // Heavy shoulders that rise past the chin, under broken plates
+    body(roughBall(27, 20, 23, 2), side * 50, 188, -9);
+    body(buildSlab([[-22, -4], [20, -4], [28, 3], [19, 7], [13, 17], [6, 9], [-4, 13], [-12, 6], [-24, 8]], 40, {bevel: 2.4}), side * 54, 201, -9, [0, side < 0 ? Math.PI : 0, -side * 0.22]);
+    // Thick arms; the hands grip the ends of the throne's arms
+    put(figure, limb([leaned(side * 54, 186, -8), leaned(side * 69, 146, -11), [side * 70, 108, -8]], 17, 12.5, {bulge: 0.14}));
+    put(figure, roughBall(14, 13, 14, 3), side * 70, 106, -8);
+    put(figure, limb([[side * 70, 104, -8], [side * 70, 101, 18], [side * 67.5, 99, 40]], 14, 10, {bulge: 0.1}));
+    put(figure, roughen(new THREE.CylinderGeometry(12, 12, 8, 9, 1).rotateX(Math.PI / 2), 0.4, 0.3), side * 68, 99, 33);
+    put(figure, roughBall(13, 6.5, 12, 4), side * 67, 98, 47);
+    for (let finger = 0; finger < 4; finger += 1) {
+      const x = side * 67 - 9 + finger * 6;
+      put(figure, limb([[x, 100, 50], [x, 101, 59], [x, 96, 66], [x, 86, 67], [x, 75, 62]], 3.3, 2, {around: 10, steps: 22, square: 0.8}));
+      for (const [y, z] of [[99, 61], [88, 67]]) put(figure, roughBall(3.5, 3.5, 3.5, finger), x, y, z);
+    }
+    put(figure, limb([[side * 57, 97, 42], [side * 50, 96, 52], [side * 51, 86, 59]], 4.4, 2.6, {around: 10}));
   }
-  // The neck, and the tall slab that stands for a face: framed, cracked, and nothing that looks back
-  put(figure, buildLoft([[188, 0, -8, 12, 10], [197, 0, -8, 9.5, 8.5], [204, 0, -8, 11, 9]], {around: 20, square: 0.6}));
-  put(figure, buildSlab([[-17, 0], [17, 0], [22, 7], [22, 52], [17, 60], [-17, 60], [-22, 52], [-22, 7]], 13, {bevel: 2.6}), 0, 201, -6);
-  for (const side of [-1, 1]) put(figure, buildSlab([[-2, 4], [2, 0], [2.4, 56], [-2, 52]], 17, {bevel: 1}), side * 21.6, 201, -6);
-  put(figure, buildSlab([[-22, 0], [22, 0], [18, 4.5], [-18, 4.5]], 17, {bevel: 1}), 0, 199, -6);
-  for (const pointList of [[[-13, 254], [-7, 244], [-9, 236], [-2, 228], [-4, 221]], [[13, 208], [8, 216], [10, 223], [5, 229]], [[-19, 214], [-12, 217], [-9, 213]]]) {
-    put(throne, buildSweep(pointList.map(([x, y]) => [x, y, 0.9]), (share) => [0.75 * (1 - share) + 0.15, 0.75 * (1 - share) + 0.15], {around: 6, steps: 24}));
+  // A high broken collar stands behind the head, which sits low between the shoulders
+  body(buildSlab([[-58, 182], [-54, 220], [-40, 210], [-33, 244], [-21, 230], [-13, 256], [13, 254], [21, 228], [34, 246], [41, 210], [53, 222], [58, 182]], 11, {bevel: 2.6}), 0, 0, -30);
+  body(limb([[-46, 190, 4], [-22, 180, 17], [0, 172, 20], [22, 180, 17], [46, 190, 4]], 6, 6, {around: 12, steps: 30}));
+  // The head: long, narrowing to the chin, a smooth curved face with nothing on it, bowed a little further
+  const nod = (geometry) => lean(geometry.translate(0, -196, 0).rotateX(0.14).translate(0, 196, 0));
+  const headRings = [[174, 0, 17, 4, 4], [185, 0, 15, 10, 9], [202, 0, 8, 19, 16], [222, 0, 0, 27, 21], [242, 0, -6, 31, 22], [256, 0, -8, 29, 20], [261, 0, -9, 24, 16]];
+  const skin = buildLoft(headRings, {around: 56, along: 8, square: 0.88});
+  put(figure, skin);
+  nod(skin);
+  const faceAt = (x, y) => {                 // how far forward the face stands there
+    const above = headRings.findIndex((ring) => ring[0] >= y);
+    const [one, two] = [headRings[above - 1], headRings[above]];
+    const [, , z, w, d] = one.map((value, column) => mix(value, two[column], (y - one[0]) / (two[0] - one[0])));
+    return z + d * Math.max(0, 1 - Math.min(1, Math.abs(x) / w) ** 2.3) ** 0.44;
+  };
+  for (const pointList of [[[-11, 253], [-7, 243], [-9, 234], [-3, 225], [-5, 216], [-1, 205]], [[12, 209], [8, 217], [10, 225], [6, 233]], [[-7, 234], [-13, 229], [-15, 222]]]) {
+    const crack = buildSweep(pointList.map(([x, y]) => [x, y, faceAt(x, y) + 0.25]), (share) => [0.7 * (1 - share) + 0.12, 0.7 * (1 - share) + 0.12], {around: 6, steps: 30});
+    put(throne, crack);
+    nod(crack);
   }
-  // The crown: a band and seven towers with ledges and sharp roofs
-  put(figure, buildLoft([[260, 0, -7, 22, 12], [264, 0, -7, 25, 14], [270, 0, -7, 23, 13]], {around: 16, along: 2, square: 0.6}));
-  for (let number = 0; number < 7; number += 1) {
-    const turn = -Math.PI * 0.74 + number * (Math.PI * 1.48 / 6);
-    const [x, z] = [Math.sin(turn) * 20, -7 + Math.cos(turn) * 10];
-    const [wide, high] = number === 3 ? [5.6, 40] : [3.8, 20 + (number % 2) * 11];
-    put(figure, new THREE.CylinderGeometry(wide * 0.8, wide, high, 8, 2), x, 269 + high / 2, z);
-    for (const level of [0.55, 1]) put(figure, new THREE.CylinderGeometry(wide * 1.3, wide * 1.05, 2.2, 8), x, 269 + high * level, z);
-    for (let tooth = 0; tooth < 6; tooth += 1) put(figure, new THREE.BoxGeometry(wide * 0.36, 2.6, wide * 0.36), x + Math.sin(tooth * 1.047) * wide, 269 + high + 2.2, z + Math.cos(tooth * 1.047) * wide);
-    put(figure, new THREE.ConeGeometry(wide * 0.72, wide * (number % 2 ? 2.4 : 1.5), 8), x, 269 + high + wide * (number % 2 ? 1.2 : 0.75) + 1, z);
-    for (let level = 0; level < 3; level += 1) for (const face of [0, 0.79, -0.79]) windowList.push({x: x + Math.sin(face) * wide, y: 274 + level * high * 0.27, z: z + Math.cos(face) * wide, w: wide * 0.26, h: wide * 0.62, d: 0.6, ry: face, band: random()});
-  }
+  // The crown grows straight out of the head, broad and jagged: towers of different heights with small lit windows, thorns between them
+  [34, 66, 28, 96, 48, 74, 22].forEach((high, number) => {
+    const place = number - 3;
+    const wide = place ? 11 - Math.abs(place) * 1.1 : 14;
+    const foot = new THREE.Vector3(place * 10.5, 259 - place * place * 1.9, -2 - Math.abs(place) * 2.4);
+    const stand = (geometry) => geometry.rotateZ(-place * 0.14).translate(foot.x, foot.y, foot.z);
+    const parts = [new THREE.CylinderGeometry(wide * 0.56, wide, high, 6, 3).translate(0, high / 2, 0), new THREE.ConeGeometry(wide * 0.72, wide * (1.8 + (number % 2)), 6).translate(0, high + wide * (0.9 + (number % 2) * 0.5), 0),
+                   new THREE.CylinderGeometry(wide * 0.95, wide * 0.7, 2.6, 6).translate(0, high * 0.72, 0)];
+    for (const geometry of parts) {
+      stand(geometry);
+      put(figure, roughen(geometry, 0.45, 0.45));
+      nod(geometry);
+    }
+    for (const at of [-wide * 0.55, wide * 0.55]) {                      // thorns between the towers
+      const thorn = new THREE.ConeGeometry(wide * 0.28, wide * 2.6, 4).translate(at, wide * 1.4, wide * 0.4);
+      stand(thorn);
+      put(figure, thorn);
+      nod(thorn);
+    }
+    for (let level = 0; level < 3; level += 1) {
+      const up = high * (0.16 + level * 0.23);
+      const spot = new THREE.Vector3(0, up, mix(wide, wide * 0.56, up / high) * 0.93);
+      spot.applyAxisAngle(FORWARD, -place * 0.14).add(foot);
+      spot.sub(NECK).applyAxisAngle(SIDEWAYS, 0.14).add(NECK).sub(HIPS).applyAxisAngle(SIDEWAYS, LEAN).add(HIPS);
+      windowList.push({x: spot.x, y: spot.y, z: spot.z, w: wide * 0.3, h: wide * 0.66, d: 1, rx: LEAN + 0.14, band: random()});
+    }
+  });
 
   return {throne, figure, windowList};
 }
@@ -196,8 +237,8 @@ const CUT_SIZES = [[62, 40], [42, 30], [27, 18], [44, 22], [12, 10], [22, 9]];
 // Rulers of one carving. Each is cut into bands of height, so one can be cut apart: `band` turns about its own middle
 export function buildRulerMaker(random) {
   const {throne, figure, windowList} = planRuler(random);
-  const dark = buildRock(0x57544f, {edged: false, rim: 0.55, streak: 1});
-  const pale = buildRock(0xb6ac9c, {edged: false, rim: 1, streak: 0.8});
+  const dark = buildRock(0x46464a, {edged: false, rim: 0.55, streak: 1});
+  const pale = buildRock(0x8c8c8e, {edged: false, rim: 1, streak: 0.8});
   const slice = (geometryList) => {
     const whole = mergeGeometries(geometryList.map((geometry) => {
       const sharp = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -234,6 +275,7 @@ export function buildRulerMaker(random) {
     return new THREE.Vector2(Math.cos(angle) * far, Math.sin(angle) * far);
   }));
   const cutGeometry = new THREE.ShapeGeometry(cutShape).rotateX(-Math.PI / 2);
+  const rimGeometry = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true);
 
   return (isGreat = false) => {
     const group = new THREE.Group();
@@ -258,10 +300,16 @@ export function buildRulerMaker(random) {
           if (!size) continue;
           const cut = new THREE.Mesh(cutGeometry, cutMaterial);
           cut.scale.set(size[0], 1, size[1]);
-          cut.position.set(0, height - middle, -8);
-          cut.visible = false;
-          band.add(cut);
-          cutList.push(cut);
+          cut.position.set(0, height - middle, -8 + Math.max(0, height - HIPS.y) * Math.tan(LEAN));
+          // a hot rim round the cut as well, which is seen from the side
+          const edge = new THREE.Mesh(rimGeometry, cutMaterial);
+          edge.scale.set(size[0] * 1.02, 2.6, size[1] * 1.05);
+          edge.position.copy(cut.position);
+          for (const one of [cut, edge]) {
+            one.visible = false;
+            band.add(one);
+            cutList.push(one);
+          }
         }
       }
       band.position.y = middle;
@@ -282,7 +330,7 @@ export function buildRulerMaker(random) {
       },
       // The faces of the cuts glow as they part, and cool
       cut(glow) {
-        cutMaterial.color.setRGB(4.2, 1.35, 0.18).multiplyScalar(glow);
+        cutMaterial.color.setRGB(9, 6.2, 3).multiplyScalar(glow);              // white-hot
         for (const {cutList} of bandList) for (const one of cutList) one.visible = glow > 0.01;
       },
     };
@@ -297,8 +345,10 @@ export function groundAt(x, z) {
   const step = (from, to, value) => { const share = clamp((value - from) / (to - from)); return share * share * (3 - 2 * share); };
   const gorge = Math.max(step(36, 17, river), step(42, 20, outer), step(28, 12, across));
   const rough = Math.sin(x * 0.071) * Math.sin(z * wave * 11) * 3.4 + Math.sin(x * 0.023 + z * wave * 4) * 3 + Math.sin(x * 0.19 + z * wave * 27) * 1.1;
+  // the walls of a gorge go down in four ledges
+  const ledge = (Math.floor(gorge * 4) + step(0.5, 0.95, gorge * 4 - Math.floor(gorge * 4))) / 4;
 
-  return rough * (1 - gorge) - gorge * 62;
+  return rough * (1 - gorge) - ledge * 62;
 }
 
 const GROUND_GLSL = `
@@ -309,23 +359,34 @@ const GROUND_GLSL = `
     float across = abs(z - 450.0 * floor(z / 450.0 + 0.5) - 45.0 * sin(x * 0.013));
     float gorge = max(max(smoothstep(36.0, 17.0, river), smoothstep(42.0, 20.0, outer)), smoothstep(28.0, 12.0, across));
     float rough = sin(x * 0.071) * sin(z * ${wave * 11}) * 3.4 + sin(x * 0.023 + z * ${wave * 4}) * 3.0 + sin(x * 0.19 + z * ${wave * 27}) * 1.1;
-    return rough * (1.0 - gorge) - gorge * 62.0;
+    float ledge = (floor(gorge * 4.0) + smoothstep(0.5, 0.95, fract(gorge * 4.0))) / 4.0;
+    return rough * (1.0 - gorge) - ledge * 62.0;
+  }
+  // where a point of the ground is read: pushed about, so no edge runs straight
+  vec2 bentAt(vec2 at) {
+    return at + vec2(sin(at.y * 0.11 + at.x * 0.05), sin(at.x * 0.13 - at.y * 0.04)) * 3.0 + vec2(sin(at.y * 0.47 + at.x * 0.13), sin(at.x * 0.41 - at.y * 0.23)) * 1.3;
   }`;
 
 // The ground with its gorges, the lava that runs in them, and the ruins in rows again every `PERIOD` along the way
 export function buildGround(random) {
   const group = new THREE.Group();
   const uniforms = {ember: {value: 0.7}, time: {value: 0}, lava: stoneLight.lava};
-  const floorMaterial = new THREE.MeshStandardMaterial({color: 0x6a635c, roughness: 0.93, flatShading: true});
+  const floorMaterial = new THREE.MeshStandardMaterial({color: 0x6c6a68, roughness: 0.93, flatShading: true});
   floorMaterial.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, {indirect: stoneLight.indirect});
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vWorld;\n${GROUND_GLSL}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vec3 placed = (modelMatrix * vec4(position, 1.0)).xyz;
-        vec2 bent = placed.xz + vec2(sin(placed.z * 0.11 + placed.x * 0.05), sin(placed.x * 0.13 - placed.z * 0.04)) * 3.0;
-        transformed.y += groundAt(bent);
+        transformed.y += groundAt(bentAt(placed.xz));
         vWorld = vec3(placed.x, transformed.y, placed.z);`);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vWorld; uniform float ember; uniform vec3 lava;\n${NOISE}`)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vWorld; uniform float ember, indirect; uniform vec3 lava;\n${NOISE}\n${BUMP}`)
+      // broken rock close by: lumps, chips and cracks in the light
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        float near_ = clamp(1.0 - length(fwidth(vWorld)) * 0.3, 0.0, 1.0);
+        float lumps = fbm3(vWorld * 0.3) * 2.2 + abs(noise3(vWorld * 0.8) - 0.5) * 1.1 - (1.0 - smoothstep(0.0, 0.05, abs(noise3(vWorld * 0.21 + noise3(vWorld * 1.1) * 0.6) - 0.5))) * 0.8 + noise3(vec3(vWorld.x * 0.08, vWorld.y * 0.9, vWorld.z * 0.08)) * 0.9;
+        normal = bumpBy(-vViewPosition, normal, lumps * near_ * 0.9);`)
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= mix(indirect, 1.0, 0.25);`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float strata = noise3(vec3(vWorld.x * 0.02, vWorld.y * 0.55, vWorld.z * 0.02));
         float grain = fbm3(vWorld * 0.09);
@@ -336,14 +397,21 @@ export function buildGround(random) {
         totalEmissiveRadiance += lava * (pow(deep, 2.4) * 1.5 + deep * 0.1) * (0.35 + fbm3(vWorld * 0.13) * 1.3);
         totalEmissiveRadiance += lava * ember * seam * smoothstep(0.56, 0.75, fbm3(vWorld * 0.011)) * 1.4 * step(-8.0, vWorld.y);`);
   };
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600, 420, 420).rotateX(-Math.PI / 2), floorMaterial);
+  // the grid is fine under the lens and wide far off
+  const grid = new THREE.PlaneGeometry(2, 2, 560, 560).rotateX(-Math.PI / 2);
+  const gridSpot = grid.attributes.position;
+  const spread = (share) => share * (0.2 + 0.8 * share * share) * 1800;
+  for (let index = 0; index < gridSpot.count; index += 1) gridSpot.setXYZ(index, spread(gridSpot.getX(index)), 0, spread(gridSpot.getZ(index)));
+  const floor = new THREE.Mesh(grid, floorMaterial);
   floor.frustumCulled = false;
   floor.receiveShadow = true;
   const river = new THREE.Mesh(new THREE.PlaneGeometry(5600, 5600).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: {...uniforms, fogColour: {value: new THREE.Color()}},
     vertexShader: "varying vec3 at; varying float far; void main() { vec4 world = modelMatrix * vec4(position, 1.0); at = world.xyz; vec4 seen = viewMatrix * world; far = -seen.z; gl_Position = projectionMatrix * seen; }",
-    fragmentShader: `${NOISE} uniform float time; uniform vec3 lava, fogColour; varying vec3 at; varying float far;
+    fragmentShader: `${NOISE}${GROUND_GLSL} uniform float time; uniform vec3 lava, fogColour; varying vec3 at; varying float far;
+      float ripple(vec2 spot) { return noise3(vec3(spot * 0.19 + vec2(0.0, -time * 0.7), time * 0.35)) + noise3(vec3(spot * 0.55 - vec2(time * 0.5, time * 1.1), time * 0.6)) * 0.45; }
       void main() {
+        float depth = at.y - groundAt(bentAt(at.xz));                   // of the river at this point
         vec2 flow = at.xz * 0.055 + vec2(sin(at.z * 0.02) * 0.6, -time * 0.45);
         float crust = fbm3(vec3(flow, time * 0.08) + fbm3(vec3(flow * 2.1, time * 0.12)));
         float hot = smoothstep(0.62, 0.4, crust);
@@ -352,7 +420,15 @@ export function buildGround(random) {
         // where the light has no colour, in the falls, the river is a pale stream and never black patches
         float high = max(lava.r, max(lava.g, lava.b));
         float pale = 1.0 - smoothstep(0.1, 0.6, (high - min(lava.r, min(lava.g, lava.b))) / max(high, 0.001));
-        colour = mix(colour, fogColour * (0.42 + hot * 0.4 + vein * 0.2), pale);
+        // there it is water: waves that run, the sky in them, dark where it is deep, white where it breaks on the rock
+        vec3 wet = normalize(vec3((ripple(at.xz) - ripple(at.xz + vec2(1.6, 0.0))) * 1.3, 1.0, (ripple(at.xz) - ripple(at.xz + vec2(0.0, 1.6))) * 1.3));
+        vec3 view = normalize(cameraPosition - at);
+        vec3 bounced = reflect(-view, wet);
+        float mirror = 0.12 + 0.88 * pow(1.0 - clamp(dot(wet, view), 0.0, 1.0), 3.0);
+        vec3 skyIn = mix(fogColour * 1.5, fogColour * 0.55, clamp(bounced.y, 0.0, 1.0)) + pow(max(dot(bounced, normalize(vec3(-0.3, 0.55, -0.6))), 0.0), 60.0) * 1.6;
+        vec3 water = mix(fogColour * mix(0.34, 0.1, smoothstep(0.0, 13.0, depth)), skyIn, clamp(mirror + (ripple(at.xz * 1.6) - 0.72) * 0.22, 0.0, 1.0));
+        float foam = (1.0 - smoothstep(1.0, 8.0, depth + (ripple(at.xz * 3.1) - 0.7) * 9.0)) * smoothstep(0.35, 0.75, noise3(vec3(at.xz * 0.6, time * 1.4)));
+        colour = mix(colour, mix(water, vec3(0.85), foam), pale);
         gl_FragColor = vec4(mix(colour, fogColour, smoothstep(300.0, 2400.0, far) * 0.8), 1.0);
       }`,
   }));
@@ -424,6 +500,18 @@ export function buildGround(random) {
       return {x: at.x, y: at.y + size * 0.16, z: at.z, w: size, h: size * (0.5 + random() * 0.6), d: size, rx: random() - 0.5, ry: random() * 6, rz: random() - 0.5, colour: tone()};
     }));
   }
+  // Small rubble all over, and fallen stone along the banks, where the water breaks on it
+  lay(buildShard(11), rock, Array.from({length: 1500}, () => {
+    const size = 0.7 + random() ** 2 * 3;
+    const at = place(size, 260);
+    return {x: at.x, y: at.y + size * 0.2, z: at.z, w: size, h: size * (0.5 + random() * 0.5), d: size, rx: random() * 3, ry: random() * 6, colour: tone()};
+  }));
+  lay(buildShard(13), rock, Array.from({length: 300}, () => {
+    const z = -random() * PERIOD;
+    const x = 72 * Math.sin(z * wave) + 30 * Math.sin(z * wave * 2 + 1.3) + (random() < 0.5 ? -1 : 1) * (15 + random() * 9);
+    const size = 3 + random() ** 2 * 8;
+    return {x, y: -49 + random() * 4, z, w: size, h: size * (0.5 + random() * 0.7), d: size, rx: random() - 0.5, ry: random() * 6, rz: random() - 0.5, colour: tone()};
+  }));
   // Hanging bridges over the middle river: planks that sag between two posts, on chains
   const plankList = [];
   const linkList = [];
@@ -456,12 +544,12 @@ export function buildGround(random) {
     return tile;
   });
 
-  return {group,
+  return {group, floor,
     show(t, camera, ember, fog) {
       uniforms.ember.value = ember;
       uniforms.time.value = t;
       river.material.uniforms.fogColour.value.copy(fog);
-      const snap = 3600 / 420;
+      const snap = 2 * 1800 * 0.2 / 560;
       floor.position.set(Math.round(camera.position.x / snap) * snap, 0, Math.round(camera.position.z / snap) * snap);
       river.position.set(camera.position.x, -48, camera.position.z);
       const start = Math.floor(camera.position.z / PERIOD);

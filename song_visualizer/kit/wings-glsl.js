@@ -10,7 +10,7 @@ export const NOISE = `
   }
   float fbm3(vec3 p) { return noise3(p) * 0.55 + noise3(p * 2.13 + 7.1) * 0.3 + noise3(p * 4.7 + 3.3) * 0.15; }`;
 
-const BUMP = `
+export const BUMP = `
   vec3 bumpBy(vec3 spot, vec3 side, float high) {
     vec3 dx = dFdx(spot), dy = dFdy(spot);
     vec3 r1 = cross(dy, side), r2 = cross(side, dx);
@@ -77,7 +77,8 @@ export function buildSteel(colour, {metalness = 0.82, roughness = 0.34, rim = 1,
 }
 
 // The light on the outline of carved stone, and the glow of the lava in the depth; the scene sets them for each frame
-export const stoneLight = {rim: {value: new THREE.Color(0.2, 0.2, 0.2)}, lava: {value: new THREE.Color(1.0, 0.3, 0.03)}};
+// `indirect`: how much of the light from all round reaches stone; little of it keeps stone grey and its shadows deep
+export const stoneLight = {rim: {value: new THREE.Color(0.2, 0.2, 0.2)}, lava: {value: new THREE.Color(1.0, 0.3, 0.03)}, indirect: {value: 0.3}};
 
 // Weathered stone: grain, strata, rain streaks, cracks and dust on top. `edged` is for instanced unit boxes, whose edges are then worn and
 // chipped; broken and carved shapes leave it out. `rim` lights the outline of a carved form against what is behind it
@@ -88,11 +89,13 @@ export function buildRock(colour, {roughness = 0.9, streak = 1, edged = true, ri
     shader.uniforms.edged = {value: edged ? 1 : 0};
     shader.uniforms.rimPower = {value: rim};
     shader.uniforms.rimColour = stoneLight.rim;
+    shader.uniforms.lava = stoneLight.lava;
+    shader.uniforms.indirect = stoneLight.indirect;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${PLACE}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${SET_PLACE}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec3 vSpot, vScale, vNormalLocal, vWorld; uniform float streak, edged, rimPower; uniform vec3 rimColour;
+        varying vec3 vSpot, vScale, vNormalLocal, vWorld; uniform float streak, edged, rimPower, indirect; uniform vec3 rimColour, lava;
         ${NOISE}\n${BUMP}
         float stoneHigh, edgeAt, dustAt;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -119,7 +122,12 @@ export function buildRock(colour, {roughness = 0.9, streak = 1, edged = true, ri
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         normal = bumpBy(-vViewPosition, normal, stoneHigh * 0.45 * clamp(1.0 - length(fwidth(vWorld)) * 0.3, 0.0, 1.0));`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        totalEmissiveRadiance += rimColour * rimPower * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);`);
+        totalEmissiveRadiance += rimColour * rimPower * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        // the river shines on the walls that stand beside it
+        float fromRiver = abs(vWorld.x - 72.0 * sin(vWorld.z * 0.0069813) - 30.0 * sin(vWorld.z * 0.0139626 + 1.3));
+        totalEmissiveRadiance += lava * diffuseColor.rgb * 3.2 * exp(-max(fromRiver - 22.0, 0.0) / 46.0) * exp(-max(vWorld.y + 30.0, 0.0) / 75.0);`)
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= indirect; reflectedLight.indirectSpecular *= indirect;`);
   };
   material.customProgramCacheKey = () => "wings rock";
 

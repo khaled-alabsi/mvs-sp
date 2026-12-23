@@ -5,7 +5,7 @@ import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildSweep} from "./wings-bird.js";
 import {NOISE, buildCopies, buildRock, buildSteel} from "./wings-glsl.js";
 import {buildRoughBox, buildShard, buildSlab, roughen} from "./wings-stone.js";
-import {buildRandom} from "./song.js";
+import {buildRandom, clamp} from "./song.js";
 
 export const CEILING = 440;
 export const CELL = 64;                   // of the ceiling
@@ -13,21 +13,19 @@ const CELLS = [15, 26];                   // of them across and along
 export const ROW = 270;                   // from one ruler to the next along the way
 export const SIDE = 160;                  // and from the middle of the way
 
-const box = new THREE.BoxGeometry(1, 1, 1);
-
 export function buildSky() {
   const uniforms = {zenith: {value: new THREE.Color()}, horizon: {value: new THREE.Color()}, below: {value: new THREE.Color()}, sunColour: {value: new THREE.Color()},
                     cloudColour: {value: new THREE.Color()}, second: {value: new THREE.Color()}, sunWay: {value: new THREE.Vector3(0.1, 0.3, -1).normalize()}, sunSize: {value: 0},
-                    stars: {value: 0}, cover: {value: 0.6}, time: {value: 0}, flash: {value: 0}};
+                    stars: {value: 0}, cover: {value: 0.6}, time: {value: 0}, flash: {value: 0}, steep: {value: 1}};
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3800, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms,
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `${NOISE}
-      uniform vec3 zenith, horizon, below, sunColour, cloudColour, second, sunWay; uniform float sunSize, stars, cover, time, flash; varying vec3 way;
+      uniform vec3 zenith, horizon, below, sunColour, cloudColour, second, sunWay; uniform float sunSize, stars, cover, time, flash, steep; varying vec3 way;
       float heap(vec3 at) { return fbm3(at * vec3(1.6, 2.8, 1.6) + vec3(time * 0.03, 0.0, time * 0.05)) * 0.68 + fbm3(at * 5.7 - time * 0.04) * 0.32; }
       void main() {
         vec3 d = normalize(way);
-        vec3 colour = mix(horizon, zenith, pow(clamp(d.y, 0.0, 1.0), 0.5));
+        vec3 colour = mix(horizon, zenith, pow(clamp(d.y * steep, 0.0, 1.0), 0.5));      // the steeper, the lower the deep colour comes
         colour = mix(colour, below, smoothstep(0.0, -0.4, d.y));
         float toSun = max(dot(d, sunWay), 0.0);
         colour += sunColour * (pow(toSun, 5.0) * 0.4 + pow(toSun, 50.0) * 0.55 + pow(toSun, 900.0) * 1.0);
@@ -44,6 +42,12 @@ export function buildSky() {
         colour = mix(colour, body, thick * 0.88 * smoothstep(sunSize * 0.7, sunSize * 1.6 + 0.001, away));
         float lining = smoothstep(1.0 - cover - 0.1, 1.0 - cover + 0.05, cloud) * (1.0 - thick);
         colour += sunColour * lining * (0.08 + pow(toSun, 3.0) * 0.6);
+        if (sunSize > 0.1) {       // rays that fan out from the great sun between the clouds
+          vec3 across = normalize(cross(sunWay, vec3(0.0, 1.0, 0.0)));
+          float turn = atan(dot(d, cross(across, sunWay)), dot(d, across));
+          float ray = smoothstep(0.45, 0.85, noise3(vec3(cos(turn), sin(turn), time * 0.02) * 9.0));
+          colour += sunColour * ray * exp(-away * 2.2) * smoothstep(sunSize, sunSize * 2.0, away) * 0.42 * (1.0 - thick * 0.7);
+        }
         colour += second * pow(max(dot(d, normalize(vec3(-sunWay.x - 0.7, 0.12, -sunWay.z))), 0.0), 4.0) * 0.45 * (1.0 - thick * 0.5);
         if (stars > 0.0) {
           vec3 cell = d * 170.0;
@@ -249,41 +253,93 @@ export function buildCrownSeat(height, random, material) {
   return group;
 }
 
-// The blocks of one cell of the ceiling: a tablet of ruled lines in a frame of beams, seen from below. Each cell is another by its place
+// A carved slab about 1 across, lying flat: its outline with grooves cut through, and a raised figure and ruled lines on its underside
+function buildTablet(outline, ringed) {
+  const parts = [buildSlab(outline, 0.14, {bevel: 0.035, holeList: ringed ? [[[-0.5, 0.06], [-0.1, 0.5], [0.04, 0.4], [-0.36, -0.02]], [[0.5, -0.06], [0.1, -0.5], [-0.04, -0.4], [0.36, 0.02]]] : []}).rotateX(Math.PI / 2)];
+  if (ringed) {
+    for (const [radius, thick] of [[0.66, 0.05], [0.24, 0.07]]) parts.push(new THREE.TorusGeometry(radius, thick, 4, 28).rotateX(Math.PI / 2).translate(0, -0.1, 0));
+    for (let number = 0; number < 6; number += 1) parts.push(new THREE.CylinderGeometry(0.03, 0.05, 0.4, 4).rotateZ(Math.PI / 2).translate(0.44, -0.1, 0).rotateY(number * Math.PI / 3 + 0.3));
+  } else {
+    for (let line = 0; line < 5; line += 1) {
+      const long = 0.9 - Math.abs(line - 2) * 0.18;
+      parts.push(new THREE.CylinderGeometry(0.035, 0.035, long * (0.5 + (line % 3) * 0.2), 4).rotateZ(Math.PI / 2).translate((line % 2 - 0.5) * 0.2, -0.09, (line - 2) * 0.22));
+    }
+  }
+
+  return mergeGeometries(parts.map((geometry) => {
+    const sharp = geometry.index ? geometry.toNonIndexed() : geometry;
+    sharp.deleteAttribute("uv");
+    sharp.clearGroups();
+    return sharp;
+  }));
+}
+
+const ring = (count, radius, turn = 0) => Array.from({length: count}, (_, number) => {
+  const angle = (number / count) * Math.PI * 2 + turn;
+  return [Math.cos(angle) * radius(number), Math.sin(angle) * radius(number)];
+});
+
+const TABLETS = [
+  [ring(6, () => 1), true],
+  [ring(8, (number) => (number % 2 ? 0.92 : 1.06), 0.39), true],
+  [[[-1.1, -0.5], [0.3, -0.72], [1.1, -0.2], [0.8, 0.6], [-0.2, 0.42], [-0.9, 0.7]], false],
+  [[[-0.5, -1.15], [0.5, -0.95], [0.42, 1.1], [-0.1, 0.8], [-0.56, 1.0]], false],
+  [ring(18, (number) => (number % 3 ? 0.98 : 0.74)), true],
+  [[[-1, -0.3], [-0.3, -0.9], [0.9, -0.7], [0.3, -0.1], [1, 0.7], [-0.6, 0.9]], false],
+];
+const GIRDER = TABLETS.length;                 // the shape number of the beams
+
+// The slabs of one cell of the ceiling: one large, at times a small one below it, a beam that crosses to the next cell. Each cell is another by
+// its place, and they lie so unevenly that no rows show
 function planCell(column, row) {
   const random = buildRandom((column + 512) * 1031 + (row + 4096) * 7 + 11);
   const list = [];
-  const stone = () => new THREE.Color().setHSL(0.08, 0.05, 0.24 + random() * 0.2);
-  for (let number = 0; number < 4; number += 1) {
-    list.push({x: -CELL / 2, y: -4, z: -CELL / 2 + (number + 0.5) * CELL / 4, w: 7, h: 9, d: CELL / 4 - 0.6, colour: stone()});
-    list.push({x: -CELL / 2 + (number + 0.5) * CELL / 4, y: -3, z: -CELL / 2, w: CELL / 4 - 0.6, h: 7, d: 7, colour: stone()});
-  }
-  list.push({x: -CELL / 2, y: -10, z: -CELL / 2, w: 11, h: 5, d: 11, colour: stone()});
-  if (random() > 0.16) {                          // a slot without a tablet lets the light through
-    for (let x = -1; x <= 1; x += 2) for (let z = -1; z <= 1; z += 2) list.push({x: x * 13.6, y: 1 + random() * 2.5, z: z * 13.6, w: 26, h: 4, d: 26, colour: stone()});
-    for (let line = 0; line < 6; line += 1) {
-      let at = -23;
-      while (at < 23) {
-        const w = Math.min(23 - at, 3 + random() * 13);
-        list.push({x: at + w / 2, y: -2.2, z: -19 + line * 7.6, w: w - 1.3, h: 2.2, d: 2.8, colour: new THREE.Color().setHSL(0.12, 0.1, 0.3 + random() * 0.18)});
-        at += w + 0.6;
-      }
-    }
-  }
+  const stone = () => new THREE.Color().setHSL(0.08, 0.02, 0.3 + random() * 0.3);
+  const lay = (shape, size, y, spread) => list.push({shape, x: (random() - 0.5) * spread, y, z: (random() - 0.5) * spread, w: size, h: size * (0.5 + random() * 0.5), d: size, ry: random() * 6.28, colour: stone()});
+  if (random() > 0.1) lay(Math.floor(random() * TABLETS.length), 38 + random() * 16, random() ** 2 * 16, 18);     // a cell left open lets the light through
+  if (random() > 0.45) lay(Math.floor(random() * TABLETS.length), 16 + random() * 14, -9 - random() * 8, 54);
+  list.push({shape: GIRDER, x: (random() - 0.5) * 30, y: 2 + random() * 5, z: (random() - 0.5) * 30, w: 46 + random() * 50, h: 2 + random() * 3, d: 2 + random() * 3, ry: Math.floor(random() * 4) * 0.79 + random() * 0.2, colour: stone()});
 
   return list;
 }
 
-// The ceiling of rules. `show` keeps it over the camera; a hole {x, z, t} tears the cells near it apart from its moment on
+// One ring of the machine: a band with cog teeth round it and spokes to a hub
+function buildCog(radius, wide, teeth, spokes) {
+  const profile = [[radius - wide, -2.6], [radius + wide, -2.6], [radius + wide, 2.6], [radius - wide, 2.6], [radius - wide, -2.6]].map(([x, y]) => new THREE.Vector2(x, y));
+  const parts = [new THREE.LatheGeometry(profile, 72), new THREE.TorusGeometry(radius, 1.1, 4, 72).rotateX(Math.PI / 2).translate(0, -3, 0)];
+  for (let number = 0; number < teeth; number += 1) {
+    parts.push(new THREE.CylinderGeometry(1.2, 2.5, 4.6, 4).rotateY(Math.PI / 4).scale(1, 1, 0.7).rotateZ(-Math.PI / 2).translate(radius + wide + 2, 0, 0).rotateY((number / teeth) * Math.PI * 2));
+  }
+  for (let number = 0; number < spokes; number += 1) {
+    parts.push(new THREE.CylinderGeometry(1.1, 2.6, radius - wide, 6).rotateZ(-Math.PI / 2).translate((radius - wide) / 2, 0, 0).rotateY((number / spokes) * Math.PI * 2));
+  }
+  if (spokes) parts.push(new THREE.CylinderGeometry(7, 9, 8, 12), new THREE.CylinderGeometry(3, 3, 14, 6));
+  const whole = mergeGeometries(parts.map((geometry) => {
+    const sharp = geometry.index ? geometry.toNonIndexed() : geometry;
+    sharp.deleteAttribute("uv");
+    sharp.computeVertexNormals();
+    return sharp;
+  }));
+  whole.setAttribute("aGlow", new THREE.Float32BufferAttribute(new Float32Array(whole.attributes.position.count), 1));
+
+  return whole;
+}
+
+// The ceiling of rules, a machine that presses down. `show` keeps it over the camera; a hole {x, z, t} tears it apart round there from its moment
+// on, and `sink` is how far it has come down on this bar
 export function buildCeiling(random) {
   const group = new THREE.Group();
-  const rock = buildRock(0x6f6a64, {streak: 0.4});
-  const most = CELLS[0] * CELLS[1] * 42;
-  const blocks = new THREE.InstancedMesh(box.clone(), rock, most);
-  blocks.geometry.setAttribute("aGlow", new THREE.InstancedBufferAttribute(new Float32Array(most), 1));
-  blocks.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
-  blocks.frustumCulled = false;
-  group.add(blocks);
+  const rock = buildRock(0x8e8c90, {edged: false, streak: 0.4, rim: 0.8});
+  const most = CELLS[0] * CELLS[1] * 2;
+  const shapeList = [...TABLETS.map(([outline, ringed]) => buildTablet(outline, ringed)), new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateZ(Math.PI / 2)];
+  const slabList = shapeList.map((geometry) => {
+    const mesh = new THREE.InstancedMesh(geometry, rock, most);
+    geometry.setAttribute("aGlow", new THREE.InstancedBufferAttribute(new Float32Array(most), 1));
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  });
   const cellDict = new Map();
   const cellOf = (column, row) => {
     const key = `${column},${row}`;
@@ -291,31 +347,22 @@ export function buildCeiling(random) {
     return cellDict.get(key);
   };
 
-  // The rings: rims cut into pieces, teeth and spokes, each turning
-  const iron = buildSteel(0x4b4540, {metalness: 0.75, roughness: 0.5, rim: 0.3});
-  const ringList = Array.from({length: 12}, (_, number) => {
-    const radius = 34 + random() * 52;
-    const list = [];
-    const pieces = Math.round(radius * 0.9);
-    for (let piece = 0; piece < pieces; piece += 1) {
-      const angle = (piece / pieces) * Math.PI * 2;
-      const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      list.push({x: c * radius, z: s * radius, w: 5.5, h: 4.4, d: (Math.PI * 2 * radius) / pieces - 0.4, ry: -angle});
-      list.push({x: c * (radius - 6), y: 0.5, z: s * (radius - 6), w: 2, h: 2.4, d: (Math.PI * 2 * radius) / pieces - 0.6, ry: -angle});
-      if (piece % 3 === 0) list.push({x: c * (radius + 4.4), z: s * (radius + 4.4), w: 4, h: 3.4, d: 3.2, ry: -angle});
-    }
-    for (let spoke = 0; spoke < 5; spoke += 1) {
-      const angle = (spoke / 5) * Math.PI * 2;
-      for (let part = 0; part < 6; part += 1) list.push({x: Math.cos(angle) * radius * (part + 0.5) / 6.4, z: Math.sin(angle) * radius * (part + 0.5) / 6.4, w: radius / 6.4 - 0.3, h: 2.6, d: 3.6, ry: -angle});
-    }
-    list.push({w: 11, h: 9, d: 11}, {w: 11, h: 9, d: 11, ry: Math.PI / 4});
-    const ring = buildCopies(box, iron, list);
-    ring.userData = {radius, x: (number % 2 ? 1 : -1) * (40 + random() * 230), z: number * 140 + random() * 60, y: -22 - (number % 4) * 15 - random() * 9,
-                     turn: (number % 3 ? 1 : -1) * (0.09 + random() * 0.16), tilt: (random() - 0.5) * 0.3};
-    ring.frustumCulled = false;
-    group.add(ring);
-    return ring;
-  });
+  // The great wheels: rings inside rings, each turning against the one round it
+  const iron = buildSteel(0x6a625a, {metalness: 0.75, roughness: 0.42, rim: 0.7});
+  const ringList = [];
+  for (let number = 0; number < 12; number += 1) {
+    const radius = 56 + random() * 46;
+    const home = {x: (number % 3 - 1) * (70 + random() * 90), z: number * 140 + random() * 50, y: -18 - (number % 4) * 9 - random() * 8, tilt: (random() - 0.5) * 0.24,
+                  turn: (number % 2 ? 1 : -1) * (0.12 + random() * 0.14)};
+    [[radius, 4.6, 48, 0], [radius * 0.7, 3.4, 30, 0], [radius * 0.42, 2.8, 16, 5]].forEach(([at, wide, teeth, spokes], inner) => {
+      const wheel = new THREE.Mesh(buildCog(at, wide, teeth, spokes), iron);
+      // every fourth one turns on top of the ceiling
+      wheel.userData = {...home, radius: at, y: number % 4 === 3 ? 46 + inner * 6 : home.y - inner * 5, turn: home.turn * (inner % 2 ? -1.6 : 1) * (1 + inner * 0.5), tilt: home.tilt * (1 - inner * 1.4)};
+      wheel.frustumCulled = false;
+      group.add(wheel);
+      ringList.push(wheel);
+    });
+  }
 
   // The weights: iron drums in bands, each on its chain, and each rising with a band of the song
   const WEIGHTS = 40;
@@ -331,8 +378,8 @@ export function buildCeiling(random) {
   let built = "";
   const wrap = (z, centre, span) => z + Math.round((centre - z) / span) * span;
 
-  function fill(column0, row0, hole, age) {
-    let index = 0;
+  function fill(column0, row0, hole, age, lens) {
+    const countList = slabList.map(() => 0);
     for (let c = 0; c < CELLS[0]; c += 1) {
       for (let r = 0; r < CELLS[1]; r += 1) {
         const column = column0 + c - Math.floor(CELLS[0] / 2);
@@ -348,7 +395,9 @@ export function buildCeiling(random) {
             const far = Math.hypot(awayX, awayZ);
             const seed = Math.abs(Math.sin(column * 12.9898 + row * 78.233 + number * 3.7) * 43758.5453) % 1;
             // the hole has nine uneven points, as a star of cracks breaks
-            const radius = hole.radius * (0.62 + 0.55 * Math.abs(Math.sin(Math.atan2(awayZ, awayX) * 4.5)) ** 3 + 0.2 * (Math.abs(Math.sin(column * 3.1 + row * 5.7) * 91.7) % 1));
+            // the hole goes on tearing open, so from above its broken rim is seen far below
+            const radius = hole.radius * (0.62 + 0.55 * Math.abs(Math.sin(Math.atan2(awayZ, awayX) * 4.5)) ** 3 + 0.2 * (Math.abs(Math.sin(column * 3.1 + row * 5.7) * 91.7) % 1))
+                           * (1 + clamp((age - 1.2) / 2.6) * 0.9);
             if (far < radius) {
               const late = Math.max(0, age - (far / radius) * 0.45);
               if (late > 0) {
@@ -362,36 +411,45 @@ export function buildCeiling(random) {
             }
           }
           part.position.set(px, py, pz);
-          part.rotation.set(turnX, 0, turnZ);
+          part.rotation.set(turnX, block.ry, turnZ);
           part.scale.set(block.w, block.h, block.d);
           if (py < -CEILING + 6) part.scale.set(0, 0, 0);
+          // a torn slab never flies into the lens
+          else if (hole) part.scale.multiplyScalar(clamp((Math.hypot(px - lens.x, py + group.position.y - lens.y, pz - lens.z) - block.w * 1.2 - 4) / 18));
           part.updateMatrix();
-          blocks.setMatrixAt(index, part.matrix);
-          blocks.setColorAt(index, colour.copy(block.colour));
-          index += 1;
+          const index = countList[block.shape];
+          slabList[block.shape].setMatrixAt(index, part.matrix);
+          slabList[block.shape].setColorAt(index, colour.copy(block.colour));
+          countList[block.shape] = index + 1;
         }
       }
     }
-    blocks.count = index;
-    blocks.instanceMatrix.needsUpdate = blocks.instanceColor.needsUpdate = true;
+    slabList.forEach((mesh, shape) => {
+      mesh.count = countList[shape];
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    });
   }
 
   return {group,
-    show(t, camera, bandOf, beat, hole, press = 0) {
+    // `haze`: the colour of the air, a little of which lies on the slabs so they are not black
+    show(t, camera, bandOf, beat, hole, press, haze) {
       group.position.y = CEILING - press;
+      rock.emissive.copy(haze).multiplyScalar(0.3);
       const [column, row] = [Math.round(camera.position.x / CELL), Math.round(camera.position.z / CELL)];
       const age = hole ? t - hole.t : -1;
       const key = `${column},${row},${age > 0 ? t : hole ? "whole" : ""}`;
-      if (key !== built) fill(column, row, age > 0 ? hole : null, age);
+      if (key !== built) fill(column, row, age > 0 ? hole : null, age, camera.position);
       built = key;
       const isGone = (x, z) => hole && age > 0 && Math.hypot(x - hole.x, z - hole.z) < hole.radius + 30;
-      for (const ring of ringList) {
-        const {x, y, z, turn, tilt, radius} = ring.userData;
+      for (const wheel of ringList) {
+        const {x, y, z, turn, tilt, radius} = wheel.userData;
         const at = wrap(z, camera.position.z - 500, 1680);
         const fall = isGone(x, at) ? Math.max(0, age - 0.3 - radius / 300) : 0;
-        ring.position.set(x + (fall ? Math.sign(x - hole.x) * fall * 14 : 0), y - fall * fall * 26, at);
-        ring.rotation.set(tilt + fall * 0.9 * turn * 6, t * turn * (1 + beat * 0.2), fall * turn * 5, "XYZ");
-        ring.scale.setScalar(1 + beat * 0.025);
+        wheel.position.set(x + (fall ? Math.sign(x - hole.x || 1) * fall * 34 : 0), y - fall * fall * 26, at);
+        wheel.rotation.set(tilt + fall * 0.9 * turn * 6, t * turn * 2 + beat * turn * 0.25, fall * turn * 5, "XYZ");
+        // a falling wheel gives way before the lens: how near its ring comes to it
+        const round_ = Math.hypot(camera.position.x - wheel.position.x, camera.position.z - wheel.position.z) - radius;
+        wheel.scale.setScalar(fall ? clamp((Math.hypot(round_, camera.position.y - group.position.y - wheel.position.y) - 16) / 26) : 1);
       }
       let link = 0;
       weightList.forEach(({x, z, long, band, size}, number) => {

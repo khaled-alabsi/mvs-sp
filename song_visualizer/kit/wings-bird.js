@@ -231,7 +231,7 @@ function buildNameTag() {
   const face = new THREE.MeshStandardMaterial({map, metalness: 0.55, roughness: 0.4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16});
   const edge = buildSteel(0x6a645a);
 
-  return new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.95, 1.9), [face, face, edge, edge, edge, edge]);          // as thick as a link, so no chain crosses the name
+  return new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.8, 1.6), [face, face, edge, edge, edge, edge]);          // as thick as a link, so no chain crosses the name
 }
 
 export function buildBird() {
