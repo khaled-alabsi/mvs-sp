@@ -172,13 +172,28 @@ function planRuler(random) {
     put(figure, roughBall(14, 13, 14, 3), side * 70, 106, -8);
     put(figure, limb([[side * 70, 104, -8], [side * 70, 101, 18], [side * 67.5, 99, 40]], 14, 10, {bulge: 0.1}));
     put(figure, roughen(new THREE.CylinderGeometry(12, 12, 8, 9, 1).rotateX(Math.PI / 2), 0.4, 0.3), side * 68, 99, 33);
-    put(figure, roughBall(13, 6.5, 12, 4), side * 67, 98, 47);
+    // The hand lies flat on the arm's end, and four fingers of three joints wrap over its round edge
+    put(figure, roughBall(13, 5, 9, 4), side * 67, 96.5, 40);
     for (let finger = 0; finger < 4; finger += 1) {
-      const x = side * 67 - 9 + finger * 6;
-      put(figure, limb([[x, 100, 50], [x, 101, 59], [x, 96, 66], [x, 86, 67], [x, 75, 62]], 3.3, 2, {around: 10, steps: 22, square: 0.8}));
-      for (const [y, z] of [[99, 61], [88, 67]]) put(figure, roughBall(3.5, 3.5, 3.5, finger), x, y, z);
+      const x = side * 67 - 10 + finger * 6.6;
+      const reach = [0.94, 1.06, 1.1, 0.9][side > 0 ? 3 - finger : finger];                  // the little finger and the first are the shorter ones
+      // the knuckle, the two joints and the tip, each a step further round the arm's end
+      const jointList = [96, 56, 14, -26].map((degrees, number) => {
+        const turn = THREE.MathUtils.degToRad(number ? 96 - (96 - degrees) * reach : degrees);
+        return [x, 83 + Math.sin(turn) * 13.4, 45 + Math.cos(turn) * 13.4];
+      });
+      put(figure, limb([[side * 67 + (x - side * 67) * 0.5, 98, 33], jointList[0]], 2.2, 3, {around: 10, steps: 8}));          // its tendon on the back of the hand
+      for (let part = 0; part < 3; part += 1) {
+        put(figure, limb([jointList[part], jointList[part + 1]], 3.1 - part * 0.35, 2.65 - part * 0.35, {around: 12, steps: 12, bulge: -0.07, square: 0.7}));
+      }
+      // each joint and the tip are closed, no thicker than the finger there
+      [[1, 2.65], [2, 2.3], [3, 1.85]].forEach(([joint, round_]) => put(figure, roughBall(round_, round_, round_, finger + joint), ...jointList[joint]));
+      const [end, before] = [jointList[3], jointList[2]];
+      put(figure, new THREE.BoxGeometry(2.9, 5, 1, 2, 3, 1), x, mix(before[1], end[1], 0.72), mix(before[2], end[2], 0.72) + 2.35);          // the flat nail
     }
-    put(figure, limb([[side * 57, 97, 42], [side * 50, 96, 52], [side * 51, 86, 59]], 4.4, 2.6, {around: 10}));
+    put(figure, limb([[side * 57, 97, 36], [side * 52, 95, 47]], 4.4, 3.4, {around: 12, bulge: -0.18}));        // the thumb, down the inner side
+    put(figure, limb([[side * 52, 95, 47], [side * 53.5, 86, 54]], 3.3, 2.3, {around: 12, bulge: -0.18}));
+    put(figure, roughBall(0.6, 2.8, 1.9, 5), side * 50.6, 89, 52.5);
   }
   // A high broken collar stands behind the head, which sits low between the shoulders
   body(buildSlab([[-58, 182], [-54, 220], [-40, 210], [-33, 244], [-21, 230], [-13, 256], [13, 254], [21, 228], [34, 246], [41, 210], [53, 222], [58, 182]], 11, {bevel: 2.6}), 0, 0, -30);

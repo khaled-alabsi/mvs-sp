@@ -15,7 +15,7 @@ export function buildDebris(list, random, material, shape, {fall = 40} = {}) {
   const part = new THREE.Object3D();
   const [sight, away] = [new THREE.Vector3(), new THREE.Vector3()];
   // `eye` and `mark`: the lens and the bird. A block on the line between them gives way, so no stone covers the bird
-  mesh.show = (t, eye, mark) => {
+  mesh.show = (t, eye, mark, clear = 0) => {
     let count = 0;
     sight.copy(mark).sub(eye);
     const long = sight.lengthSq() || 1;
@@ -31,7 +31,7 @@ export function buildDebris(list, random, material, shape, {fall = 40} = {}) {
       part.rotation.set(a + c * turned, b + d * turned, a * b);
       const share = clamp(away.copy(part.position).sub(eye).dot(sight) / long);
       const off = away.copy(sight).multiplyScalar(share).add(eye).distanceTo(part.position);
-      part.scale.set(w, h, deep).multiplyScalar(piece.size * clamp((piece.life - age) * 3) * clamp((off - piece.size) / 14));
+      part.scale.set(w, h, deep).multiplyScalar(piece.size * clamp((piece.life - age) * 3) * clamp((off - piece.size - clear) / 14));
       part.updateMatrix();
       mesh.setMatrixAt(count, part.matrix);
       count += 1;
@@ -237,11 +237,13 @@ export function buildFlock(count, random) {
   geometry.setAttribute("aOne", new THREE.InstancedBufferAttribute(one, 4));
   geometry.setAttribute("aTwo", new THREE.InstancedBufferAttribute(two, 4));
   const uniforms = {u: {value: 0}, time: {value: 0}, foot: {value: new THREE.Vector3()}, middle: {value: new THREE.Vector3()}, wide: {value: 880}, beat: {value: 0},
-                    pulse: {value: 0}, haze: {value: new THREE.Color(0.1, 0.16, 0.3)}, lamp: {value: new THREE.Color(0.6, 0.75, 1)}, bands: {value: new Float32Array(16)}};
+                    pulse: {value: 0}, haze: {value: new THREE.Color(0.1, 0.16, 0.3)}, lamp: {value: new THREE.Color(0.6, 0.75, 1)}, bands: {value: new Float32Array(16)},
+                    ahead: {value: new THREE.Vector3(-1, 0, 0)}, swell: {value: 0}};
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 aOne, aTwo; uniform float u, time, wide, beat, pulse; uniform vec3 foot, middle; uniform float bands[16];
+    vertexShader: `attribute vec4 aOne, aTwo; uniform float u, time, wide, beat, swell, pulse; uniform vec3 foot, middle, ahead; uniform float bands[16];
       varying vec3 vSeen; varying float vTone, vHot, vFar, vForm, vWave;
+      float crest;
       // the storm: a turning column that widens upwards
       vec3 stormAt(float at) {
         float high = pow(aOne.y, 0.8);
@@ -286,19 +288,25 @@ export function buildFlock(count, random) {
         at += (vec2(aTwo.x, aOne.z) - 0.5) * (0.008 + 0.06 * smoothstep(0.62, 1.0, along));           // loose at the tips
         float level = bands[int(min(along, 0.999) * 16.0)];
         float stroke = sin(beat * 6.2832) * (beat < 0.5 ? 1.0 : 1.45);
-        float x = aTwo.w * (0.015 + at.x * 0.5) * wide * (1.0 + level * 0.025 * along);
-        float wave = sin(along * 17.0 - time * 5.5);
-        float y = at.y * wide * 0.66 + stroke * pow(along, 1.4) * wide * 0.1 + wave * along * wide * 0.012;
-        float z = sin(beat * 6.2832 + 1.2) * along * wide * 0.08 + along * along * wide * 0.04 + (aTwo.x - 0.5) * 8.0 + wave * 7.0;
-        return middle + vec3(x, y, z);
+        float span = (0.02 + at.x * 0.5) * wide * (1.0 + level * 0.025 * along);
+        // each beat sends a crest out from the shoulders to the tips
+        crest = exp(-pow((along - swell * 1.15) * 7.0, 2.0));
+        // banked with the falcon and turned a little: the near wing (side -1) sweeps back and up over the lens, the far one runs forward into the distance
+        float chord = at.y * wide * 0.36 - along * along * wide * 0.16 + aTwo.w * along * wide * 0.36;
+        // the leading edge stands higher than the feathers' ends, so the lens below sees the wing's surface
+        float rise = span * (0.19 - aTwo.w * 0.11) + at.y * wide * 0.3 * (0.35 + along) + stroke * pow(along, 1.4) * wide * 0.11 + crest * wide * 0.055 * (0.35 + along) + (aTwo.x - 0.5) * 7.0;
+        vec3 sideways = vec3(-ahead.z, 0.0, ahead.x);
+        return middle + sideways * aTwo.w * span + ahead * (chord + sin(beat * 6.2832 + 1.2) * along * wide * 0.05) + vec3(0.0, rise, 0.0);
       }
       void main() {
         float rise = clamp(u / 0.42, 0.0, 1.0);
         float form = smoothstep(aTwo.z * 0.14 + 0.28, aTwo.z * 0.14 + 0.44, u);
         float at = time * (0.9 + rise);
-        vec3 spot = mix(riseAt(at, rise), wingAt(), form);
-        vec3 ahead = mix(riseAt(at + 0.05, rise), wingAt(), form) - spot;
-        vec3 forward = normalize(mix(ahead + vec3(0.0001, 0.0, 0.0), vec3(aTwo.w * 0.45, 1.0, 0.5) * length(ahead + 0.001), form * 0.95) + vec3(0.0, 0.0, 0.0001));
+        vec3 wing = wingAt();
+        vec3 spot = mix(riseAt(at, rise), wing, form);
+        vec3 going = mix(riseAt(at + 0.05, rise), wing, form) - spot;
+        // in the wing every bird flies the falcon's way
+        vec3 forward = normalize(mix(going + vec3(0.0001, 0.0, 0.0), ahead * length(going + 0.001), form * 0.95) + vec3(0.0, 0.0, 0.0001));
         vec3 right = normalize(cross(forward, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0));
         vec3 up = cross(right, forward);
         vec3 local = position;
@@ -307,11 +315,17 @@ export function buildFlock(count, random) {
         local.y += sin(flap) * out_ * 0.85;
         local.x *= cos(flap * 0.6);
         float size = (1.1 + pow(aTwo.z, 2.0) * 3.6) * smoothstep(0.0, 0.06 + aTwo.y * 0.3, u) * (1.0 + pulse * 0.25) * mix(1.0, 1.6, form) * mix(1.0, wide / 1000.0, form);
+        size *= mix(smoothstep(10.0, 75.0, length(spot - cameraPosition)), 1.0, form * 0.6);      // none fills the lens as they rise
+        // and none stands between the lens and the falcon
+        vec3 sight = middle - cameraPosition;
+        float reach = clamp(dot(spot - cameraPosition, sight) / dot(sight, sight), 0.0, 1.0);
+        size *= smoothstep(5.0, 24.0, length(spot - cameraPosition - sight * reach) + step(0.999, reach) * 24.0);
+        size *= mix(1.0, 1.45 - aTwo.w * 0.55, form);                   // the near wing's birds are twice the far one's
         vec3 world = spot + (right * local.x + up * local.y - forward * local.z) * size;
         vec4 seen = viewMatrix * vec4(world, 1.0);
         vSeen = seen.xyz; vTone = aOne.w; vFar = -seen.z; vForm = form;
         vHot = form * pow(clamp(bands[int(min(aOne.x, 0.999) * 16.0)], 0.0, 1.0), 2.0) * step(0.9, aTwo.x);
-        vWave = form * pow(max(sin(length(spot.xy - middle.xy) / wide * 40.0 - time * 7.0), 0.0), 6.0);
+        vWave = form * crest;
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: `uniform vec3 haze, lamp; varying vec3 vSeen; varying float vTone, vHot, vFar, vForm, vWave;
@@ -332,7 +346,9 @@ export function buildFlock(count, random) {
   }));
   mesh.frustumCulled = false;
   mesh.uniforms = uniforms;
-  mesh.show = ({u, t, foot, middle, beat, pulse, bandOf, wide}) => {
+  mesh.show = ({u, t, foot, middle, ahead, beat, swell, pulse, bandOf, wide}) => {
+    uniforms.ahead.value.copy(ahead);
+    uniforms.swell.value = swell;
     uniforms.wide.value = wide;
     uniforms.u.value = u;
     uniforms.time.value = t;

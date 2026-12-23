@@ -350,6 +350,7 @@ export function buildCeiling(random) {
   // The great wheels: rings inside rings, each turning against the one round it
   const iron = buildSteel(0x6a625a, {metalness: 0.75, roughness: 0.42, rim: 0.7});
   const ringList = [];
+  const edge = new THREE.MeshBasicMaterial({color: 0x000000});           // a line along each ring's two edges, which glows before the break
   for (let number = 0; number < 12; number += 1) {
     const radius = 56 + random() * 46;
     const home = {x: (number % 3 - 1) * (70 + random() * 90), z: number * 140 + random() * 50, y: -18 - (number % 4) * 9 - random() * 8, tilt: (random() - 0.5) * 0.24,
@@ -359,6 +360,7 @@ export function buildCeiling(random) {
       // every fourth one turns on top of the ceiling
       wheel.userData = {...home, radius: at, y: number % 4 === 3 ? 46 + inner * 6 : home.y - inner * 5, turn: home.turn * (inner % 2 ? -1.6 : 1) * (1 + inner * 0.5), tilt: home.tilt * (1 - inner * 1.4)};
       wheel.frustumCulled = false;
+      for (const rim of [at + wide, at - wide]) wheel.add(new THREE.Mesh(new THREE.TorusGeometry(rim, 0.6, 5, 72).rotateX(Math.PI / 2).translate(0, -2.7, 0), edge));
       group.add(wheel);
       ringList.push(wheel);
     });
@@ -378,7 +380,10 @@ export function buildCeiling(random) {
   let built = "";
   const wrap = (z, centre, span) => z + Math.round((centre - z) / span) * span;
 
-  function fill(column0, row0, hole, age, lens) {
+  // `mark`: the bird. No torn slab stays on the line from the lens to it
+  function fill(column0, row0, hole, age, lens, mark) {
+    const sight = new THREE.Line3(lens.clone().setY(lens.y - group.position.y), mark.clone().setY(mark.y - group.position.y));
+    const nearest = new THREE.Vector3();
     const countList = slabList.map(() => 0);
     for (let c = 0; c < CELLS[0]; c += 1) {
       for (let r = 0; r < CELLS[1]; r += 1) {
@@ -415,7 +420,13 @@ export function buildCeiling(random) {
           part.scale.set(block.w, block.h, block.d);
           if (py < -CEILING + 6) part.scale.set(0, 0, 0);
           // a torn slab never flies into the lens
-          else if (hole) part.scale.multiplyScalar(clamp((Math.hypot(px - lens.x, py + group.position.y - lens.y, pz - lens.z) - block.w * 1.2 - 4) / 18));
+          else if (hole) {
+            part.scale.multiplyScalar(clamp((Math.hypot(px - lens.x, py + group.position.y - lens.y, pz - lens.z) - block.w * 1.2 - 4) / 18));
+            const off = sight.closestPointToPoint(part.position, true, nearest).distanceTo(part.position);
+            part.scale.multiplyScalar(clamp((off - block.w * 0.7 - 14) / 16));
+          }
+          // and every second slab of the hole is gone to dust
+          if (turnX && number % 2) part.scale.set(0, 0, 0);
           part.updateMatrix();
           const index = countList[block.shape];
           slabList[block.shape].setMatrixAt(index, part.matrix);
@@ -432,13 +443,16 @@ export function buildCeiling(random) {
 
   return {group,
     // `haze`: the colour of the air, a little of which lies on the slabs so they are not black
-    show(t, camera, bandOf, beat, hole, press, haze) {
+    // `ember`: how brightly the rings' edges glow. `mark`: the bird
+    show(t, camera, bandOf, beat, hole, press, haze, ember, mark) {
       group.position.y = CEILING - press;
       rock.emissive.copy(haze).multiplyScalar(0.3);
+      edge.color.setRGB(1.35, 0.5, 0.12).multiplyScalar(ember);
+      edge.visible = ember > 0.01;
       const [column, row] = [Math.round(camera.position.x / CELL), Math.round(camera.position.z / CELL)];
       const age = hole ? t - hole.t : -1;
       const key = `${column},${row},${age > 0 ? t : hole ? "whole" : ""}`;
-      if (key !== built) fill(column, row, age > 0 ? hole : null, age, camera.position);
+      if (key !== built) fill(column, row, age > 0 ? hole : null, age, camera.position, mark);
       built = key;
       const isGone = (x, z) => hole && age > 0 && Math.hypot(x - hole.x, z - hole.z) < hole.radius + 30;
       for (const wheel of ringList) {
