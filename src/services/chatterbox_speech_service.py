@@ -14,9 +14,11 @@ from typing import NamedTuple
 import numpy as np
 import soundfile
 
+from models.server_model_spec import ServerModelSpec
 from services import memory_release_service
 from services import models_folder_service
 from services import pocket_english_speech_service
+from services import speech_engine_facts
 
 FRAME_S = 0.05                  # the sound is judged in frames of 50 ms
 LOUD_RMS = 0.02                 # a frame louder than this holds speech
@@ -50,6 +52,12 @@ MULTILINGUAL_CORE_FILES = ("ve.pt", "s3gen.pt", "conds.pt")  # files every Multi
                                                              # name changes between versions, so from_local names it
 ENGLISH_CORE_FILES = ("ve.safetensors", "t3_cfg.safetensors",  # the files Chatterbox's English model reads
                       "s3gen.safetensors", "tokenizer.json", "conds.pt")
+CHATTERBOX_FACT_DICT = speech_engine_facts.ENGINE_FACT_DICT["chatterbox"]
+CHATTERBOX_MODEL = ServerModelSpec(                         # the Multilingual version, which speaks unless English's own model is asked for
+    kind=CHATTERBOX_FACT_DICT["kind"], name="chatterbox", repository=CHATTERBOX_FACT_DICT["repository"],
+    file_patterns=(*MULTILINGUAL_CORE_FILES, "t3_mtl23ls_v2.safetensors", "grapheme_mtl_merged_expanded_v1.json", "Cangjie5_TC.json"),
+    does=CHATTERBOX_FACT_DICT["does"], full_name=CHATTERBOX_FACT_DICT["full_name"], maker=CHATTERBOX_FACT_DICT["maker"],
+    licence=CHATTERBOX_FACT_DICT["licence"], memory_gb=CHATTERBOX_FACT_DICT["memory_gb"])
 
 
 class DeliverySettings(NamedTuple):

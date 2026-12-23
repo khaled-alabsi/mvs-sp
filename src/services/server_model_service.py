@@ -1,6 +1,6 @@
 """The models `mvs-sp serve-models` can install on this machine: every image model of `image-models.json` this system can
-run, BEN3 for background removal, 4xNomos8kDAT to enlarge photos, on a Mac Molmo 3 for pointing and Unlimited SVG for SVG drawings, VelvetVoice's
-voice, six music models (ACE-Step 1.5, Magenta RealTime 2 small, HeartMuLa 3B, Stable Audio 3 small-music and medium,
+run, BEN3 for background removal, 4xNomos8kDAT to enlarge photos, on a Mac Molmo 3 for pointing and Unlimited SVG for SVG drawings, the voices of Chatterbox and
+VelvetVoice, six music models (ACE-Step 1.5, Magenta RealTime 2 small, HeartMuLa 3B, Stable Audio 3 small-music and medium,
 ACE Music V1 Flash), Vidu S3 Avatar for the talking presenter, two video models (Wan 2.1 VACE 1.3B and Wan 2.1
 text-to-video 1.3B) and Demucs for the voice split. It says which of them are here, how large each download
 is, and installs the ones
@@ -25,6 +25,7 @@ from models.server_model_spec import ServerModelSetupHandles
 from models.server_model_spec import ServerModelSpec
 from services import asset_fetch_service
 from services import background_removal_service
+from services import chatterbox_speech_service
 from services import image_generation_service
 from services import music_generation_service
 from services import photo_upscale_service
@@ -57,8 +58,8 @@ def _describe_image_model(spec: ImageModelSpec) -> str:
 
 def list_server_models(platform_name: str = sys.platform) -> list[ServerModelSpec]:
     """Give me every model the model server can install on this system: the allowed image models (an mflux one only on
-    macOS, where Apple's MLX runs), BEN3, 4xNomos8kDAT, on macOS Molmo 3 and Unlimited SVG, which run on MLX too, VelvetVoice's voice,
-    which runs on the processor, the six music models, Vidu S3 Avatar, the two video models and Demucs, each of which the
+    macOS, where Apple's MLX runs), BEN3, 4xNomos8kDAT, on macOS Molmo 3 and Unlimited SVG, which run on MLX too, Chatterbox's
+    voice, VelvetVoice's voice, which runs on the processor, the six music models, Vidu S3 Avatar, the two video models and Demucs, each of which the
     server lists as unavailable on a machine that cannot run it, and the small voices Kokoro and Piper, which run everywhere."""
 
     is_mac = platform_name == "darwin"
@@ -72,7 +73,7 @@ def list_server_models(platform_name: str = sys.platform) -> list[ServerModelSpe
     mlx_model_list = [pointing_service.MOLMO3_MODEL, svg_drawing_service.UNLIMITED_SVG_MODEL] if is_mac else []
 
     return [*image_model_list, background_removal_service.BEN3_MODEL, photo_upscale_service.NOMOS_MODEL, *mlx_model_list,
-            velvet_speech_service.VELVETVOICE_MODEL, *music_generation_service.MUSIC_MODEL_LIST,
+            chatterbox_speech_service.CHATTERBOX_MODEL, velvet_speech_service.VELVETVOICE_MODEL, *music_generation_service.MUSIC_MODEL_LIST,
             vidu_avatar_service.VIDU_AVATAR_MODEL, *video_generation_service.VIDEO_MODEL_LIST,
             voice_split_service.DEMUCS_MODEL, *small_voice_service.SETUP_MODEL_LIST]
 

@@ -78,13 +78,13 @@ def test_the_server_offers_every_image_model_and_ben3_and_mflux_models_and_molmo
     mac_name_list = [model.name for model in server_model_service.list_server_models(platform_name="darwin")]
     linux_name_list = [model.name for model in server_model_service.list_server_models(platform_name="linux")]
     harness.check("on macOS it offers every image model of the program, BEN3, the photo enlarger, Molmo 3, Unlimited SVG, "
-                  "VelvetVoice, the six music models, Vidu S3 Avatar, the two video models and Demucs",
-                  mac_name_list == [*IMAGE_NAME_LIST, "ben3", "4x-nomos8k-dat", "molmo3", "unlimited-svg", "velvetvoice", *MUSIC_NAME_LIST, *TAIL_NAME_LIST],
+                  "Chatterbox, VelvetVoice, the six music models, Vidu S3 Avatar, the two video models and Demucs",
+                  mac_name_list == [*IMAGE_NAME_LIST, "ben3", "4x-nomos8k-dat", "molmo3", "unlimited-svg", "chatterbox", "velvetvoice", *MUSIC_NAME_LIST, *TAIL_NAME_LIST],
                   str(mac_name_list))
     harness.check("there is an mflux model to leave out", MFLUX_NAME_LIST != [], str(MFLUX_NAME_LIST))
     harness.check("on Linux it leaves out the mflux models, Molmo 3 and Unlimited SVG, which run on Apple's MLX only, and "
-                  "keeps the photo enlarger, VelvetVoice and the music models, which are listed on every machine",
-                  linux_name_list == [name for name in [*IMAGE_NAME_LIST, "ben3", "4x-nomos8k-dat", "velvetvoice", *MUSIC_NAME_LIST, *TAIL_NAME_LIST]
+                  "keeps the photo enlarger, Chatterbox, VelvetVoice and the music models, which are listed on every machine",
+                  linux_name_list == [name for name in [*IMAGE_NAME_LIST, "ben3", "4x-nomos8k-dat", "chatterbox", "velvetvoice", *MUSIC_NAME_LIST, *TAIL_NAME_LIST]
                                       if name not in MFLUX_NAME_LIST],
                   str(linux_name_list))
     does_list = [model.does for model in server_model_service.list_server_models(platform_name="darwin")]
@@ -103,7 +103,7 @@ def test_a_model_counts_as_missing_only_when_this_machine_does_not_hold_it():
                                                          list_installed_image_names=lambda: frozenset({"klein"}))
     harness.check("an image model the picture side holds and BEN3 on disk are not missing",
                   [model.name for model in some_held]
-                  == [*[name for name in IMAGE_NAME_LIST if name != "klein"], "4x-nomos8k-dat", "molmo3", "unlimited-svg", "velvetvoice",
+                  == [*[name for name in IMAGE_NAME_LIST if name != "klein"], "4x-nomos8k-dat", "molmo3", "unlimited-svg", "chatterbox", "velvetvoice",
                       *MUSIC_NAME_LIST, *TAIL_NAME_LIST],
                   str([model.name for model in some_held]))
     asked_name_list = []
@@ -111,7 +111,8 @@ def test_a_model_counts_as_missing_only_when_this_machine_does_not_hold_it():
                                              is_model_on_disk=lambda model: asked_name_list.append(model.name) or True,
                                              list_installed_image_names=lambda: frozenset())
     harness.check("an image model is never looked for on disk by its files: an mflux one also needs its command",
-                  asked_name_list == ["ben3", "4x-nomos8k-dat", "molmo3", "unlimited-svg", "velvetvoice", *MUSIC_NAME_LIST, *TAIL_NAME_LIST],
+                  asked_name_list == ["ben3", "4x-nomos8k-dat", "molmo3", "unlimited-svg", "chatterbox", "velvetvoice", *MUSIC_NAME_LIST,
+                                      *TAIL_NAME_LIST],
                   str(asked_name_list))
 
 
@@ -161,6 +162,21 @@ def test_a_download_that_cannot_connect_is_a_failed_install_naming_the_model():
         asset_fetch_service.fetch_model = real_fetch
     harness.check("the failure names the model and the cause",
                   str(failure) == "ben3 was not installed: no route to host", str(failure))
+
+
+def test_the_setup_installs_chatterbox_with_every_file_its_multilingual_model_reads_defect():
+    # Defect: `mvs-sp setup-model-server --models chatterbox` was refused as an unknown model, though the server speaks with it.
+    # Fix: the setup lists Chatterbox, with the files its own package downloads for the Multilingual model.
+    real_fetch_model, fetched_list = asset_fetch_service.fetch_model, []
+    asset_fetch_service.fetch_model = lambda repository, file_patterns: fetched_list.append((repository, sorted(file_patterns)))
+    try:
+        chatterbox = next(model for model in server_model_service.list_server_models(platform_name="linux") if model.name == "chatterbox")
+        server_model_service.install_model(model=chatterbox)
+    finally:
+        asset_fetch_service.fetch_model = real_fetch_model
+    harness.check("its six files are fetched from Resemble AI's repository",
+                  fetched_list == [("ResembleAI/chatterbox", ["Cangjie5_TC.json", "conds.pt", "grapheme_mtl_merged_expanded_v1.json",
+                                                              "s3gen.pt", "t3_mtl23ls_v2.safetensors", "ve.pt"])], str(fetched_list))
 
 
 def test_velvetvoice_setup_fetches_the_helper_models_a_described_voice_loads_defect():
