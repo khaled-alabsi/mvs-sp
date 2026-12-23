@@ -28,8 +28,8 @@ const LOOKS = {
   steel: {zenith: 0x040a18, horizon: 0x2d5b84, cloud: 0x0c1a2e, lit: 0x5b8fbe, haze: 0.0034, key: [0xdcecff, 2.4], sun: [0.55, 0.85, 0.65], back: [0x7fc4ff, 3.2], hemi: [0x6f92c0, 0x181418, 0.9], rim: 0x1b4d78, ember: 0x9fc8ff, red: 1, torch: 1},
   torch: {zenith: 0x0b0a1a, horizon: 0x8a3f1c, cloud: 0x1f1420, lit: 0xd0743a, haze: 0.0033, key: [0xffd8a8, 2.8], sun: [0.55, 0.85, 0.65], back: [0x5aa0ff, 2.8], hemi: [0x6a6a88, 0x2a160c, 0.85], rim: 0x6a2c0a, ember: 0xff7a20, red: 1, torch: 1},
   magenta: {zenith: 0x10061c, horizon: 0x8c2a7a, cloud: 0x24102e, lit: 0xd255b0, haze: 0.0036, key: [0xfff0fa, 2.4], sun: [0.55, 0.85, 0.65], back: [0xff5ad0, 3.6], hemi: [0x8a60b0, 0x1c0c20, 0.9], rim: 0x5c1a62, ember: 0xff5ac0, red: 1, torch: 1},
-  search: {zenith: 0x010312, horizon: 0x10246a, cloud: 0x050a2a, lit: 0x4666c0, haze: 0.0031, key: [0xf2f6ff, 2.2], sun: [0.55, 0.85, 0.65], back: [0xf6faff, 4.4], hemi: [0x2438b0, 0x030520, 0.95], rim: 0x2c4cb4, ember: 0xcfe0ff, red: 1.15, torch: 0.1},
-  white: {zenith: 0x070b14, horizon: 0x66768c, cloud: 0x151b28, lit: 0xaebbd0, haze: 0.0034, key: [0xf4f7ff, 2.4], sun: [0.55, 0.85, 0.65], back: [0xdfe9ff, 3.6], hemi: [0x8c9ab4, 0x1c1a1c, 0.85], rim: 0x3c4a62, ember: 0xdfe8ff, red: 1, torch: 1},
+  search: {zenith: 0x010312, horizon: 0x10246a, cloud: 0x050a2a, lit: 0x4666c0, haze: 0.0031, key: [0xf2f6ff, 1.7], sun: [0.55, 0.85, 0.65], back: [0xf6faff, 2.2], hemi: [0x2438b0, 0x030520, 0.95], rim: 0x2c4cb4, ember: 0xcfe0ff, red: 1.15, torch: 0.1},
+  white: {zenith: 0x070b14, horizon: 0x66768c, cloud: 0x151b28, lit: 0xaebbd0, haze: 0.0034, key: [0xf4f7ff, 1.9], sun: [0.55, 0.85, 0.65], back: [0xdfe9ff, 2.0], hemi: [0x8c9ab4, 0x1c1a1c, 0.85], rim: 0x3c4a62, ember: 0xdfe8ff, red: 1, torch: 1},
   ruby: {zenith: 0x14030a, horizon: 0x8a1626, cloud: 0x24060e, lit: 0xd23a40, haze: 0.0030, key: [0xffd0c8, 2.8], sun: [0.55, 0.85, 0.65], back: [0xff4a50, 3.6], hemi: [0x9a4a5a, 0x22060a, 0.9], rim: 0x6a0c14, ember: 0xff4040, red: 1.3, torch: 0.6},
   // ice blue night, the drums the only red
   ice: {zenith: 0x020a1c, horizon: 0x3c78b0, cloud: 0x0a1c38, lit: 0x8ab8e8, haze: 0.0024, key: [0xd8f0ff, 2.2], sun: [-0.7, 0.55, 0.45], back: [0x8ae4ff, 2.8], hemi: [0x6aa8e0, 0x0a1420, 0.85], rim: 0x1c5a8a, ember: 0xbfe8ff, red: 0.45, torch: 0.25},
@@ -979,7 +979,8 @@ export function buildDrums({renderer, song, random}) {
     LIQUID_UNIFORMS.fogColour.value.copy(scene.fog.color);
     LIQUID_UNIFORMS.fogThick.value = scene.fog.density;
     LIQUID_UNIFORMS.glowUp.value = (0.82 + kick * 0.3) * mix(1, 1.15, look.red - 1);
-    stage.bloom.strength = 0.46 + kick * 0.14 + (flooding && floodAge < 0.6 ? 0.5 * (1 - floodAge / 0.6) : 0) + Math.exp(-strikeAge * 7) * 0.3;
+    // a low glow: hundreds of lights on polished iron add up, and the drummers must not melt into white fog
+    stage.bloom.strength = 0.24 + kick * 0.08 + (flooding && floodAge < 0.6 ? 0.5 * (1 - floodAge / 0.6) : 0) + Math.exp(-strikeAge * 7) * 0.14;
     drawWithin();
     drawBehind();
     stage.render(t, now.drop + Math.exp(-strikeAge * 6) + (marching ? kick * 0.4 : 0));
