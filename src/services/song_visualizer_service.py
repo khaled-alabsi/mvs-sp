@@ -42,7 +42,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("bull", "a giant bull of black porcelain whose cracks fill with gold; in loud parts the ground splits under him or he runs through towers"),
                ("maw", "a beast of scrap metal that eats the world and grows with every bite; in loud parts it swallows a city block, a storm or the moon"),
                ("drums", "an army of iron drummers in a black fortress; in loud parts a red wave floods the yard, the walls burst or they become one giant"),
-               ("wings", "a steel falcon under giant stone rulers who falls in every silence; in loud parts the rulers topple, the ceiling breaks or a storm of birds rises"))
+               ("wings", "a steel falcon under giant stone rulers who falls in every silence; in loud parts the rulers topple, the ceiling breaks or a storm of birds rises"),
+               ("burnout", "three burning motorcycles race through a city at night; in loud parts a dragon of fire chases them, they ride up a tower or the street rolls up"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
