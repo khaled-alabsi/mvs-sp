@@ -79,6 +79,19 @@ jobs:
           said=$(docker exec provider /opt/zonos3/zonos3-server /none 2>&1 || true)
           echo "$said"
           echo "$said" | grep -q "failed to load model"
+      # empty files stand in for the model: with them in place the voice has to find all its code in the image and fetch nothing
+      - name: The voice fetches nothing
+        run: |
+          mkdir -p models/zonos3-mini/gguf
+          for name in backbone-ptq zac-keep2 spk-encoder steer; do echo x > "models/zonos3-mini/gguf/$name.gguf"; done
+          docker exec provider python -c "
+          import sys; sys.path.insert(0, 'src')
+          from services import zonos3_speech_service
+          zonos3_speech_service.fetch_files_if_missing()"
+      - name: The drawing program runs on this processor
+        run: |
+          docker exec -e LD_LIBRARY_PATH=/opt/drawing provider /opt/drawing/sd-cli --help > help.txt 2>&1 || true
+          grep -q -- "--diffusion-model" help.txt
       - name: Stable Audio's packages load
         run: docker exec provider /opt/stable-audio/bin/python -c "import soundfile, stable_audio_3"
       - name: What the container said

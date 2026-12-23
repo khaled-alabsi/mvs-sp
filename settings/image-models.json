@@ -51,7 +51,8 @@
       "canDrawTransparent": false,
       "licence": "Apache 2.0",
       "credit": "Picture made by FLUX.2 klein 4B (Black Forest Labs), Apache 2.0",
-      "_note": "Made no picture in 13 minutes on the CPU. Keeps the same person from up to 4 reference pictures (about 156 s a picture at 1376 x 768)."
+      "processorFiles": ["flux2-klein-4b-gguf/flux-2-klein-4b-Q4_0.gguf", "flux2-klein-4b-gguf/Qwen3-4B-Q4_K_M.gguf", "flux2-klein-4b-gguf/flux2-vae.safetensors"],
+      "_note": "Through diffusers it made no picture in 13 minutes on the CPU; with stable-diffusion.cpp (`image.processorProgram`) 512 x 512 from one reference picture took 8 min 13 s on a Ryzen 9 6900HX with 8 threads. Keeps the same person from up to 4 reference pictures (about 156 s a picture at 1376 x 768)."
     },
     {
       "name": "zimage",

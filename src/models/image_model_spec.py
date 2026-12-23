@@ -38,3 +38,4 @@ class ImageModelSpec:
     conditions: str                     # what the licence asks beyond its name (a revenue limit, a notice); empty: none
     is_gated: bool                      # Hugging Face hands its files only to a token whose owner accepted the licence
     follows_reference_size: bool        # an edit asked with no size comes back at the size of the first reference picture
+    processor_files: tuple[str, ...]    # its drawing model, text model and decoder in the models folder, for `image.processorProgram`; empty: none

@@ -97,8 +97,8 @@ It reads the same 1.2 GB of files as on a Mac. An AMD Ryzen 9 6900HX spoke 7.6 s
 
 ## Run it in a container
 
-The image is for a Linux computer with an x86 processor and no NVIDIA card. It holds the program and the packages of five models: ZONOS3-Mini,
-Whisper small, Stable Audio 3 small-music, 4xNomos8kDAT and BEN3. The models themselves come from a folder you mount:
+The image is for a Linux computer with an x86 processor and no NVIDIA card. It holds the program and the packages of six models: ZONOS3-Mini,
+Whisper small, Stable Audio 3 small-music, 4xNomos8kDAT, BEN3 and FLUX.2 klein. The models themselves come from a folder you mount:
 
 ```bash
 docker run -d -p 127.0.0.1:8791:8791 -v ~/mvs-models:/models:ro ghcr.io/khaled-alabsi/mvs-sp:processor
@@ -107,7 +107,12 @@ docker run -d -p 127.0.0.1:8791:8791 -v ~/mvs-models:/models:ro ghcr.io/khaled-a
 | In the models folder | Holds |
 | --- | --- |
 | `zonos3-mini/gguf/` | ZONOS3-Mini's `backbone-ptq.gguf`, `zac-keep2.gguf`, `spk-encoder.gguf` and `steer.gguf` |
+| `flux2-klein-4b-gguf/` | FLUX.2 klein's `flux-2-klein-4b-Q4_0.gguf` (from `leejet/FLUX.2-klein-4B-GGUF`), `Qwen3-4B-Q4_K_M.gguf` (from `unsloth/Qwen3-4B-GGUF`) and `flux2-vae.safetensors` (from `Comfy-Org/flux2-klein-4B`, in `split_files/vae/`), 5.3 GB from Hugging Face |
 | the rest | what `mvs-sp setup-model-server` puts into its models folder |
+
+**Drawing takes minutes on a processor.** FLUX.2 klein draws there with stable-diffusion.cpp, at 512 pixels on the longer side at most, and the
+picture is enlarged to the size you asked for. An AMD Ryzen 9 6900HX took 8 min 13 s for one picture of 512 x 512 from a reference picture, so
+give a proxy before the server half an hour. Outside the container, name stable-diffusion.cpp's `sd-cli` in `image.processorProgram`.
 
 Set `MVS_MODELS_DIR` to that folder to fill it with a copy of the program outside the container. The server has no password, so publish its
 port only to computers you trust.

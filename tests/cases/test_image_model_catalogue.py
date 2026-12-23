@@ -2,11 +2,14 @@
 allow; an mflux model draws through its own command.
 No test loads an image model: the mflux command is a small script that writes a picture."""
 
+import io
 import json
 import stat
 import sys
 import tempfile
 from pathlib import Path
+
+from PIL import Image
 
 from support import harness
 
@@ -47,6 +50,49 @@ def _find_listed_entry(name: str) -> dict:
     listed = json.loads(image_model_catalogue_service.CATALOGUE_FILE.read_text(encoding="utf-8"))["models"]
 
     return next(entry for entry in listed if entry["name"] == name)
+
+
+# stable-diffusion.cpp's program: it keeps what it was asked beside itself and writes a picture of the asked size
+FAKE_PROCESSOR_SCRIPT = f"""#!{sys.executable}
+import json, sys
+from pathlib import Path
+from PIL import Image
+ask = sys.argv[1:]
+value = lambda flag: ask[ask.index(flag) + 1]
+references = [Image.open(ask[place + 1]).size for place, word in enumerate(ask) if word == "-r"]
+Path(__file__).with_suffix(".json").write_text(json.dumps({{"size": [value("-W"), value("-H")], "seed": value("--seed"),
+                                                           "model": value("--diffusion-model"), "references": references}}))
+Image.new("RGB", (int(value("-W")), int(value("-H"))), "red").save(value("-o"))
+"""
+
+
+def test_klein_draws_on_the_processor_where_the_settings_name_its_program(monkeypatch, tmp_path):
+    if sys.platform == "win32":
+        return                                  # the fake program is a `#!` script
+    klein = image_generation_service.find_model(name="klein")
+    program = _write_command(script=FAKE_PROCESSOR_SCRIPT)
+    monkeypatch.setattr(image_generation_service.config, "MODELS_DIR", tmp_path)
+    harness.check("without the program klein needs a graphics card",
+                  not image_generation_service.is_drawn_on_processor(spec=klein))
+    monkeypatch.setattr(image_generation_service.config.settings.image, "processor_program", str(program))
+    harness.check("with the program and no model files klein is not installed",
+                  not image_generation_service._is_model_installed(spec=klein))
+    for name in klein.processor_files:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(b"x")
+    harness.check("with its three files klein is installed", image_generation_service._is_model_installed(spec=klein))
+
+    reference = io.BytesIO()
+    Image.new("RGB", (1920, 1280), "blue").save(reference, format="PNG")
+    picture = image_generation_service._draw_picture(spec=klein, device="cpu", prompt="a man", width_px=1024, height_px=768, seed=3,
+                                                     reference_list=(reference.getvalue(),))
+
+    asked = json.loads(program.with_suffix(".json").read_text(encoding="utf-8"))
+    harness.check("it is drawn small, from a small reference picture, and comes back in the asked size",
+                  (asked["size"], asked["seed"], asked["references"], picture.size) == (["512", "384"], "3", [[640, 427]], (1024, 768)),
+                  str((asked, picture.size)))
+    harness.check("the drawing model is the first of its files", asked["model"] == str(tmp_path / klein.processor_files[0]), asked["model"])
+    image_generation_service.load_image_model(name="klein", device="cpu")     # a program of its own has nothing to load
 
 
 def test_the_model_list_file_reads_into_models_best_first():

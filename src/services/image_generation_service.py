@@ -25,11 +25,14 @@ from services import image_model_catalogue_service
 from services import memory_release_service
 from services import models_folder_service
 
-__all__ = ["CATALOGUE", "MODEL_LIST", "find_build_repository", "find_model", "is_image_model_loaded", "keep_image_model",
+__all__ = ["CATALOGUE", "MODEL_LIST", "find_build_repository", "find_model", "is_drawn_on_processor", "is_image_model_loaded", "keep_image_model",
            "list_installed_model_names", "load_image_model", "release_image_model", "synthesize_picture"]
 
 SEED = 7                                         # the same words make the same picture
 MFLUX_TIMEOUT_S = 600                            # one mflux picture took 44 s (Iris-3B) to 262 s (Ming-Image)
+PROCESSOR_TIMEOUT_S = 1700                       # 512 x 512 took 493 s on a Ryzen 9 6900HX; a proxy before the server waits 1800 s
+PROCESSOR_REFERENCE_PX = 640                     # the longer side the reference picture had in that drawing
+SIZE_STEP_PX = 16                                # klein draws in squares of 16 pixels
 
 CATALOGUE = image_model_catalogue_service.load_catalogue()     # every listed model, the best quality first
 MODEL_LIST = image_model_catalogue_service.select_allowed_models(catalogue=CATALOGUE,
@@ -64,7 +67,16 @@ def find_build_repository(spec: ImageModelSpec,
     return spec.repository
 
 
+def is_drawn_on_processor(spec: ImageModelSpec) -> bool:
+    """Does this computer draw with the model on its processor, through stable-diffusion.cpp?"""
+
+    return bool(config.settings.image.processor_program and spec.processor_files)
+
+
 def _is_model_installed(spec: ImageModelSpec) -> bool:
+    if is_drawn_on_processor(spec=spec):
+        return all((config.MODELS_DIR / name).is_file() for name in spec.processor_files)
+
     # a server without huggingface_hub (a machine set up for voices only) holds no image model, and still serves its voices
     try:
         importlib.import_module("huggingface_hub")
@@ -135,7 +147,7 @@ def load_image_model(name: str,
     in a process of its own has nothing to load."""
 
     spec = find_model(name=name)
-    if spec.runner != "mflux":
+    if spec.runner != "mflux" and not is_drawn_on_processor(spec=spec):
         _load_pipeline(spec=spec, device=device)
 
 
@@ -224,6 +236,41 @@ def _draw_with_mflux(spec: ImageModelSpec,
     return picture
 
 
+def _draw_on_processor(spec: ImageModelSpec,
+                       prompt: str,
+                       width_px: int,
+                       height_px: int,
+                       seed: int,
+                       reference_picture_list: list[Image.Image]) -> Image.Image:
+    """Give me one picture of `width_px` by `height_px` drawn by stable-diffusion.cpp on the processor. It is drawn with its longer side at
+    the model's own size at most, and enlarged to the asked size: each doubling of the side takes four times as long."""
+
+    program = Path(config.settings.image.processor_program)
+    drawing_file, text_file, decoder_file = (str(config.MODELS_DIR / name) for name in spec.processor_files)
+    scale = min(1.0, spec.side_px / max(width_px, height_px))
+    drawn_width_px, drawn_height_px = (max(SIZE_STEP_PX, round(side * scale / SIZE_STEP_PX) * SIZE_STEP_PX) for side in (width_px, height_px))
+    with tempfile.TemporaryDirectory() as work_folder:
+        output_path = Path(work_folder) / "picture.png"
+        command = [str(program), "--diffusion-model", drawing_file, "--llm", text_file, "--vae", decoder_file, "-p", prompt,
+                   "--steps", str(spec.steps), "--cfg-scale", str(spec.guidance), "-W", str(drawn_width_px), "-H", str(drawn_height_px),
+                   "--seed", str(seed), "-t", str(max(1, (os.cpu_count() or 2) // 2)), "-o", str(output_path)]
+        for number, reference_picture in enumerate(reference_picture_list, start=1):
+            reference_path = Path(work_folder) / f"reference-{number}.png"
+            small_picture = reference_picture.copy()
+            small_picture.thumbnail((PROCESSOR_REFERENCE_PX, PROCESSOR_REFERENCE_PX))
+            small_picture.save(reference_path)
+            command += ["-r", str(reference_path)]
+        environment = {**os.environ, "LD_LIBRARY_PATH": str(program.parent)}       # its libraries lie beside it
+        finished = subprocess.run(command, capture_output=True, text=True, env=environment, timeout=PROCESSOR_TIMEOUT_S)
+        if finished.returncode != 0 or not output_path.is_file():
+            last_line = (finished.stderr or finished.stdout).strip().splitlines()[-1:] or ["no output"]
+            raise PictureNotMadeError(detail=f"{program.name} ended with code {finished.returncode}: {last_line[0]}",
+                                      fix="check `image.processorProgram` and the model's three files (README.md, \"Run it in a container\")")
+        picture = Image.open(output_path).convert("RGB")
+
+    return picture if picture.size == (width_px, height_px) else picture.resize((width_px, height_px), Image.Resampling.LANCZOS)
+
+
 def synthesize_picture(request: PictureRequest,
                        device: str) -> Image.Image:
     """Give me the picture a request asks for. The request's own width, height, seed, steps and guidance replace the
@@ -276,6 +323,9 @@ def _draw_picture(spec: ImageModelSpec,
     if spec.runner == "mflux":
         return _draw_with_mflux(spec=spec, prompt=prompt, width_px=width_px, height_px=height_px, seed=seed)
     reference_picture_list = _open_reference_list(reference_list=reference_list)
+    if is_drawn_on_processor(spec=spec):
+        return _draw_on_processor(spec=spec, prompt=prompt, width_px=width_px, height_px=height_px, seed=seed,
+                                  reference_picture_list=reference_picture_list)
     pipeline = _load_pipeline(spec=spec, device=device)
     if spec.runner == "ideogram":
         request = IdeogramDrawRequest(prompt=prompt, seed=seed, steps=spec.steps,

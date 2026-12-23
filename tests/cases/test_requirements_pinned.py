@@ -12,7 +12,7 @@ PINNED = re.compile(r"^(?:[A-Za-z0-9._\-\[\]]+==[A-Za-z0-9.+!_\-]+|[A-Za-z0-9._\
 
 def test_every_package_of_every_requirements_file_has_an_exact_version():
     path_list = [config.PLAYBOOK_ROOT / "requirements.txt", *sorted((config.PLAYBOOK_ROOT / "requirements").glob("*.txt"))]
-    harness.check("the four requirements files are found", len(path_list) == 4, str(path_list))
+    harness.check("the five requirements files are found", len(path_list) == 5, str(path_list))
     for path in path_list:
         line_list = [line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()]
         loose_list = [line for line in line_list if line and not line.startswith("-") and not PINNED.match(line)]

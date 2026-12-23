@@ -20,7 +20,7 @@ CATALOGUE_FILE = config.SETTINGS_DIR / "image-models.json"
 # a field one runner needs and the other does not: left out of an entry, it is empty
 OPTIONAL_FIELD_DEFAULTS = {"pipeline_class": "", "extra_module": "", "gpu_dtype": "", "mflux_command": "",
                            "mflux_base_model": "", "cuda_repository": "", "conditions": "", "is_gated": False,
-                           "follows_reference_size": False}
+                           "follows_reference_size": False, "processor_files": ()}
 RUNNER_FIELDS = {"diffusers": ("pipeline_class", "gpu_dtype"), "mflux": ("mflux_command", "mflux_base_model"),
                  "ideogram": ()}
 
@@ -43,6 +43,7 @@ def _build_spec(entry: dict) -> ImageModelSpec:
         raise ValueError(f"image model `{name}` in {CATALOGUE_FILE.name} lacks: {', '.join(missing_list)}")
     value_dict["file_patterns"] = tuple(value_dict["file_patterns"])
     value_dict["draws"] = tuple(value_dict["draws"])
+    value_dict["processor_files"] = tuple(value_dict["processor_files"])
 
     # 2. the runner, what it draws, and the fields its runner needs
     if value_dict["runner"] not in RUNNER_LIST:

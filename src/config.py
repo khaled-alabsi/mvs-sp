@@ -171,6 +171,9 @@ class ImageSettings(_Overlayable):
 
     # the names of the models this machine may use, in `image-models.json`; empty: every listed model it holds
     models: list[str] = Field(default_factory=list)
+    # stable-diffusion.cpp's `sd-cli`, for a computer with no graphics chip to draw on: a model that lists `processorFiles` draws with it
+    # on the processor; empty: such a model draws on the graphics chip
+    processor_program: str = ""
 
 
 class MusicProgramSettings(_Overlayable):

@@ -1,4 +1,5 @@
 {
+  "image": {"processorProgram": "/opt/drawing/sd-cli"},
   "music": {"stableAudio": {"directory": "/opt/stable-audio", "python": "/opt/stable-audio/bin/python"}},
   "narration": {
     "zonos3": {
