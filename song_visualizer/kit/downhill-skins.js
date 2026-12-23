@@ -130,9 +130,9 @@ export function asphalt() {
     if (!isHeight) for (const x of [96, 178, 334, 416]) for (let y = 0; y < 1024; y += 24) blot(pen, x + Math.sin(y / 90) * 7, y, 30, `rgba(40,36,34,${0.1 + chance() * 0.14})`);
     for (let number = 0; number < 6; number += 1) {
       const [x, y, w, h] = [chance() * 430, chance() * 900, 50 + chance() * 110, 40 + chance() * 130];
-      pen.fillStyle = isHeight ? "#aaa" : `rgba(70,66,64,${0.45 + chance() * 0.3})`;
+      pen.fillStyle = isHeight ? "#999" : `rgba(105,100,96,${0.25 + chance() * 0.2})`;
       pen.beginPath(); pen.moveTo(x, y + 8); pen.lineTo(x + w * 0.8, y); pen.lineTo(x + w, y + h * 0.7); pen.lineTo(x + w * 0.2, y + h); pen.closePath(); pen.fill();
-      pen.strokeStyle = isHeight ? "#444" : "rgba(30,28,28,0.7)"; pen.lineWidth = 2.5; pen.stroke();
+      pen.strokeStyle = isHeight ? "#666" : "rgba(50,46,44,0.4)"; pen.lineWidth = 1.5; pen.stroke();
     }
     for (let number = 0; number < 22; number += 1) crack(pen, chance() * 512, chance() * 1024, 6 + chance() * 26, 1.8, isHeight ? "#111" : "rgba(40,36,34,0.75)");
     speckle(pen, 512, 1024, 340, 1.5, 5, () => (isHeight ? "#fff" : `rgba(${190 + chance() * 60},${180 + chance() * 50},160,0.95)`));

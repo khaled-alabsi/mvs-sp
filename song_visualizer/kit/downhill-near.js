@@ -26,7 +26,18 @@ export function buildNear(course, metres, song, puff) {
   const ear = matte(0xf2d070, {roughness: 0.7});
   const blade = matte(0x6c9c34, {roughness: 0.8, side: THREE.DoubleSide});
   const weed = matte(0xf4f0d0, {roughness: 0.8});
-  const stone = matte(0x8a7c70, {roughness: 0.95, flatShading: true});
+  const stone = matte(0x8a7c70, {roughness: 0.95});
+  // a pebble: a ball pushed in and out, the same amount wherever two faces meet, so it stays closed and rounded
+  const pebble = (size, seed) => {
+    const geometry = new THREE.IcosahedronGeometry(size, 1);
+    const spots = geometry.attributes.position;
+    for (let number = 0; number < spots.count; number += 1) {
+      const [x, y, z] = [spots.getX(number) / size, spots.getY(number) / size, spots.getZ(number) / size];
+      const by = 1 + 0.32 * Math.sin(x * 3.1 + seed) + 0.24 * Math.sin(y * 4.3 + seed * 2.7) * Math.sin(z * 3.7 + seed);
+      spots.setXYZ(number, x * size * by, y * size * by, z * size * by);
+    }
+    return geometry;
+  };
   const timber = matte(0x8a6440, {roughness: 0.85});
   const KINDS = {
     // lands it grows in, metres between cells, how far from the road, how many a cell and side
@@ -43,8 +54,8 @@ export function buildNear(course, metres, song, puff) {
       for (let n = 0; n < 11; n += 1) add(new THREE.ConeGeometry(0.03, 0.28 + chance(n, 5) * 0.25, 3), blade, {x: (chance(n, 6) - 0.5) * 0.45, y: 0.17, z: (chance(n, 7) - 0.5) * 0.45, rx: (chance(n, 8) - 0.5) * 0.9, rz: (chance(n, 9) - 0.5) * 0.9});
       add(new THREE.SphereGeometry(0.045, 6, 4), weed, {x: 0.1, y: 0.34, z: 0.05});
     })},
-    pebble: {lands: [0, 1, 2, 3, 4, 5], step: 0.5, off: [3.45, 4.5], per: 2, parts: shape((add) => {
-      for (let n = 0; n < 4; n += 1) add(new THREE.DodecahedronGeometry(0.05 + chance(n, 10) * 0.07, 0), stone, {x: (chance(n, 11) - 0.5) * 0.6, y: 0.03, z: (chance(n, 12) - 0.5) * 0.6, sy: 0.6, rx: n, ry: n * 2});
+    pebble: {lands: [0, 1, 3, 4], step: 0.9, off: [3.45, 4.5], per: 2, parts: shape((add) => {
+      for (let n = 0; n < 4; n += 1) add(pebble(0.03 + chance(n, 10) * 0.045, n * 5), stone, {x: (chance(n, 11) - 0.5) * 0.6, y: 0.02, z: (chance(n, 12) - 0.5) * 0.6, sx: 1.3, sy: 0.55, ry: n * 2});
     })},
     fence: {lands: [1, 3], step: 3, off: [4.7, 4.7], per: 1, isFence: true, parts: shape((add) => {
       add(box(0.16, 1.0, 0.16, 0.04), timber, {y: 0.45, rz: 0.05});
@@ -103,13 +114,21 @@ export function buildNear(course, metres, song, puff) {
   dust.frustumCulled = false;
   group.add(dust);
   const STONES = 70;
-  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.07, 0), stone, STONES);
+  const stones = new THREE.InstancedMesh(pebble(0.038, 1.7), matte(0xffffff, {roughness: 0.95}), STONES);
+  const EARTH = [0x6a4e36, 0x87705a, 0x8a8078, 0x574436].map((colour) => new THREE.Color(colour));
+  for (let number = 0; number < STONES; number += 1) stones.setColorAt(number, EARTH[number % 4]);
   stones.frustumCulled = false;
   group.add(stones);
   const DUST = [0xd8b890, 0xf0cc78, 0xf4f8ff, 0xe8b088, 0x9aa8c8, 0xf2d8a0];
 
   // `spotOf(time)`: where the car was: {s, off, up}; `strength(time)`: how fast it went, 0 in the air or standing
-  group.show = (t, s, spotOf, strength, night, tall) => {
+  // `sight`: from the lens to the car as [eye, middle]; nothing that stands up grows in it
+  const line = new THREE.Line3();
+  const nearest = new THREE.Vector3();
+  const foot = new THREE.Vector3();
+  group.show = (t, s, spotOf, strength, night, tall, sight) => {
+    line.set(sight[0].clone().setY(0), sight[1].clone().setY(0));
+    const eye = sight[0];
     for (const kind of kinds) {
       let used = 0;
       for (let cell = Math.floor((s - 16) / kind.step); cell <= Math.floor((s + 45) / kind.step); cell += 1) {
@@ -122,6 +141,10 @@ export function buildNear(course, metres, song, puff) {
           const along = kind.isFence ? at : at + chance(cell, n * 3 + half) * kind.step;
           if (kind.isFence && chance(Math.floor(at / 30), half) < 0.45) continue;
           course.spot(along, off, groundAt(along, off) + 0.02, holder.position);
+          foot.copy(holder.position).setY(0);
+          // a fence runs 3 m on from its post, so its middle is asked too, with more room
+          if (kind.isFence && line.closestPointToPoint(course.spot(at + 1.5, off, 0, nearest).setY(0).clone(), true, new THREE.Vector3()).distanceTo(nearest) < 3) continue;
+          if (Math.hypot(holder.position.x - eye.x, holder.position.z - eye.z) < 2.6 || line.closestPointToPoint(foot, true, nearest).distanceTo(foot) < 1.3) continue;
           holder.rotation.set(0, kind.isFence ? -course.read(along, here).heading + Math.PI : chance(cell, n) * 6.3, 0);
           holder.scale.setScalar(kind.isFence ? 1 : 0.75 + chance(n, cell) * 0.6);
           holder.updateMatrix();
@@ -199,7 +222,11 @@ export function buildNear(course, metres, song, puff) {
       const high = from.up + 0.2 + age * (2 + chance(born, 4) * 4.5) - age * age * 9;
       course.spot(from.s - 1.4 - age * chance(born, 6) * 4, from.off + half * (1.0 + age * chance(born, 5) * 4), Math.max(0.05, high), holder.position);
       holder.rotation.set(age * 17, number, age * 11);
-      holder.scale.setScalar(high < 0.05 && age > 0.3 ? 0.001 : strength(born) * (0.5 + chance(born, 7) * 1.2));
+      // flat ones, long ones and crumbs: no two the same
+      // none on the roofs, and none close to the lens, where a crumb would fill the picture like a boulder
+      const clear = isBuilt(from.s) ? 0 : smooth(2.5, 5, holder.position.distanceTo(eye));
+      const size = high < 0.05 && age > 0.3 ? 0.001 : Math.max(0.001, clear * strength(born) * (0.35 + chance(born, 7) ** 2 * 1.1));
+      holder.scale.set(size * (1 + chance(born, 8) * 0.8), size * (0.45 + chance(born, 9) * 0.5), size);
       holder.updateMatrix();
       stones.setMatrixAt(number, holder.matrix);
     }

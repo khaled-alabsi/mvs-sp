@@ -49,13 +49,22 @@ function band(course, from, to, profile, material, {every = 1.6, tile = 3} = {})
 // where each work lies, in seconds of the song; the course turns them into metres
 export const WORKS = {stairs: [9, 15.5], market: [17.5, 26], ski: [88.5, 94.5], roofs: [101, 115]};
 
-export function planRoadworks(course) {
+// `beat` gives the beat nearest to a second: the ski jump and the gaps between the roofs are taken off on one
+export function planRoadworks(course, beat) {
   const metres = Object.fromEntries(Object.entries(WORKS).map(([name, [from, to]]) => [name, {from: course.wayAt(from), to: course.wayAt(to)}]));
   const ski = metres.ski;
-  ski.lip = ski.from + (ski.to - ski.from) * 0.4;
+  ski.lip = course.wayAt(beat(WORKS.ski[0] + (WORKS.ski[1] - WORKS.ski[0]) * 0.4));
   ski.land = Math.min(ski.to - 6, ski.lip + 46);
-  setPits([{from: metres.roofs.from, to: metres.roofs.to, deep: 9, edge: 3.4}, {from: ski.from + 6, to: ski.land - 6, deep: 14, edge: 3.6},
-           {from: course.landFrom[5] - 30, to: course.length + 200, deep: 3.5, edge: 10, half: -1}]);
+  // two streets between the houses: the car leaves one roof on a beat and lands on the next
+  metres.roofs.gaps = [105.4, 110.2].map((t) => {
+    const takeOff = course.wayAt(beat(t));
+    return {takeOff, from: takeOff + 1.6, to: takeOff + 8.6, land: takeOff + 10.5};
+  });
+  // the whole ground under the roofs lies deep, under the road too, so a street is seen through each gap
+  setPits([{from: metres.roofs.from, to: metres.roofs.to, deep: 9, edge: -2},{from: ski.from + 6, to: ski.land - 6, deep: 14, edge: 3.6},
+           {from: course.landFrom[5] - 30, to: course.length + 200, deep: 3.5, edge: 10, half: -1},
+           // behind the beach the hill goes under on the sea's side, or it hangs over the water as a dark slab
+           {from: course.landFrom[5] - 300, to: course.landFrom[5] - 30, deep: 48, edge: 14, half: -1}]);
   return metres;
 }
 
@@ -143,36 +152,99 @@ export function buildRoadworks(course, metres, random, timeAt) {
     group.add(own);
   }
 
-  // 3. Over the roofs: a deck of tiles along the ridge, the two slopes of the roof, the house walls below with their windows, chimneys
+  // 3. Over the roofs: three houses in a row with a street between each, their decks of tiles along the ridge, the two slopes, gables,
+  // chimneys and dormers, the walls below with their windows, the street with its lamps down under, and tiles that slide off as the car passes
+  const loose = [];
+  let looseMesh = null;
   {
-    const roofPaint = new THREE.MeshStandardMaterial({color: 0xd0582e, map: tile.map, normalMap: tile.normalMap, roughness: 0.7, side: THREE.DoubleSide});
-    const roofDark = roofPaint.clone();
-    roofDark.color.set(0xa8442a);
-    const wallPaint = new THREE.MeshStandardMaterial({color: 0xf0b878, map: wall.map, normalMap: wall.normalMap, roughness: 0.95, side: THREE.DoubleSide});
-    const [from, to] = [roofs.from + 1, roofs.to - 1];
-    group.add(band(course, from, to, [[-3.7, 0.07], [0, 0.1], [3.7, 0.07]], roofPaint));
-    for (const half of [-1, 1]) {
-      group.add(band(course, from, to, [[half * 3.7, 0.07], [half * 6.6, -2.3]], roofDark));
-      group.add(band(course, from, to, [[half * 6.3, -2.3], [half * 6.3, -9.5]], wallPaint, {tile: 4}));
-      group.add(band(course, from, to, [[half * 3.75, 0.1], [half * 3.75, 0.34]], nose));
-    }
-    const bin = buildBin();
+    const paintOf = (colour) => new THREE.MeshStandardMaterial({color: colour, map: tile.map, normalMap: tile.normalMap, roughness: 0.7, side: THREE.DoubleSide});
+    const decks = [paintOf(0xd0582e), paintOf(0xb0644a), paintOf(0xe07830)];
+    const roofDark = paintOf(0x8a3626);
+    const walls = [0xf0b878, 0xf2dcae, 0xd8786a].map((colour) => new THREE.MeshStandardMaterial({color: colour, map: wall.map, normalMap: wall.normalMap, roughness: 0.95, side: THREE.DoubleSide}));
+    const cobble = matte(0x6a6068, {roughness: 0.7, side: THREE.DoubleSide});
+    const kerb = matte(0xb8a890, {roughness: 0.8, side: THREE.DoubleSide});
     const glass = new THREE.MeshStandardMaterial({color: 0x28405a, roughness: 0.05, metalness: 0.9});
-    for (let s = from + 3; s < to - 2; s += 4.2) for (const half of [-1, 1]) {
-      const road = course.read(s);
-      const at = course.spot(s, half * 6.38);
-      for (const y of [-4.2, -6.8]) {
-        bin.add(box(0.16, 1.5, 1.0, 0.04), glass, {x: at.x, y: at.y + y, z: at.z, ry: -road.heading});
-        bin.add(box(0.5, 0.16, 1.3, 0.05), nose, {x: at.x, y: at.y + y - 0.85, z: at.z, ry: -road.heading});
+    const bulb = new THREE.MeshBasicMaterial({color: 0xffd890});
+    const iron = matte(0x3a3640, {roughness: 0.5, metalness: 0.6});
+    const [from, to] = [roofs.from + 1, roofs.to - 1];
+    const blocks = [[from, roofs.gaps[0].from], [roofs.gaps[0].to, roofs.gaps[1].from], [roofs.gaps[1].to, to]];
+    group.add(band(course, from - 4, to + 4, [[-6.4, -8.95], [6.4, -8.95]], cobble));
+    group.add(band(course, from - 4, to + 4, [[-1.6, -8.9], [1.6, -8.9]], kerb));
+    const bin = buildBin();
+    blocks.forEach(([a, b], number) => {
+      group.add(band(course, a, b, [[-3.7, 0.07], [0, 0.1], [3.7, 0.07]], decks[number]));
+      for (const half of [-1, 1]) {
+        group.add(band(course, a, b, [[half * 3.7, 0.07], [half * 6.6, -2.3]], roofDark));
+        group.add(band(course, a, b, [[half * 6.3, -2.3], [half * 6.3, -9.5]], walls[number], {tile: 4}));
+        // the ridge along each edge: a row of rounded ridge tiles
+        for (let s = a; s < b - 0.3; s += 0.7) {
+          const road = course.read(s + 0.35);
+          const at = course.spot(s + 0.35, half * 3.78);
+          bin.add(can(0.14, 0.17, 0.72, 8), roofDark, {x: at.x, y: at.y + 0.16, z: at.z, rx: Math.PI / 2, ry: -road.heading, order: "YXZ"});
+        }
       }
-      if (random() < 0.45) {
-        const chimney = course.spot(s + 1.8, half * 4.6);
-        const high = 1.1 + random() * 0.8;
-        bin.add(box(0.7, high + 1.2, 0.8, 0.1), wallPaint, {x: chimney.x, y: chimney.y + high / 2 - 1.3, z: chimney.z, ry: -road.heading});
-        bin.add(box(0.95, 0.2, 1.05, 0.06), roofDark, {x: chimney.x, y: chimney.y + high - 0.7, z: chimney.z, ry: -road.heading});
+      // the gable ends that close each house at a street
+      for (const [s, way] of [[a, 1], [b, -1]]) {
+        const road = course.read(s);
+        const centre = course.spot(s + way * 0.2, 0);
+        const set = {x: centre.x, z: centre.z, ry: -road.heading};
+        bin.add(box(12.6, 6.8, 0.4, 0.05), walls[number], {...set, y: centre.y - 5.7});
+        bin.add(box(7.4, 2.3, 0.4, 0.05), walls[number], {...set, y: centre.y - 1.15});
+        bin.add(box(7.7, 0.22, 0.6, 0.06), nose, {...set, y: centre.y - 0.02});
+        for (const x of [-4.2, -1.6, 1.6, 4.2]) {
+          const spot = centre.clone().addScaledVector(road.side, x).addScaledVector(road.ahead, -way * 0.22);
+          for (const y of [-3.6, -6.4]) {
+            bin.add(box(1.0, 1.4, 0.16, 0.04), glass, {x: spot.x, y: centre.y + y, z: spot.z, ry: -road.heading});
+            bin.add(box(1.3, 0.14, 0.4, 0.05), nose, {x: spot.x, y: centre.y + y - 0.8, z: spot.z, ry: -road.heading});
+          }
+        }
       }
+      for (let s = a + 2; s < b - 1.5; s += 4.2) for (const half of [-1, 1]) {
+        const road = course.read(s);
+        const at = course.spot(s, half * 6.38);
+        for (const y of [-4.2, -6.8]) {
+          bin.add(box(0.16, 1.5, 1.0, 0.04), glass, {x: at.x, y: at.y + y, z: at.z, ry: -road.heading});
+          bin.add(box(0.5, 0.16, 1.3, 0.05), nose, {x: at.x, y: at.y + y - 0.85, z: at.z, ry: -road.heading});
+        }
+        const choice = random();
+        if (choice < 0.5) {
+          const chimney = course.spot(s + 1.6, half * 4.6);
+          const high = 1.3 + random() * 1.1;
+          bin.add(box(0.7, high + 1.2, 0.8, 0.1), walls[(number + 1) % 3], {x: chimney.x, y: chimney.y + high / 2 - 1.3, z: chimney.z, ry: -road.heading});
+          bin.add(box(0.95, 0.2, 1.05, 0.06), roofDark, {x: chimney.x, y: chimney.y + high - 0.7, z: chimney.z, ry: -road.heading});
+          for (const x of [-0.16, 0.16]) bin.add(can(0.09, 0.12, 0.45, 8), decks[2], {x: chimney.x + x, y: chimney.y + high - 0.4, z: chimney.z});
+        } else if (choice < 0.8) {
+          // a dormer: a little window house standing out of the slope, with its own two roofs
+          const spot = course.spot(s + 1.2, half * 5.0);
+          const set = {x: spot.x, z: spot.z, ry: -road.heading};
+          bin.add(box(1.2, 1.3, 1.3, 0.05), walls[(number + 2) % 3], {...set, y: spot.y - 0.75});
+          const front = course.spot(s + 1.2, half * 5.64);
+          bin.add(box(0.12, 0.75, 0.75, 0.03), glass, {x: front.x, y: front.y - 0.7, z: front.z, ry: -road.heading});
+          for (const lean of [-1, 1]) {
+            const slope = spot.clone().addScaledVector(road.ahead, lean * 0.4);
+            bin.add(box(1.45, 0.14, 1.0, 0.04), decks[number], {x: slope.x, z: slope.z, y: spot.y + 0.12, ry: -road.heading, rx: lean * 0.55, order: "YXZ"});
+          }
+        }
+      }
+    });
+    // lamps and a stall down in each street, seen through the gap
+    for (const gap of roofs.gaps) for (const [off, along] of [[-4.6, 1.2], [-1.8, 5.4], [2.4, 1.6], [4.8, 5.2]]) {
+      const at = course.spot(gap.from + along, off);
+      bin.add(can(0.07, 0.09, 3.2, 8), iron, {x: at.x, y: at.y - 7.4, z: at.z});
+      bin.add(ball(0.24, 12, 8), bulb, {x: at.x, y: at.y - 5.7, z: at.z});
     }
     group.add(bin.finish(new THREE.Group()));
+    // the tiles that come loose
+    looseMesh = new THREE.InstancedMesh(box(0.5, 0.09, 0.42, 0.02), paintOf(0xf08a40), 140);
+    looseMesh.castShadow = true;
+    looseMesh.frustumCulled = false;
+    group.add(looseMesh);
+    for (let number = 0; number < 140; number += 1) {
+      const [a, b] = blocks[number % 3];
+      const s = a + 1 + random() * Math.max(1, b - a - 2);
+      const road = course.read(s);
+      loose.push({s, half: random() < 0.5 ? -1 : 1, down: 0.15 + random() * 1.6, t: timeAt(s) - 0.35 + random() * 0.5, spin: random() * 6 - 3, at: course.spot(s, 0), side: road.side.clone(), heading: road.heading});
+    }
   }
 
   // 4. The ski jump: a boarded in-run that bends up to its lip on a trestle of timber, red edges, flags along the landing
@@ -211,7 +283,22 @@ export function buildRoadworks(course, metres, random, timeAt) {
     group.add(bin.finish(new THREE.Group()));
   }
 
+  // the slope of a roof: 2.9 m out for 2.37 m down, 3.75 m long
+  const holder = new THREE.Object3D();
   group.show = (t) => {
+    loose.forEach(({half, down, t: from, spin, at, side, heading}, number) => {
+      const age = Math.max(0, t - from);
+      const slid = down + 2.4 * age * age;
+      const over = Math.max(0, age - Math.sqrt(Math.max(0, 3.75 - down) / 2.4));
+      const along = Math.min(slid, 3.75) + over * 2.5;
+      const off = half * (3.7 + along * 0.774);
+      holder.position.copy(at).addScaledVector(side, off);
+      holder.position.y += Math.max(-8.8, 0.14 - Math.min(slid, 3.75) * 0.633 - over * 4.3 - over * over * 6);
+      holder.rotation.set(over * spin * 2, -heading + over * spin, -half * 0.68 - over * 3 * half);
+      holder.updateMatrix();
+      looseMesh.setMatrixAt(number, holder.matrix);
+    });
+    looseMesh.instanceMatrix.needsUpdate = true;
     for (const stall of stalls) {
       const age = t - stall.t;
       for (const piece of stall.pieces) {

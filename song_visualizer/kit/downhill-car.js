@@ -2,7 +2,7 @@
 // on its roof. Every part it can lose is a mesh of its own, so the same part rolls behind it afterwards. Front at +z, the road at y 0.
 import * as THREE from "three";
 import {ball, bar, box, buildBin, can, gloss, lamp, lathe, letters, loft, matte, metal, picture, ring, spring, tube} from "./pinball-shapes.js";
-import {clamp, mix} from "./song.js";
+import {clamp, mix, smooth} from "./song.js";
 import {leather as hideSkin, mud, screen, seedSkins} from "./downhill-skins.js";
 
 export const WHEEL = 0.46;
@@ -40,18 +40,20 @@ function dent(geometry, random, count = 6, deep = 0.07) {
 function bleached(base, random) {
   // where the lacquer is gone (chips, rust) the metal is rough and does not mirror
   const flaws = [];
-  for (let number = 0; number < 46; number += 1) flaws.push([random() * 512, random() < 0.6 ? 60 + random() * 150 : random() * 512, 3 + random() ** 3 * 22]);
+  for (let number = 0; number < 40; number += 1) flaws.push([random() * 512, random() < 0.6 ? 60 + random() * 150 : random() * 512, 2 + random() ** 3 * 11]);
+  // a chip is a small round scar with a soft uneven edge, flush with the paint
   const chip = (pen, x, y, size, fill) => {
     pen.fillStyle = fill;
     pen.beginPath();
-    for (let n = 0; n <= 11; n += 1) { const r = size * (0.55 + Math.abs(Math.sin(n * 2.7 + x)) * 0.6); pen[n ? "lineTo" : "moveTo"](x + Math.cos((n / 11) * 6.283) * r, y + Math.sin((n / 11) * 6.283) * r * 0.7); }
+    for (let n = 0; n <= 16; n += 1) { const r = size * (0.85 + Math.sin(n * 2.7 + x) * 0.18); pen[n ? "lineTo" : "moveTo"](x + Math.cos((n / 16) * 6.283) * r, y + Math.sin((n / 16) * 6.283) * r * 0.8); }
     pen.fill();
   };
   const rough = picture(256, 256, (pen) => {
-    pen.fillStyle = "#585858"; pen.fillRect(0, 0, 256, 256);
+    pen.fillStyle = "#a8a8a8"; pen.fillRect(0, 0, 256, 256);
     for (const [x, y, size] of flaws) chip(pen, x / 2, y / 2, size / 2, "#f0f0f0");
   }, {isColour: false});
-  return new THREE.MeshPhysicalMaterial({roughness: 0.85, roughnessMap: rough, metalness: 0.15, clearcoat: 0.6, clearcoatRoughness: 0.22, envMapIntensity: 0.8, side: THREE.DoubleSide, map: picture(512, 512, (pen) => {
+  // painted metal with a soft shine, never a mirror
+  return new THREE.MeshPhysicalMaterial({roughness: 0.85, roughnessMap: rough, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.35,side: THREE.DoubleSide, map: picture(512, 512, (pen) => {
     pen.fillStyle = base; pen.fillRect(0, 0, 512, 512);
     for (let number = 0; number < 90; number += 1) {
       const [x, y, size] = [random() * 512, random() * 512, 14 + random() * 70];
@@ -67,9 +69,9 @@ function bleached(base, random) {
     for (let number = 0; number < 70; number += 1) { const [x, y] = [random() * 512, random() * 512]; pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x + random() * 30 - 15, y + random() * 8); pen.stroke(); }
     // chips down to the primer, rusted in the middle
     for (const [x, y, size] of flaws) {
-      chip(pen, x, y, size * 1.25, "rgba(235,228,205,0.85)");
-      chip(pen, x + 1, y + 1, size, "#76706a");
-      chip(pen, x + 2, y + 1, size * 0.55, "#7a3a16");
+      chip(pen, x, y, size * 1.15, "rgba(235,228,205,0.5)");
+      chip(pen, x + 0.5, y + 0.5, size * 0.85, "rgba(122,112,102,0.85)");
+      chip(pen, x + 1, y + 0.5, size * 0.4, "rgba(122,66,30,0.8)");
     }
     // seams with rust running down from them, and road dust thick on the lower parts
     for (const x of [6, 150, 372, 506]) {
@@ -96,9 +98,11 @@ export function buildCar(random) {
   const wiped = screen();
   const iron = metal(0x3a3f46, 0.45);
   const rubber = matte(0xffffff, {roughness: 0.9, map: caked.map, normalMap: caked.normalMap});
-  const glass = new THREE.MeshPhysicalMaterial({map: wiped, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.6, clearcoat: 1, envMapIntensity: 2.2, side: THREE.DoubleSide, depthWrite: false});
+  const glass = new THREE.MeshPhysicalMaterial({map: wiped, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.32, clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false});
   const seatPaint = matte(0xffffff, {roughness: 0.48, map: hide.map, normalMap: hide.normalMap});
-  const glow = lamp(0xfff0c0, 1.5);
+  const glow = lamp(0xfff0c0, 1.05);
+  const lampBowl = matte(0xb8a878, {roughness: 0.3, metalness: 0.7, emissive: 0x3a2c10});
+  const lens = new THREE.MeshPhysicalMaterial({color: 0xcfe8ff, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.3, clearcoat: 1, envMapIntensity: 1.4, depthWrite: false});
   const red = lamp(0xff3a20, 1.3);
   const make = (build, spot) => {
     const bin = buildBin();
@@ -119,7 +123,15 @@ export function buildCar(random) {
     add(dent(loft(tub.map(([z, wide, low, high]) => section(z, wide, low, high, 3.2))), random, 9), paint);
     add(box(1.6, 0.1, 2.6, 0.04), iron, {y: 0.56});
     for (const x of [-0.82, 0.82]) add(tube([[x * 0.9, 1.46, -1.3], [x * 1.13, 1.47, -0.5], [x * 1.1, 1.42, 0.4], [x, 1.4, 0.66]], 0.05, {sides: 8}), chrome);
-    for (const x of [-0.45, 0.45]) { add(ball(0.21, 20, 14), chrome, {x, y: 0.86, z: 1.62, sz: 0.7}); add(ball(0.17, 20, 14), glow, {x, y: 0.86, z: 1.73, sz: 0.55}); }
+    // a headlamp: a painted bowl, a chrome rim, a small bulb and a domed glass with ribs in front of it
+    for (const x of [-0.45, 0.45]) {
+      add(ball(0.21, 20, 14), paint, {x, y: 0.86, z: 1.6, sz: 0.7});
+      add(ring(0.175, 0.028, 32, 8), chrome, {x, y: 0.86, z: 1.74});
+      add(new THREE.CircleGeometry(0.165, 24), lampBowl, {x, y: 0.86, z: 1.742});
+      add(ball(0.055, 14, 10), glow, {x, y: 0.86, z: 1.755});
+      add(new THREE.SphereGeometry(0.17, 24, 12, 0, Math.PI * 2, 0, 1.05).rotateX(Math.PI / 2), lens, {x, y: 0.86, z: 1.66});
+      for (const side of [-0.075, 0, 0.075]) add(box(0.008, 0.26, 0.008), chrome, {x: x + side, y: 0.86, z: 1.836 - Math.abs(side) * 0.3});
+    }
     for (const x of [-0.6, 0.6]) add(ball(0.1, 14, 10), red, {x, y: 0.98, z: -1.66});
     add(can(0.07, 0.08, 0.6, 12), iron, {x: -0.55, y: 0.6, z: -1.75, rx: Math.PI / 2});
     add(ring(0.085, 0.02, 16, 6), chrome, {x: -0.55, y: 0.6, z: -2.05});
@@ -190,14 +202,21 @@ export function buildCar(random) {
       for (const edge of [1, 3]) add(tube(rings.map((points) => points[edge].toArray()), 0.022, {sides: 6, steps: 40}), skin);
     }), [half * TRACK, 1.0, z], 0.55);
   }
-  part("roof", make((add) => {
+  // the shell and the rack are their own paint, so the view from the driver's seat can take them off and keep the windscreen's frame
+  const shellPaint = cream.clone();
+  const rackPaint = iron.clone();
+  const roof = make((add) => {
     for (const x of [-0.84, 0.84]) for (const [low, high] of [[0.62, 0.3], [-0.2, -0.2], [-1.3, -1.02]]) add(bar([x * 1.06, 1.45, low], [x * 0.93, 2.14, high], 0.045, 10), cream);
-    add(dent(loft([[-1.2, 0.5, 2.1, 2.2], [-1.0, 0.84, 2.09, 2.36], [-0.4, 0.9, 2.1, 2.44], [0.1, 0.86, 2.1, 2.4], [0.42, 0.6, 2.1, 2.24]].map(([z, wide, low, high]) => section(z, wide, low, high, 2.6))), random, 4), cream);
+    add(tube([[-0.8, 2.1, 0.32], [0, 2.14, 0.34], [0.8, 2.1, 0.32]], 0.045, {sides: 8}), cream);
+    add(bar([-0.45, 1.5, 0.6], [0.05, 1.82, 0.49], 0.012, 6), iron);
+    add(dent(loft([[-1.2, 0.5, 2.1, 2.2], [-1.0, 0.84, 2.09, 2.36], [-0.4, 0.9, 2.1, 2.44], [0.1, 0.86, 2.1, 2.4], [0.42, 0.6, 2.1, 2.24]].map(([z, wide, low, high]) => section(z, wide, low, high, 2.6))), random, 4), shellPaint);
     add(box(1.62, 0.6, 0.03), glass, {y: 1.78, z: 0.47, rx: -0.42});
     add(box(1.55, 0.5, 0.03), glass, {y: 1.78, z: -1.17, rx: 0.36});
-    for (const x of [-0.82, 0.82]) add(tube([[x, 2.42, -0.95], [x, 2.62, -0.9], [x, 2.62, 0.05], [x, 2.4, 0.12]], 0.03, {sides: 8}), iron);
-    for (const z of [-0.9, -0.42, 0.05]) add(bar([-0.82, 2.62, z], [0.82, 2.62, z], 0.03, 8), iron);
-  }), [0, 2.1, -0.4], 0.85);
+    for (const x of [-0.82, 0.82]) add(tube([[x, 2.42, -0.95], [x, 2.62, -0.9], [x, 2.62, 0.05], [x, 2.4, 0.12]], 0.03, {sides: 8}), rackPaint);
+    for (const z of [-0.9, -0.42, 0.05]) add(bar([-0.82, 2.62, z], [0.82, 2.62, z], 0.03, 8), rackPaint);
+  });
+  const roofTop = roof.children.filter((mesh) => mesh.material === shellPaint || mesh.material === rackPaint);
+  part("roof", roof, [0, 2.1, -0.4], 0.85);
 
   // the luggage: each piece its own, heaped on the rack
   const leather = [matte(0x8a4a22, {roughness: 0.5}), matte(0xb8303c, {roughness: 0.45}), matte(0x2f5d50, {roughness: 0.5}), matte(0xd9a82c, {roughness: 0.5}), matte(0x3c4f8a, {roughness: 0.5})];
@@ -267,7 +286,7 @@ export function buildCar(random) {
     add(can(0.22, 0.22, 0.14, 28), primer, {rz: Math.PI / 2});
     add(ball(0.12, 16, 12), chrome, {sx: 1.1});
     for (let number = 0; number < 6; number += 1) add(ball(0.03, 8, 6), chrome, {x: 0.09, y: Math.cos(number) * 0.16, z: Math.sin(number) * 0.16});
-    for (let number = 0; number < 18; number += 1) { const a = (number / 18) * Math.PI * 2; add(box(0.2, 0.03, 0.08, 0.01), rubber, {y: Math.cos(a) * WHEEL, z: Math.sin(a) * WHEEL, rx: a}); }
+    for (let number = 0; number < 18; number += 1) { const a = (number / 18) * Math.PI * 2; add(box(0.17, 0.05, 0.085, 0.012), rubber, {y: Math.cos(a) * (WHEEL - 0.022), z: Math.sin(a) * (WHEEL - 0.022), rx: a}); }
   });
   const coilShape = spring(0.15, 1, 6, 0.035, 8);
   const coilPaint = metal(0xd85a2a, 0.3);
@@ -285,18 +304,43 @@ export function buildCar(random) {
     return {hub, wheel, coil, half, z, front: axle === 0, name};
   }));
 
-  // 4. The two scarves that fly from the windows: ribbons that wave
-  const PIECES = 26;
-  const scarves = [[-1, 0xffcf1f], [1, 0xe0262e]].map(([half, colour]) => {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PIECES * 6), 3));
-    geometry.setIndex(Array.from({length: PIECES - 1}, (_, n) => [n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2]).flat());
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({color: colour, roughness: 0.6, side: THREE.DoubleSide, emissive: colour, emissiveIntensity: 0.18}));
-    mesh.frustumCulled = false;
-    mesh.castShadow = true;
-    body.add(mesh);
-    return {half, mesh};
+  // 4. The two scarves, knitted cloth: the yellow one knotted to the left seat, the red one to the aerial. Each has two faces with the
+  // wool's thickness between them, folds across that travel to the end, the folds' shade in its colour, and a fringe
+  const PIECES = 30;
+  const ACROSS = 7;
+  const scarves = [[-1, 0xffc21a, [-0.42, 1.99, -0.7]], [1, 0xd8222a, [0.7, 2.38, -1.43]]].map(([half, colour, root]) => {
+    const own = new THREE.Color(colour);
+    const faces = [1, -1].map((face) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PIECES * ACROSS * 3), 3));
+      geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(PIECES * ACROSS * 3), 3));
+      const index = [];
+      for (let row = 0; row < PIECES - 1; row += 1) for (let n = 0; n < ACROSS - 1; n += 1) {
+        const a = row * ACROSS + n;
+        index.push(a, a + 1, a + ACROSS, a + 1, a + ACROSS + 1, a + ACROSS);
+      }
+      geometry.setIndex(index);
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.25}));
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
+      body.add(mesh);
+      return {face, mesh};
+    });
+    // the knot that holds it, and the fringe at its end
+    const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.06, 0.035, 40, 8), matte(colour, {roughness: 0.95}));
+    knot.position.set(...root);
+    body.add(knot);
+    const fringe = Array.from({length: ACROSS}, () => {
+      const thread = new THREE.Mesh(can(0.012, 0.004, 0.16, 5), matte(colour, {roughness: 0.95}));
+      body.add(thread);
+      return thread;
+    });
+    return {half, own, root, faces, fringe};
   });
+  // the knot the two scarves make of themselves when the engine stops
+  const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(0.13, 0.06, 80, 10, 2, 3), matte(0xe8701c, {roughness: 0.95}));
+  body.add(bow);
+  const MEET = new THREE.Vector3(0.05, 2.3, -1.75);
 
   // `state`: {t, roll: the wheels' turn, steer, heave, pitch, lean, sway: [x, y] of the load, late, has(name): is the part still on, wind 0..1, tie 0..1,
   // drop(corner): how far that wheel hangs or is pushed up}
@@ -326,22 +370,46 @@ export function buildCar(random) {
       coil.position.set(half * (TRACK - 0.28), low, z);
       coil.scale.y = Math.max(0.12, top - low);
     });
-    for (const {half, mesh} of scarves) {
-      const spots = mesh.geometry.attributes.position;
-      for (let number = 0; number < PIECES; number += 1) {
-        const u = number / (PIECES - 1);
-        const wave = Math.sin(t * 13 - u * 10 + half) * 0.2 * u + Math.sin(t * 7 - u * 5) * 0.12 * u;
-        const x = mix(half * (0.9 + u * 0.55 + wave * 0.5), half * 0.06 * (1 - u) + Math.sin(u * 14 + half * 1.6) * 0.14, tie * Math.min(1, u * 2.2));
-        const y = 1.78 + wave - (1 - wind) * u * 0.9 + u * wind * 0.35 + tie * Math.min(1, u * 2) * 0.5;
-        const z = -0.3 - u * mix(0.6, 2.5, wind) - tie * u * 0.4;
-        const wide = 0.17 * (1 - u * 0.3);
-        spots.setXYZ(number * 2, x, y + wide, z);
-        spots.setXYZ(number * 2 + 1, x + wave * 0.2, y - wide, z + 0.06);
+    roofTop.forEach((mesh) => { mesh.visible = !state.isOpen; });
+    for (const {half, own, root, faces, fringe} of scarves) {
+      const end = new THREE.Vector3();
+      for (const {face, mesh} of faces) {
+        const spots = mesh.geometry.attributes.position;
+        const tints = mesh.geometry.attributes.color;
+        for (let row = 0; row < PIECES; row += 1) for (let n = 0; n < ACROSS; n += 1) {
+          const u = row / (PIECES - 1);
+          const v = n / (ACROSS - 1) - 0.5;
+          const wave = Math.sin(t * 12 - u * 11 + half) * 0.24 * u;
+          const fold = Math.sin(v * 9 + u * 7 - t * 9 + half * 2) * (0.025 + u * 0.05);
+          let x = root[0] + half * (u * 0.55 + wave * 0.45);
+          let y = root[1] + wave * 0.7 - (1 - wind) * u * 1.15 + u * wind * 0.28 - Math.sin(u * Math.PI) * 0.12;
+          let z = root[2] - u * mix(0.35, 2.1, wind);
+          const join = tie * smooth(0.25, 1, u);
+          [x, y, z] = [mix(x, MEET.x + Math.sin(u * 12 + half * 1.6) * 0.1 * (1 - u), join), mix(y, MEET.y + Math.cos(u * 12 + half * 1.6) * 0.1 * (1 - u), join), mix(z, MEET.z, join)];
+          const wide = (0.1 + Math.sin(Math.min(1, u * 1.6) * Math.PI / 2) * 0.24) * (1 - 0.55 * tie * u);
+          const spot = row * ACROSS + n;
+          spots.setXYZ(spot, x + fold * 0.8 + face * 0.014, y + v * wide + fold * 0.3, z + fold + Math.abs(v) * 0.03);
+          // the troughs of the folds lie in shade, one face more than the other, and two cream stripes near the end
+          const shade = (face > 0 ? 1 : 0.55) * (0.72 + 0.4 * Math.sin(v * 9 + u * 7 - t * 9 + half * 2 + 1.3));
+          const isStripe = (u > 0.74 && u < 0.8) || (u > 0.86 && u < 0.9);
+          tints.setXYZ(spot, (isStripe ? 0.85 : own.r) * shade, (isStripe ? 0.8 : own.g) * shade, (isStripe ? 0.65 : own.b) * shade);
+          if (row === PIECES - 1 && face > 0) {
+            end.set(x + fold * 0.8, y + v * wide + fold * 0.3 - 0.06, z + fold - 0.04);
+            fringe[n].position.copy(end);
+            fringe[n].rotation.set(1.2 - (1 - wind) * 1.1 + Math.sin(t * 17 + n) * 0.25, 0, Math.sin(t * 13 + n * 2) * 0.3);
+            fringe[n].visible = tie < 0.5;
+          }
+        }
+        spots.needsUpdate = tints.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
       }
-      spots.needsUpdate = true;
-      mesh.geometry.computeVertexNormals();
     }
+    bow.visible = tie > 0.6;
+    bow.position.copy(MEET);
+    bow.rotation.set(t * 0.3, 0.4, 0);
+    bow.scale.setScalar(smooth(0.6, 1, tie));
   };
+  car.hubs = wheels.map((wheel) => wheel.hub);
   // a copy of a part for the parade behind the car
   car.copy = (name) => {
     if (name.startsWith("wheel")) return wheelShape();

@@ -36,7 +36,9 @@ export function buildCourse(song, pulseList, {starts, breath, end}) {
     turnList.push({s, by: half * (number % 3 === 0 ? 0.95 : 0.55) * (turnList.length ? 1 : 0.5)});
   });
   const jumpList = [];
-  for (const part of song.parts) if (part.t > 8 && part.t < end.from - 6 && (!jumpList.length || wayAt(part.t) - jumpList.at(-1) > 120)) jumpList.push(wayAt(part.t));
+  // each kicker ends where the car is on a beat, so every small jump leaves the road with the music
+  const beatNear = (t) => pulseList.reduce((best, one) => (Math.abs(one.t - t) < Math.abs(best - t) ? one.t : best), pulseList[0].t);
+  for (const part of song.parts) if (part.t > 8 && part.t < end.from - 6 && (!jumpList.length || wayAt(part.t) - jumpList.at(-1) > 120)) jumpList.push(wayAt(beatNear(part.t)));
 
   // 3. The road itself, walked metre by metre
   const count = Math.ceil((travel.at(-1) + 320) / STEP);

@@ -76,7 +76,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("burningmap", "an old paper map burns and a living land shows through the holes while a compass rolls over it; in loud parts the "
                               "paper folds into mountains, the roads fly up as a twister or ink floods the map until it is blank"),
                ("mountains", "a range of mountains wakes and stands up shoulder to shoulder against a storm; in loud parts giants of rock rise out of "
-                             "the sea, close into one mountain higher than the air or push the clouds open"))
+                             "the sea, close into one mountain higher than the air or push the clouds open"),
+               ("downhill", "a small old car with too much luggage races down an endless hill and loses its parts one by one; in loud parts the land "
+                            "tips on its side, everything lost rolls after it as a wave or it flies over a train, a sail and a haystack"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

@@ -273,7 +273,12 @@ export function buildStock() {
       const piece = new THREE.Group();
       piece.userData.key = key;
       for (const [kind, list] of kinds) for (const {geometry, material} of shapeOf(kind)) {
+        // how far the whole thing reaches from its foot, and how high: all its parts share one measure, so they give way together
+        const bounds = shapeOf(kind).map((part) => { part.geometry.computeBoundingBox(); return part.geometry.boundingBox; });
+        const reach = Math.max(...bounds.map(({min, max}) => Math.max(-min.x, max.x, -min.z, max.z)));
+        const top = Math.max(...bounds.map(({max}) => max.y));
         const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+        Object.assign(mesh.userData, {reach, top, homes: list.map(({matrix}) => matrix)});
         mesh.castShadow = mesh.receiveShadow = !material.isMeshBasicMaterial;
         list.forEach(({matrix, colour}, number) => {
           mesh.setMatrixAt(number, matrix);

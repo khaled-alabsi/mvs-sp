@@ -12,7 +12,7 @@ import {clamp, mix, smooth} from "./song.js";
 export const LOOKS = [
   {near: 0x86a83c, far: 0x5a7a34, verge: 0xc8a878, road: 0xb89478, top: 0x3f8fe0, edge: 0xffe4c0, sun: 0xffd2a0, high: 0.42, haze: 0xf0d8c0},        // town, morning
   {near: 0xe2b23a, far: 0xb8862c, verge: 0xd8b070, road: 0x8a7a6e, top: 0x2a7ae8, edge: 0xcfeaff, sun: 0xfff2d8, high: 0.95, haze: 0xd8e8f4},        // fields, noon
-  {near: 0xeef4ff, far: 0xb8cdf0, verge: 0xffffff, road: 0x7a8296, top: 0x1f62c8, edge: 0xc8e0ff, sun: 0xfff0e0, high: 0.6, haze: 0xcadcf4},         // snow
+  {near: 0xeef4ff, far: 0x94b0e8, verge: 0xffffff, road: 0x6a7488, top: 0x1450b8, edge: 0x88b8f4, sun: 0xfff0e0, high: 0.6, haze: 0x9cbcec},         // snow
   {near: 0x9aa84a, far: 0xc89058, verge: 0xe8c890, road: 0x9a7a70, top: 0x3a58b8, edge: 0xffa45a, sun: 0xff9a50, high: 0.24, haze: 0xf0a878},         // coast, evening
   {near: 0x3a5a6a, far: 0x243a58, verge: 0x8a7a80, road: 0x5a5470, top: 0x14245a, edge: 0x8a62a8, sun: 0x9ab8ff, high: 0.5, haze: 0x4a4478},          // city of lamps
   {near: 0xf0d49a, far: 0xe0b878, verge: 0xf6e2b0, road: 0xd8b884, top: 0x4a88d8, edge: 0xffc890, sun: 0xffc488, high: 0.3, haze: 0xf4cca8},          // the beach
@@ -23,7 +23,7 @@ const BANDS = 64;
 const POST_STEP = 6.5;
 
 // a ribbon along the road between two offsets; `shade(s, off)` gives its colour
-function ribbon(course, from, to, offs, lift, shade, material, uvOf = (off, s) => [off / 4, s / 4]) {
+function ribbon(course, from, to, offs, lift, shade, material, uvOf = (off, s) => [off / 4, s / 4], skip = []) {
   const spots = [];
   const tints = [];
   const uvs = [];
@@ -41,7 +41,7 @@ function ribbon(course, from, to, offs, lift, shade, material, uvOf = (off, s) =
       tints.push(colour.r, colour.g, colour.b);
       uvs.push(...uvOf(off, s));
     }
-    if (row === 0) continue;
+    if (row === 0 || skip.some(([a, b]) => s > a && s - 2 < b)) continue;
     for (let n = 0; n < offs.length - 1; n += 1) {
       const a = (row - 1) * offs.length + n;
       const b = row * offs.length + n;
@@ -61,7 +61,8 @@ function ribbon(course, from, to, offs, lift, shade, material, uvOf = (off, s) =
 
 // `open`: pieces of road [from, to] with nothing hung over them
 // `bare`: pieces of road with no marker posts (stairs, market, roofs, ski jump)
-export function buildWorld(course, song, random, open = [], bare = []) {
+// `unpaved`: pieces of road with no ribbon of their own (the roofs)
+export function buildWorld(course, song, random, open = [], bare = [], unpaved = []) {
   const group = new THREE.Group();
   const end = course.length + 120;
   const noise = (s, off) => Math.sin(s * 0.13 + off * 0.31) * Math.sin(s * 0.071 - off * 0.23);
@@ -107,10 +108,10 @@ export function buildWorld(course, song, random, open = [], bare = []) {
   for (let from = course.first; from < end; from += 160) {
     const own = new THREE.Group();
     // the outer edges hang far down, so far ground reads as a hillside, never as a slab in the sky
-    own.add(ribbon(course, from, from + 160, OFFS, (s, off) => groundAt(s, off) - (Math.abs(off) > 80 ? 70 : 0), groundColour, groundPaint));
+    own.add(ribbon(course, from, from + 160, OFFS, (s, off) => groundAt(s, off) - (Math.abs(off) > 80 && !(off < 0 && s > course.landFrom[5] - 320) ? 70 : 0), groundColour, groundPaint));
     own.add(ribbon(course, from, from + 160, [-HALF_ROAD, -2.4, 0, 2.4, HALF_ROAD], (s, off) => 0.02 + (off === 0 ? 0.04 : 0), (s, off, land) => mixed.set(LOOKS[land].road).multiplyScalar(1.25 + noise(s * 3, off) * 0.14),
-      course.read(from + 80).land === 4 ? wetPaint : roadPaint, (off, s) => [off / (HALF_ROAD * 2) + 0.5, s / 22]));
-    for (const half of [-1, 1]) own.add(ribbon(course, from, from + 160, [half * (HALF_ROAD - 0.42), half * (HALF_ROAD - 0.22)], () => 0.05, () => 0xfff4dc, linePaint));
+      course.read(from + 80).land === 4 ? wetPaint : roadPaint, (off, s) => [off / (HALF_ROAD * 2) + 0.5, s / 22], unpaved));
+    for (const half of [-1, 1]) own.add(ribbon(course, from, from + 160, [half * (HALF_ROAD - 0.42), half * (HALF_ROAD - 0.22)], () => 0.05, () => 0xfff4dc, linePaint, undefined, unpaved));
     group.add(own);
     chunks.push({own, from});
   }
@@ -185,7 +186,7 @@ export function buildWorld(course, song, random, open = [], bare = []) {
   group.add(stock);
 
   // 3. The bumps of the kicks: a low rounded ridge across the road where the car is on each strong kick
-  const kicks = song.pickHits(song.kicks, 0.34, 0.3).filter(({t}) => t < song.seconds - 9);
+  const kicks = song.pickHits(song.kicks, 0.34, 0.3).filter(({t}) => t < song.seconds - 9 && !unpaved.some(([a, b]) => course.wayAt(t) + 1.1 > a && course.wayAt(t) + 1.1 < b));
   const bumpShape = can(0.14, 0.14, HALF_ROAD * 1.9, 12).rotateZ(Math.PI / 2);
   const bumps = new THREE.InstancedMesh(bumpShape, matte(0x7a6466, {roughness: 0.85}), kicks.length);
   const holder = new THREE.Object3D();
@@ -247,7 +248,8 @@ export function buildWorld(course, song, random, open = [], bare = []) {
       shirts.setColorAt(shirtList.length - 1, new THREE.Color([0xe8343a, 0xffffff, 0x2a78d8, 0xf6c41a, 0x2aa86a, 0xf078a8][Math.floor(random() * 6)]));
     }
   }
-  group.add(lines.finish(new THREE.Group()));
+  const strung = lines.finish(new THREE.Group());
+  group.add(strung);
   shirts.frustumCulled = false;
   shirts.castShadow = true;
   group.add(shirts);
@@ -279,13 +281,36 @@ export function buildWorld(course, song, random, open = [], bare = []) {
   const line = new THREE.Line3();
   const full = new THREE.Line3();
   const near = new THREE.Vector3();
-  group.show = (t, s, sight) => {
+  const spare = new THREE.Vector3();
+  const shrunk = new THREE.Matrix4();
+  // `isOpen`: a view that looks along the road from far off or from beside it takes the washing lines down
+  group.show = (t, s, sight, isOpen = false) => {
+    strung.visible = shirts.visible = !isOpen;
     sea.uniforms.t.value = t;
     line.set(sight[0].clone().setY(0), sight[1].clone().setY(0));
     for (const {own, from} of chunks) own.visible = from + 160 > s - 160 && from < s + 280;
+    // a tree or a house on the line from the lens to the car, or round the lens, shrinks into the ground until the line is past it
     for (const piece of stock.children) {
       const from = piece.userData.key * 160;
       piece.visible = from + 160 > s - 160 && from < s + 340;
+      if (!piece.visible) continue;
+      for (const mesh of piece.children) {
+        const {reach, top, homes} = mesh.userData;
+        homes.forEach((home, number) => {
+          const at = home.elements;
+          const size = Math.hypot(at[0], at[1], at[2]);
+          near.set(at[12], 0, at[14]);
+          const share = line.closestPointToPointParameter(near, true);
+          const gap = line.at(share, spare).distanceTo(near) - Math.min(4.5, reach * size) * 0.85 - 1.1;
+          // the line of sight passes over a low thing: it may stay
+          const over = sight[0].y + (sight[1].y - sight[0].y) * share - (at[13] + top * size);
+          const free = over > 0.8 ? 1 : smooth(0, 1.6, gap);
+          shrunk.copy(home);
+          if (free < 1) shrunk.scale(spare.setScalar(Math.max(0.001, free)));
+          mesh.setMatrixAt(number, shrunk);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     }
     const bands = song.bandsAt(t);
     const readBand = (share) => bands[Math.floor(share * (bands.length - 1))];

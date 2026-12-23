@@ -3,7 +3,7 @@
 // the falling lakes of the tipping land.
 import * as THREE from "three";
 import {groundAt, HALF_ROAD} from "./downhill-course.js";
-import {ball, bar, box, buildBin, can, lamp, lathe, loft, matte, metal, ring, tube} from "./pinball-shapes.js";
+import {ball, bar, box, buildBin, can, lamp, lathe, loft, matte, metal, picture, ring, tube} from "./pinball-shapes.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const make = (build) => {
@@ -36,11 +36,26 @@ const chickenShape = () => {
   });
   return bird;
 };
-const melonShape = () => make((add) => {
-  add(ball(0.42, 24, 18), matte(0x3f9a34, {roughness: 0.5}), {sz: 1.2});
-  for (let number = 0; number < 8; number += 1) add(ring(0.418, 0.02, 40, 5), matte(0x1d5a22), {ry: (number / 8) * Math.PI, sx: 1.2});
-  add(bar([0, 0, 0.5], [0.05, 0.08, 0.62], 0.025), matte(0x6a5a2a));
-});
+// a watermelon: one smooth long body, its dark stripes painted into the rind with ragged edges, and a curled stem
+const melonShape = () => {
+  const skin = new THREE.SphereGeometry(0.42, 72, 48).rotateX(Math.PI / 2);
+  const spots = skin.attributes.position;
+  const tints = [];
+  const [pale, dark, colour] = [new THREE.Color(0x67b23c), new THREE.Color(0x1c4a1c), new THREE.Color()];
+  for (let number = 0; number < spots.count; number += 1) {
+    const [x, y, z] = [spots.getX(number), spots.getY(number), spots.getZ(number)];
+    const wave = Math.sin(Math.atan2(y, x) * 9 + Math.sin(z * 34) * 0.7 + Math.sin(z * 71) * 0.35);
+    colour.copy(pale).lerp(dark, THREE.MathUtils.smoothstep(wave, -0.15, 0.35));
+    tints.push(colour.r, colour.g, colour.b);
+  }
+  skin.setAttribute("color", new THREE.Float32BufferAttribute(tints, 3));
+  const own = make((add) => add(tube([[0, 0, 0.52], [0.02, 0.07, 0.6], [0.08, 0.08, 0.62]], 0.022, {sides: 6}), matte(0x8a7a3a)));
+  const body = new THREE.Mesh(skin, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.38}));
+  body.scale.z = 1.25;
+  body.castShadow = true;
+  own.add(body);
+  return own;
+};
 const hatShape = () => make((add) => {
   const straw = matte(0xe8c060, {roughness: 0.85});
   add(lathe([[0.001, 0.34], [0.2, 0.33], [0.27, 0.24], [0.28, 0.02], [0.52, 0], [0.55, 0.03], [0.001, 0.02]], 28), straw);
@@ -239,7 +254,7 @@ export function buildLeap() {
   });
   group.add(train);
   const boat = make((add) => {
-    const hull = matte(0x2a58b0, {roughness: 0.4});
+    const hull = matte(0xf0e4c8, {roughness: 0.4, emissive: 0x4a3418});
     const wood = matte(0x8a5a32, {roughness: 0.6});
     add(loft([[-3.6, 1.1, 1.3], [-2, 1.7, 1.2], [0.5, 1.75, 1.15], [2.6, 1.2, 1.25], [4.0, 0.08, 1.6]].map(([z, w, high]) => [[w, high], [w * 0.72, 0.25], [0, 0.0], [-w * 0.72, 0.25], [-w, high], [0, high - 0.1], [w, high]].map(([x, y]) => new THREE.Vector3(x, y, z)))), hull);
     for (const x of [-1.72, 1.72]) add(tube([[x * 0.66, 1.34, -3.6], [x, 1.25, -1], [x * 0.95, 1.25, 1], [x * 0.66, 1.34, 2.8]], 0.09, {sides: 8}), wood);
@@ -259,7 +274,20 @@ export function buildLeap() {
   const sailShape = new THREE.PlaneGeometry(1, 1, 18, 14);
   const sailSpots = sailShape.attributes.position;
   const sailRest = sailSpots.array.slice();
-  const sail = new THREE.Mesh(sailShape, new THREE.MeshStandardMaterial({color: 0xfff2d8, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x6a4020, emissiveIntensity: 0.25}));
+  // broad red and cream stripes, so it reads as a sail from every side
+  const stripes = [];
+  for (let number = 0; number < sailSpots.count; number += 1) {
+    const colour = new THREE.Color(Math.floor((sailRest[number * 3] + 0.5) * 5.999) % 2 ? 0xfff0d0 : 0xe0302a);
+    stripes.push(colour.r, colour.g, colour.b);
+  }
+  sailShape.setAttribute("color", new THREE.Float32BufferAttribute(stripes, 3));
+  const sail = new THREE.Mesh(sailShape, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x40201a, emissiveIntensity: 0.6}));
+  // lanterns round the rail light the boat at night
+  for (const [x, z] of [[-1.7, -1.5], [1.7, -1.5], [-1.65, 1.2], [1.65, 1.2], [0, 3.6], [0, -3.4]]) {
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), lamp(0xffb040, 0.8));
+    lantern.position.set(x, 1.75, z);
+    boat.add(lantern);
+  }
   sail.frustumCulled = false;
   sail.castShadow = true;
   boat.add(sail);
@@ -267,40 +295,63 @@ export function buildLeap() {
   water.position.y = 0.12;
   boat.add(water);
   group.add(boat);
-  const hay = make((add) => {
-    const straw = matte(0xe8b83c, {roughness: 0.95, flatShading: true});
-    add(new THREE.IcosahedronGeometry(2.4, 2), straw, {y: 0.6, sy: 0.75});
-    add(new THREE.IcosahedronGeometry(1.5, 2), straw, {y: 2.0, sy: 0.7});
-    for (let number = 0; number < 420; number += 1) {
-      const a = number * 2.39996;
-      const v = (number % 97) / 97;
-      const r = 2.5 * Math.sqrt(1 - v * v * 0.9);
-      const from = [Math.cos(a) * r * 0.92, v * 2.6 + 0.2, Math.sin(a) * r * 0.92];
-      add(bar(from, [from[0] * 1.25 + Math.sin(number) * 0.2, from[1] + Math.cos(number * 3) * 0.35, from[2] * 1.25], 0.025, 4), straw);
-    }
-  });
+  // the haystack: a loose heap of thousands of stalks over a dim core, every one of which flies when the car lands in it, with the dust
+  const hay = new THREE.Group();
   group.add(hay);
-  // the straw that flies when the stack is landed on: long stalks, each thrown its own way
-  const STRAWS = 700;
-  const straws = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 4), matte(0xf2c648, {roughness: 0.8}), STRAWS);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(2.0, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matte(0xa87c28, {roughness: 1}));
+  core.scale.y = 1.25;
+  hay.add(core);
+  const STRAWS = 3200;
+  const straws = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.03, 0.95, 4), matte(0xffffff, {roughness: 0.9}), STRAWS);
+  const STRAW = [0xe8bc48, 0xd09a30, 0xf4d474, 0xb88428].map((colour) => new THREE.Color(colour));
+  for (let number = 0; number < STRAWS; number += 1) straws.setColorAt(number, STRAW[(number * 7) % 4]);
   straws.frustumCulled = false;
-  straws.castShadow = true;
+  straws.castShadow = straws.receiveShadow = true;
+  straws.userData.isLow = true;                              // loose stalks: the camera search asks the heap's core only
   hay.add(straws);
+  const dustMap = picture(64, 64, (pen) => {
+    const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, "rgba(255,255,255,0.9)"); fade.addColorStop(1, "rgba(255,255,255,0)");
+    pen.clearRect(0, 0, 64, 64); pen.fillStyle = fade; pen.fillRect(0, 0, 64, 64);
+  });
+  const motes = Array.from({length: 18}, () => {
+    const mote = new THREE.Sprite(new THREE.SpriteMaterial({map: dustMap, color: 0xc8a060, transparent: true, depthWrite: false}));
+    hay.add(mote);
+    return mote;
+  });
   const holder = new THREE.Object3D();
+  const part = (number, seed) => Math.abs(Math.sin(number * seed) * 43758.5453) % 1;
   const throwAt = (age) => {
+    const air = clamp(age, 0, 3);
     for (let number = 0; number < STRAWS; number += 1) {
+      // its place in the heap: on a rounded dome, ragged, lying roughly along the surface with its ends sticking out
       const a = number * 2.39996;
-      const out = 3 + (number % 23) * 0.45;
-      const rise = 3 + (number % 17) * 0.55;
-      const air = clamp(age, 0, 3);
-      holder.position.set(Math.cos(a) * (0.6 + out * air), Math.max(0.1, 2.2 + rise * air - 7 * air * air), Math.sin(a) * (0.6 + out * air));
-      holder.rotation.set(a + air * (number % 7), a, air * (number % 5) * 2);
-      holder.scale.setScalar(age > 0 ? 1 : 0.001);
+      const v = part(number, 12.99) ** 1.3;
+      const r = 2.35 * Math.sqrt(1 - v * v) * (0.86 + part(number, 4.7) * 0.28);
+      const [x, y, z] = [Math.cos(a) * r, v * 2.7 + 0.08, Math.sin(a) * r];
+      const out = 0.8 + part(number, 7.3) * 3.5;
+      const rise = 1 + part(number, 9.1) * 5.5;
+      const reach = air * out;
+      // the lens watches from +x: the stalks fly up, along the road and away from it, so none is thrown between it and the car
+      const aside = x * (1 - smooth(0, 0.5, air)) - smooth(0, 0.5, air) * Math.abs(x) - Math.abs(Math.cos(a)) * reach;
+      holder.position.set(aside, Math.max(0.06, y + rise * air - 6 * air * air), z + Math.sin(a) * reach);
+      holder.scale.setScalar(1 - smooth(0.5, 1.8, air) * 0.45);
+      const tumble = Math.max(0, y + rise * air - 6 * air * air) > 0.06 ? air : 0;
+      holder.rotation.set(Math.PI / 2 - v * 0.9 + (part(number, 3.1) - 0.5) * 1.3 + tumble * (number % 7), -a + (part(number, 5.9) - 0.5) * 2.2, tumble * (number % 5) * 2, "YXZ");
       holder.updateMatrix();
       straws.setMatrixAt(number, holder.matrix);
     }
     straws.instanceMatrix.needsUpdate = true;
+    core.visible = age <= 0;
+    motes.forEach((mote, number) => {
+      const a = number * 2.39996;
+      mote.visible = age > 0 && air < 1.6;
+      mote.position.set(-Math.abs(Math.cos(a)) * (0.5 + air * (1.5 + (number % 4))),0.8 + (number % 5) * 0.45 + air * 1.4, Math.sin(a) * (0.5 + air * (1.5 + (number % 3))));
+      mote.scale.setScalar(1.2 + air * 3);
+      mote.material.opacity = 0.55 * smooth(0, 0.1, air) * smooth(1.6, 0.4, air);
+    });
   };
+  throwAt(-1);
   group.parts = {geese, cloud, train, boat, hay, masts, throwAt, sail: {mesh: sail, rest: sailRest}};
   group.visible = false;
   return group;
