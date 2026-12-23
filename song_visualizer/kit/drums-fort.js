@@ -10,10 +10,12 @@ export const WALL_HIGH = 46;
 const WIDE = (YARD * 2) / 12;                  // of one wall segment
 
 export const FORT_UNIFORMS = {time: {value: 0}, flow: {value: 0}, boil: {value: 0}, climb: {value: 0}, crack: {value: 0}, shock: {value: new THREE.Vector4(0, 0, 100, 0)},
-                              redShine: {value: 1}, torchShine: {value: 1}};
+                              redShine: {value: 1}, torchShine: {value: 1},
+                              // the wall that swells: its x, its middle along z, half its width, how far out 0..1; and the floor laid calm for the high view
+                              belly: {value: new THREE.Vector4(0, 0, 1, 0)}, calm: {value: 0}};
 
 const NOISE = `
-  uniform float time, flow, boil, climb, crack, redShine, torchShine; uniform vec4 shock;
+  uniform float time, flow, boil, climb, crack, redShine, torchShine, calm; uniform vec4 shock;
   float fc(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(fc(i), fc(i + vec2(1, 0)), f.x), mix(fc(i + vec2(0, 1)), fc(i + vec2(1, 1)), f.x), f.y); }
@@ -63,16 +65,16 @@ function buildGround() {
         float rivet = (1.0 - smoothstep(0.17, 0.17 + soft_, length(inside - vec2(0.55)))) * near_ * (1.0 - stone);
         float grime = fbm(at * 0.13), fine = fn(at * 2.6), wear = smoothstep(0.55, 0.78, fbm(at * 0.42 + 9.0));
         vec3 iron_ = diffuseColor.rgb * (0.6 + grime * 0.9 + (fc(cell) - 0.5) * 0.8);
-        iron_ = mix(iron_, vec3(0.34, 0.35, 0.39), wear * 0.55);
+        iron_ = mix(iron_, vec3(0.2, 0.2, 0.23), wear * 0.4);
         iron_ = mix(iron_, vec3(0.13, 0.045, 0.014), smoothstep(0.52, 0.72, fbm(at * 0.21 + 40.0)) * 0.75);
         vec3 rock = vec3(0.105, 0.092, 0.084) * (0.45 + fc(cell + 4.0) * 0.8 + fn(at * 0.9) * 0.6 + fine * 0.35);
         diffuseColor.rgb = mix(iron_, rock, stone) * (1.0 - seam * 0.85) + rivet * 0.13;
         float crackle = stone * (1.0 - smoothstep(0.015, 0.06, fshard(at * 0.55 + cell))) * step(0.6, fc(cell + 2.0)) * near_;
         diffuseColor.rgb *= 1.0 - crackle * 0.7;
         // ash that has drifted, and water that has stood
-        float ash = smoothstep(0.6, 0.74, fbm(at * 0.075 + 31.0) + (fine - 0.5) * 0.18);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.148) * (0.55 + fine * 0.8), ash);
-        float puddle = smoothstep(0.6, 0.625, fbm(at * 0.052 + 2.0) + (fn(at * 0.5) - 0.5) * 0.08) * (1.0 - ash);
+        float ash = smoothstep(0.55, 0.82, fbm(at * 0.038 + 31.0) + (fine - 0.5) * 0.08);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.092, 0.09) * (0.75 + fine * 0.4), ash * 0.85);
+        float puddle = smoothstep(0.62, 0.66, fbm(at * 0.028 + 2.0) + (fn(at * 0.25) - 0.5) * 0.05) * (1.0 - ash) * (1.0 - calm);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.02), puddle);
         gHigh = (-seam * 0.16 + rivet * 0.09 + stone * (fn(at * 0.75) * 0.3 + fine * 0.05) + fine * 0.015 - crackle * 0.06 + ash * (0.12 + fine * 0.05)) * (1.0 - puddle);
         // few wide channels that wind from under the first drum out to the walls; they never meet one another
@@ -95,11 +97,20 @@ function buildGround() {
         gHigh += rail * 0.25 - channel * 0.45 + lip * 0.16;
         gWet = max(puddle, channel);
         gStone = max(stone, ash);
-        gRough = mix(mix(0.42 + fine * 0.2 - wear * 0.14, 0.86, gStone), 0.07, puddle);
-        gRough = mix(gRough, 0.34, channel);`)
+        gRough = mix(mix(0.46 + fine * 0.2 - wear * 0.1, 0.86, gStone), 0.19, puddle);
+        gRough = mix(gRough, 0.34, channel);
+        // further off the small grain is gone and the floor grows dull, so it neither speckles nor flickers
+        float distant = smoothstep(35.0, 170.0, length(vViewPosition));
+        vec3 even_ = mix(vec3(0.07, 0.062, 0.06), vec3(0.2, 0.17, 0.15), calm) * (0.75 + fbm(at * 0.022) * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, even_, max(distant * 0.72, calm * 0.9) * (1.0 - gWet) * (1.0 - channel));
+        gRough = mix(gRough, 0.68, max(distant, calm) * (1.0 - channel));
+        gHigh *= (1.0 - distant) * (1.0 - calm);`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gRough;")
-      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(0.72, 0.04, gStone);")
+      // stone and iron differ in what they mirror: far off they grow alike, or the floor is a chequer of light and dark
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(mix(0.72, 0.04, gStone), 0.3, max(smoothstep(35.0, 170.0, length(vViewPosition)) * 0.8, calm) * (1.0 - gWet));")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = fortBump(-vViewPosition, normal, gHigh);")
+      // the glare of the lamps on the wet and worn floor at the lower edge of the view: half of it
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular * 0.42, vec3(0.32)); reflectedLight.indirectSpecular *= 0.6;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         vec2 at_ = vGround.xz;
         float run = fbm(at_ * 0.6 + vec2(time * 0.7, -time * 1.1));
@@ -122,13 +133,27 @@ function buildWallMaterial() {
   const material = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 0.78, roughness: 0.46});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, FORT_UNIFORMS);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aBend, aOwn; varying vec3 vWall; varying float vOwn;")
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aBend, aOwn; uniform vec4 belly; varying vec3 vWall; varying float vOwn, vSwell;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vWall = position; vOwn = aOwn;
-        float belly = sin(3.14159 * clamp(position.y / ${WALL_HIGH.toFixed(1)}, 0.0, 1.0)) * cos(3.14159 * clamp(position.x / ${(WIDE * 1.02).toFixed(2)}, -0.5, 0.5));
-        transformed.z += aBend * belly * 17.0;
-        transformed.y -= abs(aBend) * belly * 1.5;`);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vWall; varying float vOwn; float wHigh, wVein, wCrack;\n${NOISE}`)
+        float arch = sin(3.14159 * clamp(position.y / ${WALL_HIGH.toFixed(1)}, 0.0, 1.0));
+        float own = arch * cos(3.14159 * clamp(position.x / ${(WIDE * 1.02).toFixed(2)}, -0.5, 0.5));
+        transformed.z += aBend * own * 17.0;
+        transformed.y -= abs(aBend) * own * 1.5;
+        vSwell = 0.0;
+        #ifdef USE_INSTANCING
+        // one belly over the whole stretch that will burst, and the stones of its outer face pushed out of their rows
+        if (abs(instanceMatrix[3].x - belly.x) < 4.0) {
+          float along = (instanceMatrix * vec4(position, 1.0)).z - belly.y;
+          vSwell = belly.w * arch * cos(1.5708 * clamp(along / belly.z, -1.0, 1.0));
+          transformed.z += vSwell * 17.0;
+          if (position.z > 2.4) {
+            float pick = fract(sin(dot(vec2(floor((position.x + ${(WIDE / 2).toFixed(2)}) / ${(WIDE / 4).toFixed(2)}), floor(position.y / 7.6)), vec2(127.1, 311.7)) + aOwn) * 43758.5453);
+            transformed.z += vSwell * pick * pick * 7.0;
+          }
+        }
+        #endif`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vWall; varying float vOwn, vSwell; float wHigh, wVein, wCrack;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec2 at = vec2(vWall.x + vOwn * 37.0 + vWall.z * 0.7, vWall.y + vWall.z * 0.9);
         float grime = fbm(at * 0.17), fine = fn(at * 3.1), drip = fn(vec2(at.x * 1.7, at.y * 0.09));
@@ -164,6 +189,9 @@ function buildWallMaterial() {
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float pulse = 0.6 + 0.6 * fn(vec2(vWall.x * 0.3 + vOwn, vWall.y * 0.35 - time * 3.0)) + boil * 0.9;
         totalEmissiveRadiance += redShine * pulse * (vec3(0.66, 0.005, 0.003) * wVein + vec3(0.55, 0.025, 0.003) * wCrack * (0.25 + climb));
+        // as it swells, the light behind the wall shows between its stones and through its cracks
+        float gap_ = step(abs(vWall.z - 2.3), 0.08);
+        totalEmissiveRadiance += vSwell * vec3(2.4, 0.75, 0.14) * (gap_ + wCrack * 1.6 * step(1.0, vWall.z));
         // what the fire in its basket throws on the iron round it
         vec2 fromFire = vec2(vWall.x * 0.13, (vWall.y - 43.0) * (vWall.y > 43.0 ? 0.11 : 0.072));
         float flicker = 0.7 + 0.45 * fn(vec2(time * 7.0, vOwn * 5.0)) + 0.2 * fn(vec2(time * 17.0, vOwn));
@@ -177,7 +205,13 @@ function buildWallMaterial() {
 // one stretch of wall in its own measure: x along it, y up, its inner face looks to -z
 function buildSegment(random) {
   const pile = buildPile();
-  pile.add(box(WIDE + 0.3, WALL_HIGH, 4.6, 0.2), "dark", {at: [0, WALL_HIGH / 2, 0]});
+  // the body of the wall, cut fine so that it can swell, and on its outer face the stones in their rows
+  pile.add(new THREE.BoxGeometry(WIDE + 0.3, WALL_HIGH, 4.6, 16, 20, 1), "dark", {at: [0, WALL_HIGH / 2, 0]});
+  for (let row = 0; row < 6; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      pile.add(box(WIDE / 4 - 0.7, 6.9, 1.1, 0.3), random() < 0.3 ? "iron" : "dark", {at: [-WIDE / 2 + (column + 0.5) * (WIDE / 4), 0.6 + row * 7.6 + 3.5, 2.95], shade: 0.7 + random() * 0.5});
+    }
+  }
   const rivet = new THREE.SphereGeometry(0.3, 6, 4);
   const across = 4;
   for (let row = 0; row < 6; row += 1) {
@@ -291,6 +325,7 @@ export function buildFort(seed) {
   tower.setAttribute("aOwn", new THREE.BufferAttribute(new Float32Array(tower.attributes.position.count).fill(2), 1));
   const towerList = [[-YARD, -YARD], [YARD, -YARD], [YARD, YARD], [-YARD, YARD], [0, -YARD], [YARD, 0], [-YARD, 0], [-25, YARD], [25, YARD]].map(([x, z], number) => {
     const mesh = new THREE.Mesh(tower, material);
+    mesh.castShadow = true;
     const isGate = number > 6;
     mesh.position.set(x, 0, z);
     if (isGate) mesh.scale.set(0.72, 0.82, 0.72);
@@ -333,6 +368,7 @@ export function buildFort(seed) {
   gateGeometry.setAttribute("aOwn", new THREE.BufferAttribute(new Float32Array(gateGeometry.attributes.position.count).fill(4), 1));
   const gateMesh = new THREE.Mesh(gateGeometry, material);
   gateMesh.position.set(0, 0, YARD);
+  gateMesh.castShadow = true;
   group.add(gateMesh);
 
   // 3. When each segment falls, one by one: the north wall first, then the two sides, the south last
@@ -351,8 +387,8 @@ export function buildFort(seed) {
   const tint = new THREE.Color();
 
   // `fallAt`: when the first segment falls (Infinity: never), `bend` how far the walls belly out now, `gone` the segments that have
-  // burst into pieces, `swell` those that belly out further before they do
-  group.show = (t, {fallAt = Infinity, bend = 0, gone = null, swell = null} = {}) => {
+  // burst into pieces, `still` those that do not bend on their own, since they swell as one (FORT_UNIFORMS.belly)
+  group.show = (t, {fallAt = Infinity, bend = 0, gone = null, still = null} = {}) => {
     meshList.forEach((mesh) => {
       mesh.geometry.attributes.aBend.needsUpdate = true;
       mesh.geometry.attributes.aOwn.needsUpdate = true;
@@ -361,22 +397,26 @@ export function buildFort(seed) {
       const age = t - (fallAt + afterList[number]);
       const share = clamp(age / 1.8);
       const angle = share ** 1.8 * 1.52 - (age > 1.8 ? Math.sin((age - 1.8) * 9) * 0.05 * Math.exp(-(age - 1.8) * 3) : 0);
-      // a falling segment turns to point away from the middle of the yard, and every second one is thrown further: what lies
-      // round the yard afterwards is a ring of petals, not four straight strips
-      const off = Math.atan2(spot.x, spot.z) - spot.yaw;
-      const fan = Math.atan2(Math.sin(off), Math.cos(off)) * share;
-      const thrown = share * share * (number % 2 ? 24 : 6);
-      const yaw = spot.yaw + fan;
-      place.position.set(spot.x + Math.sin(yaw) * thrown, -share * 0.5 - (gone?.has(number) ? 5000 : 0), spot.z + Math.cos(yaw) * thrown);
-      // a standing segment rocks with every stamp; a falling one twists as it tears free
-      place.rotation.set(angle + bend * 0.11 * (1 - share), yaw, share * ((number % 3) - 1) * 0.08);
+      // each wall breaks in its middle and its two halves fall outwards, each turned a little to its own side: eight large
+      // pieces round the yard with the towers standing between them
+      const tangentX = Math.cos(spot.yaw), tangentZ = -Math.sin(spot.yaw);
+      const along = spot.x * tangentX + spot.z * tangentZ;
+      const half = along < 0 ? -1 : 1;
+      const yaw = spot.yaw + half * 0.21 * share;
+      const rest = along - half * (YARD / 2);
+      const out_ = YARD + share * share * 9;
+      const x = Math.sin(spot.yaw) * out_ + tangentX * half * (YARD / 2) + Math.cos(yaw) * rest;
+      const z = Math.cos(spot.yaw) * out_ + tangentZ * half * (YARD / 2) - Math.sin(yaw) * rest;
+      place.position.set(x, -share * 0.5 - (gone?.has(number) ? 5000 : 0), z);
+      // a standing segment rocks with every stamp
+      place.rotation.set(angle + (still?.has(number) ? 0 : bend * 0.11 * (1 - share)), yaw, 0);
       place.updateMatrix();
       // the face that lies open to the sky catches the dawn
       tint.setRGB(1 + share * 5.5, 1 + share * 3.8, 1 + share * 2.4);
       meshList.forEach((mesh, variant) => {
         mesh.setMatrixAt(number, number % 2 === variant ? place.matrix : sink);
         mesh.setColorAt(number, tint);
-        mesh.geometry.attributes.aBend.array[number] = (bend * (1 + 0.3 * ((number % 5) - 2) / 2) * (1 - share)) * (swell?.has(number) ? 1.7 : 1);
+        mesh.geometry.attributes.aBend.array[number] = still?.has(number) ? 0 : bend * (1 + 0.3 * ((number % 5) - 2) / 2) * (1 - share);
         mesh.geometry.attributes.aOwn.array[number] = spot.own;
       });
       slits.setMatrixAt(number, share > 0.25 || gone?.has(number) ? sink : place.matrix);

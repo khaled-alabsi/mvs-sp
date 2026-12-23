@@ -31,7 +31,7 @@ export function buildWreck(random) {
   const kindList = [
     {count: 190, size: 2.2, material: buildStone(0x55504c), shape: buildLump(random, 4.6, 3.4, 3.8, 1.3)},
     {count: 130, size: 0.5, material: new THREE.MeshStandardMaterial({color: 0x22232a, metalness: 0.85, roughness: 0.35, flatShading: true}), shape: buildLump(random, 6.5, 0.6, 5, 1.4)},
-    {count: 110, size: 0.7, material: new THREE.MeshStandardMaterial({color: 0x5a3418, metalness: 0, roughness: 0.82, flatShading: true}), shape: buildLump(random, 12, 1.2, 1.3, 0.7)},
+    {count: 42, size: 0.7, material: new THREE.MeshStandardMaterial({color: 0x5a3418, metalness: 0, roughness: 0.82, flatShading: true}), shape: buildLump(random, 12, 1.2, 1.3, 0.5), isBeam: true},
   ];
   const meshList = kindList.map((kind) => {
     const mesh = new THREE.InstancedMesh(kind.shape, kind.material, kind.count);
@@ -39,7 +39,15 @@ export function buildWreck(random) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
-    kind.pieceList = Array.from({length: kind.count}, () => {
+    kind.pieceList = Array.from({length: kind.count}, (_, index) => {
+      if (kind.isBeam) {
+        // the timbers lay in the wall in courses; they leave it each in its own lane, parted further the longer they fly,
+        // and turn only about their own length, so that none passes through another
+        const column = index % 6, row = Math.floor(index / 6);
+        const along = (column - 2.5) * 15.5 + (random() - 0.5) * 3, high = 3 + row * 6.4 + random() * 1.6;
+        return {along, high, deep: (random() - 0.5) * 3, out: 27 + row * 6 + random() * 3, up: row * 1.8 - 2 + random() * 2, slide: along * 0.3, late: (1 - high / 46) * 0.3 + random() * 0.08,
+                turn: [random() * 6, Math.PI / 2 + (random() - 0.5) * 0.36, 0], spin: [(random() - 0.5) * 5, 0, 0], scale: 0.9 + random() * 0.25};
+      }
       const along = (random() - 0.5) * 92, high = 1 + random() * 45;
       return {along, high, deep: (random() - 0.5) * 5, out: (10 + random() * 46) * (0.45 + high / 60), up: random() * 20 - 3, slide: (random() - 0.5) * 16,
               late: (1 - high / 46) * 0.45 + random() * 0.18, turn: [random() * 6, random() * 6, random() * 6], spin: [(random() - 0.5) * 6, (random() - 0.5) * 4, (random() - 0.5) * 6],
@@ -65,7 +73,7 @@ export function buildWreck(random) {
                  middle + one.along + one.slide * flying);
         // a piece that has landed lies flat
         const flat = since < lands ? 0 : clamp(rest * 5);
-        euler.set((one.turn[0] + one.spin[0] * flying) * (1 - flat), one.turn[1] + one.spin[1] * flying, (one.turn[2] + one.spin[2] * flying) * (1 - flat), "XYZ");
+        euler.set((one.turn[0] + one.spin[0] * flying) * (1 - flat), one.turn[1] + one.spin[1] * flying, (one.turn[2] + one.spin[2] * flying) * (1 - flat), kind.isBeam ? "YXZ" : "XYZ");
         meshList[number].setMatrixAt(index, matrix.compose(spot, turn.setFromEuler(euler), scale.setScalar(one.scale)));
       });
       meshList[number].instanceMatrix.needsUpdate = true;

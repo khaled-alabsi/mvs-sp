@@ -62,6 +62,24 @@ function buildHammer() {
   return pile.finish(null, {shadow: false}).geometry;
 }
 
+// an armoured fist closed round the barrel of a hammer (which lies along x): four fingers and a thumb in joints, the palm below
+function buildFist() {
+  const pile = buildPile();
+  for (let finger = 0; finger < 5; finger += 1) {
+    const isThumb = finger === 4;
+    const x = isThumb ? -12 : -22 + finger * 14.5;
+    for (let joint = 0; joint < (isThumb ? 4 : 7); joint += 1) {
+      // from the palm under the barrel, round its front (the thumb round its back) and over the top
+      const a = -Math.PI / 2 + (isThumb ? -1 : 1) * (0.35 + joint * 0.56);
+      pile.add(box(9, 11, 19 - joint * 0.9, 3), "iron", {at: [x, Math.sin(a) * 34, Math.cos(a) * 34], turn: [-a, 0, 0], shade: 0.75});
+    }
+  }
+  pile.add(box(62, 20, 46, 8), "iron", {at: [0, -43, 0]});
+  pile.add(new THREE.CylinderGeometry(19, 24, 30, 12), "dark", {at: [0, -62, 0]});
+
+  return pile.finish(null, {shadow: false}).geometry;
+}
+
 function buildGreatDrum() {
   const pile = buildPile();
   const {radius} = TITAN_DRUM;
@@ -161,12 +179,26 @@ export function buildTitan(metal, random, count = 820) {
   helmet.add(slit);
   const hammerShape = buildHammer();
   const hammers = [new THREE.Mesh(hammerShape, metal), new THREE.Mesh(hammerShape, metal)];
+  const fistShape = buildFist();
+  const fists = [new THREE.Mesh(fistShape, metal), new THREE.Mesh(fistShape, metal)];
+  group.add(...fists);
   const drum = new THREE.Mesh(buildGreatDrum(), metal);
   const drumSkin = buildGreatSkin();
   const hold = new THREE.Group();
   hold.add(drum, drumSkin.mesh);
   hold.quaternion.setFromUnitVectors(Y, TITAN_DRUM.normal);
   group.add(helmet, hold, ...hammers);
+
+  // the muscles: each bone carries faceted plates in a grid, [along it, round it]; dark lanes stay between them
+  const GRID = BONES.map((bone, number) => (number === 5 ? [3, 6] : number === 6 ? [3, 3] : number === 4 ? [1, 5] : [2, 4]));
+  const plates = make(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({color: 0x454c58, metalness: 0.72, roughness: 0.46, flatShading: true}),
+                      GRID.reduce((sum, [a, r]) => sum + a * r, 0));
+  // how deep in a lane between two muscles a place lies: 0 on a muscle, 1 in the lane
+  const lane = (bone, along, round) => {
+    const [a, r] = GRID[bone];
+    const u = Math.abs(((along * a) % 1) - 0.5) * 2, w = Math.abs((((round / (Math.PI * 2)) * r + 100) % 1) - 0.5) * 2;
+    return smooth(0.6, 0.86, Math.max(u, w));
+  };
 
   // 3. Where each one hangs: a place along its bone and round it
   const list = [];
@@ -184,7 +216,7 @@ export function buildTitan(metal, random, count = 820) {
     .map((name) => [name, new THREE.Vector3()]));
   const frames = BONES.map(() => ({x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), from: new THREE.Vector3(), long: 0}));
   const way = new THREE.Vector3(), side = new THREE.Vector3(), out = new THREE.Vector3(), up = new THREE.Vector3(), spot = new THREE.Vector3(), scale = new THREE.Vector3();
-  const matrix = new THREE.Matrix4(), world = new THREE.Matrix4(), turn = new THREE.Quaternion();
+  const matrix = new THREE.Matrix4(), world = new THREE.Matrix4(), turn = new THREE.Quaternion(), quaternion = new THREE.Quaternion();
   const add = (mesh, value, colour) => {
     mesh.setMatrixAt(mesh.count, value);
     mesh.setColorAt(mesh.count, colour);
@@ -216,6 +248,16 @@ export function buildTitan(metal, random, count = 820) {
     jointDict.waist.set(0, 176 - sink * 22, 0);
     jointDict.neck.set(0, 300 - sink * 24, -2);
     const grown = smooth(0.4, 3.0, age);
+    // he lives between his blows: the weight goes from one leg to the other, and the chest fills and empties
+    const sway = Math.sin(t * 2.1) * 24 * grown, breath = Math.sin(t * 3.6) * 1.9 * grown;
+    for (const [name, much] of [["hipL", 0.7], ["hipR", 0.7], ["waist", 0.8], ["neck", 1], ["shoulderL", 1.1], ["shoulderR", 1.1], ["elbowL", 0.7], ["elbowR", 0.7]]) {
+      jointDict[name].x += sway * much;
+    }
+    for (const letter of ["L", "R"]) {
+      jointDict[`shoulder${letter}`].y += breath * 7;
+      jointDict[`shoulder${letter}`].z += breath * 4;
+      jointDict[`elbow${letter}`].y += breath * 4;
+    }
 
     // 2. The bones: their frames, and the dark cores
     BONES.forEach(([from, to, one, two, , flat], bone) => {
@@ -236,8 +278,10 @@ export function buildTitan(metal, random, count = 820) {
     helmet.scale.setScalar(Math.max(0.01, smooth(2.2, 3.4, age)));
     helmet.rotation.set(0.2 * sink + 0.12 - 0.2 * Math.max(...lift), (lift[0] - lift[1]) * 0.2, 0);
     hold.position.copy(TITAN_DRUM.centre);
-    hold.position.y -= sink * 23;
-    hold.scale.setScalar(Math.max(0.01, smooth(1.2, 3.0, age)));
+    hold.position.x += sway;
+    hold.position.y += breath * 5 - sink * 23;
+    hold.scale.setScalar(Math.max(0.01, smooth(1.2, 3.0, age) * (1 + breath * 0.025)));
+    helmet.position.x += sway;
     Object.assign(drumSkin.uniforms.time, {value: t});
     drumSkin.uniforms.swell.value = swell;
     drumSkin.uniforms.age.value = strike;
@@ -245,19 +289,58 @@ export function buildTitan(metal, random, count = 820) {
     hammers.forEach((hammer, number) => {
       hammer.position.copy(jointDict[number ? "handR" : "handL"]);
       hammer.scale.setScalar(Math.max(0.01, smooth(2.4, 3.4, age)));
+      // the fist takes it from the side of the forearm
+      way.subVectors(jointDict[number ? "handR" : "handL"], jointDict[number ? "elbowR" : "elbowL"]).normalize();
+      side.set(1, 0, 0).addScaledVector(way, -way.x).normalize();
+      out.crossVectors(side, way);
+      hammer.quaternion.setFromRotationMatrix(matrix.makeBasis(side, way, out));
+      fists[number].position.copy(hammer.position);
+      fists[number].quaternion.copy(hammer.quaternion);
+      fists[number].scale.copy(hammer.scale);
     });
+
+    plates.count = 0;
+    GRID.forEach(([alongMuch, roundMuch], bone) => {
+      const frame = frames[bone];
+      const [, , thick, thin, , flat] = BONES[bone];
+      for (let i = 0; i < alongMuch; i += 1) {
+        for (let j = 0; j < roundMuch; j += 1) {
+          const along = (i + 0.5) / alongMuch, round = ((j + 0.5) / roundMuch) * Math.PI * 2;
+          const radius = mix(thick, thin, along) * (bone === 5 || bone === 6 ? 1 + breath * 0.05 : 1);
+          out.copy(frame.x).multiplyScalar(Math.cos(round)).addScaledVector(frame.y, Math.sin(round) * flat);
+          spot.copy(frame.from).addScaledVector(frame.z, along * frame.long).addScaledVector(out, radius * 0.88);
+          side.copy(out).normalize();
+          up.copy(frame.z).addScaledVector(side, -side.dot(frame.z)).normalize();
+          way.crossVectors(up, side);
+          turn.setFromRotationMatrix(matrix.makeBasis(way, up, side));
+          scale.set(radius * Math.sin(Math.PI / roundMuch) * 0.86, (frame.long / alongMuch) * 0.5, radius * 0.36).multiplyScalar(grown);
+          // cold on the side the moon stands, red from below the drum
+          const moon = clamp(0.5 + side.x * 0.6 + side.y * 0.3);
+          tint.setRGB(0.55 + moon * 0.6, 0.55 + moon * 0.9, 0.6 + moon * 1.4).multiplyScalar(0.4 + 0.6 * shine);
+          add(plates, world.compose(spot, turn, scale), tint);
+        }
+      }
+    });
+    plates.instanceMatrix.needsUpdate = true;
+    plates.instanceColor.needsUpdate = true;
 
     // 4. Those that hang on him: they climb in an arc from the ground, then strike in waves that run up his body
     for (const pair of clingerMeshes) for (const mesh of pair) mesh.count = 0;
     skins.count = 0;
     slits.count = 0;
-    for (const one of list) {
+    list.forEach((one, number) => {
       const frame = frames[one.bone];
       const [, , thick, thin, , flat] = BONES[one.bone];
       const share = smooth(one.late * 1.7, one.late * 1.7 + 1.7, age);
+      // some climb his legs, and some lose their hold, drop and are gone until another takes the place
+      const along = one.bone < 4 && number % 4 === 0 ? (one.along + t * 0.035) % 1 : one.along;
+      const fallen = share >= 1 && number % 9 === 0 ? (t + one.late * 7) % 2.4 : 9;
+      const between = lane(one.bone, along, one.round);
+      // on a muscle they stand apart, so that the plate under them is seen; the lanes stay bare
+      if (share >= 1 && (number % 5 < 2 || (between > 0.6 && number % 2))) return;
       out.copy(frame.x).multiplyScalar(Math.cos(one.round)).addScaledVector(frame.y, Math.sin(one.round) * flat);
-      const radius = mix(thick, thin, one.along) * (0.86 + 0.16 * Math.sin(one.along * Math.PI));
-      spot.copy(frame.from).addScaledVector(frame.z, one.along * frame.long).addScaledVector(out, radius);
+      const radius = mix(thick, thin, along) * (0.86 + 0.16 * Math.sin(along * Math.PI) - 0.16 * between) * (one.bone === 5 || one.bone === 6 ? 1 + breath * 0.06 : 1);
+      spot.copy(frame.from).addScaledVector(frame.z, along * frame.long).addScaledVector(out, radius);
       out.normalize();
       // each stands out from the body: its front outwards, upright where it can be
       side.set(out.x, out.y * 0.35, out.z).normalize();
@@ -272,16 +355,26 @@ export function buildTitan(metal, random, count = 820) {
         spot.lerpVectors(one.from, scale.copy(spot), share);
         spot.y += arc;
       }
-      const wave = (beat.place * 0.5 + one.bone * 0.31 + one.along * 1.3) % 1;
+      if (fallen < 1.7) {
+        spot.addScaledVector(side, fallen * 22);
+        spot.y -= fallen * fallen * 55;
+        turn.multiply(quaternion.setFromAxisAngle(Y, fallen * 4));
+        if (spot.y < 4) return;
+      }
+      const wave = (beat.place * 0.5 + one.bone * 0.31 + along * 1.3) % 1;
       const isDown = strike < 0.3 || (beat.age < 0.13 && wave < 0.5);
       world.compose(spot, turn, scale.setScalar(one.size));
-      tint.setScalar(0.35 + 0.65 * shine);
+      // bright on a muscle, black in the lane between two, so that from afar he has a shape and not a swarm
+      const lit = mix(1, 0.09, between), moon = clamp(0.5 + side.x * 0.6 + side.y * 0.3);
+      tint.setRGB(0.55 + moon * 0.5, 0.55 + moon * 0.6, 0.6 + moon * 0.8).multiplyScalar((0.35 + 0.65 * shine) * lit);
       add(clingerMeshes[one.kind][isDown ? 1 : 0], world, tint);
-      tint.setRGB(1, 0.035, 0.012).multiplyScalar(0.5 + (isDown ? 2.4 : 0.4) + swell * 0.7);
-      add(skins, matrix.multiplyMatrices(world, skinLocal[one.kind]), tint);
-      tint.setRGB(1, 0.5, 0.12).multiplyScalar(2.2);
-      add(slits, matrix.multiplyMatrices(world, slitLocal), tint);
-    }
+      if (between < 0.5) {
+        tint.setRGB(1, 0.035, 0.012).multiplyScalar((isDown ? 2.6 : 0.16) + swell * 0.6);
+        add(skins, matrix.multiplyMatrices(world, skinLocal[one.kind]), tint);
+        tint.setRGB(1, 0.5, 0.12).multiplyScalar(1.3 * lit);
+        add(slits, matrix.multiplyMatrices(world, slitLocal), tint);
+      }
+    });
     for (const mesh of [...clingerMeshes.flat(), skins, slits]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;

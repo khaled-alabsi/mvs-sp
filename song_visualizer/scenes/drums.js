@@ -76,7 +76,7 @@ export function buildDrums({renderer, song, random}) {
   const {march, titan: titanEvent, flood: floodEvent} = plan;
   // the wall that bursts towards the lens: three segments of one side, where the army is then
   const wreckSide = seed % 2 ? 1 : -1;
-  const burstAt = plan.snap(march.from + 5.0);
+  const burstAt = plan.snap(march.from + 6.4);       // late enough that the wall is seen to swell with six steps before it gives way
   const fallAt = burstAt + 0.7;
 
   // ---------- the world ----------
@@ -180,6 +180,12 @@ export function buildDrums({renderer, song, random}) {
     return mesh;
   });
 
+  const swimmers = new THREE.InstancedMesh(buildTiny(false), new THREE.MeshBasicMaterial({color: 0x1c0002, fog: false, transparent: true, opacity: 0.72, depthWrite: false}), 23);
+  swimmers.renderOrder = 6;                        // over the wave's two sheets, so that they read as shapes within it
+  swimmers.frustumCulled = false;
+  swimmers.count = 0;
+  scene.add(swimmers);
+
   const nearSkins = buildSkins(72, 40, 72);
   const farSkins = buildSkins(900, 8, 20);
   const crowns = buildCrowns(520);
@@ -253,6 +259,25 @@ export function buildDrums({renderer, song, random}) {
   const litter = buildLitter(buildRandom(seed + 10), metal);
   const bolts = buildBolts(buildRandom(seed + 11));
   scene.add(titan, birds, farLights, litter, ...bolts);
+
+  // the titan's own drum lights his side that the moon leaves dark
+  const drumLight = new THREE.PointLight(0xff2a0c, 0, 520, 1.0);
+  drumLight.position.copy(TITAN_DRUM.centre).addScaledVector(TITAN_DRUM.normal, 46).add(new THREE.Vector3(-20, 0, plan.titanZ));
+  scene.add(drumLight);
+
+  // ---------- the light of the jets: seen bent through the glass, thrown on the floor, and on the iron round them ----------
+  const drawn = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const behind = new THREE.WebGLRenderTarget(Math.ceil(drawn.x / 2), Math.ceil(drawn.y / 2), {type: THREE.HalfFloatType});
+  LIQUID_UNIFORMS.behind.value = behind.texture;
+  LIQUID_UNIFORMS.seenSize.value.copy(drawn);
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 vAt; varying vec3 vColour; void main() { vAt = position.xz; vColour = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec2 vAt; varying vec3 vColour; void main() { float near_ = max(0.0, 1.0 - dot(vAt, vAt)); gl_FragColor = vec4(vColour * near_ * near_, 1.0); }"}), COLUMNS);
+  pools.setColorAt(0, new THREE.Color());
+  pools.frustumCulled = false;
+  pools.renderOrder = 1;
+  const jetLights = [-1, 1].map((side) => Object.assign(new THREE.PointLight(0xff4a14, 0, 75, 1.3), {userData: {side}}));
+  scene.add(pools, ...jetLights);
 
   // ---------- sparks where the first drummer strikes ----------
   const sparkList = [];
@@ -393,8 +418,8 @@ export function buildDrums({renderer, song, random}) {
       case "floodDrain": aimCamera([s * (34 - u * 10), 46, hz + 70 * far], [0, 5, hz - 30], 52); break;
       case "marchFeet": aimCamera([s * (8 - u * 3), 0.9 + u * 0.6, hz + (15.5 - u * 2) * far], [s * 0.5, 6.2, hz - 2], 76); break;
       // outside the wall, nearly in its line, so that it is seen from the side as it bellies out and falls this way
-      case "marchWall": aimCamera([wreckSide * (YARD + 74 - u * 6), 9 + u * 12, wreckZ + (112 - u * 8) * far], [wreckSide * (YARD + 2), 20, wreckZ - 4], 50); break;
-      case "marchAbove": aimCamera([s * (110 - u * 160), 500 + u * 90, 350 - u * 40], [0, 0, 30], isTall ? 60 : 47); break;
+      case "marchWall": aimCamera([wreckSide * (YARD + 38 - u * 3), 9 + u * 10, wreckZ + (118 - u * 8) * far], [wreckSide * (YARD + 13), 21, wreckZ - 4], 47); break;
+      case "marchAbove": aimCamera([s * (110 - u * 160), 500 + u * 90, 350 - u * 40], [0, 0, 30], isTall ? 58 : 41); break;
       case "titanClimb": aimCamera(over(s * (150 - u * 30), 12, tz + 205 * far), [0, 70 + u * 70, tz], 70); break;
       case "titanRise": aimCamera(over(s * (70 - u * 26), 7, tz + (196 + u * 14) * far), [0, 176, tz], 84); break;
       case "titanGather": aimCamera(over(s * (240 - u * 80), 30, tz + 420), [0, 178, tz], 54); break;
@@ -463,7 +488,9 @@ export function buildDrums({renderer, song, random}) {
     }
     pose(heroPose, {lift: heroHand.lift, drop: heroWalk.drop, lean: heroWalk.isWalking ? 0.08 : 0.02, twist: (heroHand.lift[0] - heroHand.lift[1]) * 0.4,
                     nod: 0.08 - 0.14 * (heroHand.lift[0] + heroHand.lift[1]) / 2, feet: heroWalk.feet});
+    // at the end he has turned round in the gate: the last drop is seen to leave the skin of his drum
     const heroRoot = new THREE.Matrix4().makeTranslation(0, 0, hz);
+    if (isEnd) heroRoot.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
     const heroChest = new THREE.Matrix4().multiplyMatrices(heroRoot, heroPose[1]);
 
     // 3. The view
@@ -481,8 +508,16 @@ export function buildDrums({renderer, song, random}) {
     test.updateProjectionMatrix();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(test.projectionMatrix, camera.matrixWorldInverse));
 
-    // from high above, the dawn haze would hide the fallen walls
-    if (shot.type === "marchAbove") scene.fog.density *= 0.22;
+    // from high above, the dawn haze would hide the fallen walls; a low sun draws long shadows over a calm floor
+    const fromAbove = shot.type === "marchAbove";
+    FORT_UNIFORMS.calm.value = fromAbove ? 1 : 0;
+    if (fromAbove) {
+      scene.fog.density *= 0.1;
+      key.intensity *= 1.9;
+      hemi.intensity *= 0.55;
+      back.intensity *= 0.3;
+      sunWay.set(0.86, 0.36, 0.36).normalize();
+    }
 
     // 4. The flood
     let floodState = {};
@@ -490,9 +525,9 @@ export function buildDrums({renderer, song, random}) {
       const rise = 1 - (1 - clamp(floodAge / 1.1)) ** 3;
       const rush = clamp((floodAge - 2.3) / 2.7);
       const front = mix(hz - 62, hz + 150, rush ** 1.5);
-      const level = 36 * smooth(2.4, 4.2, floodAge) * (1 - smooth(7.9, 9.7, floodAge));
+      const level = 36 * smooth(2.4, 4.2, floodAge) * (1 - smooth(7.2, 9.2, floodAge));
       const inside = camera.position.y < level + 1 ? smooth(camera.position.z - 9, camera.position.z + 3, front) : 0;
-      floodState = {high: 54 * rise * (1 - smooth(4.6, 5.4, floodAge)), front, curl: smooth(0.6, 1.4, floodAge) * (0.4 + rush), level, inside: inside * (1 - smooth(7.7, 8.4, floodAge)),
+      floodState = {high: 54 * rise * (1 - smooth(4.6, 5.4, floodAge)), front, curl: smooth(0.6, 1.4, floodAge) * (0.4 + rush), level, inside: inside * (1 - smooth(7.1, 7.8, floodAge)),
                     flowing: floodAge < 1.1 ? floodAge : floodAge < 2.3 ? 1.1 + (floodAge - 1.1) * 0.04 : 1.15 + (floodAge - 2.3)};
       scene.fog.color.lerp(colourA.set(0x4a0410), floodState.inside);
       scene.fog.density = mix(scene.fog.density, 0.006, floodState.inside);
@@ -516,14 +551,33 @@ export function buildDrums({renderer, song, random}) {
     const titanGrown = titanOn ? smooth(titanEvent.from + 0.4, titanEvent.from + 3.2, t) : 0;
     const fallen = t > fallAt + 1.4;
     const visibleList = [];
-    for (let rank = 1; rank < army.length && !isEnd; rank += 1) {
+    // seen from high above after the march, they stand in rings round the middle of the yard, and the red of their skins runs
+    // outwards ring by ring on every beat
+    if (fromAbove) {
+      const beatLong = 60 / 136;
+      for (let ring = 0; ring < 7; ring += 1) {
+        const radius = 24 + ring * 19, much = Math.floor((Math.PI * 2 * radius) / 15.5);
+        const age = (((beat.age - ring * 0.055) % beatLong) + beatLong) % beatLong;
+        for (let number = 0; number < much; number += 1) {
+          const a = ((number + (ring % 2) * 0.5) / much) * Math.PI * 2, kind = ring % 3;
+          root.compose(vector.set(Math.sin(a) * radius, 0, Math.cos(a) * radius), quaternion.setFromEuler(euler.set(0, a, 0, "XYZ")), scale.setScalar(1.15));
+          const list = troopPose(kind, 10, 1, 0, kindList[kind], walk);
+          farTroop.put(kind, list, root, 1, kind);
+          matrix.multiplyMatrices(root, list[13]);
+          farSkins.put(matrix, {aAge: age, aPower: 1, aWake: 1});
+          if (age < 0.3) crowns.put(matrix, {aAge: age, aPower: 1.3, aSeed: a + ring});
+        }
+      }
+      quaternion.identity();
+    }
+    for (let rank = 1; rank < army.length && !isEnd && !fromAbove; rank += 1) {
       const one = army[rank];
       if (!one.yard && !showOuter) continue;
       const z = one.z + (one.yard ? walkState.body : 0);
       if (titanOn && Math.hypot(one.x, z - plan.titanZ) < 108 * titanGrown) continue;
       // no drummer stands under a fallen wall, or between the lens and the one that bursts
       const out_ = Math.max(Math.abs(one.x), Math.abs(z));
-      if (fallen && out_ > YARD - 4 && out_ < YARD + (shot.type === "marchAbove" ? 230 : 58)) continue;
+      if (fallen && out_ > YARD - 4 && out_ < YARD + 58) continue;
       if (shot.type === "marchWall" && one.x * wreckSide > YARD - 30 && one.x * wreckSide < YARD + 110 && z > wreckZ - 55 && z < wreckZ + 140) continue;
       sphere.center.set(one.x, 9, z);
       sphere.radius = 13 * one.size;
@@ -591,7 +645,7 @@ export function buildDrums({renderer, song, random}) {
     for (const mesh of tinyList) mesh.instanceMatrix.needsUpdate = true;
 
     // the first drummer, always with all its parts
-    const heroShown = !(titanOn && titanGrown > 0.3);
+    const heroShown = !(titanOn && titanGrown > 0.3) && !fromAbove;
     if (heroShown) {
       nearTroop.put(0, heroPose, heroRoot, 1);
       matrix.multiplyMatrices(heroRoot, heroPose[13]);
@@ -608,7 +662,9 @@ export function buildDrums({renderer, song, random}) {
 
     // 6. The equalizer: a jet of red on each long drum
     columns.start();
-    const showColumns = !titanOn && !isEnd && !["inside", "splash", "slit", "hammer", "feet", "marchFeet", "marchWall", "marchAbove"].includes(shot.type);
+    pools.count = 0;
+    const lit = [0, 0];
+    const showColumns =!titanOn && !isEnd && !["inside", "splash", "slit", "hammer", "feet", "marchFeet", "marchWall", "marchAbove"].includes(shot.type);
     carriages.visible = wheels.visible = showColumns;
     if (showColumns) {
       const awake = smooth(5, 13, t);
@@ -622,6 +678,11 @@ export function buildDrums({renderer, song, random}) {
         const high = (0.6 + Math.pow(value, 1.5) * 23) * awake * (t > plan.endAt - 0.05 ? 0 : 1);
         if (high < 0.5) return;
         columns.put(matrix.compose(vector.set(spot.x, 2.6, z), quaternion.identity(), scale.set(0.95, 1, 0.95)), {aHigh: high, aSeed: number * 1.7});
+        lit[number < COLUMNS / 2 ? 0 : 1] += high / (COLUMNS / 2);
+        const share = Math.min(1, high / 16);
+        pools.setColorAt(pools.count, colourA.setRGB(1, 0.16, 0.035).multiplyScalar(0.06 + share * 0.34));
+        pools.setMatrixAt(pools.count, matrix.compose(vector.set(spot.x, 0.3, z + 0.8), quaternion.identity(), scale.setScalar(3.6 + share * 3.5)));
+        pools.count += 1;
         const hand = kindList[number % 3];
         matrix.compose(vector.set(spot.x, 2.6, z), quaternion, scale.setScalar(0.46));
         crowns.put(matrix, {aAge: crownAge(hand.age), aPower: 0.6 + value, aSeed: number});
@@ -630,8 +691,29 @@ export function buildDrums({renderer, song, random}) {
       wheels.instanceMatrix.needsUpdate = true;
     }
     columns.finish();
+    pools.instanceMatrix.needsUpdate = true;
+    pools.instanceColor.needsUpdate = true;
+    jetLights.forEach((light, number) => {
+      light.position.set(light.userData.side * 27, 8, hz + 13);
+      light.intensity = lit[number] * 14;
+    });
 
-    // 7. The wave's crest
+    // 7. The wave's crest, and the drummers it has torn up, dark inside it
+    swimmers.count = 0;
+    if (flooding && floodState.high > 4) {
+      for (let number = 0; number < swimmers.instanceMatrix.count; number += 1) {
+        // each apart from the next and nearly upright, so that it is seen to be a drummer
+        const x = -156 + number * 14 + Math.sin(number * 5.1) * 3;
+        const up = 0.22 + ((number * 0.373) % 1) * 0.45, y = floodState.high * up + Math.sin(floodAge * 2 + number) * 2;
+        const z = floodState.front + floodState.curl * up ** 3 * 26 - (1 - up) ** 2 * 16 - 2;
+        matrix.compose(vector.set(x, y - 8, z), quaternion.setFromEuler(euler.set(Math.sin(number * 3.7) * 0.25, Math.sin(number * 1.9) * 0.5, Math.cos(number * 2.3) * 0.5 + Math.sin(floodAge + number) * 0.12, "XYZ")),
+                       scale.setScalar(1.25 + ((number * 7) % 5) * 0.12));
+        swimmers.setMatrixAt(swimmers.count, matrix);
+        swimmers.count += 1;
+      }
+      quaternion.identity();
+      swimmers.instanceMatrix.needsUpdate = true;
+    }
     if (flooding && floodState.high > 4) {
       for (let number = 0; number < 30; number += 1) {
         const x = -174 + number * 12 + Math.sin(number * 7.3) * 4;
@@ -651,6 +733,7 @@ export function buildDrums({renderer, song, random}) {
     sky.deck.visible = false;
     flash.material.uniforms.much.value = 0;
     let shockAt = null;
+    drumLight.intensity = titanOn ? titanGrown * (260 + 420 * giant.swell + 450 * Math.exp(-strikeAge * 5) + 120 * kick) : 0;
     if (titanOn) {
       titan.set({age: t - titanEvent.from, lift: giant.lift, sink: giant.sink, strike: giant.strike, beat, shine: giant.shine, t, swell: giant.swell});
       birds.set(t, 0, plan.titanZ);
@@ -693,6 +776,7 @@ export function buildDrums({renderer, song, random}) {
     }
     if (flooding && floodAge < 2) shockAt = [0, hz, floodAge * 0.6, 1.8];
     if (marching) shockAt = [camera.position.x * 0.3, hz - 20, beat.age, 0.5];
+    if (shot.type === "marchAbove") shockAt = [0, 0, beat.age, 0.9];
     FORT_UNIFORMS.shock.value.set(...(shockAt ?? [0, 0, 100, 0]));
 
     // 9. The fortress: the red runs out, climbs, boils on the bass; the walls crack, belly out, burst and fall
@@ -702,8 +786,23 @@ export function buildDrums({renderer, song, random}) {
     FORT_UNIFORMS.crack.value = 0.12 * smooth(20, 26, t) + 0.14 * smooth(47, 50, t) + 0.14 * smooth(73, 76, t) + 0.16 * smooth(99, 101, t) + 0.16 * smooth(127, 131, t) + 0.28 * smooth(march.from, march.from + 2, t);
     FORT_UNIFORMS.redShine.value = look.red * (0.75 + kick * 0.45) * (isEnd ? 0.3 : 1);
     // the belly of a wall: out with every stamp, more each time, and back with a shiver
-    const bend = marching ? Math.exp(-beat.age * 3.6) * Math.cos(beat.age * 15) * (0.45 + 0.75 * smooth(march.from, burstAt, t)) : kick * 0.05 * smooth(99, 101, t);
-    fort.show(t, {fallAt, bend, gone: t >= burstAt ? gone : null, swell: gone});
+    const bend = marching ? Math.exp(-beat.age * 3.6) * Math.cos(beat.age * 15) * (0.3 + 0.4 * smooth(march.from, burstAt, t)) : kick * 0.05 * smooth(99, 101, t);
+    // the one wall that will burst swells like a skin: out with every step, and back a little less each time
+    const steps = beat.place - plan.beatAt(march.from + 3.3).place;
+    let belly = 0;
+    if (marching && steps >= 0 && t < burstAt) {
+      const rest = Math.min(0.72, 0.13 * (steps + smooth(0, 0.12, beat.age)));
+      belly = rest + 0.42 * smooth(0, 0.07, beat.age) * Math.exp(-Math.max(0, beat.age - 0.07) * 6.5);
+    }
+    FORT_UNIFORMS.belly.value.set(wreckSide * YARD, wreckZ, 1.5 * (YARD * 2 / 12) + 2, belly);
+    fort.show(t, {fallAt, bend, gone: t >= burstAt ? gone : null, still: gone});
+    // dust shoots out of the joints at each step, further as the belly grows
+    for (let number = 0; number < 70 && belly > 0; number += 1) {
+      const along = (((number * 0.618) % 1) - 0.5) * 80, high = 4 + ((number * 7.4) % 37);
+      const out_ = belly * 17 * Math.sin((Math.PI * high) / WALL_HIGH) * Math.cos((Math.PI * along) / 100) + 3 + beat.age * (14 + (number % 5) * 5);
+      puffColour.copy(SKY_UNIFORMS.lit.value).multiplyScalar(0.75);
+      smoke.put(wreckSide * (YARD + out_), high, wreckZ + along, 1.6 + beat.age * 14, puffColour, 0.6 * Math.max(0, 1 - beat.age / 0.42), number);
+    }
     wreck.set(t - burstAt, wreckSide, wreckZ);
     SKY_UNIFORMS.fire.value = 0;
 
@@ -812,8 +911,21 @@ export function buildDrums({renderer, song, random}) {
     if (drop.visible) {
       drop.position.copy(DRUM.centre).applyMatrix4(heroChest);
       drop.position.y += 9.5 * (1 - Math.exp(-dropAge * 1.6));
-      drop.position.z += 1.2 * (1 - Math.exp(-dropAge * 1.6));
+      drop.position.z -= 1.2 * (1 - Math.exp(-dropAge * 1.6));
       drop.scale.set(0.62, 0.62 * (1 + 0.9 * Math.exp(-dropAge * 3)) + 0.06 * Math.sin(t * 9), 0.62);
+    }
+    // the thread it drew up out of the skin, thinning, with beads left on it: one sees where the drop comes from
+    thread.visible = drop.visible;
+    if (thread.visible) {
+      const foot = DRUM.centre.clone().applyMatrix4(heroChest), way = drop.position.clone().sub(foot), long_ = Math.max(0.01, way.length());
+      const thin = 0.06 + 0.3 * Math.exp(-dropAge * 0.9);
+      thread.position.copy(foot);
+      thread.quaternion.setFromUnitVectors(vector.set(0, 1, 0), way.normalize());
+      thread.children[0].scale.set(thin, long_, thin);
+      thread.children.slice(1).forEach((bead, number) => {
+        bead.position.y = long_ * [0.2, 0.43, 0.63, 0.82][number];
+        bead.scale.setScalar(thin * (1.5 + 0.5 * Math.sin(number * 2.4 + t * 6)));
+      });
     }
     // a broken hammer lying at the lens would hide the stamping feet
     litter.visible = !(titanOn && titanGrown > 0.3) && shot.type !== "marchFeet";
@@ -840,8 +952,9 @@ export function buildDrums({renderer, song, random}) {
       lamp.position.copy(DRUM.centre).addScaledVector(DRUM.normal, -0.75).applyMatrix4(heroChest);
       lamp.intensity = 4 + 14 * hit;
     } else {
-      lamp.position.set(0, 13, hz + 6);
-      lamp.intensity = heroShown ? 18 + 200 * hit : 0;
+      lamp.position.set(0, 13, hz + (isEnd ? -7 : 6));
+      // only where the view is close to him: from far off its mirror image reads as a red ball lying on the floor or a wall
+      lamp.intensity = heroShown ? (18 + 200 * hit) * (1 - smooth(32, 62, camera.position.distanceTo(vector.set(0, 9, hz)))) : 0;
     }
     torch.position.set(shot.side * 40, 22, hz - 34);
     torch.intensity = isEnd || titanOn ? 0 : (130 + kick * 260) * flameShine;
@@ -850,12 +963,34 @@ export function buildDrums({renderer, song, random}) {
     LIQUID_UNIFORMS.fogThick.value = scene.fog.density;
     LIQUID_UNIFORMS.glowUp.value = (0.82 + kick * 0.3) * mix(1, 1.15, look.red - 1);
     stage.bloom.strength = 0.46 + kick * 0.14 + (flooding && floodAge < 0.6 ? 0.5 * (1 - floodAge / 0.6) : 0) + Math.exp(-strikeAge * 7) * 0.3;
+    drawBehind();
     stage.render(t, now.drop + Math.exp(-strikeAge * 6) + (marching ? kick * 0.4 : 0));
+  }
+
+  // everything but the splashes, the jets and the sheets laid over the view, from the eye the stage will use
+  function drawBehind() {
+    if (!(columns.count || crowns.count || bigCrowns.count)) return;
+    const hidden = [crowns, bigCrowns, columns, flood, flash, swimmers].filter((part) => part.visible);
+    for (const part of hidden) part.visible = false;
+    const fov = camera.fov;
+    if (isTall) camera.fov = Math.min(95, fov * 1.35);
+    camera.updateProjectionMatrix();
+    renderer.setRenderTarget(behind);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    for (const part of hidden) part.visible = true;
   }
 
   const drop = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshPhysicalMaterial({color: 0x9a0008, emissive: 0x7a0004, emissiveIntensity: 1.6, roughness: 0.05, metalness: 0.1, clearcoat: 1}));
   drop.visible = false;
-  scene.add(drop);
+  const thread = new THREE.Group();
+  thread.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.6, 1, 10, 1, true).translate(0, 0.5, 0), drop.material),
+             ...[0, 1, 2, 3].map(() => new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), drop.material)));
+  thread.visible = false;
+  scene.add(drop, thread);
 
   // for the checks: how far the first drummer's hammers are from the skin, and where its feet stand in the world
   function probe(t) {
