@@ -1,7 +1,7 @@
 // A colossal stag: dark muscle woven round with steel thorn vines, long jointed legs, a narrow head with wet glowing eyes, and huge antlers.
 // Model units: the stag faces +x, its hooves stand on y = 0, its antlers end near y = 23.
 import * as THREE from "three";
-import {NOISE_GLSL, addSkinWeights, buildField, buildGather, buildSkinShape, vec, walkSkin} from "./thorns-body.js";
+import {NOISE_GLSL, addGrain, addSkinWeights, buildField, buildGather, buildSkinShape, vec, walkSkin} from "./thorns-body.js";
 import {clamp} from "./song.js";
 
 const BONES = {root: [-4, 9.3], spine: [-1.3, 9.1], chest: [1.6, 9.2], neck1: [3.2, 10], neck2: [4.6, 12.1], head: [5.7, 14.1], tail: [-5.2, 10.1]};
@@ -220,7 +220,7 @@ export function buildStag(random, {muscle, steel, tip, surge, iris, buildRose}) 
     return object;
   };
   const antlerGather = buildGather();
-  const antlerColour = steelColour.clone().lerp(new THREE.Color(0xd8cfc4), 0.45);
+  const antlerColour = steelColour.clone().lerp(new THREE.Color(0xb09674), 0.72);       // horn, the colour of old bone
   const antlerPaint = (share) => [antlerColour.r * (0.6 + share * 0.6), antlerColour.g * (0.6 + share * 0.6), antlerColour.b * (0.6 + share * 0.6)];
   const roseSpots = [];
   for (const s of [-1, 1]) {
@@ -228,7 +228,8 @@ export function buildStag(random, {muscle, steel, tip, surge, iris, buildRose}) 
     curveList.forEach((curve, number) => {
       const pointList = curve.getPoints(number ? 18 : 44).map((spot) => spot.toArray());
       const thick = number ? 0.24 : 0.4;
-      antlerGather.tube(pointList, (share) => thick * (1 - share * 0.86), 9, (share) => antlerPaint(number ? 0.4 + share * 0.6 : share * 0.5));
+      antlerGather.tube(pointList, (share) => thick * (1 - share * 0.86) * (1.08 + (share < 0.6 ? 0.07 * Math.sin(share * (number ? 60 : 130)) : 0)), 28,
+        (share) => antlerPaint(number ? 0.4 + share * 0.6 : share * 0.5), 0.12, 7);      // ridged and knotted like horn
       // A thorn vine twisted round each branch
       const twist = pointList.map((spot, place) => {
         const share = place / (pointList.length - 1);
@@ -243,7 +244,8 @@ export function buildStag(random, {muscle, steel, tip, surge, iris, buildRose}) 
       for (const share of number ? [[], [0.45], [], [0.3], [], [0.6]][number] : [0.16, 0.45, 0.72]) roseSpots.push({spot: curve.getPoint(share), s, size: number ? 0.38 : 0.55});
     });
   }
-  const antlers = new THREE.Mesh(antlerGather.finish(), addSurge(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.38, metalness: 0.75}), surge, {veins: 0.25, band: 0.4}));
+  const hornMaterial = addSurge(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.72, metalness: 0.18}), surge, {veins: 0.12, band: 0.4});
+  const antlers = new THREE.Mesh(antlerGather.finish(), addGrain(hornMaterial, {across: 11, along: 3, depth: 0.014, shade: 0.35}));
   antlers.castShadow = true;
   onBone("head", antlers);
   const roseList = roseSpots.map(({spot, s, size}) => {

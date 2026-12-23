@@ -109,8 +109,8 @@ export function buildGather() {
     along.push(a);
     return position.length / 3 - 1;
   };
-  // A round tube along `pointList`; `radiusAt(share)` gives its thickness
-  const tube = (pointList, radiusAt, sides, tint) => {
+  // A round tube along `pointList`; `radiusAt(share)` gives its thickness. `ridge` cuts `ridges` grooves along it, a little twisted
+  const tube = (pointList, radiusAt, sides, tint, ridge = 0, ridges = 6) => {
     let side = null;
     let lastRing = null;
     for (let place = 0; place < pointList.length; place += 1) {
@@ -124,7 +124,11 @@ export function buildGather() {
       for (let number = 0; number <= sides; number += 1) {
         const turn = (number / sides) * Math.PI * 2;
         const out = add(scale(side, Math.cos(turn)), scale(other, Math.sin(turn)));
-        ring.push(addPoint(add(pointList[place], scale(out, radius)), out, tint(share), share));
+        const wave = turn * ridges + share * 5;
+        const deep = 1 + ridge * Math.cos(wave);
+        const round = add(scale(other, Math.cos(turn)), scale(side, -Math.sin(turn)));
+        const lean = ridge ? unit(add(out, scale(round, (ridge * ridges * Math.sin(wave)) / deep))) : out;
+        ring.push(addPoint(add(pointList[place], scale(out, radius * deep)), lean, tint(share).map((part) => part * (1 + ridge * (Math.cos(wave) - 0.4) * 1.6)), share));
       }
       if (lastRing) for (let number = 0; number < sides; number += 1) index.push(lastRing[number], lastRing[number + 1], ring[number + 1], lastRing[number], ring[number + 1], ring[number]);
       lastRing = ring;
@@ -215,6 +219,34 @@ export function addSkinWeights(geometry, boneList, sharp = 4.5) {
   geometry.setAttribute("skinWeight", new THREE.BufferAttribute(weightList, 4));
 
   return geometry;
+}
+
+// A rough grain on a material, for bark and horn: furrows drawn out along y that catch the light and lie darker in their bottoms
+export function addGrain(material, {across = 6, along = 1.2, depth = 0.12, shade = 1.15} = {}) {
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrain;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvGrain = position * vec3(${across.toFixed(2)}, ${along.toFixed(2)}, ${across.toFixed(2)});`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec3 vGrain;
+      float grainHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+      float grainNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(grainHash(i), grainHash(i + vec3(1, 0, 0)), f.x), mix(grainHash(i + vec3(0, 1, 0)), grainHash(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(grainHash(i + vec3(0, 0, 1)), grainHash(i + vec3(1, 0, 1)), f.x), mix(grainHash(i + vec3(0, 1, 1)), grainHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      float grainAt(vec3 p) { return grainNoise(p) * 0.65 + grainNoise(p * 2.7) * 0.35; }`)
+      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat grain = grainAt(vGrain);\ndiffuseColor.rgb *= " + (1.0 - shade * 0.5).toFixed(3) + " + smoothstep(0.25, 0.75, grain) * " + shade.toFixed(3) + ";")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          vec3 one = cross(sy, normal), two = cross(normal, sx);
+          float det = dot(sx, one);
+          float high = grain * ${depth.toFixed(3)};
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(high) * one + dFdy(high) * two)); }`);
+  };
+  material.customProgramCacheKey = () => `grain${across}${along}${depth}${shade}${key}`;
+
+  return material;
 }
 
 // Noise for shaders: value noise in three measures and its sum over four scales

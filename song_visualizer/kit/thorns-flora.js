@@ -158,13 +158,15 @@ export function buildHedge(random, {count = 96, radius = 17.6} = {}) {
   const place = new THREE.Object3D();
   // `bandAt(share)`: the loudness of a frequency now; `beat` 1 on a beat; `eye`: where the camera is, so the near side stays low
   // `bow`: how far a bush between the lens and the middle gives way, 0 to 1
-  const show = (bandAt, beat, eye, grow = 1, bow = 0.84) => {
+  // `clear`: a place on the ground that the bushes before it leave open
+  const show = (bandAt, beat, eye, grow = 1, bow = 0.84, clear = null) => {
     const farEye = Math.hypot(eye.x, eye.z);
     spotList.forEach((spot, number) => {
       const level = clamp(bandAt(0.02 + spot.share * 0.86) * (1 + spot.share * 0.35)) ** 1.5;
       const between = farEye > radius * 0.7 ? smooth(0.2, 0.75, (spot.way[0] * eye.x + spot.way[1] * eye.z) / farEye) : 0;
       const near = smooth(25, 14, Math.hypot(spot.x - eye.x, spot.z - eye.z));      // nor may one stand right before the lens
-      const toward = Math.max(between * bow / 0.84, near);
+      const open = clear ? smooth(8, 4, Math.hypot(spot.x - clear.x, spot.z - clear.z)) : 0;
+      const toward = Math.max(between * bow / 0.84, near, open);
       const high = (0.8 + level * 5.2 + beat * 0.45 * level) * grow * (1 - toward * 0.84);
       const wide = (1.4 + level * 0.4) * (1 - toward * 0.7);
       const [cos, sin] = [Math.cos(spot.spin), Math.sin(spot.spin)];
@@ -315,15 +317,17 @@ export function buildPetals(random, burstList, {flying = 3200, lying = 4200} = {
   const drift = Array.from({length: 260}, () => ({x: random() * 60 - 30, y: random() * 26, z: random() * 50 - 25, speed: 0.6 + random() * 1.1, spin: random() * 6, size: 0.25 + random() * 0.3, isRed: random() < 0.6}));
 
   // `eye`: where the lens is; a petal right before it, or between it and one of `headList`, would hide the picture and is left out
-  const show = (t, eye, headList = []) => {
+  // `clearTo`: no petal flies nearer to the lens than this
+  const show = (t, eye, headList = [], clearTo = 0) => {
     let used = 0;
+    const least = Math.max(90, clearTo * clearTo);
     const isBefore = (x, y, z) => headList.some((head) => {
       const [ax, ay, az] = [head.x - eye.x, head.y - eye.y, head.z - eye.z];
       const share = ((x - eye.x) * ax + (y - eye.y) * ay + (z - eye.z) * az) / (ax * ax + ay * ay + az * az);
       return share > 0 && share < 1.08 && Math.hypot(x - eye.x - ax * share, y - eye.y - ay * share, z - eye.z - az * share) < 3.6 * share + 0.4;
     });
     const put = (x, y, z, size, rx, ry, rz, isRed) => {
-      if (used >= flying || (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 < 90 || isBefore(x, y, z)) return;
+      if (used >= flying || (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 < least || isBefore(x, y, z)) return;
       place.position.set(x, y, z);
       place.rotation.set(rx, ry, rz);
       place.scale.setScalar(size);

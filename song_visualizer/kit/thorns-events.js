@@ -1,7 +1,7 @@
 // What happens in the extreme parts and in the air: flames, steam, the shock of a clash, flying ice, and the forest of thorns.
 import * as THREE from "three";
-import {NOISE_GLSL, buildGather} from "./thorns-body.js";
-import {RED, buildPetalMaterial, buildRoseShape} from "./thorns-flora.js";
+import {NOISE_GLSL, addGrain, buildGather} from "./thorns-body.js";
+import {RED, buildPetalMaterial, buildPetalShape, buildRoseShape} from "./thorns-flora.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const BILLBOARD = `attribute vec4 aSpot; attribute vec2 aLife; varying vec2 vUv; varying float vShare, vSeed;
@@ -165,9 +165,9 @@ export function buildShock() {
 }
 
 // Slabs of the lake's ice that tilt up and are thrown when the stags charge over it
-export function buildSlabs(random, count = 110) {
-  // a ragged plate: a ring of uneven corners, thick in the middle and sharp at the rim
-  const shape = new THREE.CylinderGeometry(1, 0.82, 0.3, 11, 2).toNonIndexed();
+export function buildSlabs(random, count = 70) {
+  // a broken block of ice: a ring of uneven corners, thick enough to show its sides
+  const shape = new THREE.CylinderGeometry(1, 0.78, 0.7, 9, 2).toNonIndexed();
   const corner = shape.attributes.position;
   for (let number = 0; number < corner.count; number += 1) {
     const [x, y, z] = [corner.getX(number), corner.getY(number), corner.getZ(number)];
@@ -176,9 +176,19 @@ export function buildSlabs(random, count = 110) {
     corner.setXYZ(number, x * jag, y + Math.sin(turn * 4 + x * 7) * 0.07, z * jag);
   }
   shape.computeVertexNormals();
-  const mesh = new THREE.InstancedMesh(shape, new THREE.MeshPhysicalMaterial({color: 0x233448, roughness: 0.32, metalness: 0.15, clearcoat: 0.6, flatShading: true}), count);
+  // pale and clear: faces that look at the lens let the picture through, edges and flanks shine as if lit from behind
+  const ice = new THREE.MeshPhysicalMaterial({color: 0x9fc4d8, roughness: 0.08, metalness: 0, clearcoat: 1, flatShading: true, transparent: true, depthWrite: false});
+  ice.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+      float slant = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      float grey = dot(outgoingLight, vec3(0.3, 0.5, 0.2));
+      outgoingLight = mix(vec3(grey), outgoingLight, 0.3) * vec3(0.8, 0.95, 1.1) + vec3(0.2, 0.38, 0.5) * (0.35 + slant * slant * 1.3);
+      diffuseColor.a = 0.3 + slant * slant * 0.55;
+      #include <opaque_fragment>`);
+  };
+  const mesh = new THREE.InstancedMesh(shape, ice, count);
   mesh.frustumCulled = false;
-  mesh.castShadow = true;
+  mesh.renderOrder = 4;
   const list = Array.from({length: count}, (_, number) => {
     const along = (random() - 0.5) * 30;
     const thrown = number % 3 === 0;
@@ -206,10 +216,11 @@ export function buildSlabs(random, count = 110) {
   return {mesh, show};
 }
 
-// One trunk of thorns as big as a tower: it rises from y = 0 and leans over towards +x
+// One trunk of thorns as big as a tower: it rises from y = 0 and leans over towards +x. `budList` are places on its bark where a rose can sprout
 function buildTrunk(random) {
   const gather = buildGather();
-  const dark = () => [0.19, 0.19, 0.26];
+  const dark = () => [0.075, 0.052, 0.042];
+  const budList = [];
   for (let strand = 0; strand < 3; strand += 1) {
     const phase = (strand / 3) * Math.PI * 2 + random();
     const pointList = Array.from({length: 40}, (_, place) => {
@@ -217,14 +228,33 @@ function buildTrunk(random) {
       const wind = (1 - share) * 0.95 + 0.2;
       return [share ** 2.3 * 9 + Math.cos(share * 9 + phase) * wind, Math.sin(share * 2) * 24 - 1.5, Math.sin(share * 9 + phase) * wind];
     });
-    gather.tube(pointList, (share) => (strand ? 0.55 : 0.85) * (1 - share * 0.86), 7, dark);
+    gather.tube(pointList, (share) => (strand ? 0.55 : 0.85) * (1 - share * 0.86) * (1 + 0.1 * Math.sin(share * 70 + phase)), 24, dark, 0.16, 7);
+    for (let place = 4 + strand; place < 34; place += 4) {
+      const turn = random() * Math.PI * 2;
+      budList.push({spot: pointList[place], out: [Math.cos(turn), 0.25, Math.sin(turn)], thick: (strand ? 0.55 : 0.85) * (1 - (place / 39) * 0.86)});
+    }
     for (let place = 1; place < 39; place += 1) {
       const share = place / 39;
-      gather.thorn(pointList[place], [random() - 0.5, random() - 0.6, random() - 0.5], [0, -1, 0], (1.6 + random() * 2.2) * (1 - share * 0.55), 0.34 * (1 - share * 0.6), (tip) => (tip ? [0.85, 0.8, 0.95] : dark()));
+      gather.thorn(pointList[place], [random() - 0.5, random() - 0.6, random() - 0.5], [0, -1, 0], (1.6 + random() * 2.2) * (1 - share * 0.55), 0.34 * (1 - share * 0.6), (tip) => (tip ? [0.34, 0.24, 0.2] : dark()));
     }
   }
 
-  return gather.finish();
+  return {shape: gather.finish(), budList};
+}
+
+// A sprig that sprouts towards +y: a bent stem one unit long with a few leaves; its rose sits at the top
+function buildSprig(random) {
+  const gather = buildGather();
+  const bent = Array.from({length: 8}, (_, place) => [Math.sin((place / 7) * 2) * 0.16, place / 7, 0]);
+  gather.tube(bent, (share) => 0.05 * (1 - share * 0.4), 6, () => [0.04, 0.075, 0.035]);
+  const stem = gather.finish();
+  const leaf = buildPetalShape();
+  const leafList = [0.25, 0.48, 0.66, 0.84].map((high, number) => {
+    const turn = number * 2.4 + random();
+    return {high, turn, size: 0.34 + random() * 0.14, x: Math.sin(high * 2) * 0.16};
+  });
+
+  return {stem, leaf, leafList, top: bent[7]};
 }
 
 // The forest of thorns: trunks arch in pairs over the way of the camera, others stand wild round the lake, and giant roses open among them.
@@ -233,15 +263,30 @@ export function buildBriar(random) {
   const group = new THREE.Group();
   const way = new THREE.CatmullRomCurve3([[20, 5, 52], [4, 6, 48], [-8, 8, 41], [1, 11, 34], [15, 18, 31], [27, 30, 29], [26, 38, 20]].map((point) => new THREE.Vector3(...point)));
   const shapeList = [0, 1, 2, 3].map(() => buildTrunk(random));
-  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.34, metalness: 0.85, emissive: 0x070308});
+  // dark rough bark; the colour of the night lies only as a thin rim along its sides
+  const rim = {value: new THREE.Color()};
+  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.82, metalness: 0.08});
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRim = rim;
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uRim;")
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        reflectedLight.directDiffuse = mix(vec3(dot(reflectedLight.directDiffuse, vec3(0.3, 0.55, 0.15))), reflectedLight.directDiffuse, 0.15);
+        reflectedLight.indirectDiffuse = vec3(dot(reflectedLight.indirectDiffuse, vec3(0.3, 0.55, 0.15)));
+        reflectedLight.directSpecular *= 0.25;
+        reflectedLight.indirectSpecular *= 0.12;`)
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRim * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 7.0) * 0.5;");
+  };
+  material.customProgramCacheKey = () => "bark";
+  addGrain(material, {across: 4, along: 0.7, depth: 0.22});
   const trunkList = [];
   const addTrunk = (x, z, faceX, faceZ, size, late, wild = false) => {
-    const mesh = new THREE.Mesh(shapeList[trunkList.length % 4], material);
+    const {shape, budList} = shapeList[trunkList.length % 4];
+    const mesh = new THREE.Mesh(shape, material);
     mesh.position.set(x, 0, z);
     mesh.rotation.y = Math.atan2(-faceZ, faceX);
     mesh.castShadow = false;
     group.add(mesh);
-    trunkList.push({mesh, size, late, wild, turn: mesh.rotation.y, lean: (random() - 0.5) * 0.24});
+    trunkList.push({mesh, budList, size, late, wild, turn: mesh.rotation.y, lean: (random() - 0.5) * 0.24});
   };
   const rideList = Array.from({length: 90}, (_, step) => way.getPoint((step / 89) * 0.68));
   // Whether a trunk that stands at x, z and leans towards (faceX, faceZ) leaves the lens room
@@ -271,21 +316,38 @@ export function buildBriar(random) {
     if (onWay) continue;
     addTrunk(x, z, -x / far, -z / far, 0.55 + random() * 0.75, 0.3 + random() * 1.4, true);
   }
-  // Giant roses that open as the lens comes to them
-  const roseShape = buildRoseShape(46, 9, 9);
-  const roseList = Array.from({length: 15}, (_, number) => {
-    const share = 0.06 + number * 0.05;
-    const spot = way.getPoint(share);
-    const along = way.getTangent(share);
-    const s = number % 2 ? 1 : -1;
-    const mesh = new THREE.Mesh(roseShape, buildPetalMaterial(RED, {value: 0.2}));       // white ones this large look like paper
-    mesh.position.set(spot.x - along.z * s * (5.6 + random() * 2), spot.y + (random() - 0.35) * 5, spot.z + along.x * s * (5.6 + random() * 2));
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.getPoint(Math.max(0, share - 0.09)).sub(mesh.position).normalize());
-    mesh.rotateX(0.5 + random() * 0.5);
-    mesh.rotateY(random() * 6);
-    group.add(mesh);
-    return {mesh, share, size: 0.8 + random() * 0.8};
-  });
+  // Roses of many sizes on short leafy stems that sprout from the trunks, and open as the lens comes on
+  const roseShape = buildRoseShape(30, 6, 6);
+  const roseMaterial = buildPetalMaterial(RED, {value: 0.55});       // white ones this large look like paper
+  const leafMaterial = new THREE.MeshStandardMaterial({color: 0x1c3a20, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x030a04});
+  const stemMaterial = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.75});
+  const sprig = buildSprig(random);
+  const up = new THREE.Vector3(0, 1, 0);
+  const sprigList = trunkList.flatMap((trunk) => Array.from({length: 7}, () => {
+    const bud = trunk.budList[Math.floor(random() * trunk.budList.length)];
+    const out = new THREE.Vector3(...bud.out).normalize();
+    const holder = new THREE.Group();
+    holder.position.set(...bud.spot).addScaledVector(out, bud.thick * 0.8);
+    holder.quaternion.setFromUnitVectors(up, out.clone().addScaledVector(up, 0.4).normalize());
+    const long = 2 + random() * 1.8;       // long enough to stand clear of the thorns
+    const stem = new THREE.Mesh(sprig.stem, stemMaterial);
+    stem.scale.setScalar(long);
+    holder.add(stem);
+    for (const leaf of sprig.leafList) {
+      const mesh = new THREE.Mesh(sprig.leaf, leafMaterial);
+      mesh.position.set((leaf.x + Math.cos(leaf.turn) * leaf.size * 0.5) * long, leaf.high * long, Math.sin(leaf.turn) * leaf.size * 0.5 * long);
+      mesh.rotation.set(-1.2, -leaf.turn + Math.PI / 2, 0, "YXZ");
+      mesh.scale.setScalar(leaf.size * 2);
+      holder.add(mesh);
+    }
+    const rose = new THREE.Mesh(roseShape, roseMaterial);
+    rose.position.set(sprig.top[0] * long, long, 0);
+    rose.rotation.y = random() * 6;
+    holder.add(rose);
+    trunk.mesh.add(holder);
+    return {trunk, holder, rose, size: 0.3 + random() ** 1.8 * 0.28, share: random() * 0.7};
+  }));
+  const place = new THREE.Vector3();
   // `age`: since the forest broke out, `ride` 0 to 1 how far the lens has come, `gone` 0 to 1 sinking again, `burst` since the stags broke through
   const show = (age, ride, gone, burst, eye) => {
     group.visible = age >= 0 && gone < 1;
@@ -298,12 +360,19 @@ export function buildBriar(random) {
       const broken = trunk.wild && burst > 0 ? smooth(0, 1.4, burst - (trunk.late * 0.3)) : 0;
       trunk.mesh.rotation.set(0, trunk.turn + Math.sin(age * 0.7 + trunk.late * 9) * 0.05, trunk.lean + broken * 0.75, "YXZ");
     }
-    for (const rose of roseList) {
-      const open = smooth(rose.share - 0.3, rose.share - 0.06, ride);
-      rose.mesh.visible = age > 0.5 && rose.mesh.position.distanceTo(eye) > rose.size * 3;
-      rose.mesh.scale.set(rose.size * (0.45 + open * 0.55), rose.size * (1.5 - open * 0.5), rose.size * (0.45 + open * 0.55)).multiplyScalar(smooth(0.3, 1.2, age) * (1 - gone));
+    for (const trunk of trunkList) trunk.mesh.updateMatrixWorld(true);
+    for (const {trunk, holder, rose, size, share} of sprigList) {
+      const open = smooth(share - 0.3, share - 0.06, ride);
+      // a sprig is gone before the lens is near it
+      const clear = smooth(6, 10.5, place.copy(holder.position).applyMatrix4(trunk.mesh.matrixWorld).distanceTo(eye));
+      holder.visible = age > 0.5 && clear > 0.01;
+      holder.scale.setScalar((clear * smooth(0.3, 1.2, age)) / trunk.size);
+      const wide = size * (0.55 + open * 0.45);
+      rose.scale.set(wide, size * (1.35 - open * 0.35), wide);
     }
   };
+  // `tint`: the colour of the night, for the rim of the bark
+  const colourRim = (tint) => rim.value.copy(tint);
 
-  return {group, show, way};
+  return {group, show, way, colourRim};
 }
