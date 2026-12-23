@@ -367,7 +367,8 @@ export function buildAbyss({renderer, song, random}) {
   const quietCuts = [[0, plunge + 1.5], [tearAt - 2.2, tearAt + 2.6], [findBeat(share(75)), fight.from - 0.5], [rise.from, rise.breaks]];
   const shotList = [];
   {
-    const forced = [share(15), fight.from, fight.to + 2.5, rise.breaks + 0.3, breathe - 1.4].map(findBeat).concat(scripted.map(([t]) => t));
+    // The view changes soon after the fight: 2.3 s after it the leaving hunter swims through the low view and fills it with black
+    const forced = [share(15), fight.from, fight.to + 1.6,rise.breaks + 0.3, breathe - 1.4].map(findBeat).concat(scripted.map(([t]) => t));
     let count = 0;
     const startList = [0];
     pulseList.forEach((pulse) => {
