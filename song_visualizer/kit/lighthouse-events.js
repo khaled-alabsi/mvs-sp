@@ -84,7 +84,9 @@ export function buildWave(shared) {
           float alive = smoothstep(0.3, 0.75, noise3(vec3(vSpot.xy * 0.035, uNow * 1.6)));
           colour += mix(vec3(0.15, 0.7, 0.9), vec3(0.75, 0.4, 1.0), alive) * smoothstep(1.6, 5.0, vComb) * (0.08 + alive * 0.55 + uBeat * 0.3);
           // The lamp and the side light pick out every spike and comb on the face
-          colour += vec3(1.0, 0.62, 0.3) * pow(max(dot(normal_, normalize(uLamp - vSpot)), 0.0), 2.0) * pow(1.0 - clamp(dot(normal_, normalize(cameraPosition - vSpot)), 0.0, 1.0), 1.5) * 0.3;
+          // Never at its foot, where so warm a light reads as brown earth
+          colour += vec3(1.0, 0.62, 0.3) * pow(max(dot(normal_, normalize(uLamp - vSpot)), 0.0), 2.0) * pow(1.0 - clamp(dot(normal_, normalize(cameraPosition - vSpot)), 0.0, 1.0), 1.5) * 0.14 * smoothstep(0.25, 0.6, v);
+          colour = mix(vec3(dot(colour, vec3(0.3, 0.55, 0.15))) * vec3(0.55, 0.8, 1.15), colour, smoothstep(0.05, 0.45, v));
           colour += uOther * pow(max(dot(normal_, uOtherWay), 0.0), 3.0) * 0.22;
           // The edges the beam has cut burn white
           float cooled = 1.0 - smoothstep(0.08, 0.5, uSplit);

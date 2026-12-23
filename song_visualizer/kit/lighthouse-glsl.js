@@ -93,7 +93,8 @@ export const SKY = `
       // Heaps of storm cloud over a flat deck: soft billows, dark bellies above, their undersides catching the light from below
       vec2 over = way.xz / (max(way.y, 0.0) + 0.22) * 1.25 + vec2(uNow * 0.022, uNow * 0.008);
       float body = billow(over);
-      float cover = smoothstep(0.40, 0.66, body) * smoothstep(-0.02, 0.09, way.y) * uCloud;
+      // The clouds hang together as one broken deck, none stands alone and pale
+      float cover = smoothstep(0.30, 0.64, body) * smoothstep(-0.02, 0.09, way.y) * uCloud;
       if (cover > 0.0) {
         // How much cloud lies just toward the zenith: where little, the edge is lit; where much, this is a dark heart
         float above = billow(over * 0.86);
@@ -103,11 +104,11 @@ export const SKY = `
         // The lamp lights the clouds near it from below
         float lampNear = exp(-max(way.y - 0.08, 0.0) * 5.0);
         cloud += vec3(1.0, 0.55, 0.22) * lampNear * under * 0.045 * uLampPower;
-        cloud += uKey * under * (1.0 - thick) * pow(max(dot(way, uKeyWay), 0.0), 3.0) * 0.35;
-        cloud += uOther * pow(max(dot(way, uOtherWay), 0.0), 7.0) * (1.0 - thick) * 0.6;
-        // Lightning burns inside one heap
-        float inner = smoothstep(0.55, 0.9, noise3(vec3(over * 1.1, floor(uNow * 5.0) * 3.7)));
-        cloud += vec3(0.78, 0.7, 1.0) * uFlash * inner * (0.5 + thick) * 2.6;
+        cloud += uKey * under * (1.0 - thick) * pow(max(dot(way, uKeyWay), 0.0), 3.0) * 0.1;
+        cloud += uOther * pow(max(dot(way, uOtherWay), 0.0), 7.0) * (1.0 - thick) * 0.18;
+        // Lightning burns inside the heaps
+        float inner = smoothstep(0.25, 0.95, noise3(vec3(over * 0.7, floor(uNow * 5.0) * 3.7)));
+        cloud += vec3(0.78, 0.7, 1.0) * uFlash * inner * (0.3 + thick) * 1.25;
         colour = mix(colour, cloud, cover);
       }
     }
@@ -127,6 +128,7 @@ export const SKY = `
 export const LIQUID = `
   uniform sampler2D uSkyMap;
   uniform float uOil, uBlack;
+  float tornShare = 1.0;          // how much of the torn bright openings and streaks a surface takes
   // The sky as the liquid mirrors it: read from the picture of the sky drawn for this moment, with the stars added sharp
   vec3 mirrorSky(vec3 ray) {
     vec2 at = vec2(atan(ray.z, ray.x) / 6.2831853 + 0.5, sqrt(clamp(ray.y, 0.0, 1.0)));
@@ -179,12 +181,12 @@ export const LIQUID = `
     // Two long soft lamps of light that every bulge of the liquid draws as a wet streak
     float streak = pow(max(1.0 - abs(ray.y - 0.32) * 3.2, 0.0), 6.0) * smoothstep(0.25, 0.9, dot(ray.xz, vec2(-0.8, 0.6)));
     streak += pow(max(1.0 - abs(ray.y - 0.6) * 4.0, 0.0), 6.0) * smoothstep(0.35, 0.95, dot(ray.xz, vec2(0.7, -0.5))) * 0.7;
-    colour += (uOther * 0.6 + uKey * 0.5) * streak * uBlack * (1.0 - smoothstep(0.985, 1.0, normal_.y)) * 0.75;
+    colour += (uOther * 0.6 + uKey * 0.5) * streak * uBlack * tornShare * (1.0 - smoothstep(0.985, 1.0, normal_.y)) * 0.75;
     // High up, torn openings in the sky shine down: what the liquid mirrors when it is seen from above
     float high = smoothstep(0.45, 0.85, ray.y);
     if (high > 0.0) {
       float torn = noise3(ray * 3.2 + noise3(ray * 6.0 + uNow * 0.07) * 1.6);
-      colour += mix(uGlow, uOther, noise3(ray * 2.0 + 5.0)) * high * (smoothstep(0.46, 0.76, torn) * 0.7 + 0.05) * (1.0 + uBeat * 0.8);
+      colour += mix(uGlow, uOther, noise3(ray * 2.0 + 5.0)) * high * (smoothstep(0.46, 0.76, torn) * 0.7 * tornShare + 0.05) * (1.0 + uBeat * 0.8);
     }
     // The oil colours sit on the edges of what stands up, near the eye, never on the flat sea
     float depth = facing * 2.1 + noise3(spot * 0.16 + uNow * 0.05) * 1.6 + spot.y * 0.09;
@@ -192,7 +194,7 @@ export const LIQUID = `
     float slope = smoothstep(0.03, 0.4, 1.0 - clamp(normal_.y, 0.0, 1.0));
     float rim = smoothstep(0.66, 0.12, facing) * smoothstep(0.0, 0.1, facing) * slope * smoothstep(150.0, 35.0, far_);
     float lit = dot(uHorizon + uGlow + uKey * 0.35 + uOther * 0.2, vec3(0.33));
-    colour += film * film * film * rim * (0.05 + lit * 0.3) * (1.0 + uBeat * 0.7) * uOil;
+    colour += film * film * film * rim * (0.05 + lit * 0.3) * (1.0 + uBeat * 0.7) * uOil * (0.3 + 0.7 * tornShare);
     // And lies in a few slow swirls on the near flat liquid
     float swirl = noise3(vec3(spot.xz * 0.07 + noise3(vec3(spot.xz * 0.11, uNow * 0.09)) * 2.4, uNow * 0.05));
     colour += film * film * smoothstep(0.62, 0.72, swirl) * smoothstep(0.84, 0.72, swirl) * smoothstep(75.0, 15.0, far_) * (1.0 - slope) * (0.012 + lit * 0.05);

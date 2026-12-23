@@ -172,58 +172,78 @@ function buildLimb(points, wide, {round = 10, long = 26} = {}) {
   return geometry;
 }
 
-// A hand of liquid on its forearm: a flat palm, four long fingers of three joints that hook forward, a thumb
-function buildHandShape() {
-  const group = new THREE.Group();
-  const knuckle = (share) => 1 + 0.22 * Math.max(0, Math.sin(share * Math.PI * 3)) ** 6;
-  const parts = [buildLimb([[0, -1, 0], [0.1, 2, -0.3], [0, 4.6, 0]], (share) => 1.35 - share * 0.55, {round: 16}),
-                 buildLimb([[0, 4.3, 0], [0, 5.6, 0.1], [0, 6.6, 0.25]], (share) => 0.85 + Math.sin(share * 3.14) * 0.55)];
-  [[-1.05, 2.6], [-0.36, 3.3], [0.34, 3.5], [1, 3.0]].forEach(([x, long], number) => {
-    parts.push(buildLimb([[x * 0.7, 5.6, 0.1], [x * 1.15, 6.6 + long * 0.38, 0.35], [x * 1.45, 6.6 + long * 0.72, 1.1 + number * 0.07], [x * 1.55, 6.5 + long * 0.78, 2.3]],
-                         (share) => (0.4 - share * 0.31) * knuckle(share), {round: 9}));
-  });
-  parts.push(buildLimb([[-0.6, 4.7, 0.3], [-2, 5.6, 0.9], [-2.4, 7.1, 1.6], [-2, 8, 2.5]], (share) => (0.52 - share * 0.4) * knuckle(share), {round: 9}));
-  for (const geometry of parts) group.add(new THREE.Mesh(geometry));
+// How wide the tower is at a height, as lighthouse-tower.js builds it
+const towerWide = (high) => 2.55 + 1.75 * Math.pow(1 - Math.min(1, Math.max(0, (high - 5.4) / 23.8)), 1.6);
 
-  return parts;
-}
+// Where each hand grips: how far round from the side the lens sees, how high, which way its fingers close, and when it comes
+export const GRIPS = [{round: -1.5, high: 13, way: 1, late: 0}, {round: 1.5, high: 21, way: -1, late: 0.35}, {round: 3.0, high: 24, way: 1, late: 0.6}];
 
-// Hands as large as houses rise out of the sea, grip the tower, and let go when the beam comes over them
+// Hands as large as houses rise out of the sea and close their fingers round the tower, and let go when the beam comes over them. Each is
+// built round the tower itself: its fingers follow the wall and press their tips into the stone
 export function buildHands(shared, random) {
   const group = new THREE.Group();
   const material = buildOil(shared, {side: THREE.DoubleSide});
-  const parts = buildHandShape();
-  const list = [[-1.25, 2.7, 0], [1.2, 2.5, 0.5], [-2.55, 2.3, 0.9], [2.6, 2.6, 0.25]].map(([turn, size, late], number) => {
+  const knuckle = (share) => 1 + 0.3 * Math.max(0, Math.sin(share * Math.PI * 3)) ** 6;
+  const list = GRIPS.map((grip) => {
     const hand = new THREE.Group();
-    for (const geometry of parts) hand.add(new THREE.Mesh(geometry, material));
-    hand.scale.set(size * (number % 2 ? -1 : 1), size, size);
+    const away = towerWide(grip.high) + 1.5;
+    const add = (geometry, to = hand) => to.add(new THREE.Mesh(geometry, material));
+    // The forearm comes up out of the sea, and the wrist
+    add(buildLimb([[0, -9, away + 13], [0, grip.high * 0.3, away + 10], [-grip.way * 0.8, grip.high * 0.82, away + 4.5], [-grip.way * 0.9, grip.high, away + 0.8]],
+                  (share) => 2.8 - share * 1.4, {round: 16, long: 34}));
+    add(new THREE.SphereGeometry(1, 24, 18).scale(1.9, 3.4, 1.2).translate(-grip.way * 0.6, grip.high, away));
+    // Four fingers that wrap the wall, and a thumb the other way below them
+    const fingers = [[2.4, 1.75, 0.78], [0.8, 2.2, 0.85], [-0.8, 2.15, 0.82], [-2.35, 1.8, 0.7], [-3.6, -1.25, 0.95]].map(([rise, reach, thick], number) => {
+      const way = grip.way * Math.sign(reach);
+      const spots = Array.from({length: 8}, (_, step) => {
+        const share = step / 7;
+        const turn = way * share * Math.abs(reach);
+        const high = grip.high + rise * (1 + share * 0.12) + (number === 4 ? share * 1.6 : 0);
+        const bulge = Math.sin(share * Math.PI) * 0.9;
+        const radius = towerWide(high) + 0.35 + (1 - share) * 1.15 + bulge * (number % 2 ? 0.6 : 0.4);
+        return [Math.sin(turn) * radius, high, Math.cos(turn) * radius];
+      });
+      const pivot = new THREE.Vector3(...spots[0]);
+      const finger = new THREE.Group();
+      finger.position.copy(pivot);
+      const geometry = buildLimb(spots, (share) => thick * (1 - share * 0.72) * knuckle(share), {round: 12, long: 40}).translate(-pivot.x, -pivot.y, -pivot.z);
+      add(geometry, finger);
+      hand.add(finger);
+      return {finger, way, own: random()};
+    });
     group.add(hand);
-    return {hand, turn, size, late: late + random() * 0.15};
+    return {hand, fingers, grip};
   });
 
-  return {group, show({t, since, left, beat, beamTurn}) {
-    list.forEach(({hand, turn, size, late}) => {
-      const up = THREE.MathUtils.smoothstep(since, late, late + 1.3) * THREE.MathUtils.smoothstep(left, 0, 0.9);
+  return {group, show({t, since, left, beat, beamTurn, face = 0}) {
+    list.forEach(({hand, fingers, grip}) => {
+      const up = THREE.MathUtils.smoothstep(since, grip.late, grip.late + 0.9) * THREE.MathUtils.smoothstep(left, 0, 0.7);
+      const turn = face + grip.round;
       const over = beamTurn - Math.atan2(Math.cos(turn), Math.sin(turn));
-      const burnt = Math.exp(-(Math.atan2(Math.sin(over), Math.cos(over)) ** 2) * 5);
-      const away = 14 + burnt * 5 + (1 - up) * 6;
-      hand.position.set(Math.sin(turn) * away, -19 * size * 0.55 * (1 - up) - 3.5 - burnt * 5 + Math.sin(t * 1.3 + late * 9) * 0.4, Math.cos(turn) * away);
-      // Facing the tower and leaning into it; the beat tightens the grip, the beam throws it back
-      hand.rotation.set(0.3 + beat * 0.16 - burnt * 0.85, turn + Math.PI, Math.sin(t * 0.9 + late * 5) * 0.06, "YXZ");
+      const burnt = Math.exp(-(Math.atan2(Math.sin(over), Math.cos(over)) ** 2) * 4);
+      hand.rotation.y = turn;
+      hand.position.set(Math.sin(turn) * (burnt * 4.5 + (1 - up) * 6), -(1 - up) * 30 - burnt * 2.5, Math.cos(turn) * (burnt * 4.5 + (1 - up) * 6));
+      // Open while it comes and under the beam; on each beat the grip tightens
+      const open = Math.min(1, (1 - THREE.MathUtils.smoothstep(since, grip.late + 0.45, grip.late + 1.05)) + burnt * 0.85);
+      for (const {finger, way, own} of fingers) {
+        finger.rotation.y = -way * (open * (0.75 + own * 0.3) - beat * 0.04);
+        finger.scale.setScalar(1 + beat * 0.03 + Math.sin(t * 3 + own * 9) * 0.008);
+      }
     });
   }};
 }
 
 // Blades of the liquid that shoot up close round the rock, a third of them on each beat, and sink back
 export function buildBlades(shared, random) {
-  const geometry = buildLimb([[-0.1, 0, 0], [-0.22, 0.38, 0], [-0.04, 0.72, 0], [0.55, 1, 0]], (share) => 0.3 * (1 - share) ** 0.7 + 0.012 + 0.2 * Math.max(0, 0.15 - share), {round: 12, long: 22})
+  const geometry = buildLimb([[-0.1, 0, 0], [-0.22, 0.38, 0], [-0.04, 0.72, 0], [0.55, 1, 0]], (share) => 0.62 * (1 - share) ** 1.15 + 0.008 + 0.3 * Math.max(0, 0.18 - share), {round: 14, long: 24})
     .scale(1, 1, 0.22);
   geometry.computeVertexNormals();
-  const COUNT = 96;
+  // As thick at the foot as the tower's door, and shooting up to half its height
+  const COUNT = 34;
   const mesh = buildInstances(geometry, buildOil(shared), COUNT);
   const list = Array.from({length: COUNT}, (_, number) => {
     const row = number % 2;
-    return {turn: (number / COUNT) * Math.PI * 2 + random() * 0.05, away: 14.5 + row * 6 + random() * 3, high: 5 + random() * 7 - row * 2, row, group: Math.floor(random() * 3)};
+    return {turn: (number / COUNT) * Math.PI * 2 + random() * 0.09, away: 13 + row * 6 + random() * 2.5, high: 12 + random() * 4 - row * 3, row, group: Math.floor(random() * 3)};
   });
   const matrix = new THREE.Matrix4();
   const place = new THREE.Vector3();
@@ -238,11 +258,11 @@ export function buildBlades(shared, random) {
       const turn = one.turn + t * 0.1 * (one.row % 2 ? 1 : -1);
       place.set(Math.sin(turn) * one.away, -0.3, Math.cos(turn) * one.away);
       const beats = ((beatNumber - one.group) % 3 + 3) % 3 + beatShare;
-      const shot = THREE.MathUtils.smoothstep(beats, 0, 0.22) * Math.exp(-Math.max(0, beats - 0.22) * 0.9);
+      const shot = THREE.MathUtils.smoothstep(beats, 0, 0.18) * Math.exp(-Math.max(0, beats - 0.18) * 0.7);
       const near = THREE.MathUtils.smoothstep(Math.hypot(place.x - eye.x, place.z - eye.z), 6, 16);
-      const high = Math.max(0.01, one.high * share * near * (0.18 + shot * 1.15));
+      const high = Math.max(0.01, one.high * share * near * (0.2 + shot * 1.2));
       euler.set(-0.2 - shot * 0.18, turn + Math.PI / 2 * (one.row % 2 ? 1 : -1), 0);
-      matrix.compose(place, turned.setFromEuler(euler), size.set(high * 0.34, high, high * 0.24));
+      matrix.compose(place, turned.setFromEuler(euler), size.set(high * 0.26, high, high * 0.66));
       mesh.setMatrixAt(index, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -315,8 +335,33 @@ function buildHorseShape() {
 }
 
 const HERD = 10;
-const SPRAY = 34;                 // drops of each horse that breaks
-const BREAK_AT = 0.8;             // of its run
+const SPRAY = 320;                // drops of each horse that bursts
+const BREAK_AT = 0.75;            // of its run of four beats: it strikes on a beat
+
+// Liquid that runs up the wall of the tower, great stretched lumps of it, past a lens that stands close
+export function buildRacers(shared, random) {
+  const COUNT = 260;
+  const mesh = buildInstances(new THREE.IcosahedronGeometry(1, 2), buildOil(shared), COUNT);
+  const list = Array.from({length: COUNT}, () => ({turn: random() * Math.PI * 2, out: 0.2 + random() ** 2 * 2.6, speed: 17 + random() * 24, from: random() * 34, size: 0.04 + random() ** 3 * 0.19}));
+  const matrix = new THREE.Matrix4();
+  const place = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  const still = new THREE.Quaternion();
+
+  return {mesh, show({t, share, eye}) {
+    mesh.visible = share > 0.01;
+    if (!mesh.visible) return;
+    list.forEach((one, index) => {
+      const high = (one.from + t * one.speed) % 34;
+      const radius = towerWide(high) + one.out + Math.sin(high * 0.7 + index) * 0.3;
+      const turn = one.turn + high * 0.03;
+      place.set(Math.sin(turn) * radius, high, Math.cos(turn) * radius);
+      const wide = one.size * share * THREE.MathUtils.smoothstep(place.distanceTo(eye), 3, 6) * THREE.MathUtils.smoothstep(high, 0, 3) * (1 - THREE.MathUtils.smoothstep(high, 27, 31));
+      mesh.setMatrixAt(index, matrix.compose(place, still, size.set(wide, wide * (2 + one.speed * 0.13), wide)));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }};
+}
 
 // A herd of waves in the shape of horses gallops in from all sides at the tower and breaks on the rock, run after run, four beats each
 export function buildHorses(shared, random) {
@@ -327,14 +372,20 @@ export function buildHorses(shared, random) {
   const eyeBall = new THREE.SphereGeometry(0.17, 8, 6);
   const spray = buildInstances(new THREE.IcosahedronGeometry(1, 1), material, HERD * SPRAY);
   group.add(spray);
+  // Up as high as the gallery, and thrown in against the tower as much as out
   const flights = Array.from({length: HERD * SPRAY}, () => {
     const round = random() * Math.PI * 2;
-    return {x: Math.cos(round), z: Math.sin(round), out: 1 + random() * 9, up: 5 + random() * 19, size: 0.12 + random() ** 3 * 0.85};
+    return {x: Math.cos(round), z: Math.sin(round), out: 1 + random() * 9, up: 9 + random() ** 0.6 * 36, size: 0.09 + random() ** 4 * 1.0, in: random() * 6 - 1};
   });
+  // Pale spray in the heart of each burst, against which the black drops stand
+  const MIST = 45;
+  const haze = buildInstances(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({color: 0xa9c4d8, transparent: true, opacity: 0.55, depthWrite: false}), HERD * MIST);
+  group.add(haze);
   const matrix = new THREE.Matrix4();
   const place = new THREE.Vector3();
   const size = new THREE.Vector3();
-  const still = new THREE.Quaternion();
+  const turned = new THREE.Quaternion();
+  const way = new THREE.Vector3();
   const list = Array.from({length: HERD}, (_, number) => {
     const horse = new THREE.Group();
     for (const geometry of parts) horse.add(new THREE.Mesh(geometry, material));
@@ -346,33 +397,47 @@ export function buildHorses(shared, random) {
       horse.add(eye);
     }
     group.add(horse);
-    return {horse, turn: (number / HERD) * Math.PI * 2 + random() * 0.3, size: 1.9 + random() * 0.7, offset: (number % 2) * 2 + random() * 0.7};
+    return {horse, turn: (number / HERD) * Math.PI * 2 + random() * 0.3, size: 1.9 + random() * 0.7, offset: (number % 2) * 2 + random() * 0.14};
   });
 
-  return {group, show({t, since, left, beat, beatNumber, share}) {
+  return {group, show({since, left, beat, beatNumber, share, eye}) {
     const up = THREE.MathUtils.smoothstep(since, 0, 0.8) * THREE.MathUtils.smoothstep(left, 0, 0.8);
     list.forEach((one, number) => {
       const run = ((beatNumber + share + one.offset) / 4) % 1;
       const breaking = THREE.MathUtils.smoothstep(run, BREAK_AT, 1);
       // Faster the nearer it comes; two leaps in a run
-      const away = 54 - 39 * Math.min(1, run / BREAK_AT) ** 1.25;
+      const away = 52 - 39 * Math.min(1, run / BREAK_AT) ** 1.25;
       const arc = Math.abs(Math.sin(run / BREAK_AT * Math.PI * 2));
       const born = THREE.MathUtils.smoothstep(run, 0, 0.1);
       one.horse.position.set(Math.sin(one.turn) * away, -9 * (1 - up * born) - 1.8 + arc * 4.6 - breaking * 7, Math.cos(one.turn) * away);
       // Head first at the tower: rising into the leap, pitching down out of it
       one.horse.rotation.set(0, one.turn + Math.PI / 2, Math.cos(run / BREAK_AT * Math.PI * 2) * 0.3 * Math.sign(Math.sin(run / BREAK_AT * Math.PI * 2) || 1) - breaking * 1.1, "YXZ");
       one.horse.scale.setScalar(one.size * (1 + beat * 0.06) * (1 - breaking * 0.5));
-      one.horse.visible = run < 0.97;
+      // None runs through the lens or stands before it as a wall
+      one.horse.visible = run < BREAK_AT + 0.1 && Math.hypot(one.horse.position.x - eye.x, one.horse.position.z - eye.z) > 13;
       const age = (((run - BREAK_AT) % 1 + 1) % 1) * 1.86;
       for (let drop = 0; drop < SPRAY; drop += 1) {
         const flight = flights[number * SPRAY + drop];
-        const high = flight.up * age - 16 * age * age;
-        const wide = age < 1.2 && high > -2 ? flight.size * up * (1 - age / 1.2) : 0;
-        place.set(Math.sin(one.turn) * 13.5 + flight.x * flight.out * age, 1 + high, Math.cos(one.turn) * 13.5 + flight.z * flight.out * age);
-        spray.setMatrixAt(number * SPRAY + drop, matrix.compose(place, still, size.set(wide, wide * 1.6, wide)));
+        const high = flight.up * age - 19 * age * age;
+        const wide = age < 1.55 && high > -2 ? flight.size * up * (1 - (age / 1.55) ** 2) : 0;
+        const radius = Math.max(3.6, 12.5 - flight.in * age * 3.2);
+        place.set(Math.sin(one.turn) * radius + flight.x * flight.out * age, 1 + high, Math.cos(one.turn) * radius + flight.z * flight.out * age);
+        // Drawn out along the way it flies
+        way.set(flight.x * flight.out, flight.up - 38 * age, flight.z * flight.out);
+        const speed = way.length();
+        spray.setMatrixAt(number * SPRAY + drop, matrix.compose(place, turned.setFromUnitVectors(UP, way.divideScalar(Math.max(speed, 1e-3))), size.set(wide * 0.7, wide * (1.3 + speed * 0.13), wide * 0.7)));
+      }
+      for (let drop = 0; drop < MIST; drop += 1) {
+        const flight = flights[number * SPRAY + drop];
+        const rise = flight.up * 0.78 * age - 19 * age * age;
+        const wide = age < 0.9 && rise > -2 ? (0.07 + flight.size * 0.14) * up * (1 - age / 0.9) : 0;
+        place.set(Math.sin(one.turn) * 12 + flight.z * flight.out * age * 0.8, 1.5 + rise, Math.cos(one.turn) * 12 - flight.x * flight.out * age * 0.8);
+        way.set(flight.z * flight.out, flight.up * 0.78 - 38 * age, -flight.x * flight.out);
+        const speed = way.length();
+        haze.setMatrixAt(number * MIST + drop, matrix.compose(place, turned.setFromUnitVectors(UP, way.divideScalar(Math.max(speed, 1e-3))), size.set(wide, wide * (1.2 + speed * 0.09), wide)));
       }
     });
-    spray.instanceMatrix.needsUpdate = true;
+    spray.instanceMatrix.needsUpdate = haze.instanceMatrix.needsUpdate = true;
   }};
 }
 

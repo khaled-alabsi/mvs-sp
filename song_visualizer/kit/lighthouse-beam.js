@@ -99,7 +99,8 @@ export function buildBeams(shared, random) {
 
   // Steam that rises where the pool has just been
   const puffTexture = paintSoft([[0, 0.55], [0.45, 0.3], [1, 0]]);
-  const puffs = Array.from({length: 46}, () => new THREE.Sprite(new THREE.SpriteMaterial({map: puffTexture, color: 0xffd6ae, transparent: true, depthWrite: false})));
+  // Added light, so the steam glows where the beam catches it
+  const puffs = Array.from({length: 46}, () => new THREE.Sprite(new THREE.SpriteMaterial({map: puffTexture, color: 0xffb877, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending})));
   const group = new THREE.Group();
   group.add(down, level, glare, streak, ...puffs);
   const target = new THREE.Vector3();
@@ -146,10 +147,13 @@ export function buildBeams(shared, random) {
       if (!puff.visible) return;
       const then = turnAt(t - age);
       const wobble = Math.sin(number * 12.7 + Math.floor(t / 0.045 - number) * 2.3);
-      const out = POOL_AWAY + wobble * 8;
-      puff.position.set(Math.cos(then) * out - Math.sin(then) * wobble * 2, 0.8 + age * (3.2 + wobble), Math.sin(then) * out + Math.cos(then) * wobble * 2);
-      puff.scale.setScalar(2.2 + age * 5);
-      puff.material.opacity = steam * 0.34 * (1 - number / puffs.length) * Math.min(1, number / 3);
+      // They leave the boiling edge of the pool, all round it
+      const round = Math.floor(t / 0.045 - number) * 2.39996;
+      const out = POOL_AWAY + Math.cos(round) * 11;
+      const beside = Math.sin(round) * 5.5;
+      puff.position.set(Math.cos(then) * out - Math.sin(then) * beside, 0.8 + age * (4.2 + wobble), Math.sin(then) * out + Math.cos(then) * beside);
+      puff.scale.setScalar(2.4 + age * 4);
+      puff.material.opacity = steam * 0.3 * (1 - number / puffs.length) * Math.min(1, number / 3);
     });
   }};
 }
@@ -157,12 +161,24 @@ export function buildBeams(shared, random) {
 // The glass of the lens itself: drops of spray that stand on it and run down, and a flood of light that fills the whole picture
 export function buildGlass() {
   const material = new THREE.ShaderMaterial({
-    uniforms: {uWet: {value: 0}, uFlood: {value: 0}, uAge: {value: 0}, uAspect: {value: 1}},
+    uniforms: {uWet: {value: 0}, uFlood: {value: 0}, uAge: {value: 0}, uAspect: {value: 1}, uFrom: {value: new THREE.Vector2(0.5, 0.5)}},
     transparent: true, depthWrite: false, depthTest: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `uniform float uWet, uFlood, uAge, uAspect; varying vec2 vUv;
+    fragmentShader: `uniform float uWet, uFlood, uAge, uAspect; uniform vec2 uFrom; varying vec2 vUv;
       float hash1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float soft1(float x) { float i = floor(x), f = fract(x); return mix(hash1(vec2(i, 3.0)), hash1(vec2(i + 1.0, 3.0)), f * f * (3.0 - 2.0 * f)); }
+      // Lines where cells of broken ice meet: 0 on the line
+      float cracks(vec2 p) {
+        vec2 cell = floor(p), part = fract(p); float one = 8.0, two = 8.0;
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+          vec2 beside = vec2(float(x), float(y));
+          vec2 spot = beside + vec2(hash1(cell + beside), hash1(cell + beside + 19.7)) - part;
+          float away = dot(spot, spot);
+          if (away < one) { two = one; one = away; } else if (away < two) two = away;
+        }
+        return sqrt(two) - sqrt(one);
+      }
       void main() {
         vec3 light = vec3(0.0);
         float cover = 0.0;
@@ -186,16 +202,27 @@ export function buildGlass() {
           light += (vec3(0.5, 0.66, 0.82) * (rim * 0.35 + trail * 0.07) + vec3(0.03, 0.05, 0.07) * inside + glint * 0.55) * uWet;
           cover = max(cover, inside * 0.3 * uWet);
         }
-        light += vec3(1.0, 0.86, 0.62) * uFlood;
-        cover = max(cover, uFlood * 0.55);
+        // The burst of the lamp: a hard heart of light, rays of unlike width out of it, and cracks that run through the air
+        if (uFlood > 0.0) {
+          vec2 way = (vUv - uFrom) * vec2(uAspect, 1.0);
+          float far_ = length(way);
+          float turn = atan(way.y, way.x);
+          float rays = pow(soft1(turn * 11.0 + 40.0), 3.0) * 1.6 + pow(soft1(turn * 29.0 + uAge * 6.0 + 90.0), 4.0);
+          float line = exp(-cracks(way * 5.0 + 3.0) * 22.0) * smoothstep(1.3, 0.15, far_);
+          float heart = exp(-far_ * 9.0);
+          light += (vec3(1.0, 0.95, 0.84) * heart * 1.7 + vec3(1.0, 0.72, 0.34) * (rays * exp(-far_ * 1.5) * 0.85 + line * 1.1) + vec3(0.5, 0.3, 0.14) * exp(-far_ * 1.2) * 0.3) * uFlood;
+          cover = max(cover, min(1.0, heart * 1.3) * uFlood * 0.6);
+        }
         gl_FragColor = vec4(light, cover);
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 40;
-  mesh.show = ({wet, flood, age, aspect}) => {
+  // `from`: where the lamp stands on the picture, from -1 to 1
+  mesh.show = ({wet, flood, age, aspect, from}) => {
     mesh.visible = wet > 0.01 || flood > 0.01;
+    material.uniforms.uFrom.value.set(from.x * 0.5 + 0.5, from.y * 0.5 + 0.5);
     material.uniforms.uWet.value = wet;
     material.uniforms.uFlood.value = flood;
     material.uniforms.uAge.value = age;
@@ -209,13 +236,14 @@ export function buildGlass() {
 export function buildLightning(random, hitList) {
   const material = new THREE.MeshBasicMaterial({color: new THREE.Color(3.2, 2.7, 4.6), fog: false});
   const group = new THREE.Group();
-  const buildBolt = () => {
+  // `faced`: where a bolt must stand, when a view asks for it; else anywhere round the sea
+  const buildBolt = (faced) => {
     const bolt = new THREE.Group();
-    const turn = -Math.PI / 2 + (random() - 0.5) * 6.2;
-    const away = 210 + random() * 170;
-    let point = new THREE.Vector3(Math.cos(turn) * away, 130 + random() * 50, Math.sin(turn) * away);
+    const turn = faced?.turn ?? -Math.PI / 2 + (random() - 0.5) * 6.2;
+    const away = faced?.away ?? 210 + random() * 170;
+    let point = new THREE.Vector3(Math.cos(turn) * away, faced ? 80 : 130 + random() * 50, Math.sin(turn) * away);
     const points = [point];
-    while (point.y > 0) {
+    while (point.y > (faced?.floor ?? 0)) {
       point = point.clone().add(new THREE.Vector3((random() - 0.5) * 22, -8 - random() * 12, (random() - 0.5) * 14));
       points.push(point);
     }
@@ -233,7 +261,7 @@ export function buildLightning(random, hitList) {
     group.add(bolt);
     return bolt;
   };
-  const list = hitList.map(({t}) => ({t, bolt: buildBolt()}));
+  const list = hitList.map(({t, turn}) => ({t, bolt: buildBolt(turn)}));
 
   return {group, show(t, seen) {
     let flash = 0;
