@@ -406,6 +406,7 @@ def test_the_models_of_zonos3_are_fetched_on_first_use_and_never_again_once_they
     def fake_fetch_archive(url: str, target_dir: Path) -> None:
         archive_list.append(url)
         (target_dir / "servers" / "mlx").mkdir(parents=True)
+        (target_dir / "assets" / "default_voices").mkdir(parents=True)
 
     model_fetch_service.fetch_file = fake_fetch_file
     model_fetch_service.fetch_archive = fake_fetch_archive
@@ -429,3 +430,25 @@ def test_the_models_of_zonos3_are_fetched_on_first_use_and_never_again_once_they
                           str(fetched_list))
     finally:
         model_fetch_service.fetch_file, model_fetch_service.fetch_archive = saved_fetch, saved_archive
+
+
+def test_the_processor_image_fetches_no_code_for_its_voice_defect():
+    # Defect: in the container every line of speech was HTTP 500, since the voice looked for the Mac server's code, which the image leaves out,
+    # and tried to download it.
+    # Fix: the stock voices, which every computer's voice server reads, tell whether the code is there.
+    archive_list: list[str] = []
+    saved_fetch, saved_archive = model_fetch_service.fetch_file, model_fetch_service.fetch_archive
+    root = Path(tempfile.mkdtemp())
+    (root / "gguf").mkdir()
+    for name in ("backbone-ptq.gguf", "zac-keep2.gguf", "spk-encoder.gguf", "steer.gguf"):
+        (root / "gguf" / name).write_bytes(b"x")
+    (root / "source" / "model").mkdir(parents=True)
+    (root / "source" / "assets" / "default_voices").mkdir(parents=True)
+    model_fetch_service.fetch_file = lambda url, target_path, header_argument_list: archive_list.append(url)
+    model_fetch_service.fetch_archive = lambda url, target_dir: archive_list.append(url)
+    try:
+        with _narration_with(zonos3=config.Zonos3Settings(model_dir=str(root / "gguf"), source_dir=str(root / "source"))):
+            zonos3_speech_service.fetch_files_if_missing()
+    finally:
+        model_fetch_service.fetch_file, model_fetch_service.fetch_archive = saved_fetch, saved_archive
+    harness.check("the image's folder of voices and model code is enough", archive_list == [], str(archive_list))

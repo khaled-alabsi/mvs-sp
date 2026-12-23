@@ -113,6 +113,13 @@ def find_source_dir() -> Path:
     return Path(configured) if configured else config.MODELS_DIR / "zonos3-mini" / "src"
 
 
+def _has_server_code() -> bool:
+    """Is Zyphra's code on this computer? Its stock voices tell: a Mac and the processor's server both read them, and only a Mac needs the
+    code of the MLX server."""
+
+    return (find_source_dir() / "assets" / "default_voices").is_dir()
+
+
 def find_backend() -> str:
     """Give me `mlx` on a Mac with Apple silicon, `cuda` on a computer with an NVIDIA card, and `cpu` on any other computer
     whose settings name Zyphra's processor server."""
@@ -237,7 +244,7 @@ def fetch_files_if_missing() -> None:
                                                file_name_list=file_name_list,
                                                target_dir=model_dir,
                                                folder_in_repository=MODEL_FOLDER)
-    if not (source_dir / "servers" / "mlx").is_dir():
+    if not _has_server_code():
         model_fetch_service.fetch_archive(url=zonos_settings.source_url, target_dir=source_dir)
 
 
@@ -350,7 +357,7 @@ def _are_files_fetched() -> bool:
         return all((find_cuda_snapshot_dir() / name).is_file() for name in CUDA_FILE_LIST)
 
     return (all((find_model_dir() / Path(name).name).is_file() for name in MODEL_FILE_LIST)
-            and (find_source_dir() / "servers" / "mlx").is_dir())
+            and _has_server_code())
 
 
 def load_zonos3() -> None:
