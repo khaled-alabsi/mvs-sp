@@ -1,6 +1,7 @@
 // The rider of `burnout`: a racing helmet (kit/burnout-helmet.js), one closed leather suit (kit/burnout-suit.js), gloves and boots. Hands stay
 // on the grips and feet on the pegs; the hips and the chest move first, into a curve, forward under braking and back for a lifted front wheel.
 import * as THREE from "three";
+import {buildCollar} from "./burnout-collar.js";
 import {buildHelmet} from "./burnout-helmet.js";
 import {GRIP, PEG, SEAT} from "./burnout-machine.js";
 import {buildLoft, buildTube, findJoint, shadowAll, vec} from "./burnout-shapes.js";
@@ -22,11 +23,13 @@ export function buildRider(number, random) {
 
   const group = new THREE.Group();
 
-  // 1. The suit and the helmet
-  const leather = buildSuit(suit);
+  // 1. The suit with its collar, and the helmet. `sun`: a light from the sun's side on the suit, off until an ending sets it
+  const sun = new THREE.Vector4(0, 1, 0, 0);
+  const leather = buildSuit(suit, sun);
+  const collar = buildCollar(suit.hide, sun);
   const {head, visor} = buildHelmet(random, suit);
   shadowAll(head);
-  group.add(leather, head);
+  group.add(leather, collar, head);
 
   // 2. Boots and gloves
   const buildUpright = (sectionList, material, round = 28) => {
@@ -117,8 +120,9 @@ export function buildRider(number, random) {
       boot.rotation.set(0.08, side * (0.12 + out * 0.3), 0);
     }
     leather.set(boneList);
+    collar.drape(chest, leather);
   };
   show();
 
-  return {group, show, head, visor};
+  return {group, show, head, visor, sun};
 }

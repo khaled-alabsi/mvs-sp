@@ -739,6 +739,7 @@ export function buildBurnout({renderer, song, random}) {
     for (const {rider} of riders) {
       rider.visor.uniforms.now.value = t;
       rider.visor.uniforms.dawn.value = 0;
+      rider.sun.w = 0;
     }
     event?.draw?.(t, now, {beat, level, camera, riders, middle, mood, sky});
 

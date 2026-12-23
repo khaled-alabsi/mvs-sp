@@ -44,13 +44,28 @@ function buildLeather({hide, mark}) {
         }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor += (soft_(vAt * 130.0) - 0.5) * 0.3 + (soft_(vAt * 21.0) - 0.5) * 0.22;");
   };
-  material.customProgramCacheKey = () => "burnout leather " + hide;
+  return material;
+}
+
+// A light from the sun's side on a part of the suit: `sun` holds its way in the world and, last, its strength (0: none)
+export function lightFromSun(material, sun, name) {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.uniforms.sun = {value: sun};
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSunward;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSunward = mat3(modelMatrix) * normal;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 sun; varying vec3 vSunward;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += (diffuseColor.rgb * 3.0 + 0.06) * vec3(1.0, 0.52, 0.2) * sun.w * pow(max(0.0, dot(normalize(vSunward), sun.xyz)), 1.5);");
+  };
+  material.customProgramCacheKey = () => name;
 
   return material;
 }
 
-// `set(boneList)`: each bone {a, b, ra, rb, soft, fold}; `fold` is the end where the leather creases, 0 or 1, or null for none
-export function buildSuit(colours) {
+// `set(boneList)`: each bone {a, b, ra, rb, soft, fold}; `fold` is the end where the leather creases, 0 or 1, or null for none.
+// `skin(from, way, lift, out)`: where a ray meets the skin of the last pose, `lift` before it
+export function buildSuit(colours, sun) {
   const spots = new THREE.BufferAttribute(new Float32Array(MOST * 3), 3);
   const sides = new THREE.BufferAttribute(new Float32Array(MOST * 3), 3);
   const order = new THREE.BufferAttribute(new Uint32Array(MOST * 6), 1);
@@ -58,7 +73,7 @@ export function buildSuit(colours) {
   geometry.setAttribute("position", spots);
   geometry.setAttribute("normal", sides);
   geometry.setIndex(order);
-  const mesh = new THREE.Mesh(geometry, buildLeather(colours));
+  const mesh = new THREE.Mesh(geometry, lightFromSun(buildLeather(colours), sun, "burnout leather " + colours.hide));
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
 
@@ -91,6 +106,17 @@ export function buildSuit(colours) {
 
   let values = new Float32Array(0);
   let pointOf = new Int32Array(0);
+  let posed = [];
+
+  mesh.skin = (from, way, lift, out) => {
+    let gone = 0;
+    for (let step = 0; step < 80 && gone < 0.6; step += 1) {
+      const far = farOf(posed, from.x + way.x * gone, from.y + way.y * gone, from.z + way.z * gone);
+      if (far < 0.0006) break;
+      gone += Math.max(far * 0.7, 0.0008);
+    }
+    return out.copy(from).addScaledVector(way, gone - lift);
+  };
 
   mesh.set = (boneList) => {
     // 1. The bones in numbers, and the box they fill
@@ -99,6 +125,7 @@ export function buildSuit(colours) {
       const square = dx * dx + dy * dy + dz * dz;
       return {ax: a.x, ay: a.y, az: a.z, dx, dy, dz, over: square > 1e-8 ? 1 / square : 0, long: Math.sqrt(square), ra, rb, soft, fold};
     });
+    posed = list;
     const low = [9, 9, 9];
     const high = [-9, -9, -9];
     for (const {a, b, ra, rb = ra} of boneList) {

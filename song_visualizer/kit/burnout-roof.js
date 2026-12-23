@@ -137,7 +137,12 @@ export function buildRoofEvent({random, isTall, kit}, {from, to}) {
     group, mood: MOOD, pose, camera,
     keyWay: new THREE.Vector3(17, 4.6, 7),
     draw(t, now, {riders}) {
-      for (const {rider} of riders) rider.visor.uniforms.dawn.value = 1;
+      for (const {rider} of riders) {
+        rider.visor.uniforms.dawn.value = 1;
+        // The low sun on the suit, from its side
+        rider.sun.set(17, 4.6, 7, 0).normalize();
+        rider.sun.w = 1.8;
+      }
       smoke.show(trackSmoke.map(({spot, seed}) => {
         const age = (t * 0.16 + seed * 7) % 1;
         return {x: spot.x + age * 8, y: DEEP + 2 + age * 22, z: spot.z, size: 2 + age * 8, alpha: 0.34 * (1 - age), seed};

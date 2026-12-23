@@ -1,9 +1,10 @@
 // A racing helmet: a shell with a gloss crown and matt sides, worn by scratches and dust, a chin guard with vents, a rubber edge round the
 // visor, and the visor one dark curved mirror from ear to ear that shows one picture: the sky low over the skyline, bent by the curve, with a
-// slow glint across it. It never shows two lights side by side.
+// slow glint across it. It never shows two lights side by side. The chin bar is one dark matt piece with no upturned line in it.
 import * as THREE from "three";
 import {NOISE} from "./burnout-fire.js";
 import {buildLoft, buildTube, paintCanvas} from "./burnout-shapes.js";
+import {clamp} from "./song.js";
 
 const [FROM_X, WIDE_X] = [Math.PI * 0.02, Math.PI * 0.96];          // of the visor, round the head
 const [FROM_Y, HIGH_Y] = [Math.PI * 0.34, Math.PI * 0.27];          // and from the brow down
@@ -101,7 +102,50 @@ function paintWear(random) {
   }, {isColour: false});
 }
 
-export function buildHelmet(random, {helmet, mark, visor: tint}) {
+// The chin bar, from ear to ear (`u` -1 to 1). Its top edge lies under the visor's rim; the ridge and the bottom edge are level
+function buildChin(matt, rubber, mesh) {
+  const TURN = Math.PI * 0.48;
+  // A level edge round the chin, drawn forward in the middle to a blunt point
+  const level = (u, y, wide, deep, nose) => new THREE.Vector3(wide * Math.sin(u * TURN), y, deep * Math.cos(u * TURN) + nose * (1 - clamp((Math.abs(u) - 0.07) / 0.5)));
+  const under = (u) => {
+    const [phi, theta] = [Math.PI / 2 + u * TURN, FROM_Y + HIGH_Y];
+    return spotOn(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta), 1.08);
+  };
+  const ridge = (u) => level(u, -0.072, 0.142, 0.163, 0.048);
+  const foot = (u) => level(u, -0.124, 0.128, 0.152, 0.048);
+  const inner = (u) => level(u, -0.134, 0.06, 0.07, 0.015);
+  const band = (top, bottom) => {
+    const geometry = new THREE.PlaneGeometry(2, 1, 64, 1);
+    const list = geometry.attributes.position;
+    for (let index = 0; index < list.count; index += 1) {
+      const spot = (list.getY(index) > 0 ? top : bottom)(list.getX(index));
+      list.setXYZ(index, spot.x, spot.y, spot.z);
+    }
+    geometry.computeVertexNormals();
+    return new THREE.Mesh(geometry, matt);
+  };
+  // A spot on the lower face, a little out of it: `v` 0 at the ridge, 1 at the foot
+  const face = (u, v, out = 0.0025) => {
+    const spot = ridge(u).lerp(foot(u), v).add(new THREE.Vector3(Math.sin(u * TURN) * out, 0, Math.cos(u * TURN) * out));
+    return [spot.x, spot.y, spot.z];
+  };
+  const line = (from, to, radius, material) => buildTube([0, 0.25, 0.5, 0.75, 1].map((part) => face(from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part, from[2])), radius, material, {steps: 12, round: 6});
+
+  const pieces = [band(under, ridge), band(ridge, foot), band(foot, inner)];
+  // Two slots, each falling away from the middle
+  for (const side of [-1, 1]) {
+    pieces.push(line([side * 0.22, 0.2, -0.0015], [side * 0.43, 0.7, -0.0015], 0.0072, mesh), line([side * 0.22, 0.2, 0.002], [side * 0.43, 0.7, 0.002], 0.005, rubber));
+  }
+  // The mesh: a dark opening crossed by fine wires
+  pieces.push(band((u) => new THREE.Vector3(...face(u * 0.13, 0.2, 0.001)), (u) => new THREE.Vector3(...face(u * 0.11, 0.72, 0.001))));
+  pieces.at(-1).material = rubber;
+  for (let wire = 0; wire < 3; wire += 1) pieces.push(line([-0.12, 0.3 + wire * 0.16, 0.003], [0.12, 0.3 + wire * 0.16, 0.003], 0.0011, mesh));
+  for (let wire = 0; wire < 5; wire += 1) pieces.push(line([(wire - 2) * 0.045, 0.23, 0.003], [(wire - 2) * 0.041, 0.69, 0.003], 0.0011, mesh));
+
+  return pieces;
+}
+
+export function buildHelmet(random, {helmet, visor: tint}) {
   const head = new THREE.Group();
   const wear = paintWear(random);
   const roughness = paintWear(random);
@@ -115,12 +159,19 @@ export function buildHelmet(random, {helmet, mark, visor: tint}) {
   };
   shell.customProgramCacheKey = () => "burnout shell";
   const rubber = new THREE.MeshStandardMaterial({color: 0x0a0a0c, roughness: 0.7, metalness: 0.2});
-  const matt = new THREE.MeshStandardMaterial({color: 0x17181d, roughness: 0.62, metalness: 0.35});
+  const matt = new THREE.MeshStandardMaterial({color: 0x262930, roughness: 0.7, metalness: 0.3});
   const mesh = new THREE.MeshStandardMaterial({color: 0x6a6e76, roughness: 0.45, metalness: 0.9});
-  const stripe = new THREE.MeshPhysicalMaterial({color: mark, roughness: 0.3, metalness: 0.2, clearcoat: 1});
 
   const body = buildLoft([[-0.142, 0.012, 0.035, 0.045, 2, 2], [-0.112, 0.012, 0.096, 0.108, 2.2, 2], [-0.05, 0.012, 0.127, 0.138, 2.2, 2.2], [0.03, 0.006, 0.129, 0.138, 2.2, 2.5],
                           [0.095, -0.012, 0.11, 0.118, 2.2, 2.8], [0.142, -0.032, 0.08, 0.082, 2.3, 3], [0.168, -0.05, 0.035, 0.03, 2, 2]], {round: 56, fine: 6});
+  // Low in front the shell is drawn in under the visor and the chin bar, so no red shows through either
+  const skin = body.attributes.position;
+  for (let index = 0; index < skin.count; index += 1) {
+    const [x, y, z] = [skin.getX(index), skin.getY(index), skin.getZ(index)];
+    if (y > 0.04 || z < 0.01) continue;
+    const far = Math.hypot(x / 0.1345, (y - 0.012) / 0.146, z / 0.156);
+    if (far > 0.98) skin.setXYZ(index, x * 0.98 / far, 0.012 + (y - 0.012) * 0.98 / far, z * 0.98 / far);
+  }
   head.add(new THREE.Mesh(body, shell));
   const visor = buildVisor(tint);
   head.add(buildPatch(FROM_X, WIDE_X, FROM_Y, HIGH_Y, 1.075, visor, [64, 24]));
@@ -138,33 +189,13 @@ export function buildHelmet(random, {helmet, mark, visor: tint}) {
   for (let step = 5; step >= 0; step -= 1) at(0, step / 6);
   head.add(buildTube(rim, 0.0065, rubber, {steps: 160, round: 8}));
 
-  // The chin guard stands out under the visor, with a mouth vent of bars and two side vents
-  head.add(buildPatch(Math.PI * 0.12, Math.PI * 0.76, FROM_Y + HIGH_Y + 0.03, Math.PI * 0.16, 1.17, matt, [48, 10]));
-  head.add(buildPatch(Math.PI * 0.36, Math.PI * 0.28, Math.PI * 0.65, Math.PI * 0.09, 1.19, rubber, [20, 6]));
-  for (let bar = 0; bar < 4; bar += 1) {
-    const theta = Math.PI * (0.665 + bar * 0.022);
-    const list = [-0.12, -0.06, 0, 0.06, 0.12].map((turn) => {
-      const phi = Math.PI * (0.5 + turn);
-      const spot = spotOn(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta), 1.2);
-      return [spot.x, spot.y, spot.z];
-    });
-    head.add(buildTube(list, 0.0028, mesh, {steps: 16, round: 6}));
-  }
-  for (const turn of [-1, 1]) for (let slot = 0; slot < 3; slot += 1) {
-    const list = [0.66, 0.71, 0.76].map((down) => {
-      const phi = Math.PI * (0.5 + turn * (0.22 + slot * 0.045));
-      const theta = Math.PI * down;
-      const spot = spotOn(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta), 1.185);
-      return [spot.x, spot.y, spot.z];
-    });
-    head.add(buildTube(list, 0.004, rubber, {steps: 8, round: 6}));
-  }
+  // The chin bar: one dark matt piece that runs forward to a blunt point, two short slanted slots and a small mesh between them
+  head.add(...buildChin(matt, rubber, mesh));
   for (const side of [-1, 1]) {
     const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.012, 24).rotateZ(Math.PI / 2), matt);
     pivot.position.set(side * 0.133, 0.004, 0.012);
     head.add(pivot);
   }
-  head.add(buildTube([[0, 0.11, 0.105], [0, 0.152, 0.02], [0, 0.156, -0.06], [0, 0.128, -0.13], [0, 0.105, -0.175]], 0.014, stripe, {steps: 30, round: 10, taper: (u) => 0.25 + Math.sin(u * Math.PI) * 0.75}));
   head.add(buildTube([[-0.11, -0.085, -0.04], [-0.07, -0.11, -0.1], [0, -0.12, -0.12], [0.07, -0.11, -0.1], [0.11, -0.085, -0.04]], 0.013, rubber, {steps: 24, round: 8}));
 
   return {head, visor};
