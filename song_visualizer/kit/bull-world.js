@@ -132,7 +132,7 @@ export function buildSky() {
 
 // The salt: flat plates with raised rims, a little wet between, sparkling against the sun. `uOpen` and `uFar` tear it across him
 export function buildPlain() {
-  const uniforms = {uOpen: {value: 0}, uFar: {value: 0}, uHole: {value: 0}, uBeat: {value: 0}, uNow: {value: 0}, uLow: {value: new THREE.Color()}, uTop: {value: new THREE.Color()},
+  const uniforms = {uOpen: {value: 0}, uFar: {value: 0}, uHole: {value: 0}, uBeat: {value: 0}, uNow: {value: 0}, uDull: {value: 0}, uLow: {value: new THREE.Color()}, uTop: {value: new THREE.Color()},
     uRings: {value: Array.from({length: 4}, () => new THREE.Vector4(0, 0, -1, 0))}};
   const group = new THREE.Group();
   for (const side of [-1, 1]) {
@@ -144,7 +144,7 @@ export function buildPlain() {
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           vFlat = position;`);
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-          uniform float uSide, uHole, uBeat, uNow; uniform vec4 uRings[4]; uniform vec3 uLow, uTop; varying vec3 vFlat; ${NOISE} ${RIFT}
+          uniform float uSide, uHole, uBeat, uNow, uDull; uniform vec4 uRings[4]; uniform vec3 uLow, uTop; varying vec3 vFlat; ${NOISE} ${RIFT}
           float gRidge = 0.0, gHigh = 0.0, gEdge = 0.0, gWater = 0.0;
           // broken cells: x how far to the nearest rim, y the plate's own tone
           vec2 wPlates(vec2 q) {
@@ -210,7 +210,7 @@ export function buildPlain() {
           salt = mix(salt, salt * vec3(0.3, 0.42, 0.5) * (0.8 + wSoft(p * 0.8) * 0.4), gWater);
           salt *= 1.0 - gEdge * 0.45;
           diffuseColor.rgb = salt;`)
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.62, 0.3, damp * (1.0 - gRidge)), 0.04, gWater);")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.62, 0.3, damp * (1.0 - gRidge)), mix(0.04, 0.5, uDull), gWater);      // dulled, the water gives no glaring spot of the sun")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           {
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);

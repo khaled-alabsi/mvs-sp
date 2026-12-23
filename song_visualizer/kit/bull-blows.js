@@ -220,7 +220,8 @@ export function buildBlows(blowList, random, {listEvent = [], isTall = false} = 
   const sightSpot = new THREE.Vector3();
 
   // `sight`: in a close view, the place looked at. What flies is then left out where it would stand before the lens
-  return {group, show(t, camera, sight = null) {
+  return {group, show(t, camera, sight = null, isDim = false) {      // `isDim`: the ball of a lightning blow is small and low
+    orb.material.color.setRGB(1.5, 1.8, 3.0).multiplyScalar(isDim ? 0.3 : 1);
     const isBefore = (position) => {
       if (!sight) return position.distanceTo(camera.position) < 7;
       sightWay.copy(sight).sub(camera.position);
@@ -387,7 +388,7 @@ export function buildBlows(blowList, random, {listEvent = [], isTall = false} = 
       } else if (blow.kind === "bolt") {
         orb.visible = true;
         orb.position.copy(here);
-        orb.scale.setScalar(come * (1 + Math.sin(t * 40) * 0.12));
+        orb.scale.setScalar(come * (1 + Math.sin(t * 40) * 0.12) * (isDim ? 0.45 : 1));
         if (rush > 0) bolt = drawBolt(blow.rushPath, 1, bolt);
         else if (Math.sin(t * 31) > -0.4) bolt = drawBolt(blow.holdPath, 0.8, bolt);
       }

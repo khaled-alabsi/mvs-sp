@@ -1,6 +1,6 @@
-// A colossal bull of white porcelain over a steel heart stands alone on a white salt plain. Every strong beat hits him with something, a new thing
-// in each part of the song; porcelain flies off, the steel heart shows, and molten gold fills every crack, so he is white at the start and gold at
-// the end. Long cracks run from his hooves to the horizon and gold stands up in them band by band (the equalizer). In the loudest parts he charges
+// A colossal fighting bull of black glazed porcelain over a steel heart stands alone on a white salt plain. Every strong beat hits him with
+// something, a new thing in each part of the song; porcelain flies off, the steel heart shows, and molten gold fills every crack, so he is black
+// at the start and polished gold at the end. Long cracks run from his hooves to the horizon and gold stands up in them band by band (the equalizer). In the loudest parts he charges
 // through a row of towers, holds a tearing earth together, and at the last peak takes everything at once and roars the sky clear.
 import * as THREE from "three";
 import {Reflector} from "three/addons/objects/Reflector.js";
@@ -718,7 +718,8 @@ export function buildBull({renderer, song, random}) {
       // 4. The sky and the light
       const bolt = blowList.reduce((most, blow) => Math.max(most, blow.kind === "bolt" && t >= blow.t ? Math.exp(-(t - blow.t) * 6) : 0), 0);
       const skyBolt = mood.bolt * Math.max(0, Math.sin(beat.number * 2.7) - 0.6) * 2.5 * Math.exp(-beat.age * 9);
-      const flash = Math.max(bolt * (event?.kind === "storm" ? 0.3 : 1), skyBolt);
+      const isCharge = event?.kind === "charge";      // there the blows' light is low, so his outline and gold stay readable
+      const flash = Math.max(bolt * (isCharge ? 0.15 : event?.kind === "storm" ? 0.3 : 1), skyBolt);
       // the wave of the roar rolls the clouds from over him down to the horizon, and a morning sky stands where they were
       const roll = storm && t < storm.to + 1 ? smooth(roarAt + 0.05, roarAt + 2.3, t) : 0;
       sky.show(mood, t, flash, roll, moodDict.gold, storm ? smooth(storm.from - 0.2, storm.from + 0.6, t) * smooth(storm.to + 0.1, storm.to - 0.5, t) : 0);
@@ -729,6 +730,7 @@ export function buildBull({renderer, song, random}) {
       plain.uniforms.uLow.value.copy(mood.low);
       plain.uniforms.uTop.value.copy(mood.top);
       plain.uniforms.uNow.value = t;
+      plain.uniforms.uDull.value = isRunning ? 1 : 0;      // in the charge the sun's spot on the wet salt would wash him out
       scene.fog.density = shot.view === "star" ? 0.0012 : isRunning ? 0.004 : 0.0028;
       hemi.color.copy(mood.sky);
       hemi.groundColor.copy(mood.ground);
@@ -746,7 +748,7 @@ export function buildBull({renderer, song, random}) {
       rimLight.color.copy(mood.rim);
       rimLight.intensity = 1.6 + thump * 0.8;
       const struck = blowList.findLast((blow) => blow.t <= t && t - blow.t < 1);
-      strike.intensity = struck ? Math.exp(-(t - struck.t) * 6) * (struck.isStorm ? 45 : struck.kind === "bolt" ? 50 : 80) : 0;
+      strike.intensity = struck ? Math.exp(-(t - struck.t) * 6) * (struck.isStorm ? 45 : struck.kind === "bolt" ? 50 : 80) * (isCharge ? 0.25 : 1) : 0;
       if (struck) strike.position.copy(struck.spot).addScaledVector(struck.way, 3);
       belowLight.position.set(0, torn > 0.04 ? -7 : 1.2, torn > 0.04 ? 0 : 5);
       belowLight.intensity = torn > 0.04 ? 45 + thump * 60 : mood.night * (1 - ending) * (30 + thump * 70);
@@ -754,7 +756,7 @@ export function buildBull({renderer, song, random}) {
       // 5. What flies, after the camera stands, since what is too near it is left out
       towers.show(t, Boolean(isRunning), camera.position, bull.where("chest", away.set(2, 9, 0), sightBody), bull.where("head", away.set(9.6, 9.5, 0), sightHead));
       slabs.show((band) => song.bandAt(t, band) * (0.7 + thump * 0.5), slabTime && shot.view !== "star" ? 1 : 0, camera.position);
-      blows.show(t, camera, ["eye", "crack", "heart"].includes(shot.view) ? look : null);
+      blows.show(t, camera, ["eye", "crack", "heart"].includes(shot.view) ? look : null, isRunning);
       steam.show(t, camera);
       wave.show(t, t - roarAt);
       cyclone.show(t, storm ? storm.from : Infinity, roarAt, camera.position, sightHead);

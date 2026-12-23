@@ -82,7 +82,7 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
         #ifdef IS_HORN
           glaze = mix(vec3(0.62, 0.55, 0.42), vec3(0.8, 0.76, 0.66), bSoft(p * 2.3)) * (0.9 + bSoft(p * vec3(2.0, 14.0, 14.0)) * 0.2);       // the horns stay pale bone
           // the black of the skull runs up into each root, so the horn grows out of it
-          float grown = smoothstep(0.75, 1.75, length(vec3(p.x, p.y, abs(p.z)) - vec3(8.35, 10.3, 2.05)) + (bSoft(p * 4.0) - 0.5) * 0.4);
+          float grown = smoothstep(0.85, 1.25, length(vec3(p.x, p.y, abs(p.z)) - vec3(8.35, 10.3, 2.05)) + (bSoft(p * 4.0) - 0.5) * 0.2);
           glaze = mix(vec3(0.005, 0.004, 0.013), glaze, grown);
         #endif
         // our own painted blue: curling stems and leaves on the saddle, rosettes on shoulder, haunch and brow
@@ -281,7 +281,10 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           vec3 rim = (vec3(0.45, 0.55, 1.0) + uRim * 0.8) * pow(turned, 5.0) * (0.2 + smoothstep(-0.1, 0.6, up) * 1.9);
           // close to the eye the lens sees only him: there the lacquer takes more of the sky, so the picture is never black
           sheen += uClose * (tint * (0.035 + turned * 0.22) + vec3(0.35, 0.45, 0.9) * pow(max(up, 0.0), 3.0) * 0.09);
-          outgoingLight += (sheen + rim) * (1.0 - gGold) * (0.1 + 0.9 * smoothstep(0.15, 0.75, vOpen));      // none deep in a slit
+          // the flat ears would catch the whole sky at once and read as pale: they get little of it
+          float ear = 1.0 - smoothstep(0.7, 1.3, length(vec3(vBind.x, vBind.y, abs(vBind.z)) - vec3(7.5, 8.3, 2.7)));
+          outgoingLight *= 1.0 - ear * 0.45 * (1.0 - gGold);
+          outgoingLight += (sheen + rim) * (1.0 - gGold) * (1.0 - ear * 0.8) * (0.1 + 0.9 * smoothstep(0.15, 0.75, vOpen));      // none deep in a slit
         }
         #endif
         #include <opaque_fragment>`);
@@ -628,7 +631,8 @@ export function buildBullBody(uniforms) {
   for (const z of [-1, 1]) {
     // thick at the root, which lies inside the bone of the skull, then out, forward and up
     const spotList = [[8.45, 9.75, z * 0.9], [8.35, 10.3, z * 2.05], [8.85, 10.5, z * 3.15], [10.2, 11.05, z * 3.55], [11.45, 12.25, z * 3.25], [12.05, 13.75, z * 2.7]];
-    const radius = (share) => 0.84 * (1 - share) ** 0.78 + 0.025;
+    // narrow at its open foot, which would else stick out of the bone as a flat black corner
+    const radius = (share) => (0.84 * (1 - share) ** 0.78 + 0.025) * (0.4 + 0.6 * Math.min(1, share / 0.14));
     const shape = plain(buildTaper(spotList, radius, {steps: 56, around: 20}));
     carry("head", new THREE.Mesh(shape, horn));
     const curve = shape.userData.curve;

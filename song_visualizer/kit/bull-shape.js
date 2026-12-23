@@ -25,11 +25,27 @@ export const BONES = [
 // The primitives: round cones and ellipsoids, each on a bone. k: how wide it melts into the rest; a small k leaves a muscle standing out
 function listParts() {
   const partList = [];
-  const cone = (bone, a, b, ra, rb, k = 0.35) => partList.push({bone, a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), ra, rb, k});
-  const ball = (bone, middle, radii, lean = 0, k = 0.5) => partList.push({bone, c: new THREE.Vector3(...middle), r: new THREE.Vector3(...radii), lean, k});
+  // every part holds the same fields, whatever its kind: the builder is twice as slow over parts of differing make
+  const add = (part) => partList.push(Object.assign({bone: "", a: null, b: null, ra: 0, rb: 0, c: null, r: null, lean: 0, half: null, round: 0,
+    along: null, flat: null, across: null, long: 0, wide: 0, thick: 0, axis: null, k: 0, low: null, high: null, cos: 1, sin: 0}, part));
+  const cone = (bone, a, b, ra, rb, k = 0.35) => add({bone, a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), ra, rb, k});
+  const ball = (bone, middle, radii, lean = 0, k = 0.5) => add({bone, c: new THREE.Vector3(...middle), r: new THREE.Vector3(...radii), lean, k});
+
+  // a flat pointed leaf from `foot` to `tip`, its face turned towards `face`, `wide` and `thick` its half sizes
+  const leaf = (bone, foot, tip, face, wide, thick, k) => {
+    const [a, b] = [new THREE.Vector3(...foot), new THREE.Vector3(...tip)];
+    const along = b.clone().sub(a);
+    const long = along.length() / 2;
+    along.normalize();
+    const flat = new THREE.Vector3(...face).addScaledVector(along, -along.dot(new THREE.Vector3(...face))).normalize();
+    add({bone, c: a.add(b).multiplyScalar(0.5), along, flat, across: new THREE.Vector3().crossVectors(flat, along), long, wide, thick, k});
+  };
+
+  // a ring round `axis`: a fold of glaze, `wide` to the middle of its round, `thick` the round itself
+  const ring = (bone, middle, axis, wide, thick, k) => add({bone, c: new THREE.Vector3(...middle), axis: new THREE.Vector3(...axis).normalize(), wide, thick, k});
 
   // a block with rounded edges, leaning about z: `half` its flat half sizes, `round_` how far the edges are rounded off
-  const box = (bone, middle, half, lean, round_, k) => partList.push({bone, c: new THREE.Vector3(...middle), half: new THREE.Vector3(...half), round: round_, lean, k});
+  const box = (bone, middle, half, lean, round_, k) => add({bone, c: new THREE.Vector3(...middle), half: new THREE.Vector3(...half), round: round_, lean, k});
 
   // the trunk of a fighting bull: a deep chest, the great hump of neck and shoulder above all, a belly drawn up hard to
   // narrow hips, a lean rump
@@ -57,9 +73,12 @@ function listParts() {
   for (const z of [-1, 1]) {
     ball("head", [9.55, 9.4, z * 1.02], [0.7, 0.34, 0.6], -0.6, 0.18);        // the heavy brow
     ball("head", [8.8, 7.95, z * 0.78], [1.0, 0.95, 0.55], -0.55, 0.3);       // jaw muscle
-    cone("head", [8.5, 9.6, z * 0.9], [8.35, 10.25, z * 1.9], 0.8, 0.66, 0.4);          // the bone the horn grows from
-    cone("head", [8.15, 9.05, z * 1.5], [7.75, 8.85, z * 2.35], 0.22, 0.34, 0.2);       // ear, low and back
-    cone("head", [7.75, 8.85, z * 2.35], [7.45, 8.6, z * 2.8], 0.34, 0.07, 0.15);
+    cone("head", [8.5, 9.65, z * 0.9], [8.4, 10.32, z * 1.95], 0.95, 0.86, 0.45);       // the bone the horn grows from,
+    cone("head", [8.4, 10.32, z * 1.95], [8.53, 10.4, z * 2.42], 0.86, 0.68, 0.25);      // over the horn's bend and into it
+    cone("head", [8.4, 9.05, z * 1.3], [8.15, 8.75, z * 1.95], 0.32, 0.18, 0.15);      // the ear's stalk
+    leaf("head", [8.2, 8.8, z * 1.85], [6.75, 7.75, z * 3.6], [0.55, 0.25, z * 0.8], 0.56, 0.17, 0.1);          // the ear: a leaf below the horn, pointing out and back
+    ring("head", [8.42, 10.34, z * 2.0], [0.22, 0.12, z * 0.97], 0.92, 0.14, 0.07);     // the glaze folds round the horn's root
+    ring("head", [8.5, 10.39, z * 2.36], [0.36, 0.15, z * 0.92], 0.76, 0.12, 0.06);
     ball("head", [10.6, 7.15, z * 0.48], [0.32, 0.28, 0.3], 0, 0.12);         // rim of the nostril
   }
   cone("jaw", [8.5, 7.6, 0], [10.1, 6.6, 0], 0.66, 0.42, 0.22);
@@ -105,6 +124,10 @@ function listParts() {
       const most = Math.max(part.ra, part.rb);
       part.low = part.a.clone().min(part.b).addScalar(-most);
       part.high = part.a.clone().max(part.b).addScalar(most);
+    } else if (part.along || part.axis) {
+      const most = part.along ? Math.max(part.long, part.wide) : part.wide + part.thick;
+      part.low = part.c.clone().addScalar(-most);
+      part.high = part.c.clone().addScalar(most);
     } else {
       const most = part.half ? part.r.length() : Math.max(part.r.x, part.r.y, part.r.z);
       part.low = part.c.clone().addScalar(-most);
@@ -125,6 +148,21 @@ function measurePart(part, x, y, z) {
     return Math.hypot(x - a.x - bx * share, y - a.y - by * share, z - a.z - bz * share) - (part.ra + (part.rb - part.ra) * share);
   }
   const [dx, dy, dz] = [x - part.c.x, y - part.c.y, z - part.c.z];
+  if (part.axis) {
+    const {axis} = part;
+    const high = dx * axis.x + dy * axis.y + dz * axis.z;
+    return Math.hypot(Math.hypot(dx - axis.x * high, dy - axis.y * high, dz - axis.z * high) - part.wide, high) - part.thick;
+  }
+  if (part.along) {
+    const {along, across, flat} = part;
+    const s = (dx * along.x + dy * along.y + dz * along.z) / part.long;
+    const wide = part.wide * (1 - 0.8 * Math.min(1, Math.max(0, s)) ** 1.5);    // drawn out to a point
+    const u = (dx * across.x + dy * across.y + dz * across.z) / wide;
+    const w = (dx * flat.x + dy * flat.y + dz * flat.z) / part.thick;
+    const k0 = Math.hypot(s, u, w);
+    const k1 = Math.hypot(s / part.long, u / wide, w / part.thick);
+    return k1 > 0 ? (k0 * (k0 - 1)) / k1 : -part.thick;
+  }
   if (part.half) {
     const qx = Math.abs(dx * part.cos + dy * part.sin) - part.half.x;
     const qy = Math.abs(-dx * part.sin + dy * part.cos) - part.half.y;
