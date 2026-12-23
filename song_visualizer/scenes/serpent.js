@@ -28,8 +28,13 @@ const EXTRA_SPOTS = [[-14, 29, 1, 1.45], [15, 24, 3, 1.3], [-27, 17, 6, 1.7], [2
 const CALM_VIEWS = ["front", "eye", "spiral", "scales", "jaw", "far", "flowers", "low", "water", "three", "side"];          // of the coils in the middle
 const PLACE_ORDER = ["rest", "tower", "glide", "bridge", "arches", "swim", "column", "mist"];          // and of the snake elsewhere, turn and turn about
 const GUEST_VIEWS = ["front", "low", "three", "side", "far"];
-const STRIKE_WAYS = ["front", "below", "above", "past", "side"];          // each strike comes another way, from "front" on
+const STRIKE_WAYS = ["left", "water", "above", "past", "right"];          // each strike comes another way; the slow one comes from below
 const STRIKE_GROW = 1.25;               // the head that comes at the lens is larger than at rest
+const MOUTH = new THREE.Vector3(5.2, -1.2, 0);          // the middle of the open mouth in the head's own measure
+// how the lens sees each of the eight split heads' mouths as it lunges: each from another side and height
+const LUNGE_ANGLES = [{yaw: 0.7, pitch: 0.25, roll: -0.3}, {yaw: -0.9, pitch: 0.35, roll: 0.35}, {yaw: 0.55, pitch: -0.25, roll: -0.15},
+                      {yaw: -0.6, pitch: 0.45, roll: 0.1}, {yaw: 1.0, pitch: 0.15, roll: -0.5}, {yaw: -0.75, pitch: -0.2, roll: 0.45},
+                      {yaw: 0.5, pitch: 0.5, roll: 0.2}, {yaw: -1.05, pitch: 0.1, roll: -0.2}];
 
 export function buildSerpent({renderer, song, random}) {
   renderer.shadowMap.enabled = true;
@@ -88,7 +93,7 @@ export function buildSerpent({renderer, song, random}) {
   {
     let bag = [], guestBag = [], placeNumber = 0;
     const takenList = [...eventList.map(({from, to}) => [from, to]), [endFrom, song.seconds + 1],
-                       ...strikeList.map(({t}) => [beatAfter(t - 4 * beatLength, 0), beatAfter(t, 4)]), ...(slow ? [[slow.from, beatAfter(slow.to, 3)]] : [])].sort((one, two) => one[0] - two[0]);
+                       ...strikeList.map(({t}) => [beatAfter(t - 4 * beatLength, 0), beatAfter(t, 1)]), ...(slow ? [[slow.from, beatAfter(slow.to, 3)]] : [])].sort((one, two) => one[0] - two[0]);
     let from = 0;
     for (const [start, end] of [...takenList, [song.seconds + 1, song.seconds + 1]]) {
       while (start - from > 1.2) {
@@ -114,8 +119,9 @@ export function buildSerpent({renderer, song, random}) {
       }
       from = Math.max(from, end);
     }
-    strikeList.forEach((strike, number) => shotList.push({from: beatAfter(strike.t - 4 * beatLength, 0), to: beatAfter(strike.t, 4), name: "strike", strike, side: number % 2 ? -1 : 1}));
-    if (slow) shotList.push({from: slow.from, to: beatAfter(slow.to, 3), name: "slow", side: 1});
+    strikeList.forEach((strike, number) => shotList.push({from: beatAfter(strike.t - 4 * beatLength, 0), to: beatAfter(strike.t, 1), name: "strike", strike, side: number % 2 ? -1 : 1}));
+    // the slow strike is held for its beat too, then the snake is seen from the side until what comes next
+    if (slow) shotList.push({from: slow.from, to: beatAfter(slow.to, 1), name: "slow", side: 1}, {from: beatAfter(slow.to, 1), to: beatAfter(slow.to, 3), name: "three", side: 1});
     shotList.sort((one, two) => one.from - two.from);
     // the gate's chains burst where the song sings of breaking chains: in the second chorus, after the peak
     const gate = shotList.filter((shot) => (shot.name === "place" || CALM_VIEWS.includes(shot.name)) && shot.to - shot.from > 2.5)
@@ -270,46 +276,81 @@ export function buildSerpent({renderer, song, random}) {
   }
 
   // Where each way of striking is seen from, where the head draws back to, and what the body does behind it. Places are in the garden's measure.
-  // `eye` the lens, `look` what it looks at, `ready` the drawn back head, `place` whose way the body follows (none: the coils in the middle)
-  function readStrikeStage(way, mirror) {
-    const flip = (x) => x * mirror;
+  // `eye` the lens, `look` what it looks at, `ready` the drawn back head, `place` whose way the body follows (none: the coils in the middle).
+  // `yaw`, `pitch`: from which side and height of its own head the lens sees the gaping mouth; `roll`: how the head turns as it comes
+  function readStrikeStage(way) {
     const at = (place, x, y, z) => new THREE.Vector3((place ? PLACE_AT[place][0] : 0) + x, y, (place ? PLACE_AT[place][1] : 0) + z);
     const stages = {
-      front: {eye: [0, 7, 47], look: [0, 13.5, 0], ready: [0, 19, 1], fov: 46},
-      side: {eye: [flip(33), 9, 37], look: [0, 13.5, 6], ready: [flip(-7), 18, 4], fov: 46},
-      past: {eye: [flip(15), 8.5, 42], look: [flip(1), 13, 0], ready: [flip(-11), 18, 2], fov: 50},
-      below: {place: "swim", eye: [flip(4), 11, 27], look: [0, 1.5, 0], ready: [0, -11, -6], fov: 50, handle: new THREE.Vector3(0, 2, 0)},
-      above: {place: "arches", eye: [flip(9), 3.5, 36], look: [0, 20, 2], ready: [flip(-3), 28, 9], fov: 52, handle: new THREE.Vector3(0, 16, 0)},
+      left: {eye: [-6, 8, 46], look: [0, 13.5, 0], ready: [3, 19, 1], fov: 46, yaw: 0.65, pitch: 0.36, roll: [-0.3, 0.06]},
+      water: {place: "swim", eye: [4, 16, 29], look: [0, 3, 0], ready: [0, -11, -6], fov: 50, handle: new THREE.Vector3(0, 2, 0),
+              yaw: -0.7, pitch: 0.24, roll: [0.55, 0.14]},
+      above: {place: "arches", eye: [9, 3.5, 36], look: [0, 20, 2], ready: [-3, 28, 9], fov: 52, handle: new THREE.Vector3(0, 16, 0),
+              yaw: 0.6, pitch: -0.08, roll: [-0.35, 0.05]},
+      past: {eye: [15, 8.5, 42], look: [1, 13, 0], ready: [-11, 18, 2], fov: 50, yaw: 1.15, pitch: 0.14, roll: [0.25, -0.1]},
+      right: {eye: [22, 11, 40], look: [0, 13.5, 4], ready: [-7, 19, 2], fov: 46, yaw: -0.72, pitch: 0.3, roll: [-0.65, 0.12]},
+      below: {eye: [2, 5, 44], look: [0, 12, 4], ready: [0, 24, 10], fov: 42, yaw: 0.72, pitch: -0.05, roll: [0.6, 0.2]},
     };
     const stage_ = stages[way];
 
     return {...stage_, way, eye: at(stage_.place, ...stage_.eye), look: at(stage_.place, ...stage_.look), ready: at(stage_.place, ...stage_.ready)};
   }
 
-  // A strike at `at`: the head draws back and holds dead still, shoots at the lens within three frames, holds there with the mouth gaping, and
-  // goes back. `rest` is the head as it was, `stage_` the way it comes. Gives the pose and how far the body follows
-  function strikePose(rest, stage_, t, at, mirror) {
+  // Turns a head of the size `scale` so that the middle of its open mouth stands `dist` from the lens `lens` in the direction `way`. The lens
+  // is seen from the head `yaw` to its side and `pitch` above its level, so the mouth is never flat and upright before it
+  function frameMouth(lens, way, dist, {yaw, pitch, roll = 0}, scale) {
+    const seen = new THREE.Vector3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw));
+    const back = way.clone().negate();
+    const frameOf = (forward, turned) => {
+      const high = UP.clone().addScaledVector(forward, -UP.dot(forward)).normalize().applyAxisAngle(forward, turned);
+      return new THREE.Matrix4().makeBasis(forward, high, new THREE.Vector3().crossVectors(forward, high));
+    };
+    const turn = frameOf(back, roll).multiply(frameOf(seen, 0).transpose());
+    const target = lens.clone().addScaledVector(way, dist);
+
+    return {pos: target.clone().sub(MOUTH.clone().applyMatrix4(turn).multiplyScalar(scale)), dir: new THREE.Vector3(1, 0, 0).applyMatrix4(turn),
+            crown: new THREE.Vector3(0, 1, 0).applyMatrix4(turn), target: lens.clone().addScaledVector(way, Math.max(dist, 7))};          // what the lens looks at: never behind it
+  }
+
+  // Draws the head `pose` over to the framed one `reached` by the share `out`
+  function towardMouth(pose, reached, out) {
+    pose.pos.lerp(reached.pos, out);
+    pose.dir.lerp(reached.dir, out).normalize();
+    pose.crown = UP.clone().lerp(reached.crown, out).normalize();
+    pose.target = reached.target;
+  }
+
+  // A strike at `at`: the head draws back and holds dead still, then shoots at the lens, turning as it comes, and is held there for a beat.
+  // `rest` is the head as it was, `stage_` the way it comes. Gives the pose and how far the body follows
+  function strikePose(rest, stage_, t, at) {
     const u = t - at;
     const drawn = smooth(-1.5, -0.8, u);
-    const out = smooth(-0.09, 0.0, u) * (1 - smooth(0.55, 1.5, u));
+    const out = smooth(-0.22, 0.0, u);
     const toward = stage_.eye.clone().sub(stage_.ready).normalize();
-    // where it ends: close before the lens, turned a little so the fangs stand apart; "past" goes by the lens at something behind it
-    let reached, turned;
-    if (stage_.way === "past") {
-      const side = new THREE.Vector3().crossVectors(toward, UP).normalize().multiplyScalar(mirror);
-      turned = toward.clone().multiplyScalar(30).addScaledVector(side, 9).normalize();
-      // beside the lens first, then on behind it
-      reached = stage_.eye.clone().addScaledVector(side, 6.5).addScaledVector(toward, -19 + 17 * smooth(0.12, 0.6, u)).add(new THREE.Vector3(0, -0.5, 0));
-    } else {
-      turned = toward.clone().applyAxisAngle(UP, mirror * 0.2);
-      reached = stage_.eye.clone().addScaledVector(turned, -(HEAD_LONG * HEAD_SIZE * STRIKE_GROW + 3.6));
-      reached.y += 1.9;
+    const way = toward.clone().negate();
+    const full = isTall ? 19 : 13.5;
+    const near = smooth(-0.05, 0.45, u);          // it goes on coming while it is held
+    const angles = {yaw: stage_.yaw, pitch: stage_.pitch, roll: mix(...stage_.roll, smooth(-0.22, 0.4, u))};
+    let dist = full + 2.5 * (1 - near), closing = 0;
+    if (stage_.way === "above") {                 // the jaws close over the lens
+      closing = smooth(0.1, 0.45, u);
+      dist = mix(dist, -1.5, closing ** 1.6);
+      angles.pitch = mix(angles.pitch, 0, closing);
+      angles.roll += closing * 0.75;
     }
-    const pos = rest.pos.clone().lerp(stage_.ready, drawn).lerp(reached, out);
-    const dir = rest.dir.clone().lerp(toward, drawn).normalize().lerp(turned, out).normalize();
-    const open = Math.max(drawn * 0.22 * (1 - smooth(0.4, 0.9, u)), smooth(-0.12, -0.01, u) * (1 - smooth(0.6, 1.25, u)));
+    if (stage_.way === "below") dist -= near * 1.5;
+    if (stage_.way === "past") dist = mix(full + 8, 9.5, smooth(-0.05, 0.48, u));
+    const reached = frameMouth(stage_.eye, way, dist, angles, HEAD_SIZE * STRIKE_GROW);
+    const across = new THREE.Vector3().crossVectors(way, UP).normalize();
+    const shift = new THREE.Vector3();
+    if (stage_.way === "past") shift.addScaledVector(across, mix(-4, 7, smooth(-0.05, 0.48, u)));
+    if (stage_.way === "below") shift.y = mix(4.5, -1, near);          // the fangs come down over the lens
+    reached.pos.add(shift);
+    reached.target.add(shift);
+    const pose = {pos: rest.pos.clone().lerp(stage_.ready, drawn), dir: rest.dir.clone().lerp(toward, drawn).normalize(), shut: 0, tongue: 0};
+    towardMouth(pose, reached, out);
+    const open = Math.max(drawn * 0.22, smooth(-0.2, -0.02, u)) * (1 - closing * 0.55);
 
-    return {pos, dir, open, shut: 0, tongue: 0, drawn, out, grow: mix(1, STRIKE_GROW, stage_.way === "past" ? 0 : out)};
+    return {...pose, open, drawn, out, closing, lift: (stage_.lift ?? 0) * out, grow: mix(1, STRIKE_GROW, out)};
   }
 
   // A body on a place's way `pointAt`: a neck curves from the head into the way, `from` units along it, and the rest follows the way.
@@ -325,13 +366,19 @@ export function buildSerpent({renderer, song, random}) {
   function aimStrike(stage_, pose, t, at, result) {
     const thrown = smooth(0.0, 0.13, t - at) * (1 - smooth(0.45, 1.6, t - at));
     const toward = stage_.eye.clone().sub(stage_.ready).normalize();
-    eye.copy(stage_.eye).addScaledVector(toward, stage_.way === "past" ? 0 : thrown * 4);
-    look.copy(stage_.look).lerp(pose.pos.clone().addScaledVector(pose.dir, 6), stage_.way === "past" ? pose.out * 0.35 : Math.max(pose.out * 0.8, isTall ? 0.6 : 0));
-    if (t >= at) result.shake += Math.exp(-(t - at) * 3.5) * 1.8;
+    eye.copy(stage_.eye).addScaledVector(toward, stage_.way === "past" || pose.closing > 0 ? 0 : thrown * 1.5);
+    const head_ = pose.pos.clone().addScaledVector(pose.dir, 6);
+    look.copy(stage_.look).lerp(head_, isTall ? 0.6 : 0).lerp(pose.target.clone().add(new THREE.Vector3(0, stage_.way === "past" ? 2.2 : 0.7, 0)), pose.out * (stage_.way === "past" ? 0.85 : 1));
+    if (t >= at) result.shake += Math.exp(-(t - at) * 3.5) * 1.1;
     result.strikeAt = at;
-    result.mouth = stage_.eye.clone().addScaledVector(toward, -9);
+    result.mouth = pose.target;
     result.aim = stage_.eye;
     result.way = stage_.way;
+    result.close = pose.out > 0.3;
+    if (pose.closing > 0) {
+      result.swallow = pose.closing;
+      result.dark = smooth(0.55, 1, pose.closing) * 0.88;          // inside its mouth it goes dark
+    }
     return stage_.fov;
   }
 
@@ -341,14 +388,10 @@ export function buildSerpent({renderer, song, random}) {
     out: smooth(at - 0.09, at, t) * (hold ? 1 : 1 - smooth(at + 0.13, at + 0.42, t)),
     open: smooth(at - 0.13, at - 0.02, t) * (hold ? 1 : 1 - smooth(at + 0.22, at + 0.48, t)),
   });
-  // Moves a head of the size `scale` by its lunge `go` towards the lens at `aim`, its snout stopping `short` before it
-  function lungeHead(pose, aim, go, scale, short) {
-    const toward = aim.clone().sub(pose.pos).normalize();
-    pose.pos.addScaledVector(toward, -5 * go.drawn);
-    const reached = aim.clone().addScaledVector(toward, -(HEAD_LONG * scale + short));
-    reached.y += 2.2 * clamp(short / 3);
-    pose.pos.lerp(reached, go.out);
-    pose.dir.lerp(toward, go.out).normalize();
+  // Moves a head by its lunge `go`: drawn back from the lens at `aim`, then over to the framed pose `reached`
+  function lungeHead(pose, aim, go, reached) {
+    pose.pos.addScaledVector(aim.clone().sub(pose.pos).normalize(), -5 * go.drawn);
+    towardMouth(pose, reached, go.out);
   }
 
   function lieHead(t) {
@@ -460,7 +503,7 @@ export function buildSerpent({renderer, song, random}) {
   }
   // the water bursts where it breaks through, the chains where they break, and dust where a strike stops
   strikeList.forEach((strike) => {
-    if (strike.way !== "below") return;
+    if (strike.way !== "water") return;
     const [x, z] = PLACE_AT.swim;
     for (let number = 0; number < 7; number += 1) {
       sparkList.push({x: x + (random() - 0.5) * 9, y: 0.3, z: z + 4 + (random() - 0.5) * 8, t: strike.t - 0.08 + number * 0.03, colour: number % 2 ? 0xbfe4ff : 0x88b8e0, count: 130, speed: 26, life: 1.4, size: 0.6, lift: 2.4});
@@ -675,9 +718,9 @@ export function buildSerpent({renderer, song, random}) {
         if (shot.place === "gate") result.burst = t - shot.burst;
       } else if (shot.name === "strike") {
         const at = shot.strike.t;
-        const stage_ = readStrikeStage(shot.strike.way, shot.side);
+        const stage_ = readStrikeStage(shot.strike.way);
         const way = stage_.place && places.readWay(stage_.place, since * 0.1, t, {beats: beatsAt(t)});
-        pose = strikePose(way ? {...rest, ...way} : rest, stage_, t, at, shot.side);
+        pose = strikePose(way ? {...rest, ...way} : rest, stage_, t, at);
         point = way ? along(pose.pos, pose.dir, way.pointAt, 18, stage_.handle) : null;
         result.fov = aimStrike(stage_, pose, t, at, result);
         result.place = stage_.place ?? null;
@@ -686,9 +729,10 @@ export function buildSerpent({renderer, song, random}) {
         const come = smooth(0, long - 3, since);
         const slowRest = {...rest, pos: new THREE.Vector3(Math.sin(since * 0.75) * 6 * (1 - come * 0.75), mix(12.5, 15.5, come), mix(2, 13, come)),
                           dir: new THREE.Vector3(Math.sin(since * 0.75 + 1) * 0.35 * (1 - come), -0.1, 1).normalize(), tongue: Math.max(0, Math.sin(since * 2.2)) ** 6 * (since < long - 2.5 ? 1 : 0)};
-        const stage_ = {way: "front", eye: new THREE.Vector3(3, 13, 46), look: new THREE.Vector3(0, mix(11.5, 14, clamp(since / long)), 4),
-                        ready: new THREE.Vector3(0, 21, 8), fov: mix(44, 37, clamp(since / long))};
-        pose = strikePose(slowRest, stage_, t, dropStrike.t, 1);
+        const stage_ = readStrikeStage("below");
+        stage_.look.y = mix(11.5, 14, clamp(since / long));
+        stage_.fov = mix(44, stage_.fov, smooth(0, long, since));
+        pose = strikePose(slowRest, stage_, t, dropStrike.t);
         result.shake = 0;
         result.fov = aimStrike(stage_, pose, t, dropStrike.t, result);
       } else result.fov = VIEWS[shot.name]({since, side: shot.side, rest, shot});
@@ -763,18 +807,20 @@ export function buildSerpent({renderer, song, random}) {
       const pose = restHead(t);
       pose.pos.lerp(new THREE.Vector3(Math.sin(beatsAt(t) * Math.PI / 8) * 2, isTall ? 43 : 34, 7), up);
       pose.dir.lerp(eye.clone().sub(pose.pos).normalize(), 0.65).normalize();
-      // the last lunge ends with the lens in its throat
+      // the last lunge: its fangs stand left and right, and the lens goes on into its dark throat
       const swallow = smooth(hydraHit + 0.35, hydraHit + 1.5, t);
-      lungeHead(pose, eye, last, HEAD_SIZE * 1.9, mix(3.2, -7.5, swallow));
+      lungeHead(pose, eye, last, frameMouth(eye, pose.pos.clone().sub(eye).normalize(), mix(isTall ? 25 : 20, -1.5, swallow),
+                {yaw: mix(0.32, 0.04, swallow), pitch: mix(0.28, 0, swallow), roll: mix(-0.45, 0.22, swallow)}, HEAD_SIZE * 1.9));
       pose.open = Math.max(kick * 0.4 * (1 - last.drawn), last.drawn * 0.4, last.open) * up;
       pose.tongue = 0;
       pose.grow = mix(1.4, 1.9, last.out);
-      look.lerp(pose.pos.clone().addScaledVector(pose.dir, 9), last.out);
+      look.lerp(pose.target, last.out);
       for (const at of lungeList) if (t >= at) result.shake += Math.exp(-(t - at) * 5) * 0.9;
       result.pose = pose;
       result.rise = rise;
       result.hydra = count;
       result.swallow = last.out;
+      result.dark = smooth(0.45, 1, swallow) * 0.62;          // down its throat it goes dark
       result.point = throne(pose.pos, pose.dir, t, {swing: 0.35, rise});
       result.fov = isTall ? 57 : 54;
       result.mood = "storm";
@@ -796,6 +842,9 @@ export function buildSerpent({renderer, song, random}) {
       result.point = throne(rest.pos, rest.dir, event.from, {swing: 0.8});
       const go = smooth(0.4, lightFrom - event.from, u);
       eye.set(mix(15, -30, go), mix(9, 36, go), mix(30, 56, go));
+      // it turns its gape aside of the lens as the lens goes round, so the open mouth is never flat before it
+      const aside = eye.clone().sub(rest.pos).setY(0).normalize().applyAxisAngle(UP, -0.7);
+      rest.dir.lerp(aside, smooth(0, 0.5, u)).normalize();
       look.copy(rest.pos).lerp(new THREE.Vector3(0, 5, 0), smooth(0.1, 0.8, go));
       result.fov = 46 + go * 6;
       result.shake = 0.12 + kick * 0.4;
@@ -807,6 +856,7 @@ export function buildSerpent({renderer, song, random}) {
       const broke = t - breakAt;
       pose.pos.y -= smooth(0, 1.6, broke) * 16;
       pose.open = broke > 0 ? 1 : 0.12 + kick * 0.3;
+      if (broke > 0) pose.dir.applyAxisAngle(UP, smooth(0, 0.4, broke) * 0.75);          // its roar is seen from the side
       result.pose = pose;
       result.point = mountainAt(pose.pos, squeeze, t);
       result.mountain = Math.max(0, broke);
@@ -829,7 +879,8 @@ export function buildSerpent({renderer, song, random}) {
   function placeHead(part, pose, t) {
     part.position.copy(pose.pos);
     part.scale.setScalar(HEAD_SIZE);          // the views that ask the head where its eye and fangs are need it at its shown size
-    crown.copy(UP).addScaledVector(pose.dir, -UP.dot(pose.dir)).normalize();
+    crown.copy(pose.crown ?? UP);
+    crown.addScaledVector(pose.dir, -crown.dot(pose.dir)).normalize();
     side.crossVectors(pose.dir, crown);
     basis.makeBasis(pose.dir, crown, side);
     part.quaternion.setFromRotationMatrix(basis);
@@ -913,6 +964,34 @@ export function buildSerpent({renderer, song, random}) {
     if (broke > 0) dust.show(broke);
   }
 
+  // No column stands in the middle of the picture: not before a mouth that strikes, and none at all, near or far, where the snake comes out of
+  // the mist
+  let uprightList = null;
+  const box = new THREE.Box3(), boxSize = new THREE.Vector3(), boxMiddle = new THREE.Vector3();
+  function clearSight(state) {
+    uprightList ??= [garden, ...places.group.children].flatMap((holder) => holder.children).flatMap((part) => {
+      box.setFromObject(part);
+      box.getSize(boxSize);
+      box.getCenter(boxMiddle);
+      const wide = Math.max(boxSize.x, boxSize.z);
+      // columns, broken stumps and dead trees: whatever stands higher than it is wide
+      const isUpright = boxSize.y > wide * 2.2 || (boxSize.y > 3 && boxSize.y > wide * 0.9 && wide < 14);
+      return isUpright ? [{part, x: boxMiddle.x, z: boxMiddle.z, wide: wide / 2}] : [];
+    });
+    for (const {part} of uprightList) if (part.parent !== garden) part.visible = true;
+    const isMist = state.place === "mist" && state.name === "place";
+    if (!isMist && state.strikeAt === undefined) return;
+    const aim = isMist ? {x: PLACE_AT.mist[0], z: PLACE_AT.mist[1]} : state.mouth;
+    const toward = Math.atan2(aim.x - eye.x, aim.z - eye.z);
+    const reach = Math.hypot(aim.x - eye.x, aim.z - eye.z) + 6;
+    for (const {part, x, z, wide} of uprightList) {
+      const far = Math.hypot(x - eye.x, z - eye.z);
+      const off = Math.atan2(x - eye.x, z - eye.z) - toward;
+      const half = Math.atan2(wide, Math.max(1, far));
+      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) - half < (isMist ? 0.11 : 0.3) && (isMist || far < reach)) part.visible = false;
+    }
+  }
+
   function draw(t, now, {isDry = false} = {}) {
     const state = frame(t);
     const {pose, name} = state;
@@ -946,7 +1025,7 @@ export function buildSerpent({renderer, song, random}) {
     placeHead(head, pose, t);
     head.visible = !inVein;
     head.scale.setScalar(state.girth * HEAD_SIZE * (pose.grow ?? 1));
-    head.pose({open: pose.open, shut: pose.shut, tongue: pose.tongue, fire: 1 + kick * 0.6, time: t});
+    head.pose({open: pose.open, shut: pose.shut, tongue: pose.tongue, fire: 1 + kick * 0.6, time: t, lift: pose.lift});
     const bandOf = levelAt(t);
     hood.show(body, bandOf, {rise: name === "end" ? 0.2 : 1, girth: state.girth});
     flowers.show(bandOf, {shine: clamp(venom.glow.value, 0.45, 0.95), share: beat.share});
@@ -964,8 +1043,11 @@ export function buildSerpent({renderer, song, random}) {
       const dir = eye.clone().sub(spot).normalize().lerp(new THREE.Vector3(Math.sign(across) * 0.45, -0.1, 1).normalize(), 0.3).normalize();
       const own = {pos: spot, dir};
       const go = lunge(t, lungeList[number]);
-      lungeHead(own, eye, go, Math.max(size, 1.75), 3.0);
-      const scale = mix(size, Math.max(size, 1.75), go.out);
+      const big = Math.max(size, 1.75);
+      // it comes along its own side of the picture
+      const way = spot.clone().sub(eye).normalize().lerp(look.clone().sub(eye).normalize(), 0.35).normalize();
+      lungeHead(own, eye, go, frameMouth(eye, way, isTall ? 21 : 15, LUNGE_ANGLES[number], big));
+      const scale = mix(size, big, go.out);
       placeHead(extra.head, own, t);
       extra.head.scale.setScalar(Math.max(0.01, grow) * scale);
       extra.head.pose({open: Math.max(kick * 0.4 * ((beat.number + number) % 2), go.drawn * 0.4, go.open), fire: 1 + kick * 0.5, time: t});
@@ -1026,6 +1108,7 @@ export function buildSerpent({renderer, song, random}) {
       // and for the nine heads, the pool's front columns, which would stand before a lunging mouth
       part.visible = (!atMountain || far < 12 || off > 0.38) && !(name === "hydra" && part.position.z > 20 && far < 48);
     }
+    clearSight(state);
 
     if (inVein) vein.show(t, {light: state.inVein.light, pump: state.inVein.pump, reached: state.inVein.d});
     if (atMountain) mountain.show(state.mountain);
@@ -1051,7 +1134,7 @@ export function buildSerpent({renderer, song, random}) {
       ring.set(item?.from.x ?? 0, item?.from.z ?? 0, item?.land ?? -100, item ? 1 : 0);
     });
     // while the head waits under the water, rings show where it is
-    if (state.way === "below" && t < state.strikeAt) {
+    if (state.way === "water" && t < state.strikeAt) {
       water.uniforms.drops.value.forEach((ring, number) => {
         const born = state.strikeAt - 1.1 + number * 0.19;
         ring.set(PLACE_AT.swim[0] + Math.sin(number * 2.4) * 1.6, PLACE_AT.swim[1] + 2 + Math.cos(number * 1.7) * 2, born, 1);
@@ -1072,7 +1155,11 @@ export function buildSerpent({renderer, song, random}) {
     flashPlane.material.uniforms.power.value = state.flash;
     flashPlane.material.uniforms.colour.value.copy(venom.one.value).lerp(colour.set(0xffffff), 0.6);
     if (name === "vein") flashPlane.material.uniforms.colour.value.copy(venom.one.value).multiplyScalar(0.5);          // no pale frame inside the body
-    flashPlane.visible = state.flash > 0.004;
+    if (state.dark > state.flash) {
+      flashPlane.material.uniforms.power.value = state.dark;
+      flashPlane.material.uniforms.colour.value.set(0x0c0116);
+    }
+    flashPlane.visible = flashPlane.material.uniforms.power.value > 0.004;
     stage.bloom.strength = inVein ? 0.22 + kick * 0.15 : 0.4 + kick * 0.2 + (state.shedTo > 0 ? 0.08 : 0);
     stage.bloom.threshold = inVein ? 0.9 : 0.92;
     let split = now.drop * 0.2 + (name === "hydra" || atMountain ? kick * 0.3 : 0);
@@ -1083,7 +1170,7 @@ export function buildSerpent({renderer, song, random}) {
   // Whether the head is outside the picture in a view that follows it
   function probe() {
     if (["scales", "jaw", "eye", "vein"].includes(current.name)) return null;
-    if (current.swallow > 0) return null;
+    if (current.swallow > 0 || current.close) return null;          // a mouth that strikes fills the picture and more
     // a strike may come from under the water, and one goes past the lens
     if (current.strikeAt !== undefined && (shown.pos.y < 0 || current.way === "past")) return null;
     const sceneFov = camera.fov;
@@ -1114,7 +1201,7 @@ export function buildSerpent({renderer, song, random}) {
       if (!part.visible || current.name === "jaw" || (current.swallow > 0 && part === head)) continue;          // the last one swallows the lens
       part.updateMatrixWorld();
       const local = part.worldToLocal(at.clone());          // in the head's own units, so its scale is already taken out
-      if (local.x > -0.4 && local.x < HEAD_LONG + 0.3 && Math.abs(local.y) < 1.8 && Math.abs(local.z) < 3) hit.push("head");
+      if (local.x > -0.4 && local.x < HEAD_LONG + 0.3 && Math.abs(local.y) < 1.8 && Math.abs(local.z) < 3 * (part.wide ?? 1)) hit.push("head");
     }
     if (current.mountain >= 0) {
       if (at.y < MOUNTAIN_HIGH + 3 && Math.hypot(at.x, at.z) < mountainWide(at.y) + 3) hit.push("mountain");

@@ -32,7 +32,8 @@ function buildVessel(pointAt, long, radius, rings, sides, material) {
       const angle = (side / sides) * Math.PI * 2;
       const d = share * long;
       const lump = 1 + 0.2 * Math.sin(angle * 3 + d * 0.21) * Math.sin(d * 0.13 + angle) + 0.12 * Math.sin(angle * 5 - d * 0.37) - 0.3 * Math.max(0, Math.sin(d * 0.36 + Math.sin(angle * 2) * 1.4)) ** 6;
-      const wide = radius * lump * (long === VEIN_LONG ? 1 + 1.7 * smooth(VEIN_LONG - 75, VEIN_LONG - 5, d) : 1);          // the way opens into the heart's chamber
+      // the way opens into the heart's chamber, and at its end flares past the chamber's own wall, so no edge of it is ever seen
+      const wide = radius * lump * (long === VEIN_LONG ? 1 + 1.7 * smooth(VEIN_LONG - 75, VEIN_LONG - 5, d) + 8 * smooth(VEIN_LONG - 14, VEIN_LONG, d) : 1);
       position.push(here.x + (across.x * Math.cos(angle) + up.x * Math.sin(angle)) * wide, here.y + (across.y * Math.cos(angle) + up.y * Math.sin(angle)) * wide,
                     here.z + (across.z * Math.cos(angle) + up.z * Math.sin(angle)) * wide);
       coord.push(d, side / sides);
@@ -78,21 +79,27 @@ export function buildVeinWorld(random) {
         vec3 n = normalize(vN);
         n *= sign(dot(n, vV) + 1e-4);
         vec3 tangentX = normalize(dFdx(-vV)), tangentY = normalize(dFdy(-vV));
-        n = normalize(n - (tangentX * dFdx(high) / max(length(dFdx(vV)), 1e-4) + tangentY * dFdy(high) / max(length(dFdy(vV)), 1e-4)) * 0.55);
+        n = normalize(n - (tangentX * dFdx(high) / max(length(dFdx(vV)), 1e-4) + tangentY * dFdy(high) / max(length(dFdy(vV)), 1e-4)) * 0.3);
         float facing = abs(dot(n, normalize(vV)));
         float ring = exp(-5.0 * fract(d / 46.0 - beats));
         float far = length(vV);
         vec3 tint = mix(one, two, smoothstep(0.3, 0.7, noise3(vec3(d * 0.02, 1.0, 2.0))));
-        float wet = pow(max(dot(n, normalize(normalize(vV) + vec3(0.4, 0.5, 0.3))), 0.0), 40.0) + pow(max(dot(n, normalize(vec3(-0.5, -0.3, 0.8))), 0.0), 60.0);
+        float wet = pow(max(dot(n, normalize(normalize(vV) + vec3(0.4, 0.5, 0.3))), 0.0), 9.0) * 0.22;          // damp tissue, no hard shine
+        // small vessels that branch through the wall, dark against the light behind it
+        float twig = 1.0 - smoothstep(0.0, 0.03, abs(noise3(warp * 2.4 + 5.0) - 0.5));
+        float hair = (1.0 - smoothstep(0.0, 0.04, abs(noise3(warp * 6.5 + 11.0) - 0.5))) * smoothstep(0.35, 0.65, cloud);
+        float behind = smoothstep(0.3, 0.8, fbm3(warp * 0.8 + 3.0)) * (1.0 - ridge * 0.7);
         // the poison behind the wall shines through where the tissue is thin, and the vessels stand dark before it
         float thin = smoothstep(0.5, 0.75, fbm3(warp * 0.55 + vec3(beats * 0.15, 0.0, 0.0))) * (1.0 - ridge);
         vec3 colour = vec3(0.2, 0.025, 0.14) * (0.12 + pow(facing, 2.0) * (0.55 + cloud));
         colour += tint * thin * (0.22 + ring * 1.1);
         colour *= 1.0 - (web * 0.8 + fine * 0.4) * 0.85;
         colour += tint * web * thin * (0.1 + ring * 0.7);
-        colour *= 1.0 - fold * 0.65;
-        colour += vec3(0.25, 0.04, 0.3) * pow(1.0 - facing, 3.0) * (0.5 + ring);
-        colour += vec3(0.8, 0.9, 1.0) * wet * (0.35 + cloud * 0.6);
+        colour *= 1.0 - fold * 0.55;
+        colour += vec3(0.42, 0.045, 0.2) * behind * behind * (0.6 + ring * 0.5);          // light coming through the thin wall from behind
+        colour = mix(colour, vec3(0.035, 0.0, 0.035), max(twig * 0.75, hair * 0.5));
+        colour += vec3(0.25, 0.04, 0.3) * pow(1.0 - facing, 3.0) * (0.3 + ring * 0.6);
+        colour += vec3(0.75, 0.6, 0.85) * wet * (0.25 + cloud * 0.5);
         // where the way forks, the other vein's round mouth opens in the wall: dark, ringed with light, its own rings running away
         for (int k = 1; k <= 6; k++) {
           float fork = float(k);
@@ -375,42 +382,87 @@ export function buildShards(random, count = 1300) {
   return mesh;
 }
 
-const SPRAY = 110;
+const UPWARD = new THREE.Vector3(0, 1, 0);
+const SPRAY = 44;
+const NEAR_SPRAY = 9;           // drops close before the lens, out of focus
 
-// Drops of venom flung at the lens by a strike: each flies from the mouth, past the lens and falls. `show(t, at, from, towards)`
+// Drops of venom flung at the lens by a strike: round glass drops with light in them, a few of them close to the lens and out of focus.
+// `show(t, at, from, towards)`
 export function buildSpray(random) {
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.85}), SPRAY);
-  mesh.frustumCulled = false;
-  const seedList = Array.from({length: SPRAY}, () => [random() - 0.5, random() - 0.5, random() - 0.5, random()]);
+  const group = new THREE.Group();
+  const glass = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.ShaderMaterial({
+    uniforms: {one: venom.one}, transparent: true, depthWrite: false,
+    vertexShader: `varying vec3 vNormal_, vView;
+      void main() { vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vNormal_ = normalMatrix * mat3(instanceMatrix) * normal; vView = -seen.xyz;
+        gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `uniform vec3 one; varying vec3 vNormal_, vView;
+      void main() {
+        vec3 n = normalize(vNormal_), view = normalize(vView);
+        float facing = max(dot(n, view), 0.0), rim = pow(1.0 - facing, 2.0);
+        float glint = pow(max(dot(n, normalize(vec3(-0.45, 0.6, 0.66))), 0.0), 70.0);
+        float inside = pow(max(dot(n, normalize(vec3(0.3, -0.5, 0.81))), 0.0), 9.0);          // light gathered at the far side of the drop
+        vec3 colour = one * (0.1 + rim * 0.55 + inside * 1.9) + vec3(1.8) * glint + vec3(0.4, 0.55, 0.8) * rim * rim;
+        gl_FragColor = vec4(colour, clamp(0.55 + rim * 0.45 + inside * 0.45 + glint, 0.0, 1.0));
+      }`,
+  }), SPRAY);
+  const soft = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: {one: venom.one, fade: {value: 1}}, transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 vAt;
+      void main() { vAt = position.xy; vec4 seen = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); seen.xy += position.xy * length(instanceMatrix[0].xyz);
+        gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `uniform vec3 one; uniform float fade; varying vec2 vAt;
+      void main() {
+        float far = length(vAt);
+        float edge = smoothstep(1.0, 0.4, far), ring = smoothstep(0.25, 0.7, far) * edge;          // out of focus: no hard rim anywhere
+        float glint = smoothstep(0.55, 0.0, length(vAt - vec2(-0.26, 0.3)));
+        float inside = smoothstep(0.85, 0.0, length(vAt - vec2(0.18, -0.26)));
+        gl_FragColor = vec4(one * (0.3 + ring * 0.6 + inside * 0.8) + vec3(glint * 0.7), edge * (0.16 + ring * 0.22 + inside * 0.14 + glint * 0.35) * fade);
+      }`,
+  }), NEAR_SPRAY);
+  for (const mesh of [glass, soft]) { mesh.frustumCulled = false; group.add(mesh); }
+  const seedList = Array.from({length: SPRAY + NEAR_SPRAY}, () => [random() - 0.5, random() - 0.5, random() - 0.5, random()]);
   const part = new THREE.Object3D();
-  const way = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  mesh.show = (t, at, from, towards) => {
+  const way = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), across = new THREE.Vector3(), high = new THREE.Vector3();
+  group.show = (t, at, from, towards) => {
     const age = t - at;
-    mesh.visible = age >= 0 && age < 1.6;
-    if (!mesh.visible) return;
-    mesh.material.color.copy(venom.one.value).multiplyScalar(0.75);
+    group.visible = age >= 0 && age < 1.6;
+    if (!group.visible) return;
+    way.subVectors(towards, from);
+    const far = way.length();
+    way.normalize();
+    across.crossVectors(way, up).normalize();
+    const above = new THREE.Vector3().crossVectors(across, way);
     seedList.forEach(([a, b, c, d], number) => {
-      way.subVectors(towards, from);
-      const far = way.length();
-      way.normalize();
       // fast at first and slowed by the air, spread wide, and pulled down
-      const gone = (1 - Math.exp(-age * 2.6)) / 2.6 * (far * (1.6 + d * 2.2));
-      part.position.copy(from).addScaledVector(way, gone);
-      part.position.x += a * gone * 0.9;
-      part.position.y += b * gone * 0.7 - age * age * 7;
-      part.position.z += c * gone * 0.9;
-      way.multiplyScalar(far).add(up.set(a * far * 0.9, b * far * 0.7 - age * 14, c * far * 0.9)).normalize();
-      part.quaternion.setFromUnitVectors(up.set(0, 1, 0), way);
-      // thin threads and beads: never a disc that covers the mouth
-      const size = (0.02 + d * d * d * 0.09) * smooth(1.6, 0.9, age) * smooth(1.5, 6, part.position.distanceTo(towards)) * smooth(0.6, 4.5, part.position.distanceTo(from));
-      part.scale.set(size, size * (1 + 9 * Math.exp(-age * 2)), size);
-      part.updateMatrix();
-      mesh.setMatrixAt(number, part.matrix);
+      const slowed = (1 - Math.exp(-age * 2.6)) / 2.6;
+      if (number < SPRAY) {
+        const gone = slowed * far * (1.3 + d * 2.0);
+        part.position.copy(from).addScaledVector(way, gone);
+        part.position.x += a * gone * 0.95;
+        part.position.y += b * gone * 0.75 - age * age * 6;
+        part.position.z += c * gone * 0.95;
+        const size = (0.05 + d * d * d * 0.17) * smooth(1.6, 0.9, age) * smooth(1.5, 5, part.position.distanceTo(towards)) * smooth(0.6, 4, part.position.distanceTo(from));
+        // drawn out along its flight
+        part.quaternion.setFromUnitVectors(UPWARD, high.subVectors(part.position, from).normalize());
+        part.scale.set(size * 0.85, size * (1.45 + 1.4 * Math.exp(-age * 5)), size * 0.85);
+        part.updateMatrix();
+        glass.setMatrixAt(number, part.matrix);
+      } else {
+        // close to the lens, round the edge of the picture: they never cover the mouth
+        const turn = (number - SPRAY) * 2.4 + a * 2, out = 0.24 + Math.abs(b) * 0.3;
+        const near = Math.max(2.6, far * (1 - 0.72 - d * 0.18 + 0.1 * (1 - smooth(0, 0.5, age))));
+        part.position.copy(towards).addScaledVector(way, -near).addScaledVector(across, Math.cos(turn) * out * near).addScaledVector(above, Math.sin(turn) * out * near * 0.65 - age * age);
+        part.quaternion.identity();
+        part.scale.setScalar((0.035 + d * d * 0.045) * near);
+        part.updateMatrix();
+        soft.setMatrixAt(number - SPRAY, part.matrix);
+      }
     });
-    mesh.instanceMatrix.needsUpdate = true;
+    soft.material.uniforms.fade.value = smooth(0, 0.08, age) * smooth(1.6, 0.8, age);
+    glass.instanceMatrix.needsUpdate = soft.instanceMatrix.needsUpdate = true;
   };
 
-  return mesh;
+  return group;
 }
 
 export const MOUNTAIN_HIGH = 66;

@@ -7,6 +7,7 @@ import {buildMouth} from "./serpent-mouth.js";
 
 export const HEAD_LONG = 8;              // from the neck to the snout, in units of the head's own shape
 export const HEAD_SIZE = 1.3;            // how much larger than its own shape the head is shown
+export const WIDE = 1.85;                // how much broader the head is when it gapes fully
 const HINGE = new THREE.Vector3(1.1, -0.42, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const FORWARD_AXIS = new THREE.Vector3(0, 0, 1);          // the axis the jaws turn round
@@ -218,9 +219,9 @@ export function buildHead() {
   });
 
   // the forked tongue
-  const tongueMaterial = new THREE.MeshPhysicalMaterial({color: 0x14061c, roughness: 0.25, clearcoat: 1, emissive: 0x0c0214});
+  const tongueMaterial = new THREE.MeshPhysicalMaterial({color: 0x351052, roughness: 0.25, clearcoat: 1, emissive: 0x1c0430});
   const tongue = new THREE.Group();
-  tongue.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(), new THREE.Vector3(2.4, 0, 0)), 8, 0.13, 8), tongueMaterial));
+  tongue.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0.8, 0.28, 0.1], [1.6, 0.12, -0.08], [2.4, 0, 0]].map((spot) => new THREE.Vector3(...spot))), 24, 0.14, 10), tongueMaterial));
   for (const half of [-1, 1]) {
     const tine = new THREE.Mesh(buildSpike([[0, 0, 0], [0.7, 0.05, half * 0.3], [1.4, 0, half * 0.75]], 0.13, 8, 14), tongueMaterial);
     tine.position.x = 2.4;
@@ -229,10 +230,19 @@ export function buildHead() {
   group.add(tongue);
   group.traverse((part) => { part.frustumCulled = false; });
 
-  group.pose = ({open = 0, shut = 0, tongue: flick = 0, fire = 1, time = 0} = {}) => {
-    upper.rotation.z = open * 0.5;
+  // `lift` raises the upper jaw further, for a mouth seen from below
+  group.pose = ({open = 0, shut = 0, tongue: flick = 0, fire = 1, time = 0, lift = 0} = {}) => {
+    // as it gapes a viper's head spreads into a broad triangle; the upper jaw stays nearly level, so its scales and eyes are seen above the
+    // mouth, and the lower one, shorter, drops
+    const spread = smooth(0.12, 0.85, open);
+    const wide = mix(1, WIDE, spread);
+    upper.rotation.z = open * (0.16 + lift);
     lower.rotation.z = -open * 0.92;
-    mouth.pose(open, fire);
+    upper.scale.set(1, 1, wide);
+    lower.scale.set(mix(1, 0.82, spread), 1, wide);
+    for (const {socket} of eyeList) socket.scale.set(1 + spread * 0.3, 1 + spread * 0.3, 1 / mix(1, 1.45, spread));          // the eyes start out of a gaping head
+    group.wide = wide;
+    mouth.pose(open, fire, time, wide);
     eyeMaterial.uniforms.fire.value = fire;
     for (const {lidList} of eyeList) {
       for (const {lid, end} of lidList) lid.rotation.x = end > 0 ? mix(-0.5, 1.05, shut) : mix(Math.PI + 0.5, Math.PI - 1.05, shut);
@@ -240,13 +250,13 @@ export function buildHead() {
     tongue.visible = flick > 0.02 && open < 0.15;
     tongue.position.set(HEAD_LONG * 0.93 - 2.2 * (1 - flick), -0.14, 0);
     tongue.rotation.z = Math.sin(time * 23) * 0.22 * flick;
-    // when the mouth gapes the tongue lies out of its sheath on the floor
+    // when the mouth gapes the forked tongue reaches out over the lower jaw
     if (open >= 0.15) {
       tongue.visible = true;
-      tongue.position.set(HEAD_LONG * 0.67, -0.55, 0).sub(HINGE).applyAxisAngle(FORWARD_AXIS, lower.rotation.z).add(HINGE);
-      tongue.rotation.z = lower.rotation.z + 0.05 + Math.sin(time * 11) * 0.06;
+      tongue.position.set(HEAD_LONG * 0.5, -0.68, 0).sub(HINGE).applyAxisAngle(FORWARD_AXIS, lower.rotation.z).add(HINGE);
+      tongue.rotation.z = lower.rotation.z + 0.13 + Math.sin(time * 11) * 0.07;
     }
-    tongue.scale.setScalar(open >= 0.15 ? 0.6 : 1);
+    tongue.scale.set(open >= 0.15 ? 1.05 : 1, 1, open >= 0.15 ? 1.6 : 1);
   };
   group.pose();
   // where a fang's tip is in the world, for the drop that falls from it
