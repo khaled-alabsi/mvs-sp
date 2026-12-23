@@ -14,6 +14,8 @@ pydantic==2.13.4
 pydantic-settings==2.15.0
 scipy==1.18.1
 soundfile==0.14.0
+# FFmpeg as one program file; the server changes with it how fast a line is spoken
+imageio-ffmpeg==0.8.2
 
 # transcription (Whisper small)
 faster-whisper==1.2.1

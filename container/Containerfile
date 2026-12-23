@@ -22,7 +22,8 @@ RUN python -m venv /opt/stable-audio \
      https://github.com/Stability-AI/stable-audio-3/archive/4007b6f2987bcb760626c2b4ae3e3541753984e9.tar.gz
 
 COPY requirements/requirements-processor.txt requirements/
-RUN pip install --no-cache-dir -r requirements/requirements-processor.txt
+RUN pip install --no-cache-dir -r requirements/requirements-processor.txt \
+  && ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" /usr/local/bin/ffmpeg
 
 COPY --from=voice /voice/zonos3-server /opt/zonos3/zonos3-server
 COPY --from=voice /voice/source/model /opt/zonos3/source/model

@@ -57,7 +57,9 @@ jobs:
           mkdir models
           docker run -d --name provider --read-only --tmpfs /tmp --tmpfs /app/.cache:mode=1777 --user 1000:1000 --cap-drop ALL \
             -p 8791:8791 -v "$PWD/models:/models:ro" mvs-sp:check
-      - name: It lists its models
+      # the models folder is empty here, and the server leaves a model whose files are missing out of its list, so only the voice
+      # and Whisper stand in it; the packages of the others are loaded by the steps below
+      - name: It answers with the voice and Whisper
         run: |
           for attempt in $(seq 1 60); do
             curl -fsS http://127.0.0.1:8791/v1/models > models.json && break
@@ -66,8 +68,12 @@ jobs:
           python3 -c "
           import json
           name_set = {model['id'] for model in json.load(open('models.json'))['data']}
-          missing = {'zonos3', 'whisper-small', 'stable-audio-3-small-music', '4x-nomos8k-dat', 'ben3'} - name_set
+          missing = {'zonos3', 'whisper-small'} - name_set
           assert not missing, f'not in the list: {missing}'"
+      - name: The packages of the cut-out, the photo enlarger and Whisper load
+        run: docker exec provider python -c "import cv2, einops, faster_whisper, kornia, spandrel, timm, torchvision, transformers"
+      - name: FFmpeg changes the speed of a sound
+        run: docker exec provider ffmpeg -v error -f lavfi -i sine=duration=1 -filter:a atempo=0.9 -f null -
       - name: The voice server runs on this processor
         run: docker exec provider sh -c '/opt/zonos3/zonos3-server /none 2>&1 | grep -q "failed to load model"'
       - name: Stable Audio's packages load
