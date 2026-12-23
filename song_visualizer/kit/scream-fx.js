@@ -10,6 +10,7 @@ import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildPunkMaterial, fold} from "./scream-gang.js";
 import {NOISE} from "./scream-glsl.js";
 import {clamp, mix, smooth} from "./song.js";
+import {REPAIR} from "./stage.js";
 
 const SCREEN = "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const BENDS = 5;
@@ -70,6 +71,7 @@ export function buildFilm(renderer, scene, camera) {
       }`,
   });
   composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new ShaderPass(REPAIR));
   composer.addPass(bend);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());

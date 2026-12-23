@@ -37,7 +37,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("scream", "a giant wolf of glass blades who howls with his pack in a storm; in loud parts the sky breaks like glass or the ground tears open"),
                ("forge", "a ride down the endless shaft of a buried forge; in loud parts molten iron bursts out or a giant king of rock and iron wakes"),
                ("thorns", "two giant stags of thorns who face each other over a glass heart; in loud parts it burns, they clash or a forest of thorns breaks out"),
-               ("abyss", "a diver in an old brass suit who sinks into the deep sea; in loud parts a monster hunts him or a volcano throws him up"))
+               ("abyss", "a diver in an old brass suit who sinks into the deep sea; in loud parts a monster hunts him or a volcano throws him up"),
+               ("swarm", "thousands of rats who climb a tower of kings; in loud parts they become one giant rat or tear the kings from their thrones"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

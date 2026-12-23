@@ -76,7 +76,7 @@ export function buildGiant(look, random) {
       const deep = number < 150 ? (random() - 0.5) * 0.35 : 1.43 - Math.sqrt(Math.max(0, 3.8 - radius * radius)) + 0.04;
       return {spot: new THREE.Vector3(normal.x * radius, normal.y * radius, deep), turn: new THREE.Quaternion().setFromRotationMatrix(basis), normal: up, forward, size: 0.28 + random() * 0.14, seed: random()};
     });
-    partList.push({group: ear, pack: rim, ratList, isEar: true});
+    partList.push({group: ear, pack: rim, ratList, isEar: true, half});
     head.add(ear);
   }
   const jaw = buildPart(head, [0, 0.245, 0.34], [
@@ -154,27 +154,30 @@ export function buildGiant(look, random) {
 
   return {group: root, head, mouth, eyeList,
     // gather: 0 nothing but rats streaming up from the ground, 1 whole. walk: the step of its climb. open: its jaws.
-    pose(t, {gather = 1, walk = 0, open = 0, nod = 0, turn = 0, roll = 0, beat = 0} = {}) {
+    // first: how whole the head and the ear `firstEar` (-1 or 1) are already, so it rises head first
+    pose(t, {gather = 1, walk = 0, open = 0, nod = 0, turn = 0, roll = 0, beat = 0, first = 0, firstEar = 1} = {}) {
+      const headGather = Math.max(gather, first);
       head.rotation.set(nod, turn, roll);
       jaw.rotation.x = open * 0.62;
       legList.forEach((leg, number) => { leg.rotation.x = Math.sin(walk + [0, 2.6, 3.14, 5.7][number]) * 0.42; });
       tail.forEach((piece, number) => { piece.rotation.set([0.75, 0.5, 0.15, -0.45, -0.6][number] + Math.sin(t * 1.3 - number) * 0.1, Math.sin(t * 1.9 - number * 0.9) * 0.24, 0); });        // it rises in a long curve
       trunk.scale.set(1 + beat * 0.035, 1 + beat * 0.035, 1);
-      glowMaterial.opacity = smooth(0.8, 1, gather) * (0.3 + beat * 0.3);
-      for (const eye of eyeList) eye.scale.setScalar(Math.max(0.001, smooth(0.75, 1, gather) * (1 + beat * 0.4)));
-      partList.forEach(({group, pack, ratList, isEar}, place) => {
+      glowMaterial.opacity = smooth(0.8, 1, headGather) * (0.3 + beat * 0.3);
+      for (const eye of eyeList) eye.scale.setScalar(Math.max(0.001, smooth(0.75, 1, headGather) * (1 + beat * 0.4)));
+      partList.forEach(({group, pack, ratList, isEar, half}, place) => {
         const core = group.children[0];
-        const whole = smooth(0.55, 0.95, gather);
+        const have = group === head || group === jaw || (isEar && half === firstEar) ? headGather : gather;
+        const whole = smooth(0.55, 0.95, have);
         core.visible = whole > 0.02;
-        if (isEar) group.visible = gather > 0.6;
+        if (isEar) group.visible = have > 0.6;
         else {
           group.position.copy(rest[place]);
           core.scale.setScalar(0.4 + 0.58 * whole);
-          for (const child of group.children) if (child !== core && child !== pack && !child.userData.joint) child.visible = gather > 0.8;
+          for (const child of group.children) if (child !== core && child !== pack && !child.userData.joint) child.visible = have > 0.8;
         }
         pack.begin();
         for (const rat of ratList) {
-          const own = smooth(rat.seed * 0.55, rat.seed * 0.55 + 0.45, gather);
+          const own = smooth(rat.seed * 0.55, rat.seed * 0.55 + 0.45, have);
           if (own <= 0) continue;
           const crawl = Math.sin(t * (3 + rat.seed * 4) + rat.seed * 40);
           spot.copy(rat.spot).addScaledVector(rat.normal, Math.max(0, crawl) * 0.1 + beat * rat.seed * 0.35);

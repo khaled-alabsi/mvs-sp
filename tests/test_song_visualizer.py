@@ -154,3 +154,15 @@ def test_every_effect_the_server_offers_is_a_scene_of_the_page_and_none_is_left_
     page = (config.PLAYBOOK_ROOT / "song_visualizer" / "visualizer_page.html").read_text(encoding="utf-8")
     builders = re.search(r"const BUILDERS = \{(.*?)\};", page, re.DOTALL)[1]
     assert sorted(re.findall(r"(\w+): build", builders)) == sorted(dict(song_visualizer_service.EFFECT_LIST))
+
+
+def test_every_glow_is_laid_on_after_bad_pixels_are_repaired_defect():
+    # Defect: on a Windows graphics card the graveyard's video turned wholly black for up to 3.5 seconds, many times, where one pixel's
+    # sum had no value and the glow spread it over the whole picture.
+    # Fix: every stage with a glow repairs such pixels first, before the glow reads the picture.
+    stage_list = [file for file in sorted((config.PLAYBOOK_ROOT / "song_visualizer").rglob("*.js")) if "new UnrealBloomPass(" in file.read_text(encoding="utf-8")]
+    assert stage_list, "no stage with a glow was found"
+    for file in stage_list:
+        pass_list = re.findall(r"composer\.addPass\((.*)\);", file.read_text(encoding="utf-8"))
+        assert "new ShaderPass(REPAIR)" in pass_list, f"{file.name} lays its glow on bad pixels"
+        assert pass_list.index("new ShaderPass(REPAIR)") < pass_list.index("bloom"), f"{file.name} repairs after the glow"

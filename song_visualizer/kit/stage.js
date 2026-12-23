@@ -29,6 +29,28 @@ const LENS = {
     }`,
 };
 
+// A shader's sum can end in "not a number" or without end on one graphics card and not on another. The glow spreads such a pixel over the whole
+// picture, which turns black for as long as the pixel is seen. So each one takes the colour of its good neighbours before the glow is laid on.
+export const REPAIR = {
+  uniforms: {tDiffuse: {value: null}},
+  vertexShader: LENS.vertexShader,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    bool isBad(vec4 one) { return any(isnan(one)) || any(isinf(one)) || !(dot(abs(one.rgb), vec3(1.0)) < 1.5e5); }
+    void main() {
+      vec4 colour = texture2D(tDiffuse, vUv);
+      if (isBad(colour)) {
+        vec3 sum = vec3(0.0); float count = 0.0;
+        ivec2 last = textureSize(tDiffuse, 0) - 1, here = ivec2(gl_FragCoord.xy);
+        for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
+          vec4 beside = texelFetch(tDiffuse, clamp(here + ivec2(x, y), ivec2(0), last), 0);
+          if (!isBad(beside)) { sum += beside.rgb; count += 1.0; }
+        }
+        colour = vec4(sum / max(count, 1.0), 1.0);
+      }
+      gl_FragColor = colour;
+    }`,
+};
+
 // Darkens the places where solid parts stand close to each other or to the ground. Fire, smoke and lights have no solid side, so they are left out.
 function buildContactShade(scene, camera, size, radius) {
   const pass = new GTAOPass(scene, camera, size.x, size.y);
@@ -69,6 +91,7 @@ export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, gl
   lens.uniforms.contrast.value = contrast;
   composer.addPass(new RenderPass(scene, camera));
   if (contactShade > 0) for (const pass of buildContactShade(scene, camera, size, contactShade)) composer.addPass(pass);
+  composer.addPass(new ShaderPass(REPAIR));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   composer.addPass(lens);
