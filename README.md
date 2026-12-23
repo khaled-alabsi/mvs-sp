@@ -86,7 +86,7 @@ nothing is downloaded.
 - **Memory:** about 3.1 GB of the card, and no second large voice model fits beside it on a 4 GB card.
 - **Speed on an RTX A2000:** about 48 s for the first line, then 0.66 to 0.9 s for each second of speech.
 
-On a Linux computer with neither, ZONOS3-Mini runs on the processor. Build its server once (it needs a C++ compiler, cmake, ninja and Rust),
+On a Linux computer with neither, ZONOS3-Mini runs on the processor. Build its server once (it needs a C++ compiler, cmake, ninja, Rust and git),
 then name the two paths the script prints at its top in the settings:
 
 ```bash
