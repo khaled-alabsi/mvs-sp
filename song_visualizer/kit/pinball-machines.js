@@ -2,7 +2,7 @@
 // billboards that fall in rows, a car lift with a spring, flippers as long as a street, harbour cranes, a theatre, a big wheel.
 import * as THREE from "three";
 import {ball, bar, box, buildBin, can, gloss, lamp, lathe, letters, loft, matte, metal, picture, ring, spring, tube} from "./pinball-shapes.js";
-import {clamp, mix, smooth} from "./song.js";
+import {mix, smooth} from "./song.js";
 
 let paints;
 export function buildPaints() {

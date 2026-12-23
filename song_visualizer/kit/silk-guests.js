@@ -48,8 +48,8 @@ const paintWing = (random, isFront) => {
 
 function buildMoth(light, random) {
   const moth = new THREE.Group();
-  const fur = buildSolid(light, {colour: 0x7a5630, gloss: 0.05, mirror: 0.02, grain: 2, scale: 14, glow: 0x140a04});
-  const bands = buildSolid(light, {colour: 0xa8813c, gloss: 0.1, mirror: 0.03, grain: 2, scale: 18, glow: 0x1a0e04});
+  const fur = buildSolid(light, {colour: 0x4e3a28, gloss: 0.03, mirror: 0.01, grain: 2, scale: 14, glow: 0x080502});
+  const bands = buildSolid(light, {colour: 0x84672f, gloss: 0.05, mirror: 0.02, grain: 2, scale: 18, glow: 0x0c0702});
   // A thick furred body: the chest, the belly ringed with gold, a small head
   for (const [size, x, at, long, skin] of [[0.34, 0, -0.3, 1.25, fur], [0.3, 0, 0.22, 1.5, bands], [0.25, 0, 0.62, 1.4, fur], [0.17, 0, 0.95, 1.4, bands], [0.2, 0, -0.72, 1, fur]]) {
     const piece = new THREE.Mesh(new THREE.SphereGeometry(size, 22, 16), skin);
@@ -75,7 +75,7 @@ function buildMoth(light, random) {
     return {wing, side};
   });
   // Held like a roof, sloping down on both sides, and shivering fast
-  moth.flap = (now) => { for (const {wing, side} of wingList) wing.rotation.z = -side * (0.5 + 0.2 * Math.sin(now * 23)); };
+  moth.flap = (now) => { for (const {wing, side} of wingList) wing.rotation.z = -side * (0.45 + 0.2 * Math.sin(now * 23)); };
   return moth;
 }
 
@@ -152,8 +152,8 @@ export function buildGuests(light, random) {
       const spot = (t) => new THREE.Vector3((Math.sin(t * 0.5) * 9 + 3) * narrow, 4.5 + Math.sin(t * 1.3) * 1.2 + (tall ? 5 : 0), 3 + Math.cos(t * 0.5) * 3);
       guests.moth.position.copy(spot(since));
       guests.moth.lookAt(ahead.copy(spot(since)).multiplyScalar(2).sub(spot(since + 0.1)));
-      guests.moth.rotateX(0.5);
-      guests.moth.scale.setScalar(0.85);
+      guests.moth.rotateX(-0.75);             // its back to the eye, so the roof of its wings is seen
+      guests.moth.scale.setScalar(0.95);
       guests.moth.flap(now);
     } else if (name === "plane") {
       const spot = (t) => new THREE.Vector3((-17 + t * 3.4) * narrow, 5.5 + Math.sin(t * 0.8) * 1.6 + (tall ? 5 : 0), 2 - Math.sin(t * 0.5) * 4);

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import {Reflector} from "three/addons/objects/Reflector.js";
 import {LOW_KINDS, TALL_KINDS, buildHouses} from "./pinball-buildings.js";
-import {ball, bar, box, buildBin, can, gloss, lamp, lathe, letters, matte, metal, picture, ring, tube} from "./pinball-shapes.js";
+import {ball, bar, box, buildBin, can, gloss, lamp, lathe, letters, matte, metal, picture, ring} from "./pinball-shapes.js";
 import {AVENUE, BACK, FRONT, HALF_WIDE, QUARTERS, ROAD, readLoop, readWay, findBumpers} from "./pinball-course.js";
 import {clamp, mix} from "./song.js";
 

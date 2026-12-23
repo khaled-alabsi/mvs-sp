@@ -79,7 +79,7 @@ export function buildCandles(light, spotList, snapList, random, {wax = true, poo
       // Only the near ones have a body: far off a candle is its flame and its glow, or it reads as a peg
       const stands = Math.hypot(x, z) < 23 ? 1 : 0;
       place.position.set(x, y, z);
-      place.scale.set(size * stands, size * (0.32 + seed[turn] * 0.45) * stands, size * stands);
+      place.scale.set(size * 1.2 * stands, size * (0.16 + seed[turn] * 0.24) * stands, size * 1.2 * stands);      // burnt low: wider than it is high
       place.updateMatrix();
       body.setMatrixAt(turn, place.matrix);
     });

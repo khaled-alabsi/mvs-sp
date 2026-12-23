@@ -344,7 +344,8 @@ export function buildRoom(light, random) {
     metronome.visible = beats !== null;
     if (beats !== null) arm.rotation.z = 0.55 * Math.cos(beats * Math.PI);        // it stands at a side on each beat
     record.show(song, at, at * 0.55, beat, rise);
-    valveList.forEach((valve, number) => { valve.heat.value = 0.55 + glow * 0.6 + song.bandAt(at, (number + 0.5) / valveList.length) * 1.3; });
+    // On the second visit the valves have nearly cooled
+    valveList.forEach((valve, number) => { valve.heat.value = (0.55 + glow * 0.6 + song.bandAt(at, (number + 0.5) / valveList.length) * 1.3) * (beats === null ? 1 : 0.22); });
   };
 
   return group;

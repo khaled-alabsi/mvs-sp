@@ -34,8 +34,9 @@ vec3 cloudSea(vec3 d, vec3 behind) {
   if (d.y > 0.16) return behind;
   vec3 sun = normalize(vec3(0.7, 0.34, -0.62));
   float t = d.y < -0.03 ? max(0.0, (1.0 - eye.y) / d.y) : 18.0;
+  t += hash3(d * 431.0) * (1.3 + t * 0.04);                  // each ray starts a little apart, so the steps leave no stripes
   float cover = 0.0; vec3 sum = vec3(0.0);
-  for (int i = 0; i < 48; i++) {
+  for (int i = 0; i < 56; i++) {
     vec3 p = eye + d * t;
     if (p.y < -48.0 && d.y < 0.0) break;
     float thick = cloudAt(p, t < 120.0);
@@ -43,12 +44,12 @@ vec3 cloudSea(vec3 d, vec3 behind) {
       float lit = clamp((thick - cloudAt(p + sun * 3.5, false)) * 1.5 + 0.28 + (p.y + 30.0) * 0.018, 0.0, 1.0);
       vec3 colour = mix(vec3(0.13, 0.09, 0.25), mix(vec3(0.72, 0.36, 0.40), vec3(1.0, 0.82, 0.55), lit), lit);
       colour += vec3(1.0, 0.6, 0.3) * pow(max(dot(d, sun), 0.0), 6.0) * (1.0 - thick) * 0.7;
-      colour = mix(colour, behind, smoothstep(90.0, 250.0, t));
-      float share = thick * 0.55 * (1.0 - cover);
+      colour = mix(colour, behind, smoothstep(200.0, 620.0, t));
+      float share = thick * 0.5 * (1.0 - cover);
       sum += colour * share; cover += share;
       if (cover > 0.97) break;
     }
-    t += 1.3 + t * 0.028;
+    t += 1.2 + t * 0.036;
   }
   return sum + behind * (1.0 - cover);
 }
@@ -67,19 +68,22 @@ vec3 sky(float kind, vec3 d) {
   if (kind < 1.5) { vec3 c = mix(vec3(0.28, 0.13, 0.22), vec3(0.012, 0.022, 0.09), smoothstep(-0.05, 0.4, up));
     vec2 cell = floor(p * 26.0); float star = step(0.985, hash(cell)) * smoothstep(0.02, 0.3, up);
     return c + star * (0.5 + 0.5 * sin(time * 3.0 + hash(cell + 3.0) * 6.0)) + soft(p * 1.5 - vec2(time * 0.02, 0.0)) * 0.04; }
-  if (kind < 2.5) { vec3 c = mix(vec3(1.0, 0.50, 0.26), vec3(0.07, 0.10, 0.34), smoothstep(-0.02, 0.42, up));
-    c = mix(c, vec3(0.62, 0.22, 0.42), smoothstep(0.55, 0.85, soft(vec2(across * 2.0 + time * 0.02, up * 14.0))) * smoothstep(0.35, 0.05, abs(up - 0.12)));
+  if (kind < 2.5) { vec3 c = mix(vec3(0.92, 0.36, 0.14), vec3(0.16, 0.08, 0.30), smoothstep(-0.04, 0.16, up));
+    c = mix(c, vec3(0.02, 0.05, 0.20), smoothstep(0.14, 0.55, up));
+    float bank = soft(vec2(across * 1.6 + time * 0.02, up * 11.0 + d.z * 2.0)) * 0.7 + soft(vec2(across * 5.0, up * 30.0)) * 0.3;
+    c = mix(c, vec3(0.13, 0.06, 0.19), smoothstep(0.5, 0.68, bank) * smoothstep(0.45, 0.04, up));   // dark banks of evening cloud
+    c += vec3(1.0, 0.55, 0.2) * smoothstep(0.43, 0.5, bank) * smoothstep(0.57, 0.5, bank) * smoothstep(0.3, 0.02, up) * 0.55;
     c += vec3(1.0, 0.7, 0.4) * pow(max(dot(d, normalize(vec3(0.7, 0.34, -0.62))), 0.0), 40.0);
     return cloudSea(d, c); }
   if (kind < 3.5) { vec2 q = p * 0.9;
     q += 1.3 * vec2(soft(q + time * 0.06), soft(q.yx + 4.0 - time * 0.05));
     q += 0.8 * vec2(soft(q * 1.7 - time * 0.04), soft(q * 1.7 + 9.0));
     float v = soft(q * 1.2);
-    vec3 c = mix(vec3(0.12, 0.34, 0.45), vec3(0.85, 0.30, 0.38), smoothstep(0.3, 0.52, v));
-    c = mix(c, vec3(0.98, 0.68, 0.22), smoothstep(0.52, 0.66, v));
-    c = mix(c, vec3(0.45, 0.28, 0.70), smoothstep(0.66, 0.82, v));
-    return c * (0.9 + 0.2 * soft(q * 6.0)); }
-  vec3 c = mix(vec3(0.14, 0.11, 0.30), vec3(0.04, 0.07, 0.18), abs(up));
+    vec3 c = mix(vec3(0.015, 0.06, 0.10), vec3(0.02, 0.26, 0.27), smoothstep(0.3, 0.52, v));
+    c = mix(c, vec3(0.86, 0.46, 0.10), smoothstep(0.56, 0.66, v));
+    c = mix(c, vec3(0.16, 0.05, 0.28), smoothstep(0.66, 0.78, v));
+    return c * (0.8 + 0.45 * soft(q * 6.0)) + vec3(0.6, 0.8, 0.95) * flash * smoothstep(0.45, 0.75, v); }
+  vec3 c = mix(vec3(0.08, 0.05, 0.20), vec3(0.01, 0.015, 0.06), abs(up));
   for (int i = 0; i < 7; i++) { float n = float(i);
     float wave = up - (n - 2.0) * 0.13 - sin(around * (3.0 + n) + time * (0.3 + n * 0.07)) * (0.035 + kick * 0.03);
     float bead = 0.4 + 0.6 * smoothstep(0.55, 1.0, sin(around * (55.0 + n * 9.0) - time * 2.0 + n));
@@ -127,7 +131,7 @@ function facadeCanvas(seed, wall) {
 }
 
 export function buildOutside(scene, glow) {
-  const uniforms = {time: {value: 0}, kick: {value: 0}, world: {value: 0}, before: {value: 0}, blend: {value: 1}};
+  const uniforms = {time: {value: 0}, kick: {value: 0}, world: {value: 0}, before: {value: 0}, blend: {value: 1}, flash: {value: 0}, eye: {value: new THREE.Vector3()}};
   const dome = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 32), new THREE.ShaderMaterial({uniforms, side: THREE.BackSide, depthWrite: false, vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: SKY}));
   dome.frustumCulled = false;
   dome.renderOrder = -1;                                           // drawn first, so it never paints over something farther than itself
@@ -205,7 +209,18 @@ export function buildOutside(scene, glow) {
       light.restore();
     }
   }
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 48), new THREE.MeshStandardMaterial({map: textureOf(town), emissiveMap: textureOf(lamps), emissive: "#ffffff", roughness: 0.6}));
+  // The town fades into the night far off, so it never ends in a hard round edge
+  const fade = buildCanvas(256, 256);
+  {
+    const context = fade.getContext("2d");
+    const shade = context.createRadialGradient(128, 128, 0, 128, 128, 128);
+    shade.addColorStop(0.35, "#ffffff");
+    shade.addColorStop(0.97, "#000000");
+    context.fillStyle = shade;
+    context.fillRect(0, 0, 256, 256);
+  }
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 64), new THREE.MeshStandardMaterial({map: textureOf(town), emissiveMap: textureOf(lamps), emissive: "#ffffff", roughness: 0.6,
+                                                                                                     alphaMap: textureOf(fade, {colour: false}), transparent: true}));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = GROUND;
   home.add(ground);
@@ -254,32 +269,6 @@ export function buildOutside(scene, glow) {
     house(groups.roofs, Math.sin(angle) * far, Math.cos(angle) * far, 3 + chanceOf(number, 33) * 4, 4 + chanceOf(number, 34) * 9, 3 + chanceOf(number, 35) * 4, number);
   }
 
-  // The sea of cloud: soft heaps far below and beside
-  const puffCanvas = buildCanvas(256, 256);
-  {
-    const context = puffCanvas.getContext("2d");
-    for (let number = 0; number < 160; number += 1) {
-      const [x, y, radius] = [128 + (chanceOf(number, 41) - 0.5) * 140, 138 + (chanceOf(number, 42) - 0.5) * 54, 20 + chanceOf(number, 43) * 36];
-      const shade = context.createRadialGradient(x, y - radius * 0.3, 0, x, y, radius);
-      shade.addColorStop(0, "rgba(255,244,234,0.2)");
-      shade.addColorStop(0.6, "rgba(226,208,222,0.1)");
-      shade.addColorStop(1, "rgba(200,185,210,0)");
-      context.fillStyle = shade;
-      context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-    }
-  }
-  const puffTexture = textureOf(puffCanvas);
-  const puffs = Array.from({length: 130}, (_, number) => {
-    const puff = new THREE.Sprite(new THREE.SpriteMaterial({map: puffTexture, depthWrite: false, transparent: true, color: ["#ffffff", "#ffd9c4", "#d9d2f4"][number % 3]}));
-    const angle = chanceOf(number, 44) * Math.PI * 2;
-    const far = 17 + chanceOf(number, 45) * 70;
-    puff.position.set(Math.sin(angle) * far, -14 - chanceOf(number, 46) * 5 + (number % 11 === 0 ? 12 : 0), Math.cos(angle) * far);
-    const wide = 18 + chanceOf(number, 47) * 20;
-    puff.scale.set(wide, wide * 0.5, 1);
-    puff.userData.home = puff.position.x;
-    groups.cloud.add(puff);
-    return puff;
-  });
   // Drifting lights in the oil sky and among the stars
   const motes = ["oil", "stars"].flatMap((name, place) => Array.from({length: 60}, (_, number) => {
     const mote = buildGlow(glow, new THREE.Color().setHSL(chanceOf(number, 51 + place), 0.7, 0.65), 0.4 + chanceOf(number, 52) * 1.2);
@@ -292,8 +281,9 @@ export function buildOutside(scene, glow) {
   }));
 
   // `lift` is how high the room has flown: the house and the city sink away below it
-  function update(t, {world, before, blend, kick, beat, lift}) {
+  function update(t, {world, before, blend, kick, beat, lift, flash}) {
     uniforms.time.value = t;
+    uniforms.flash.value = flash;
     uniforms.kick.value = kick;
     uniforms.world.value = WORLDS.indexOf(world);
     uniforms.before.value = WORLDS.indexOf(before);
@@ -304,9 +294,8 @@ export function buildOutside(scene, glow) {
     home.visible = world === "courtyard" || world === "roofs";
     walls.forEach((material, number) => (material.emissiveIntensity = world === "roofs" ? 1 + kick * 0.3 : 0.35 + 0.55 * ((Math.floor(beat / 8) + number) % 3 === 0)));
     if (world === "courtyard") dance(beat);
-    if (world === "cloud") puffs.forEach((puff, number) => (puff.position.x = puff.userData.home + Math.sin(t * 0.12 + number) * 2));
     motes.forEach((mote, number) => (mote.position.y = mote.userData.home + Math.sin(t * 0.6 + number) * 1.5));
   }
 
-  return {update, dome, groups, home};
+  return {update, dome, groups, home, eye: uniforms.eye.value};
 }

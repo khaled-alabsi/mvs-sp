@@ -3,8 +3,8 @@
 // `spill` is what slides off the lifted table and falls: vehicles, signs and sheets of water. Every place is a formula of the time.
 import * as THREE from "three";
 import {TessellateModifier} from "three/addons/modifiers/TessellateModifier.js";
-import {ball, box, buildBin, can, gloss, lamp, lathe, matte, metal, picture, ring} from "./pinball-shapes.js";
-import {BACK, FRONT, HALF_WIDE} from "./pinball-course.js";
+import {ball, box, buildBin, can, gloss, lamp, lathe, metal, picture, ring} from "./pinball-shapes.js";
+import {BACK, HALF_WIDE} from "./pinball-course.js";
 import {GATE} from "./pinball-events.js";
 import {clamp, mix, smooth} from "./song.js";
 

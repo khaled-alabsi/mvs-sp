@@ -91,22 +91,28 @@ export function buildEvents({scene, room, rings, glow}) {
   // ------------------------------------------------ 1. The flower of rooms (also what lives inside the giant guitar)
   const flower = new THREE.Group();
   scene.add(flower);
+  // A room is painted with its own light: the shell in shades of one hue, which each room is given. Its window and lamp stay warm.
   const roomShape = paintParts([
-    [new THREE.BoxGeometry(9, 0.4, 9), "#8a5a32", 0, -0.2, 0],
-    [new THREE.BoxGeometry(9, 3.4, 0.3), "#e8e2d4", 0, 1.7, -4.4],
-    [new THREE.BoxGeometry(0.3, 2.4, 9), "#d6cfc0", -4.4, 1.2, 0],
-    [new THREE.BoxGeometry(1.8, 1.5, 0.1), "#5f86a8", 1, 2.2, -4.2],
-    [new THREE.BoxGeometry(1.4, 0.2, 1.3), "#a87440", 0, 1.2, 0],
-    [new THREE.BoxGeometry(1.3, 1.5, 0.2), "#a87440", 0, 2.0, -0.6],
-    [new THREE.BoxGeometry(0.16, 1.2, 0.16), "#8a5a32", -0.55, 0.6, 0.5],
-    [new THREE.BoxGeometry(0.16, 1.2, 0.16), "#8a5a32", 0.55, 0.6, 0.5],
-    [new THREE.ConeGeometry(0.6, 0.7, 10), "#f0c884", -3, 2.9, -3],
-    [new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), "#2c2622", -3, 1.4, -3],
+    [new THREE.BoxGeometry(9, 0.4, 9), "#4a4a4a", 0, -0.2, 0],
+    [new THREE.BoxGeometry(9, 3.4, 0.3), "#f0f0f0", 0, 1.7, -4.4],
+    [new THREE.BoxGeometry(0.3, 2.6, 9), "#a0a0a0", -4.4, 1.3, 0],
+    [new THREE.BoxGeometry(1.8, 1.5, 0.1), "#202434", 2, 2.2, -4.2],
+    [new THREE.CircleGeometry(2.9, 24).rotateX(-Math.PI / 2), "#8c8c8c", 0, 0.02, 0],
   ]);
-  const bandShape = paintParts([
-    [new THREE.TorusGeometry(2.6, 0.13, 6, 40).rotateX(Math.PI / 2), "#ffffff", 0, 0, 0],
-    ...Array.from({length: 10}, (_, number) => [new THREE.CylinderGeometry(0.12 + (number % 3) * 0.06, 0.2, 0.5 + (number % 4) * 0.3, 8), "#ffffff", Math.sin(number * 0.628) * 2.6, 0.4, Math.cos(number * 0.628) * 2.6]),
-  ]);
+  // Six instruments, one to a room, large and pale so that each reads against its room's light
+  const flat = (radius, deep) => new THREE.CylinderGeometry(radius, radius, deep, 20).rotateX(Math.PI / 2);
+  const post = (long, thick = 0.14) => new THREE.CylinderGeometry(thick, thick, long, 8);
+  const lay = (long, thick = 0.16) => new THREE.CylinderGeometry(thick, thick, long, 8).rotateZ(Math.PI / 2);
+  const INSTRUMENTS = [
+    [[flat(1.3, 0.55), "#fff0cc", 0, 1.4, 0], [flat(0.95, 0.56), "#fff0cc", 0, 3.0, 0], [flat(0.42, 0.62), "#3a1c10", 0, 1.9, 0], [new THREE.BoxGeometry(0.42, 2.6, 0.3), "#3a1c10", 0, 4.7, 0], [new THREE.BoxGeometry(0.8, 0.7, 0.34), "#fff0cc", 0, 6.2, 0]],
+    [[flat(1.6, 1.3), "#d8302c", 0, 1.7, 0], [flat(1.45, 1.36), "#fff6e4", 0, 1.7, 0], [post(2.6), "#2c2622", -2.2, 1.3, 0], [new THREE.CylinderGeometry(1.1, 1.1, 0.14, 22), "#ffd24a", -2.2, 2.7, 0], [post(2.0), "#2c2622", 2.1, 1.0, 0], [new THREE.CylinderGeometry(0.85, 0.85, 0.7, 20), "#fff6e4", 2.1, 2.2, 0]],
+    [[new THREE.BoxGeometry(5.4, 0.7, 1.7), "#241c2c", 0, 2.0, 0], ...Array.from({length: 9}, (_, key) => [new THREE.BoxGeometry(0.48, 0.2, 1.3), "#ffffff", -2.2 + key * 0.55, 2.42, 0.2]), ...[0, 1, 3, 4, 6, 7].map((key) => [new THREE.BoxGeometry(0.3, 0.24, 0.8), "#101010", -1.92 + key * 0.55, 2.52, -0.05]), [post(2), "#241c2c", -2.3, 1, 0], [post(2), "#241c2c", 2.3, 1, 0]],
+    [[new THREE.ConeGeometry(1.5, 2.2, 24, 1, true).rotateZ(Math.PI / 2), "#ffd24a", -1.4, 3, 0], [lay(3.6, 0.3), "#ffd24a", 1.2, 3, 0], [new THREE.TorusGeometry(0.9, 0.24, 8, 26), "#ffd24a", 1.2, 2.5, 0], ...[0.6, 1.2, 1.8].map((x) => [post(1.1, 0.18), "#fff0cc", x, 3.5, 0]), [post(2.4), "#2c2622", 1, 1.2, 0]],
+    [[post(5, 0.28), "#ffd24a", -1.8, 2.5, 0], [new THREE.CylinderGeometry(0.24, 0.24, 4.6, 8).rotateZ(-0.95), "#ffd24a", 0.2, 3.9, 0], [new THREE.CylinderGeometry(0.3, 0.3, 5.0, 8).rotateZ(0.8), "#ffd24a", 0.2, 1.9, 0], ...Array.from({length: 7}, (_, string) => [post(3.6 - string * 0.4, 0.07), "#ffffff", -1.3 + string * 0.5, 3.0 - string * 0.1, 0])],
+    [...["#ff5a5a", "#ffa53c", "#ffe14a", "#6ee06a", "#46d8ff", "#b48cff"].map((colour, bar) => [new THREE.BoxGeometry(0.7, 0.3, 3.4 - bar * 0.34), colour, -2.2 + bar * 0.88, 2.1, 0]), [lay(5.6), "#2c2622", 0, 1.8, 0.8], [lay(5.6), "#2c2622", 0, 1.8, -0.8], [post(1.8), "#2c2622", -2.4, 0.9, 0], [post(1.8), "#2c2622", 2.4, 0.9, 0]],
+  ].map(paintParts);
+  const lacquer = new THREE.MeshBasicMaterial({vertexColors: true});
+  const hueOf = (number) => new THREE.Color().setHSL((number * 0.618) % 1, 0.82, 0.46);
   const cells = [];
   for (let q = -17; q <= 17; q += 1) {
     for (let r = -17; r <= 17; r += 1) {
@@ -116,11 +122,11 @@ export function buildEvents({scene, room, rings, glow}) {
       cells.push({x, z, ring, far: Math.hypot(x, z)});
     }
   }
-  const rooms = new THREE.InstancedMesh(roomShape, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.8}), cells.length);
-  const bands = new THREE.InstancedMesh(bandShape, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.35, metalness: 0.5, emissive: "#222222"}), cells.length);
-  cells.forEach((cell, number) => bands.setColorAt(number, new THREE.Color(RING_COLOURS[1 + (number % 7)])));
-  rooms.frustumCulled = bands.frustumCulled = false;
-  flower.add(rooms, bands);
+  const rooms = new THREE.InstancedMesh(roomShape, lacquer, cells.length);
+  cells.forEach((cell, number) => rooms.setColorAt(number, hueOf(number)));
+  const played = INSTRUMENTS.map((shape) => new THREE.InstancedMesh(shape, lacquer, Math.ceil(cells.length / 6)));
+  for (const mesh of [rooms, ...played]) mesh.frustumCulled = false;
+  flower.add(rooms, ...played);
   const dummy = new THREE.Object3D();
   // `open` runs from 0 to 1 as the rooms unfold, ring of rooms after ring of rooms, from the middle outwards
   function bloom(open, turn, beat, {cup = 1} = {}) {
@@ -138,13 +144,14 @@ export function buildEvents({scene, room, rings, glow}) {
       dummy.scale.setScalar(Math.max(0.001, own * worth));
       dummy.updateMatrix();
       rooms.setMatrixAt(number, dummy.matrix);
-      dummy.position.y += 1.6 + hop * 0.7 * ((number + Math.floor(beat)) % 2);
-      dummy.rotation.set(Math.sin(turn + cell.ring) * 0.12, turn * (cell.ring % 2 ? 1 : -1) + number, Math.cos(turn + cell.ring) * 0.12);
-      dummy.scale.setScalar(Math.max(0.001, own * worth * (1 + hop * 0.08)));
+      // Its instrument hops on the beat, every other room in turn
+      dummy.position.y += hop * 0.8 * ((number + Math.floor(beat)) % 2);
+      dummy.rotation.z = Math.sin(turn * 4 + number) * 0.1;
+      dummy.scale.setScalar(Math.max(0.001, own * worth * (1 + hop * 0.12)));
       dummy.updateMatrix();
-      bands.setMatrixAt(number, dummy.matrix);
+      played[number % 6].setMatrixAt(Math.floor(number / 6), dummy.matrix);
     });
-    rooms.instanceMatrix.needsUpdate = bands.instanceMatrix.needsUpdate = true;
+    for (const mesh of [rooms, ...played]) mesh.instanceMatrix.needsUpdate = true;
   }
 
   // ------------------------------------------------ 2. The spark
@@ -218,7 +225,23 @@ export function buildEvents({scene, room, rings, glow}) {
   const burstTexture = textureOf(grain);
   burstTexture.repeat.set(1 / 110, 1 / 125);
   burstTexture.offset.set(0.5, 0.5);
-  const wood = new THREE.MeshStandardMaterial({map: burstTexture, roughness: 0.3, emissive: "#3a1808"});
+  const wood = new THREE.MeshStandardMaterial({map: burstTexture, roughness: 0.3, color: "#8a6a58", emissive: "#140804"});
+  // Seven lit rooms stand inside the wood, round the true one
+  const BIG = [[-27, -20], [0, -6], [27, -20], [-25, -45], [25, -45], [-16, 32], [19, 32]];
+  const lodgers = BIG.map(([x, y], number) => {
+    const lodger = new THREE.Group();
+    const tint = hueOf(number + 2);
+    const shell = new THREE.Mesh(roomShape, new THREE.MeshBasicMaterial({vertexColors: true, color: tint}));
+    const instrument = new THREE.Mesh(INSTRUMENTS[number % 6], lacquer);
+    const halo = buildGlow(glow, tint, 19);
+    halo.material.opacity = 0.55;
+    halo.position.set(0, 2, -5);
+    lodger.add(shell, instrument, halo);
+    lodger.position.set(x, y, 1);
+    lodger.rotation.x = 0.5;
+    lodger.scale.setScalar(2.1);
+    return {lodger, instrument, halo};
+  });
   const rim = new THREE.Shape(outline(1.08));
   rim.holes.push(new THREE.Path(outline(0.96)));
   const sides = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, {depth: 22, bevelThickness: 2, bevelSize: 2, bevelSegments: 2}), wood);
@@ -234,13 +257,13 @@ export function buildEvents({scene, room, rings, glow}) {
   headstock.rotation.z = -0.2;
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(20, 4, 4), neck.material);
   bridge.position.set(0, -42, 8);
-  giant.add(sides, back, edge, neck, headstock, bridge);
+  giant.add(sides, back, edge, neck, headstock, bridge, ...lodgers.map((one) => one.lodger));
   for (let number = 0; number < 14; number += 1) giant.add(rod([-5.6, 56 + number * 4.6, 5], [5.6, 56 + number * 4.6, 5], 0.35, binding));
   const gold = new THREE.MeshStandardMaterial({color: "#ffe7b0", metalness: 0.8, roughness: 0.25, emissive: "#8a5a20"});
   const strings = Array.from({length: 6}, (_, number) => {
     const x = -7 + number * 2.8;
     return Array.from({length: 40}, () => {
-      const piece = new THREE.Mesh(new THREE.CylinderGeometry(0.3 - number * 0.03, 0.3 - number * 0.03, 1, 6), gold);
+      const piece = new THREE.Mesh(new THREE.CylinderGeometry(0.62 - number * 0.05, 0.62 - number * 0.05, 1, 6), gold);
       giant.add(piece);
       return {piece, x};
     });
@@ -248,11 +271,17 @@ export function buildEvents({scene, room, rings, glow}) {
   const up = new THREE.Vector3(0, 1, 0);
   const pulses = Array.from({length: 24}, (_, number) => buildGlow(glow, RING_COLOURS[1 + (number % 7)], 9));
   giant.add(...pulses);
-  function giantFrame(event, t, u, beat) {
+  function giantFrame(event, t, u, beat, bass) {
     const struck = u > 0.42 ? Math.exp(-(u - 0.42) * 4) : 0;
+    const hop = Math.exp(-(beat % 1) * 5);
+    lodgers.forEach(({instrument, halo}, number) => {
+      instrument.position.y = hop * 0.8 * ((number + Math.floor(beat)) % 2);
+      halo.material.opacity = 0.35 + hop * 0.35;
+    });
     strings.forEach((pieces, number) => {
-      const swing = (number === 2 ? struck * 7 : 0) + 0.25;
-      const at = (share) => new THREE.Vector3(pieces[0].x + Math.sin(share * Math.PI) * Math.sin(t * 23 + number + share * (number === 2 ? 9 : 3)) * swing, -42 + share * 170, 10);
+      // The strings swing with the bass, one string struck hard besides
+      const swing = 0.3 + bass * (5.5 - number * 0.5) + (number === 2 ? struck * 7 : 0);
+      const at = (share) => new THREE.Vector3(pieces[0].x + Math.sin(share * Math.PI) * Math.sin(t * 19 + number * 1.7 + share * (number === 2 ? 9 : 3)) * swing, -42 + share * 170, 17);
       pieces.forEach(({piece}, place) => {
         const [one, two] = [at(place / 40), at((place + 1) / 40)];
         piece.position.copy(one).add(two).multiplyScalar(0.5);
@@ -272,19 +301,27 @@ export function buildEvents({scene, room, rings, glow}) {
 
   // What each event does to the scene at its share `u`, and where its camera stands
   const views = {
-    unfold: [[0, [0, 9, 19], [0, 1.5, 0]], [0.22, [6, 17, 26], [0, 0, 0]], [0.45, [0, 120, 40], [0, 0, 0]], [0.62, [-70, 55, 90], [0, 0, 0]], [0.8, [-20, 15, 40], [10, 4, -30]], [1, [0, 13, 20], [0, 2, 0]]],
-    spark: [[0, [-6, 4.6, 8], [-0.6, 0.8, 0.5]], [0.24, [4.4, 5.4, 7.6], [0, 1.5, 0.4]], [0.42, [0, 4.6, 13], [0, 2, 0]], [0.6, [9, 8, 8], [0, 1.6, 0]], [0.78, [0.2, 15, 1.5], [0, 1, 0]], [1, [-8, 5, 11], [0, 2.4, 0]]],
-    giant: [[0, [0, 8, 26], [0, 3, 0]], [0.22, [22, 20, 90], [0, 14, 0]], [0.42, [0, 56, 350], [0, 68, 0]], [0.6, [-140, 45, 300], [0, 64, 0]], [0.8, [-12, 12, 90], [0, 6, 0]], [1, [0, 9, 22], [0, 2, 0]]],
+    // Down among the rooms: out of the true one, low along the petals, one look over all of it, and home
+    unfold: [[0, [0, 9, 19], [0, 1.5, 0]], [0.2, [10, 9, 30], [16, 2, 8]], [0.38, [34, 9, 24], [44, 1, -12]], [0.55, [36, 9, -24], [6, 1, -46]], [0.68, [-4, 10, -42], [-44, 1, -14]], [0.83, [-34, 40, 30], [0, 0, 0]], [1, [0, 13, 20], [0, 2, 0]]],
+    spark: [[0, [-6, 4.6, 8], [-0.6, 0.8, 0.5]], [0.24, [4.4, 5.4, 7.6], [0, 1.5, 0.4]], [0.42, [0, 4.6, 13], [0, 2, 0]], [0.6, [10, 6, 8], [0, 1.6, 0]], [0.8, [11, 2.2, -4], [0, 2.2, 0]], [1, [-8, 5, 11], [0, 2.4, 0]]],
+    giant: [[0, [0, 8, 26], [0, 3, 0]], [0.2, [24, 20, 90], [0, 14, 0]], [0.4, [0, 46, 340], [0, 65, 0]], [0.6, [-40, 16, 132], [0, 6, 0]], [0.8, [26, 0, 92], [-3, -3, 0]], [1, [0, 9, 22], [0, 2, 0]]],
   };
+  // Through the keys on a smooth curve, with no stop at any of them
   function cameraOf(event, u) {
     const keys = views[event.name];
     const place = Math.max(1, keys.findIndex((key) => key[0] >= u));
     const [one, two] = [keys[place - 1], keys[place]];
-    const share = smooth(one[0], two[0], u);
-    return {position: new THREE.Vector3(...one[1]).lerp(new THREE.Vector3(...two[1]), share), look: new THREE.Vector3(...one[2]).lerp(new THREE.Vector3(...two[2]), share)};
+    const long = two[0] - one[0];
+    const s = clamp((u - one[0]) / long);
+    const through = (part) => new THREE.Vector3(...[0, 1, 2].map((axis) => {
+      const slope = (at) => (at === 0 || at === keys.length - 1 ? 0 : (keys[at + 1][part][axis] - keys[at - 1][part][axis]) / (keys[at + 1][0] - keys[at - 1][0]));
+      const [a, b] = [one[part][axis], two[part][axis]];
+      return (2 * s ** 3 - 3 * s * s + 1) * a + (s ** 3 - 2 * s * s + s) * long * slope(place - 1) + (3 * s * s - 2 * s ** 3) * b + (s ** 3 - s * s) * long * slope(place);
+    }));
+    return {position: through(1), look: through(2)};
   }
 
-  function show(event, list, t, {turn, beat}) {
+  function show(event, list, t, {turn, beat, level, bass}) {
     for (const name of NAMES) groups[name].visible = event?.name === name;
     for (const fire of fires) fire.flame.visible = false;
     for (const wall of room.walls) wall.fold.rotation.x = 0;
@@ -305,25 +342,18 @@ export function buildEvents({scene, room, rings, glow}) {
       for (const wall of room.walls) wall.fold.rotation.x = -fall * Math.PI * 0.53;
       flower.visible = fall > 0.05;
       flower.scale.setScalar(1);
-      flower.position.set(0, 0, 0);
-      flower.rotation.x = 0;
-      bloom(smooth(0.14, 0.62, u) * (1 - smooth(0.88, 0.99, u)), turn, beat);
+      flower.position.set(0, level, 0);                              // the rooms open level with the true one
+      bloom(smooth(0.1, 0.45, u) * (1 - smooth(0.88, 0.99, u)), turn, beat);
     }
     if (event?.name === "spark") sparkFrame(event, t, u, beat);
     if (event?.name === "giant") {
       const grown = smooth(0.12, 0.3, u) * (1 - smooth(0.86, 0.96, u));
       giant.visible = grown > 0.01;
       giant.position.z = -Math.pow(1 - grown, 1.5) * 420;          // it comes out of the far sky and closes round the room
-      flower.visible = grown > 0.01;
-      // The rooms stand inside the body, seen through its open front
-      flower.scale.setScalar(Math.max(0.001, 0.8 * grown));
-      flower.position.set(0, 9, -9);
-      flower.rotation.x = Math.PI * 0.42;                            // floors turned towards us, so each room is seen into
-      bloom(0.13 + grown * 0.05, turn, beat, {cup: 0});
-      giantFrame(event, t, u, beat);
+      giantFrame(event, t, u, beat, bass);
     }
     return event ? {u, camera: cameraOf(event, u)} : null;
   }
 
-  return {show, mix};
+  return {show, cameraOf, mix};
 }

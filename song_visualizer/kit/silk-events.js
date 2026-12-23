@@ -119,13 +119,13 @@ export function buildSilkSea(light) {
       ${ROOM}
       ${SATIN}
       // Folds of the cloth that the light catches, finer than the mesh: long soft-backed ridges that run, fork and die away
-      float fold_(vec2 at, vec2 way, float long, float pace) {
-        float bent = dot(at, way) * long + cloud(at * 0.045) * 5.0 + cloud(at * 0.11) * 1.4 - now * pace;
+      float fold_(vec2 at, vec2 way, float close_, float pace) {
+        float bent = dot(at, way) * close_ +cloud(at * 0.045) * 5.0 + cloud(at * 0.11) * 1.4 - now * pace;
         float ridge = 0.5 + 0.5 * sin(bent);
         return ridge * ridge * smoothstep(0.2, 0.75, cloud(at * 0.06 + way * 9.0));
       }
       float creases(vec2 at) {
-        return fold_(at, vec2(0.94, 0.34), 0.75, 0.5) * 1.5 + fold_(at, vec2(0.5, -0.87), 0.5, 0.35) * 0.9 + fold_(at, vec2(0.99, -0.1), 1.9, 0.8) * 0.32 + cloud(at * 0.9) * 0.08;
+        return fold_(at, vec2(0.94, 0.34), 0.75, 0.5) * 1.5 + fold_(at, vec2(0.5, -0.87), 0.5, 0.35) * 0.9 + fold_(at, vec2(0.99, -0.1), 1.3, 0.8) * 0.12 + cloud(at * 0.9) * 0.05;
       }
       void main() {
         vec3 flat_ = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
@@ -138,7 +138,7 @@ export function buildSilkSea(light) {
         float isBlue = smoothstep(-0.22, 0.26, normal.x + normal.z * 0.35);
         vec3 base = mix(vec3(0.23, 0.006, 0.045), vec3(0.008, 0.028, 0.17), isBlue);
         vec3 gloss = mix(vec3(0.95, 0.24, 0.3), vec3(0.2, 0.36, 0.95), isBlue);
-        float streak = soft(vec2(vPlace.x * 7.0, vPlace.z * 0.3));
+        float streak = 0.5 + (soft(vec2(vPlace.x * 2.5, vPlace.z * 0.2)) - 0.5) * 0.45;
         vec3 thread = normalize(vec3(0.25, 0.0, 1.0) - normal * normal.z);
         float shade = mix(0.35, 1.0, smoothstep(-2.0, 2.2, vHigh + creases(vPlace.xz) * 1.5));
         vec3 colour = satinLit(base, gloss, normal, thread, look, keyDir, keyColour, shade, streak);
@@ -149,7 +149,7 @@ export function buildSilkSea(light) {
         colour += (base * 1.6 + gloss * 0.08) * rimColour * pow(max(dot(-look, rimDir), 0.0), 3.0) * smoothstep(0.5, 3.0, vHigh) * 0.8;    // thin crests glow
         // The moon lies on the backs of the folds that lie between it and the eye
         float moonlit = pow(max(dot(reflect(-look, normal), normalize(vec3(0.08, 0.2, -1.0))), 0.0), 14.0);
-        colour += vec3(1.0, 0.72, 0.45) * moonlit * (0.55 + streak * 0.6) * (0.8 + beat * 0.3);
+        colour += mix(gloss, vec3(1.0, 0.72, 0.45), 0.3) * moonlit * 0.4 * (0.8 + beat * 0.3);
         gl_FragColor = vec4(fogged(colour, distance(cameraPosition, vPlace)), 1.0);
       }`,
   }));

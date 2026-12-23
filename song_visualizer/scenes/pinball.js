@@ -6,7 +6,7 @@
 // Everything is a formula of the time.
 import * as THREE from "three";
 import {buildCar, AXLES, TRACK, WHEEL} from "../kit/pinball-car.js";
-import {AVENUE, BUMPER, HILL_QUARTER, JUMPS, LIGHTS, QUARTERS, buildRoadFinder, findBumpers, planBends, quarterMiddle, readAlong, readLoop, readWay} from "../kit/pinball-course.js";
+import {AVENUE, HILL_QUARTER,JUMPS, LIGHTS, QUARTERS, buildRoadFinder, findBumpers, planBends, quarterMiddle, readAlong, readLoop, readWay} from "../kit/pinball-course.js";
 import {buildFloats, buildLaunch, buildLoose} from "../kit/pinball-events.js";
 import {buildCat, buildPigeons, buildRobot, buildTyre} from "../kit/pinball-guests.js";
 import {buildBigWheel, buildBillboards, buildBumpers, buildCrane, buildDecks, buildFlipper, buildLights, buildPlunger, buildSlings, buildTheatre} from "../kit/pinball-machines.js";
@@ -229,6 +229,10 @@ export function buildPinball({renderer, song, random}) {
     }
   }
   for (let z = -532; z > AVENUE[1] + 30; z -= 52) lightSpots.push({x: 0, y: 0, z, turn: 0, high: 12.5, wide: 10, size: 0.9});
+  // no pole of a traffic light in front of the shop's name
+  if (shopView) for (let number = lightSpots.length - 1; number >= 0; number -= 1) {
+    if (Math.hypot(lightSpots[number].x - shopView.spot.x, lightSpots[number].z - shopView.spot.z) < 22) lightSpots.splice(number, 1);
+  }
   const lights = buildLights(lightSpots);
   table.add(lights);
   const lastLight = buildLights([{x: END_LANE, y: 0, z: END_LIGHT, turn: 0, high: 0.35, size: 0.62}]);

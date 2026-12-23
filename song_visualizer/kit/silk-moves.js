@@ -107,33 +107,40 @@ function crossLines(spots) {
 // `frontAt(z)`: 1 where the rose one belongs in front of the midnight one, -1 where behind, by how deep the midnight one lies there
 export function keepApart(rose, blue, frontAt) {
   const [lineList, otherList] = [crossLines(rose), crossLines(blue)];
-  const pushList = [new Float64Array(SPOTS), new Float64Array(SPOTS)];
+  // Forward and back are gathered apart and then added, so the strongest of one never takes over from the other in a jump
+  const pushList = [0, 1].map(() => ({ahead: new Float64Array(SPOTS), back: new Float64Array(SPOTS)}));
   for (const one of lineList) {
     for (const two of otherList) {
       if (Math.hypot(one.middle[0] - two.middle[0], one.middle[1] - two.middle[1]) > 9) continue;
       // The nearest places of the two cross lines, seen from the front
-      let [best, depthOne, depthTwo] = [1e9, 0, 0];
+      let [best, share_, depthOne, depthTwo] = [1e9, 0, 0, 0];
       for (let across = -1; across <= 1; across += 0.25) {
         const [x, y, z] = one.middle.map((value, axis) => value + one.half[axis] * across);
         const [hx, hy, hz] = two.half;
         const at = clamp(((x - two.middle[0]) * hx + (y - two.middle[1]) * hy) / (hx * hx + hy * hy || 1), -1, 1);
         const far = Math.hypot(x - two.middle[0] - hx * at, y - two.middle[1] - hy * at);
-        if (far < best) [best, depthOne, depthTwo] = [far, z, two.middle[2] + hz * at];
+        best = Math.min(best, far);
+        // The depths are those of the places near each other, the nearer the more: no one place is picked
+        const near = Math.exp(-far * 2.5);
+        share_ += near;
+        depthOne += near * z;
+        depthTwo += near * (two.middle[2] + hz * at);
       }
-      const weight = smooth(2.6, 0.9, best);
+      const weight = smooth(3.2, 0.6, best);
       if (!weight) continue;
       const side = frontAt(two.middle[2]);
-      const need = Math.max(0, CLEAR - side * (depthOne - depthTwo)) * weight * side;
+      const need = Math.max(0, CLEAR - side * ((depthOne - depthTwo) / share_)) * weight * side;
       for (const [push, share] of [[pushList[0], one.share], [pushList[1], two.share]]) {
         for (let place = 0; place < SPOTS; place += 1) {
           const reach = need * smooth(2.4, 0.5, Math.abs(share * (SPOTS - 1) - place));
-          if (Math.abs(reach) > Math.abs(push[place])) push[place] = reach;
+          push.ahead[place] = Math.max(push.ahead[place], reach);
+          push.back[place] = Math.min(push.back[place], reach);
         }
       }
     }
   }
-  rose.forEach((spot, place) => { spot[2] += pushList[0][place] * 0.55; });
-  blue.forEach((spot, place) => { spot[2] -= pushList[1][place] * 0.55; });
+  rose.forEach((spot, place) => { spot[2] += (pushList[0].ahead[place] + pushList[0].back[place]) * 0.55; });
+  blue.forEach((spot, place) => { spot[2] -= (pushList[1].ahead[place] + pushList[1].back[place]) * 0.55; });
 }
 
 // The upper hem at a share of the length, where a close look is turned

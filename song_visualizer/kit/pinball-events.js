@@ -2,7 +2,7 @@
 // falls while the table is lifted. `launch`: a road into the sky, clouds, stars.
 // Every place is a formula of the time, so any moment can be drawn alone.
 import * as THREE from "three";
-import {ball, bar, box, buildBin, can, gloss, lamp, lathe, letters, matte, metal, picture, ring, tube} from "./pinball-shapes.js";
+import {ball, bar, box, buildBin, can, gloss, lamp, lathe, matte, metal, picture, ring, tube} from "./pinball-shapes.js";
 import {buildDecks, buildPaints} from "./pinball-machines.js";
 import {clamp, mix, smooth} from "./song.js";
 

@@ -10,7 +10,7 @@ import {buildGreenhouse, buildLake, buildWindowRoom, GARDEN_FLOOR, LAKE_FLOOR, W
 import {buildGuests} from "../kit/silk-guests.js";
 import {buildBeads, buildCandles} from "../kit/silk-lamps.js";
 import {buildLight, setLight} from "../kit/silk-light.js";
-import {readPose, spotAt} from "../kit/silk-moves.js";
+import {hemAt, keepApart, readPose, spotAt} from "../kit/silk-moves.js";
 import {buildCrossing, buildRoom, CROSSING_FLOOR, ROOM_FLOOR} from "../kit/silk-places.js";
 import {buildMotes, buildSky} from "../kit/silk-things.js";
 import {buildRandom, clamp, mix, smooth} from "../kit/song.js";
@@ -256,7 +256,7 @@ export function buildSilk({renderer, song, random}) {
     for (const [name, list] of Object.entries(candleDict)) {
       for (const [number, candles] of list.entries()) {
         candles.visible = name === groupOf(place) || (event === "slow" && name === "room");
-        candles.show(stillAt, event === "slow" ? 0.3 : bow, (number ? 0.45 : 1) * (1 + beat * 0.3));
+        candles.show(stillAt, event === "slow" ? 0.3 : bow, (number ? 0.45 : place === "late" ? 0.3 : 1) * (1 + beat * 0.3));       // by moonlight they stay low
       }
     }
     for (const mirrored of mirrorList) mirrored.visible = place === "lake" && mirrored.visible !== undefined;
@@ -272,8 +272,10 @@ export function buildSilk({renderer, song, random}) {
                                                                                    shift: event === "flood" ? [0, -since * 2.2 - 8] : [0, 0], size: event === "flood" ? (isTall ? 1.35 : 1.7) : 1}) : null));
     // Where they cross, one bends round the other. In the circle she is in front while he goes behind her
     const [rose, blue] = poseList;
-    if (rose && blue && poseName !== "chair" && poseName !== "tunnel") {
-      keepApart(rose.spots, blue.spots, poseName === "circle" ? (depth) => (depth > 0 ? -1 : 1) : poseName === "hang" ? () => -1 : () => 1);
+    // In a close look the other one stands well back, so it never swings between the eye and the hem
+    if (view?.close !== undefined) for (const spot of poseList[1 - view.close].spots) spot[2] -= 8;
+    else if (rose && blue && poseName !== "chair" && poseName !== "tunnel") {
+      keepApart(rose.spots, blue.spots, poseName === "circle" ? (depth) => clamp(-depth / 2.5, -1, 1) : poseName === "hang" ? () => -1 : () => 1);
     }
     silks.forEach((silk, who) => {
       const pose = poseList[who];
@@ -298,7 +300,7 @@ export function buildSilk({renderer, song, random}) {
 
     // 3. What belongs to the place
     if (place === "crossing") places.crossing.show(t, wayAt(t));
-    if (place === "room" || event === "slow") places.room.show(song, stillAt, event ? 0 : beat, beat, view?.grooves ? 1 : 0.55, event === "slow");
+    if (groupOf(place) === "room" || event === "slow") places.room.show(song, stillAt, event ? 0 : beat, beat, view?.grooves ? 1 : 0.55, event === "slow", place === "late" ? t / beatS - pulseList[0].t / beatS : null);
     if (place === "garden") places.garden.show(t, t, beat);
     if (place === "lake") places.lake.show(t, t, ringList.filter((ring) => ring.t <= t).slice(-12));
     if (place === "window") places.window.show(t);
@@ -312,11 +314,11 @@ export function buildSilk({renderer, song, random}) {
     camera.up.set(0, 1, 0);
     if (event === "bloom") {
       const beats = beatNumber - pulseList.findIndex((pulse) => pulse.t >= shot.from - 0.02) + smooth(0, 0.4, beatAge);
-      bloom.show(t, since, beats + 6, beat, tallPixels);
+      bloom.show(t, since, beats, beat, tallPixels);
       // First beside it, where it stands open like a cup; then round before it; then down into its heart
       const front = smooth(0.12, 0.55, share);
       const round = mix(-0.75, 0, front), up = mix(-0.2, 0, front);
-      const far = mix(isTall ? 40 : 27, isTall ? 46 : 36, smooth(0.1, 0.5, share)) * (1 - smooth(0.55, 1, share) ** 1.6) + 8.5 * smooth(0.55, 1, share) ** 1.6;
+      const far = mix(isTall ? 26 : 17, isTall ? 46 : 36, smooth(0.08, 0.5, share)) *(1 - smooth(0.55, 1, share) ** 1.6) + 8.5 * smooth(0.55, 1, share) ** 1.6;
       eye.set(Math.sin(round) * Math.cos(up) * far, Math.sin(up) * far, Math.cos(round) * Math.cos(up) * far);
       look.set(0, 0, 0);
       camera.up.set(Math.sin(since * 0.05), Math.cos(since * 0.05), 0);
@@ -343,10 +345,10 @@ export function buildSilk({renderer, song, random}) {
       // Four looks at the held moment, each a slow glide: among the drops, from above, close by the cloth, far off
       if (share < 0.28) orbit([0, 0.3, 0], [-0.6, 0.1, 30], [-0.2, 0.06, 21], share / 0.28);
       else if (share < 0.52) orbit([0, -1, 0], [0.5, 0.85, 27], [0.15, 0.7, 23], (share - 0.28) / 0.24);
-      else if (share < 0.76) orbit(spotAt(poseList[1].spots, 0.3), [0.5, -0.1, 11], [0.05, 0.05, 8], (share - 0.52) / 0.24);
+      else if (share < 0.76) orbit(hemAt(poseList[1].spots, 0.3), [0.5, -0.1, 14.5], [0.05, 0.05, 10.5], (share - 0.52) / 0.24);
       else orbit([0, 1, 0], [-0.3, 0.02, 34], [0.25, -0.08, 40], (share - 0.76) / 0.24);
     } else if (view.close !== undefined) {
-      const spot = spotAt(poseList[view.close].spots, mix(0.42, 0.56, share));
+      const spot = hemAt(poseList[view.close].spots, mix(0.42, 0.56, share));          // on the hem: cloth on one side of it, the place on the other
       orbit(spot, view.from, view.to, glide);
       if (isTall) eye.sub(look).multiplyScalar(1.7).add(look);
     } else if (view.tunnel) {
@@ -366,5 +368,13 @@ export function buildSilk({renderer, song, random}) {
     stage.render(t, 0);
   }
 
-  return {draw, plan: {events: eventList, shots: shotList.map(({from, to, place, event, view, guest}) => ({from: +from.toFixed(2), to: +to.toFixed(2), name: event?.kind ?? `${place} ${view.pose ?? "close"}`, guest})), snaps: snapList.length}};
+  // What the test of the camera's way needs: the spines of the silks that are seen, and the sea's height under the eye
+  const readSolid = (t) => {
+    const shot = shotList.findLast((item) => item.from <= t) ?? shotList[0];
+    const spineList = silks.filter((silk) => silk.visible).map((silk) => silk.material.uniforms.spots.value.map((spot) => [spot.x, spot.y, spot.z, spot.w]));
+    const swell = 1.3 + 0.8 * smooth(0, 4, t - shot.from);
+    return {spineList, seaUnder: sea.visible ? seaHigh(eye.x, eye.z, t * 1.25, swell) : null, names: {skip: new Set(silks.map((silk) => silk.geometry))}};
+  };
+
+  return {draw, probe: {scene, camera, readSolid}, plan:{events: eventList, shots: shotList.map(({from, to, place, event, view, guest}) => ({from: +from.toFixed(2), to: +to.toFixed(2), name: event?.kind ?? `${place} ${view.pose ?? "close"}`, guest})), snaps: snapList.length}};
 }

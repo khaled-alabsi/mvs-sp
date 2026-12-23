@@ -4,7 +4,7 @@ import * as THREE from "three";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {ROOM, buildGlow, buildGuitar, buildRoom, chanceOf, glowTexture, rod} from "../kit/oneroom-room.js";
 import {buildRings} from "../kit/oneroom-rings.js";
-import {buildOutside} from "../kit/oneroom-outside.js";
+import {MOODS, buildOutside} from "../kit/oneroom-outside.js";
 import {buildEvents, findEvents} from "../kit/oneroom-events.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 
@@ -37,7 +37,19 @@ export function buildOneroom({renderer, song, random}) {
   rainLight.shadow.bias = -0.001;
   const fill = new THREE.DirectionalLight("#eef0ff", 0.6);
   fill.position.set(6, 6, 9);
-  scene.add(sky, rainLight, fill);
+  // A bright edge from behind whatever the camera looks at, and the glow that lights the flying room from inside at night
+  const rim = new THREE.DirectionalLight("#a8c0ff", 2);
+  const inner = new THREE.PointLight("#ffb060", 0, 16, 1.6);
+  inner.position.set(0, 2.2, 0.4);
+  scene.add(sky, rainLight, fill, rim);
+  room.group.add(inner);
+  const tones = Object.fromEntries(["sky", "floor", "key", "rim"].map((name) => [name, new THREE.Color()]));
+  function lightBy(one, two, share) {
+    for (const [name, colour] of Object.entries(tones)) colour.set(MOODS[one][name]).lerp(new THREE.Color(MOODS[two][name]), share);
+    const value = (name) => mix(MOODS[one][name], MOODS[two][name], share);
+    const from = new THREE.Vector3(...MOODS[one].from).lerp(new THREE.Vector3(...MOODS[two].from), share);
+    return {value, from};
+  }
 
   // 1. The timing: beats, when each ring is laid and stops, when the room flies, the worlds outside
   const pulse = song.buildPulse();
@@ -124,7 +136,11 @@ export function buildOneroom({renderer, song, random}) {
     const spin = turnAt(t) * 0.22 * side;
     const grown = smooth(starts[3], starts[5], t);                   // as the rings grow the close views stand back and look over them
     const round = (angle, reach, height) => v(Math.sin(angle) * reach, height, Math.cos(angle) * reach);
+    const way = share - 0.5;
     switch (name) {
+      case "skim": return {position: round(side * (way * 1.7 + 0.2), 8.6, 1.5 + share * 0.9), look: v(0, 1.7, 0)};
+      case "rise": return {position: round(side * 0.7 + way * 0.5, 9.8 - share * 1.4, 1.3 + share * 5), look: v(0, 1.8, -0.4)};
+      case "push": return {position: round(side * (0.9 - share * 0.4), 13.5 - share * 5, 4.6 - share), look: v(0, 1.9, -1.5)};
       case "cup": return {position: v(4.8 - drift, 3.9, 5 - share), look: v(1.6, 1.6, 0.5)};
       case "pedals": return {position: v(-1.4 + drift * 2, 2.1, 5.6), look: v(0.1, 0.5, 1.5)};
       case "strings": return {position: round(0.4 + drift * 0.3, mix(5.8, 8.6, grown) - share * 0.4, mix(2.7, 6.2, grown)), look: v(0.3, 1.7, 0.7)};
@@ -132,43 +148,69 @@ export function buildOneroom({renderer, song, random}) {
       case "window": return {position: round(-0.5 + drift * 0.25, mix(5.9, 9.2, grown) - share * 0.4, mix(3.1, 6.2, grown)), look: v(0.8, 2.4, -4)};
       case "top": return {position: v(Math.sin(spin) * 3, 14.5 - share * 2, Math.cos(spin) * 3), look: v(0, 0.8, 0)};
       case "corner": return {position: v(side * 9.5, 7, 9 + drift * 2), look: v(0, 1.8, -0.5)};
-      case "under": return {position: v(side * 11 + drift * 4, -5.5, 12), look: v(0, 0.8, 0)};
-      case "far": return {position: v(Math.sin(drift * 1.4 + side * 0.5) * 24, 9, Math.cos(drift * 1.4 + side * 0.5) * 24), look: v(0, 0.5, 0)};
-      case "flight": return {position: round(spin * 3, 7.6, 5.4 + Math.sin(spin * 2) * 1.4), look: v(Math.sin(spin * 3 + 1.5 * side) * 1.5, 1.8, Math.cos(spin * 3 + 1.5 * side) * 1.5)};
+      case "under": return {position: v(side * 9 + drift * 4, -4, 10.5), look: v(0, 0.8, 0)};
+      case "far": return {position: round(way * 1.4 + side * 0.5, 17.5, 6.5), look: v(0, 0.8, 0)};
+      case "flight": return {position: round(spin * 2.5, 8.2, 3.4 + Math.sin(spin * 2) * 1.6), look: v(Math.sin(spin * 2.5 + 1.5 * side) * 1.5, 1.8, Math.cos(spin * 2.5 + 1.5 * side) * 1.5)};
       default: return {position: v(Math.sin(drift * 0.8 + side * 0.35) * 14, 7.4, Math.cos(drift * 0.8 + side * 0.35) * 14), look: v(0, 1.7, 0)};
     }
   }
-  const lists = {early: ["cup", "open", "pedals", "strings", "chair", "window"], mid: ["open", "window", "corner", "top", "strings", "chair"],
-                 flying: ["under", "open", "top", "far", "chair", "corner"], wild: ["flight", "top", "far", "flight", "open", "under"]};
+  const lists = {early: ["cup", "open", "pedals", "strings", "chair", "window"], mid: ["skim", "window", "corner", "push", "strings", "rise"],
+                 flying: ["under", "open", "skim", "far", "rise", "corner"], wild: ["flight", "skim", "push", "flight", "rise", "under"]};
+  // The view straight down on the rings comes twice in the song: when the last ring is laid, and late in the solo
+  const overhead = [starts[7] + 5, song.seconds * 0.82].map((t) => Math.floor(beatAt(t) / 8));
   const nameOf = (block) => {
     const t = timeOfBeat(block * 8 + 4);
     const level = song.parts.findLast((part) => part.t <= t)?.level ?? 0;
     const list = t >= ending ? ["corner", "far", "open", "chair"] : t < 28 ? lists.early : level >= most * 0.72 ? lists.wild : liftAt(t) > 4 ? lists.flying : lists.mid;
-    return block === 0 ? "cup" : list[block % list.length];
+    return block === 0 ? "cup" : overhead.includes(block) ? "top" : list[block % list.length];
   };
   const poseAt = (block, t) => viewOf(nameOf(block), t, clamp((beatAt(t) - block * 8) / 8, 0, 1.3), block);
 
   // From one place to another round the room and never through it: angle, distance from the middle and height each on their own
-  function around(from, to, share) {
-    const [one, two] = [Math.atan2(from.x, from.z), Math.atan2(to.x, to.z)];
-    const angle = one + Math.atan2(Math.sin(two - one), Math.cos(two - one)) * share;
+  // `guess` is how far round the move has to go, followed from where it began, so it cannot flip over in the middle
+  const angleOf = (place) => Math.atan2(place.x, place.z);
+  const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  function around(from, to, share, guess) {
+    const [one, two] = [angleOf(from), angleOf(to)];
+    const angle = one + (guess + wrap(two - one - guess)) * share;
     const reach = mix(Math.hypot(from.x, from.z), Math.hypot(to.x, to.z), share);
     return v(Math.sin(angle) * reach, mix(from.y, to.y, share), Math.cos(angle) * reach);
   }
 
-  function cameraAt(t, staged, event) {
+  // The view outside the events: each block's own, reached from the one before
+  function basePose(t) {
     const block = Math.floor(beatAt(t) / 8);
     const from = timeOfBeat(block * 8);
-    const share = smooth(from, from + 2.6, t);
+    const share = smooth(from, from + 4.2, t);
     const pose = poseAt(block, t);
     if (block > 0 && share < 1) {
       const last = poseAt(block - 1, t);
-      pose.position = around(last.position, pose.position, share);
+      pose.position = around(last.position, pose.position, share, wrap(angleOf(poseAt(block, from).position) - angleOf(poseAt(block - 1, from).position)));
       pose.look.lerpVectors(last.look, pose.look, share);
     }
+    return pose;
+  }
+  // How far a moving place has turned round the room between two moments
+  const turnedOver = (placeAt, from, to) => {
+    let [sum, before] = [0, angleOf(placeAt(from))];
+    for (let step = 1; step <= 48; step += 1) {
+      const next = angleOf(placeAt(mix(from, to, step / 48)));
+      [sum, before] = [sum + wrap(next - before), next];
+    }
+    return sum;
+  };
+
+  function cameraAt(t, staged, event) {
+    const pose = basePose(t);
     if (staged) {
       const weight = smooth(event.from, event.from + 2.4, t) * (1 - smooth(event.to - 2.4, event.to, t));
-      pose.position = around(pose.position, staged.camera.position, weight);
+      const leaving = t > (event.from + event.to) / 2;
+      const edge = leaving ? event.to : event.from;
+      // Both views may turn during the hand-over: each is followed from that edge, so a half circle stays one
+      const edgeU = leaving ? 1 : 0;
+      const guess = wrap(angleOf(events.cameraOf(event, edgeU).position) - angleOf(basePose(edge).position)) +
+                    turnedOver((u) => events.cameraOf(event, u).position, edgeU, staged.u) - turnedOver((moment) => basePose(moment).position, edge, t);
+      pose.position = around(pose.position, staged.camera.position, weight, guess);
       pose.look.lerp(staged.camera.look, weight);
     }
     // Below the top of the rings it stays outside them
@@ -182,6 +224,7 @@ export function buildOneroom({renderer, song, random}) {
     camera.lookAt(pose.look.x, pose.look.y + liftAt(t), pose.look.z);
     camera.updateMatrixWorld();
     outside.dome.position.copy(camera.position);                     // the sky is always all round, however far the view stands
+    outside.eye.copy(camera.position);
   }
 
   function draw(t) {
@@ -198,8 +241,11 @@ export function buildOneroom({renderer, song, random}) {
     room.under.visible = lift > 0.3;
     const turn = turnAt(t);
     const wild = smooth(0.62, 0.8, (song.parts.findLast((part) => part.t <= t)?.level ?? 0) / most);
-    const staged = events.show(event, eventList, t, {turn, beat});
-    rings.update(t, song, heard, {turn, beat, wild: Math.max(wild * 0.8, smooth(starts[6], starts[7] + 4, t) * (1 - smooth(ending, ending + 4, t)) * 0.8), turnAt});
+    const staged = events.show(event, eventList, t, {turn, beat, level: room.group.position.y, bass: heard.bass});
+    cameraAt(t, staged, event);
+    const near = camera.position.clone();
+    near.y -= room.group.position.y;
+    rings.update(t, song, heard, {turn, beat, wild: Math.max(wild * 0.8, smooth(starts[6], starts[7] + 4, t) * (1 - smooth(ending, ending + 4, t)) * 0.8), turnAt, eye: near});
 
     // The room answers: walls breathe, cracks fill with light, boards lift, the chair rocks, pedals press themselves
     const breathe = heard.kick * 0.05 * (1 - still);
@@ -224,15 +270,33 @@ export function buildOneroom({renderer, song, random}) {
     guitar.pluck(t, song);
     room.drawRain(t, heard.snare, 1 - smooth(ending + 6, ending + 11, t));
     room.drawCoffee(song.kicks.filter((kick) => kick.t <= t && t - kick.t < 1.1).map((kick) => [t - kick.t, kick.s]));
-    room.warm.intensity = 11 + heard.kick * 7 + heard.loud * 5;
-    room.bulbGlow.material.opacity = 0.4 + heard.kick * 0.3;
-
-    // Outside
+    // Outside, and the light it throws in: dusk, night or storm by the part of the song
     const place = Math.max(0, sections.findLastIndex((one) => one.t <= t));
-    outside.update(t, {world: sections[place].world, before: sections[Math.max(0, place - 1)].world, blend: smooth(sections[place].t, sections[place].t + 1.2, t), kick: heard.kick, beat, lift});
+    const [world, before] = [sections[place].world, sections[Math.max(0, place - 1)].world];
+    const blend = smooth(sections[place].t, sections[place].t + 1.2, t);
+    // Lightning in the storms: on some bars, a double flicker
+    const bar = Math.floor(beat / 4);
+    const since = t - timeOfBeat(bar * 4);
+    const stormy = world === "courtyard" || world === "oil";
+    const flash = stormy && chanceOf(bar, 91) > 0.62 ? Math.exp(-since * 11) + 0.6 * Math.exp(-Math.abs(since - 0.24) * 22) : 0;
+    outside.update(t, {world, before, blend, kick: heard.kick, beat, lift, flash});
     const flying = clamp(lift / FLIGHT);
-    sky.intensity = 0.85 + flying * 0.4 + heard.loud * 0.2;
-    fill.intensity = 0.3 + flying * 0.55;
+    const {value, from} = lightBy(before, world, blend);
+    sky.color.copy(tones.sky);
+    sky.groundColor.copy(tones.floor);
+    sky.intensity = value("hemi") * (1 + heard.loud * 0.25) + flash * 1.4;
+    rainLight.color.copy(tones.key);
+    rainLight.intensity = value("strength") + flash * 4;
+    rainLight.position.copy(from);
+    scene.environmentIntensity = value("env");
+    fill.intensity = value("fill");
+    room.warm.intensity = value("lamp") * (1 + heard.kick * 0.3 + heard.loud * 0.15) * (1 - still * 0.3);
+    room.bulbGlow.material.opacity = 0.55 + heard.kick * 0.35;
+    inner.intensity = flying * (13 + heard.kick * 9);
+    rim.color.copy(tones.rim);
+    rim.intensity = value("edge");
+    const away = camera.position.clone().setY(0).normalize();
+    rim.position.set(-away.x * 9 + away.z * 4, 5.5, -away.z * 9 - away.x * 4);
 
     // Guests
     const guest = Math.floor(beat / 8) % 4;
@@ -257,7 +321,6 @@ export function buildOneroom({renderer, song, random}) {
     });
 
     // A wall between the camera and the room is taken away, as in a doll's house
-    cameraAt(t, staged, event);
     const eye = camera.position.clone();
     eye.y -= room.group.position.y;
     for (const wall of room.walls) wall.hinge.visible = wall.fold.rotation.x < -0.5 || wall.inward.dot(eye.clone().sub(wall.at)) > 0.9;

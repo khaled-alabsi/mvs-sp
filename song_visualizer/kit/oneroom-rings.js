@@ -134,33 +134,59 @@ export function buildRings(glow) {
       ring.add(wave);
       return wave;
     });
-    // The piece of tape under the head lights up with the sound: solid, so it reads against a pale floor too
-    const arc = 0.62;
-    const lit = new THREE.Mesh(new THREE.TorusGeometry(place.radius, 0.085, 8, 32, arc).rotateZ(Math.PI / 2 - headAngle - arc / 2).rotateX(Math.PI / 2),
-                               new THREE.MeshBasicMaterial({color: colour.clone().lerp(new THREE.Color("#ffffff"), 0.35), transparent: true, depthWrite: false}));
-    ring.add(head, flare, lit);
-    ring.traverse((one) => one.isMesh && !one.material.transparent && (one.castShadow = true));
+    ring.add(head, flare);
+    // Every ring has materials of its own, so that one can burn bright while the others sit dark
+    const own = new Map();
+    ring.traverse((one) => {
+      if (!one.isMesh || one.material.isMeshBasicMaterial) return;
+      if (!own.has(one.material)) own.set(one.material, one.material.clone());
+      one.material = own.get(one.material);
+      one.castShadow = !one.material.transparent;
+    });
+    const paints = [...own.values()].map((material) => ({material, colour: material.color.clone(), glow: material.emissive.clone(), strength: material.emissiveIntensity,
+                                                         tape: material === own.get(tape.material), edge: material.emissiveIntensity === 0.55, tooth: material === own.get(toothMaterial)}));
     group.add(ring);
-    return {ring, spin, items, teeth, flare, lit, waves, place, headAngle, born: Infinity, stop: Infinity};
+    return {ring, spin, items, teeth, flare, waves, paints, colour, place, headAngle, born: Infinity, stop: Infinity};
   });
 
   // What each ring listens to
   const soundOf = (number, heard) => [heard.kick, heard.bass * 1.1, heard.mid * 1.2, Math.max(heard.mid, heard.snare * 0.7), heard.snare, heard.hat * 1.4, heard.high * 1.6, heard.loud][number];
 
-  // Each sound is measured against its own range over the whole song, so a quiet band still flashes its ring
-  let ranges = null;
-  function rangesOf(song) {
-    const samples = Array.from({length: Math.floor(song.seconds * 8)}, (_, step) => song.at(step / 8));
-    return PLACES.map((place, number) => {
+  // Each sound is measured against its own range over the whole song. From that, for every eighth of a second, the two or three rings that
+  // play loudest are chosen; averaged over a second and a half the choice passes softly from one ring to the next
+  const RATE = 8;
+  let score = null;
+  function scoreOf(song) {
+    const samples = Array.from({length: Math.floor(song.seconds * RATE) + 1}, (_, step) => song.at(step / RATE));
+    const ranges = PLACES.map((place, number) => {
       const sorted = samples.map((one) => soundOf(number, one)).sort((one, two) => one - two);
-      const [low, high] = [sorted[Math.floor(sorted.length * 0.5)], sorted[Math.floor(sorted.length * 0.96)]];
+      const [low, high] = [sorted[Math.floor(sorted.length * 0.2)], sorted[Math.floor(sorted.length * 0.96)]];
       return [low, Math.max(low + 0.05, high)];
     });
+    const level = samples.map((one) => ranges.map(([low, high], number) => clamp((soundOf(number, one) - low) / (high - low), 0, 1.3)));
+    const mean = (table, step, number, reach) => {
+      let [sum, count] = [0, 0];
+      for (let near = Math.max(0, step - reach); near <= Math.min(table.length - 1, step + reach); near += 1) [sum, count] = [sum + table[near][number], count + 1];
+      return sum / count;
+    };
+    const chosen = samples.map((one, step) => {
+      const laid = rings.map((ring, number) => ({number, sound: mean(level, step, number, RATE) + (step / RATE - ring.born < 3.5 ? 10 : 0)})).filter(({number}) => step / RATE >= rings[number].born);
+      const order = laid.sort((first, second) => second.sound - first.sound).map((entry) => entry.number);
+      return rings.map((ring, number) => [1, 0.85, 0.6][order.indexOf(number)] ?? 0);
+    });
+    return {ranges, lead: chosen.map((one, step) => rings.map((ring, number) => mean(chosen, step, number, 6)))};
   }
+  const readLead = (number, t) => {
+    const place = clamp(t * RATE, 0, score.lead.length - 1);
+    const step = Math.floor(place);
+    return mix(score.lead[step][number], score.lead[Math.min(step + 1, score.lead.length - 1)][number], place - step);
+  };
+  const WHITE = new THREE.Color("#ffffff");
+  const local = new THREE.Vector3();
 
-  // `turn` is the angle all rings share, `wild` how far they lean into a clockwork
-  function update(t, song, heard, {turn, beat, wild, spread = 0, turnAt}) {
-    ranges ??= rangesOf(song);
+  // `turn` is the angle all rings share, `wild` how far they lean into a clockwork, `eye` where the camera stands in the room
+  function update(t, song, heard, {turn, beat, wild, spread = 0, turnAt, eye}) {
+    score ??= scoreOf(song);
     rings.forEach((ring, number) => {
       const age = t - ring.born;
       ring.ring.visible = age > 0 && t < ring.stop + 1.4;
@@ -169,8 +195,30 @@ export function buildRings(glow) {
       const fold = smooth(ring.stop, ring.stop + 1.4, t);
       const own = t < ring.stop ? turn : turnAt(ring.stop);
       const way = number % 2 ? -1 : 1;
-      ring.ring.position.y = ring.place.height * (1 - fold * 0.95) + Math.sin(beat * Math.PI * 0.5 + number) * 0.05 + spread * (number - 3) * 0.9;
-      ring.ring.rotation.set(ring.place.lean * wild * Math.sin(beat * 0.11 + number), 0, ring.place.lean * wild * Math.cos(beat * 0.09 + number * 2));
+      // A ring that plays stands up to its place; one that waits lies low near the floor, small and dark
+      const lead = clamp(readLead(number, t));
+      const [low, high] = score.ranges[number];
+      const play = smooth(low, high, soundOf(number, heard));
+      const light = clamp(smooth(0.35, 0.95, lead) * (0.62 + 0.38 * play)) * (1 - fold) * laid;
+      const tall = mix(0.1 + number * 0.07, ring.place.height, lead);
+      ring.ring.position.y = tall * (1 - fold * 0.95) + Math.sin(beat * Math.PI * 0.5 + number) * 0.05 * lead + spread * (number - 3) * 0.9;
+      ring.ring.rotation.set(ring.place.lean * wild * lead * Math.sin(beat * 0.11 + number), 0, ring.place.lean * wild * lead * Math.cos(beat * 0.09 + number * 2));
+      const shade = 0.2 + 0.8 * lead;
+      for (const paint of ring.paints) {
+        paint.material.color.copy(paint.colour).multiplyScalar(shade);
+        if (paint.tape) {
+          paint.material.color.lerp(ring.colour, light * 0.8);
+          paint.material.emissive.copy(ring.colour);
+          paint.material.emissiveIntensity = light * (0.75 + play * 0.45);
+        } else if (paint.edge) {
+          paint.material.emissive.copy(ring.colour).lerp(WHITE, light * 0.3);
+          paint.material.emissiveIntensity = 0.08 + lead * 0.25 + light * 1.5;
+        } else paint.material.emissiveIntensity = paint.strength * shade + light * 0.3;
+        if (!paint.tape && !paint.edge && !paint.tooth) paint.material.emissive.copy(paint.glow).lerp(ring.colour, light * 0.5);
+      }
+      const size = 0.3 + 0.7 * lead;
+      // Whatever would hang in front of the lens shrinks away
+      const nearness = (angle, radius, height) => smooth(3.6, 6.2, local.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius).distanceTo(eye));
       ring.ring.scale.setScalar(Math.max(0.001, (0.25 + 0.75 * laid) * (1 - fold * 0.9) * (1 + spread * 0.25)));
       ring.spin.rotation.y = own * way + number * 0.7;
       const sound = clamp(soundOf(number, heard)) * (1 - fold);
@@ -178,23 +226,22 @@ export function buildRings(glow) {
         const at = item.angle + ring.spin.rotation.y - ring.headAngle;
         const near = Math.max(0, 1 - Math.abs(Math.atan2(Math.sin(at), Math.cos(at))) / 0.55);
         const laidItem = clamp(age * 0.9 - (item.angle / 6.283) * 0.6);
-        item.thing.position.y = item.rest + near * near * sound * 0.34;
-        item.holder.scale.setScalar(Math.max(0.001, laidItem * (1 + near * (0.25 + sound * 0.7))));
+        item.thing.position.y = item.rest + near * near * sound * 0.34 * lead;
+        const clear = nearness(item.angle + ring.spin.rotation.y, ring.place.radius, ring.ring.position.y + 0.25);
+        item.holder.scale.setScalar(Math.max(0.001, laidItem * size * clear * (1 + near * (0.2 + sound * 0.5) * lead)));
       }
       ring.teeth.forEach((tooth, one) => {
         const value = song.bandAt(t, (number * 8 + one) / 63);
-        tooth.scale.set(1.35, 0.08 + Math.pow(value, 1.5) * 1.7 * laid, 1.35);
+        const angle = Math.atan2(tooth.position.x, tooth.position.z) + ring.spin.rotation.y;
+        const clear = Math.max(0.001, nearness(angle, ring.place.radius, ring.ring.position.y + 0.5));
+        tooth.scale.set(1.35 * size * clear, (0.08 + Math.pow(value, 1.5) * 1.5 * laid) * size * clear, 1.35 * size * clear);
       });
-      const struck = smooth(...ranges[number], soundOf(number, heard)) * (1 - fold);
-      ring.flare.material.opacity = clamp(0.15 + struck) * laid;
-      ring.flare.scale.setScalar(0.6 + struck * 2.8);
-      ring.lit.material.opacity = struck * laid;
-      ring.lit.visible = struck > 0.02;
-      ring.lit.scale.y = 0.4 + struck * 1.3;
+      ring.flare.material.opacity = light * (0.25 + play * 0.6);
+      ring.flare.scale.setScalar(0.4 + light * play * 2.4);
       ring.waves.forEach((wave, one) => {
         const share = (beat * 0.5 + one / 2 + number * 0.13) % 1;
         wave.scale.setScalar(0.4 + share * 2);
-        wave.material.opacity = (1 - share) * sound * 0.7 * laid;
+        wave.material.opacity = (1 - share) * sound * 0.7 * light;
       });
     });
   }

@@ -1,0 +1,508 @@
+// What stands in the world of salt: the organ pipes, the choir, the crusts and cubes of salt, the old harbour, the caves' gardens,
+// the folded paper moon, and the guests, each of which leaves its echoes behind.
+import * as THREE from "three";
+import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import {clamp, mix, smooth} from "./song.js";
+import {NOISE_GLSL, buildDust} from "./saltecho-grains.js";
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const wrap = (value, span) => ((value % span) + span) % span;
+const hash = (number) => wrap(Math.sin(number * 127.1) * 43758.5453, 1);
+export const ECHO_HUES = [0xfff1e4, 0x7fe8dc, 0xff9c86, 0xffc867, 0xb99cff, 0x7fc4ff, 0xff8fd0];
+
+// Salt as a stone: grey rose, dry, with a coarse grain, beds of older colour and facets that catch the light
+export function buildSaltMaterial(colour, extra = {}) {
+  const material = new THREE.MeshStandardMaterial({color: colour, roughness: 0.55, metalness: 0.08, ...extra});
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSalt;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvec4 at_ = vec4(position, 1.0);\n#ifdef USE_INSTANCING\nat_ = instanceMatrix * at_;\n#endif\nvSalt = at_.xyz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vSalt; ${NOISE_GLSL}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec2 q = vec2(vSalt.x + vSalt.z, vSalt.y);
+        float bed = grain(vec2(vSalt.y * 1.3 + fbm(vSalt.xz * 0.25) * 2.0, 7.0));
+        diffuseColor.rgb *= (0.62 + bed * 0.55) * (0.72 + fbm(q * 1.7) * 0.6) * (0.86 + grain(q * 9.0) * 0.28);`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        vec3 bump = vec3(grain(vSalt.xy * 5.0), grain(vSalt.yz * 5.0 + 9.0), grain(vSalt.zx * 5.0 + 4.0)) - 0.5;
+        normal = normalize(normal + bump * 0.55);`);
+  };
+  return material;
+}
+
+// 64 pipes of clear crystal in a wide arc, each with a column of light that climbs with its band
+export function buildPipes() {
+  const COUNT = 64;
+  const shape = new THREE.CylinderGeometry(1, 1, 1, 6, 1).translate(0, 0.5, 0).toNonIndexed();
+  const spots = shape.attributes.position;
+  for (let index = 0; index < spots.count; index += 1) if (spots.getY(index) > 0.9) spots.setY(index, 1 + spots.getX(index) * 0.05);
+  shape.computeVertexNormals();
+  const levels = new Float32Array(COUNT);
+  const shines = new Float32Array(COUNT);
+  shape.setAttribute("aLevel", new THREE.InstancedBufferAttribute(levels, 1));
+  shape.setAttribute("aShine", new THREE.InstancedBufferAttribute(shines, 1));
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `attribute float aLevel, aShine; varying float vHigh, vLevel, vShine, vAcross; varying vec3 vWorld; flat varying float vWho;
+      void main() {
+        vHigh = position.y; vLevel = aLevel; vShine = aShine; vWho = float(gl_InstanceID); vAcross = atan(position.z, position.x);
+        vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `varying float vHigh, vLevel, vShine, vAcross; varying vec3 vWorld; flat varying float vWho; ${NOISE_GLSL}
+      void main() {
+        vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+        vec3 view = normalize(cameraPosition - vWorld);
+        float rim = pow(1.0 - abs(dot(normal, view)), 2.0);
+        float share = vWho / 63.0;
+        vec3 hue = share < 0.5 ? mix(vec3(0.2, 0.9, 0.85), vec3(1.0, 0.75, 0.35), share * 2.0) : mix(vec3(1.0, 0.75, 0.35), vec3(0.95, 0.4, 0.75), share * 2.0 - 1.0);
+        float inner = step(vHigh, vLevel);
+        float bead = 0.75 + 0.25 * sin(vHigh * 120.0);
+        float veil = fbm(vec2(vAcross * 3.0 + vWho, vHigh * 30.0));
+        vec3 colour = vec3(0.14, 0.28, 0.42) * (0.3 + rim * 1.4 + abs(normal.x) * 0.5) + hue * 0.1 + veil * veil * 0.18;
+        colour = mix(colour, hue * bead * (0.7 + rim * 0.45), inner * 0.96 * vShine);
+        colour += hue * smoothstep(0.014, 0.0, abs(vHigh - vLevel)) * 1.3 * vShine;
+        gl_FragColor = vec4(colour, clamp(0.55 + rim * 0.45 + inner * 0.45, 0.0, 1.0));
+      }`,
+  });
+  const mesh = new THREE.InstancedMesh(shape, material, COUNT);
+  mesh.frustumCulled = false;
+  const spot = new THREE.Object3D();
+  const list = Array.from({length: COUNT}, (_, number) => {
+    const angle = mix(-1.25, 1.25, number / (COUNT - 1));
+    const tall = 17 + Math.sin(number / (COUNT - 1) * Math.PI) * 17 + hash(number) * 9;
+    spot.position.set(Math.sin(angle) * 150, -0.5, -Math.cos(angle) * 150);
+    spot.rotation.set(0, -angle, 0);
+    spot.scale.set(2.6, tall, 2.6);
+    spot.updateMatrix();
+    mesh.setMatrixAt(number, spot.matrix);
+    return {tall};
+  });
+  // `gone`: how many pipes have gone out, from the two ends inwards
+  function show(t, song, gone = 0) {
+    list.forEach((_, number) => {
+      levels[number] = 0.05 + song.bandAt(t, 0.03 + number / COUNT * 0.92) ** 1.4 * 0.93;
+      shines[number] = clamp(1 - (gone * COUNT - Math.abs(number - 31.5) * -1 - 31.5 - 1) / 2);
+    });
+    shape.attributes.aLevel.needsUpdate = shape.attributes.aShine.needsUpdate = true;
+  }
+  return {group: mesh, show};
+}
+
+// Twelve singers of salt in a half circle: turned like chess pieces, faceless, worn hollow on the windward side
+export function buildChoir(random) {
+  const group = new THREE.Group();
+  const profile = [[0, 0], [2.3, 0], [2.45, 0.5], [1.9, 1.0], [1.55, 2.6], [1.15, 4.4], [1.0, 5.6], [1.35, 6.5], [1.7, 7.3], [1.45, 8.0], [0.55, 8.45], [0.5, 8.8], [0.98, 9.3], [1.12, 10.0], [0.9, 10.7], [0.45, 11.05], [0, 11.15]].map(([x, y]) => new THREE.Vector2(x, y));
+  const list = Array.from({length: 12}, (_, number) => {
+    const shape = new THREE.LatheGeometry(profile, 40);
+    const spots = shape.attributes.position;
+    const phase = random() * 9;
+    for (let index = 0; index < spots.count; index += 1) {
+      const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+      const around = Math.atan2(z, x);
+      const worn = 1 + Math.sin(y * 3.3 + Math.sin(around * 2 + phase) * 2) * 0.045 + Math.sin(around * 7 + y * 1.7 + phase) * 0.035 + (hash(index * 1.7 + number) - 0.5) * 0.05
+        - Math.max(0, Math.sin(around + phase)) ** 3 * Math.max(0, Math.sin(y * 0.7 + phase)) * 0.2;
+      spots.setXYZ(index, x * worn, y, z * worn);
+    }
+    shape.computeVertexNormals();
+    const inner = {value: 0};
+    const hue = {value: new THREE.Color(ECHO_HUES[1 + number % 6])};
+    const material = buildSaltMaterial(0xc9b3ae, {transparent: true});
+    const rough = material.onBeforeCompile;
+    material.onBeforeCompile = (shader) => {
+      rough(shader);
+      shader.uniforms.inner = inner;
+      shader.uniforms.hue = hue;
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float inner; uniform vec3 hue;")
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          float core = pow(abs(dot(normalize(vViewPosition), normal)), 2.0);
+          float veins = smoothstep(0.55, 0.9, fbm(vec2(atan(vSalt.z, vSalt.x) * 2.5, vSalt.y * 0.8)));
+          totalEmissiveRadiance += hue * inner * (core * 0.75 + veins * 0.7 + 0.12);`);
+    };
+    const figure = new THREE.Mesh(shape, material);
+    const angle = mix(-1.35, 1.35, number / 11);
+    figure.position.set(Math.sin(angle) * 36, -0.3, -Math.cos(angle) * 36);
+    figure.scale.setScalar(0.9 + Math.sin(number / 11 * Math.PI) * 0.3 + random() * 0.1);
+    figure.rotation.set((random() - 0.5) * 0.04, random() * 6, (random() - 0.5) * 0.05);
+    group.add(figure);
+    return {figure, inner, material, home: figure.position.clone(), size: figure.scale.x};
+  });
+  // `voices(number)`: how strongly a figure sings now; `gone` 0 to 1: the tide takes them
+  function show(voices, gone = 0) {
+    list.forEach(({figure, inner, material, home, size}, number) => {
+      inner.value = voices(number);
+      const away = clamp(gone * 2.2 - number / 11);
+      figure.position.y = home.y - away * 12 * size;
+      material.opacity = 1 - away * 0.6;
+    });
+  }
+  return {group, show, spots: list.map((one) => one.home)};
+}
+
+// Salt grown into cubes: clusters all over the flat, small near each other, a few as high as a man's house
+export function buildCrystals(random) {
+  const cube = new RoundedBoxGeometry(1, 1, 1, 2, 0.09);
+  const material = buildSaltMaterial(0xe4cfca, {roughness: 0.3, metalness: 0.15});
+  const list = [];
+  for (let cluster = 0; cluster < 330; cluster += 1) {
+    const angle = random() * Math.PI * 2;
+    const away = 21 + random() ** 1.6 * 260;
+    const [x, z] = [Math.sin(angle) * away, Math.cos(angle) * away];
+    if (Math.abs(away - 36) < 5) continue;                              // the choir's ground stays free
+    const big = 0.25 + random() ** 4 * 3.6 * smooth(40, 80, away) + random() * 0.45;
+    const count = 3 + Math.floor(random() * 8);
+    for (let number = 0; number < count; number += 1) {
+      const size = big * (number ? 0.25 + random() * 0.6 : 1);
+      list.push({x: x + (number ? (random() - 0.5) * big * 2.2 : 0), y: size * (0.15 + random() * 0.3), z: z + (number ? (random() - 0.5) * big * 2.2 : 0), size,
+                 turn: [(random() - 0.5) * 0.8, random() * 3, (random() - 0.5) * 0.8]});
+    }
+  }
+  const mesh = new THREE.InstancedMesh(cube, material, list.length);
+  const spot = new THREE.Object3D();
+  list.forEach((item, index) => {
+    spot.position.set(item.x, item.y, item.z);
+    spot.rotation.set(...item.turn);
+    spot.scale.setScalar(item.size);
+    spot.updateMatrix();
+    mesh.setMatrixAt(index, spot.matrix);
+  });
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// The old harbour of white stone: a quay of uneven blocks round the plate's far side, steps, bollards, and the carved stone
+export function buildHarbour(random) {
+  const group = new THREE.Group();
+  const stone = buildSaltMaterial(0xc4bdb2, {roughness: 0.8, metalness: 0});
+  const block = (wide, high, deep, x, y, z, turn) => {
+    const shape = new RoundedBoxGeometry(wide, high, deep, 3, 0.22);
+    const spots = shape.attributes.position;
+    for (let index = 0; index < spots.count; index += 1) {
+      const [px, py, pz] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+      const bump = Math.sin(px * 2.1 + py * 3.3 + x) * Math.sin(pz * 2.7 + px * 1.3 + z) * 0.11;
+      spots.setXYZ(index, px + bump, py + bump * 0.6, pz + bump);
+    }
+    shape.computeVertexNormals();
+    const mesh = new THREE.Mesh(shape, stone);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set((random() - 0.5) * 0.03, turn, (random() - 0.5) * 0.04);
+    group.add(mesh);
+    return mesh;
+  };
+  // the quay's wall, in three courses, on the left and far round
+  for (let course = 0; course < 3; course += 1) {
+    let along = -1.75;
+    while (along < 0.35) {
+      const long = 4 + random() * 4;
+      const angle = along + long / 92;
+      const radius = 46 + course * 0.4 + random() * 0.6;
+      block(long - 0.2, 2.1, 4.4, Math.sin(angle) * radius, course * 2.05 + 0.5, -Math.cos(angle) * radius, -angle);
+      along += long / 46;
+    }
+  }
+  for (let number = 0; number < 6; number += 1) block(9 - number * 0.3, 0.9, 2.1, -22 - number * 0.5, 5.4 - number, -33 + number * 1.7, 0.62);
+  const bollard = new THREE.LatheGeometry([[0, 0], [0.9, 0], [0.75, 0.3], [0.5, 1.2], [0.55, 1.7], [0.9, 2.0], [0.8, 2.35], [0, 2.45]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
+  for (let number = 0; number < 7; number += 1) {
+    const angle = -1.55 + number * 0.27;
+    const post = new THREE.Mesh(bollard, buildSaltMaterial(0x4a4448, {metalness: 0.5, roughness: 0.4}));
+    post.position.set(Math.sin(angle) * 45.2, 5.7, -Math.cos(angle) * 45.2);
+    group.add(post);
+  }
+  // PJ ABSI, once, cut into a stone that stands half in the water
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, {width: 512, height: 256});
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#c8c0b4";
+  pen.fillRect(0, 0, 512, 256);
+  for (let number = 0; number < 2600; number += 1) {
+    pen.fillStyle = random() < 0.5 ? "rgba(90,80,70,0.16)" : "rgba(255,250,240,0.2)";
+    pen.fillRect(random() * 512, random() * 256, 1 + random() * 4, 1 + random() * 4);
+  }
+  pen.font = "bold 92px Georgia";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillStyle = "#f4efe6";
+  pen.fillText("PJ ABSI", 259, 102);
+  pen.fillStyle = "#4c4038";
+  pen.fillText("PJ ABSI", 256, 98);
+  const carved = new THREE.CanvasTexture(canvas);
+  carved.colorSpace = THREE.SRGBColorSpace;
+  carved.anisotropy = 8;
+  block(9, 6, 3, -12.5, 0.2, -20.5, 0.5);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 4.1), new THREE.MeshStandardMaterial({map: carved, bumpMap: carved, bumpScale: 1.5, roughness: 0.8}));
+  face.position.set(-12.5 + Math.sin(0.5) * 1.66, 0.85,-20.5 + Math.cos(0.5) * 1.66);
+  face.rotation.y = 0.5;
+  group.add(face);
+  group.traverse((part) => { if (part.isMesh) part.castShadow = part.receiveShadow = true; });
+  return group;
+}
+
+// The salt cave: rough rock round a wide hall, hanging gardens of crystal in strings and clusters
+export function buildCave(random) {
+  const group = new THREE.Group();
+  const rock = buildSaltMaterial(0x8a5c58, {side: THREE.DoubleSide, flatShading: true});
+  const shell = new THREE.SphereGeometry(150, 90, 60, 0, Math.PI * 2, 0, Math.PI / 2);
+  const spots = shell.attributes.position;
+  const at = V();
+  for (let index = 0; index < spots.count; index += 1) {
+    at.fromBufferAttribute(spots, index);
+    const lump = Math.sin(at.x * 0.09 + Math.sin(at.y * 0.13) * 2) * Math.sin(at.z * 0.08 + at.y * 0.07) + Math.sin(at.x * 0.23 + at.z * 0.19) * 0.5 + (hash(index) - 0.5) * 0.35;
+    at.multiplyScalar(1 + lump * 0.11);
+    at.y *= 0.62;
+    spots.setXYZ(index, at.x, at.y, at.z);
+  }
+  shell.computeVertexNormals();
+  // two openings, so the day falls in
+  const index_ = [];
+  const source = shell.index.array;
+  for (let corner = 0; corner < source.length; corner += 3) {
+    at.fromBufferAttribute(spots, source[corner]).normalize();
+    if (at.angleTo(V(0.1, 0.55, -0.83)) > 0.3 && at.angleTo(V(-0.3, 0.95, 0.1)) > 0.22) index_.push(source[corner], source[corner + 1], source[corner + 2]);
+  }
+  shell.setIndex(index_);
+  group.add(new THREE.Mesh(shell, rock));
+  // Columns and fangs of rough rock salt, near and far, so the hall has depth
+  const fang = new THREE.CylinderGeometry(0.12, 1, 1, 14, 22);
+  const points = fang.attributes.position;
+  for (let index = 0; index < points.count; index += 1) {
+    const [x, y, z] = [points.getX(index), points.getY(index) + 0.5, points.getZ(index)];
+    const around = Math.atan2(z, x);
+    const knob = 1 + Math.sin(y * 23 + Math.sin(around * 3) * 2) * 0.16 + Math.sin(around * 5 + y * 9) * 0.2 + (hash(index * 3.1) - 0.5) * 0.22;
+    points.setXYZ(index, x * knob, y, z * knob);
+  }
+  fang.computeVertexNormals();
+  const fangs = new THREE.InstancedMesh(fang, buildSaltMaterial(0xb07468, {flatShading: true}), 110);
+  const stand = new THREE.Object3D();
+  for (let number = 0; number < 110; number += 1) {
+    const angle = random() * Math.PI * 2;
+    const away = 52 + random() * 80;
+    const roof = 0.62 * Math.sqrt(Math.max(0, 150 * 150 - away * away));
+    const down = number % 2 === 1;
+    const long = down ? 10 + random() * 30 : 6 + random() ** 2 * 38;
+    stand.position.set(Math.sin(angle) * away, down ? roof + 3 : -1, Math.cos(angle) * away);
+    stand.rotation.set(down ? Math.PI : (random() - 0.5) * 0.2, random() * 6, (random() - 0.5) * 0.2);
+    stand.scale.set(2 + long * 0.16, long, 2 + long * 0.16);
+    stand.updateMatrix();
+    fangs.setMatrixAt(number, stand.matrix);
+  }
+  group.add(fangs);
+  const gem = mergeGeometries([new THREE.CylinderGeometry(0.6, 1, 3, 6).translate(0, -1.5, 0).toNonIndexed(), new THREE.ConeGeometry(0.6, 1.3, 6).rotateX(Math.PI).translate(0, -3.65, 0).toNonIndexed()]);
+  const material = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.18, metalness: 0.35, flatShading: true, emissive: 0xffffff, emissiveIntensity: 0.22, transparent: true, opacity: 0.93});
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      totalEmissiveRadiance *= vColor.rgb * (0.4 + pow(abs(dot(normalize(vViewPosition), normal)), 3.0) * 2.2);`);
+  };
+  const COUNT = 1100;
+  const gems = new THREE.InstancedMesh(gem, material, COUNT);
+  const cords = [];
+  const spot = new THREE.Object3D();
+  const colour = new THREE.Color();
+  let number = 0;
+  while (number < COUNT) {
+    const angle = random() * Math.PI * 2;
+    const away = 22 + random() ** 0.8 * 100;
+    const [x, z] = [Math.sin(angle) * away, Math.cos(angle) * away];
+    const roof = 0.62 * Math.sqrt(Math.max(0, 150 * 150 - away * away));
+    const hang = random() < 0.45 ? random() * roof * 0.62 : 0;
+    const hue = [0xffb36a, 0xb48cff, 0x7fe8dc, 0xff8f9e][Math.floor(random() * 4)];
+    if (hang > 4) cords.push(x, roof, z, x, roof - hang, z);
+    for (let piece = 0; piece < 7 && number < COUNT; piece += 1, number += 1) {
+      const size = 0.6 + random() ** 2 * (hang ? 1.9 : 4.6);
+      spot.position.set(x + (random() - 0.5) * 5, roof - hang - random() * 2, z + (random() - 0.5) * 5);
+      spot.rotation.set((random() - 0.5) * 0.9, random() * 6, (random() - 0.5) * 0.9);
+      spot.scale.set(size, size * (0.8 + random()), size);
+      spot.updateMatrix();
+      gems.setMatrixAt(number, spot.matrix);
+      gems.setColorAt(number, colour.set(hue).multiplyScalar(0.6 + random() * 0.5));
+    }
+  }
+  const lines = new THREE.BufferGeometry();
+  lines.setAttribute("position", new THREE.Float32BufferAttribute(cords, 3));
+  group.add(gems, new THREE.LineSegments(lines, new THREE.LineBasicMaterial({color: 0xd8b8a8, transparent: true, opacity: 0.55})));
+  return {group, show: (beat) => { material.emissiveIntensity = 0.16 + beat * 0.3; }};
+}
+
+// The moon folded from paper: a ring of sharp pleats round a hole, hanging on a thread
+export function buildMoon() {
+  const group = new THREE.Group();
+  const FOLDS = 9;
+  const corners = [];
+  // Creased paper: every crossing of the folds sits a little off its place, so no tooth of a wheel shows
+  const off = (step, which, more) => hash((step % (FOLDS * 2)) * 7.3 + which * 31.1 + more) - 0.5;
+  const rows = [[3.6, 0.4], [6.4, 2.4], [9.2, 1.0], [11, 0]];
+  const shades = [];
+  const light = V(-0.5, 0.6, 0.62).normalize();
+  for (let number = 0; number < FOLDS * 2; number += 1) {
+    for (let row = 0; row < rows.length - 1; row += 1) {
+      const at = (step, which) => {
+        const angle = (step + (which && which < 3 ? off(step, which, 1) * 0.8 + which * 0.45 : 0)) / FOLDS * Math.PI;
+        const radius = rows[which][0] * (which && which < 3 ? 1 + off(step, which, 2) * 0.22 : 1);
+        return V(Math.cos(angle) * radius, Math.sin(angle) * radius, rows[which][1] + off(step, which, 3) * (which === 3 ? 0.5 : 2.2));
+      };
+      const [a, b, c, d] = [at(number, row), at(number + 1, row), at(number + 1, row + 1), at(number, row + 1)];
+      for (const face of [[a, c, b], [a, d, c]]) {                  // each fold's face has one tone, as paper does
+        const normal = face[1].clone().sub(face[0]).cross(face[2].clone().sub(face[0])).normalize();
+        if (normal.z < 0) normal.negate();
+        const tone = 0.3 + Math.max(0, normal.dot(light)) ** 2 * 0.72;
+        for (const point of face) {
+          corners.push(point.x, point.y, point.z);
+          shades.push(tone, tone * 0.86, tone * 0.62);
+        }
+      }
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(corners, 3));
+  shape.setAttribute("color", new THREE.Float32BufferAttribute(shades, 3));
+  group.add(new THREE.Mesh(shape, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, fog: false})));
+  const halo = new THREE.Mesh(new THREE.RingGeometry(10.5, 24, 64), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying float vOut; void main() { vOut = (length(position.xy) - 10.5) / 13.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying float vOut; void main() { gl_FragColor = vec4(vec3(1.0, 0.75, 0.45) * pow(max(1.0 - vOut, 0.0), 2.5) * 0.28, 1.0); }",
+  }));
+  halo.position.z = -1;
+  group.add(halo);
+  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 400, 6).translate(0, 211, 0), new THREE.MeshBasicMaterial({color: 0xf0e0d0}));
+  group.add(thread);
+  return group;
+}
+
+// The guests. Each is a true later copy of its own motion, seven times, smaller, paler and of another colour; the last falls to grains
+export function buildGuests(random) {
+  const group = new THREE.Group();
+  const COPIES = 7;
+  // A bird of salt grains: body, tail and two long wings, each grain keeping its place as the wing beats
+  const PER = 1100;
+  const birdGrains = Array.from({length: PER}, (_, number) => {
+    const share = random();
+    if (share < 0.66) {
+      const side = random() < 0.5 ? -1 : 1;
+      const out = random() ** 0.8;
+      const chord = (1 - out * 0.85) * 0.95;
+      const along = random();
+      return {wing: side, out, x: side * (0.22 + out * 3.4), z: 0.35 - along * chord - out * out * 1.5, y: 0, tone: along > 0.72 || out > 0.82 ? 0.55 : 1};
+    }
+    const [a, b, c] = [random() * 6.283, Math.acos(random() * 2 - 1), Math.cbrt(random())];
+    if (share < 0.9) return {wing: 0, x: Math.sin(b) * Math.cos(a) * 0.34 * c, y: Math.sin(b) * Math.sin(a) * 0.34 * c, z: Math.cos(b) * 1.15 * c, tone: 1};
+    if (number % 5 === 0) return {wing: 0, x: Math.sin(b) * Math.cos(a) * 0.23, y: 0.14 + Math.sin(b) * Math.sin(a) * 0.23, z: 1.3 + Math.cos(b) * 0.28, tone: 1};
+    const back = random();
+    return {wing: 0, x: (random() - 0.5) * back * 1.2, y: 0, z: -1.0 - back * 1.3, tone: 0.7};
+  });
+  const birds = buildDust(PER * (COPIES + 1), {size: 0.11, glow: false});
+  group.add(birds);
+  const colour = new THREE.Color();
+  // Where the bird is at a second, and where it is heading, so its head always leads
+  const birdAt = (t) => V(Math.sin(t * 0.5) * 19, 12 + Math.sin(t * 1.3) * 2.2, Math.cos(t * 0.5) * 12 - 8);
+  function showBird(t, echo) {
+    for (let copy = 0; copy <= COPIES; copy += 1) {
+      const then = t - copy * echo;
+      const at = birdAt(then);
+      const way = birdAt(then + 0.1).sub(at).normalize();
+      const right = V(way.z, 0, -way.x).normalize();
+      const up = way.clone().cross(right).normalize();
+      const flap = Math.sin(then * 7.5);
+      const scale = 1.45 * (1 - copy * 0.075);
+      const loose = copy === COPIES ? 1.6 : copy > 4 ? 0.3 : 0;
+      birdGrains.forEach((one, index) => {
+        let [x, y, z] = [one.x, one.y, one.z];
+        if (one.wing) y = Math.sin(flap * 0.75 * (0.45 + one.out)) * one.out * 2.3;
+        if (loose) { x += (hash(index) - 0.5) * loose; y += (hash(index + 0.3) - 0.5) * loose - loose * 0.3; z += (hash(index + 0.7) - 0.5) * loose; }
+        const spot = at.clone().addScaledVector(right, x * scale).addScaledVector(up, y * scale).addScaledVector(way, z * scale);
+        colour.set(ECHO_HUES[copy % ECHO_HUES.length]);
+        const keep = copy === 0 ? 1 : index % 8 >= copy * 0.7 ? 1 - copy * 0.08 : 0;
+        birds.put(copy * PER + index, spot.x, spot.y, spot.z, keep ? scale : 0, colour, one.tone * (copy ? 1 : 1.02));
+      });
+    }
+    birds.finish();
+  }
+  // A paper boat: a folded hull with two points and a peak
+  const hull = (() => {
+    const P = (x, y, z) => [x, y, z];
+    const bow = P(0, 1.1, 3), stern = P(0, 1.1, -3), peak = P(0, 2.9, 0), keel = P(0, -0.1, 0);
+    const list = [];
+    for (const side of [-1.15, 1.15]) {
+      const rim = P(side, 1.0, 0);
+      list.push(keel, bow, rim, keel, rim, stern, rim, bow, peak, rim, peak, stern);
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(list.flat(), 3));
+    shape.computeVertexNormals();
+    return shape;
+  })();
+  // A jellyfish of light: a bell that pumps, with a frilled lip and long waving threads
+  const bell = new THREE.SphereGeometry(2.4, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const threads = (() => {
+    const list = [];
+    for (let arm = 0; arm < 22; arm += 1) {
+      const angle = arm / 22 * Math.PI * 2;
+      const radius = arm % 3 ? 2.1 : 0.8;
+      for (let piece = 0; piece < 18; piece += 1) for (const end of [0, 1]) list.push(Math.cos(angle) * radius, -(piece + end) * (arm % 3 ? 0.34 : 0.48), Math.sin(angle) * radius);
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+    return shape;
+  })();
+  const jellyMaterial = (tone, much, time) => new THREE.ShaderMaterial({
+    uniforms: {tone: {value: tone}, much: {value: much}, now: {value: time}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `uniform float now; varying float vRim; varying vec3 vAt;
+      void main() {
+        vec3 at = position; vAt = position;
+        float pump = sin(now * 3.0);
+        if (position.y > -0.45) { at.xz *= 1.0 - pump * 0.13 * smoothstep(1.8, -0.3, position.y); at.y *= 1.0 + pump * 0.16; }
+        at.x += sin(position.y * 1.4 + now * 3.0 + position.z) * 0.35 * smoothstep(0.0, -4.0, position.y);
+        at.z += sin(position.y * 1.2 + now * 2.4 + position.x) * 0.35 * smoothstep(0.0, -4.0, position.y);
+        vec4 seen = modelViewMatrix * vec4(at, 1.0);
+        vRim = 1.0 - abs(dot(normalize(normalMatrix * normalize(position)), normalize(-seen.xyz)));
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `uniform vec3 tone; uniform float much; varying float vRim; varying vec3 vAt;
+      void main() {
+        float ribs = pow(abs(sin(atan(vAt.z, vAt.x) * 11.0)), 12.0) * step(-0.4, vAt.y);
+        float body = vAt.y > -0.45 ? 0.1 + pow(vRim, 2.0) * 0.9 + ribs * 0.35 + smoothstep(0.1, -0.35, vAt.y) * 0.5 : 0.45 + vAt.y * 0.04;
+        gl_FragColor = vec4(tone * body * much, 1.0);
+      }`,
+  });
+  const boats = [];
+  const jellies = [];
+  for (let copy = 0; copy <= COPIES; copy += 1) {
+    const tone = new THREE.Color(ECHO_HUES[copy % ECHO_HUES.length]);
+    const boat = new THREE.Mesh(hull, new THREE.MeshStandardMaterial({color: tone, roughness: 0.85, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 1 - copy * 0.11,
+                                                                       emissive: tone, emissiveIntensity: copy ? 0.28 : 0.08}));
+    const jelly = new THREE.Group();
+    const skin = jellyMaterial(new THREE.Color(ECHO_HUES[(copy + 1) % ECHO_HUES.length]), 1.25 - copy * 0.12, 0);
+    jelly.add(new THREE.Mesh(bell, skin), new THREE.LineSegments(threads, skin));
+    jelly.userData.skin = skin;
+    group.add(boat, jelly);
+    boats.push(boat);
+    jellies.push(jelly);
+  }
+  // `name`: "bird", "boat", "jelly" or ""
+  function show(name, t, echo) {
+    birds.visible = name === "bird";
+    if (birds.visible) showBird(t, echo);
+    boats.forEach((boat, copy) => {
+      boat.visible = name === "boat";
+      const then = t - copy * echo * 1.6;
+      boat.position.set(wrap(then * 2.6, 70) - 35, 0.1 + Math.sin(then * 2.2) * 0.3, 19 + Math.sin(then * 0.3) * 3);
+      boat.rotation.set(Math.sin(then * 2.2 + 1) * 0.08, Math.PI / 2, Math.sin(then * 1.7) * 0.14);
+      boat.scale.setScalar(1.3 * (1 - copy * 0.085));
+    });
+    jellies.forEach((jelly, copy) => {
+      jelly.visible = name === "jelly";
+      const then = t - copy * echo;
+      jelly.position.set(Math.sin(then * 0.35) * 18, 13 + wrap(then * 1.5, 22) + Math.sin(then * 3) * 0.6, Math.cos(then * 0.35) * 8 - 6);
+      jelly.rotation.z = Math.sin(then * 0.7) * 0.3;
+      jelly.scale.setScalar(1.3 * (1 - copy * 0.085));
+      jelly.userData.skin.uniforms.now.value = then;
+    });
+  }
+  // The footprints that appear one by one, as [x, z, turn, how clear], walking across the flat
+  function steps(age) {
+    return Array.from({length: 14}, (_, number) => {
+      const born = number * 0.42;
+      const side = number % 2 ? 1 : -1;
+      const along = number * 2.1;
+      return [-24 + along * 0.92 + side * 0.35, 27 - along * 0.34 + side * 0.9, -1.22 + side * 0.08, age > born ? Math.min(1, (age - born) * 6) * (1 - 0.4 * smooth(3, 8, age - born)) : 0];
+    });
+  }
+  return {group, show, steps};
+}
