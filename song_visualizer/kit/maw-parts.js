@@ -22,12 +22,13 @@ export function buildMetalMaterial(uniforms) {
   const material = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 0.8, roughness: 0.4});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    shader.uniforms.rimColour ??= {value: new THREE.Color(0, 0, 0)};   // a line of light along the outline: set for the legs
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
       attribute float aPaint, aEdge; varying float vPaint, vEdge; varying vec3 vWear;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
       vPaint = aPaint; vEdge = aEdge; vWear = position;`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-      uniform float seam; uniform vec3 seamColour;
+      uniform float seam; uniform vec3 seamColour, rimColour;
       varying float vPaint, vEdge; varying vec3 vWear;
       float wh(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float wn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -50,7 +51,9 @@ export function buildMetalMaterial(uniforms) {
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
       metalnessFactor = clamp(mix(0.92, 0.28, wearPaint) - wearRust * 0.6, 0.0, 1.0);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      totalEmissiveRadiance += seamColour * seam * vEdge * (0.7 + 0.6 * wn(vWear * 2.0));`);
+      totalEmissiveRadiance += seamColour * seam * vEdge * (0.7 + 0.6 * wn(vWear * 2.0));
+      float grazing = 1.0 - abs(dot(normalize(normal + vec3(1e-6)), normalize(vViewPosition)));
+      totalEmissiveRadiance += rimColour * pow(grazing, 2.2) * (0.6 + 0.8 * wn(vWear * 3.0));`);
   };
   material.customProgramCacheKey = () => "maw-metal";
   material.side = THREE.DoubleSide;

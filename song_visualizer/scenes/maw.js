@@ -6,32 +6,34 @@ import * as THREE from "three";
 import {BODY_Z, PAW_REST, buildBeast} from "../kit/maw-beast.js";
 import {BITE, HOWL, NEUTRAL, SIZES, at, biteKeys, headFor, mouthOf, planSong, pose, readKeys} from "../kit/maw-acts.js";
 import {buildBeams, buildBlock, buildGullet, buildMoon, buildPlanet, buildStorm} from "../kit/maw-events.js";
+import {buildCityField, buildRoofGear, buildTowers} from "../kit/maw-city.js";
+import {buildDust, buildHaze, buildMirror, buildRange} from "../kit/maw-land.js";
 import {buildSurround} from "../kit/maw-light.js";
 import {buildMetalMaterial} from "../kit/maw-parts.js";
-import {buildGlow, buildHarbour, buildMotorway, buildMountains, buildPower, buildRailway, buildYard} from "../kit/maw-places.js";
+import {buildGlow, buildHarbour, buildMotorway, buildPower, buildRailway, buildSteam, buildYard, isBefore} from "../kit/maw-places.js";
 import {buildBike, buildCan, buildCar, buildCarriage, buildShip, buildStadium, buildTrophies} from "../kit/maw-props.js";
-import {GROUND, buildColumns, buildGround, buildSky, buildSkyline} from "../kit/maw-world.js";
+import {GROUND, buildGround, buildSky} from "../kit/maw-world.js";
 import {buildRandom, clamp, mix, smooth} from "../kit/song.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 
 // the light of each place
 const LOOKS = {
   yard: {zenith: 0x03060e, horizon: 0x14302c, glow: 0x0a2c1c, cloud: 0x101e28, stars: 1, cover: 0.45, key: [0xffe8d0, 3.0], rim: [0x8affc0, 1.3], hemi: [0x66708a, 0x22180e, 0.85], fog: 0.0042,
-         ground: "yard", lamp: 0x72e89a, bars: [0x0c6a3c, 0x3dff6a, 0xe0ffb0], towers: [0x0c4a44, 0x2ac88a, 0xc8ffe0], env: {top: 0x141a2a, middle: 0x34404a, low: 0x0c0a08, lamps: [[-0.8, 0.5, 0xfff0e0, 4.5], [2.3, 0.35, 0x60e890, 2], [0.9, 0.7, 0xffb070, 4], [3.6, 0.6, 0x90a8ff, 4]]}},
+         ground: "yard", lamp: 0x72e89a, towers: [0x0c4a44, 0x2ac88a, 0xc8ffe0], env: {top: 0x141a2a, middle: 0x34404a, low: 0x0c0a08, lamps: [[-0.8, 0.5, 0xfff0e0, 4.5], [2.3, 0.35, 0x60e890, 2], [0.9, 0.7, 0xffb070, 4], [3.6, 0.6, 0x90a8ff, 4]]}},
   motorway: {zenith: 0x070a1c, horizon: 0x4a2410, glow: 0x7a3000, cloud: 0x241820, stars: 0.5, cover: 0.55, key: [0xffd0a0, 2.6], rim: [0xff7a10, 3.2], hemi: [0x5a5a8a, 0x2a1408, 0.8], fog: 0.0036,
-         ground: "motorway", lamp: 0xff9a30, bars: [0x9a2a00, 0xff8a10, 0xffe090], towers: [0x6a2408, 0xff7a20, 0xffd8a0], env: {top: 0x0c1028, middle: 0x6a3818, low: 0x0c0806, lamps: [[-0.8, 0.5, 0xffe0b0, 5], [2.4, 0.3, 0xff8a20, 6], [0.9, 0.7, 0xff9a40, 4], [3.8, 0.5, 0x6080ff, 3]]}},
+         ground: "motorway", lamp: 0xff9a30, towers: [0x6a2408, 0xff7a20, 0xffd8a0], env: {top: 0x0c1028, middle: 0x6a3818, low: 0x0c0806, lamps: [[-0.8, 0.5, 0xffe0b0, 5], [2.4, 0.3, 0xff8a20, 6], [0.9, 0.7, 0xff9a40, 4], [3.8, 0.5, 0x6080ff, 3]]}},
   rail: {zenith: 0x040a1e, horizon: 0x27486e, glow: 0x12324e, cloud: 0x233550, stars: 0.9, cover: 0.42, key: [0xcfe0ff, 2.9], rim: [0x6aa8ff, 2.8], hemi: [0x5a78b0, 0x141210, 0.95], fog: 0.0032,
-         ground: "rail", lamp: 0xa8c8ff, bars: [0x1a3aa0, 0x3ac8ff, 0xf0ffff], towers: [0x14306a, 0x3a8aff, 0xd0e8ff], env: {top: 0x0a142c, middle: 0x3a6090, low: 0x0a0a0e, lamps: [[-0.8, 0.6, 0xe0ecff, 5], [2.3, 0.3, 0xff5030, 4], [0.9, 0.5, 0xffd8a0, 3], [3.7, 0.7, 0x80b0ff, 4]]}},
+         ground: "rail", lamp: 0xa8c8ff, towers: [0x14306a, 0x3a8aff, 0xd0e8ff], env: {top: 0x0a142c, middle: 0x3a6090, low: 0x0a0a0e, lamps: [[-0.8, 0.6, 0xe0ecff, 5], [2.3, 0.3, 0xff5030, 4], [0.9, 0.5, 0xffd8a0, 3], [3.7, 0.7, 0x80b0ff, 4]]}},
   power: {zenith: 0x020616, horizon: 0x102a5a, glow: 0x123a8a, cloud: 0x1a2650, stars: 0.7, cover: 0.5, key: [0xc8d8ff, 2.5], rim: [0x40a0ff, 3.4], hemi: [0x4a60a8, 0x0e0c14, 0.8], fog: 0.0030,
-         ground: "city", lamp: 0x60b0ff, bars: [0x1030b0, 0x40b0ff, 0xf0ffff], towers: [0x1430a0, 0x30a0ff, 0xe0f8ff], env: {top: 0x081030, middle: 0x2850a0, low: 0x06060c, lamps: [[-0.8, 0.5, 0xd0e8ff, 6], [2.3, 0.35, 0x40a0ff, 6], [0.9, 0.7, 0xffffff, 3], [3.8, 0.5, 0xa060ff, 3]]}},
+         ground: "city", lamp: 0x60b0ff, towers: [0x1430a0, 0x30a0ff, 0xe0f8ff], env: {top: 0x081030, middle: 0x2850a0, low: 0x06060c, lamps: [[-0.8, 0.5, 0xd0e8ff, 6], [2.3, 0.35, 0x40a0ff, 6], [0.9, 0.7, 0xffffff, 3], [3.8, 0.5, 0xa060ff, 3]]}},
   harbour: {zenith: 0x080818, horizon: 0x7a1a14, glow: 0x9a2408, cloud: 0x2a1228, stars: 0.4, cover: 0.6, key: [0xffe4d0, 3.0], rim: [0xff3418, 2.8], hemi: [0x5a5a8a, 0x10080a, 0.9], fog: 0.0030,
-         ground: "sea", lamp: 0xb84838, bars: [0x8a0818, 0xff3020, 0xffc890], towers: [0x6a0a18, 0xff3a28, 0xffb8a0], env: {top: 0x1c0810, middle: 0x8a2a1c, low: 0x0c0608, lamps: [[-0.8, 0.5, 0xffd0b0, 5], [2.3, 0.3, 0xff3018, 6], [0.9, 0.7, 0xffa060, 4], [3.7, 0.5, 0x6070c0, 3]]}},
+         ground: "sea", lamp: 0xb84838, towers: [0x6a0a18, 0xff3a28, 0xffb8a0], env: {top: 0x1c0810, middle: 0x8a2a1c, low: 0x0c0608, lamps: [[-0.8, 0.5, 0xffd0b0, 5], [2.3, 0.3, 0xff3018, 6], [0.9, 0.7, 0xffa060, 4], [3.7, 0.5, 0x6070c0, 3]]}},
   swallow: {zenith: 0x1a0206, horizon: 0xb03408, glow: 0xd04a04, cloud: 0x50100a, stars: 0.2, cover: 0.68, key: [0xffd0a0, 3.0], rim: [0xff5a10, 4.0], hemi: [0xa0506a, 0x301004, 0.9], fog: 0.0028,
-         ground: "city", lamp: 0xff6a20, bars: [0x8a1808, 0xff6a10, 0xffe0a0], towers: [0x7a1408, 0xff5a10, 0xffd090], env: {top: 0x2a0808, middle: 0xb04010, low: 0x140604, lamps: [[-0.8, 0.5, 0xffe0c0, 6], [2.3, 0.2, 0xff6a10, 8], [0.9, 0.6, 0xff9030, 5], [3.7, 0.5, 0x8040c0, 3]]}},
+         ground: "city", lamp: 0xff6a20, towers: [0x7a1408, 0xff5a10, 0xffd090], env: {top: 0x2a0808, middle: 0xb04010, low: 0x140604, lamps: [[-0.8, 0.5, 0xffe0c0, 6], [2.3, 0.2, 0xff6a10, 8], [0.9, 0.6, 0xff9030, 5], [3.7, 0.5, 0x8040c0, 3]]}},
   storm: {zenith: 0x0c0426, horizon: 0x4a20a0, glow: 0x6a28d0, cloud: 0x2c1460, stars: 0, cover: 0.85, key: [0xd8c8ff, 3.0], rim: [0xa060ff, 4.0], hemi: [0x8a6ae0, 0x140a28, 1.05], fog: 0.0030,
-         ground: "city", lamp: 0xb080ff, bars: [0x3a10a0, 0x9a50ff, 0xf0e0ff], towers: [0x3010a0, 0x9048ff, 0xe8d8ff], env: {top: 0x180a48, middle: 0x6a38c0, low: 0x0c0618, lamps: [[-0.8, 0.5, 0xf0e8ff, 6], [2.3, 0.3, 0x9040ff, 7], [0.9, 0.7, 0x60e0ff, 4], [3.7, 0.5, 0xff40c0, 3]]}},
+         ground: "city", lamp: 0xb080ff, towers: [0x3010a0, 0x9048ff, 0xe8d8ff], env: {top: 0x180a48, middle: 0x6a38c0, low: 0x0c0618, lamps: [[-0.8, 0.5, 0xf0e8ff, 6], [2.3, 0.3, 0x9040ff, 7], [0.9, 0.7, 0x60e0ff, 4], [3.7, 0.5, 0xff40c0, 3]]}},
   moon: {zenith: 0x000208, horizon: 0x040c24, glow: 0x0a1840, cloud: 0x101a38, stars: 1.4, cover: 0.12, key: [0xdce8ff, 3.2], rim: [0x6090ff, 3.6], hemi: [0x5068a0, 0x080a14, 0.7], fog: 0,
-         ground: null, lamp: 0x80a8ff, bars: [0x1a2a90, 0x70a8ff, 0xffffff], towers: [0x182a80, 0x5a8aff, 0xe8f0ff], env: {top: 0x040818, middle: 0x1c3060, low: 0x040408, lamps: [[-0.8, 0.5, 0xeef4ff, 7], [2.3, 0.4, 0x5080ff, 5], [0.3, 0.8, 0xffffff, 4], [3.7, 0.3, 0xffa050, 2]]}},
+         ground: null, lamp: 0x80a8ff, towers: [0x182a80, 0x5a8aff, 0xe8f0ff], env: {top: 0x040818, middle: 0x1c3060, low: 0x040408, lamps: [[-0.8, 0.5, 0xeef4ff, 7], [2.3, 0.4, 0x5080ff, 5], [0.3, 0.8, 0xffffff, 4], [3.7, 0.3, 0xffa050, 2]]}},
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -74,23 +76,52 @@ export function buildMaw({renderer, song, random, study}) {
   scene.add(sky.mesh);
   world.add(ground.mesh);
   scene.fog = new THREE.FogExp2(0x000000, 0.003);
-  const skyline = buildSkyline(random);
-  const columns = buildColumns();
-  world.add(skyline, columns);
+  // the towers are the equalizer: a far ring, great ones near the yard and the road, and the city round him
+  const FAR = 150, NEAR = 36;
+  const farTowers = buildTowers(FAR);
+  const farList = Array.from({length: FAR}, (_, i) => {
+    const turn = (i / FAR) * Math.PI * 2 + random() * 0.02;
+    const far = 190 + (i % 3) * 32 + random() * 18;
+    const one = {x: Math.sin(turn) * far, z: Math.cos(turn) * far, wide: 8 + random() * 8, high: 24 + random() ** 1.5 * 56, band: Math.abs(((i * 7) % 48) / 24 - 1)};
+    farTowers.set(i, one.x, -0.5, one.z, one.wide, one.high, one.wide, {turn, seed: random() * 20});
+    return one;
+  });
+  farTowers.moved();
+  const nearTowers = buildTowers(NEAR);
+  const nearList = Array.from({length: NEAR}, (_, i) => ({side: i % 2 ? 1 : -1, out: random(), along: (i + random() * 0.6) / NEAR, wide: 10 + random() * 6, deep: 10 + random() * 6,
+    high: 22 + random() ** 1.3 * 38, band: Math.abs(((i * 5) % 24) / 12 - 1), seed: random() * 20}));
+  const gear = buildRoofGear(buildMetalMaterial({seam: {value: 0}, seamColour: {value: new THREE.Color()}}), NEAR);
+  const city = buildCityField(random);
+  world.add(farTowers, nearTowers, gear, city);
 
   const material = buildMetalMaterial({seam: {value: 0}, seamColour: {value: new THREE.Color()}});
   const places = {
     yard: buildYard(material, random), motorway: buildMotorway(material, random), rail: buildRailway(material, random),
     power: buildPower(material, random), harbour: buildHarbour(material, random),
   };
-  const mountains = buildMountains(random);
   for (const place of Object.values(places)) world.add(place.group);
-  world.add(mountains.group);
+  // what has its own measure: the mountains sink as he grows, the mirror, haze and clouds lie round his feet and shoulders
+  const range = buildRange(random);
+  const mirror = buildMirror(size);
+  const haze = buildHaze();
+  const dust = buildDust(random);
+  // clouds at the height of his shoulders, only on the far side of him: the group turns away from the lens
+  const clouds = buildSteam(Array.from({length: 16}, (_, i) => {
+    const turn = Math.PI * (0.62 + (i / 15) * 0.76), far = 22 + random() * 30;
+    return {x: Math.sin(turn) * far, y: 10.5 + random() * 3.5, z: Math.cos(turn) * far, size: 3.5 + random() * 3};
+  }), random, {colour: 0x9a88a4, rise: 0.6, speed: 0.02, opacity: 0.2});
+  scene.add(range, mirror, haze, dust, clouds);
   const envs = Object.fromEntries(Object.entries(LOOKS).map(([name, look]) => [name, buildSurround(renderer, look.env)]));
 
   // ---- 2. the beast and what grows on him ----
   const beast = buildBeast(random);
   scene.add(beast.group);
+  // every leg has its own rim of light, so none is lost as black on dark blue
+  const rimColour = {value: new THREE.Color()};
+  const legMaterial = buildMetalMaterial({...beast.uniforms, rimColour});
+  for (const {upper, lower, meta, paw} of beast.legs) for (const part of [upper, lower, meta, paw]) {
+    part.traverse((object) => { if (object.material === beast.material) object.material = legMaterial; });
+  }
   const trophies = buildTrophies(beast, beast.material, random);
   const trophyTimes = {
     cars: meals.filter((meal) => meal.kind === "car")[0]?.t + 5 * period,
@@ -127,11 +158,9 @@ export function buildMaw({renderer, song, random, study}) {
     places.yard.group.add(thing);
     return {thing, spot};
   });
-  const traffic = Array.from({length: 14}, (_, i) => {
-    const car = buildCar(material, ["red", "yellow", "blue", "cream", "green", "iron", "orange"][i % 7]);
-    places.motorway.group.add(car);
-    return {car, lane: [-26, -13, 13, 26][i % 4], start: (i / 14) * 340 + random() * 14, speed: 12 + random() * 22};
-  });
+  // what the eye knows the size of, beside him in the first and last view of the yard and of the road
+  const gauges = {yard: buildBike(material, "yellow"), motorway: buildCar(material, "cream")};
+  for (const [name, thing] of Object.entries(gauges)) places[name].group.add(thing);
   // the stream of light he drinks
   const streamMaterial = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {t: {value: 0}, power: {value: 0}},
     vertexShader: "uniform float t; varying vec2 vUv; void main() { vUv = uv; vec3 p = position + normal * sin(uv.x * 60.0 - t * 30.0) * 0.25; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }",
@@ -153,7 +182,7 @@ export function buildMaw({renderer, song, random, study}) {
   gullet.group.position.set(0, -900, 0);
   const storm = buildStorm(material, random);
   const moon = buildMoon(random);
-  const planet = buildPlanet();
+  const planet = buildPlanet(random);
   const beams = buildBeams(random);
   scene.add(block.group, block.pit, gullet.group, storm.group, moon.group, planet.group, beams);
   const events = {swallow: chapterOf.swallow, storm: chapterOf.storm, moon: chapterOf.moon};
@@ -244,6 +273,18 @@ export function buildMaw({renderer, song, random, study}) {
     {u: BITE_MOON + 2, state: at([0, 22, 14], -0.45, 0.42, 1.2, 0.52)}, {u: BITE_MOON + 4, state: at([0, 16, 12], -0.9, 0.9, -0.6, 0.12)},
     {u: BITE_MOON + 5.5, state: at([0, 16, 11], -1.0, 0.12, -0.2, 0.1)}, {u: BITE_MOON + 9, state: HOWL()}, {u: events.moon.beats, state: HOWL()}];
 
+  // how much of the two beats and a bit round this moment he walks, 0..1
+  const walkingAt = (t) => {
+    const chapter = chapterAt(t);
+    const music = musicAt(t), from = music - 1.2, to = music + 1.2;
+    let sum = 0;
+    for (let number = Math.floor(from); number < to; number += 1) {
+      const own = clamp(number, chapter.number, chapter.until - 1);
+      if (gaitAt(timeOf(own + 0.5)).moving) sum += Math.max(0, Math.min(to, number + 1) - Math.max(from, number));
+    }
+    return smooth(0, 1, sum / 2.4);
+  };
+
   function poseAt(t) {
     const chapter = chapterAt(t);
     const name = chapter.name;
@@ -261,12 +302,16 @@ export function buildMaw({renderer, song, random, study}) {
       pitch = Math.sin(gait.phase * Math.PI * 2 - 0.7) * 0.11;
       state = at([0, 9.4, 16.5], 0.02, 0.3);
       headBob = Math.sin(gait.phase * Math.PI * 2 + 2.2) * 0.8;
-    } else if (gait.moving) {
-      bob = -Math.abs(Math.sin(gait.phase * Math.PI * 4)) * 0.3;
-      state = at([0, 8.8, 15.6], 0.14, 0.16);                               // head low: he stalks
-      headBob = -Math.abs(Math.sin(gait.phase * Math.PI * 4 + 0.6)) * 0.5;
     } else {
-      bob = Math.sin(musicAt(t) * Math.PI) * 0.1;
+      // walking and standing blend into each other over two beats
+      const walking = walkingAt(t);
+      const stalk = at([0, 8.8, 15.6], 0.14, 0.16);                         // head low: he stalks
+      state = readKeys([{u: 0, state}, {u: 1, state: stalk}], walking);
+      bob = mix(Math.sin(musicAt(t) * Math.PI) * 0.1, -Math.abs(Math.sin(gait.phase * Math.PI * 4)) * 0.3, walking);
+      headBob = -Math.abs(Math.sin(gait.phase * Math.PI * 4 + 0.6)) * 0.5 * walking;
+      // a heavy one sinks into each step, and comes up again
+      const after = Math.min(...gait.landed) * period;
+      if (gait.style === "heavy") bob -= after * Math.exp(-after * 7) * 11 * walking;
     }
     state.head.y += headBob;
     state.yaw += Math.sin(t * 0.55) * 0.14 * (galloping ? 0.3 : 1) + Math.sin(t * 0.21) * 0.1;
@@ -383,7 +428,9 @@ export function buildMaw({renderer, song, random, study}) {
     high: {az: 2.3, el: 0.55, fit: "all", fov: 32, room: 1.25},
     rear: {az: 2.6, el: 0.36, fit: "all", fov: 34, room: 1.1},
     top: {az: 0.9, el: 1.38, fit: "all", fov: 32, room: 1.35},
-    far: {az: 1.15, el: 0.13, fit: "all", fov: 30, room: 2.2},
+    far: {az: 1.15, el: 0.03, fit: "all", fov: 30, room: 1.55},
+    // the same low view at each part's first and last moment, so the world's shrinking beside him is seen
+    measure: {az: 1.3, el: 0.04, fit: "all", fov: 36, room: 1.55},
     back: {shot: "back"}, mouth: {shot: "mouth"}, chase: {shot: "chase"},
     wide: {az: 1.1, el: 0.12, fit: "all", fov: 36, room: 1.5},
   };
@@ -391,8 +438,9 @@ export function buildMaw({renderer, song, random, study}) {
     yard: ["three", "side", "low", "face", "three", "high", "front", "profile"],
     motorway: ["side", "chase", "low", "back", "three", "face", "far", "top", "rear"],
     rail: ["far", "side", "three", "mouth", "low", "high", "face", "back"],
-    power: ["far", "three", "back", "low", "face", "side", "top", "front"],
-    harbour: ["far", "low", "high", "side", "back", "face", "three", "top"],
+    // once he is as large as a tower the lens stays low: from above he would look like a dog on a map
+    power: ["far", "low", "back", "three", "face", "low", "side", "front"],
+    harbour: ["far", "low", "side", "back", "face", "three", "low"],
   };
   const GUESTS = ["drones", "lights", "none", "drones", "lights", "none"];
   const shots = [];
@@ -404,10 +452,13 @@ export function buildMaw({renderer, song, random, study}) {
     let next = 0;
     let offset = 0;
     const take = () => bag[next++ % bag.length];
-    if (chapter.name === "yard") { addShot(0, "face", {side: 1}); addShot(timeOf(7), "three", {side: 1}); offset = 14; }
-    else { addShot(chapter.from, chapter.name === "motorway" ? "three" : chapter.name === "harbour" ? "low" : "front"); offset = 6; }
+    if (chapter.name === "yard") { addShot(0, "face", {side: 1}); addShot(timeOf(7), "three", {side: 1}); addShot(timeOf(14), "measure", {side: 1}); offset = 20; }
+    else { addShot(chapter.from, "measure", {side: 1}); offset = 8; }
+    // the last view of the part is the first one again, after its last meal
+    const closing = Math.max(chapter.beats - 7, ...own.map((one) => one.at - chapter.number + (one.long ?? 0) + 4));
+    if (closing <= chapter.beats - 2) addShot(timeOf(chapter.number + closing), "measure", {side: 1});
     let guestNumber = Math.floor(random() * 6);
-    while (offset < chapter.beats - 2) {
+    while (offset < Math.min(closing, chapter.beats) - 2) {
       const number = chapter.number + offset;
       const meal = own.find((one) => one.at >= number && one.at < number + 6);
       if (meal) {
@@ -478,17 +529,33 @@ export function buildMaw({renderer, song, random, study}) {
 
   // ---- 8. one picture ----
   const scratch = new THREE.Vector3(), other = new THREE.Vector3(), quaternion = new THREE.Quaternion(), headTurn = new THREE.Quaternion();
+  // the size of the world round him at the start and the end of each part: it only ever shrinks, so he grows before the eye
+  const SCALES = {yard: [2.1, 0.85], motorway: [1.7, 0.55], rail: [1.9, 0.42], power: [1.0, 0.28], harbour: [1.0, 0.3], swallow: [0.5, 0.42], storm: [0.46, 0.38]};
   const growthAt = (t) => {
     const chapter = chapterAt(t);
-    if (chapter.name === "yard" || chapter.name === "end" || chapter.name === "moon") return 1;
-    const u = musicAt(t) - chapter.number;
-    // the world shrinks by a step on each of five beats: that is him growing
-    const step = Math.floor(u) + smooth(0, 0.45, u - Math.floor(u));
-    const big = chapter.isEvent ? 1.35 : 2.3;
-    const grown = mix(big, 1, clamp(step / 5));
-    let shrink = 1;
-    for (const meal of meals) if (meal.place === chapter.name) shrink *= 1 - 0.07 * smooth(meal.t + 4.3 * period, meal.t + 5 * period, t);
-    return grown * shrink;
+    const [from, to] = SCALES[chapter.name] ?? [1, 1];
+    let share = clamp((t - chapter.from) / Math.max(1, chapter.to - chapter.from));
+    // part of the way goes in jumps, one after each swallow
+    const own = meals.filter((meal) => meal.place === chapter.name);
+    if (own.length) share = share * 0.65 + 0.35 * own.reduce((sum, meal) => sum + smooth(meal.t + 4.2 * period, meal.t + 6.5 * period, t), 0) / own.length;
+    return from * (to / from) ** share;
+  };
+
+  // how far the ground has gone back under him, in the world's measure of each moment
+  const RATE = 30;
+  const scrollList = [0];
+  for (let k = 1, chapter = chapterAt(0), was = 0; k <= Math.ceil(song.seconds * RATE) + 1; k += 1) {
+    const t = k / RATE;
+    const now = chapterAt(t);
+    const distance = gaitAt(t).distance;
+    scrollList[k] = now === chapter ? scrollList[k - 1] + Math.max(0, distance - was) / growthAt(t) : distance / growthAt(t);
+    chapter = now;
+    was = distance;
+  }
+  const scrollAt = (t) => {
+    const k = clamp(Math.floor(t * RATE), 0, scrollList.length - 2);
+    if (chapterAt((k + 1) / RATE) !== chapterAt(t)) return scrollList[k];
+    return mix(scrollList[k], scrollList[k + 1], clamp(t * RATE - k));
   };
 
   // where a meal is, before, between and after the jaws
@@ -569,7 +636,7 @@ export function buildMaw({renderer, song, random, study}) {
   };
 
   const ringsOfFeet = (state, gait, sizeName) => {
-    const strong = sizeName === "dog" ? 0.3 : sizeName === "truck" ? 0.5 : 0.9;
+    const strong = sizeName === "dog" ? 0.3 : sizeName === "truck" ? 0.5 : 1.3;
     ground.uniforms.rings.value.forEach((ring, n) => {
       const age = gait.landed[n] * period;
       ring.set(state.feet[n].x, state.feet[n].z, 1.4 + age * 15, gait.moving && age < 0.8 ? strong * Math.exp(-age * 3.4) : 0);
@@ -614,7 +681,8 @@ export function buildMaw({renderer, song, random, study}) {
     uniforms.swirl.value = name === "storm" ? smooth(1, 6, u) * smooth(chapter.beats, chapter.beats - 3, u) : 0;
     uniforms.swirlAt.value.set(0, 0.34, 1).normalize();
     scene.fog.color.set(look_.horizon).multiplyScalar(0.55);
-    scene.fog.density = look_.fog / Math.max(1, growthAt(t) * 0.8);
+    // the smaller the world, the thicker the air between his feet and the far land
+    scene.fog.density = look_.fog * clamp(1 / Math.sqrt(growthAt(t)), 0.75, 1.9);
     scene.environment = envs[ending ? "moon" : name];
     const start = chapter.from;
     const bloomIn = name === "yard" || ending ? 0 : Math.exp(-Math.max(0, t - start) * 4);
@@ -625,6 +693,7 @@ export function buildMaw({renderer, song, random, study}) {
     rim.color.set(look_.rim[0]);
     rim.intensity = look_.rim[1] * (0.85 + beat.punch * 0.5);
     rim.position.set(-34, 20, -30);
+    rimColour.value.set(look_.rim[0]).lerp(white, 0.25).multiplyScalar(ending ? 0 : 0.55 + beat.punch * 0.25);
     fill.color.set(look_.rim[0]).lerp(white, 0.7);
     fill.intensity = 1.35;
     fill.position.set(-30, 14, 36);
@@ -640,59 +709,87 @@ export function buildMaw({renderer, song, random, study}) {
     // 3. the place
     const scale = growthAt(t);
     world.scale.setScalar(scale);
-    const scroll = gait.distance / scale;
+    const scroll = scrollAt(t);
     for (const [key_, place] of Object.entries(places)) {
-      const isHere = key_ === name || (name === "storm" && key_ === "harbour") || (name === "swallow" && key_ === "power");
+      const isHere = key_ === name || (name === "swallow" && key_ === "power");
       place.group.visible = isHere;
-      if (isHere) place.show(t, {scroll, beat: beat.punch, beatNumber: beat.number, isEvent: chapter.isEvent});
+      if (isHere) place.show(t, {scroll, scale, beat: beat.punch, beatNumber: beat.number, isEvent: chapter.isEvent, age: t - chapter.from, long: chapter.to - chapter.from});
     }
-    mountains.group.visible = name === "harbour" || name === "storm";
-    if (mountains.group.visible) mountains.show(t, {beat: beat.punch});
-    ground.mesh.visible = name !== "moon" && !ending;
+    const isWet = name === "motorway" || name === "harbour";
+    ground.mesh.visible = name !== "moon" && !ending && !isWet;
+    mirror.visible = isWet;
     const groundName = name === "storm" ? "city" : look_.ground;
     if (groundName) ground.uniforms.kind.value = GROUND[groundName];
     ground.uniforms.scroll.value = scroll;
-    ground.uniforms.scale.value = 1;
+    ground.uniforms.scale.value = scale;
     ground.uniforms.time.value = t;
     ground.uniforms.beat.value = beat.punch;
     ground.uniforms.lamp.value.set(look_.lamp);
     ground.uniforms.dark.value = 0;
     ringsOfFeet(beast.state, gait, sizeName);
+    if (mirror.visible) {
+      const own = mirror.material.uniforms;
+      own.kind.value = name === "harbour" ? 0 : 1;
+      own.time.value = t;
+      own.scroll.value = scroll;
+      own.scale.value = scale;
+      own.beat.value = beat.punch;
+      own.sky.value.set(look_.horizon);
+      own.fog.value.copy(scene.fog.color);
+      own.lamp.value.set(look_.lamp);
+      own.rings.value.forEach((ring, n) => ring.copy(ground.uniforms.rings.value[n]));
+    }
+    // mountains as high as three of him at first, no higher than he is at the end
+    range.visible = name === "harbour";
+    if (range.visible) range.scale.set(0.8, clamp((scale - 0.1) * 1.1, 0.24, 1), 0.8);
+    clouds.visible = name === "harbour";
+    if (clouds.visible) clouds.show(t);
+    const much = ending || name === "moon" || isWet && name !== "harbour" ? 0 : clamp((0.8 - scale) * 1.5);
+    haze.visible = much > 0.01;
+    haze.uniforms.colour.value.copy(scene.fog.color).multiplyScalar(2.2);
+    haze.uniforms.time.value = t;
+    haze.uniforms.scroll.value = scroll * scale;
+    haze.uniforms.opacity.value = much * 0.45;
+    const heft = {dog: 0.3, truck: 0.55, house: 1.0, tower: 1.7, mountain: 2.2}[sizeName];
+    dust.visible = !ending && name !== "moon" && gait.moving && name !== "harbour";
+    if (dust.visible) {
+      dust.material.uniforms.colour.value.copy(scene.fog.color).multiplyScalar(1.6).addScalar(0.035);
+      dust.show(beast.state.feet, gait.landed.map((age) => age * period), heft);
+    }
 
     // the city has gone dark where he has drunk it
     let drunk = 0;
     for (const meal of meals) if (meal.kind === "drink") drunk += smooth(meal.t, meal.t + meal.long * period, t) * 0.5;
-    ground.uniforms.eaten.value.set(places.power.source.x, places.power.source.z, name === "power" ? drunk * 190 : 0, 0);
+    const drain = {x: places.power.source.x, z: places.power.source.z};
+    ground.uniforms.eaten.value.set(drain.x, drain.z, name === "power" ? drunk * 260 : 0, 0);
     planet.group.visible = name === "moon";
     planet.uniforms.beat.value = beat.punch;
     planet.uniforms.t.value = t;
-    skyline.visible = !ending && name !== "moon";
-    skyline.tone(...look_.towers, scene.fog.color);
-    skyline.show(level, {high: name === "motorway" ? 0.75 : name === "harbour" || name === "storm" ? 0.55 : name === "yard" ? 0.7 : 1,
-                         out: (tower) => (name === "power" && (Math.atan2(tower.x, tower.z) + Math.PI) / (Math.PI * 2) < drunk ? 1 : 0)});
-    columns.visible = !ending && name !== "storm" && name !== "swallow";
-    columns.tone(...look_.bars);
-    // where the columns of the equalizer stand in each place; they are set once the lens has its place
-    const spots = {
-      yard: (i) => { const turn = (i / 44) * Math.PI * 2; return [Math.sin(turn) * 34, Math.cos(turn) * 34, 3, 17]; },
-      motorway: (i) => [(i < 22 ? -1 : 1) * 41, ((i % 22) - 11) * 7, 3, 22],
-      rail: (i) => { const turn = (i / 44) * Math.PI * 2; return [Math.sin(turn) * 40, Math.cos(turn) * 40, 3, 17]; },
-      power: (i) => { const turn = (i / 44) * Math.PI * 2; return [Math.sin(turn) * 54, Math.cos(turn) * 54, 4, 30]; },
-      harbour: (i) => { const turn = (i / 44) * Math.PI * 2; return [Math.sin(turn) * 46, Math.cos(turn) * 46, 3, 22]; },
-      moon: (i) => { const turn = (i / 44) * Math.PI * 2; return [Math.sin(turn) * 34, Math.cos(turn) * 34, 1.6, 9]; },
-    };
-    columns.position.y = name === "moon" ? -3.2 : 0;
+    const tone = {bars: look_.towers, fog: scene.fog.color, sky: look_.horizon, key: look_.key[0], rim: look_.rim[0], near: 110, far: 640, beat: beat.punch};
+    farTowers.visible = !ending && (name === "yard" || name === "motorway" || name === "rail");
+    nearTowers.visible = gear.visible = !ending && (name === "yard" || name === "motorway");
+    city.visible = !ending && (name === "power" || name === "swallow" || name === "storm");
+    if (farTowers.visible) {
+      farTowers.tone(tone);
+      farList.forEach((one, i) => farTowers.light(i, 0.08 + level(one.band) * 0.92));
+      farTowers.lit();
+    }
+    if (city.visible) {
+      city.tone(tone);
+      city.show(level, scroll, {eaten: name === "power" ? drunk * 260 : 0, source: drain});
+    }
 
     // the yard's litter and the motorway's traffic
     if (name === "yard") for (const {thing, spot: own} of litter) {
       thing.position.set(own.x, own.lies ? 1.1 : 1.5, ((((own.z - scroll + 100) % 200) + 200) % 200) - 100);
       thing.rotation.set(own.lies ? Math.PI / 2 : 0, own.turn, own.lies ? own.turn : 0, "YXZ");
     }
-    if (name === "motorway") for (const {car, lane, start: from, speed} of traffic) {
-      const z = ((((from - (t - chapter.from) * speed) % 340) + 340) % 340) - 170;
-      car.position.set(lane + Math.sin(t * 2.3 + from) * 1.1, 0, z);
-      car.scale.setScalar(0.8);
-      car.rotation.y = Math.cos(t * 2.3 + from) * 0.1;
+    for (const [place, thing] of Object.entries(gauges)) {
+      thing.visible = name === place && shot.view === "measure";
+      // the bicycle stands on the ground and he walks up to it; the car drives along at his pace
+      const coming = place === "yard" ? scrollAt(shot.t + 2.9) - scroll : 0;
+      // a tall picture has no room ahead of his snout: there it stands at his side
+      thing.position.set((isTall ? -16 : -4) / scale,thing.userData.rest, (isTall ? 11 : 17 + 5 * scale) / scale + Math.max(0, coming));
     }
     for (const entry of mealThings) placeMeal(t, entry, gait, scale);
     // the meals stand in the world's measure, whatever it is at the moment
@@ -784,17 +881,19 @@ export function buildMaw({renderer, song, random, study}) {
     const mooning = name === "moon";
     moon.group.visible = mooning;
     if (mooning) {
-      const down = smooth(5, BITE_MOON - 0.5, u);
-      moon.group.position.set(0, mix(36, 27.5, down) + smooth(BITE_MOON + 3, chapter.beats, u) * 8, mix(34, 22, down) + smooth(BITE_MOON + 3, chapter.beats, u) * 12);
+      // it comes down to meet him: where the jaws shut lies a few units inside it
+      const down = smooth(5, BITE_MOON - 0.5, u), drift = smooth(BITE_MOON + 3, chapter.beats, u);
+      moon.group.position.set(mix(-26, -16.5, down) - drift * 3, mix(44, 30, down) + drift * 4, mix(42, 26.6, down) + drift * 5);
       const bitten = smooth(BITE_MOON - 0.05, BITE_MOON + 0.1, u);
-      moon.uniforms.bite.value.set(1.5, -5.6, -7.8, bitten * (7.6 + smooth(BITE_MOON, BITE_MOON + 6, u) * 2));
+      // the hole lies on the side the lens is on
+      moon.uniforms.bite.value.set(15.8, -7.4, -11.8, bitten * (12.5 + smooth(BITE_MOON, BITE_MOON + 6, u) * 2.5));
       const steps = Math.max(0, Math.floor(u - BITE_MOON) + 1);
       moon.uniforms.crack.value = u < BITE_MOON ? 0 : clamp(0.2 + steps * 0.13);
       moon.moon.rotation.y = 0;
       moon.halo.position.set(0, 0, 0);
       moon.moon.position.set(0, 0, 0);
       moon.group.updateMatrixWorld();
-      moon.show(t, {since: t - moonBiteT, at: other.set(0, -5.5, -7.5), beat: beat.punch});
+      moon.show(t, {since: t - moonBiteT, at: other.set(0, 22, 15), beat: beat.punch});
       // the pieces are placed in the world, not on the moon
       for (const child of moon.group.children.slice(2)) child.position.copy(moon.group.position).negate();
     }
@@ -811,7 +910,7 @@ export function buildMaw({renderer, song, random, study}) {
       lamp.material.uniforms.power.value = (i + beat.number) % 2 ? 1 : 0.2 + beat.punch;
     });
     for (const {light, i} of searchlights) {
-      light.visible = !ending && ((calm && shot.guest === "lights") || name === "swallow" || name === "moon" && u > BITE_MOON);
+      light.visible = !ending && ((calm && shot.guest === "lights") || name === "swallow");
       light.rotation.set(Math.sin(t * 0.9 + i * 2) * 0.45, 0, Math.cos(t * 0.7 + i) * 0.45);
       light.material.uniforms.power.value = 0.1 + beat.punch * 0.16;
       light.material.uniforms.colour.value.set(look_.lamp);
@@ -853,10 +952,13 @@ export function buildMaw({renderer, song, random, study}) {
     } else if (view) {
       const extra = shot.meal && shot.meal.kind !== "drink" ? [other.set(...BITE[shot.meal.kind]).clone()] : [];
       if (shot.meal?.kind === "drink") extra.push(source.clone().multiplyScalar(0.8));
+      if (shot.view === "measure" && gauges[name]) extra.push(isTall ? new THREE.Vector3(-16, 0, 11) :new THREE.Vector3(-4, 0, 22 + 9 * growthAt(t)));
       if (shot.wide) extra.push(new THREE.Vector3(0, 23, 13), new THREE.Vector3(0, 2, 8));
       framed(view.az, view.el, view.fit, view.fov, (view.room ?? 1.08) * (1 - Math.min(since, 4) * 0.012), extra, view.floor ?? 1.6);
     } else {
       const corner = (x, y, z) => new THREE.Vector3(x, y, z);
+      // in a tall picture the lens stands further round, so he is before the moon and the moon never covers him
+      const moonTurn = (wide) => (isTall ? 2.15 : wide);
       if (shot.view === "block") framed(1.25, 0.16, "front", 36, 1.06, [corner(0, 0, 27), corner(0, 2, 19)]);
       else if (shot.view === "blockLow") framed(0.55, -0.08, "all", 46, 1.04, [beast.state.mouth.clone().add(corner(0, -6, 6)), corner(0, 0, 20)], 1.0);
       else if (shot.view === "throat") {                  // straight at the open jaws, and into them
@@ -887,11 +989,11 @@ export function buildMaw({renderer, song, random, study}) {
       else if (shot.view === "stormTop") framed(2.45, 0.42, "all", 46, 1.45, [corner(0, 16, 42)]);
       else if (shot.view === "stormFace") framed(0.35, 0.05, "head", 34, 1.5, []);
       // from a little behind his side, so he stands before the moon and never behind it
-      else if (shot.view === "moonFar") framed(1.62, 0.02, "all", 40, 1.08, [moon.group.position.clone().add(corner(0, 11, 0)), corner(0, -7, 0)]);
-      else if (shot.view === "moonSide") framed(1.82, -0.04, "all", 36, 1.04, [moon.group.position.clone().add(corner(0, 9, 6)), moon.group.position.clone().add(corner(0, 0, 9))]);
-      else if (shot.view === "moonNear") framed(1.95, -0.08, "head", 40, 1.04, [moon.group.position.clone().add(corner(0, 9, 2)), moon.group.position.clone().add(corner(0, -4, 9))]);
-      else if (shot.view === "moonLow") framed(0.55, -0.06, "front", 52, 1.35, [corner(0, 25, 6)], 1.0);
-      else if (shot.view === "moonWide") framed(1.05, 0.2, "all", 44, 1.9, [corner(0, 30, 0), corner(0, -8, 0)]);
+      else if (shot.view === "moonFar") framed(moonTurn(1.45), 0.02, "all", 40, 0.98, [moon.group.position.clone().add(corner(0, moon.R * 0.55, 0)), moon.group.position.clone().add(corner(0, 0, moon.R * 0.45)), corner(0, -2, 0)]);
+      else if (shot.view === "moonSide") framed(moonTurn(1.7), -0.04, "all", 36, 0.96, [moon.group.position.clone().add(corner(0, moon.R * 0.4, 0))]);
+      else if (shot.view === "moonNear") framed(1.6, -0.08, "head", 40, 1.0, [moon.group.position.clone().add(corner(0, 4, -12)), moon.group.position.clone().add(corner(0, -20, -20))]);
+      else if (shot.view === "moonLow") framed(moonTurn(1.25), -0.12, "all", 54, 0.96, [moon.group.position.clone().add(corner(0, moon.R * 0.6, -8))], 0.9);
+      else if (shot.view === "moonWide") framed(moonTurn(1.55), 0.1, "all", 44, 1.12, [moon.group.position.clone().add(corner(0, moon.R * 0.85, moon.R * 0.4)), corner(0, -8, 0)]);
     }
     // the beats move the lens, and heavy feet shake the ground under it
     const heavy = sizeName === "tower" || sizeName === "mountain" ? 1 : sizeName === "house" ? 0.6 : 0.25;
@@ -910,12 +1012,31 @@ export function buildMaw({renderer, song, random, study}) {
     camera.rotateZ(roll + Math.sin(t * 0.8) * 0.012 + (chapter.isEvent ? Math.sin(t * 2.2) * 0.02 : 0));
     camera.near = view?.shot === "mouth" || inside ? 0.15 : 0.6;
     if (stormNow) storm.show(t, {...stormNow, lens: camera.position});
-    if (columns.visible) columns.show(level, spots[name], {lens: camera.position});
+    for (const towers of [farTowers, nearTowers, city]) if (towers.visible) towers.clearFor(camera.position, towers === city ? 8 : 16);
+    if (nearTowers.visible) {
+      nearTowers.tone(tone);
+      nearList.forEach((one, i) => {
+        const long = 620;
+        const turn = one.along * Math.PI * 2;
+        const x = name === "motorway" ? one.side * (68 + one.out * 40) : Math.sin(turn) * (66 + one.out * 50);
+        const base = name === "motorway" ? one.along * long : Math.cos(turn) * (66 + one.out * 50) + long / 2;
+        const z = (((base - scroll) % long) + long) % long - long / 2;
+        const gone = isBefore(x, z, camera.position, scale, 16);
+        const high = one.high * (name === "yard" ? 0.55 : 1);
+        nearTowers.set(i, x, -0.3, z, one.wide, high, one.deep, {seed: one.seed});
+        nearTowers.light(i, 0.08 + level(one.band) * 0.92);
+        gear.set(i, x, high - 0.3, z, gone ? 0.001 : Math.min(one.wide, one.deep) * 0.9, one.seed);
+      });
+      nearTowers.moved();
+      nearTowers.lit();
+      gear.moved();
+    }
     // a searchlight beside the lens would lie over the picture as a flat bright field
     for (const {light} of searchlights) if (Math.hypot(light.position.x - camera.position.x, light.position.z - camera.position.z) < 75) light.visible = false;
-    if (name === "motorway") places.motorway.clear(camera.position, scale);
-    if (name === "harbour" || name === "storm") places.harbour.clear(camera.position, scale);
-    if (name === "power" || name === "swallow") places.power.clear(camera.position, scale);
+    for (const [key_, place] of Object.entries(places)) if (place.group.visible) place.clear(camera.position, scale);
+    if (name === "yard") for (const {thing} of litter) thing.visible = !isBefore(thing.position.x, thing.position.z, camera.position, scale, 9);
+    clouds.rotation.y = Math.atan2(camera.position.x, camera.position.z);
+    for (const object of [range, mirror, haze, dust, clouds]) if (inside || ending) object.visible = false;
     // the shadows go with the beast
     key.target.position.set(0, 4, 2);
     key.position.add(key.target.position);
@@ -944,7 +1065,7 @@ export function buildMaw({renderer, song, random, study}) {
       stage.bloom.strength = 0.8 * (1 - smooth(chapter.to - 0.5, chapter.to - 0.42, t));
       renderer.toneMappingExposure = 1 - smooth(chapter.to - 0.46, chapter.to - 0.36, t);
     } else renderer.toneMappingExposure = 1;
-    for (const object of [skyline, columns, sparks]) if (ending) object.visible = false;
+    if (ending) sparks.visible = false;
     if (!ending) sparks.visible = !inside;
     beast.group.visible = !inside;
     stage.render(t, beat.punch * (chapter.isEvent ? 0.5 : 0.15) + bloomIn * 0.6);

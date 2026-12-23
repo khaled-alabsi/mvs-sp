@@ -1,6 +1,7 @@
 // What the beast of "Devour" eats, and what of it grows on him afterwards: tin cans, bicycles, cars, a train, ships, a stadium, a mountain.
 import * as THREE from "three";
 import {addCable, addChain, addRod, box, buildForm, buildGear, buildPile, buildPlate, buildSaw, buildTooth, addScrapSkin} from "./maw-parts.js";
+import {buildGlow} from "./maw-places.js";
 
 const q = Math.PI / 2;
 const lit = (hex, power) => new THREE.MeshBasicMaterial({color: new THREE.Color(hex).multiplyScalar(power), side: THREE.DoubleSide});
@@ -208,17 +209,42 @@ export function buildStadium(material, random) {
 
 // ---- what grows on him ----
 
-function buildRoof(material, tone) {
-  const group = new THREE.Group(), pile = buildPile();
+// paint that keeps its own colour under any light, for what he carries of what he ate
+const paint = (hex, glow = 0.3) => new THREE.MeshStandardMaterial({color: hex, emissive: hex, emissiveIntensity: glow, roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide});
+function addLamp(group, x, y, z, hex = 0xffd27a, size = 1) {
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14 * size, 10, 8), lit(hex, 3));
+  const glow = buildGlow(hex, 0.75 * size, 0.3);
+  bulb.position.set(x, y, z);
+  glow.position.copy(bulb.position);
+  group.add(bulb, glow);
+}
+
+function buildRoof(material, hex) {
+  const group = new THREE.Group(), tiles = buildPile(), lines = buildPile(), walls = buildPile(), chimney = buildPile();
   const wide = 2.5, deep = 3.0;
   for (const side of [-1, 1]) for (let row = 0; row < 5; row += 1) {
     const s = (row + 0.5) / 5;
-    for (let k = 0; k < 6; k += 1) pile.add(box(0.36, 0.12, deep / 6.3, 0.05), row % 2 === k % 2 ? tone : "rust", {at: [side * wide / 2 * (1 - s), 0.75 + s * 1.25, -deep / 2 + (k + 0.5) * deep / 6], turn: [0, 0, -side * 0.78], size: [1.4, 1, 1]});
+    for (let k = 0; k < 6; k += 1) (row % 2 ? tiles : lines).add(box(0.36, 0.12, deep / 6.3, 0.05), "rust",{at: [side * wide / 2 * (1 - s), 0.75 + s * 1.25, -deep / 2 + (k + 0.5) * deep / 6], turn: [0, 0, -side * 0.78], size: [1.4, 1, 1]});
   }
-  pile.add(box(wide * 0.82, 0.9, deep * 0.9), "cream", {at: [0, 0.4, 0]});
-  addRod(pile, [0, 2.05, -deep / 2], [0, 2.05, deep / 2], 0.12, "iron");
-  pile.add(box(0.45, 1.2, 0.45), "red", {at: [0.65, 1.9, -0.6]});
-  group.add(pile.finish(material));
+  walls.add(box(wide * 0.82, 0.9, deep * 0.9), "cream", {at: [0, 0.4, 0]});
+  addRod(walls, [0, 2.05, -deep / 2], [0, 2.05, deep / 2], 0.12, "iron");
+  chimney.add(box(0.45, 1.2, 0.45), "red", {at: [0.65, 1.9, -0.6]});
+  // the two gable ends close the roof, each with a lit window
+  for (const z of [-deep * 0.45, deep * 0.45]) {
+    const shape = new THREE.Shape([new THREE.Vector2(-wide * 0.41, 0.85), new THREE.Vector2(wide * 0.41, 0.85), new THREE.Vector2(0, 1.92)]);
+    const gable = new THREE.Mesh(new THREE.ShapeGeometry(shape), paint(0xb8a888, 0.06));
+    gable.position.z = z;
+    const round = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), new THREE.MeshBasicMaterial({color: new THREE.Color(0xffc86a).multiplyScalar(1.3), side: THREE.DoubleSide}));
+    round.position.set(0, 1.25, z * 1.02);
+    group.add(gable, round);
+    for (const x of [-0.5, 0.5]) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), round.material);
+      pane.position.set(x, 0.45, z * 1.02);
+      group.add(pane);
+    }
+  }
+  group.add(tiles.finish(paint(hex, 0.34)), lines.finish(paint(hex, 0.2)), walls.finish(paint(0xd8ceb0, 0.18)), chimney.finish(paint(0x9a3a24)));
+  addLamp(group, 0, 2.35, deep / 2);
   for (const z of [-0.6, 0.6]) {
     const window = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.45), lit(0xffc86a, 2.2));
     window.position.set(wide * 0.42, 0.45, z);
@@ -268,13 +294,18 @@ export function buildTrophies(beast, material, random) {
   const single = (fill) => { const group = new THREE.Group(), pile = buildPile(); fill(pile, group); group.add(pile.finish(material)); return group; };
   // the car doors on his flanks
   for (const side of [-1, 1]) {
-    [["red", -2.4, 0.55], ["blue", 0.3, 0.75]].forEach(([tone, z, y], k) => add("cars", beast.torso, single((pile) => {
-      pile.add(box(0.22, 1.35, 2.5, 0.1), tone, {at: [0, -0.3, 0]});
-      for (const dz of [-1.15, 0.25, 1.15]) addRod(pile, [0, 0.35, dz], [-0.25, 1.35, dz < 1 ? dz : 0.6], 0.1, tone);
-      addRod(pile, [-0.25, 1.35, -1.15], [-0.25, 1.35, 0.6], 0.1, tone);
-      pile.add(box(0.14, 0.12, 0.5), "bright", {at: [side * 0.16, -0.05, -0.7]});
-      pile.add(box(0.3, 0.45, 0.6, 0.15), "dark", {at: [side * 0.2, 0.3, 1.1]});
-    }), side * (k ? 2.95 : 2.2), y, z, 0, 0, -side * 0.1, 1));
+    [[0xe02818, -2.7, 0.5], [0x1878e0, 0.6, 0.8]].forEach(([hex, z, y], k) => {
+      const door = new THREE.Group(), panel = buildPile(), trim = buildPile();
+      panel.add(box(0.22, 1.35, 2.5, 0.1), "red", {at: [0, -0.3, 0]});
+      for (const dz of [-1.15, 0.25, 1.15]) addRod(panel, [0, 0.35, dz], [-side * 0.25, 1.35, dz < 1 ? dz : 0.6], 0.11, "red");
+      addRod(panel, [-side * 0.25, 1.35, -1.15], [-side * 0.25, 1.35, 0.6], 0.11, "red");
+      trim.add(box(0.14, 0.12, 0.5), "bright", {at: [side * 0.16, -0.05, -0.7]});
+      trim.add(box(0.3, 0.45, 0.6, 0.15), "dark", {at: [side * 0.2, 0.3, 1.1]});
+      addRod(trim, [side * 0.13, -0.55, -1.2], [side * 0.13, -0.55, 1.2], 0.05, "bright");
+      door.add(panel.finish(paint(hex, 0.38)), trim.finish(material));
+      addLamp(door, side * 0.3, -0.72, 1.0, 0xfff0c0, 1.1);
+      add("cars", beast.torso, door, side * (k ? 3.3 : 2.65), y, z, 0, side * 0.08, -side * 0.1, 1.55);
+    });
   }
   // bogie wheels at elbows and knees from the train
   beast.legs.forEach((leg) => {
@@ -291,9 +322,10 @@ export function buildTrophies(beast, material, random) {
     }), 0, 0, 0);
   });
   // house roofs on his back
-  add("train", beast.torso, buildRoof(material, "red"), -1.9, 1.45, -4.2, 0, 0.15, 0.42, 1);
-  add("train", beast.torso, buildRoof(material, "green"), 2.05, 1.95, -0.4, 0, -0.2, -0.46, 0.9);
-  add("train", beast.torso, buildRoof(material, "blue"), -2.3, 2.45, 1.4, 0, 0.1, 0.55, 0.82);
+  // turned so that their gables look out to the sides: a house is known by that outline
+  add("train", beast.torso, buildRoof(material, 0xe8401c), -2.2, 1.8, -4.4, 0, Math.PI / 2 + 0.2, 0, 1.3);
+  add("train", beast.torso, buildRoof(material, 0x22b060), 2.4, 2.3, -0.4, 0, Math.PI / 2 - 0.2, 0, 1.2);
+  add("train", beast.torso, buildRoof(material, 0x2a80f0), -2.6, 2.7, 1.3, 0, Math.PI / 2 + 0.1, 0, 1.05);
   // the ferris wheels in his shoulders, turning
   const wheels = [-1, 1].map((side) => add("power", beast.torso, buildWheel(material, 2.5), side * 3.95, 1.5, 3.7, 0, 0, -side * 0.06, 1));
   // the crane that becomes his tail
@@ -347,8 +379,8 @@ export function buildTrophies(beast, material, random) {
   }
   // the stadium on his hips, the mountain on his shoulders
   add("harbour", beast.torso, buildStadium(material, random), 0, 2.0, -3.9, -0.12, 0, 0, 0.27);
-  const rock = new THREE.MeshStandardMaterial({color: 0x4a4648, roughness: 0.95, flatShading: true});
-  const snow = new THREE.MeshStandardMaterial({color: 0xcfd8e4, roughness: 0.7, flatShading: true});
+  const rock = new THREE.MeshStandardMaterial({color: 0x9a6a50, emissive: 0x2a1a14, roughness: 0.9, flatShading: true});
+  const snow = new THREE.MeshStandardMaterial({color: 0xf0f6ff, emissive: 0x506080, roughness: 0.6, flatShading: true});
   for (const [x, y, z, size, turn] of [[-2.1, 3.1, 2.6, 1.5, 0.4], [2.2, 3.0, 2.9, 1.75, -0.35], [-1.7, 2.3, -0.9, 1.0, 0.3], [1.7, 2.2, -2.3, 0.9, -0.3], [-1.3, 3.2, 4.4, 0.85, 0.3]]) {
     const peak = new THREE.Group();
     const body = new THREE.Mesh(new THREE.ConeGeometry(1, 1.9, 7, 3), rock);
@@ -363,7 +395,8 @@ export function buildTrophies(beast, material, random) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 7), snow);
     cap.position.y = 1.62;
     peak.add(body, cap);
-    add("mountain", beast.torso, peak, x, y - 0.6, z, -0.08, turn * 3, turn, size);
+    addLamp(peak, 0, 2.1, 0, 0xff5030, 0.6);
+    add("mountain", beast.torso, peak, x * 1.15, y - 0.5, z, -0.08, turn * 3, turn, size * 1.5);
   }
 
   // show: `grown(meal)` gives 0..1 how far this meal's part has come out

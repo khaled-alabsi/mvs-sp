@@ -1,7 +1,10 @@
 // The three extreme events of "Devour": a whole city block in his jaws and the way down his throat, the breath that pulls everything in, and
 // the bite out of the moon.
 import * as THREE from "three";
-import {addRod, box, buildGear, buildPile, buildTooth} from "./maw-parts.js";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import {buildTowers} from "./maw-city.js";
+import {buildRange} from "./maw-land.js";
+import {addRod, box, buildForm, buildGear, buildPile, buildPlate, buildTooth} from "./maw-parts.js";
 import {buildCar} from "./maw-props.js";
 import {buildGlow} from "./maw-places.js";
 import {clamp, mix, smooth} from "./song.js";
@@ -187,34 +190,92 @@ export function buildStorm(material, random) {
     pile.add(box(1.8, 0.14, 2.0, 0.05), tone, {at: [0, 1.05, -0.3]});
     for (const x of [-1.1, 1.1]) for (const z of [-1.4, 1.4]) pile.add(new THREE.CylinderGeometry(0.48, 0.48, 0.35, 12), "rubber", {at: [x, -0.4, z], turn: [0, 0, q]});
   });
-  const kinds = [car("red"), car("yellow"), car("blue"), car("cream"),
-    shapeOf((pile) => { pile.add(box(3.4, 2.0, 3.0), "cream"); pile.add(new THREE.ConeGeometry(2.7, 1.8, 4), "red", {at: [0, 1.9, 0], turn: [0, Math.PI / 4, 0]}); }),
-    shapeOf((pile) => { pile.add(new THREE.CylinderGeometry(0.25, 0.4, 2, 8), "rust", {at: [0, -1, 0]}); for (let i = 0; i < 3; i += 1) pile.add(new THREE.ConeGeometry(1.7 - i * 0.35, 1.8, 9), "green", {at: [0, i * 1.0, 0]}); }),
-    shapeOf((pile) => pile.add(new THREE.IcosahedronGeometry(1.6, 0), "iron")),
-    shapeOf((pile) => pile.add(box(2, 1.8, 5, 0.1), "orange")),
-    shapeOf((pile) => pile.add(box(3.6, 0.2, 2.4, 0.05), "steel"))];
-  const EACH = 46;
-  const swarms = kinds.map((shape) => {
-    const mesh = new THREE.InstancedMesh(shape, material, EACH);
+  // a house torn off: brick walls with a gabled roof and a chimney
+  const house = shapeOf((pile) => {
+    pile.add(box(3.6, 2.0, 3.0, 0.06), "cream", {at: [0, -0.6, 0]});
+    const gable = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-2.2, 0), new THREE.Vector2(2.2, 0), new THREE.Vector2(0, 1.9)]), {depth: 3.4, bevelEnabled: false}).translate(0, 0, -1.7);
+    gable.deleteAttribute("uv");
+    pile.add(gable, "red", {at: [0, 0.4, 0]});
+    pile.add(box(0.5, 1.4, 0.5, 0.03), "rust", {at: [1.2, 1.7, 0.7]});
+    pile.add(box(0.8, 1.2, 0.1, 0.02), "dark", {at: [-0.6, -1.0, 1.52]});
+  });
+  const roof = shapeOf((pile) => {
+    for (const side of [-1, 1]) for (let row = 0; row < 6; row += 1) pile.add(box(0.5, 0.16, 4.2, 0.05), row % 2 ? "red" : "rust", {at: [side * (2.2 - row * 0.38), row * 0.3, 0], turn: [0, 0, -side * 0.66]});
+    addRod(pile, [0, 1.75, -2.1], [0, 1.75, 2.1], 0.14, "iron");
+    for (let z = -1.8; z <= 1.8; z += 1.2) for (const side of [-1, 1]) addRod(pile, [side * 2.3, -0.1, z], [0, 1.65, z], 0.08, "iron");
+  });
+  const container = (tone) => shapeOf((pile) => {
+    pile.add(box(2.2, 2.3, 6, 0.05), tone);
+    for (let z = -2.7; z <= 2.7; z += 0.45) for (const x of [-1.14, 1.14]) pile.add(box(0.1, 2.1, 0.18, 0.02), tone, {at: [x, 0, z]});
+    for (const x of [-1.05, 1.05]) for (const y of [-1.12, 1.12]) pile.add(box(0.18, 0.18, 6.1, 0.02), "steel", {at: [x, y, 0]});
+    for (const x of [-0.5, 0.5]) addRod(pile, [x, -1.1, 3.05], [x, 1.1, 3.05], 0.05, "bright");
+  });
+  const tree = shapeOf((pile) => {
+    addRod(pile, [0, -2.6, 0], [0, 0.4, 0], 0.32, "rust");
+    for (const [x, z] of [[1, 0.3], [-0.8, -0.6], [0.2, 1], [-0.5, 0.7]]) addRod(pile, [0, -0.8, 0], [x, 0.8, z], 0.13, "rust");
+    for (const [x, y, z, r] of [[0, 1.6, 0, 1.6], [1.1, 0.9, 0.3, 1.0], [-1, 0.8, -0.6, 1.1], [0.2, 0.9, 1.1, 0.95], [-0.6, 1.5, 0.8, 0.9]]) pile.add(new THREE.IcosahedronGeometry(r, 1), "green", {at: [x, y, z]});
+    for (const [x, z] of [[0.8, 0.2], [-0.7, -0.4], [0, 0.8]]) addRod(pile, [0, -2.4, 0], [x, -3.3, z], 0.1, "rust");
+  });
+  const tram = shapeOf((pile) => {
+    pile.add(box(2.4, 2.6, 8.4, 0.6), "yellow");
+    pile.add(box(2.45, 0.5, 8.45, 0.1), "cream", {at: [0, -0.55, 0]});
+    pile.add(box(1.8, 0.4, 6.4, 0.15), "iron", {at: [0, 1.45, 0]});
+    for (const z of [-2.8, 2.8]) for (const x of [-0.9, 0.9]) pile.add(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12), "steel", {at: [x, -1.45, z], turn: [0, 0, q]});
+    for (const z of [-0.6, 0.6]) addRod(pile, [0, 1.6, z], [0, 2.7, 0], 0.05, "bright");
+  });
+  const tramWindows = mergeGeometries([-1, 1].flatMap((side) => [-3.2, -1.9, -0.6, 0.7, 2.0, 3.3].map((z) => new THREE.PlaneGeometry(0.95, 0.85).rotateY(side * q).translate(side * 1.22, 0.35, z))));
+  const boat = shapeOf((pile) => {
+    const hull = buildForm([{z: -3.6, w: 1.0, y: 0, top: 0.3, bot: 0.8}, {z: -1, w: 1.6, y: 0, top: 0.2, bot: 1.2}, {z: 2, w: 1.3, y: 0.1, top: 0.3, bot: 1.0}, {z: 4, w: 0.08, y: 0.5, top: 0.3, bot: 0.3}], 0.5);
+    pile.add(buildPlate(hull.surface, -3.6, 4, 0, Math.PI * 2, {thick: 0.1, nu: 14, nv: 14}), "blue");
+    pile.add(box(1.7, 1.2, 2.2, 0.2), "cream", {at: [0, 0.8, -1.4]});
+    pile.add(box(2.1, 0.18, 6.6, 0.05), "cream", {at: [0, 0.25, -0.2]});
+    addRod(pile, [0, 0.3, 0.8], [0, 3.6, 0.8], 0.09, "steel");
+  });
+  const boatWindows = mergeGeometries([-1, 1].flatMap((side) => [-2, -1.4, -0.8].map((z) => new THREE.PlaneGeometry(0.42, 0.42).rotateY(side * q).translate(side * 0.87, 0.95, z))));
+  const houseWindows = mergeGeometries([-1, 1].flatMap((side) => [-1.0, 0.7].map((x) => new THREE.PlaneGeometry(0.62, 0.62).rotateY(side > 0 ? 0 : Math.PI).translate(x + 0.3, -0.45, side * 1.54))));
+  const kinds = [[car("red"), 34], [car("yellow"), 30], [car("blue"), 30], [car("cream"), 30], [house, 22, houseWindows], [roof, 26], [container("orange"), 18], [container("blue"), 16], [tree, 46], [tram, 16, tramWindows], [boat, 20, boatWindows]];
+  const swarms = kinds.map(([shape, count, windows]) => {
+    const mesh = new THREE.InstancedMesh(shape, material, count);
     mesh.frustumCulled = false;
     group.add(mesh);
-    return {mesh, list: Array.from({length: EACH}, () => ({phase: random(), turn: random() * 6.28, far: 0.35 + random() * 0.65, speed: 0.75 + random() * 0.5, spin: [random() * 6 - 3, random() * 6 - 3, random() * 6 - 3], size: 0.5 + random() * 0.9, wide: random()}))};
+    let glass = null;
+    if (windows) {
+      glass = new THREE.InstancedMesh(windows, lit(0xffc870, 1.8), count);
+      glass.frustumCulled = false;
+      group.add(glass);
+    }
+    // three arms of one spiral
+    return {mesh, glass, list: Array.from({length: count}, () => ({phase: random(), turn: Math.floor(random() * 3) * 2.094 + random() * 0.8, far: 0.6 + random() * 0.4, speed: 0.75 + random() * 0.5,
+      spin: [random() * 2.4 - 1.2, random() * 2.4 - 1.2, random() * 2.4 - 1.2], size: 0.7 + random() * 0.75, around: random() * 6.28, spread: random()}))};
   });
   // the ground breaks into slabs that rise
   const slabs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({color: 0x2c2838, roughness: 0.95, flatShading: true}), 260);
   slabs.frustumCulled = false;
   group.add(slabs);
-  const slabList = Array.from({length: 260}, () => ({turn: random() * 6.28, far: 16 + random() ** 0.8 * 90, size: 0.6 + random() ** 2 * 4.5, high: 2 + random() * 26, late: random(), spin: random() * 6}));
-  // the sea, drawn up as ropes of water
-  const water = new THREE.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {t: {value: 0}, power: {value: 1}, way: {value: 1}},
-    vertexShader: "uniform float t; varying vec2 vUv; varying vec3 n, look; void main() { vUv = uv; vec3 p = position + normal * sin(uv.x * 40.0 - t * 14.0 + uv.y * 12.0) * 0.35; n = normalMatrix * normal; vec4 seen = modelViewMatrix * vec4(p, 1.0); look = -seen.xyz; gl_Position = projectionMatrix * seen; }",
-    fragmentShader: `uniform float t, power, way; varying vec2 vUv; varying vec3 n, look; ${NOISE}
-      void main() { float rim = 1.0 - abs(dot(normalize(n), normalize(look)));
-        float flow = wf(vec3(vUv.x * 30.0 - t * 9.0 * way, vUv.y * 10.0, 0.0));
-        vec3 colour = mix(vec3(0.03, 0.22, 0.34), vec3(0.75, 0.95, 1.0), smoothstep(0.45, 0.8, flow) * 0.8 + rim * 0.5);
-        gl_FragColor = vec4(colour * 1.15, (0.55 + rim * 0.35 + flow * 0.3) * power); }`});
-  const ropes = [new THREE.Mesh(new THREE.BufferGeometry(), water), new THREE.Mesh(new THREE.BufferGeometry(), water)];
-  for (const rope of ropes) { rope.frustumCulled = false; group.add(rope); }
+  const slabList = Array.from({length: 260}, () => ({turn: random() * 6.28, far: 38 + random() ** 0.8 * 80, size: 0.4 + random() ** 2 * 2.2, high: 2 + random() * 22, late: random(), spin: random() * 6}));
+  // the funnel itself: turning bands of dust and light round everything that is drawn in
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 40, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: {t: {value: 0}, power: {value: 0}, way: {value: 1}, mouth: {value: new THREE.Vector3()}, axis: {value: new THREE.Vector3()}, side_: {value: new THREE.Vector3()}, up_: {value: new THREE.Vector3()}},
+    vertexShader: `uniform float t; uniform vec3 mouth, axis, side_, up_; varying float vAlong, vRound, vNear;
+      void main() {
+        float along = position.y, turn = atan(position.z, position.x);
+        float far = along * 110.0, r = 1.2 + far * 0.3 + sin(turn * 3.0 + far * 0.11 - t * 4.0) * far * 0.035;
+        float spin = turn + (1.0 - along) * (1.0 - along) * 11.0 + t * 1.4;
+        vec3 p = mouth + axis * far + side_ * cos(spin) * r + up_ * sin(spin) * r;
+        p.y = max(p.y, 0.3);
+        vAlong = along; vRound = turn; vNear = length(cameraPosition - p);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `uniform float t, power, way; varying float vAlong, vRound, vNear; ${NOISE}
+      void main() {
+        vec2 round_ = vec2(cos(vRound), sin(vRound));
+        float streak = wf(vec3(round_ * 3.2, vAlong * 9.0 + t * 2.6 * way));
+        float arm = 0.5 + 0.5 * sin(vRound * 3.0 + vAlong * 7.0 - t * 3.0 + streak * 4.0);
+        float much = smoothstep(0.36, 0.72, streak) * (0.2 + arm * arm) * smoothstep(1.0, 0.55, vAlong) * smoothstep(0.0, 0.05, vAlong) * smoothstep(6.0, 30.0, vNear);
+        gl_FragColor = vec4(mix(vec3(0.42, 0.2, 0.95), vec3(0.8, 0.75, 1.0), arm) * much * power * 0.6, 1.0);
+      }`}));
+  funnel.frustumCulled = false;
+  group.add(funnel);
   // streaks of the air drawn in, and lightning
   const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 1), new THREE.MeshBasicMaterial({color: 0xbfa8ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false}), 340);
   streaks.frustumCulled = false;
@@ -237,27 +298,43 @@ export function buildStorm(material, random) {
     side.crossVectors(axis, Y).normalize();
     up.crossVectors(side, axis);
     const spot = (s, turn, wide, into) => {            // s: 0 far away, 1 in the mouth; a funnel that widens away from him
-      const far = (1 - s) ** 1.25 * 120;
-      const r = 1.2 + far * 0.34 * wide + Math.max(0, far - 40) * 0.1;
-      const spin = turn + s * s * 9 + t * 0.6;
+      const far = (1 - s) ** 1.15 * 110;
+      const r = 1.0 + far * 0.27 * wide;
+      const spin = turn + s * s * 11 + t * 1.4;
       into.copy(mouth).addScaledVector(axis, far).addScaledVector(side, Math.cos(spin) * r).addScaledVector(up, Math.sin(spin) * r);
       into.y = Math.max(into.y, 0.6);
       return into;
     };
     const flow = out > 0 ? -1 : 1;
-    swarms.forEach(({mesh, list}) => {
+    // the roar throws it at the lens
+    const toLens = lens.clone().sub(mouth);
+    const reach = toLens.length();
+    toLens.normalize();
+    const across = new THREE.Vector3().crossVectors(toLens, Y).normalize(), over = new THREE.Vector3().crossVectors(across, toLens);
+    swarms.forEach(({mesh, glass, list}) => {
       list.forEach((item, i) => {
-        const phase = out > 0 ? (item.phase * 0.42 + outAge * 0.17 * item.speed) : (item.phase + age * 0.2 * item.speed + age * age * 0.012) % 1;
-        const s = out > 0 ? clamp(1 - phase) : phase;
-        const gone = out > 0 ? phase > 1 : false;
-        spot(s, item.turn, item.far, dummy.position);
-        dummy.rotation.set(t * item.spin[0], t * item.spin[1], t * item.spin[2]);
-        const size = gone ? 0 : item.size * 1.5 * clamp(Math.max(pull, out) * 1.6 - item.phase * 0.5) * mix(1, 0.15, smooth(0.86, 1, s)) * smooth(0, 0.08, s);
-        dummy.scale.setScalar(Math.max(0.0001, size * clear(dummy.position, size)));
+        let size;
+        if (out > 0) {
+          const d = 3 + (outAge * (34 + item.speed * 26) - item.spread * 90);
+          const wide = 3 + Math.max(0, d) * (0.18 + item.spread * 0.55);
+          dummy.position.copy(mouth).addScaledVector(toLens, Math.max(0, d)).addScaledVector(across, Math.cos(item.around + outAge) * wide).addScaledVector(over, Math.sin(item.around + outAge) * wide * 0.7);
+          dummy.position.y = Math.max(dummy.position.y, 0.8);
+          size = d > 0 && d < reach * 2.2 ? item.size * out * smooth(8, 20 + item.size * 6, dummy.position.distanceTo(lens)) : 0;
+          dummy.rotation.set(t * item.spin[0] * 4, t * item.spin[1] * 4, t * item.spin[2] * 4);
+        } else {
+          const s = (item.phase + age * 0.17 * item.speed + age * age * 0.008) % 1;
+          spot(s, item.turn, item.far, dummy.position);
+          size = item.size * 1.05 * clamp(pull * 1.8 - item.phase * 0.5) * mix(1, 0.15, smooth(0.8, 1, s)) * smooth(0, 0.08, s);
+          size *= clear(dummy.position, size);
+          dummy.rotation.set(Math.sin(t * item.spin[0] + item.around) * 0.9, t * item.spin[1] + item.around, Math.sin(t * item.spin[2] + item.around) * 0.9);
+        }
+        dummy.scale.setScalar(Math.max(0.0001, size));
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
+        glass?.setMatrixAt(i, dummy.matrix);
       });
       mesh.instanceMatrix.needsUpdate = true;
+      if (glass) glass.instanceMatrix.needsUpdate = true;
     });
     slabList.forEach((slab, i) => {
       const rise = smooth(slab.late * 4, slab.late * 4 + 3, age) * (1 - out);
@@ -269,23 +346,15 @@ export function buildStorm(material, random) {
       slabs.setMatrixAt(i, dummy.matrix);
     });
     slabs.instanceMatrix.needsUpdate = true;
-    water.uniforms.t.value = t;
-    water.uniforms.way.value = flow;
-    water.uniforms.power.value = clamp(pull * 1.5) * (1 - out * 0.7);
-    ropes.forEach((rope, k) => {
-      const half = k ? 1 : -1;
-      const reach = smooth(0.8 + k * 0.6, 3.2 + k * 0.6, age);
-      // both come from the far side of the lens
-      const far = lens.x > 0 ? -1 : 1;
-      const start = new THREE.Vector3(far * (34 + k * 30), 0, 40 + half * 24);
-      const points = [start, new THREE.Vector3(far * (28 + k * 18), 24 + Math.sin(t * 2.2 + k) * 4, 40 + half * 12), new THREE.Vector3(far * 5 + Math.sin(t * 3 + k * 2) * 6, mouth.y + 9 + Math.cos(t * 2.6) * 3, mouth.z + 20), mouth.clone()];
-      const curve = new THREE.CatmullRomCurve3(points);
-      const shown = [];
-      for (let i = 0; i <= 24; i += 1) shown.push(curve.getPoint((i / 24) * Math.max(0.02, reach)));
-      rope.geometry.dispose();
-      rope.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(shown), 64, 1.5 - k * 0.3 + beat * 0.6, 9);
-      rope.visible = reach > 0.03;
-    });
+    const u = funnel.material.uniforms;
+    u.t.value = t;
+    u.way.value = flow;
+    u.power.value = clamp(Math.max(pull * 1.5, out * 0.35)) * (1 + beat * 0.5);
+    u.mouth.value.copy(mouth);
+    u.axis.value.copy(out > 0 ? toLens : axis);
+    u.side_.value.copy(out > 0 ? across : side);
+    u.up_.value.copy(out > 0 ? over : up);
+    funnel.visible = u.power.value > 0.02;
     streakList.forEach((item, i) => {
       const s = (((item.phase + t * 0.8 * flow) % 1) + 1) % 1;
       spot(s, item.turn, item.wide * 1.3, a);
@@ -334,7 +403,7 @@ export function buildStorm(material, random) {
 // ---- 3. the moon ----
 export function buildMoon(random) {
   const group = new THREE.Group();
-  const R = 11;
+  const R = 26;
   const uniforms = {t: {value: 0}, crack: {value: 0}, bite: {value: new THREE.Vector4(0, 0, 0, 0)}};
   const moon = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 96), new THREE.ShaderMaterial({uniforms, side: THREE.DoubleSide,
     vertexShader: "varying vec3 spot, n; void main() { spot = position; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -345,14 +414,15 @@ export function buildMoon(random) {
           float d = length(p - at) / r; if (d < 1.3) best = min(best, d); }
         return best; }
       void main() {
-        float eaten = bite.w > 0.0 ? length(spot - bite.xyz) / bite.w + (wf(spot * 0.7) - 0.5) * 0.45 : 9.0;
+        float eaten = bite.w > 0.0 ? length(spot - bite.xyz) / bite.w + (wf(spot * 0.33) - 0.5) * 0.7 + (wn(spot * 1.3) - 0.5) * 0.12 : 9.0;
         if (eaten < 1.0) discard;
         vec3 light = normalize(vec3(0.72, 0.42, -0.3));          // from the side the lens is on
-        float one = craters(spot, 6.0), two = craters(spot, 2.4);
-        float high = wf(spot * 0.45) - smoothstep(1.0, 0.1, one) * 0.75 + smoothstep(0.28, 0.0, abs(one - 1.02)) * 0.55 - smoothstep(1.0, 0.2, two) * 0.4 + smoothstep(0.3, 0.0, abs(two - 1.02)) * 0.3 + (wf(spot * 1.7) - 0.5) * 0.5;
-        float seas = smoothstep(0.45, 0.6, wf(spot * 0.16 + 4.0));
+        vec3 fine = spot * 0.62;
+        float one = craters(fine, 6.0), two = craters(fine, 2.4);
+        float high = wf(fine * 0.45) - smoothstep(1.0, 0.1, one) * 0.75 + smoothstep(0.28, 0.0, abs(one - 1.02)) * 0.55 - smoothstep(1.0, 0.2, two) * 0.4 + smoothstep(0.3, 0.0, abs(two - 1.02)) * 0.3 + (wf(fine * 1.7) - 0.5) * 0.5 + (wn(spot * 3.0) - 0.5) * 0.25;
+        float seas = smoothstep(0.45, 0.6, wf(fine * 0.16 + 4.0));
         vec3 colour = vec3(0.44, 0.45, 0.52) * max(0.05, 0.4 + high * 0.9) * (1.0 - seas * 0.5);
-        float shade = 0.2 + 1.0 * clamp(dot(normalize(n), light) + 0.3, 0.0, 1.0);
+        float shade = 0.14 + 0.74 * clamp(dot(normalize(n), light) + 0.3, 0.0, 1.0);
         colour *= shade;
         vec3 warp = spot + vec3(wf(spot * 0.5), wf(spot * 0.5 + 5.0), wf(spot * 0.5 + 9.0)) * 3.0;
         float vein = abs(wn(warp * 0.42) - 0.5);
@@ -361,15 +431,36 @@ export function buildMoon(random) {
         lines = max(lines, smoothstep(0.03 * crack + 0.001, 0.0, abs(wn(warp * 1.15 + 7.0) - 0.5)) * smoothstep(3.0, 1.1, eaten) * step(0.01, crack));
         float wide = bite.w > 0.0 ? atan(spot.y - bite.y, spot.x - bite.x) : 0.0;          // long splits that run out of the bite
         lines = max(lines, smoothstep(0.09 * crack, 0.0, abs(sin(wide * 3.5 + wf(spot * 0.35) * 6.0))) * smoothstep(1.2 + crack * 2.4, 1.0, eaten) * step(0.01, crack));
-        colour = colour * (1.0 - 0.3 * step(0.01, crack)) + vec3(1.9, 0.75, 0.12) * lines;
-        // the bitten edge burns; inside, dark broken rock with a few hot veins
-        if (!gl_FrontFacing) colour = vec3(0.05, 0.022, 0.018) * (0.4 + wf(spot * 1.4) * 1.6) + vec3(1.7, 0.45, 0.04) * smoothstep(0.07, 0.0, abs(wn(spot * 0.75 + t * 0.15) - 0.5));
-        if (eaten < 1.13) colour = vec3(2.0, 0.8, 0.14) * (0.5 + wn(spot * 2.0));
+        colour = colour * (1.0 - 0.3 * step(0.01, crack)) + vec3(1.9, 0.75, 0.12) * lines * smoothstep(2.0, 1.1, eaten);
+        // the bitten edge burns
+        if (!gl_FrontFacing) colour = vec3(0.04, 0.02, 0.02);
+        if (eaten < 1.075) colour = vec3(2.2, 0.9, 0.16) * (0.4 + wn(spot * 1.4));
         gl_FragColor = vec4(colour, 1.0);
       }`}));
   moon.frustumCulled = false;
-  const halo = buildGlow(0x9fb8ff, 20, 0.25);
+  const halo = buildGlow(0x9fb8ff, 46, 0.25);
   group.add(halo, moon);
+  // the inside of the hole: broken layers of rock, hotter the deeper they lie
+  const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 72), new THREE.ShaderMaterial({uniforms, side: THREE.BackSide,
+    vertexShader: `uniform vec4 bite; varying vec3 spot; ${NOISE}
+      void main() { vec3 p = normalize(position); float lump = 1.22 + (wf(p * 3.0) - 0.5) * 0.5 + (wn(p * 9.0) - 0.5) * 0.12;
+        spot = bite.xyz + p * bite.w * lump; gl_Position = projectionMatrix * modelViewMatrix * vec4(spot, 1.0); }`,
+    fragmentShader: `uniform float t; uniform vec4 bite; varying vec3 spot; ${NOISE}
+      void main() {
+        if (length(spot) > ${R.toFixed(1)} - 0.15) discard;
+        float deep = clamp((${R.toFixed(1)} - length(spot)) / max(bite.w, 0.1), 0.0, 1.0);
+        float layer = wn(vec3(length(spot) * 1.1 + wf(spot * 0.3) * 3.0, 3.0, 1.0));
+        float crag = wf(spot * 0.8);
+        vec3 face = normalize(cross(dFdx(spot), dFdy(spot)));
+        vec3 colour = mix(vec3(0.012, 0.008, 0.012), vec3(0.11, 0.06, 0.055), layer * 0.7 + crag * 0.5) * (0.3 + abs(dot(face, normalize(vec3(0.6, 0.55, -0.5)))));
+        float vein = smoothstep(0.05, 0.0, abs(wn(spot * 0.45 + wf(spot * 0.2) * 3.0 + t * 0.12) - 0.5));
+        colour += vec3(1.3, 0.26, 0.02) * vein * smoothstep(0.35, 0.9, deep);
+        float core = length(spot - bite.xyz * 0.45) / bite.w + (crag - 0.5) * 0.8;
+        colour = mix(colour, vec3(1.9, 0.62, 0.07) * (0.4 + wn(spot * 0.9 - t) * 1.1), smoothstep(0.6, 0.3, core));
+        gl_FragColor = vec4(colour, 1.0);
+      }`}));
+  cavity.frustumCulled = false;
+  moon.add(cavity);
   // the pieces that rain down, glowing
   const COUNT = 420;
   // dark rock with glowing seams, jagged: no two of the same length in each direction
@@ -391,16 +482,75 @@ export function buildMoon(random) {
   const trails = new THREE.InstancedMesh(new THREE.ConeGeometry(0.6, 1, 6, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({color: 0xff8a30, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false}), COUNT);
   shards.frustumCulled = trails.frustumCulled = false;
   group.add(shards, trails);
+  // pieces as large as cities: they break out of the hole, turn slowly, fall and strike the world
+  const BIG = 14;
+  const boulderRock = new THREE.IcosahedronGeometry(1, 3);
+  const points = boulderRock.attributes.position;
+  for (let i = 0; i < points.count; i += 1) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const lump = 1 + 0.3 * Math.sin(x * 4 + y * 3) * Math.sin(z * 5 - x * 2) + 0.16 * Math.sin(x * 11 + z * 7) * Math.sin(y * 13);
+    points.setXYZ(i, x * lump * 1.2, y * lump * 0.75, z * lump);
+  }
+  boulderRock.computeVertexNormals();
+  // their rock is finely broken, with thin seams of fire and the lights of the towns that stood on it
+  const boulderMaterial = new THREE.MeshStandardMaterial({color: 0x767c92, roughness: 0.9, flatShading: true});
+  boulderMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRock;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRock = position + float(gl_InstanceID) * 1.93;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vRock; ${NOISE}`)
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 0.35 + wf(vRock * 5.0) * 1.3;")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(2.2, 0.6, 0.06) * smoothstep(0.035, 0.0, abs(wf(vRock * 2.2) - 0.5));
+        vec3 lot = floor(vRock * 19.0);
+        totalEmissiveRadiance += vec3(1.8, 1.25, 0.55) * step(0.9, wh(lot)) * smoothstep(0.42, 0.2, length(fract(vRock * 19.0) - 0.5) * 0.6) * smoothstep(0.58, 0.7, wn(vRock * 3.0 + 5.0));`);
+  };
+  const boulders = new THREE.InstancedMesh(boulderRock, boulderMaterial, BIG);
+  const fireballs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({color: 0xff8a28, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false}), BIG);
+  const shocks = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.018, 4, 80).rotateX(q), new THREE.MeshBasicMaterial({color: 0x8a5a3c, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false}), BIG);
+  boulders.frustumCulled = fireballs.frustumCulled = shocks.frustumCulled = false;
+  group.add(boulders, fireballs, shocks);
+  const bigList = Array.from({length: BIG}, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    // all of them fly to the side away from the lens, so none comes between it and him
+    return {size: 2.0 + random() * 3.0, late: i * 0.16 + random() * 0.2, way: new THREE.Vector3(-(4 + random() * 19) * (side > 0 ? 0.5 : 1), 3 + random() * 8, -12 + random() * 32), spin: random() * 1.4 - 0.7, turn: random() * 6};
+  });
+  const GRAVITY = 8;
   const list = Array.from({length: COUNT}, (_, i) => ({
-    way: new THREE.Vector3((random() - 0.5) * 2, random() * 1.1 - 0.35, random() * 1.5 - 0.5).normalize(), speed: 8 + random() * 34, size: 0.2 + random() ** 3 * 1.6,
+    way: new THREE.Vector3(0.25 - random() * 1.5, random() * 1.1 - 0.35, random() * 1.5 - 0.5).normalize(),speed: 8 + random() * 34, size: 0.2 + random() ** 3 * 1.6,
     late: i < 220 ? random() * 0.15 : 0.3 + random() * 3.6, x: (random() - 0.5) * 130, z: (random() - 0.5) * 110, fall: 24 + random() * 22, spin: random() * 9,
   }));
   const dummy = new THREE.Object3D(), Y = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3();
   const show = (t, {since, at, beat}) => {
     uniforms.t.value = t;
-    shards.visible = trails.visible = since > 0;
+    shards.visible = trails.visible = boulders.visible = fireballs.visible = shocks.visible = since > 0;
+    cavity.visible = uniforms.bite.value.w > 0;
     halo.material.uniforms.power.value = 0.2 + beat * 0.15;
     if (since <= 0) return;
+    bigList.forEach((item, i) => {
+      const age = Math.max(0, since - item.late);
+      // when it meets the ground
+      const hit = (item.way.y + Math.sqrt(item.way.y ** 2 + 2 * GRAVITY * at.y)) / GRAVITY;
+      const own = Math.min(age, hit);
+      dummy.position.copy(at).addScaledVector(item.way, own);
+      // they break out of the moon beyond the hole, not out of his mouth
+      dummy.position.x -= 11;
+      dummy.position.z += 6;
+      dummy.position.y = at.y + item.way.y * own - GRAVITY * own * own / 2;
+      dummy.rotation.set(item.turn + own * item.spin, item.turn * 2 + own * item.spin * 0.6, item.turn);
+      const down = Math.max(0, age - hit);
+      dummy.scale.setScalar(Math.max(0.0001, since < item.late ? 0 : item.size * clamp(own * 3) * (1 - smooth(0, 0.3, down))));
+      dummy.updateMatrix();
+      boulders.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 0;
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(down > 0 && down < 0.9 ? item.size * (0.6 + down * 2.2) * (1 - down / 0.9) : 0.0001);
+      dummy.updateMatrix();
+      fireballs.setMatrixAt(i, dummy.matrix);
+      const wide = down > 0 && down < 1.8 ? item.size * (1 + down * 4) : 0.0001;
+      dummy.scale.set(wide, down > 0 && down < 1.8 ? item.size * (1 - down / 1.8) : 0.0001, wide);
+      dummy.updateMatrix();
+      shocks.setMatrixAt(i, dummy.matrix);
+    });
+    boulders.instanceMatrix.needsUpdate = fireballs.instanceMatrix.needsUpdate = shocks.instanceMatrix.needsUpdate = true;
     const spotOf = (item, i, age, into) => {
       if (i < 220) return into.copy(at).addScaledVector(item.way, item.speed * (1 - Math.exp(-age * 1.6)) / 1.6).setY(Math.max(0.5, at.y + item.way.y * item.speed * (1 - Math.exp(-age * 1.6)) / 1.6 - age * age * 2.2));
       return into.set(item.x + age * 6, Math.max(0.5, 75 - age * item.fall), item.z + age * 3);
@@ -428,8 +578,8 @@ export function buildMoon(random) {
 }
 
 // the world seen from as high as he now is: its curve, its cities as points of light, a rim of air
-export function buildPlanet() {
-  const R = 190;
+export function buildPlanet(random) {
+  const R = 130;
   const uniforms = {beat: {value: 0}, t: {value: 0}, dark: {value: 0}, shine: {value: new THREE.Color(1, 0.62, 0.22)}};
   const group = new THREE.Group();
   const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 128), new THREE.ShaderMaterial({uniforms,
@@ -451,6 +601,25 @@ export function buildPlanet() {
       }`}));
   ball.position.y = -R - 0.2;
   group.add(ball);
+  // what he towers over: mountain ranges no higher than his knees, and cities whose towers are smaller than his claws
+  const range = buildRange(random, {turns: 360, steps: 46});
+  range.scale.set(0.15, 0.085, 0.15);
+  range.position.y = -2.4;
+  group.add(range);
+  const COUNT = 1400;
+  const towns = buildTowers(COUNT);
+  const centres = Array.from({length: 24}, () => [random() * Math.PI * 2, 34 + random() * 40]);
+  for (let i = 0; i < COUNT; i += 1) {
+    const [turn, far] = centres[i % centres.length];
+    const x = Math.sin(turn) * far + (random() - 0.5) * 11, z = Math.cos(turn) * far + (random() - 0.5) * 11;
+    const wide = 0.35 + random() * 0.55;
+    towns.set(i, x, Math.sqrt(R * R - x * x - z * z) - R - 0.3, z, wide, 0.5 + random() ** 3 * 2.8, wide, {tilt: Math.asin(z / R), roll: -Math.asin(x / R), seed: random() * 20});
+    towns.light(i, random(), 0);
+  }
+  towns.moved();
+  towns.lit();
+  towns.tone({bars: [0xffa040, 0xffc870, 0xd8ecff], fog: new THREE.Color(0x050a18), sky: 0x0a1840, key: 0xdce8ff, rim: 0x6090ff, near: 120, far: 500, beat: 0});
+  group.add(towns);
   return {group, uniforms};
 }
 

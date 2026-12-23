@@ -1,7 +1,5 @@
-// The sky, the ground and the equalizers of "Devour": one sky and one ground whose look is set for each place of the song.
+// The sky and the ground of "Devour": one sky and one ground whose look is set for each place of the song.
 import * as THREE from "three";
-import {buildBars} from "./stage.js";
-import {clamp} from "./song.js";
 
 const NOISE = `
 float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -84,21 +82,50 @@ export function buildGround() {
         } else if (kind < 2.5) {
           float gravel = wn(p * 2.4) * 0.6 + grit * 0.4;
           groundColour = mix(vec3(0.03, 0.026, 0.024), vec3(0.14, 0.12, 0.11), gravel) * (0.6 + big * 0.8);
-          float field = smoothstep(24.0, 30.0, abs(vSpot.z / scale - 15.0));
-          groundColour = mix(groundColour, mix(vec3(0.02, 0.04, 0.035), vec3(0.075, 0.09, 0.055), step(0.5, wn(floor(p / 22.0)))) * (0.6 + fine * 0.7), field);
+          float field = smoothstep(7.0, 10.0, abs(vSpot.z / scale - 15.0));
+          vec2 lot = floor(p / vec2(19.0, 13.0));
+          groundColour = mix(groundColour, mix(vec3(0.018, 0.045, 0.03), vec3(0.08, 0.085, 0.045), wh(lot)) * (0.6 + fine * 0.7) * (0.85 + 0.3 * step(0.5, fract(p.y * 0.8)) * step(0.55, wh(lot + 3.0))), field);
+          // lanes between the gardens, lit by their lamps
+          vec2 lane = abs(mod(p + vec2(0.0, 6.0), vec2(38.0, 26.0)) - vec2(19.0, 13.0));
+          float paved = max(step(lane.x, 1.6), step(lane.y, 1.6)) * field;
+          groundColour = mix(groundColour, vec3(0.04, 0.038, 0.045) * (0.7 + grit), paved);
+          groundShine += vec3(1.3, 0.75, 0.3) * paved * smoothstep(0.7, 0.1, length(vec2(min(lane.x, lane.y) - 1.2, mod(p.x + p.y, 9.0) - 4.5)));
           groundRough = 0.92; groundHigh = gravel * 0.3 * (1.0 - field);
         } else if (kind < 3.5) {
-          vec2 block = floor(p / 9.0), inside = fract(p / 9.0);
-          float street = 1.0 - step(0.09, inside.x) * step(0.09, inside.y) * step(inside.x, 0.91) * step(inside.y, 0.91);
-          vec2 roof = floor(inside * 4.0);
-          groundColour = vec3(0.022, 0.025, 0.036) * (0.5 + wh(block * 3.1 + roof) * 1.4);
-          groundColour = mix(groundColour, vec3(0.008, 0.008, 0.012), street);
-          // the city's lights, out where he has drunk them
-          float live = 1.0 - smoothstep(eaten.z + 4.0, eaten.z - 4.0, distance(block * 9.0, eaten.xy)) * step(0.01, eaten.z);
-          float window = step(0.72, wh(floor(p * 1.7))) * step(0.3, fract(p.x * 1.7)) * step(0.35, fract(p.y * 1.7)) * (1.0 - street);
-          float road = street * step(0.6, wn(p * 1.4)) * (0.6 + 0.4 * sin((p.x + p.y) * 0.7 - time * 6.0));
-          groundShine = (mix(vec3(1.0, 0.62, 0.22), vec3(0.45, 0.75, 1.0), step(0.6, wh(block))) * window * (0.55 + beat * 0.45) + vec3(1.0, 0.45, 0.1) * road * 0.8) * live * (1.0 - dark);
-          groundRough = 0.8;
+          // streets on the measure of 17, a broad avenue where he walks; cars, lamps and crossings on them
+          vec2 near_ = mod(p + 8.5, 17.0) - 8.5, id = floor((p + 8.5) / 17.0);
+          float x = vSpot.x / scale;
+          float broad = step(abs(x), 17.0);
+          float alongZ = step(abs(near_.x), 2.4) * (1.0 - broad), alongX = step(abs(near_.y), 2.4) * (1.0 - broad);
+          float street = max(max(alongZ, alongX), broad);
+          groundColour = vec3(0.03, 0.028, 0.034) * (0.5 + wn(p * 1.3) * 0.9);
+          groundColour = mix(groundColour, vec3(0.012, 0.012, 0.018) * (0.7 + grit * 0.6), street);
+          float marks = broad * (smoothstep(0.3, 0.2, abs(abs(x) - 7.0)) * step(0.5, fract(p.y / 8.0)) + smoothstep(0.25, 0.15, abs(x)) + smoothstep(0.3, 0.2, abs(abs(x) - 14.5)));
+          marks += alongX * step(abs(abs(near_.x) - 3.4), 0.7) * step(0.5, fract(p.y * 1.6));
+          groundColour = mix(groundColour, vec3(0.3, 0.3, 0.32), clamp(marks, 0.0, 1.0));
+          float live = (1.0 - smoothstep(eaten.z + 4.0, eaten.z - 4.0, distance(vSpot.xz / scale, eaten.xy)) * step(0.01, eaten.z)) * (1.0 - dark);
+          // cars: white lamps coming, red lamps going, in two lanes of every street
+          float thin = clamp(fwidth(p.x) * 1.2 - 0.25, 0.0, 1.0);
+          vec3 glow = vec3(0.0);
+          for (int way = 0; way < 2; way++) {
+            float across = way == 0 ? near_.x : near_.y, run = way == 0 ? p.y : p.x, own = way == 0 ? alongZ : alongX;
+            float side = sign(across), lane = smoothstep(0.55, 0.3, abs(abs(across) - 1.1));
+            float car = fract((run + side * time * 9.0) / 13.0 + wh(vec2(way == 0 ? id.x : id.y, side)));
+            glow += own * lane * (smoothstep(0.09, 0.05, abs(car - 0.5)) + 0.25 * smoothstep(0.2, 0.0, abs(car - 0.5))) * (side > 0.0 ? vec3(1.6, 1.4, 1.05) : vec3(1.5, 0.14, 0.05));
+          }
+          if (broad > 0.5) {
+            float side = sign(x), lane = max(smoothstep(0.8, 0.45, abs(abs(x) - 3.5)), smoothstep(0.8, 0.45, abs(abs(x) - 10.5)));
+            float car = fract((p.y + side * time * 14.0) / 27.0 + wh(vec2(floor(abs(x) / 7.0), side)));
+            glow += lane * (smoothstep(0.06, 0.035, abs(car - 0.5)) + 0.3 * smoothstep(0.16, 0.0, abs(car - 0.5))) * (side > 0.0 ? vec3(1.7, 1.5, 1.1) : vec3(1.6, 0.16, 0.05));
+          }
+          // street lamps along the kerbs
+          vec2 post = vec2(abs(abs(near_.x) - 2.6), abs(mod(p.y, 5.6) - 2.8));
+          float lamps = smoothstep(0.55, 0.1, length(post)) * (1.0 - broad) * step(2.4, abs(near_.y));
+          lamps += smoothstep(0.7, 0.15, length(vec2(abs(abs(x) - 16.0), abs(mod(p.y, 7.0) - 3.5))));
+          vec2 pool = vec2(abs(near_.x) - 2.4, abs(near_.y) - 2.4);
+          glow += vec3(1.5, 0.82, 0.3) * lamps + vec3(0.09, 0.05, 0.02) * street * smoothstep(3.5, 0.0, length(pool));
+          groundShine = mix(glow * (0.8 + beat * 0.35), vec3(0.09, 0.05, 0.028) * street, thin) * live;
+          groundRough = mix(0.9, 0.72, street);
         } else {
           vec2 flow = p * 0.35 + vec2(time * 0.4, -time * 0.25);
           float wave = wf(flow) + wf(flow * 2.3 - time * 0.6) * 0.5;
@@ -131,53 +158,3 @@ export function buildGround() {
   return {mesh, uniforms};
 }
 
-// The far towers round the whole place, their lit windows the bands of the song: an equalizer in every view
-export function buildSkyline(random) {
-  const COUNT = 150;
-  const list = Array.from({length: COUNT}, (_, i) => {
-    const turn = (i / COUNT) * Math.PI * 2 + random() * 0.02;
-    const far = 180 + (i % 3) * 30 + random() * 18;
-    return {turn, far, x: Math.sin(turn) * far, z: Math.cos(turn) * far, wide: 6 + random() * 6, tall: 0.55 + random() * 0.6, band: Math.abs(((i * 7) % 48) / 24 - 1)};
-  });
-  const mesh = buildBars(COUNT, {lowColour: 0x2a5bff, midColour: 0x35d8ff, highColour: 0xd8f6ff, step: 3, fullHeight: 70, windows: 4, fogColour: 0x0a1020, fogNear: 120, fogFar: 520, gap: 0.3});
-  mesh.show = (level, {high = 1, out = () => 0, turn = 0} = {}) => {
-    list.forEach((tower, i) => {
-      const gone = out(tower, i);
-      const height = (6 + level(tower.band) * 74 * tower.tall) * high;
-      mesh.set(i, tower.x, -0.5, tower.z, tower.wide, gone >= 1 ? 0.02 : height, tower.wide, {turnY: tower.turn + turn, shine: 0.55 * (1 - gone)});
-    });
-    mesh.finish();
-  };
-  mesh.tone = (low, mid, top, fog) => {
-    mesh.material.uniforms.low.value.set(low);
-    mesh.material.uniforms.mid.value.set(mid);
-    mesh.material.uniforms.high.value.set(top);
-    mesh.material.uniforms.fog.value.set(fog);
-  };
-
-  return mesh;
-}
-
-// Columns of light standing near him, one band each: along both sides of the road, round the yard, along the quay
-export function buildColumns() {
-  const COUNT = 44;
-  const mesh = buildBars(COUNT, {lowColour: 0x0c8a3c, midColour: 0x6dff5a, highColour: 0xeaffb0, step: 0.9, fullHeight: 14, gap: 0.3});
-  // those between the lens and him are left out, so the columns always stand behind him and never before him
-  mesh.show = (level, spot, {shine = 1, lens} = {}) => {
-    const far = Math.hypot(lens.x, lens.z) || 1;
-    for (let i = 0; i < COUNT; i += 1) {
-      const [x, z, wide, tall] = spot(i, COUNT);
-      const share = clamp(Math.abs(((i % 22) / 21) * 1));
-      const before = (x * lens.x + z * lens.z) / far > 14;
-      mesh.set(i, x, -0.1, z, wide, before ? 0.02 : 1.8 + level(share) * tall, before ? 0.02 : wide, {shine});
-    }
-    mesh.finish();
-  };
-  mesh.tone = (low, mid, top) => {
-    mesh.material.uniforms.low.value.set(low);
-    mesh.material.uniforms.mid.value.set(mid);
-    mesh.material.uniforms.high.value.set(top);
-  };
-
-  return mesh;
-}
