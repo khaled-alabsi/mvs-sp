@@ -1,0 +1,19 @@
+# what container/Containerfile never copies, so a build does not send it
+.git
+.github
+.cache
+.venv
+**/__pycache__
+**/node_modules
+temp
+tests
+model-server-ui
+song_visualizer
+presenter
+assets/downloaded
+models
+voices
+# this computer's own settings
+settings/playbook.local.json
+settings/playbook.*.local.json
+.env

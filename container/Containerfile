@@ -1,0 +1,46 @@
+# The service provider for a computer with neither a Mac chip nor an NVIDIA card: every model runs on the processor.
+# Build it from the repository's folder:  docker build -f container/Containerfile -t mvs-sp .
+# Start it:                               docker run -p 8791:8791 -v <models folder>:/models mvs-sp
+#
+# The image holds no model. The models folder has the layout `mvs-sp setup-model-server` makes, with ZONOS3-Mini's four
+# GGUF files in zonos3-mini/gguf. README.md, "Run it in a container", says how to fill it.
+
+# Zyphra's voice server, built for the processor
+FROM docker.io/library/python:3.12-slim-bookworm AS voice
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl g++ patch && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir cmake==4.5.1 ninja==1.13.2
+RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+COPY scripts/build_zonos3_processor.sh /build/
+RUN PATH="/root/.cargo/bin:$PATH" bash /build/build_zonos3_processor.sh /voice
+
+FROM docker.io/library/python:3.12-slim-bookworm
+WORKDIR /app
+
+# Stable Audio's packages clash with the program's, so they get an environment of their own
+RUN python -m venv /opt/stable-audio \
+  && /opt/stable-audio/bin/pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+     https://github.com/Stability-AI/stable-audio-3/archive/4007b6f2987bcb760626c2b4ae3e3541753984e9.tar.gz
+
+COPY requirements/requirements-processor.txt requirements/
+RUN pip install --no-cache-dir -r requirements/requirements-processor.txt
+
+COPY --from=voice /voice/zonos3-server /opt/zonos3/zonos3-server
+COPY --from=voice /voice/source/model /opt/zonos3/source/model
+COPY --from=voice /voice/source/assets /opt/zonos3/source/assets
+
+COPY LICENSE NOTICE main.py pyproject.toml ./
+COPY assets assets
+COPY model_server model_server
+COPY settings settings
+COPY src src
+COPY container/settings.json /etc/mvs-sp/settings.json
+
+# nothing is downloaded while it serves: a missing model answers HTTP 503. What libraries want to keep goes to /tmp, so the
+# container also runs with a read-only system and as any user; /app/.cache holds the voice server's log
+ENV MVS_LOCAL_SETTINGS_FILE=/etc/mvs-sp/settings.json \
+    MVS_MODELS_DIR=/models \
+    HF_HUB_OFFLINE=1 HF_HOME=/tmp/huggingface NUMBA_CACHE_DIR=/tmp/numba HOME=/tmp \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN mkdir -m 1777 /app/.cache
+EXPOSE 8791
+CMD ["python", "main.py", "serve-models", "--host", "0.0.0.0", "--port", "8791"]

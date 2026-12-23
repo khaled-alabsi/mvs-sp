@@ -1,0 +1,83 @@
+name: processor image
+
+# Builds the service provider for a computer with neither a Mac chip nor an NVIDIA card (container/Containerfile), checks that it
+# starts with a read-only system and an ordinary user and lists its models, and publishes it to GitHub's container registry as
+# ghcr.io/<owner>/<repository>:processor (and :processor-<commit>).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "container/**"
+      - "requirements/requirements-processor.txt"
+      - "scripts/build_zonos3_processor.sh"
+      - "main.py"
+      - "src/**"
+      - "model_server/**"
+      - "settings/**"
+      - "assets/**"
+      - ".github/workflows/processor-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# only the newest push is worth an image
+concurrency:
+  group: processor-image
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build it here
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: container/Containerfile
+          platforms: linux/amd64
+          load: true
+          tags: mvs-sp:check
+          cache-from: type=gha,scope=processor-image
+          cache-to: type=gha,mode=max,scope=processor-image
+      - name: Start it as it runs on a server
+        run: |
+          mkdir models
+          docker run -d --name provider --read-only --tmpfs /tmp --tmpfs /app/.cache:mode=1777 --user 1000:1000 --cap-drop ALL \
+            -p 8791:8791 -v "$PWD/models:/models:ro" mvs-sp:check
+      - name: It lists its models
+        run: |
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8791/v1/models > models.json && break
+            sleep 2
+          done
+          python3 -c "
+          import json
+          name_set = {model['id'] for model in json.load(open('models.json'))['data']}
+          missing = {'zonos3', 'whisper-small', 'stable-audio-3-small-music', '4x-nomos8k-dat', 'ben3'} - name_set
+          assert not missing, f'not in the list: {missing}'"
+      - name: The voice server runs on this processor
+        run: docker exec provider sh -c '/opt/zonos3/zonos3-server /none 2>&1 | grep -q "failed to load model"'
+      - name: Stable Audio's packages load
+        run: docker exec provider /opt/stable-audio/bin/python -c "import soundfile, stable_audio_3"
+      - name: What the container said
+        if: always()
+        run: docker logs provider
+      - name: Publish it
+        run: |
+          for tag in processor "processor-${GITHUB_SHA::7}"; do
+            docker tag mvs-sp:check "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done

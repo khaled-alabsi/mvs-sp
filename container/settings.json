@@ -1,0 +1,10 @@
+{
+  "music": {"stableAudio": {"directory": "/opt/stable-audio", "python": "/opt/stable-audio/bin/python"}},
+  "narration": {
+    "zonos3": {
+      "modelDir": "/models/zonos3-mini/gguf",
+      "sourceDir": "/opt/zonos3/source",
+      "serverProgram": "/opt/zonos3/zonos3-server"
+    }
+  }
+}
