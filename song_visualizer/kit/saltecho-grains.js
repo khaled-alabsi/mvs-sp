@@ -42,20 +42,26 @@ export function buildGrains(random, count, radius, {size = 0.12, lift = 3} = {})
                     lift: {value: lift}, tall: {value: 1080}, sunWay: {value: new THREE.Vector3(0.4, 0.8, 0.3)}, sun: {value: new THREE.Color(0xffe8d8)},
                     sky: {value: new THREE.Color(0x6fa8c0)}, tintA: {value: new THREE.Color(0xfff2ea)}, tintB: {value: new THREE.Color(0x7fe0d8)},
                     // for grains that pour out of one point and settle: 1 is settled
-                    poured: {value: 1}, source: {value: new THREE.Vector3()}, glow: {value: 0}};
+                    poured: {value: 1}, source: {value: new THREE.Vector3()}, glow: {value: 0},
+                    // for an echo of the throw: its order 1 or 2, seen only while the grains fly, and its colour
+                    ghost: {value: 0}, ghostTint: {value: new THREE.Color()}};
   const material = new THREE.ShaderMaterial({
     uniforms,
-    vertexShader: `attribute vec4 aSeed; uniform vec3 from, to, source; uniform float share, radius, size, lift, tall, poured; varying vec4 vSeed; varying float vAlong;
+    vertexShader: `attribute vec4 aSeed; uniform vec3 from, to, source; uniform float share, radius, size, lift, tall, poured, ghost; varying vec4 vSeed; varying float vAlong;
       ${PATTERN_GLSL}
       void main() {
         vSeed = aSeed;
         vec2 start = sqrt(aSeed.x) * vec2(cos(aSeed.y * 6.2832), sin(aSeed.y * 6.2832));
-        float late = clamp((share - aSeed.z * 0.25) / 0.75, 0.0, 1.0);
+        // the new pattern runs from the middle outward, so only one ring of grains is in the air and the lines stay readable
+        float late = clamp((share * 1.75 - sqrt(aSeed.x) * 0.7 - aSeed.z * 0.05) * 1.9, 0.0, 1.0);
+        float kind = fract(aSeed.w * 31.7);                                   // three sizes of grain
+        float big = kind < 0.72 ? 0.62 : (kind < 0.95 ? 1.15 : 1.95);
         vec2 a = gather(from, start), b = gather(to, start);
         vec2 p = mix(a, b, late * late * (3.0 - 2.0 * late));
         p += (vec2(fract(aSeed.w * 13.1), fract(aSeed.w * 71.7)) - 0.5) * 0.012;
         if (aSeed.w < 0.012) p = start;                                      // loose grains that never settle
-        float up = sin(late * 3.14159) * lift * (0.2 + aSeed.w * aSeed.w * 1.3);
+        float flying = sin(late * 3.14159);
+        float up = flying * lift * (0.08 + pow(aSeed.w, 4.0) * 2.4);            // a spray: most grains skim the plate, a few leap high
         vec3 spot = vec3(p.x * radius, up + size * 0.5 + fract(aSeed.w * 7.0) * size * 0.8, p.y * radius);
         vAlong = length(p);
         if (poured < 1.0) {                                                  // the stream out of the moon, each grain in its turn
@@ -70,21 +76,31 @@ export function buildGrains(random, count, radius, {size = 0.12, lift = 3} = {})
         }
         vec4 seen = modelViewMatrix * vec4(spot, 1.0);
         gl_Position = projectionMatrix * seen;
-        float wide = size * (0.6 + aSeed.w * 0.8) * projectionMatrix[1][1] * tall * 0.5 / -seen.z;
-        gl_PointSize = clamp(wide, 1.5, 40.0);
+        float wide = size * big * projectionMatrix[1][1] * tall * 0.5 / -seen.z;
+        gl_PointSize = clamp(wide, 1.5, 40.0) * (1.0 - 0.6 * flying);           // in the air a grain is small, or the plate would turn solid
+        if (ghost > 0.0) {                                                   // an echo: fewer grains, higher, only in flight
+          if (flying < 0.12 || fract(aSeed.x * 97.0) > 0.22 / ghost) gl_PointSize = 0.0;
+          spot.y += ghost * 1.5 * flying;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(spot, 1.0);
+          gl_PointSize *= 1.5;
+        }
       }`,
-    fragmentShader: `uniform vec3 sunWay, sun, sky, tintA, tintB; uniform float glow; varying vec4 vSeed; varying float vAlong;
+    fragmentShader: `uniform vec3 sunWay, sun, sky, tintA, tintB, ghostTint; uniform float glow, ghost; varying vec4 vSeed; varying float vAlong;
       void main() {
         vec2 c = gl_PointCoord * 2.0 - 1.0; c.y = -c.y;
         float d = dot(c, c);
         if (d > 1.0) discard;
         vec3 normal = vec3(c, sqrt(1.0 - d));
         vec3 way = normalize((viewMatrix * vec4(sunWay, 0.0)).xyz);
+        // each grain a small crystal: its face breaks into three facets turned its own way
+        float facet = floor(fract((atan(c.y, c.x) / 6.2832 + vSeed.y) * 3.0) * 1.0 + fract((atan(c.y, c.x) / 6.2832 + vSeed.y)) * 3.0);
+        normal = normalize(normal + 0.7 * vec3(cos(facet * 2.1 + vSeed.x * 6.0), sin(facet * 2.1 + vSeed.x * 6.0), 0.0));
         float lit = max(dot(normal, way), 0.0);
         vec3 tint = mix(tintA, tintB, smoothstep(0.35, 0.95, vAlong + (vSeed.y - 0.5) * 0.3));
-        vec3 colour = tint * (0.3 + sky * 0.35 + sun * lit * 0.75);
+        vec3 colour = tint * (0.16 + sky * 0.28 + sun * lit * 1.05);
         colour += sun * pow(max(dot(reflect(-way, normal), vec3(0.0, 0.0, 1.0)), 0.0), 24.0) * step(0.85, vSeed.z) * 1.6;
         colour += tint * glow * (0.5 + vSeed.x);
+        if (ghost > 0.0) colour = mix(colour, ghostTint, 0.85);
         gl_FragColor = vec4(colour, 1.0);
       }`,
   });

@@ -12,14 +12,18 @@ export function buildFleshMaterial(shared) {
   const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.48, metalness: 0.04, side: THREE.DoubleSide});
   material.onBeforeCompile = (shader) => {
     shader.uniforms.ember = shared.ember;
+    shader.uniforms.dawn = shared.dawn;
+    shader.uniforms.sunSeen = shared.sunSeen;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float glow; attribute vec2 along; varying float vGlow; varying vec2 vAlong; varying vec3 vOwn;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = glow; vAlong = along; vOwn = position;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float ember; varying float vGlow; varying vec2 vAlong; varying vec3 vOwn; ${NOISE}`)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float ember, dawn; uniform vec3 sunSeen; varying float vGlow; varying vec2 vAlong; varying vec3 vOwn; ${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         diffuseColor.rgb *= 0.72 + 0.56 * fbm2(vOwn.xz * 3.1 + vOwn.y * 2.3);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         totalEmissiveRadiance += mix(diffuseColor.rgb * 1.5, vec3(1.0, 0.56, 0.2), clamp(vGlow * 0.9, 0.0, 1.0)) * vGlow * ember
-          + vec3(1.0, 0.33, 0.08) * 0.22 * ember * exp(-max(vOwn.y, 0.0) * 0.75) * smoothstep(0.45, 0.8, fbm2(vOwn.xz * 6.0 + vOwn.y * 4.0));`);
+          + vec3(1.0, 0.33, 0.08) * 0.22 * ember * exp(-max(vOwn.y, 0.0) * 0.75) * smoothstep(0.45, 0.8, fbm2(vOwn.xz * 6.0 + vOwn.y * 4.0));
+        // the low sun shines through leaf and petal towards us
+        totalEmissiveRadiance += (diffuseColor.rgb * vec3(1.7, 1.25, 0.4) + vec3(0.03, 0.016, 0.0)) * dawn * pow(max(dot(normalize(-vViewPosition), sunSeen), 0.0), 3.0) * 0.8;`);
   };
   return material;
 }
@@ -41,7 +45,7 @@ export function buildFlameMaterial(shared) {
         vAlong = along; vTone = color; vNormal = normalize(mat3(modelMatrix) * n); vView = cameraPosition - world.xyz;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
-    fragmentShader: `uniform float time, ember, swell, shift; varying vec2 vAlong; varying vec3 vTone, vNormal, vView; ${NOISE}
+    fragmentShader: `uniform float time, ember, swell, shift, dawn; uniform vec3 sunWay; varying vec2 vAlong; varying vec3 vTone, vNormal, vView; ${NOISE}
       void main() {
         float u = vAlong.x, v = vAlong.y;
         vec2 flow = vec2(v * 2.6 + vTone.g * 9.0, u * 3.4 - time * 0.34);
@@ -60,7 +64,9 @@ export function buildFlameMaterial(shared) {
         float thin = 0.34 + 0.4 * silk + 0.3 * rim + 0.28 * (1.0 - facing);
         float torn = smoothstep(0.05, 0.3, fbm2(flow * 2.3) + 0.55 - smoothstep(0.7, 1.0, u) * 0.45);
         float alpha = clamp(thin * torn * smoothstep(0.0, 0.08, u), 0.0, 0.88) * (0.25 + 0.75 * ember);
-        gl_FragColor = vec4(colour * (0.5 + 0.55 * fold + silk * 0.5 + rim * 0.35) * (0.45 + 0.75 * ember) * swell, alpha);
+        float through = pow(max(dot(normalize(-vView), sunWay), 0.0), 3.0) * dawn;
+        vec3 lit = colour * (0.5 + 0.55 * fold + silk * 0.5 + rim * 0.35) * (0.45 + 0.75 * ember) * swell + mix(body, gold, 0.4) * through * (0.12 + 0.55 * rim + 0.2 * silk);
+        gl_FragColor = vec4(lit, min(0.92, alpha + dawn * 0.12));
       }`,
   });
 }
@@ -97,11 +103,14 @@ export function buildMotes(most) {
   geometry.setAttribute("size", new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
   const material = new THREE.ShaderMaterial({
     uniforms: {pixels: {value: 1000}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float pixels; attribute vec4 tone; attribute float size; varying vec4 vTone;
+    // a size under zero is a spark: small, hard edged, never a soft disc however near
+    vertexShader: `uniform float pixels; attribute vec4 tone; attribute float size; varying vec4 vTone; varying float vSharp;
       void main() { vec4 view = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * view;
-        float far = max(0.1, -view.z); gl_PointSize = clamp(size * pixels / far, 0.0, 70.0); vTone = tone; vTone.a *= smoothstep(1.0, 6.0, far); }`,
-    fragmentShader: `varying vec4 vTone; void main() { float away = length(gl_PointCoord - 0.5) * 2.0; float light = exp(-away * away * 3.2) * (1.0 - smoothstep(0.8, 1.0, away));
-      gl_FragColor = vec4(vTone.rgb, vTone.a * light); }`,
+        float far = max(0.1, -view.z); vSharp = step(size, 0.0);
+        gl_PointSize = clamp(abs(size) * pixels / far, 2.2 * vSharp, mix(70.0, pixels * 0.0065, vSharp)); vTone = tone; vTone.a *= smoothstep(1.0, 6.0, far); }`,
+    fragmentShader: `varying vec4 vTone; varying float vSharp; void main() { float away = length(gl_PointCoord - 0.5) * 2.0;
+      float soft = exp(-away * away * 3.2) * (1.0 - smoothstep(0.8, 1.0, away)), hard = 1.0 - smoothstep(0.45, 0.95, away);
+      gl_FragColor = vec4(vTone.rgb * (1.0 + vSharp * 0.6), vTone.a * mix(soft, hard, vSharp)); }`,
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -177,7 +186,7 @@ export function buildGround(shared) {
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms,
     vertexShader: "attribute float other; uniform float stepped; varying vec3 vWorld; void main() { vec3 p = position; p.y = mix(p.y, other, stepped); vec4 world = modelMatrix * vec4(p, 1.0); vWorld = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }",
-    fragmentShader: `uniform float time, ember, beat; uniform vec3 soil, moss, fog, key; uniform vec4 rings[6]; varying vec3 vWorld; ${NOISE}
+    fragmentShader: `uniform float time, ember, beat, stepped; uniform vec3 soil, moss, fog, key; uniform vec4 rings[6]; varying vec3 vWorld; ${NOISE}
       void main() {
         vec2 p = vWorld.xz;
         vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -198,9 +207,14 @@ export function buildGround(shared) {
         for (int i = 0; i < 6; i++) {
           if (rings[i].w < 0.002) continue;
           float off = length(p - rings[i].xy) - rings[i].z;
-          colour += vec3(1.0, 0.66, 0.25) * (exp(-off * off * 0.6) + exp(-max(-off, 0.0) * 0.35) * step(off, 0.0) * 0.3) * rings[i].w;
+          colour += vec3(1.0, 0.66, 0.25) * (exp(-off * off * 0.45) * 1.5 + exp(-max(-off, 0.0) * 0.35) * step(off, 0.0) * 0.35) * rings[i].w;
         }
-        gl_FragColor = vec4(mix(colour, fog, smoothstep(60.0, 330.0, far)), 1.0);
+        colour = mix(colour, fog, smoothstep(60.0, 330.0, far));
+        // the terraces of the valley: a line of warm light along each edge, and small lamps of embers on it
+        float high = vWorld.y / 3.2;
+        float edge = smoothstep(0.7, 0.9, fract(high)) * (1.0 - smoothstep(0.93, 1.0, fract(high))) * step(1.6, vWorld.y) * stepped;
+        colour += vec3(1.0, 0.55, 0.18) * edge * (0.12 + 0.6 * smoothstep(0.62, 0.9, noise2(p * 0.45))) * (0.8 + beat * 0.6) * (1.0 - smoothstep(180.0, 340.0, far));
+        gl_FragColor = vec4(colour, 1.0);
       }`,
   }));
   return {mesh, uniforms};

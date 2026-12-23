@@ -64,7 +64,11 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("pinball", "a red sports car is the ball in a pinball machine as big as a city; in loud parts the table is lifted, "
                            "a crowd of cars crashes in or the car is shot high above the towers"),
                ("oneroom", "a small room whose instruments play themselves; each sound adds a turning ring until the room flies; in loud parts "
-                           "the walls unfold into many rooms, a spark sets the rings alight or the rooms stand inside a giant guitar"))
+                           "the walls unfold into many rooms, a spark sets the rings alight or the rooms stand inside a giant guitar"),
+               ("embergarden", "a night garden whose flowers are made of embers grows with the song; in loud parts a river winds through the air, "
+                               "the view dives from flower into flower or a great tree drops fruit of light"),
+               ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
+                            "sky and ground change places or a hall of salt grows"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

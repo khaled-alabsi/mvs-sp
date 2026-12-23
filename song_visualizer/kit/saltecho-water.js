@@ -21,6 +21,20 @@ export function buildMirror(size) {
       void main() { vUv = textureMatrix * vec4(position, 1.0); vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 color, sunWay, sun, sky, haze, salt, deep; uniform sampler2D tDiffuse; uniform float now, still;
       uniform vec4 rings[${RINGS}]; uniform vec3 ringColours[${RINGS}]; uniform vec4 steps[${STEPS}]; varying vec4 vUv; varying vec3 vWorld; ${NOISE_GLSL}
+      // A bare foot seen from above, toes up: under 1 is inside it. The inner side is hollowed at the arch
+      float foot(vec2 q) {
+        // a round heel that widens to the ball, one side of it hollowed, and five toes standing apart
+        float t = clamp((q.y + 0.82) / 1.2, 0.0, 1.0);
+        float sole = length(q - vec2(0.0, -0.82 + t * 1.2)) - mix(0.33, 0.47, t * t);
+        sole = max(sole, -(length((q - vec2(0.68, -0.22)) * vec2(1.0, 0.62)) - 0.45));
+        for (int toe = 0; toe < 5; toe++) {
+          float n = float(toe);
+          sole = min(sole, length((q - vec2(0.29 - n * 0.175, 1.11 - n * n * 0.019)) * vec2(1.0, 0.82)) - (0.115 - n * 0.013));
+        }
+        return 1.0 + sole / 0.4;
+      }
+      // the ground round it: pressed down inside, a little salt squeezed up round the edge
+      float ground(vec2 q) { float s = foot(q); return -smoothstep(1.18, 0.82, s) + exp(-pow((s - 1.3) * 4.0, 2.0)) * 0.35; }
       // Uneven many sided plates of salt: how far from the edge between two, and which plate this is
       vec3 plates(vec2 p) {
         vec2 i = floor(p), f = fract(p); float one = 9.0, two = 9.0, who = 0.0;
@@ -76,22 +90,38 @@ export function buildMirror(size) {
         vec3 colour = mix(wet, damp, dry);
         colour = mix(colour, crust * 1.12, clamp(high + foam * 0.7, 0.0, 1.0));
         colour = mix(colour, crust * 0.45, smoothstep(0.05, 0.16, big.x) * (1.0 - smoothstep(0.16, 0.26, big.x)) * whole * 0.4);   // the ridge's shade
-        // bare footprints with nobody there: a heel, a ball and five toes pressed into the salt
+        // bare footprints with nobody there, pressed into the wet salt and filled with water that mirrors the sky
         for (int i = 0; i < ${STEPS}; i++) {
           if (steps[i].w <= 0.0) continue;
           vec2 away = p - steps[i].xy;
-          if (dot(away, away) > 9.0) continue;
+          if (dot(away, away) > 36.0) continue;
           float c = cos(steps[i].z), s = sin(steps[i].z);
-          vec2 q = vec2(c * away.x - s * away.y, s * away.x + c * away.y) / 1.15;
-          float shape = min(length((q - vec2(0.0, -0.75)) / vec2(0.42, 0.55)), length((q - vec2(0.05, 0.3)) / vec2(0.56, 0.5)));
-          shape = min(shape, length((q - vec2(0.1, -0.25)) / vec2(0.3, 0.7)));
-          for (int toe = 0; toe < 5; toe++) {
-            float n = float(toe);
-            shape = min(shape, length(q - vec2(-0.36 + n * 0.21, 0.98 - n * n * 0.022)) / (0.14 - n * 0.012));
-          }
-          float inside = 1.0 - smoothstep(0.85, 1.0, shape);
-          colour = mix(colour, deep * 0.8 + sky * 0.12, inside * steps[i].w * 0.85);
-          colour += sun * smoothstep(1.3, 1.05, shape) * (1.0 - inside) * steps[i].w * 0.35;
+          vec2 q = vec2(c * away.x - s * away.y, s * away.x + c * away.y) / 2.0;
+          // some sides of the foot are mirrored: left and right
+          if (i % 2 == 1) q.x = -q.x;
+          q += (vec2(grain(p * 3.0), grain(p * 3.0 + 9.0)) - 0.5) * 0.07;            // the edge breaks with the salt
+          float shape = foot(q);
+          if (shape > 2.0) continue;
+          float e = 0.05;
+          vec2 slope = vec2(ground(q + vec2(e, 0.0)) - ground(q - vec2(e, 0.0)), ground(q + vec2(0.0, e)) - ground(q - vec2(0.0, e))) / (2.0 * e);
+          if (i % 2 == 1) slope.x = -slope.x;
+          vec2 turned = vec2(c * slope.x + s * slope.y, -s * slope.x + c * slope.y);      // back into the world's ground
+          vec3 tilt = normalize(vec3(-turned.x * 0.45, 1.0, -turned.y * 0.45));
+          float shine = dot(tilt, normalize(sunWay)) - normalize(sunWay).y;
+          float much = steps[i].w;
+          // the wet rim and the slopes: lit on the side that faces the sun, dark on the other
+          float walls = smoothstep(1.75, 1.3, shape);
+          vec3 wetSalt = crust * (0.62 + grain(p * 9.0) * 0.35) + sun * max(shine, 0.0) * 1.1;
+          wetSalt *= 1.0 + min(shine, 0.0) * 1.4;
+          colour = mix(colour, wetSalt, walls * much * 0.95);
+          // the water standing in it mirrors the sky; its edge clings bright to the salt
+          float water = smoothstep(1.0, 0.86, shape);
+          vec2 stir = (vec2(fbm(p * 2.1 + now * 0.4), fbm(p * 2.1 - now * 0.3)) - 0.47) * 0.012;
+          vec4 seen = vUv; seen.xy += stir * seen.w;
+          vec3 pool = texture2DProj(tDiffuse, seen).rgb * 0.88 + sky * 0.14;
+          pool *= 1.0 - 0.45 * smoothstep(0.55, 0.95, shape) * step(0.0, turned.y + turned.x);  // the wall's own shade in the water
+          colour = mix(colour, pool, water * much);
+          colour += (sun * 0.35 + 0.1) * smoothstep(0.06, 0.0, abs(shape - 0.93)) * much;
         }
         colour += ringLight * 0.75;
         colour = mix(colour, haze, smoothstep(170.0, 900.0, far) * 0.85);

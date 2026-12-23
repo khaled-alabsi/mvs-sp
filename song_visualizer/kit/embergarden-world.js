@@ -34,48 +34,38 @@ export function buildReeds(flesh, motes) {
                  tone(0xff7a18), () => 0.55 + level * 1.5);
       const glow = (0.14 + level * 0.5) * ember;
       motes.add(ember_.x, ember_.y, ember_.z, 1.6 + level * 2.6, 1.0, 0.45, 0.1, glow);
-      motes.add(ember_.x, -ember_.y - 1.0, ember_.z, 2.2 + level * 2.6, 1.0, 0.4, 0.08, glow * 0.5);
+      // its double in the water, broken into short sparks by the ripples
+      for (let part = 0; part < 4; part += 1) {
+        motes.add(ember_.x + Math.sin(t * 2.3 + number + part * 2) * 0.22, -ember_.y - 1.0 - (part - 1.5) * 0.45, ember_.z, -(0.16 + level * 0.14), 1.0, 0.5, 0.1, glow * 1.6);
+      }
     });
     into.finish();
   }};
 }
 
 // The smoke draws: four line drawings, each almost right, that change into one another
+// Each drawing is one line, drawn from left to right without lifting, so that one bends into the next and stays a line all the way
 const PATHS = {
-  bird: [[[-1, 0.12], [-0.62, 0.5], [-0.28, 0.34], [0, 0.04], [0.28, 0.36], [0.64, 0.56], [1, 0.16]], [[-0.28, 0.34], [-0.1, 0], [0, -0.14], [0.14, -0.04], [0.28, 0.36]],
-         [[0, -0.14], [-0.18, -0.46], [0.04, -0.34], [0.16, -0.48], [0, -0.14]]],
-  hand: [[[-0.22, -0.95], [-0.3, -0.45], [-0.68, -0.1], [-0.82, 0.18], [-0.68, 0.22], [-0.4, -0.04], [-0.44, 0.34], [-0.5, 0.72], [-0.36, 0.76], [-0.22, 0.24], [-0.18, 0.62], [-0.12, 0.96],
-          [0.04, 0.95], [0.04, 0.22], [0.14, 0.58], [0.24, 0.88], [0.38, 0.82], [0.27, 0.16], [0.42, 0.42], [0.58, 0.6], [0.68, 0.5], [0.46, 0.04], [0.36, -0.42], [0.28, -0.95]]],
-  wave: [[[-1, -0.42], [-0.55, -0.3], [-0.2, 0.12], [0.1, 0.56], [0.5, 0.66], [0.74, 0.42], [0.62, 0.16], [0.38, 0.22], [0.4, 0.38], [0.52, 0.36]],
-         [[-0.9, -0.66], [-0.4, -0.52], [0.06, -0.26], [0.52, -0.36], [1, -0.28]], [[-0.2, 0.12], [0.16, -0.02], [0.44, -0.16]]],
-  boat: [[[-0.9, -0.3], [-0.5, -0.62], [0.1, -0.7], [0.6, -0.56], [0.95, -0.22], [0.2, -0.34], [-0.9, -0.3]], [[-0.06, -0.3], [0, 0.95], [0.34, 0.55], [0.62, 0.1], [0.72, -0.18]],
-         [[-1, -0.82], [-0.6, -0.72], [-0.2, -0.86], [0.2, -0.74], [0.6, -0.86], [1, -0.76]]],
+  bird: [[-1, 0.12], [-0.72, 0.46], [-0.42, 0.5], [-0.14, 0.2], [-0.04, -0.1], [-0.24, -0.5], [0, -0.3], [0.24, -0.5], [0.04, -0.1], [0.14, 0.2], [0.42, 0.52], [0.72, 0.5], [1, 0.16]],
+  hand: [[-0.24, -0.95], [-0.3, -0.45], [-0.66, -0.1], [-0.82, 0.16], [-0.7, 0.24], [-0.4, -0.02], [-0.44, 0.34], [-0.48, 0.7], [-0.36, 0.77], [-0.25, 0.62], [-0.2, 0.24], [-0.17, 0.66], [-0.11, 0.95],
+         [0.03, 0.94], [0.05, 0.62], [0.06, 0.22], [0.14, 0.58], [0.25, 0.86], [0.37, 0.8], [0.35, 0.54], [0.28, 0.16], [0.42, 0.42], [0.58, 0.6], [0.68, 0.48], [0.47, 0.04], [0.37, -0.42], [0.28, -0.95]],
+  wave: [[-1, -0.55], [-0.62, -0.4], [-0.3, -0.06], [0.02, 0.45], [0.42, 0.68], [0.72, 0.5], [0.7, 0.2], [0.46, 0.14], [0.34, 0.3], [0.46, 0.4], [0.3, 0.42], [0.14, 0.18], [0.24, -0.18], [0.56, -0.44], [1, -0.38]],
+  boat: [[-0.98, -0.2], [-0.62, -0.58], [-0.1, -0.72], [0.4, -0.66], [0.82, -0.46], [0.98, -0.22], [0.5, -0.3], [-0.02, -0.3], [0, 0.3], [0, 0.95], [0.3, 0.58], [0.62, 0.16], [0.78, -0.1], [1, -0.08]],
 };
 const POINTS = 900;
-const sampled = Object.values(PATHS).map((strokes) => {
-  const pieces = strokes.flatMap((stroke) => stroke.slice(1).map((end, place) => ({a: stroke[place], b: end, long: Math.hypot(end[0] - stroke[place][0], end[1] - stroke[place][1])})));
-  const total = pieces.reduce((sum, piece) => sum + piece.long, 0);
-  let index = 0, before = 0;
-  return Array.from({length: POINTS}, (_, number) => {
-    const want = (number + 0.5) / POINTS * total;
-    while (index < pieces.length - 1 && before + pieces[index].long < want) { before += pieces[index].long; index += 1; }
-    const {a, b, long} = pieces[index];
-    const share = clamp((want - before) / long);
-    return [mix(a[0], b[0], share), mix(a[1], b[1], share)];
-  });
-});
+const sampled = Object.values(PATHS).map((list) => new THREE.CatmullRomCurve3(list.map(([x, y]) => V(x, y, 0)), false, "centripetal").getSpacedPoints(POINTS - 1).map((p) => [p.x, p.y]));
 
 // `breath` counts the drawings: its whole part says which, its rest how far through it
 export function drawSmoke(motes, breath, centre, size, right, up, t, strength, colour) {
   const which = Math.floor(breath), share = breath - which;
   const from = sampled[((which % 4) + 4) % 4], to = sampled[((which + 1) % 4 + 4) % 4];
-  const change = smooth(0.68, 1, share), made = smooth(0, 0.22, share);
+  // half the time the drawing stands, half the time its line bends into the next
+  const change = smooth(0.5, 1, share);
   for (let number = 0; number < POINTS; number += 1) {
-    const loose = (1 - made) * 1.4 + Math.sin(change * Math.PI) * 0.6;
-    const x = mix(from[number][0], to[number][0], change) + Math.sin(t * 0.7 + number * 0.031) * 0.022 + (hash(number) - 0.5) * (0.04 + loose * 0.5);
-    const y = mix(from[number][1], to[number][1], change) + Math.cos(t * 0.6 + number * 0.047) * 0.022 + (hash(number + 7) - 0.5) * (0.04 + loose * 0.5) + loose * hash(number + 3) * 0.4;
+    const x = mix(from[number][0], to[number][0], change) + Math.sin(t * 0.7 + number * 0.014) * 0.025;
+    const y = mix(from[number][1], to[number][1], change) + Math.cos(t * 0.6 + number * 0.019) * 0.025;
     const p = centre.clone().addScaledVector(right, x * size).addScaledVector(up, y * size);
-    motes.add(p.x, p.y, p.z + Math.sin(number * 0.1 + t) * 0.3, size * (0.055 + hash(number + 11) * 0.07), colour.r, colour.g, colour.b, strength * (0.22 + 0.2 * hash(number + 5)));
+    motes.add(p.x, p.y, p.z, size * (0.062 + 0.018 * Math.sin(number * 0.045 - t * 2)), colour.r, colour.g, colour.b, strength * 0.34);
   }
   // the thread of smoke it rose on
   for (let number = 0; number < 240; number += 1) {
@@ -98,7 +88,7 @@ export const GUESTS = {
           const across = wide * size * Math.pow(Math.sin(Math.PI * Math.min(0.97, u * 0.82 + 0.06)), 0.7) * (0.35 + u * 0.75) * v;
           const out = u * long * size * Math.cos(rise);
           return p.set(side * out * Math.cos(beat * 0.8), up * size + u * long * size * Math.sin(rise) + across, out * Math.sin(Math.abs(beat) * 0.8)).add(place);
-        }, tone(0xf0d8b0), (u, v) => (Math.hypot(u - 0.68, v) < 0.28 ? 0.8 : Math.abs(v) > 0.8 || u > 0.93 ? 0.45 : 0.14));
+        }, tone(0x9a6a44), (u, v) => (Math.hypot(u - 0.68, v) < 0.3 ? 0.85 : Math.abs(v) > 0.82 || u > 0.93 ? 0.3 : Math.abs(((u * 6) % 1) - 0.5) < 0.12 ? 0.02 : 0.08));
       }
       into.tube([place.clone().add(V(0, size * 0.3, 0)), place.clone().add(V(side * size * 0.26, size * 0.68, 0))], () => size * 0.014, tone(0xc8a878), {sides: 3});
     }
@@ -149,15 +139,19 @@ export const GUESTS = {
     into.tube([p(-0.75, 0.3, -0.1), p(-0.4, 0.55, -0.35), p(0.15, 0.6, -0.4), p(0.6, 0.46, -0.12), p(0.72, 0.3, 0.2)], (share) => size * (0.2 + 0.22 * Math.sin(Math.PI * (share * 0.85 + 0.08))), fur, {sides: 16, ridge: 0.2});
     into.tube([p(-0.72, 0.28, -0.05), p(-0.85, 0.22, 0.4), p(-0.4, 0.2, 0.72), p(0.15, 0.2, 0.78)], (share) => size * (0.1 + 0.19 * Math.sin(Math.PI * (share * 0.85 + 0.1))), fur, {sides: 14, ridge: 0.45});
     into.tube([p(0.1, 0.2, 0.78), p(0.34, 0.22, 0.73), p(0.52, 0.27, 0.64)], (share) => size * 0.19 * (1 - share * 0.85), pale, {sides: 12, ridge: 0.4});
-    // head laid on the forepaws
-    into.tube([p(0.66, 0.34, 0.14), p(0.6, 0.37, 0.34), p(0.48, 0.3, 0.45)], (share) => size * 0.24 * (1 - share * 0.3), fur, {sides: 14, ridge: 0.12});
-    into.tube([p(0.5, 0.29, 0.45), p(0.3, 0.2, 0.55), p(0.12, 0.16, 0.6)], (share) => size * 0.14 * (1 - share * 0.82), pale, {sides: 10});
-    into.tube([p(0.13, 0.17, 0.6), p(0.07, 0.165, 0.615)], () => size * 0.035, dark, {sides: 7});
-    for (const [x, z, lean] of [[0.74, 0.22, 0.14], [0.56, 0.16, -0.08]]) {
-      into.sheet(8, 4, (u, v, q) => q.copy(p(x + u * lean, 0.5 + u * 0.46, z + v * 0.12 * (1 - u) + Math.abs(v) * 0.02)).add(V(v * size * 0.07 * (1 - u), 0, 0)), fur, () => 0.04);
-      into.tube([p(x + lean * 0.82, 0.88, z), p(x + lean, 0.98, z)], (share) => size * 0.022 * (1 - share), dark, {sides: 5});
+    // the head lies on the curl, large and facing the viewer: round skull, two tall ears, pale cheeks, a long muzzle with a black nose, shut eyes
+    into.sheet(12, 18, (u, v, q) => q.copy(p(0.55 + Math.sin(u * 3.1416) * Math.cos(v * 3.1416) * 0.34, 0.74 - Math.cos(u * 3.1416) * 0.29 / breathe,
+                                             0.4 + Math.sin(u * 3.1416) * Math.sin(v * 3.1416) * 0.29)), fur, () => 0.05);
+    into.tube([p(0.55, 0.66, 0.6), p(0.53, 0.56, 0.86), p(0.51, 0.5, 1.08)], (share) => size * 0.17 * (1 - share * 0.8), pale, {sides: 14});
+    into.tube([p(0.55, 0.73, 0.64), p(0.53, 0.63, 0.86), p(0.51, 0.54, 1.06)], (share) => size * 0.1 * (1 - share * 0.75), fur, {sides: 10});
+    into.tube([p(0.51, 0.52, 1.06), p(0.505, 0.51, 1.14)], () => size * 0.055, dark, {sides: 8});
+    for (const hand of [-1, 1]) {
+      // cheek ruffs
+      into.tube([p(0.55 + hand * 0.16, 0.64, 0.56), p(0.55 + hand * 0.4, 0.56, 0.5)], (share) => size * 0.11 * (1 - share), pale, {sides: 9, ridge: 0.4});
+      into.sheet(10, 6, (u, v, q) => q.copy(p(0.55 + hand * (0.19 + u * 0.14) + v * 0.15 * (1 - u), 0.92 + u * 0.55, 0.38 + Math.abs(v) * 0.07 * (1 - u))), fur, () => 0.05);
+      into.sheet(8, 4, (u, v, q) => q.copy(p(0.55 + hand * (0.2 + u * 0.12) + v * 0.08 * (1 - u), 0.96 + u * 0.4, 0.45)), dark, () => 0.02);
+      into.tube([p(0.55 + hand * 0.08, 0.79, 0.68), p(0.55 + hand * 0.15, 0.775, 0.69), p(0.55 + hand * 0.22, 0.8, 0.66)], () => size * 0.018, dark, {sides: 4});
     }
-    for (const x of [0.36, 0.54]) into.tube([p(x, 0.335, 0.555), p(x + 0.09, 0.325, 0.535)], () => size * 0.011, dark, {sides: 3});
   },
 };
 
@@ -262,27 +256,90 @@ export function buildGlassHouse(shared) {
   return group;
 }
 
-// The pond that rises: a river of glowing water from the pond round the tree and up, and what it carries
+// The pond that rises: water that flies from the pond round the tree and up. It swells and thins, strands and drops leave its edge,
+// and the garden is seen bent through it: the scene draws the garden into `uniforms.behind` first, and the water looks into that.
 export function buildRiver(shared) {
-  const curve = new THREE.CatmullRomCurve3([V(8, -1, 34), V(30, 6, 24), V(24, 18, -10), V(-12, 24, -20), V(-27, 30, 4), V(-6, 36, 24), V(22, 42, 8), V(8, 50, -16), V(-20, 56, -4), V(-4, 66, 8)]);
-  const uniforms = {time: shared.time, out: {value: 0}, beat: shared.beat};
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 420, 1, 20), new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `uniform float time, out, beat; varying vec2 vUv; varying vec3 vNormal, vView;
-      void main() { vUv = uv;
-        float wide = (2.6 + sin(uv.x * 46.0 - time * 2.6) * 0.7 + beat * 0.8) * smoothstep(out, out - 0.14, uv.x) * smoothstep(0.0, 0.05, uv.x + 0.02);
-        vec3 p = position + normal * (wide - 1.0) + normal * sin(uv.y * 25.0 + uv.x * 90.0 - time * 3.0) * 0.22;
-        vec4 world = modelMatrix * vec4(p, 1.0); vNormal = normal; vView = cameraPosition - world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }`,
-    fragmentShader: `uniform float time, out, beat; varying vec2 vUv; varying vec3 vNormal, vView; ${NOISE}
+  // one soft winding way with no corner: a widening and rising turn round the tree, from the pond
+  const curve = new THREE.CatmullRomCurve3(Array.from({length: 48}, (_, place) => {
+    const s = place / 47;
+    const turn = Math.PI / 2 - s * Math.PI * 3.3, out = 31 - 11 * s + 2.5 * Math.sin(s * 8);
+    return V(Math.cos(turn) * out, -0.8 + 60 * s ** 1.15 + Math.sin(s * 11) * 1.6, Math.sin(turn) * out);
+  }), false, "centripetal");
+  const uniforms = {time: shared.time, risen: {value: 0}, beat: shared.beat, behind: {value: null}, screen: {value: new THREE.Vector2(1, 1)}};
+  const water = (wide, broken) => new THREE.ShaderMaterial({
+    uniforms: {...uniforms, wide: {value: wide}, broken: {value: broken}}, transparent: true, depthWrite: false,
+    vertexShader: `uniform float time, risen, beat, wide, broken; varying vec2 vUv; varying vec3 vSight, vNear; ${NOISE}
       void main() {
-        if (vUv.x > out) discard;
-        float facing = abs(dot(normalize(vNormal), normalize(vView)));
-        vec2 flow = vec2(vUv.x * 60.0 - time * 2.4, vUv.y * 7.0);
-        float ripple = pow(1.0 - abs(sin(fbm2(flow * 0.6) * 9.0)), 4.0);
-        vec3 colour = mix(vec3(0.02, 0.2, 0.34), vec3(0.1, 0.75, 0.75), 1.0 - facing) + vec3(1.0, 0.72, 0.32) * ripple * (0.7 + beat);
-        gl_FragColor = vec4(colour, 0.34 + 0.4 * (1.0 - facing) + ripple * 0.3);
+        vUv = uv;
+        vec3 p = position, n = normal;
+        #ifdef USE_INSTANCING
+          p = (instanceMatrix * vec4(position, 1.0)).xyz; n = normalize(mat3(instanceMatrix) * normal);
+        #else
+          float s = uv.x;
+          float swell = 1.0 + 0.5 * sin(s * 37.0 - time * 2.2) * sin(s * 13.0 - time * 0.9 + 2.0) + 0.28 * sin(s * 89.0 - time * 4.1) + beat * 0.16;
+          float thick = wide * max(0.22, swell) * (1.0 - smoothstep(risen - 0.14, risen + 0.001, s)) * smoothstep(0.0, 0.05, s + 0.01) * (1.0 - smoothstep(0.93, 1.0, s));
+          float oval = 1.0 + 0.3 * sin(uv.y * 12.566 + s * 61.0 - time * 2.7) + (noise2(vec2(uv.y * 14.0, s * 190.0 - time * 3.4)) - 0.5) * 0.45;
+          p += normal * (thick * oval - 1.0);
+        #endif
+        vec4 seen = modelViewMatrix * vec4(p, 1.0);
+        vNear = normalize(normalMatrix * n); vSight = seen.xyz;
+        gl_Position = projectionMatrix * seen;
       }`,
-  }));
-  mesh.frustumCulled = false;
-  return {mesh, uniforms, curve};
+    fragmentShader: `uniform float time, risen, beat, broken; uniform sampler2D behind; uniform vec2 screen; varying vec2 vUv; varying vec3 vSight, vNear; ${NOISE}
+      void main() {
+        #ifndef USE_INSTANCING
+          if (vUv.x > risen) discard;
+          if (broken > 0.0 && noise2(vec2(vUv.x * 130.0 - time * 3.2, vUv.y * 3.0)) < broken) discard;
+        #endif
+        vec2 flow = vec2(vUv.x * 150.0 - time * 5.0, vUv.y * 11.0);
+        vec3 n = normalize(vNear);
+        n = normalize(n + vec3(noise2(flow) - 0.5, noise2(flow + 7.3) - 0.5, 0.0) * 0.85);
+        vec3 look = normalize(-vSight);
+        float facing = abs(dot(n, look));
+        vec2 at = gl_FragCoord.xy / screen, off = n.xy * 0.06 * (0.35 + facing);
+        vec3 through = texture2D(behind, at - off).rgb;
+        // deeper where one looks straight into it, pale only at its skin
+        vec3 colour = through * mix(vec3(0.75, 0.95, 1.0), vec3(0.34, 0.74, 0.86), facing) + vec3(0.004, 0.05, 0.085) * (0.5 + facing);
+        colour += vec3(0.16, 0.56, 0.72) * pow(1.0 - facing, 2.2) * 0.62;
+        float glint = pow(max(dot(reflect(-look, n), normalize(vec3(-0.35, 0.65, 0.55))), 0.0), 48.0);
+        colour += vec3(0.8, 0.94, 1.0) * glint * 0.9;
+        float streak = pow(noise2(vec2(vUv.x * 90.0 - time * 4.0, vUv.y * 17.0)), 9.0);
+        colour += vec3(0.5, 0.88, 0.95) * streak * 0.8 * (0.6 + beat);
+        colour += vec3(1.0, 0.55, 0.18) * pow(max(-n.y, 0.0), 2.0) * 0.3 * (1.0 + beat);
+        gl_FragColor = vec4(colour, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Group();
+  const add = (path, along, around, material) => { const tube = new THREE.Mesh(new THREE.TubeGeometry(path, along, 1, around), material); tube.frustumCulled = false; mesh.add(tube); };
+  add(curve, 520, 28, water(2.0, 0));
+  const frames = curve.computeFrenetFrames(400, false);
+  const beside = (s, turn, away) => {
+    const place = Math.round(clamp(s) * 400);
+    return curve.getPointAt(clamp(s)).addScaledVector(frames.normals[place], Math.cos(turn) * away).addScaledVector(frames.binormals[place], Math.sin(turn) * away);
+  };
+  for (let strand = 0; strand < 4; strand += 1) {
+    add(new THREE.CatmullRomCurve3(Array.from({length: 160}, (_, place) => {
+      const s = place / 159;
+      return beside(s, s * (21 + strand * 4) + strand * 1.7, 2.3 + 2.0 * Math.sin(s * (19 + strand * 5) + strand) ** 2);
+    })), 420, 6, water(0.3 - strand * 0.03, 0.42 + strand * 0.03));
+  }
+  // drops that leave the edge and fall
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), water(1, 0), 620);
+  drops.frustumCulled = false;
+  mesh.add(drops);
+  const one = new THREE.Object3D();
+  const update = (t) => {
+    for (let number = 0; number < 620; number += 1) {
+      const s = (hash(number + 0.5) + t * 0.035) % 1;
+      const age = (hash(number + 1.5) + t * (0.55 + hash(number + 2.5) * 0.4)) % 1;
+      const big = s > uniforms.risen.value - 0.04 ? 0 : (0.1 + 0.3 * hash(number + 3.5) ** 2) * (1 - age * 0.7);
+      one.position.copy(beside(s, hash(number + 4.5) * 6.28 + t * 0.6, 2.0 + age * 3.6));
+      one.position.y -= age * age * 5;
+      one.scale.set(big, big * (1.2 + age * 1.4), big);
+      one.updateMatrix();
+      drops.setMatrixAt(number, one.matrix);
+    }
+    drops.instanceMatrix.needsUpdate = true;
+  };
+  return {mesh, uniforms, curve, update};
 }

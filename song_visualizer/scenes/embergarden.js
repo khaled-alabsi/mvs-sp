@@ -5,6 +5,7 @@ import {buildStage} from "../kit/stage.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {PLANTS, Shapes, buildTreeShape, drawTree, hash} from "../kit/embergarden-plants.js";
 import {POND, buildFlameMaterial, buildFleshMaterial, buildGround, buildMotes, buildPond, buildSky, buildVeinMaterial, groundAt, pondShare} from "../kit/embergarden-light.js";
+import {buildDawn, drawClimber, drawSpringLeaves} from "../kit/embergarden-grow.js";
 import {GUESTS, buildGlassHouse, buildLabel, buildReeds, buildRiver, buildWall, drawSmoke} from "../kit/embergarden-world.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -20,10 +21,10 @@ const MOODS = {
   breath: {top: 0x061030, middle: 0x0e2458, horizon: 0x1c427a, orb: 0x8aa8e0, key: 0x7898ff, soil: 0x161e34, moss: 0x182e40, fog: 0x17345e, stars: 1, mist: 0.3},
   river: {top: 0x0a1238, middle: 0x1a3470, horizon: 0x2a6c80, orb: 0xa8c8f0, key: 0x90b8ff, soil: 0x182438, moss: 0x1a403c, fog: 0x1d4a66, stars: 1, mist: 0.7},
   violet: {top: 0x190c40, middle: 0x3c2270, horizon: 0x8a3e6a, orb: 0xe0b0d8, key: 0xc098ff, soil: 0x261a34, moss: 0x243c38, fog: 0x523062, stars: 1, mist: 0.6},
-  morning: {top: 0x41689a, middle: 0xb08c58, horizon: 0xd2b064, orb: 0xffd878, key: 0xffd090, soil: 0x4a3c28, moss: 0x4c6030, fog: 0xa88c56, stars: 0, mist: 0.9},
+  morning: {top: 0x2a62b4, middle: 0x74a4d8, horizon: 0xf0a050, orb: 0xffc870, key: 0xffbc68, soil: 0x3c2c2a, moss: 0x3c6c2a, fog: 0xc89478, stars: 0, mist: 0.7},
 };
 const MOOD_TIMES = [[0, "night"], [35.4, "night"], [37.4, "glass"], [69, "glass"], [71, "terrace"], [89.5, "terrace"], [91.3, "breath"], [94.6, "breath"], [96, "river"], [126, "river"],
-                    [129, "violet"], [162, "violet"], [170, "morning"], [180, "morning"]];
+                    [129, "violet"], [161, "violet"], [167, "morning"], [180, "morning"]];
 
 const keyed = (list, t) => {
   let at = 0;
@@ -35,7 +36,8 @@ export function buildEmbergarden({renderer, song, random}) {
   const stage = buildStage(renderer, {fov: 45, glow: 0.45, glowRadius: 0.55, glowFrom: 0.85, tallWider: 1.45, contrast: 0.12});
   const {scene, camera, isTall} = stage;
   const size = renderer.getSize(new THREE.Vector2());
-  const shared = {time: {value: 0}, ember: {value: 1}, swell: {value: 1}, shift: {value: 0}, beat: {value: 0}, key: {value: new THREE.Color()}, bands: {value: new Array(32).fill(0)}};
+  const shared = {time: {value: 0}, ember: {value: 1}, swell: {value: 1}, shift: {value: 0}, beat: {value: 0}, key: {value: new THREE.Color()}, bands: {value: new Array(32).fill(0)},
+                  dawn: {value: 0}, sunWay: {value: new THREE.Vector3(0, 1, 0)}, sunSeen: {value: new THREE.Vector3(0, 1, 0)}};
 
   // ---------- the slow beat: every second beat of the song ----------
   const pulse = song.buildPulse().filter((_, place) => place % 2 === 0);
@@ -89,8 +91,9 @@ export function buildEmbergarden({renderer, song, random}) {
 
   // the tree
   const treeShape = buildTreeShape(random);
-  const treeShapes = new Shapes(34000), treeFlame = new Shapes(16);
+  const treeShapes = new Shapes(34000), treeFlame = new Shapes(9000);
   const tree = meshOf(treeShapes, vein), treeMirror = mirrorOf(tree);
+  const foliage = meshOf(treeFlame, flame);
 
   // the reeds
   const reeds = buildReeds(null, motes);
@@ -99,7 +102,7 @@ export function buildEmbergarden({renderer, song, random}) {
 
   // the flower at the front, the flower the camera goes into, and what passes
   const own = () => { const solid = new Shapes(11000), fire = new Shapes(5000); return {solid, fire, meshes: [meshOf(solid, flesh), meshOf(fire, flame)]}; };
-  const hero = own(), giant = own(), guest = own();
+  const hero = own(), giant = own(), guest = own(), shelter = own();
   const drawOwn = (one, kind, grow, t, seed) => {
     one.solid.clear(); one.fire.clear();
     const head = PLANTS[kind](one.solid, one.fire, grow, t, seed);
@@ -126,6 +129,18 @@ export function buildEmbergarden({renderer, song, random}) {
     garden.push({x, z, kind: [4, 6, 1, 6, 4][number % 5], variant: number % VARIANTS, size: 0.35 + random() * 0.4, turn: random() * 6.28, birth: -40, seed: random()});
   }
   const inner = [0, 1, 2, 3].map(() => layoutOf(150, {near: 9, far: 34, clearPond: 0}));
+  // a new shoot pushes out of the embers with every beat of the first verses, where the front views look
+  for (let number = 0; number < 90; number += 1) {
+    const x = -24 + random() * 42, z = 50 + random() * 20;
+    if (Math.hypot(x - HERO.x, z - HERO.z) < 3.5 || Math.hypot(x + 5.5, z - 63.5) < 4) continue;
+    garden.push({x, z, kind: [0, 1, 4, 6, 3, 2][number % 6], variant: number % VARIANTS, size: 0.3 + random() * 0.3, turn: random() * 6.28, birth: number * 0.5 - 3, sprout: true, seed: random()});
+  }
+  // the label stands in a bed of its own flowers, which keep their places however near the camera comes
+  for (let number = 0; number < 64; number += 1) {
+    const dx = (random() - 0.5) * 17, dz = -8 + random() * 10.5;
+    if (Math.abs(dx) < 2.1 && dz > -1.2) continue;
+    garden.push({x: -27 + dx, z: 63 + dz, kind: [1, 0, 6, 1, 3, 4][number % 6], variant: number % VARIANTS, size: (dz > 0 ? 0.2 : 0.3) + random() * 0.22, turn: random() * 6.28, birth: -99, keep: true, seed: random()});
+  }
   // flowers as high as houses, leaving a way through the middle
   const giants = layoutOf(150, {far: 90}).filter((one) => Math.abs(one.x) > 17).map((one) => ({...one, size: one.size * 3.1, birth: -40}));
   const MOST = 90;
@@ -165,6 +180,91 @@ export function buildEmbergarden({renderer, song, random}) {
   veil.renderOrder = 20;
   scene.add(veil);
 
+  // ---------- the large thing that grows close by, one in every calm view, faster while the bass is strong ----------
+  const climbed = [0];
+  for (let frame = 0; frame < song.bands.length; frame += 1) {
+    let bass = 0;
+    for (let band = 0; band < 12; band += 1) bass += song.bands[frame][band] / 12;
+    climbed.push(climbed[frame] + 0.3 + bass * bass * 2.2 + song.pulse(song.kicks, frame / song.fps) * 1.2);
+  }
+  const CLIMBERS = {
+    hero:    ["stem", [[-0.98, -1.2], [-0.62, -0.25], [-0.74, 0.74]], 8.5],
+    ground:  ["stem",[[-0.72, -1.2], [-0.98, -0.1], [-0.46, 0.62]], 9],
+    smoke:   ["stem", [[-0.9, -1.2], [-0.5, -0.4], [-0.7, 0.66]], 11],
+    water:   ["stem", [[0.92, -1.2], [0.56, -0.15], [0.74, 0.74]], 9],
+    house:   ["frond", [[-0.7, -1.2], [-0.94, 0], [-0.45, 0.6]], 12],
+    stem:    ["frond", [[0.8, -1.2], [0.98, -0.1], [0.55, 0.62]], 9],
+    petal:   ["stem", [[-0.92, -1.2], [-0.56, -0.3], [-0.72, 0.68]], 9],
+    valley:  ["stem", [[0.84, -1.2], [0.5, -0.3], [0.68, 0.66]], 11],
+    reeds:   ["frond", [[-0.76, -1.2], [-0.98, 0], [-0.5, 0.64]], 10],
+    bud:     ["frond", [[0.86, -1.2], [0.96, -0.3], [0.56, 0.38]], 9],
+    between: ["stem", [[-0.9, -1.2], [-0.52, -0.2], [-0.72, 0.72]], 10],
+    upward:  ["bough", [[1.2, 0.0], [0.72, 0.5], [0.06, 0.66]], 12],
+    trunk:   ["bough", [[-1.2, -0.05], [-0.72, 0.62], [-0.08, 0.68]], 12],
+    petal2:  ["stem", [[0.92, -1.2], [0.56, -0.3], [0.72, 0.68]], 9],
+    crown:   ["bough", [[1.2, -0.55], [0.6, 0.1], [0.12, 0.1]], 14],
+    mirror:  ["stem", [[-0.9, -1.2], [-0.52, -0.3], [-0.7, 0.68]], 10],
+    whole:   ["bough", [[-1.2, 0.3], [-0.74, 0.74], [-0.16, 0.66]], 14],
+    label:   ["stem", [[-0.94, -1.2], [-0.62, -0.3], [-0.76, 0.62]], 7.5],
+    last:    ["frond", [[0.82, -1.2], [1.0, -0.1], [0.56, 0.48]], 9],
+  };
+  const climber = own();
+  // the shoot is laid out as the camera stands now, leaning half way back to where it stood in the middle of the view
+  function growClimber(t, from, to, name) {
+    const shot = VIEWS[name];
+    let a = from, b = to;
+    for (const event of events) {
+      if (event.from > from && event.from < b) b = event.from;
+      if (event.to > a && event.to < to && event.from < to) a = event.to;
+    }
+    const clock = (second) => song.read(climbed, second);
+    const grow = mix(0.14, 1, clamp((clock(t) - clock(a)) / Math.max(1, clock(b) - clock(a))));
+    const [kind, laid, depth] = CLIMBERS[name];
+    const now = clamp((t - from) / (to - from));
+    setView(shot[0], shot[1], shot[2], shot[3], mix((a + b) / 2 - from, now * (to - from), 0.6) / (to - from), shot[4], shot[5]);
+    camera.updateMatrixWorld();
+    const right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), ahead = camera.getWorldDirection(V());
+    const tall = Math.tan((isTall ? Math.min(95, camera.fov * 1.45) : camera.fov) * Math.PI / 360) * depth, across = tall * size.x / size.y;
+    const base = camera.position.clone().addScaledVector(ahead, depth);
+    // a tall picture is narrow: the shoot is smaller there and keeps to the very edge, clear of what stands in the middle
+    const unit = Math.min(tall, across * 1.05);
+    // only where something small and dear stands in the middle does it go right out to the edge
+    const edge = (x) => (isTall && kind !== "bough" ? Math.sign(x) * ((["label", "ground", "mirror"].includes(name) ? 0.93 : 0.7) + Math.abs(x) * 0.08) : x);
+    setView(shot[0], shot[1], shot[2], shot[3], now, shot[4], shot[5]);
+    // a shoot stands on the earth where the picture shows it: nothing of its way is lost under the ground
+    let path = laid;
+    if (kind !== "bough") {
+      const foot = base.clone().addScaledVector(right, edge(laid[0][0]) * across);
+      const shown = clamp((groundAt(foot.x, foot.z) - foot.y) / Math.max(0.3, up.y) / tall, laid[0][1], -0.3);
+      // its whole way goes from there to past the top of the picture
+      path = [[edge(laid[0][0]), shown - 0.04], [edge(laid[1][0]), (shown + 1.1) / 2], [edge(laid[2][0]), 1.1]];
+    }
+    climber.solid.clear(); climber.fire.clear();
+    drawClimber(climber.solid, climber.fire, motes, (x, y) => base.clone().addScaledVector(right, x * across).addScaledVector(up, y * tall), unit, {kind, path}, grow, t, beatAt(t));
+    climber.solid.finish(); climber.fire.finish();
+    for (const mesh of climber.meshes) mesh.visible = true;
+  }
+
+  // ---------- the flowers beside the front one at the start, flowers on the water, and the sunrise ----------
+  const beside = [own(), own()], floating = own();
+  const dawn = buildDawn(garden);
+  scene.add(dawn.group);
+  const leafy = new Shapes(29000);
+  const spring = meshOf(leafy, flesh);
+  const lawn = new Shapes(34000);
+  for (let number = 0; number < 3600; number += 1) {
+    const x = -50 + hash(number + 301) * 82, z = 40 + hash(number + 302) * 46;
+    if (pondShare(x, z) < 1.04) continue;
+    const y = groundAt(x, z), long = 0.35 + hash(number + 303) * 0.75, turn = hash(number + 304) * 6.28;
+    lawn.sheet(3, 1, (u, v, p) => p.set(x + Math.cos(turn) * u * u * long * 0.6 + v * 0.06 * (1 - u), y + u * long, z + Math.sin(turn) * u * u * long * 0.6),
+               new THREE.Color(number % 3 ? 0x4a8a30 : 0x86a838), (u) => u * u * 0.12);
+  }
+  lawn.finish();
+  const grass = meshOf(lawn, flesh);
+  const behind = new THREE.WebGLRenderTarget(size.x >> 1, size.y >> 1, {type: THREE.HalfFloatType});
+  river.uniforms.behind.value = behind.texture;
+  river.uniforms.screen.value.copy(size);
+
   // ---------- the calm views ----------
   const guestsInAir = random() < 0.5 ? ["moth", "hummingbird"] : ["hummingbird", "moth"];
   const heroY = groundAt(HERO.x, HERO.z);
@@ -172,31 +272,36 @@ export function buildEmbergarden({renderer, song, random}) {
   const views = [[0, 9.3, "hero"], [9.3, 20.6, "ground"], [20.6, 29, "smoke"], [29, 36.4, "water"], [36.4, 44, "house"], [44, 62, "stem"], [62, 70, "petal"],
                  [70, 80.5, "valley"], [80.5, 90.8, "reeds"], [90.8, 95.1, "bud"], [95.1, 105, "between"], [105, 121, "upward"], [121, 128, "trunk"], [128, 140, "petal2"],
                  [140, 148.5, "crown"], [148.5, 157.5, "mirror"], [157.5, 165, "whole"], [165, 173.3, "label"], [173.3, 180.01, "last"]];
-  const smokeSpans = [[21, 29, V(14, 23, 26), 7.5], [71, 90, V(-8, 26, 20), 9.5], [157.5, 172, V(17, 23, 34), 7.5]];
+  const smokeSpans = [[12.5, 20.6, V(-3, 16.5, 40), 4.2], [21, 29, V(14, 23, 26), 7.5], [29, 36.4, isTall ? V(-2, 14.5, 9) : V(-5.5, 11.6, 9),isTall ? 3.6 : 3.0], [71, 90, isTall ? V(-5, 25, 2) : V(-17, 18, 6), isTall ? 5.5 : 6.5], [157.5, 172, V(17, 23, 34), 7.5]];
 
   // [camera from, camera to, look from, look to, fov, how much farther in a tall picture]
   const VIEWS = {
-    hero:    [[1.5, 9.4, 75.5], [8.5, 9.8, 76.5], [5.2, 8.3, 60], [5, 8.4, 60], 45, 1.1],
+    hero:    [[3.4, 9.7, 70.6], [6.2, 10.0, 71.2], [4.9, 9.2, 60], [5, 9.3, 60], 45, 1],
     ground:  [[-14, 2.0, 76], [-6, 2.6, 68], [-2, 4.0, 52], [6, 5.0, 46], 50, 1.0],
     smoke:   [[14, 6, 70], [4, 7, 66], [2, 19, 26], [0, 21, 26], 50, 1.1],
-    water:   [[-30, 1.2, 50], [-12, 1.6, 52], [-10, 6, 12], [4, 7, 8], 52, 1.0],
+    water:   [[-13, 2.4, 27], [-3, 2.8, 25.5], [-5, 6.3, 10], [3, 6.8, 9], 52, 1.0],
     house:   [[-20, 16, 92], [8, 19, 88], [0, 14, 0], [0, 15, 0], 50, 1.0],
     stem:    [[13, 3, 73], [11, 12.5, 71], [5, 4, 60], [6, 11, 60], 45, 1.05],
     petal:   [[14.5, 13.5, 68], [9, 14.5, 70], [6.4, 11.2, 60.5], [5.6, 11.6, 60.5], 38, 1.15],
-    valley:  [[46, 40, 108], [16, 34, 104], [-6, 8, -20], [0, 10, -30], 50, 1.0],
+    valley:  [[15, 13.5, 49], [6, 11, 40], [-1, 10.5, 0], [0, 11.5, 0], 50, 1.0],
     reeds:   [[26, 5.5, 47], [2, 6.5, 45], [14, 6, 14], [-8, 6.5, 12], 48, 1.0],
     bud:     [[9.5, 11, 76], [8, 11.6, 73], [6, 9.6, 60], [6, 9.8, 60], 40, 1.05],
     between: [[2, 3.0, 84], [-2, 4.5, 56], [0, 12, 10], [0, 16, 0], 58, 1.0],
     upward:  [[-6, 2.0, 44], [4, 3.0, 36], [-14, 22, 0], [8, 26, -4], 60, 1.0],
-    trunk:   [[17, 5, 30], [9, 7, 27], [1, 8, 0], [0, 12, 0], 50, 1.05],
+    trunk:   [[17, 7, 34], [11, 8, 31], [3, 5.5, 8], [2, 9, 4], 50, 1.05],
     petal2:  [[-4, 13.5, 67], [2, 13, 69], [4.6, 11.4, 60], [5.6, 11.6, 60], 40, 1.15],
     crown:   [[10, 66, 34], [-14, 56, 44], [0, 16, 6], [0, 8, 14], 55, 1.0],
     mirror:  [[24, 7, 80], [-4, 9, 76], [0, 9, 14], [0, 12, 8], 50, 1.05],
-    whole:   [[-10, 6, 112], [6, 9, 122], [0, 26, 0], [0, 30, 0], 52, 1.0],
-    label:   [[-32, 6.0, 77], [-29.5, 4.6, 73], [-26, 3.6, 60], [-26.5, 2.8, 60], 45, 1.05],
+    whole:   [[-10, 14, 112], [6, 19, 122], [0, 26, 0], [0, 30, 0], 52, 1.0],
+    label:   [[-29.4, 4.2, 72.4], [-27.8, 3.4, 70.6], [-27, 2.5, 63], [-27, 2.3, 63], 45, 1.0],
     last:    [[1, 9, 86], [-1, 12, 92], [0.5, 3.5, 64], [0, 8, 50], 48, 1.0],
   };
-  label.position.set(-27, groundAt(-27, 63), 63);
+  // a tall picture holds less to its sides, so these two views stand elsewhere in it
+  if (isTall) {
+    VIEWS.ground = [[-10, 2.0, 76], [-4, 2.4, 71], [0, 7.5, 58], [3, 8.0, 55], 50, 1.0];
+    VIEWS.water = [[-7, 2.2, 27], [-2, 2.6, 25.5], [-2, 8.6, 6], [0, 9.4, 5], 52, 1.0];
+  }
+  label.position.set(-27,groundAt(-27, 63), 63);
   label.rotation.y = -0.22;
   label.scale.setScalar(0.62);
 
@@ -237,9 +342,12 @@ export function buildEmbergarden({renderer, song, random}) {
     along.divideScalar(far);
     const toOne = V();
     for (const one of [...list, ...extra]) {
-      let big = one.size * (0.45 + 0.55 * smooth(one.birth, one.birth + 34, clock));
+      const born = smooth(one.birth, one.birth + (one.sprout ? 7 : 34), clock);
+      let big = one.size * (one.sprout ? born : 0.45 + 0.55 * born);
+      // the earth glows where a shoot is pushing out
+      if (one.sprout && born > 0 && born < 1) motes.add(one.x, groundAt(one.x, one.z, steps) + 0.5, one.z, -0.2, 1.0, 0.6, 0.15, 1 - born);
       // nothing stands in the camera's way
-      if (clear) {
+      if (clear && !one.keep) {
         toOne.set(one.x - camera.position.x, 0, one.z - camera.position.z);
         const ahead = clamp((toOne.x * along.x + toOne.z * along.z) / Math.max(0.2, along.x * along.x + along.z * along.z), 0, far * 0.8);
         const off = Math.hypot(toOne.x - along.x * ahead, toOne.z - along.z * ahead);
@@ -256,9 +364,14 @@ export function buildEmbergarden({renderer, song, random}) {
       proto.count += 1;
       // the embers it grows out of, and the light at its head
       const glow = shared.ember.value;
-      motes.add(one.x + (one.seed - 0.5) * 2.4, dummy.position.y + 0.35, one.z + (hash(one.turn) - 0.5) * 2.4, 0.5 + band * 1.1 + beat * 0.5, 1.0, 0.36, 0.05, (0.2 + band * 0.6) * glow);
+      for (let spark = 0; spark < 3; spark += 1) {
+        const age = (hash(one.turn + spark) + t * 0.13) % 1;
+        motes.add(one.x + (hash(one.seed + spark) - 0.5) * 2.4, dummy.position.y + 0.25 + age * age * 3, one.z + (hash(one.turn + spark * 3) - 0.5) * 2.4,
+                  -(0.07 + band * 0.09 + beat * 0.03), 1.0, 0.5, 0.08, (0.35 + band * 0.65) * (1 - age) * Math.min(1, glow));
+      }
       const head = V().copy(proto.head).applyMatrix4(dummy.matrix);
-      motes.add(head.x, head.y, head.z, (0.8 + band * 1.6) * big, 1.0, 0.55, 0.18, (0.05 + band * 0.24) * glow);
+      // far heads stand close together in the picture, so each gives less light, or they run into one pale bar
+      motes.add(head.x, head.y, head.z, (0.8 + band * 1.6) * big, 1.0, 0.55, 0.18, (0.03 + band * 0.18) * glow * (1 - 0.8 * shared.dawn.value) * mix(1, 0.3,smooth(30, 75, head.distanceTo(camera.position))));
     }
     for (const proto of protos) for (const mesh of proto.meshes) { mesh.count = proto.count; mesh.instanceMatrix.needsUpdate = true; }
   }
@@ -272,7 +385,7 @@ export function buildEmbergarden({renderer, song, random}) {
       const y = groundAt(x, z, steps) + 0.6 + rise * rise * 44;
       const band = song.bandAt(t, hash(number + 1.3));
       const gold = hash(number + 1.7);
-      motes.add(x, y, z, 0.12 + band * 0.42, mix(1.0, 0.5, gold * gold), mix(0.5, 0.85, gold * gold), mix(0.12, 0.9, gold * gold), (0.12 + band * 0.75) * smooth(0, 0.08, rise) * (1 - smooth(0.85, 1, rise)));
+      motes.add(x, y, z, rise < 0.32 ? -(0.06 + band * 0.1) : 0.12 + band * 0.42, mix(1.0, 0.5, gold * gold),mix(0.5, 0.85, gold * gold), mix(0.12, 0.9, gold * gold), (0.12 + band * 0.75) * smooth(0, 0.08, rise) * (1 - smooth(0.85, 1, rise)));
     }
   }
 
@@ -291,10 +404,28 @@ export function buildEmbergarden({renderer, song, random}) {
     }
     const young = 1 - smooth(0.07, 0.2, grow);
     const beat = beatAt(t);
+    // leaves of flame on the outer twigs, so the tree is in leaf against the morning too
+    treeFlame.clear();
+    for (let number = 0; number < 740 && leafSpots.length; number += 1) {
+      const spot = leafSpots[(number * 7 + 3) % leafSpots.length];
+      const at = V(spot.x + (hash(number + 91) - 0.5) * 3, spot.y + (hash(number + 92) - 0.5) * 2.4, spot.z + (hash(number + 93) - 0.5) * 3).divideScalar(scale);
+      const turn = hash(number + 94) * 6.28 + Math.sin(t * 0.9 + number) * 0.25;
+      const long = (0.7 + 0.8 * hash(number + 95)) * smooth(0.1, 0.4, grow) * (1 + beat * 0.14 + smooth(162, 172, t) * 0.6);
+      treeFlame.sheet(3, 2, (u, v, p) => p.set(at.x + Math.cos(turn) * u * long - Math.sin(turn) * v * long * 0.38 * Math.sin(3.0 * u + 0.1),
+                                               at.y + u * long * 0.7, at.z + Math.sin(turn) * u * long + Math.cos(turn) * v * long * 0.38 * Math.sin(3.0 * u + 0.1)),
+                      {r: hash(number + 96) * 0.12, g: hash(number + 97), b: 0});
+    }
+    treeFlame.finish();
+    foliage.scale.setScalar(scale);
     // the seed, while the tree is still in it
     if (young > 0) {
-      motes.add(0, 0.9, 0.5, 3.6 + beat * 1.2, 1.0, 0.55, 0.12, 0.75 * young);
-      motes.add(0, 0.9, 0.5, 9 + beat * 2, 1.0, 0.36, 0.05, 0.24 * young);
+      motes.add(0, 3.2, 2.5, 5.5 + beat * 2, 1.0, 0.6, 0.16, 0.9 * young);
+      motes.add(0, 3.2, 2.5, 17 + beat * 5, 1.0, 0.4, 0.06, 0.4 * young);
+      // and the sparks that climb out of it
+      for (let number = 0; number < 90; number += 1) {
+        const age = (hash(number + 71) + t * 0.11) % 1;
+        motes.add(Math.sin(number * 2.4 + t * 0.4) * age * 4, 3.2 + age * 15, 2.5 + Math.cos(number * 1.7) * age * 2, 0.5 + (1 - age) * 0.5, 1.0, 0.6, 0.18, (1 - age) * young * 0.9);
+      }
     }
     // its leaves are embers that fall upwards
     const leaves = Math.round(mix(70, 1500, smooth(0.08, 1.1, grow)));
@@ -306,7 +437,7 @@ export function buildEmbergarden({renderer, song, random}) {
       const x = spot.x + (hash(number + 4.2) - 0.5) * 3 + Math.sin(t * 0.6 + number) * (rising ? 1.4 * age : 0.3);
       const y = spot.y + (hash(number + 4.8) - 0.5) * 2.4 + (rising ? age * 16 : Math.sin(t * 0.8 + number) * 0.2);
       const z = spot.z + (hash(number + 5.4) - 0.5) * 3;
-      motes.add(x, y, z, (0.35 + band * 0.75 + beat * 0.2) * (0.6 + 0.4 * scale), 1.0, 0.34 + 0.4 * band, 0.06 + 0.12 * band, (0.3 + band * 0.55) * (rising ? 1 - age : 0.85));
+      motes.add(x, y, z, (0.3 + band * 0.65 + beat * 0.18) * (0.6 + 0.4 * scale), 1.0, 0.34 + 0.4 * band, 0.06 + 0.12 * band, (0.22 + band * 0.4) * (rising ? 1 - age : 0.85));
     }
   }
 
@@ -318,21 +449,24 @@ export function buildEmbergarden({renderer, song, random}) {
     const u = (t - event.from) / (event.to - event.from) * 4 - depth;
     const kind = ["lily", "poppy", "thistle", "lily"][depth];
     const head = drawOwn(giant, kind, mix(0.74, 1, smooth(0, 0.75, u)) , t, [0.4, 2.0, 4.1, 5.3][depth]);
-    const scale = 2.2;
+    const scale = 3.0;
     for (const mesh of giant.meshes) { mesh.position.set(0, -0.3, 0); mesh.scale.setScalar(scale); mesh.visible = true; }
     const heart = head.clone().multiplyScalar(scale).add(V(0, -0.3, 0));
-    const axis = V(0.2, 1, kind === "thistle" ? 0.35 : 0.75).normalize();
-    const away = mix(48, kind === "thistle" ? 8 : 6, smooth(0, 1, u) ** 0.85);
-    const round = (depth % 2 ? -1 : 1) * (1 - u) * 0.6;
-    const at = heart.clone().add(V(axis.x * away + Math.sin(round) * away * 0.5, axis.y * away, axis.z * away * Math.cos(round)));
+    // each depth is entered from a side of its own: from above, level with the flower, round it and over, and from low in front
+    const [way, wayTo, far, near] = [[V(0.1, 0.95, 0.55), V(0.2, 0.75, 0.65), 34, 10], [V(1, 0.02, 0.35), V(0.5, 0.45, 0.8), 27, 11],
+                                     [V(-0.9, 0.3, 0.5), V(-0.1, 1, 0.2), 25, 8], [V(0.15, -0.12, 1), V(0, 0.3, 1), 26, 11]][depth];
+    const soft = smooth(0, 1, u);
+    const at = heart.clone().addScaledVector(way.lerp(wayTo, soft).normalize(), mix(far, near, soft));
+    // so close to the flame, its light is turned down, or the petals go pale
+    shared.swell.value *= mix(0.95, 0.66, smooth(0.35, 0.8, u));
     const look = heart.clone();
-    look.y -= (1 - u) * 5;
+    look.y -= (1 - u) * 3;
     let target = at.clone(), where = look;
     if (depth === 3) {
       // the last one opens onto the sky: from inside it the look turns up
       const up = smooth(0.45, 0.95, u);
-      target = at.lerp(heart.clone().add(V(0, 3, 12)), up);
-      where = look.lerp(heart.clone().add(V(0, 34, -22)), up);
+      target = at.lerp(heart.clone().add(V(0, 5, 17)), up);
+      where = look.lerp(heart.clone().add(V(0, 15, -20)), up);
     }
     setView(target.toArray(), target.toArray(), where.toArray(), where.toArray(), 0, 52, 1.12);
     shared.shift.value = [0, 0.42, 0.72, 0.18][depth];
@@ -352,7 +486,7 @@ export function buildEmbergarden({renderer, song, random}) {
     const u = (t - event.from) / (event.to - event.from);
     const out = smooth(0.0, 0.55, u);
     river.mesh.visible = true;
-    river.uniforms.out.value = out;
+    river.uniforms.risen.value = out;
     const rain = smooth(0.62, 0.74, u);
     const beat = beatAt(t);
     let view;
@@ -403,7 +537,7 @@ export function buildEmbergarden({renderer, song, random}) {
       if (s > out) continue;
       const at = river.curve.getPointAt(s);
       const turn = hash(number + 1) * 6.28 + t, wide = 2.4 + hash(number + 2) * 2.4 + beat;
-      motes.add(at.x + Math.cos(turn) * wide, at.y + Math.sin(turn) * wide, at.z + Math.sin(turn * 1.7) * wide, 0.2 + hash(number + 3) * 0.45, 0.4, 0.85, 1.0, 0.55);
+      motes.add(at.x + Math.cos(turn) * wide, at.y + Math.sin(turn) * wide, at.z + Math.sin(turn * 1.7) * wide, -(0.06 + hash(number + 3) * 0.16), 0.65, 0.92, 1.0, 0.7);
     }
     // and falls back as rain
     if (rain > 0) {
@@ -496,13 +630,16 @@ export function buildEmbergarden({renderer, song, random}) {
     const beat = beatAt(t);
     const clock = lean(t);
     const breath = smooth(89.6, 91.2, t) * (1 - smooth(94.4, 95.3, t));
-    const morning = smooth(162, 172, t);
-    nowFacts = {t, view: event ? event.name : name};
+    const morning = smooth(161, 167, t);
+    shared.dawn.value = morning;
+    nowFacts ={t, view: event ? event.name : name};
 
     motes.clear();
     shared.time.value = t;
-    shared.ember.value = mix(0.62 + now.loud * 0.5 + beat * 0.35 + (event ? 0.18 : 0), 0.34, breath) * mix(1, 0.8, morning);
-    shared.swell.value = 0.82 + now.loud * 0.4 + beat * 0.3 + (event ? 0.12 : 0);
+    shared.ember.value = mix(0.6 + now.loud * 0.4 + beat * 0.3 + (event ? 0.08 : 0), 0.34, breath) * mix(1, 0.8, morning);
+    // against a bright sky the flames give less of their own light, or every flower turns pale
+    shared.swell.value = (0.8 + now.loud * 0.28 + beat * 0.24) * mix(1, 0.68, morning);
+    stage.bloom.strength = mix(event ? 0.3 : 0.42, 0.2, morning);
     shared.beat.value = beat;
     shared.shift.value = keyed([[0, 0], [36, 0], [38, 0.12], [69, 0.12], [71, 0.3], [95, 0.3], [96, 0.02], [126, 0.02], [130, 0.34], [162, 0.34], [170, 0], [180, 0]], t);
     for (let band = 0; band < 32; band += 1) shared.bands.value[band] = song.bandAt(t, band / 31);
@@ -515,21 +652,27 @@ export function buildEmbergarden({renderer, song, random}) {
     sky.uniforms.stars.value = moodNumber("stars", t);
     sky.uniforms.mist.value = moodNumber("mist", t);
     sky.uniforms.time.value = t;
-    sky.uniforms.orbWay.value.set(mix(-0.45, 0.3, morning), mix(0.42, 0.14, morning), -0.8).normalize();
+    sky.uniforms.orbWay.value.set(mix(-0.45, 0.13, morning), mix(0.42, 0.15, morning), mix(-0.8, -1, morning)).normalize();
+    shared.sunWay.value.copy(sky.uniforms.orbWay.value);
     paint(ground.uniforms.soil.value, "soil", t);
     paint(ground.uniforms.moss.value, "moss", t);
     paint(ground.uniforms.fog.value, "fog", t);
     for (const ring of ground.uniforms.rings.value) ring.set(0, 0, 0, 0);
     keyLight.color.copy(shared.key.value);
-    keyLight.intensity = mix(1.7, 2.4, morning);
-    hemi.color.copy(paint(colour, "middle", t)).multiplyScalar(2.2);
-    hemi.intensity = mix(1.6, 2.2, morning);
+    keyLight.intensity = mix(1.7, 3.4, morning);
+    // the morning's light comes low from behind the garden
+    keyLight.position.set(mix(-30, 12, morning), mix(50, 13, morning), mix(20, -70, morning));
+    rim.intensity = mix(1.1, 2.4, morning);
+    hemi.color.copy(paint(colour, "middle", t)).multiplyScalar(mix(2.2, 1.6, morning));
+    hemi.intensity = mix(1.6, 1.5, morning);
     warm.intensity = (50 + beat * 90 + now.loud * 40) * (1 - morning * 0.6);
     warmTree.intensity = (90 + beat * 160) * (1 - morning * 0.5);
     paint(pond.uniforms.deep.value, "top", t).multiplyScalar(0.8);
     const lightRiver = !event && t >= 95.1 && t < 127;
     paint(pond.uniforms.shine.value, "horizon", t).multiplyScalar(1.5);
     if (lightRiver) pond.uniforms.shine.value.set(0xd8a850);
+    pond.uniforms.shine.value.lerp(colour.set(0xf0a040), morning);
+    pond.uniforms.deep.value.lerp(colour.set(0x1c3a70), morning);
 
     // the worlds
     const house = t >= 36.4 && t < 70;
@@ -544,7 +687,11 @@ export function buildEmbergarden({renderer, song, random}) {
     for (const mesh of [...giant.meshes, ...guest.meshes]) mesh.visible = false;
 
     const bloom = event?.name === "bloom";
-    for (const part of [tree, treeMirror, reedMesh, reedMirror, pond.mesh, label, ...hero.meshes]) part.visible = !bloom;
+    for (const part of [tree, treeMirror, foliage, reedMesh, reedMirror, pond.mesh, label, ...hero.meshes]) part.visible = !bloom;
+    for (const mesh of [shelter, climber, floating, ...beside].flatMap((one) => one.meshes)) mesh.visible = false;
+    spring.visible = grass.visible = !bloom && morning > 0.01;
+    grass.scale.y = 1;
+    dawn.update(bloom ? 0 : morning, t);
 
     let treeGrow = keyed([[0, 0.04], [9, 0.07], [20, 0.12], [36, 0.26], [46, 0.37], [62, 0.46], [70, 0.52], [95, 0.7], [127, 0.94], [155, 1.18], [180, 1.2]], clock);
     let treeScale = 1 + smooth(130, 158, clock) * 0.3;
@@ -567,9 +714,46 @@ export function buildEmbergarden({renderer, song, random}) {
         growTree(t, treeGrow, treeScale);
         drawSky(t, event, extra);
       } else {
-        const shot = VIEWS[name];
-        setView(shot[0], shot[1], shot[2], shot[3], share, shot[4], shot[5]);
+        growClimber(t, from, to, name);
         growTree(t, treeGrow, treeScale);
+      }
+      if (morning > 0.01) {
+        drawSpringLeaves(leafy, leafSpots, treeScale, morning, t);
+        spring.scale.setScalar(treeScale);
+        // dew on the grass and on the flowers, each drop flashing as the low light finds it
+        for (let number = 0; number < 1600; number += 1) {
+          const x = -48 + hash(number + 401) * 76, z = 42 + hash(number + 402) * 42;
+          if (pondShare(x, z) < 1.04) continue;
+          const flash = (0.5 + 0.5 * Math.sin(t * 2.6 + number * 2.1)) ** 6;
+          const gold = hash(number + 404) < 0.5;
+          motes.add(x, groundAt(x, z) + 0.3 + hash(number + 403) ** 3 * 2.6, z, -(0.05 + flash * 0.09), 1.0, gold ? 0.86 : 0.97, gold ? 0.55 : 1.0, (0.25 + flash * 0.75) * morning);
+        }
+      }
+      if (!event && name === "hero") {
+        // two more flowers open beside the first, a little behind it
+        beside.forEach((one, number) => {
+          drawOwn(one, "lily", keyed([[0, 0.68 + number * 0.03], [5 + number * 3, 0.9], [14, 1]], clock), t, number ? 4.4 : 0.6);
+          const x = HERO.x + (number ? 3.9 : -3.5), z = HERO.z - (number ? 1.6 : 2.6);
+          for (const mesh of one.meshes) { mesh.position.set(x, groundAt(x, z) - 0.2, z); mesh.scale.setScalar(number ? 0.7 : 0.8); mesh.visible = true; }
+        });
+      }
+      if (!event && name === "water") {
+        // flowers that lie open on the water
+        floating.solid.clear(); floating.fire.clear();
+        [[-13, 17, 1.5], [-6, 19.5, 1.1], [1.5, 16, 1.7], [5, 20, 1.0], [-1.5, 13, 1.3], [-10, 13.5, 1.2]].forEach(([x, z, wide], number) => {
+          const at = V(x + Math.sin(t * 0.3 + number) * 0.5, -0.25, z);
+          const open = smooth(29 + number * 0.6, 35 + number * 0.3, t) * 0.75 + 0.25;
+          for (let petal = 0; petal < 9; petal += 1) {
+            const turn = petal / 9 * 6.28 + number + t * 0.05, lift = 1.25 - open * (petal % 2 ? 0.95 : 0.7);
+            floating.fire.sheet(9, 5, (u, v, p) => {
+              const out = u * wide * 1.7 * Math.cos(lift), half = v * wide * 0.45 * Math.sin(Math.PI * Math.min(0.96, u * 0.86 + 0.07));
+              return p.set(Math.cos(turn) * out - Math.sin(turn) * half, u * wide * 1.7 * Math.sin(lift) + u * u * wide * 0.3, Math.sin(turn) * out + Math.cos(turn) * half).add(at);
+            }, {r: number % 3 === 1 ? 0.6 : 0.05, g: hash(petal + number * 9), b: 0});
+          }
+          motes.add(at.x, at.y + 0.5, at.z, wide * (1.3 + beat * 0.6), 1.0, 0.7, 0.3, 0.6);
+        });
+        floating.solid.finish(); floating.fire.finish();
+        for (const mesh of floating.meshes) mesh.visible = true;
       }
       // the front flower: whole from the first second, opening; a single closed bud at the breath; closing in the morning
       let heroGrow = keyed([[0, 0.75], [6, 0.87], [15, 1], [165, 1], [176, 0.66], [180, 0.64]], clock);
@@ -579,12 +763,12 @@ export function buildEmbergarden({renderer, song, random}) {
       const top = V(HERO.x, heroY, HERO.z).add(head);
       warm.position.copy(top).add(V(0, 1.2, 2.5));
       motes.add(top.x, top.y + 0.6, top.z, 2.2 + beat * 1.4, 1.0, 0.6, 0.18, 0.35 * shared.ember.value);
-      motes.add(top.x, top.y + 0.6, top.z, 7 + beat * 3, 1.0, 0.45, 0.1, 0.1 * shared.ember.value);
+      motes.add(top.x, top.y + 0.6, top.z, (7 + beat * 3) * (1 - morning),1.0, 0.45, 0.1, 0.1 * shared.ember.value);
       for (let number = 0; number < 70; number += 1) {
         const age = (hash(number + 31) + t * (0.09 + 0.05 * hash(number + 32))) % 1;
         const band = song.bandAt(t, hash(number + 33));
         motes.add(HERO.x + (hash(number + 34) - 0.5) * (2 + age * 5) + Math.sin(t + number) * age, heroY + 0.3 + age * 16, HERO.z + (hash(number + 35) - 0.5) * (2 + age * 4),
-                  0.09 + band * 0.28, 1.0, 0.55, 0.14, (1 - age) * (0.3 + band * 0.7) * shared.ember.value);
+                  -(0.05 + band * 0.1), 1.0, 0.55, 0.14,(1 - age) * (0.3 + band * 0.7) * shared.ember.value);
       }
 
       const rings = ground.uniforms.rings.value;
@@ -604,12 +788,13 @@ export function buildEmbergarden({renderer, song, random}) {
       // the guests, one a view at most
       if (!event) {
         guest.solid.clear(); guest.fire.clear();
-        if (name === "ground") GUESTS.snail(guest.solid, guest.fire, motes, V(-6.5, groundAt(-4, 63) + 0.1, 63.5), t - 9.3, 2.6);
+        if (name === "ground") GUESTS.snail(guest.solid, guest.fire, motes, V(isTall ? -4.6 : -6.5, groundAt(-4, 63) + 0.1, 63.5), t - 9.3, 2.6);
         if (name === "water") GUESTS[guestsInAir[0]](guest.solid, guest.fire, motes, V(-8, 6.5, 36), t, 3.0);
-        if (name === "petal") GUESTS.moth(guest.solid, guest.fire, motes, V(10, 13.6, 62), t, 1.5);
-        if (name === "upward") GUESTS[guestsInAir[1]](guest.solid, guest.fire, motes, V(-5, 15, 24), t, 4.0);
+        if (name === "petal") GUESTS.moth(guest.solid, guest.fire, motes, V(9.4, 12.6, 61), t, 1.15);
+        if (name === "upward") GUESTS[guestsInAir[1]](guest.solid, guest.fire, motes, V(-5, 13, 24), t, guestsInAir[1] === "moth" ? 2.4 : 4.0);
         if (name === "trunk") {
-          PLANTS.fern(guest.solid, guest.fire, 1, t, 2.2);
+          drawOwn(shelter, "fern", 1, t, 2.2);
+          for (const mesh of shelter.meshes) { mesh.position.set(4.5, groundAt(4.5, 10.5), 10.5); mesh.visible = true; }
           GUESTS.fox(guest.solid, guest.fire, motes, V(6.5, groundAt(6.5, 13) + 0.1, 13), t, 4.2);
         }
         if (name === "bud") {
@@ -644,7 +829,7 @@ export function buildEmbergarden({renderer, song, random}) {
         const at = V(0.8, groundAt(0.8, 66) + 1.0 - gone * 0.9, 66);
         motes.add(at.x, at.y, at.z, (2.6 + beat) * (1 - gone * 0.75), 1.0, 0.5, 0.1, 1 - gone * 0.6);
         motes.add(at.x, at.y, at.z, (9 + beat * 3) * (1 - gone * 0.8), 1.0, 0.36, 0.05, 0.4 * (1 - gone * 0.7));
-        rings[4].set(at.x, at.z, 9 * (1 - gone) + 0.2, 0.8 * (1 - gone * 0.6));
+        rings[4].set(at.x, at.z, 4.5 * (1 - gone) + 0.2, 0.45 * (1 - gone * 0.6));
         for (let number = 0; number < 60; number += 1) {
           const age = (hash(number + 51) + t * 0.14) % 1;
           motes.add(at.x + Math.sin(number + t) * age * 1.6, at.y + age * 9, at.z + Math.cos(number * 3) * age, 0.2 + age * 0.3, 0.95, 0.85, 0.65, (1 - age) * 0.45);
@@ -660,6 +845,20 @@ export function buildEmbergarden({renderer, song, random}) {
     camera.updateMatrixWorld();
     const fov = isTall ? Math.min(95, camera.fov * 1.45) : camera.fov;
     motes.finish(size.y / (2 * Math.tan(fov * Math.PI / 360)));
+    shared.sunSeen.value.copy(shared.sunWay.value).transformDirection(camera.matrixWorldInverse);
+    if (river.mesh.visible) {
+      // the garden without the water, for the water to bend
+      river.update(t);
+      river.mesh.visible = false;
+      const own = camera.fov;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      renderer.setRenderTarget(behind);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      camera.fov = own;
+      river.mesh.visible = true;
+    }
     stage.render(t, now.snare * 0.12);
   }
 
