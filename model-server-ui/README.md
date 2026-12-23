@@ -37,11 +37,7 @@ Podman is the same with `podman` for `docker` and `host.containers.internal` for
 `http://127.0.0.1:8795`. `MODEL_SERVER_URL` has no slash at the end. On Linux Docker, add
 `--add-host=host.docker.internal:host-gateway`.
 
-From the repository's `compose.yaml`: `docker compose up model-server-ui` or `podman compose up model-server-ui`; the model
-server address is `MODEL_SERVER_URL` in the `.env` file beside it. Nothing is built by hand on a Mac without Docker or Podman:
-every push to main that changes this folder is built by `.github/workflows/model-server-ui-image.yml`, tested (the page
-comes, `/api` answers 502 when the model server is not there, `nginx -t` passes) and published as
-`ghcr.io/<owner>/<repository>-model-server-ui:latest` for amd64 and arm64.
+Run both commands in this folder. No finished image is published, and a changed page needs the build again.
 
 ## Tests
 

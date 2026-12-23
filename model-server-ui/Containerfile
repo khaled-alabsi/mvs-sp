@@ -18,7 +18,7 @@ FROM nginxinc/nginx-unprivileged:1.29-alpine
 # the nginx image fills ${MODEL_SERVER_URL} in this file when it starts, and leaves nginx's own $variables as they are
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-# where the model server is, as this container reaches it (no slash at the end). On Docker Desktop, Podman and compose.yaml
+# where the model server is, as this container reaches it (no slash at the end). On Docker Desktop and Podman
 # the host machine is host.containers.internal or host.docker.internal; on Linux Docker add --add-host=host.docker.internal:host-gateway
 ENV MODEL_SERVER_URL=http://host.containers.internal:8791
 ENV NGINX_ENVSUBST_FILTER=^MODEL_SERVER_
