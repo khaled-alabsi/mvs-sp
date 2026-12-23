@@ -70,7 +70,9 @@ vec3 beyond(vec3 rd, mat3 look) {
     float ring = log(max(off, 0.002) * (1.0 + 0.14 * sin(ang * 6.0 + time * 0.4) + 0.05 * sin(ang * 18.0 - time * 0.7)));
     float line = pow(0.5 + 0.5 * cos(ring * 11.0 + zoom * ${(2 * Math.PI / PERIOD).toFixed(6)} + time * 0.8), 8.0);
     colour += ringOf(ring * 0.55 + time * 0.05) * line * smoothstep(0.05, 0.14, off) * smoothstep(0.75, 0.25, off) * (0.22 + beat * 0.3) * heartGain;
-    colour += mix(cA, cB, 0.5 + 0.5 * rd.y) * 0.035 * smoothstep(0.1, 0.5, off);
+    // Farther from the heart the light of more shaft, so a gap is never a black hole
+    float more = soft(rd * 7.0 + vec3(0.0, 0.0, time * 0.1), vec3(512.0));
+    colour += mix(mix(cA, cB, 0.5 + 0.5 * rd.y) * 0.06, ringOf(more * 2.0) * 0.16, pow(0.5 + 0.5 * sin(more * 34.0 - time * 2.0), 4.0)) * smoothstep(0.1, 0.5, off);
     return colour;
   }
   if (body == 2) {
@@ -98,13 +100,13 @@ vec3 trace(vec3 ro, vec3 rd, mat3 look, float pixel, float start, float limit, o
   for (int i = 0; i < 140; i++) {
     vec3 p = ro + rd * t;
     d = map(p, t * pixel, trap);
-    if (d < t * pixel * (body == 0 ? 0.9 : 0.65)) { hit = true; break; }
+    if (d < t * pixel * (body == 0 ? 0.9 : 0.85)) { hit = true; break; }
     if (body == 1) {
       glowNear += exp(-max(ribDistance, 0.0) / length(p) * 500.0) * 0.0012 * smoothstep(0.15, 0.6, t);
       if (length(p) < 0.018) { sank = true; break; }
     }
     near = min(near, d / t);
-    t += d * (body == 0 ? 0.82 : 0.72);
+    t += d * 0.82;
     if (t > far) break;
   }
   // A ray that ran out of steps beside stone still shows that stone
@@ -147,9 +149,9 @@ vec3 trace(vec3 ro, vec3 rd, mat3 look, float pixel, float start, float limit, o
 
   float ao = 0.0, reach = body == 0 ? 0.012 : body == 1 ? 0.012 * r : 0.04;
   vec4 spare;
-  for (int i = 1; i <= 4; i++) {
-    float h = reach * float(i) * 1.25;
-    ao += clamp(map(p + n * h, h * 0.1, spare) / h, 0.0, 1.0) / 4.0;
+  for (int i = 1; i <= 3; i++) {
+    float h = reach * float(i) * 1.65;
+    ao += clamp(map(p + n * h, h * 0.15, spare) / h, 0.0, 1.0) / 3.0;
   }
   ao = 0.18 + 0.82 * ao * ao;
 
@@ -160,11 +162,12 @@ vec3 trace(vec3 ro, vec3 rd, mat3 look, float pixel, float start, float limit, o
   float away = length(toLamp);
   vec3 l = toLamp / away;
   float shade = 1.0, s = eps * 8.0;
-  for (int i = 0; i < 14; i++) {
-    float h = map(p + n * eps * 3.0 + l * s, s * 0.02, spare);
+  // What faces away from the lamp is dark already and casts no ray
+  for (int i = 0; i < 10 && dot(n, l) > 0.03; i++) {
+    float h = map(p + n * eps * 3.0 + l * s, s * 0.03, spare);
     shade = min(shade, 7.0 * h / s);
-    s += clamp(h, eps * 4.0, away * 0.16);
-    if (shade < 0.03 || s > min(away, body == 0 ? 1.2 : 1.0)) break;
+    s += clamp(h, eps * 6.0, away * 0.22);
+    if (shade < 0.05 || s > min(away, body == 0 ? 1.2 : 0.7)) break;
   }
   shade = clamp(shade, 0.0, 1.0);
 

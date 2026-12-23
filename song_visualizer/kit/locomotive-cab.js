@@ -25,7 +25,7 @@ export function buildCab(random, look) {
           float lick = fbm(vec2(vPlace.x * 3.4 + seed, vPlace.y * 3.0 - now * 4.2));
           float side = smoothstep(0.0, 0.34, vPlace.x) * smoothstep(1.0, 0.66, vPlace.x);
           float body = smoothstep(vPlace.y * 0.75 - 0.1, vPlace.y * 0.75 + 0.22, lick * side + 0.06) * side * (1.0 - vPlace.y);
-          gl_FragColor = vec4(mix(vec3(1.0, 0.55, 0.1), vec3(0.75, 0.08, 0.02), vPlace.y) * body * much * 0.75, 1.0);
+          gl_FragColor = vec4(mix(vec3(1.0, 0.55, 0.1), vec3(0.75, 0.08, 0.02), vPlace.y) * body * much * 0.4, 1.0);
         }`,
     }));
     mesh.scale.set(wide, tall, 1);
@@ -221,7 +221,7 @@ export function buildCab(random, look) {
     cab.visible = part === "cab";
     for (const one of [...flameList, ...doorFlames, ...mapFlames]) one.uniforms.now.value = t;
     coalHot.emissiveIntensity = 0.9 + beat * 0.9;
-    fireLight.intensity = 90 + beat * 90;
+    fireLight.intensity = 55 + beat * 45;
     doorLight.intensity = 16 + beat * 22 + hit * 24;
     doorGlow.material.color.setRGB(1, 0.36 + beat * 0.15, 0.06).multiplyScalar(0.7 + beat * 0.35);
     for (const {needle, number} of needleList) {

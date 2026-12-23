@@ -53,7 +53,8 @@ export function buildFractal({renderer, song, random}) {
   const isQuietEnd = last.level < most * 0.5 && song.seconds - last.t < 14 && song.seconds - last.t > 1.5;
   const endFrom = isQuietEnd ? Math.min(last.t, song.seconds - 6) : song.seconds - 7;      // room for the walls to open
   const dropList = song.parts.map((part, place) => ({...part, place, to: endOf(place)}))
-    .filter(({t, to, level, place}) => place && t > entryAt + 6 && to < endFrom - 3 && to - t >= 4 && to - t <= 32 && level < most * 0.7 && level < song.parts[place - 1].level - most * 0.18);
+    .filter(({t, to, level, place}) => place && t > entryAt + 6 && to < endFrom - 3 && to - t >= 4 && to - t <= 32 && level < most * 0.7 && level < song.parts[place - 1].level - most * 0.18)
+    .sort((one, two) => (two.to - two.t) - (one.to - one.t)).slice(0, 2).sort((one, two) => one.t - two.t);     // the two longest: more would repeat
   const findSlots = (share) => {
     const slotList = [];
     for (const span of song.findExtremeSpans(share)) {

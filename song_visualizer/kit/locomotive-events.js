@@ -157,7 +157,7 @@ export function buildHall(random) {
       const where = random();
       const side = random() < 0.5 ? -1 : 1;
       const item = {along: random(), wide: 1.4 + random() ** 2 * 5.5, tall: 1 + random() ** 3 * 8, turn: random() * 6};
-      if (where < 0.4) return {...item, spot: [side * (36 + random() * 90), -3, 0], lean: [(random() - 0.5) * 0.7, side * (random() * 0.6)]};
+      if (where < 0.4) return {...item, spot: [side * (58 + random() * 70), -3, 0], lean: [(random() - 0.5) * 0.7, side * (random() * 0.6)]};
       if (where < 0.7) return {...item, spot: [(random() - 0.5) * 220, 108 + random() * 30, 0], lean: [Math.PI + (random() - 0.5) * 0.7, (random() - 0.5) * 0.7]};
       return {...item, spot: [side * (120 + random() * 25), random() * 95, 0], lean: [(random() - 0.5) * 0.8, side * (1.2 + random() * 0.6)]};
     });

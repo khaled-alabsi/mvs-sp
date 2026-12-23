@@ -52,7 +52,13 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("orbit", "a girl in a space suit rides a flying board from one small planet to the next; in loud parts everything floats, "
                          "planets hit each other or she spins them all around her"),
                ("doodle", "two hand-drawn doodles dance through a sketchbook that fills up with drawings; in loud parts the pages race by as a flipbook, "
-                          "spilled ink becomes a neon city or the doodles climb off the page into the room"))
+                          "spilled ink becomes a neon city or the doodles climb off the page into the room"),
+               ("thunder", "two giant bronze hands rise from a frozen lake and hold a storm; in loud parts they lift mountains, clap the clouds apart "
+                           "or tear the night open to the sun"),
+               ("locomotive", "a burning steam train that lays its own track; in loud parts it breaks through a mountain, leaps a canyon "
+                              "or outruns a falling bridge"),
+               ("fractal", "an endless zoom into a living 3D fractal world, coloured and eerie; in the drops a mouth opens in its wall "
+                           "and the same world waits inside"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

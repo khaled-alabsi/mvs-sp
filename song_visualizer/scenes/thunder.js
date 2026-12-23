@@ -976,7 +976,8 @@ export function buildThunder({renderer, song, random}) {
       lake.uniforms.frozen.value = smooth(RISE[1] - 2, RISE[0] + 1, t);
       // In a tall picture these views would end in an empty dark plain: there the lake reaches to the camera, with floes, mirrored hands and
       // strings, and lamp villages on it
-      nearFill = isTall && ["wake", "far", "front", "ice", "sky","drumFront", "drumLow", "drumHigh"].includes(shotAt(beat).view);
+      nearFill = isTall && ["wake", "far", "front", "ice", "sky","drumFront", "drumLow", "drumHigh"].includes(shotAt(beat).view)
+        && !(shotAt(beat).view === "front" && !(bridge && t > bridge.from - 0.5 && t < bridge.to));
       lake.mesh.scale.set(nearFill ? 1.5 : 1, 1, nearFill ? 2.9 : 1);
       lake.uniforms.mirror.value = nearFill ? smooth(RISE[0] - 14, RISE[0] - 8, t) : 0;
       lake.uniforms.strung.value = smooth(RISE[1] - 7, RISE[1] + 1, t);

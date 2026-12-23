@@ -319,8 +319,8 @@ export function buildTrack(random, look) {
           const share = (z - front) / 9;
           if (share > 1 || !lay) hide();
           else {
-            spot.position.y += share * share * 1.1;
-            spot.rotation.x = -Math.atan(share * 2.2 / 9);
+            spot.position.y += share * share * 0.3;
+            spot.rotation.x = -Math.atan(share * 0.6 / 9);
           }
         }
         place(mesh, index);
