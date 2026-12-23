@@ -1,8 +1,8 @@
-// A flood of rats with glowing eyes climbs a tower city from the sewers to the floor of the stone kings. One rat leads: larger, scarred, a torn ear,
+// A flood of rabbits with glowing eyes climbs a tower city from the sewers to the floor of the stone kings. One rabbit leads: larger, scarred, a torn ear,
 // a small broken crown of iron; the camera finds him again on every level. The windows of the tower and of the city round it, and the chimneys that
 // breathe fire, are the equalizer. In two of the loudest parts of the song one thing each happens, in an order `random` picks: the swarm piles up
-// into one colossal rat that rises out of the clouds and bites a king's head off, or the stone kings stand up, strike, and are pulled down. At the end
-// the rats sit on the empty thrones at sunrise, the leader on the highest one under a gold crown far too big for him.
+// into one colossal rabbit that rises out of the clouds and bites a king's head off, or the stone kings stand up, strike, and are pulled down. At the end
+// the rabbits sit on the empty thrones at sunrise, the leader on the highest one under a gold crown far too big for him.
 import * as THREE from "three";
 import {MeshSurfaceSampler} from "three/addons/math/MeshSurfaceSampler.js";
 import {buildDebris, buildFireballs} from "../kit/arsenal.js";
@@ -13,13 +13,13 @@ import {buildBolts, buildEyeRiver, buildRain, buildShafts, buildSmoke} from "../
 import {buildBanner, buildCat, buildChandelier, buildCoins, buildRavens} from "../kit/swarm-guests.js";
 import {buildSummit} from "../kit/swarm-summit.js";
 import {buildKing, buildStone, buildThrone} from "../kit/swarm-kings.js";
-import {buildLeader, buildPack, buildRatGeometry, buildRatLook, buildRatMaterial} from "../kit/swarm-rat.js";
+import {buildLeader, buildPack, buildRabbitGeometry, buildRabbitLook, buildRabbitMaterial} from "../kit/swarm-rabbit.js";
 import {PIPES, PIPE_OUT, RAMP_WIDE, SUMMIT, TURN, angleAt, buildTower, radiusAt, rampAt, spotAt} from "../kit/swarm-tower.js";
 
 const STEPS = 60;                // a second, in which the way of the swarm is added up
-const RAT = 1.25;                // the size of one rat of the flood
+const RABBIT = 1.25;                // the size of one rabbit of the flood
 const LEADER = 2.3;
-const NEAR = 16;                 // a rat nearer than this is drawn in full detail
+const NEAR = 16;                 // a rabbit nearer than this is drawn in full detail
 const MIDDLE = 62;               // and nearer than this in middle detail
 const EVENT_LONGEST = 28.5;
 const GIANT = 7.4;
@@ -137,8 +137,8 @@ export function buildSwarm({renderer, song, random}) {
       up.crossVectors(forward, right);
       data.set([at.x, at.y, at.z, right.x, right.y, right.z, up.x, up.y, up.z, forward.x, forward.y, forward.z], number * 12);
     });
-    const ratList = Array.from({length: count}, () => ({u: random(), across: (random() - 0.5) * wide, fast: 0.75 + random() * 0.55, seed: random(), size: size * (0.72 + random() * 0.6), high: random() ** 3}));
-    return {data, long, ratList, speed, group};
+    const rabbitList = Array.from({length: count}, () => ({u: random(), across: (random() - 0.5) * wide, fast: 0.75 + random() * 0.55, seed: random(), size: size * (0.72 + random() * 0.6), high: random() ** 3}));
+    return {data, long, rabbitList, speed, group};
   };
   const streamList = [];
   const stream = (options) => streamList.push(buildStream(options));
@@ -183,7 +183,7 @@ export function buildSwarm({renderer, song, random}) {
       return {at: spotAt(angle, 5 + ring * 4.1 + Math.sin(angle * 4 + ring * 2) * 1.7, SUMMIT), normal: UP};
     }});
   }
-  // Ropes between the houses of the slums, with rats on them
+  // Ropes between the houses of the slums, with rabbits on them
   const ropeMaterial = new THREE.MeshStandardMaterial({color: 0x8a6238, roughness: 0.9});
   const ropes = [[0.55, 58, -0.35, 63], [-0.2, 52, -0.9, 49], [1.2, 66, 0.5, 70], [-0.6, 68, 0.3, 64]].map(([a1, y1, a2, y2]) => {
     const [from, to] = [spotAt(a1, radiusAt(y1) + 11, y1), spotAt(a2, radiusAt(y2) + 11, y2)];
@@ -234,9 +234,9 @@ export function buildSwarm({renderer, song, random}) {
     return {x: -3.2 + high * 2.6 + Math.sin(high * 9) * 0.5 + (random() + random() - 1) * wide, y: high * 12, z: gate.z + 0.6 + (1 - high) ** 1.5 * 3.4 * random() + random() * 0.8, high, seed: random(), turn: (random() - 0.5) * 2.2, size: 1.05 + random() * 0.55};
   });
 
-  const look_ = buildRatLook();
-  const ratMaterial = buildRatMaterial(look_);
-  const packs = [buildPack(buildRatGeometry(2), ratMaterial, 420), buildPack(buildRatGeometry(1), ratMaterial, 3600), buildPack(buildRatGeometry(0), ratMaterial, 12000)];
+  const look_ = buildRabbitLook();
+  const rabbitMaterial = buildRabbitMaterial(look_);
+  const packs = [buildPack(buildRabbitGeometry(2), rabbitMaterial, 420), buildPack(buildRabbitGeometry(1), rabbitMaterial, 3600), buildPack(buildRabbitGeometry(0), rabbitMaterial, 12000)];
   scene.add(...packs);
   const leader = buildLeader(look_, random);
   scene.add(leader.group);
@@ -251,7 +251,7 @@ export function buildSwarm({renderer, song, random}) {
   const followList = Array.from({length: 130}, () => ({back: 1.2 + random() ** 1.3 * 16, across: (random() - 0.5) * 4.6, seed: random(), size: 0.75 + random() * 0.6}));
   const flungList = Array.from({length: 150}, () => ({turn: random() * Math.PI * 2, speed: 5 + random() * 16, up: 9 + random() * 20, seed: random(), size: 0.8 + random() * 0.7}));
 
-  // 5. The floor of the kings: thrones, kings, the rats that climb them
+  // 5. The floor of the kings: thrones, kings, the rabbits that climb them
   const kingStone = buildStone(0xd2c9bc, {vein: 0.5, grain: 0.85, rough: 0.34, grime: 0.55, fire: {value: 0}});
   const fire = {value: 0};
   const kingMaterials = {
@@ -264,7 +264,7 @@ export function buildSwarm({renderer, song, random}) {
     throne: buildStone(0x514b55, {vein: 0.35, grain: 0.9, rough: 0.45, grime: 0.8}),
   };
   kingStone.dispose();
-  const crawlers = buildRatGeometry(1);
+  const crawlers = buildRabbitGeometry(1);
   const kingList = KING_ANGLES.map((angle, number) => {
     const home = spotAt(angle, KING_RADIUS, SUMMIT + (number ? 0 : DAIS));
     const throne = buildThrone(kingMaterials);
@@ -278,13 +278,13 @@ export function buildSwarm({renderer, song, random}) {
     }
     const king = buildKing(kingMaterials, random, number);
     scene.add(throne, king.group);
-    // Rats that run up him: placed on his own parts, so they go where he goes
+    // Rabbits that run up him: placed on his own parts, so they go where he goes
     const coats = [];
     for (const part of [king.neck.parent, ...king.armList.flatMap((arm) => [arm.shoulder, arm.elbow])]) {
       const skin = part.children.find((child) => child.isMesh);
       const sampler = new MeshSurfaceSampler(skin).setRandomGenerator(random).build();
       const count = part === king.neck.parent ? 320 : 80;
-      const pack = buildPack(crawlers, ratMaterial, count);
+      const pack = buildPack(crawlers, rabbitMaterial, count);
       const spot = new THREE.Vector3();
       const normal = new THREE.Vector3();
       const itemList = Array.from({length: count}, () => {
@@ -331,8 +331,8 @@ export function buildSwarm({renderer, song, random}) {
   const coins = buildCoins(46, random, materials.gold);
   const chandelier = buildChandelier(materials.gold, glowPicture);
   const banner = buildBanner();
-  const guestRats = buildPack(buildRatGeometry(1), ratMaterial, 260);        // the rats on the chandelier and the banner
-  scene.add(ravens.group, cat.group, coins, chandelier.group, banner.group, guestRats);
+  const guestRabbits = buildPack(buildRabbitGeometry(1), rabbitMaterial, 260);        // the rabbits on the chandelier and the banner
+  scene.add(ravens.group, cat.group, coins, chandelier.group, banner.group, guestRabbits);
   const beams = new THREE.Group();
   for (let number = 0; number < 2; number += 1) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 26), materials.timber);
@@ -728,7 +728,7 @@ export function buildSwarm({renderer, song, random}) {
   let cone = 0;
   let lensGap = 2.4;
 
-  // One rat into the pack of its distance, unless the camera cannot see it
+  // One rabbit into the pack of its distance, unless the camera cannot see it
   const put = (x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, scale, step, gait, seed) => {
     const [dx, dy, dz] = [x - eye.x, y - eye.y, z - eye.z];
     const far = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -746,28 +746,28 @@ export function buildSwarm({renderer, song, random}) {
 
   function drawFlood(t, shot, now, lead) {
     const way = wayAt(t);
-    const bigger = RAT * (shot.size ?? 1);
+    const bigger = RABBIT * (shot.size ?? 1);
     const clear = shot.clear ?? 0;
-    lensGap = shot.close ? 5.4 : 2.4;                     // no rat of the flood in front of the leader's face
+    lensGap = shot.close ? 5.4 : 2.4;                     // no rabbit of the flood in front of the leader's face
     for (const pack of packs) pack.begin();
     eyeRiver.begin();
     for (const item of streamList) {
       if (!shot.groups.includes(item.group)) continue;
-      const {data, long, ratList, speed} = item;
+      const {data, long, rabbitList, speed} = item;
       const onFloor = item.group === "summit" || item.group === "middle";
       const appear = item.group === "pipes" ? smooth(0.6, 9, t) : item.group === "summit" || item.group === "middle" ? summitAmount(t) : 1;
-      const count = Math.floor(ratList.length * appear);
+      const count = Math.floor(rabbitList.length * appear);
       for (let number = 0; number < count; number += 1) {
-        const rat = ratList[number];
-        let share = (rat.u + (way * speed * rat.fast) / long) % 1;
+        const rabbit = rabbitList[number];
+        let share = (rabbit.u + (way * speed * rabbit.fast) / long) % 1;
         if (share < 0) share += 1;
         const at = share * (SAMPLES - 1);
         const one = Math.min(SAMPLES - 2, at | 0);
         const mixed = at - one;
         const a = one * 12;
         const b = a + 12;
-        const across = rat.across;
-        const jump = now.kick * (rat.seed > 0.82 ? 2.1 : 0.22) * Math.sin(Math.PI * clamp(now.kickAge * 3.2)) + rat.high * 0.35;
+        const across = rabbit.across;
+        const jump = now.kick * (rabbit.seed > 0.82 ? 2.1 : 0.22) * Math.sin(Math.PI * clamp(now.kickAge * 3.2)) + rabbit.high * 0.35;
         const x = data[a] + (data[b] - data[a]) * mixed + data[a + 3] * across + data[a + 6] * jump;
         const y = data[a + 1] + (data[b + 1] - data[a + 1]) * mixed + data[a + 4] * across + data[a + 7] * jump;
         const z = data[a + 2] + (data[b + 2] - data[a + 2]) * mixed + data[a + 5] * across + data[a + 8] * jump;
@@ -775,26 +775,26 @@ export function buildSwarm({renderer, song, random}) {
         if (onFloor && summit.isBroken(t, x, z)) continue;
         const sense = speed < 0 ? -1 : 1;
         put(x, y, z, data[a + 3] * sense, data[a + 4] * sense, data[a + 5] * sense, data[a + 6], data[a + 7], data[a + 8], data[a + 9] * sense, data[a + 10] * sense, data[a + 11] * sense,
-            bigger * rat.size, (way * 5.2 * rat.fast) / rat.size + rat.seed * 40, 1, rat.seed);
+            bigger * rabbit.size, (way * 5.2 * rabbit.fast) / rabbit.size + rabbit.seed * 40, 1, rabbit.seed);
       }
     }
     if (shot.groups.includes("heap")) {
       const grown = 0.45 + 0.55 * smooth(spanList[0].to, spanList[0].to + 12, t);
-      for (const rat of heapList) {
-        if (rat.high > grown) continue;
-        const scrabble = Math.sin(t * (4 + rat.seed * 5) + rat.seed * 50);
-        const y = gate.y + rat.y * 1.0 + Math.max(0, scrabble) * 0.4 + now.kick * rat.seed * 0.6;
-        const x = rat.x + Math.sin(t * 1.7 + rat.seed * 30) * 0.3;
-        if (clear && (x - leaderSpot.x) ** 2 + (y - leaderSpot.y) ** 2 + (rat.z - leaderSpot.z) ** 2 < clear * clear * 0.6) continue;
+      for (const rabbit of heapList) {
+        if (rabbit.high > grown) continue;
+        const scrabble = Math.sin(t * (4 + rabbit.seed * 5) + rabbit.seed * 50);
+        const y = gate.y + rabbit.y * 1.0 + Math.max(0, scrabble) * 0.4 + now.kick * rabbit.seed * 0.6;
+        const x = rabbit.x + Math.sin(t * 1.7 + rabbit.seed * 30) * 0.3;
+        if (clear && (x - leaderSpot.x) ** 2 + (y - leaderSpot.y) ** 2 + (rabbit.z - leaderSpot.z) ** 2 < clear * clear * 0.6) continue;
         const lean = 1.05;                                             // they climb, noses up
-        forward.set(Math.sin(rat.turn) * 0.45, Math.sin(lean), -Math.cos(lean) * 0.8).normalize();
+        forward.set(Math.sin(rabbit.turn) * 0.45, Math.sin(lean), -Math.cos(lean) * 0.8).normalize();
         right.set(1, 0, 0).addScaledVector(forward, -forward.x).normalize();
         up.crossVectors(forward, right);
         if (up.z < 0) { up.negate(); right.negate(); }
-        put(x, y, rat.z, right.x, right.y, right.z, up.x, up.y, up.z, forward.x, forward.y, forward.z, bigger * rat.size, t * 11 + rat.seed * 40, 0.75, rat.seed);
+        put(x, y, rabbit.z, right.x, right.y, right.z, up.x, up.y, up.z, forward.x, forward.y, forward.z, bigger * rabbit.size, t * 11 + rabbit.seed * 40, 0.75, rabbit.seed);
       }
     }
-    if (shot.groups.includes("throne")) {          // the rats that sit on the empty thrones
+    if (shot.groups.includes("throne")) {          // the rabbits that sit on the empty thrones
       for (const king of kingList) {
         for (let number = 0; number < 46; number += 1) {
           const seed = ((number * 0.618 + king.number * 0.37) % 1);
@@ -806,13 +806,13 @@ export function buildSwarm({renderer, song, random}) {
           spot.set(x, y, z).applyAxisAngle(UP, king.angle + Math.PI).add(king.home);
           const yaw = king.angle + Math.PI + Math.sin(seed * 40 + Math.floor(t * 1.3 + seed * 5)) * 0.9;
           const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-          put(spot.x, spot.y + now.kick * (seed > 0.7 ? 0.6 : 0), spot.z, cos, 0, -sin, 0, 1, 0, sin, 0, cos, RAT * 0.9, t * 2 + seed * 30, 0.05, seed);
+          put(spot.x, spot.y + now.kick * (seed > 0.7 ? 0.6 : 0), spot.z, cos, 0, -sin, 0, 1, 0, sin, 0, cos, RABBIT * 0.9, t * 2 + seed * 30, 0.05, seed);
         }
       }
     }
     if (lead && shot.followers) drawFollowers(t, shot, lead);
     if (shot.groups.includes("summit")) drawFlung(t);
-    if (shot.follow && giant.group.visible) {               // rats that lose their hold and drop off the giant, small against it
+    if (shot.follow && giant.group.visible) {               // rabbits that lose their hold and drop off the giant, small against it
       for (let number = 0; number < 90; number += 1) {
         const item = flungList[number];
         const fall = (item.seed + t * (0.22 + (number % 7) * 0.02)) % 1;
@@ -820,7 +820,7 @@ export function buildSwarm({renderer, song, random}) {
         const [x, z] = [headSpot.x + side * (8 + (number % 9) * 3) + sin * item.speed * 0.7, headSpot.z + cos * item.speed];
         const tumble = fall * 14 + number;
         put(x, headSpot.y - 6 - fall * fall * 60, z, cos, 0, -sin, -sin * Math.sin(tumble), Math.cos(tumble), -cos * Math.sin(tumble), sin * Math.cos(tumble), Math.sin(tumble), cos * Math.cos(tumble),
-            RAT * 1.5 * item.size, t * 16 + number, 1, item.seed);
+            RABBIT * 1.5 * item.size, t * 16 + number, 1, item.seed);
       }
     }
     for (const pack of packs) pack.end();
@@ -848,11 +848,11 @@ export function buildSwarm({renderer, song, random}) {
       right.crossVectors(UP, spot2).normalize();
       up.crossVectors(spot2, right);
       const hop = Math.abs(Math.sin(t * (5 + item.seed * 3) + item.seed * 40)) * 0.18 * big / LEADER;
-      put(spot.x, spot.y + hop, spot.z, right.x, right.y, right.z, up.x, up.y, up.z, spot2.x, spot2.y, spot2.z, RAT * item.size * Math.sqrt(big / LEADER), t * 13 + item.seed * 40, 1, item.seed);
+      put(spot.x, spot.y + hop, spot.z, right.x, right.y, right.z, up.x, up.y, up.z, spot2.x, spot2.y, spot2.z, RABBIT * item.size * Math.sqrt(big / LEADER), t * 13 + item.seed * 40, 1, item.seed);
     }
   }
 
-  // Rats thrown up by every blow that breaks the floor, tumbling
+  // Rabbits thrown up by every blow that breaks the floor, tumbling
   function drawFlung(t) {
     for (const blow of breakList) {
       const age = t - blow.t;
@@ -865,12 +865,12 @@ export function buildSwarm({renderer, song, random}) {
         const [sin, cos] = [Math.sin(item.turn), Math.cos(item.turn)];
         const tumble = age * 7 + item.seed * 6;
         const [tip_, level] = [Math.sin(tumble), Math.cos(tumble)];
-        put(blow.x + sin * item.speed * age, y, blow.z + cos * item.speed * age, cos, 0, -sin, -sin * tip_, level, -cos * tip_, sin * level, tip_, cos * level, RAT * 1.3 * item.size, t * 15 + item.seed * 40, 1, item.seed);
+        put(blow.x + sin * item.speed * age, y, blow.z + cos * item.speed * age, cos, 0, -sin, -sin * tip_, level, -cos * tip_, sin * level, tip_, cos * level, RABBIT * 1.3 * item.size, t * 15 + item.seed * 40, 1, item.seed);
       }
     }
   }
 
-  // How many rats are on the floor of the kings: they flood it in the events and stay
+  // How many rabbits are on the floor of the kings: they flood it in the events and stay
   const summitAmount = (t) => Math.max(...eventList.map((event) => smooth(event.from, event.from + 9, t) * (event.isFinal ? 1 : 1 - smooth(event.to, event.to + 1, t))), t > takeFrom ? 0.45 : t > finalEvent.to ? 0.3 : 0.12);
 
   // The giant: where its mouth is, how whole it is, and what its head does
@@ -898,7 +898,7 @@ export function buildSwarm({renderer, song, random}) {
     const bite = biteAt - event.from;
     const long = event.long;
     const fade = smooth(long - 3.6, long - 0.2, e);
-    const gather = 0.22 + smooth(1.4, Math.min(6, long * 0.24), e) * 0.78 - fade;        // rivers of rats at once, the body after the head
+    const gather = 0.22 + smooth(1.4, Math.min(6, long * 0.24), e) * 0.78 - fade;        // rivers of rabbits at once, the body after the head
     const roarAt = long * 0.17;
     const roar = Math.max(smooth(roarAt, roarAt + 0.6, e) * (1 - smooth(long * 0.3, long * 0.36, e)), smooth(bite + 5.2, bite + 5.8, e) * (1 - smooth(long - 2.5, long - 1.5, e)));
     const open = Math.max(roar, smooth(bite - 2.2, bite - 0.7, e) * (1 - smooth(bite - 0.08, bite + 0.05, e)), e > bite && e < bite + 5.2 ? 0.34 : 0) + now.kick * 0.12;
@@ -1021,7 +1021,7 @@ export function buildSwarm({renderer, song, random}) {
       });
       ravens.show(t, now.kick);
     }
-    if (guest === "cat") {                                  // it faces the rats on the beams and backs away from them
+    if (guest === "cat") {                                  // it faces the rabbits on the beams and backs away from them
       const back = smooth(0.7, 2.8, since);
       spotAt(0.11, 37.1 + back * 3.4, 54.35, cat.group.position);
       cat.group.rotation.y = 0.11 + Math.PI - 0.95;
@@ -1034,7 +1034,7 @@ export function buildSwarm({renderer, song, random}) {
       const y = mix(162, 152, share);
       return into.copy(rampAt(y, 0.55 + acrossCoin / RAMP_WIDE * 0.6)).setY(y - 0.1);
     });
-    guestRats.begin();
+    guestRabbits.begin();
     if (guest === "chandelier") {
       spotAt(0, 34, 171, chandelier.group.position);
       chandelier.show(t, {beat: now.beat, sway: 0.7 + now.intensity});
@@ -1070,10 +1070,10 @@ export function buildSwarm({renderer, song, random}) {
         rideOn(banner.group.matrixWorld, spot.set((u - 0.5) * 6, (v - 0.5) * 14, z + face * 0.12), spot2.set(Math.sin(number) * 0.25, 1, 0), 0.6 + seed * 0.4, t * 12 + number, seed, face);
       }
     }
-    guestRats.end();
+    guestRabbits.end();
   }
 
-  // A rat on a moving thing: its place and the way it runs are in the thing's own measure
+  // A rabbit on a moving thing: its place and the way it runs are in the thing's own measure
   function rideOn(world, at, way, scale, step, seed, face = 0) {
     forward.copy(way).normalize();
     if (face) up.set(0, 0, face);
@@ -1081,8 +1081,8 @@ export function buildSwarm({renderer, song, random}) {
     up.addScaledVector(forward, -up.dot(forward)).normalize();
     if (up.lengthSq() < 0.5) up.set(1, 0, 0).addScaledVector(forward, -forward.x).normalize();
     right.crossVectors(up, forward);
-    matrix.makeBasis(right, up, forward).scale(size.setScalar(RAT * scale)).setPosition(at).premultiply(world);
-    guestRats.add(matrix, step, 1, seed);
+    matrix.makeBasis(right, up, forward).scale(size.setScalar(RABBIT * scale)).setPosition(at).premultiply(world);
+    guestRabbits.add(matrix, step, 1, seed);
   }
 
   const kingWorld = new THREE.Vector3();
@@ -1123,7 +1123,7 @@ export function buildSwarm({renderer, song, random}) {
     gauge ??= buildGauge();
     const hidden = [];
     const hide = (object) => { if (object?.visible) { object.visible = false; hidden.push(object); } };
-    [leader.group, giant?.group, bigHolder, ravens.group, cat.group, coins, chandelier.group, banner.group, guestRats, tower.sky, shafts.group, smoke.mesh, rain.mesh, bolts.group, blazes, sparks].forEach(hide);
+    [leader.group, giant?.group, bigHolder, ravens.group, cat.group, coins, chandelier.group, banner.group, guestRabbits, tower.sky, shafts.group, smoke.mesh, rain.mesh, bolts.group, blazes, sparks].forEach(hide);
     scene.traverse((object) => {
       if (object.isSprite || object.isPoints || object.isLine || (object.isMesh && (object.material.transparent || object.geometry.attributes.aPart))) hide(object);
     });
@@ -1213,8 +1213,8 @@ export function buildSwarm({renderer, song, random}) {
     bigHolder.visible = Boolean(shot.crowned && lead);
     if (bigHolder.visible) {
       const land = 1 - smooth(0.2, 1.5, t - shotList.find((item) => item.crowned).t);
-      bigHolder.position.copy(lead.at).addScaledVector(up, shot.big * 0.53 + land * 7).addScaledVector(forward, shot.big * 0.27);
-      bigHolder.scale.setScalar(shot.big * 0.15);
+      bigHolder.position.copy(lead.at).addScaledVector(up, shot.big * 0.51 + land * 7).addScaledVector(forward, shot.big * 0.32);        // round the roots of his ears
+      bigHolder.scale.set(shot.big * 0.1, shot.big * 0.052, shot.big * 0.1);        // flat, so his ears rise above its points
       bigHolder.quaternion.setFromRotationMatrix(matrix.makeBasis(right, up, forward));
       bigHolder.rotateZ(0.26 + Math.sin(t * 2.2) * 0.04 + beat * 0.05).rotateX(-0.1);
     }

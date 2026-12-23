@@ -38,7 +38,7 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("forge", "a ride down the endless shaft of a buried forge; in loud parts molten iron bursts out or a giant king of rock and iron wakes"),
                ("thorns", "two giant stags of thorns who face each other over a glass heart; in loud parts it burns, they clash or a forest of thorns breaks out"),
                ("abyss", "a diver in an old brass suit who sinks into the deep sea; in loud parts a monster hunts him or a volcano throws him up"),
-               ("swarm", "thousands of rats who climb a tower of kings; in loud parts they become one giant rat or tear the kings from their thrones"),
+               ("swarm", "thousands of rabbits who climb a tower of kings; in loud parts they become one giant rabbit or tear the kings from their thrones"),
                ("bull", "a giant bull of black porcelain whose cracks fill with gold; in loud parts the ground splits under him or he runs through towers"),
                ("maw", "a beast of scrap metal that eats the world and grows with every bite; in loud parts it swallows a city block, a storm or the moon"),
                ("drums", "an army of iron drummers in a black fortress; in loud parts a red wave floods the yard, the walls burst or they become one giant"),

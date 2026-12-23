@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildStone} from "./swarm-kings.js";
-import {ball, loft} from "./swarm-rat.js";
+import {ball, loft} from "./swarm-rabbit.js";
 import {roughBox} from "./swarm-rough.js";
 import {clamp, mix} from "./song.js";
 

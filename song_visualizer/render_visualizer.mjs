@@ -58,7 +58,9 @@ if (options.card) {
 const browser = await chromium.launch({args: ["--allow-file-access-from-files", `--use-angle=${drawnBy}`, "--enable-gpu", "--ignore-gpu-blocklist", ...cardArguments]});
 const page = await browser.newPage({viewport: {width, height}});
 const errorList = [];
-page.on("pageerror", (error) => errorList.push(error.stack ?? String(error)));
+const pageFailed = new Promise((resolve) => {        // a script with a mistake in it never starts, so nobody waits for it
+  page.on("pageerror", (error) => { errorList.push(error.stack || String(error)); resolve(); });
+});
 page.on("console", (message) => message.type() === "error" && errorList.push(message.text()));
 const stopOnError = async () => {
   if (!errorList.length) return;
@@ -67,7 +69,7 @@ const stopOnError = async () => {
   process.exit(1);
 };
 await page.goto(pathToFileURL(pageFile).href);
-await page.waitForFunction(() => window.visualizer, null, {timeout: 300000}).catch(() => errorList.push("the page did not start"));
+await Promise.race([pageFailed, page.waitForFunction(() => window.visualizer, null, {timeout: 300000}).catch(() => errorList.push("the page did not start"))]);
 await stopOnError();
 const plan = await page.evaluate(([song, scenes, seed]) => window.visualizer.load(song, scenes, seed), [features, options.scenes, Number(options.seed)])
   .catch((error) => errorList.push(error.message));

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {MeshSurfaceSampler} from "three/addons/math/MeshSurfaceSampler.js";
-import {ball, loft} from "./swarm-rat.js";
+import {ball, loft} from "./swarm-rabbit.js";
 import {NOISE} from "./swarm-kings.js";
 
 const bare = (geometry) => {

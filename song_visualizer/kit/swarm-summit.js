@@ -120,7 +120,7 @@ export function buildSummit({high, materials, random, breakList, holdList, toppl
     for (let link = 0; link < links; link += 1) put(new THREE.TorusGeometry(0.55, 0.14, 6, 12).rotateY(link % 2 ? Math.PI / 2 : 0), materials.iron, angle, 41.5, high - 3 - link * 0.85);
   }
 
-  // Whether the slab at a place is gone, so that no rat stands on air
+  // Whether the slab at a place is gone, so that no rabbit stands on air
   const firstOf = RINGS.map((_, ring) => RINGS.slice(0, ring).reduce((sum, [, , count]) => sum + count, 0));
   const isBroken = (t, x, z) => {
     const far = Math.hypot(x, z);

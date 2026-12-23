@@ -2,7 +2,7 @@
 // seated he is about 26 high. Gold light burns in the cracks when `fire` rises.
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
-import {ball, loft} from "./swarm-rat.js";
+import {ball, loft} from "./swarm-rabbit.js";
 import {wear} from "./swarm-rough.js";
 import {clamp, mix} from "./song.js";
 

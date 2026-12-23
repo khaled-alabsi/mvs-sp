@@ -153,7 +153,7 @@ export function buildBolts(random, count = 6) {
   }};
 }
 
-// The flood from far away: a pair of glowing eyes and a warm glint at the place of every rat
+// The flood from far away: a pair of glowing eyes and a warm glint at the place of every rabbit
 export function buildEyeRiver(most = 9000) {
   const spotList = new THREE.BufferAttribute(new Float32Array(most * 3), 3);
   const seedList = new THREE.BufferAttribute(new Float32Array(most), 1);
