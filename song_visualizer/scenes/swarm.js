@@ -9,7 +9,9 @@ import {buildDebris, buildFireballs} from "../kit/arsenal.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildGiant, buildGlowPicture} from "../kit/swarm-giant.js";
+import {buildBolts, buildEyeRiver, buildRain, buildShafts, buildSmoke} from "../kit/swarm-fx.js";
 import {buildBanner, buildCat, buildChandelier, buildCoins, buildRavens} from "../kit/swarm-guests.js";
+import {buildSummit} from "../kit/swarm-summit.js";
 import {buildKing, buildStone, buildThrone} from "../kit/swarm-kings.js";
 import {buildLeader, buildPack, buildRatGeometry, buildRatLook, buildRatMaterial} from "../kit/swarm-rat.js";
 import {PIPES, PIPE_OUT, RAMP_WIDE, SUMMIT, TURN, angleAt, buildTower, radiusAt, rampAt, spotAt} from "../kit/swarm-tower.js";
@@ -28,12 +30,12 @@ const DAIS = 3.2;                // the first throne stands higher by so much
 
 // The light of each part of the climb. sun: where it stands. key: the light from the front, rim: from behind.
 const MOODS = {
-  sewer: {top: 0x04141a, low: 0x1b4a44, fog: 0x0a2422, dense: 0.0042, sky: 0x4f9c8e, ground: 0x1a120a, hemi: 1.25, key: 0x9fd8c8, keyPower: 1.5, rim: 0xffa050, rimPower: 2.2, sun: 0x3a6a5a, way: [0.3, 0.55, -1], lamp: 0xffa042, fur: [0.55, 0.85, 0.75], eye: [1, 0.55, 0.04], cloud: [0x0d2a2a, 0x3f7a70], stars: 0.6},
-  slums: {top: 0x150a33, low: 0x7a3450, fog: 0x2b1634, dense: 0.0038, sky: 0x8d6ab8, ground: 0x3a160a, hemi: 1.15, key: 0xffb070, keyPower: 1.8, rim: 0x7a8cff, rimPower: 2.4, sun: 0xff6a3a, way: [-0.6, 0.12, -1], lamp: 0xff8a2a, fur: [0.55, 0.5, 1], eye: [1, 0.2, 0.04], cloud: [0x2a163c, 0xc46a6a], stars: 0.8},
-  wall: {top: 0x030a24, low: 0x1f4a8a, fog: 0x0d1a3a, dense: 0.0036, sky: 0x5a80d0, ground: 0x2a0e0a, hemi: 1.15, key: 0xa8c4ff, keyPower: 2.1, rim: 0xff5a28, rimPower: 2.2, sun: 0x9ab8ff, way: [0.45, 0.42, -1], lamp: 0xff5a1a, fur: [0.45, 0.65, 1.1], eye: [1, 0.12, 0.03], cloud: [0x101c40, 0x6c8ccc], stars: 1.2},
-  marble: {top: 0x141640, low: 0xb8743c, fog: 0x3c2838, dense: 0.0029, sky: 0xc8b0d8, ground: 0x6a3820, hemi: 0.85, key: 0xffcc80, keyPower: 1.65, rim: 0x9090e0, rimPower: 1.3, sun: 0xffa850, way: [-0.7, 0.2, -0.7], lamp: 0xffc060, fur: [1, 0.72, 0.4], eye: [1, 0.18, 0.03], cloud: [0x34244c, 0xd89060], stars: 0.6},
+  sewer: {top: 0x072230, low: 0x3f8a80, fog: 0x1d5a50, dense: 0.0085, sky: 0x8fe0d0, ground: 0x1f6a48, hemi: 1.9, key: 0xffc080, keyPower: 2.2, rim: 0xc0f0ff, rimPower: 5.5, sun: 0x9fe8d8, way: [0.3, 0.55, -1], lamp: 0xffa042, fur: [0.8, 1.2, 1.1], eye: [1, 0.6, 0.04], cloud: [0x153c3c, 0x6fb8a8], stars: 0.6, shaft: 0x8fe8d0, shaftPower: 0.42},
+  slums: {top: 0x1c1448, low: 0xb0586a, fog: 0x5a3466, dense: 0.0065, sky: 0xb090e0, ground: 0x8a4a18, hemi: 1.8, key: 0xffb868, keyPower: 3, rim: 0xa8c4ff, rimPower: 4.8, sun: 0xd8e4ff, way: [-0.6, 0.3, -1], lamp: 0xff8a2a, fur: [0.8, 0.85, 1.5], eye: [1, 0.25, 0.04], cloud: [0x3c2458, 0xe8968a], stars: 0.8, shaft: 0xffb060, shaftPower: 0.26},
+  wall: {top: 0x081436, low: 0x4a78c8, fog: 0x2c4484, dense: 0.0062, sky: 0x90b0ff, ground: 0x6a2c10, hemi: 1.7, key: 0xff9850, keyPower: 2.8, rim: 0xd0e4ff, rimPower: 5, sun: 0xcfe0ff, way: [0.45, 0.42, -1], lamp: 0xff6a1a, fur: [0.75, 1, 1.6], eye: [1, 0.16, 0.03], cloud: [0x1a2c60, 0xa8c0f0], stars: 1.2, shaft: 0x90b8ff, shaftPower: 0.34},
+  marble: {top: 0x3a64b8, low: 0xf0c078, fog: 0xb08458, dense: 0.0032, sky: 0xfff0d8, ground: 0x905c2c, hemi: 1.5, key: 0xffecc8, keyPower: 2.7, rim: 0xffd080, rimPower: 2.4, sun: 0xfff0b8, way: [-0.7, 0.35, -0.6], lamp: 0xffc060, fur: [1.1, 0.8, 0.45], eye: [1, 0.2, 0.03], cloud: [0x946850, 0xf0d8ac], stars: 0, shaft: 0xffd890, shaftPower: 0.17},
   summit: {top: 0x0b0a2c, low: 0x8a4a7a, fog: 0x2c1c40, dense: 0.0025, sky: 0x8a80c8, ground: 0x4a2a18, hemi: 1.0, key: 0xffd4a0, keyPower: 2.3, rim: 0x6a90ff, rimPower: 2.8, sun: 0xff8a50, way: [-0.35, 0.16, -1], lamp: 0xffa040, fur: [0.6, 0.6, 1.1], eye: [1, 0.16, 0.03], cloud: [0x281a44, 0xc8788a], stars: 1},
-  wrath: {top: 0x05030f, low: 0x8a1c14, fog: 0x1c0a16, dense: 0.0017, sky: 0x6a70b0, ground: 0x6a2004, hemi: 1.0, key: 0xffb070, keyPower: 3, rim: 0x50c8ff, rimPower: 3.3, sun: 0xff4a14, way: [0.35, 0.05, -1], lamp: 0xff4a10, fur: [0.45, 0.75, 1.2], eye: [1, 0.3, 0.03], cloud: [0x0e0612, 0x7a2a1c], stars: 0.5},
+  wrath: {top: 0x05030f, low: 0x8a1c14, fog: 0x1c0a16, dense: 0.0017, sky: 0x6a70b0, ground: 0x6a2004, hemi: 1.0, key: 0xffb070, keyPower: 3, rim: 0x60b0ff, rimPower: 5, sun: 0xff4a14, way: [0.35, 0.05, -1], lamp: 0xff4a10, fur: [0.45, 0.75, 1.2], eye: [1, 0.3, 0.03], cloud: [0x0e0612, 0x7a2a1c], stars: 0.5},
   storm: {top: 0x02040e, low: 0x2c3a78, fog: 0x10142e, dense: 0.0018, sky: 0x6878c8, ground: 0x4a2408, hemi: 1.0, key: 0xffc890, keyPower: 2.8, rim: 0x80a8ff, rimPower: 3, sun: 0x8090ff, way: [-0.4, 0.14, -1], lamp: 0xff9030, fur: [0.55, 0.7, 1.3], eye: [1, 0.28, 0.03], cloud: [0x070a18, 0x4a5898], stars: 0.3},
   ashes: {top: 0x101830, low: 0x6a7090, fog: 0x2a3048, dense: 0.003, sky: 0x9ab0d8, ground: 0x281c18, hemi: 1.2, key: 0xc8d8ff, keyPower: 1.9, rim: 0xffa060, rimPower: 1.3, sun: 0xffb080, way: [0.5, 0.08, -1], lamp: 0xff8a30, fur: [0.7, 0.78, 1], eye: [1, 0.3, 0.05], cloud: [0x283050, 0xa8a0b8], stars: 0.7},
   dawn: {top: 0x3a58a8, low: 0xff9a70, fog: 0xa86478, dense: 0.0019, sky: 0xffd8d0, ground: 0x5a3040, hemi: 1.1, key: 0xffc890, keyPower: 2.7, rim: 0xffa070, rimPower: 1.7, sun: 0xffb860, way: [0.28, 0.075, -1], lamp: 0xffb060, fur: [1.3, 0.65, 0.4], eye: [1, 0.35, 0.06], cloud: [0x9a5a80, 0xffdcb0], stars: 0.05},
@@ -58,6 +60,7 @@ export function buildSwarm({renderer, song, random}) {
 
   // 1. The two extreme events, in the two longest loud parts, and which comes first
   const spanList = song.findExtremeSpans();
+  const greatFall = (event) => findBeat(event.from + (event.to - event.from) * 6 / 7);        // where the last view of the final event begins
   const eventList = [...spanList].sort((one, two) => (two.to - two.from) - (one.to - one.from)).slice(0, 2).sort((one, two) => one.from - two.from).map(({from, to}) => {
     const start = to - from > EVENT_LONGEST + 4 ? song.parts.find((part) => part.t >= to - EVENT_LONGEST - 1)?.t ?? to - EVENT_LONGEST : from;
     return {from: findBeat(start), to: findBeat(to)};
@@ -196,6 +199,34 @@ export function buildSwarm({renderer, song, random}) {
     return read;
   });
 
+  // More ways for the flood, so that no view is without it
+  for (let ring = 0; ring < 8; ring += 1) {          // far round the foot, seen from far away
+    stream({group: "moat", count: 420, wide: 7, size: 2.4, speed: ring % 2 ? 0.9 : 1.3, read: (s) => {
+      const angle = s * Math.PI * 2;
+      return {at: spotAt(angle, 68 + ring * 12 + Math.sin(angle * 4 + ring * 2) * 3.5, 0), normal: UP};
+    }});
+  }
+  // along the beams toward the cat
+  stream({group: "cat", count: 210, wide: 3, speed: 0.8, read: (s) => ({at: spotAt(0.11, mix(24, 34.6, s), 54.35), normal: UP})});
+  // along the top of the guard wall toward the ravens, and up the wall under them
+  stream({group: "merlon", count: 300, wide: 1.8, read: (s) => ({at: spotAt(mix(0.06, 0.49, s), 30.7, gate.y + 18.2), normal: UP})});
+  stream({group: "merlon", count: 260, wide: 2.6, speed: 0.8, read: (s) => ({at: spotAt(0.66 + Math.sin(s * 9) * 0.02, 31.2, gate.y + mix(-7, 16, s)), normal: spotAt(0.66, 1, 0)})});
+  // behind the keyhole
+  stream({group: "inside", count: 320, wide: 4, speed: 0.9, read: (s) => ({at: spotAt(0.1, 24, mix(88, 112, s)), normal: spotAt(0.1, 1, 0)})});
+  // on the under side of the floor of the kings, round its rim
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  for (const [ring, radius] of [33, 37, 40.5].entries()) {
+    stream({group: "under", count: 230, wide: 2.6, speed: ring % 2 ? -0.8 : 1, size: 1.25, read: (s) => ({at: spotAt(s * Math.PI * 2, radius + Math.sin(s * 37 + ring) * 0.8, SUMMIT - 2.6), normal: DOWN})});
+  }
+  // up the outside of the marble columns (two rings of them, as the tower builds them)
+  for (const [floor, count, high] of [[126, 16, 19], [149, 14, 21]]) {
+    for (let number = 0; number < count; number += 1) {
+      const angle = (number / count) * Math.PI * 2;
+      const radius = radiusAt(floor) + 7 + 1.15;
+      stream({group: "under", count: 46, wide: 1.4, speed: 0.9, size: 1.45, read: (s) => ({at: spotAt(angle + Math.sin(s * 11 + number) * 0.012, radius, floor + mix(0.5, high, s)), normal: spotAt(angle, 1, 0)})});
+    }
+  }
+
   // The heap at the great gate: a ladder of bodies
   const heapList = Array.from({length: 720}, () => {
     const high = random() ** 1.25;
@@ -209,6 +240,16 @@ export function buildSwarm({renderer, song, random}) {
   scene.add(...packs);
   const leader = buildLeader(look_, random);
   scene.add(leader.group);
+  const eyeRiver = buildEyeRiver(9000);
+  const shafts = buildShafts(4);
+  const rain = buildRain(random);
+  const smoke = buildSmoke(random);
+  const bolts = buildBolts(random);
+  scene.add(eyeRiver, shafts.group, rain.mesh, smoke.mesh, bolts.group);
+  const dots = renderer.getSize(new THREE.Vector2());
+  const dot = Math.min(dots.x, dots.y) / 1080;
+  const followList = Array.from({length: 130}, () => ({back: 1.2 + random() ** 1.3 * 16, across: (random() - 0.5) * 4.6, seed: random(), size: 0.75 + random() * 0.6}));
+  const flungList = Array.from({length: 150}, () => ({turn: random() * Math.PI * 2, speed: 5 + random() * 16, up: 9 + random() * 20, seed: random(), size: 0.8 + random() * 0.7}));
 
   // 5. The floor of the kings: thrones, kings, the rats that climb them
   const kingStone = buildStone(0xd2c9bc, {vein: 0.5, grain: 0.85, rough: 0.34, grime: 0.55, fire: {value: 0}});
@@ -274,7 +315,8 @@ export function buildSwarm({renderer, song, random}) {
   });
   // The gold crown that is far too big for him
   const bigCrown = kingList[0].crown.clone();
-  bigCrown.material = new THREE.MeshStandardMaterial({color: 0xf0b43c, metalness: 0.95, roughness: 0.22, emissive: 0x3a2004, side: THREE.DoubleSide});
+  const bigGold = new THREE.MeshStandardMaterial({color: 0xf0b43c, metalness: 0.95, roughness: 0.22, emissive: 0x3a2004, side: THREE.DoubleSide});
+  bigCrown.traverse((part) => { if (part.isMesh) part.material = bigGold; });
   const bigHolder = new THREE.Group();
   bigCrown.position.set(0, -4.1, 0.1);
   bigHolder.add(bigCrown);
@@ -289,7 +331,8 @@ export function buildSwarm({renderer, song, random}) {
   const coins = buildCoins(46, random, materials.gold);
   const chandelier = buildChandelier(materials.gold, glowPicture);
   const banner = buildBanner();
-  scene.add(ravens.group, cat.group, coins, chandelier.group, banner.group);
+  const guestRats = buildPack(buildRatGeometry(1), ratMaterial, 260);        // the rats on the chandelier and the banner
+  scene.add(ravens.group, cat.group, coins, chandelier.group, banner.group, guestRats);
   const beams = new THREE.Group();
   for (let number = 0; number < 2; number += 1) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 26), materials.timber);
@@ -307,9 +350,10 @@ export function buildSwarm({renderer, song, random}) {
     const swordKings = [3, 0, 4, 1, 2];
     hits.forEach(({t}, place) => strikeList.push({t, king: swordKings[place % 5]}));
   }
-  const fallAt = (number) => {
-    if (finalEvent.kind === "kings") return finalEvent.from + finalEvent.long * 0.69 + [4, 2, 3, 0, 1][number] * 1.25;
-    return biteAt + 3 + [3.2, 1, 1.6, 0.2, 0.4][number] + (kingList[number] === bitten ? 0.6 : 0);
+  const fallAt = (number) => {                            // the highest one falls last, in the view of its own
+    if (!number) return greatFall(finalEvent) + 0.15;
+    if (finalEvent.kind === "kings") return finalEvent.from + finalEvent.long * 0.69 + [0, 1, 2, 0, 1][number] * 1.25;
+    return biteAt + 3 + [0, 1, 1.6, 0.2, 0.4][number] + (kingList[number] === bitten ? 0.6 : 0);
   };
   const readKing = (king, t) => {
     const state = {stand: 0, raise: 0, strike: 0, sway: 0, grip: 0, look: 0, nod: 0, climbed: 0};
@@ -336,18 +380,27 @@ export function buildSwarm({renderer, song, random}) {
       else state.raise = Math.max(state.raise, fear * 0.55);
     }
     state.fall = t - fallAt(king.number);
+    if (!king.number && state.fall > -3) state.stand = Math.max(state.stand, smooth(-3, -0.8, state.fall));        // he rises once more to fall
     return state;
   };
   const poseKing = (king, t) => {
     const state = readKing(king, t);
     const {fall} = state;
     const gone = Math.max(0, fall);
-    const topple = smooth(0, 1.7, gone);
     const out = spotAt(king.angle, 1, 0);
-    king.group.visible = fall < 4.6;
-    king.group.position.copy(king.home).addScaledVector(out, topple * 9 + Math.max(0, gone - 1) * 8);
-    king.group.position.y -= Math.max(0, gone - 0.9) ** 2 * 11;
-    king.group.rotation.set(-topple * 0.9 - Math.max(0, gone - 1.3) * 0.7, king.angle + Math.PI, gone * 0.12 * (king.number % 2 ? 1 : -1), "YXZ");
+    if (king.number) {
+      const topple = smooth(0, 1.7, gone);
+      king.group.visible = fall < 4.6;
+      king.group.position.copy(king.home).addScaledVector(out, topple * 9 + Math.max(0, gone - 1) * 8);
+      king.group.position.y -= Math.max(0, gone - 0.9) ** 2 * 11;
+      king.group.rotation.set(-topple * 0.9 - Math.max(0, gone - 1.3) * 0.7, king.angle + Math.PI, gone * 0.12 * (king.number % 2 ? 1 : -1), "YXZ");
+    } else {                                              // forward onto his face, across the floor, and through it
+      const down = clamp(gone / 3.1) ** 2;
+      king.group.visible = fall < 5.4;
+      king.group.position.copy(king.home).addScaledVector(out, -down * 6);
+      king.group.position.y -= down * DAIS + Math.max(0, gone - 3.7) ** 2 * 16;
+      king.group.rotation.set(down * 1.42, king.angle + Math.PI, Math.sin(gone * 2.3) * 0.06 * (1 - down), "YXZ");
+    }
     king.pose({...state, sway: state.sway + (fall > 0 ? Math.sin(fall * 6) * 0.5 : 0), raise: Math.max(state.raise, smooth(0, 0.6, gone) * 0.7), grip: Math.max(state.grip, smooth(0, 0.8, gone) * 0.8)});
     return state;
   };
@@ -380,6 +433,35 @@ export function buildSwarm({renderer, song, random}) {
     sparkList.push({...at, t: t + 0.2, colour: 0xffc050, count: 500, speed: 34, life: 1.8, size: 1.8});
     for (let number = 0; number < 12; number += 1) blazeList.push({t: t + 0.2 + number * 0.07, x: at.x + (random() - 0.5) * 14, y: SUMMIT + random() * 6, z: at.z + (random() - 0.5) * 14, size: 4 + random() * 4, life: 1.6, seed: random(), cold: 1, move: [(random() - 0.5) * 10, 3, (random() - 0.5) * 10]});
   }
+  // The floor breaks where a sword comes down and where the highest king lands; the columns go down with it
+  const crashAt = fallAt(0) + 3.1;
+  const crash = {x: 0, z: -2};
+  const breakList = [...strikeList.map((strike, number) => ({t: strike.t, x: flashList[number].x, z: flashList[number].z, reach: 8.5})), {t: crashAt, x: crash.x, z: crash.z - 4, reach: 9}, {t: crashAt, x: crash.x, z: -15, reach: 7}];
+  const holdList = [...kingList.map((king) => ({x: king.home.x, z: king.home.z, reach: 9.5})), {x: 0, z: 8, reach: 8}, {x: 0, z: 18, reach: 8}, {x: 0, z: -9, reach: 7}, {x: 0, z: -17, reach: 6}];
+  const columnTimes = [];
+  [3, 11, 6, 8, 1, 13, 9, 4].forEach((column, number) => {
+    columnTimes[column] = strikeList[number] ? strikeList[number].t + 0.15 : finalEvent.from + finalEvent.long * 0.7 + number * 0.7;
+  });
+  const summit = buildSummit({high: SUMMIT, materials, random, breakList, holdList, toppleList: columnTimes});
+  scene.add(summit.group);
+  for (let number = 0; number < 26; number += 1) {
+    const at = {x: crash.x + (random() - 0.5) * 24, y: SUMMIT + 2 + random() * 6, z: crash.z - random() * 24};
+    blazeList.push({...at, t: crashAt + random() * 0.4, size: 5 + random() * 6, life: 1.7, seed: random(), cold: number > 4 ? 1 : 0, move: [(random() - 0.5) * 26, 3 + random() * 8, (random() - 0.5) * 26]});
+    if (number < 6) sparkList.push({...at, t: crashAt, colour: 0xffb040, count: 280, speed: 36, life: 1.6, size: 1.6});
+  }
+  stoneList.push({x: crash.x, y: SUMMIT + 5, z: crash.z - 10, t: crashAt, count: 110, whole: true, size: 2.1});
+  flashList.push({t: crashAt, x: crash.x, y: SUMMIT + 6, z: crash.z - 8, power: 1.6});
+  // Stones that fall past the giant, to show how large it is
+  if (giantEvent) for (let t = giantEvent.from + 6; t < giantEvent.to - 3; t += 0.55) {
+    const at = {x: Math.sign(bitten.home.x) * (38 + random() * 40), y: SUMMIT + 36 + random() * 24, z: -10 + random() * 34};
+    stoneList.push({...at, t, count: 4, whole: true, size: 1.3});
+  }
+  // Fire that burns up from the city below in the events
+  for (const event of eventList) for (let t = event.from; t < event.to; t += 0.16) {
+    const angle = random() * Math.PI * 2;
+    const far = 62 + random() * 70;
+    blazeList.push({t, x: Math.sin(angle) * far, y: 116 + random() * 22, z: Math.cos(angle) * far, size: 9 + random() * 12, life: 2.4, seed: random(), cold: random() < 0.45 ? 1 : 0, move: [(random() - 0.5) * 6, 9 + random() * 8, (random() - 0.5) * 6]});
+  }
   if (giantEvent) {
     const at = {x: bitten.home.x * 0.93, y: SUMMIT + 22, z: bitten.home.z * 0.93};
     sparkList.push({...at, t: biteAt, colour: 0xffc040, count: 1100, speed: 46, life: 1.6, size: 2.2}, {...at, t: biteAt, colour: 0xffffff, count: 60, speed: 16, life: 0.5, size: 7});
@@ -389,7 +471,7 @@ export function buildSwarm({renderer, song, random}) {
   const sparks = buildSparks(sparkList, random, {drag: 1.7, fall: 14});
   const stones = buildDebris(stoneList, random, [0x6e675e, 0x4e4841, 0x35302c, 0x8a5e1c], {isMetal: true, piece: new THREE.DodecahedronGeometry(0.62, 0).scale(1.3, 0.55, 0.85),
                              skin: new THREE.MeshStandardMaterial({roughness: 0.5, flatShading: true})});
-  const blazes = buildFireballs(blazeList, {most: 90, clear: 6});
+  const blazes = buildFireballs(blazeList, {most: 150, clear: 6});
   scene.add(sparks, stones, blazes);
 
   // 8. The views. Each part of the song has its own, and the camera cuts on a beat
@@ -404,7 +486,8 @@ export function buildSwarm({renderer, song, random}) {
       shotList.push({t, ...views[name], name, tall: isTall});
     });
   };
-  const eventViews = {giant: ["gather", "roar", "colossus", "over_rim", "bite", "prize", "crumble"], kings: ["rise", "king_face", "strike", "from_above", "up_the_arm", "topple", "kings_end"]};
+  const eventViews = {giant: ["gather", "roar", "colossus", "over_rim", "bite", "prize", finalEvent.kind === "giant" ? "great_fall" : "crumble"],
+                      kings: ["rise", "king_face", "strike", "from_above", "up_the_arm", "topple", finalEvent.kind === "kings" ? "great_fall" : "kings_end"]};
   const first = eventList[0];
   fill(0, spanList[0]?.from ? findBeat(spanList[0].from) : 31, ["pipe_eyes", "whole_tower", "leader_ledge", "gutter", "pipe_pour", "foot_down"]);
   fill(findBeat(spanList[0].from), findBeat(spanList[0].to), ["roofs", "cat", "leader_roofs", "rope"]);
@@ -417,6 +500,35 @@ export function buildSwarm({renderer, song, random}) {
   fill(takeFrom, sunFrom, ["leader_climbs", "crowned"]);
   fill(sunFrom, song.seconds, ["sunrise_thrones", "sunrise_far"]);
   shotList.sort((one, two) => one.t - two.t);
+  addFaceViews();
+
+  // Every dozen seconds or so the leader and the front of the swarm run at the lens, in the place the song is at
+  function addFaceViews() {
+    const kept = ["gather", "roar", "bite", "prize", "strike", "great_fall", "leader_climbs", "crowned", "sunrise_thrones", "sunrise_far"];
+    const placeAt = (t) => {
+      const event = eventList.find((item) => t >= item.from && t < item.to);
+      if (event) return event.kind === "giant" ? "face_giant" : "face_kings";
+      if (t < spanList[0].from) return "face_sewer";
+      if (t < spanList[0].to) return "face_roofs";
+      if (t < eventList[0].from) return "face_gate";
+      if (t < finalEvent.from) return "face_stairs";
+      return t < sunFrom ? "face_ashes" : "face_dawn";
+    };
+    for (let wanted = 7; wanted < song.seconds - 8; wanted += 1) {
+      let start = findBeat(wanted);
+      const index = shotList.findLastIndex((shot) => shot.t <= start);
+      const shot = shotList[index];
+      const end = shotList[index + 1]?.t ?? song.seconds;
+      if (kept.includes(shot.name) || end - shot.t < 3.6) continue;
+      start = Math.max(shot.t + 1.7, Math.min(start, end - 2.6));
+      const resume = start + 2.9;
+      const name = placeAt(start);
+      const added = [{t: start, ...views[name], name, tall: isTall}];
+      if (end - resume > 1.8) added.push({...shot, t: resume});
+      shotList.splice(index + 1, 0, ...added);
+      wanted = start + 11.5;
+    }
+  }
 
   // 9. Where each thing is in a view
   function buildViews() {
@@ -426,7 +538,7 @@ export function buildSwarm({renderer, song, random}) {
       const height = y + since * speed * 0.2;
       const at = rampAt(height, out);
       const forward = rampAt(height + 0.3, out).sub(rampAt(height - 0.3, out)).normalize();
-      return {at, forward, up: UP, step: since * 9 * speed * 0.6, gait: clamp(speed * 0.45)};
+      return {at, forward, up: UP, step: since * 9 * speed * 0.6, gait: clamp(speed * 0.45), height};
     };
     // The camera beside a place on the ramp: out from the tower, along the ramp and above it
     const beside = (y, out, along, high) => {
@@ -439,12 +551,35 @@ export function buildSwarm({renderer, song, random}) {
     const vector = (x, y, z) => new THREE.Vector3(x, y, z);
     const [pipeY, pipeAngle] = PIPES[0];
     const mouth = spotAt(pipeAngle, radiusAt(pipeY) - 0.5 + PIPE_OUT, pipeY - 1);
+    // The leader runs at the lens, the swarm at his heels: up the ramp, or over the floor of the kings
+    const faceRamp = (mood, groups, y) => ({mood, groups, tall: 1.18, clear: 2.8, big: 3.3, close: true, followers: true, leader: onRamp(y, 3, 0.6), fov: 34,
+      set: (u, eye, look, shot, lead) => {
+        eye.copy(lead.at).addScaledVector(lead.forward, mix(7.2, 5.6, u)).addScaledVector(spotAt(angleAt(lead.height), 1, 0), mix(3, 2.1, u)).y += mix(1.6, 1.15, u);
+        look.copy(lead.at).addScaledVector(lead.forward, 0.9).y += 1.05;
+      }});
+    const faceFloor = (mood, more = {}) => ({mood, groups: ["summit", "middle"], tall: 1.18, clear: 2.8, big: 3.3, close: true, followers: true, fov: 34, ...more,
+      leader: (since) => facing(vector(-1.2, SUMMIT, 1.5 + since * 1.9), 0.04, 1, since * 11),
+      set: (u, eye, look, shot, lead) => {
+        eye.set(lead.at.x + mix(3.4, 2.2, u), SUMMIT + mix(1.9, 1.35, u), lead.at.z + mix(7.2, 5.6, u));
+        look.copy(lead.at).add(vector(0, 1.15, 0.8));
+      }});
 
     return {
+      face_sewer: faceRamp("sewer", ["sewer", "pipes", "ground"], 17),
+      face_roofs: faceRamp("slums", ["slums"], 58),
+      face_gate: faceRamp("wall", ["wall"], 99),
+      face_stairs: faceRamp("marble", ["marble"], 150),
+      face_giant: faceFloor("wrath", {fire: 1}),
+      face_kings: faceFloor("storm", {fire: 1}),
+      face_ashes: faceFloor("ashes"),
+      face_dawn: faceFloor("dawn"),
+      great_fall: {mood: "storm", groups: ["summit", "middle"], tall: 1.15, size: 1.3, fire: 1,
+        set: (u, eye, look) => { eye.set(mix(15, 11, u), SUMMIT + mix(4, 7, u), mix(20, 24, u)); look.set(0, SUMMIT + mix(19, 5, smooth(0.1, 0.8, u)), mix(-22, -13, u)); }, fov: 58},
+
       pipe_eyes: {mood: "sewer", groups: ["pipes", "ground", "sewer"], tall: 1.1, leader: () => facing(spotAt(pipeAngle, radiusAt(pipeY) + PIPE_OUT - 1.4, pipeY - 2.45), pipeAngle - 0.15),
         set: (u, eye, look) => { eye.copy(spotAt(pipeAngle + 0.13, radiusAt(pipeY) + PIPE_OUT + mix(5.5, 13, u * u), pipeY - 0.6 + u)); look.copy(mouth).y -= u * 1.6; }},
-      whole_tower: {mood: "sewer", groups: ["ground", "pipes", "sewer", "slums", "wall", "marble"], tall: 1.05, size: 2,
-        set: (u, eye, look, shot) => { eye.set(mix(-60, -30, u), mix(4, 12, u), shot.tall ? mix(235, 250, u) : 245); look.set(0, shot.tall ? mix(108, 118, u) : mix(88, 100, u), 0); }, fov: 46},
+      whole_tower: {mood: "sewer", groups: ["ground", "moat", "pipes", "sewer", "slums", "wall", "marble", "under"], tall: 1.05, size: 2,
+        set: (u, eye, look, shot) => { eye.set(mix(-60, -30, u), shot.tall ? mix(40, 52, u) : mix(14, 24, u), shot.tall ? mix(235, 250, u) : 240); look.set(0, shot.tall ? mix(104, 112, u) : mix(84, 96, u), 0); }, fov: 46},
       leader_ledge: {mood: "sewer", groups: ["sewer", "pipes", "ground"], tall: 1.25, clear: 3.2, leader: onRamp(9, 0.55),
         set: (u, eye, look, shot, lead) => { eye.copy(beside(9 + u * 0.5, mix(6.6, 5.2, u), mix(5.6, 3.4, u), 1.5)); look.copy(lead.at).addScaledVector(lead.forward, 0.4).y += 0.8; }, fov: 40},
       gutter: {mood: "sewer", groups: ["sewer"], tall: 1,
@@ -454,11 +589,11 @@ export function buildSwarm({renderer, song, random}) {
       foot_down: {mood: "sewer", groups: ["ground", "pipes", "sewer"], tall: 0.86, size: 1.35,
         set: (u, eye, look) => { eye.copy(spotAt(0.2 + u * 0.5, 47, mix(58, 70, u))); look.copy(spotAt(0.2 + u * 0.5, 40, 0)); }, fov: 58},
       roofs: {mood: "slums", groups: ["slums"], tall: 1.3,
-        set: (u, eye, look) => { eye.copy(spotAt(mix(-0.75, -0.35, u), mix(70, 58, u), mix(72, 69, u))); look.copy(spotAt(0.1, 26, 59)); }},
-      cat: {mood: "slums", groups: ["slums"], tall: 1.25, guest: "cat",
+        set: (u, eye, look, shot) => { eye.copy(spotAt(mix(-0.75, -0.35, u), mix(70, 58, u), mix(72, 69, u) + (shot.tall ? 9 : 0))); look.copy(spotAt(0.1, 26, shot.tall ? 55 : 59)); }},
+      cat: {mood: "slums", groups: ["slums", "cat"], tall: 1.25, guest: "cat",
         set: (u, eye, look) => { eye.copy(spotAt(0.42 - u * 0.1, mix(50, 46, u), 59.5)); look.copy(spotAt(0.11, 38, 56.5)); }, fov: 40},
-      leader_roofs: {mood: "slums", groups: ["slums"], tall: 1.25, clear: 3.4, leader: onRamp(52, 2.4),
-        set: (u, eye, look, shot, lead) => { eye.copy(beside(52 + u * 1.6, mix(4.2, 5.6, u), mix(7.2, 6, u), 1.6)); look.copy(lead.at).y += 0.9; }, fov: 46},
+      leader_roofs: {mood: "slums", groups: ["slums"], tall: 1.25, clear: 3.4, leader: onRamp(62, 2.4),
+        set: (u, eye, look, shot, lead) => { eye.copy(lead.at).addScaledVector(lead.forward, mix(7.5, 6, u)).addScaledVector(spotAt(angleAt(lead.height), 1, 0), mix(5, 6.5, u)).y += 2.4; look.copy(lead.at).y += 0.9; }, fov: 46},
       rope: {mood: "slums", groups: ["slums"], tall: 1.2,
         set: (u, eye, look) => {                                    // beside the rope, out over the drop
           look.copy(ropes[0](mix(0.3, 0.65, u)).at);
@@ -466,11 +601,11 @@ export function buildSwarm({renderer, song, random}) {
         }, fov: 52},
       gate: {mood: "wall", groups: ["wall", "heap"], tall: 1.2, guest: "heap", leader: (since) => facing(vector(mix(7.6, 4.8, clamp(since / 4)), gate.y, gate.z + 3.4), -Math.PI * 0.62, 0.5, since * 7),
         set: (u, eye, look) => { eye.set(mix(-13, 3, u), mix(96, 101, u), mix(73, 68, u)); look.set(0, mix(101.5, 102.5, u), 30); }, fov: 42},
-      ravens: {mood: "wall", groups: ["wall"], tall: 1.2, guest: "ravens",
+      ravens: {mood: "wall", groups: ["wall", "merlon"], tall: 1.2, guest: "ravens",
         set: (u, eye, look) => { eye.copy(spotAt(mix(0.86, 0.76, u), mix(37.6, 36.4, u), gate.y + 19.2)); look.copy(spotAt(0.64, 30.7, gate.y + 18.6)); }, fov: 42},
       leader_gate: {mood: "wall", groups: ["wall", "heap"], tall: 1.15, guest: "heap", clear: 2.6, leader: (since) => facing(vector(-0.6, gate.y + 11.9 + since * 0.1, gate.z + 1.8), -0.5 + Math.sin(since * 0.9) * 0.3, 0.12, since * 5, 0.22),
         set: (u, eye, look, shot, lead) => { eye.set(mix(-4.6, -6.2, u), lead.at.y + mix(0.6, 1.6, u), lead.at.z + mix(6.4, 5.2, u)); look.copy(lead.at).addScaledVector(lead.forward, 0.8).y += 0.5; }, fov: 40},
-      keyhole: {mood: "wall", groups: [], tall: 1.05, glow: 0xffa030, clear: 3, leader: (since) => facing(vector(2.4 + Math.max(0, 1.6 - since) * 1.2, gate.y + 5.4, gate.z - 2.1), 0.45 - Math.max(0, 1.6 - since) * 1.4, since < 1.6 ? 0.6 : 0, since * 8),
+      keyhole: {mood: "wall", groups: ["inside"], tall: 1.05, glow: 0xffa030, clear: 3, leader: (since) => facing(vector(2.4 + Math.max(0, 1.6 - since) * 1.2, gate.y + 5.4, gate.z - 2.1), 0.45 - Math.max(0, 1.6 - since) * 1.4, since < 1.6 ? 0.6 : 0, since * 8),
         set: (u, eye, look) => { eye.set(2.4, gate.y + 5.9, gate.z + mix(6.4, 2.7, u * u * (3 - 2 * u))); look.set(2.4, gate.y + 5.5, gate.z - 4); }, fov: 48},
       halls_down: {mood: "marble", groups: ["marble", "wall"], tall: 1, size: 1.2,
         set: (u, eye, look) => { eye.copy(spotAt(0.35 + u * 0.3, mix(66, 56, u), mix(176, 166, u))); look.copy(spotAt(0.3 + u * 0.3, 22, 132)); }, fov: 52},
@@ -478,26 +613,26 @@ export function buildSwarm({renderer, song, random}) {
         set: (u, eye, look) => { eye.copy(beside(157, 1.9, 6, 4 - u)); look.copy(rampAt(mix(158.4, 156.4, u), 0.6)).y += 0.5; }, fov: 46},
       leader_stairs: {mood: "marble", groups: ["marble"], tall: 1.25, clear: 3.4, leader: onRamp(131, 2.6),
         set: (u, eye, look, shot, lead) => { eye.copy(beside(131 + u * 1.9, mix(2.4, 1.6, u), mix(6.5, 7.5, u), 1.3)); look.copy(lead.at).y += 1; }, fov: 44},
-      chandelier: {mood: "marble", groups: ["marble"], tall: 1.2, guest: "chandelier",
-        set: (u, eye, look) => { eye.copy(spotAt(mix(0.34, 0.14, u), mix(68, 60, u), 152)); look.copy(spotAt(0, 34, mix(157, 156, u))); }, fov: 46},
-      far_climb: {mood: "marble", groups: ["wall", "marble", "summit", "slums"], tall: 1.1, size: 2,
+      chandelier: {mood: "marble", groups: ["marble"], tall: 0.8, guest: "chandelier",
+        set: (u, eye, look) => { eye.copy(spotAt(mix(0.2, 0.06, u), mix(58, 52, u), 153)); look.copy(spotAt(0, 34, mix(160, 159, u))); }, fov: 40},
+      far_climb: {mood: "marble", groups: ["wall", "marble", "summit", "slums", "moat", "under"], tall: 1.1, size: 2.6,
         set: (u, eye, look, shot) => { eye.copy(spotAt(mix(0.95, 0.65, u), shot.tall ? 235 : 190, mix(190, 214, u))); look.set(0, 158, 0); }, fov: 44},
       banner: {mood: "marble", groups: ["marble"], tall: 1.2, guest: "banner",
         set: (u, eye, look) => { eye.copy(spotAt(mix(-0.32, -0.12, u), mix(58, 52, u), 140)); look.copy(spotAt(0, 34, mix(141, 143, u))); }, fov: 44},
-      tower_up: {mood: "marble", groups: ["marble", "wall"], tall: 1,
+      tower_up: {mood: "marble", groups: ["marble", "wall", "under"], tall: 1, size: 1.3,
         set: (u, eye, look) => { eye.copy(spotAt(1.15 + u * 0.35, 34, 116 + u * 14)); look.copy(spotAt(1.3 + u * 0.35, 21, 172)); }, fov: 66},
 
-      gather: {mood: "wrath", groups: ["summit", "marble"], tall: 1.3, size: 1.8, follow: true,
-        set: (u, eye, look, shot) => { look.set(side * 30, mix(152, 178, u), 84).lerp(shot.head, 0.25); eye.set(side * mix(128, 108, u), mix(196, 176, u), mix(150, 136, u)); }, fov: 48},
+      gather: {mood: "wrath", groups: ["summit", "middle"], tall: 1.3, size: 1.8, follow: true,
+        set: (u, eye, look, shot) => { look.set(side * 40, mix(188, 196, u), 6); eye.set(side * mix(22, 16, u), mix(196, 190, u), mix(98, 90, u)); }, fov: 54},
       roar: {mood: "wrath", groups: ["summit"], tall: 1.35, follow: true,
-        set: (u, eye, look, shot) => { look.copy(shot.head).y -= 6; eye.copy(shot.head).add(vector(-side * mix(70, 56, u), -24, mix(34, 28, u))); }, fov: 50},
-      colossus: {mood: "wrath", groups: ["summit", "marble", "wall", "slums"], tall: 1.1, size: 2, follow: true,
-        set: (u, eye, look, shot) => { eye.set(mix(-175, -150, u), 186, mix(75, 110, u)); look.set(0, shot.tall ? 165 : 178, 30); }, fov: 48},
-      over_rim: {mood: "wrath", groups: ["summit", "middle"], tall: 1.5, size: 1.2, follow: true,
+        set: (u, eye, look, shot) => { look.copy(shot.head).add(vector(side * 6, -5, 0)); eye.copy(shot.head).add(vector(-side * mix(14, 8, u), -14, mix(62, 52, u))); }, fov: 50},
+      colossus: {mood: "wrath", groups: ["summit", "middle", "marble", "under"], tall: 0.86, size: 1.8, follow: true,
+        set: (u, eye, look, shot) => { eye.set(-side * mix(8, 20, u), 188, mix(150, 138, u)); look.set(side * 22, shot.tall ? 190 : 196, 0); }, fov: 48},
+      over_rim: {mood: "wrath", groups: ["summit", "middle"], tall: 1.25, size: 1.2, follow: true,
         set: (u, eye, look, shot) => { eye.set(-bitten.home.x * mix(0.55, 0.3, u), SUMMIT + mix(5, 8, u), mix(52, 46, u)); look.copy(shot.head).lerp(vector(bitten.home.x * 0.8, SUMMIT + 20, 0), 0.45); }, fov: 62},
-      bite: {mood: "wrath", groups: ["summit", "middle"], tall: 1.5, follow: true,
+      bite: {mood: "wrath", groups: ["summit", "middle"], tall: 1.3, follow: true,
         set: (u, eye, look, shot) => { look.copy(bitten.home).multiplyScalar(0.98).setY(SUMMIT + 23).lerp(shot.head, 0.75); eye.set(bitten.home.x * mix(0.35, 0.2, u), SUMMIT + mix(15, 19, u), mix(84, 76, u)); }, fov: 54},
-      prize: {mood: "wrath", groups: ["summit", "middle"], tall: 1.45, follow: true,
+      prize: {mood: "wrath", groups: ["summit", "middle"], tall: 1.2, follow: true,
         set: (u, eye, look, shot) => { look.copy(shot.head); eye.copy(shot.head).add(vector(-Math.sign(bitten.home.x) * mix(44, 52, u), mix(-6, 4, u), mix(30, 40, u))); }, fov: 52},
       crumble: {mood: "wrath", groups: ["summit", "middle", "marble"], tall: 1.15, size: 1.6, follow: true,
         set: (u, eye, look, shot) => { eye.set(mix(30, 70, u), mix(232, 248, u), mix(150, 175, u)); look.set(0, mix(184, 172, u), 20).lerp(shot.head, 0.3); }, fov: 50},
@@ -528,7 +663,7 @@ export function buildSwarm({renderer, song, random}) {
       kings_end: {mood: "storm", groups: ["summit", "middle"], tall: 1.3, fire: 1,
         set: (u, eye, look) => { eye.set(mix(-4, 10, u), SUMMIT + mix(26, 34, u), mix(56, 72, u)); look.set(0, SUMMIT + 10, -18); }, fov: 56},
 
-      broken_crowns: {mood: "ashes", groups: ["summit"], tall: 1.2, clear: 3,
+      broken_crowns: {mood: "ashes", groups: ["summit", "middle"], tall: 1.2, clear: 3, size: 1.2,
         set: (u, eye, look) => { eye.set(mix(16, 13, u), SUMMIT + mix(3, 4.5, u), mix(21, 17, u)); look.set(8, SUMMIT + 1.6, 6); }, fov: 52},
       leader_face: {mood: "ashes", groups: ["summit", "middle"], tall: 1.1, clear: 4.5, leader: (since) => facing(vector(0, SUMMIT, 8), 0.35 + Math.sin(since * 0.8) * 0.2, 0.06, since * 4, 0.12),
         set: (u, eye, look, shot, lead) => { const a = mix(1.15, -0.25, u); eye.set(lead.at.x + Math.sin(a) * 6.2, SUMMIT + mix(2.6, 1.8, u), lead.at.z + Math.cos(a) * 6.2); look.copy(lead.at).addScaledVector(lead.forward, 0.9).y += 0.85; }, fov: 38},
@@ -546,7 +681,7 @@ export function buildSwarm({renderer, song, random}) {
         set: (u, eye, look, shot, lead) => { eye.set(mix(-6.5, -3, u), lead.at.y + mix(1.2, 2.8, u), lead.at.z + mix(12.5, 10.5, u)); look.copy(lead.at).y += 2.7; }, fov: 42},
       sunrise_thrones: {mood: "dawn", groups: ["throne", "summit", "middle"], tall: 1.35, big: 3.9, crowned: true, leader: () => facing(vector(0, kingList[0].home.y + 7.95, kingList[0].home.z + 2), 0.05, 0, 0, 0.34),
         set: (u, eye, look) => { eye.set(mix(-7, 4, u), SUMMIT + mix(13, 18, u), mix(-2, 26, u)); look.set(0, SUMMIT + mix(13, 14, u), -26); }, fov: 46},
-      sunrise_far: {mood: "dawn", groups: ["throne", "summit", "marble", "wall"], tall: 1.05, size: 2, crowned: true,
+      sunrise_far: {mood: "dawn", groups: ["throne", "summit", "marble", "wall", "moat", "under"], tall: 1.05, size: 2.4, crowned: true,
         set: (u, eye, look, shot) => { const far = mix(shot.tall ? 150 : 120, shot.tall ? 320 : 270, u); eye.set(-far * 0.18, mix(204, 232, u), far); look.set(0, mix(190, 168, u), 0); }, fov: 46},
     };
   }
@@ -567,6 +702,7 @@ export function buildSwarm({renderer, song, random}) {
   const leaderSpot = new THREE.Vector3(0, -999, 0);
   const colour = new THREE.Color();
   let cone = 0;
+  let lensGap = 2.4;
 
   // One rat into the pack of its distance, unless the camera cannot see it
   const put = (x, y, z, rx, ry, rz, ux, uy, uz, fx, fy, fz, scale, step, gait, seed) => {
@@ -574,23 +710,27 @@ export function buildSwarm({renderer, song, random}) {
     const far = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const ahead = dx * way_.x + dy * way_.y + dz * way_.z;
     if (far > 6 && ahead < far * cone) return;
-    if (far < 2.4) return;
+    if (far < lensGap) return;
     const elements = matrix.elements;
     elements[0] = rx * scale; elements[1] = ry * scale; elements[2] = rz * scale;
     elements[4] = ux * scale; elements[5] = uy * scale; elements[6] = uz * scale;
     elements[8] = fx * scale; elements[9] = fy * scale; elements[10] = fz * scale;
     elements[12] = x; elements[13] = y; elements[14] = z;
     packs[far < NEAR ? 0 : far < MIDDLE ? 1 : 2].add(matrix, step, gait, seed);
+    if (far > 40) eyeRiver.add(x + ux * scale * 0.6, y + uy * scale * 0.6, z + uz * scale * 0.6, seed);        // from far, the flood is a river of eyes
   };
 
-  function drawFlood(t, shot, now) {
+  function drawFlood(t, shot, now, lead) {
     const way = wayAt(t);
     const bigger = RAT * (shot.size ?? 1);
     const clear = shot.clear ?? 0;
+    lensGap = shot.close ? 5.4 : 2.4;                     // no rat of the flood in front of the leader's face
     for (const pack of packs) pack.begin();
+    eyeRiver.begin();
     for (const item of streamList) {
       if (!shot.groups.includes(item.group)) continue;
       const {data, long, ratList, speed} = item;
+      const onFloor = item.group === "summit" || item.group === "middle";
       const appear = item.group === "pipes" ? smooth(0.6, 9, t) : item.group === "summit" || item.group === "middle" ? summitAmount(t) : 1;
       const count = Math.floor(ratList.length * appear);
       for (let number = 0; number < count; number += 1) {
@@ -608,6 +748,7 @@ export function buildSwarm({renderer, song, random}) {
         const y = data[a + 1] + (data[b + 1] - data[a + 1]) * mixed + data[a + 4] * across + data[a + 7] * jump;
         const z = data[a + 2] + (data[b + 2] - data[a + 2]) * mixed + data[a + 5] * across + data[a + 8] * jump;
         if (clear && (x - leaderSpot.x) ** 2 + (y - leaderSpot.y) ** 2 + (z - leaderSpot.z) ** 2 < clear * clear) continue;
+        if (onFloor && summit.isBroken(t, x, z)) continue;
         const sense = speed < 0 ? -1 : 1;
         put(x, y, z, data[a + 3] * sense, data[a + 4] * sense, data[a + 5] * sense, data[a + 6], data[a + 7], data[a + 8], data[a + 9] * sense, data[a + 10] * sense, data[a + 11] * sense,
             bigger * rat.size, (way * 5.2 * rat.fast) / rat.size + rat.seed * 40, 1, rat.seed);
@@ -645,15 +786,73 @@ export function buildSwarm({renderer, song, random}) {
         }
       }
     }
+    if (lead && shot.followers) drawFollowers(t, shot, lead);
+    if (shot.groups.includes("summit")) drawFlung(t);
+    if (shot.follow && giant.group.visible) {               // rats that lose their hold and drop off the giant, small against it
+      for (let number = 0; number < 90; number += 1) {
+        const item = flungList[number];
+        const fall = (item.seed + t * (0.22 + (number % 7) * 0.02)) % 1;
+        const [sin, cos] = [Math.sin(item.turn), Math.cos(item.turn)];
+        const [x, z] = [headSpot.x + side * (8 + (number % 9) * 3) + sin * item.speed * 0.7, headSpot.z + cos * item.speed];
+        const tumble = fall * 14 + number;
+        put(x, headSpot.y - 6 - fall * fall * 60, z, cos, 0, -sin, -sin * Math.sin(tumble), Math.cos(tumble), -cos * Math.sin(tumble), sin * Math.cos(tumble), Math.sin(tumble), cos * Math.cos(tumble),
+            RAT * 1.5 * item.size, t * 16 + number, 1, item.seed);
+      }
+    }
     for (const pack of packs) pack.end();
+    const shine = 1.1 + now.snare * 1.4;
+    eyeRiver.end(MOODS[shot.mood].eye.map((value) => value * shine), 6 * dot, now.beatIndex * 0.37);
+  }
+
+  // The front of the swarm, at the heels of the leader
+  function drawFollowers(t, shot, lead) {
+    const big = shot.big ?? LEADER;
+    const way = forward.copy(lead.forward).normalize().clone();
+    for (const item of followList) {
+      const back = item.back + big * 0.75;
+      if (lead.height !== undefined) {                          // on the ramp, which bends round the tower
+        const height = lead.height - back * way.y;
+        const out = clamp(0.55 + item.across / RAMP_WIDE, 0.08, 0.95);
+        spot.copy(rampAt(height, out));
+        spot2.copy(rampAt(height + 0.3, out)).sub(rampAt(height - 0.3, out)).normalize();
+      } else {
+        spot2.copy(way);
+        spot.copy(lead.at).addScaledVector(way, -back);
+        spot.x += way.z * item.across;
+        spot.z -= way.x * item.across;
+      }
+      right.crossVectors(UP, spot2).normalize();
+      up.crossVectors(spot2, right);
+      const hop = Math.abs(Math.sin(t * (5 + item.seed * 3) + item.seed * 40)) * 0.18 * big / LEADER;
+      put(spot.x, spot.y + hop, spot.z, right.x, right.y, right.z, up.x, up.y, up.z, spot2.x, spot2.y, spot2.z, RAT * item.size * Math.sqrt(big / LEADER), t * 13 + item.seed * 40, 1, item.seed);
+    }
+  }
+
+  // Rats thrown up by every blow that breaks the floor, tumbling
+  function drawFlung(t) {
+    for (const blow of breakList) {
+      const age = t - blow.t;
+      if (age < 0 || age > 2.6) continue;
+      const count = blow.reach > 8.6 ? flungList.length : 80;
+      for (let number = 0; number < count; number += 1) {
+        const item = flungList[number];
+        const y = SUMMIT + 1 + item.up * age - 13 * age * age;
+        if (y < SUMMIT - 30) continue;
+        const [sin, cos] = [Math.sin(item.turn), Math.cos(item.turn)];
+        const tumble = age * 7 + item.seed * 6;
+        const [tip_, level] = [Math.sin(tumble), Math.cos(tumble)];
+        put(blow.x + sin * item.speed * age, y, blow.z + cos * item.speed * age, cos, 0, -sin, -sin * tip_, level, -cos * tip_, sin * level, tip_, cos * level, RAT * 1.3 * item.size, t * 15 + item.seed * 40, 1, item.seed);
+      }
+    }
   }
 
   // How many rats are on the floor of the kings: they flood it in the events and stay
   const summitAmount = (t) => Math.max(...eventList.map((event) => smooth(event.from, event.from + 9, t) * (event.isFinal ? 1 : 1 - smooth(event.to, event.to + 1, t))), t > takeFrom ? 0.45 : t > finalEvent.to ? 0.3 : 0.12);
 
   // The giant: where its mouth is, how whole it is, and what its head does
-  const giantBasis = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0.42, 0.91), new THREE.Vector3(0, 0.91, -0.42));
-  const giantTurn = new THREE.Quaternion().setFromRotationMatrix(giantBasis);
+  const giantTurn = new THREE.Quaternion();
+  const pitchAxis = new THREE.Vector3(1, 0, 0);
+  const giantYaw = new THREE.Quaternion();
   const mouthSpot = new THREE.Vector3();
   const side = Math.sign(bitten.home.x);
   const kingHead = new THREE.Vector3(bitten.home.x * 0.95, SUMMIT + 24.5, bitten.home.z);
@@ -678,14 +877,15 @@ export function buildSwarm({renderer, song, random}) {
     const roarAt = long * 0.17;
     const roar = Math.max(smooth(roarAt, roarAt + 0.6, e) * (1 - smooth(long * 0.3, long * 0.36, e)), smooth(bite + 5.2, bite + 5.8, e) * (1 - smooth(long - 2.5, long - 1.5, e)));
     const open = Math.max(roar, smooth(bite - 2.2, bite - 0.7, e) * (1 - smooth(bite - 0.08, bite + 0.05, e)), e > bite && e < bite + 5.2 ? 0.34 : 0) + now.kick * 0.12;
-    const target = path(e, [[0, side * 28, 132, 94], [roarAt, side * 34, 204, 70], [long * 0.34, side * 42, 196, 70], [long * 0.47, side * 40, 214, 52], [bite - 1.3, kingHead.x + side * 7, kingHead.y + 10, kingHead.z + 15],
-                               [bite, kingHead.x, kingHead.y - 0.5, kingHead.z], [bite + 1.6, side * 38, 222, 30], [bite + 4.8, side * 32, 216, 48], [bite + 5.6, side * 26, 226, 52], [long, side * 30, 160, 90]]);
-    const yaw = path === null ? 0 : side * mix(0.42, 0.72, smooth(bite - 4, bite, e)) * (1 - 0.6 * smooth(bite + 1, bite + 5, e));
+    const target = path(e, [[0, side * 44, 198, 10], [roarAt, side * 46, 214, 8], [long * 0.34, side * 44, 208, 10], [long * 0.47, side * 42, 220, 8], [bite - 1.3, kingHead.x + side * 7, kingHead.y + 10, kingHead.z + 8],
+                               [bite, kingHead.x, kingHead.y - 0.5, kingHead.z], [bite + 1.6, side * 38, 228, 6], [bite + 4.8, side * 34, 222, 10], [bite + 5.6, side * 32, 232, 12], [long, side * 34, 172, 20]]);
     giant.group.scale.setScalar(GIANT);
-    giant.group.quaternion.setFromAxisAngle(UP, yaw).multiply(giantTurn);
+    // seen from the side: it faces the floor of the kings with its whole profile to the front, reared up
+    giantYaw.setFromAxisAngle(UP, Math.atan2(-side, 0.25));
+    giant.group.quaternion.copy(giantYaw).multiply(giantTurn.setFromAxisAngle(pitchAxis, -0.5));
     giant.group.position.set(0, 0, 0);
     const shake = e > bite + 1.5 && e < bite + 4.8 ? Math.sin(e * 9) * 0.3 * Math.sin((e - bite - 1.5) / 3.3 * Math.PI) : 0;
-    giant.pose(t, {gather: clamp(gather), walk: e * 2.3, open: clamp(open), nod: 0.62 - roar * 0.55 + shake * 0.3, turn: shake, roll: shake * 0.7 + Math.sin(e * 1.3) * 0.08, beat: now.beat});
+    giant.pose(t, {gather: clamp(gather), walk: e * 2.3, open: clamp(open), nod: 0.4 - roar * 0.55 + shake * 0.3, turn: shake - side * 0.12, roll: shake * 0.7 + Math.sin(e * 1.3) * 0.06, beat: now.beat});
     giant.group.updateMatrixWorld(true);
     giant.mouth.getWorldPosition(mouthSpot);
     giant.group.position.copy(target).sub(mouthSpot);
@@ -713,7 +913,9 @@ export function buildSwarm({renderer, song, random}) {
     tower.uniforms.cloudLow.value.set(mood.cloud[0]);
     tower.uniforms.cloudHigh.value.set(mood.cloud[1]);
     tower.uniforms.stars.value = mood.stars;
-    tower.uniforms.flash.value = wild && now.snare > 0.6 && now.beatIndex % 8 === 3 ? now.snare * 0.35 : 0;
+    tower.uniforms.flash.value = wild && now.snare > 0.45 && now.beatIndex % 4 === 1 ? now.snare * 0.55 : 0;
+    // the burning sky changes all the time: fire from the tower below swells and sinks
+    if (wild) tower.uniforms.skyLow.value.lerp(colour.set(mood === MOODS.wrath ? 0xff7a10 : 0x7a3a90), smooth(-0.4, 0.9, Math.sin(t * 0.55 + Math.sin(t * 0.23) * 2)) * 0.75);
     scene.fog.color.set(mood.fog);
     const thin = mix(1, 0.42, smooth(90, 210, eye.distanceTo(look)));        // far views see through the haze to the tower
     scene.fog.density = mood.dense * thin;
@@ -752,6 +954,30 @@ export function buildSwarm({renderer, song, random}) {
     tower.lampList.forEach((lamp, number) => lampGlows[number].scale.setScalar(lamp.size * (0.6 + song.bandAt(t, lamp.band / 16) * 0.9 + now.beat * 0.25)));
   }
 
+  // Shafts of light behind the swarm, rain at the gate, and in the events black smoke and lightning
+  const ahead = new THREE.Vector3();
+  const across = new THREE.Vector3();
+  const airSpot = new THREE.Vector3();
+  function drawAir(t, shot, mood, now) {
+    const wild = mood === MOODS.wrath || mood === MOODS.storm;
+    ahead.subVectors(look, eye).setY(0).normalize();
+    across.set(-ahead.z, 0, ahead.x);
+    const near = eye.distanceTo(look) < 80;
+    shafts.show(t, camera, mood.shaft ?? 0xffffff, mood.shaft && near && !shot.guest ? mood.shaftPower * (1 + now.beat * 0.45) * (shot.close ? 0.4 : 1) : 0,
+      [-1, 0, 1].map((side_) => ({x: look.x + ahead.x * (6 + side_ * side_ * 3) + across.x * side_ * 8, y: look.y + 8, z: look.z + ahead.z * (6 + side_ * side_ * 3) + across.z * side_ * 8,
+                                  wide: 4.5 + side_, high: 34, lean: 0.32 + side_ * 0.06})));
+    rain.mesh.visible = shot.mood === "wall";
+    if (rain.mesh.visible) rain.show(t, airSpot.copy(eye).addScaledVector(way_, 14));
+    smoke.show(t, wild ? 0.5 + 0.4 * Math.sin(t * 0.42 + 1) : 0, airSpot.copy(look).addScaledVector(ahead, 170).setY(SUMMIT - 6), across);
+    bolts.hide();
+    if (!wild || now.snare < 0.2) return;
+    const number = now.beatIndex;
+    const off = (((number * 0.618) % 1) - 0.5) * (shot.follow ? 100 : 170);
+    if (shot.follow) airSpot.copy(headSpot).addScaledVector(ahead, 55).addScaledVector(across, off).setY(headSpot.y - 80);
+    else airSpot.copy(look).addScaledVector(ahead, 190).addScaledVector(across, off).setY(SUMMIT - 30);
+    bolts.strike(number, airSpot, 150, Math.atan2(eye.x - airSpot.x, eye.z - airSpot.z), Math.min(1, now.snare * 1.2));
+  }
+
   function drawGuests(t, shot, since, now) {
     const guest = shot.guest;
     ravens.group.visible = guest === "ravens";
@@ -769,10 +995,10 @@ export function buildSwarm({renderer, song, random}) {
       });
       ravens.show(t, now.kick);
     }
-    if (guest === "cat") {
+    if (guest === "cat") {                                  // it faces the rats on the beams and backs away from them
       const back = smooth(0.7, 2.8, since);
-      spotAt(0.11, 40.5 - back * 3.4, 54.35, cat.group.position);
-      cat.group.rotation.y = 0.11 + 0.75;
+      spotAt(0.11, 37.1 + back * 3.4, 54.35, cat.group.position);
+      cat.group.rotation.y = 0.11 + Math.PI - 0.95;
       cat.group.scale.setScalar(2.6);
       cat.show(t, {back, beat: now.beat});
       spotAt(0.11, 30, 53.9, beams.position);
@@ -782,15 +1008,55 @@ export function buildSwarm({renderer, song, random}) {
       const y = mix(162, 152, share);
       return into.copy(rampAt(y, 0.55 + acrossCoin / RAMP_WIDE * 0.6)).setY(y - 0.1);
     });
+    guestRats.begin();
     if (guest === "chandelier") {
       spotAt(0, 34, 171, chandelier.group.position);
-      chandelier.show(t, {beat: now.beat, sway: 0.5 + now.intensity});
+      chandelier.show(t, {beat: now.beat, sway: 0.7 + now.intensity});
+      chandelier.group.updateMatrixWorld(true);
+      // up the chain and round the three rings, so it swings with them
+      for (let number = 0; number < 190; number += 1) {
+        const seed = (number * 0.618) % 1;
+        const run = (seed * 7 + t * (0.11 + (number % 5) * 0.02)) % 1;
+        if (number < 30) {
+          rideOn(chandelier.hang.matrixWorld, spot.set(0.34, -run * 9, 0).applyAxisAngle(UP, number * 2.4), spot2.set(0, -1, 0), 0.8 + seed * 0.3, t * 13 + number, seed);
+          continue;
+        }
+        const [radius, y] = [[4.2, -12.6], [2.7, -10.8], [1.3, -9.3]][number < 118 ? 0 : number < 164 ? 1 : 2];
+        const angle = run * Math.PI * 2 * (number % 2 ? 1 : -1);
+        const sense = number % 2 ? 1 : -1;
+        rideOn(chandelier.hang.matrixWorld, spot.set(Math.sin(angle) * radius, y + 0.2, Math.cos(angle) * radius), spot2.set(Math.cos(angle) * sense, 0, -Math.sin(angle) * sense), 0.85 + seed * 0.5, t * 13 + number, seed);
+      }
     }
     if (guest === "banner") {
       spotAt(0, 34, 143, banner.group.position);
       banner.group.rotation.y = -0.12;
-      banner.show(t, mix(0.12, 0.62, clamp(since / 4.5)) + now.beat * 0.02);
+      const burnt = mix(0.12, 0.62, clamp(since / 4.5)) + now.beat * 0.02;
+      banner.show(t, burnt);
+      banner.group.updateMatrixWorld(true);
+      // they climb it ahead of the fire, on the wave of the cloth
+      for (let number = 0; number < 170; number += 1) {
+        const seed = (number * 0.618) % 1;
+        const u = 0.06 + ((number * 0.381) % 1) * 0.88;
+        const low = (burnt + 0.1) / 1.15;
+        const v = low + ((seed * 5 + t * (0.09 + (number % 4) * 0.02)) % 1) * (0.97 - low);
+        const z = (Math.sin(v * 11 - t * 5 + u * 3) * 0.55 + Math.sin(u * 13 + t * 3) * 0.2) * (1 - v) * 1.6;
+        const face = number % 4 ? 1 : -1;
+        rideOn(banner.group.matrixWorld, spot.set((u - 0.5) * 6, (v - 0.5) * 14, z + face * 0.12), spot2.set(Math.sin(number) * 0.25, 1, 0), 0.6 + seed * 0.4, t * 12 + number, seed, face);
+      }
     }
+    guestRats.end();
+  }
+
+  // A rat on a moving thing: its place and the way it runs are in the thing's own measure
+  function rideOn(world, at, way, scale, step, seed, face = 0) {
+    forward.copy(way).normalize();
+    if (face) up.set(0, 0, face);
+    else up.set(0, 1, 0);
+    up.addScaledVector(forward, -up.dot(forward)).normalize();
+    if (up.lengthSq() < 0.5) up.set(1, 0, 0).addScaledVector(forward, -forward.x).normalize();
+    right.crossVectors(up, forward);
+    matrix.makeBasis(right, up, forward).scale(size.setScalar(RAT * scale)).setPosition(at).premultiply(world);
+    guestRats.add(matrix, step, 1, seed);
   }
 
   const kingWorld = new THREE.Vector3();
@@ -816,7 +1082,8 @@ export function buildSwarm({renderer, song, random}) {
       const state = poseKing(king, t);
       king.head.visible = !(king === bitten && giantEvent && t >= biteAt);
       for (const {pack, itemList} of king.coats) {
-        const amount = state.climbed + (king === bitten && giantEvent ? smooth(biteAt - 1, biteAt + 4, t) * 0.5 : 0);
+        const least = state.fall > -1.5 ? 1 : kingsEvent && t > kingsEvent.from + 5 ? 0.3 : 0;        // the swarm is on them, all over the one who falls
+        const amount = Math.max(state.climbed, least) + (king === bitten && giantEvent ? smooth(biteAt - 1, biteAt + 4, t) * 0.5 : 0);
         pack.begin();
         const count = shot.groups.includes("summit") ? Math.floor(itemList.length * clamp(amount)) : 0;
         for (let number = 0; number < count; number += 1) {
@@ -896,14 +1163,20 @@ export function buildSwarm({renderer, song, random}) {
       spotLight.color.set(0xffa040);
       spotLight.intensity = strongest * 320;
     }
-    if (!strongest && lead) {
+    leader.rim.setRGB(0.45, 0.68, 1.25).multiplyScalar(shot.close ? 0.42 + beat * 0.25 : 0.55);
+    if (shot.guest === "ravens") rim.intensity *= 0.8;
+    if (shot.close) {                                       // the fur has its own cold edge; the back light is softer here, so it does not burn out
+      rim.intensity *= 0.45;
+      hemi.intensity *= 0.85;
+    }
+    if (!strongest && lead && !shot.close) {
       spotLight.color.set(shot.glow ?? mood.rim);
       spotLight.position.copy(lead.at).addScaledVector(lead.forward, shot.glow ? 0.6 : -1.6).y += shot.glow ? 2.2 : 3.2;
       spotLight.intensity = shot.glow ? 16 + beat * 16 : 12 + beat * 18;
     } else if (!strongest && (shot.guest === "ravens" || shot.guest === "cat")) {        // a warm lamp on the guest, from above
       spotLight.color.set(0xffc080);
       spotLight.position.copy(look).lerp(eye, 0.45).y += 4;
-      spotLight.intensity = 60 + beat * 40;
+      spotLight.intensity = shot.guest === "ravens" ? 9 + beat * 6 : 60 + beat * 40;
     } else if (!strongest && giant?.group.visible) {
       spotLight.color.set(0xff5a18);
       spotLight.position.copy(mouthSpot).y += 5;
@@ -923,14 +1196,17 @@ export function buildSwarm({renderer, song, random}) {
       reachOf(spot2.copy(lead.at).addScaledVector(forward.copy(lead.forward).normalize(), big * 0.45).setY(lead.at.y + big * 0.32 + forward.y * big * 0.45), big * 0.3);
     }
     this.head = head;
-    drawFlood(t, shot, frame);
+    summit.show(t);
+    drawFlood(t, shot, frame, lead);
     drawGuests(t, shot, since, frame);
     tower.show(t, {bandList: now.bands, beat});
+    drawAir(t, shot, mood, frame, lead);
     // thinner clouds where they would hide what is shown: at the foot, and the body of the giant
     tower.uniforms.cloudAmount.value = shot.mood === "sewer" && eye.y < 60 && eye.length() < 110 ? 0.35 : shot.name === "gather" || shot.name === "colossus" ? 0.4 : 1;
     tower.sky.position.copy(camera.position);
     sparks.show(t);
     stones.show(t);
+    stones.visible = !shot.close;                           // a flying stone would fill the lens of a close view
     blazes.show(t, camera);
     const bitePunch = t > biteAt ? Math.exp(-(t - biteAt) * 4) : 0;
     stage.bloom.strength = 0.45 + beat * 0.12 + strongest * 0.12;

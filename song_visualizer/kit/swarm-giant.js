@@ -36,10 +36,10 @@ export function buildGiant(look, random) {
     const normal = new THREE.Vector3();
     const ratList = Array.from({length: count}, () => {
       sampler.sample(spot, normal);
-      const forward = new THREE.Vector3(random() - 0.5, random() - 0.2, random() + 0.3).addScaledVector(normal, 0).normalize();
+      const forward = new THREE.Vector3((random() - 0.5) * 0.7, (random() - 0.5) * 0.5 - 0.15, 1);        // they run along the body, so its outline stays clean
       forward.addScaledVector(normal, -forward.dot(normal)).normalize();
       const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(normal, forward), normal.clone(), forward);
-      return {spot: spot.clone().addScaledVector(normal, -0.1), turn: new THREE.Quaternion().setFromRotationMatrix(basis), normal: normal.clone(), size: (0.62 + random() * 0.55) * ratSize, seed: random()};
+      return {spot: spot.clone().addScaledVector(normal, -0.16), turn: new THREE.Quaternion().setFromRotationMatrix(basis), normal: normal.clone(), forward, size: (0.62 + random() * 0.55) * ratSize, seed: random()};
     });
     partList.push({group, pack, ratList});
     group.add(pack);
@@ -53,9 +53,32 @@ export function buildGiant(look, random) {
     tube([[0, 0.24, -0.46, 0.05, 0.06], [0, 0.29, -0.34, 0.16, 0.18], [0, 0.32, -0.14, 0.215, 0.235], [0, 0.3, 0.06, 0.175, 0.19], [0, 0.3, 0.2, 0.15, 0.17], [0, 0.31, 0.3, 0.085, 0.1]]),
   ], 2700);
   const head = buildPart(trunk, [0, 0.3, 0.24], [
-    tube([[0, 0.29, 0.2, 0.09, 0.1], [0, 0.32, 0.3, 0.12, 0.13], [0, 0.325, 0.4, 0.128, 0.125], [0, 0.29, 0.52, 0.082, 0.08], [0, 0.272, 0.64, 0.048, 0.044], [0, 0.262, 0.74, 0.022, 0.022]]),
-    ...[-1, 1].map((half) => paint(new THREE.SphereGeometry(1, 28, 18).scale(1.45, 1.6, 0.22).rotateY(half * 0.45).rotateZ(-half * 0.3).translate(half * 1.65, 5.05, 2.9), DARK)),
-  ], 1200, 0.5);
+    tube([[0, 0.29, 0.2, 0.09, 0.1], [0, 0.32, 0.3, 0.12, 0.13], [0, 0.325, 0.4, 0.122, 0.12], [0, 0.29, 0.52, 0.072, 0.07], [0, 0.272, 0.66, 0.042, 0.038], [0, 0.265, 0.8, 0.022, 0.022], [0, 0.262, 0.85, 0.008, 0.008]]),
+  ], 1700, 0.4);
+  // Big round ears: a thin membrane that the light shines through, with rats all round its edge
+  const membrane = new THREE.MeshStandardMaterial({color: 0x341410, roughness: 0.7, emissive: 0x160402, side: THREE.DoubleSide});
+  for (const half of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(half * 1.75, 5.55, 2.7).sub(head.userData.joint);
+    ear.rotation.set(-0.12, half * 0.75, -half * 0.32);
+    const dish = new THREE.SphereGeometry(1.95, 32, 12, 0, Math.PI * 2, 0, 0.7).rotateX(-Math.PI / 2).translate(0, 0, 1.43);
+    ear.add(new THREE.Mesh(dish, membrane));
+    // rats all round its edge and more that crawl over the dish, so the ear is made of them too
+    const rim = buildPack(ratShape, ratMaterial, 230);
+    ear.add(rim);
+    const ratList = Array.from({length: 230}, (_, number) => {
+      const turn = (number / 150) * Math.PI * 2 + (number < 150 ? 0 : random() * 6);
+      const normal = new THREE.Vector3(Math.cos(turn), Math.sin(turn), 0);
+      const forward = new THREE.Vector3(-Math.sin(turn), Math.cos(turn), 0);
+      const radius = number < 150 ? 1.2 + random() * 0.3 : 1.2 * Math.sqrt(random());
+      const up = number < 150 ? normal : new THREE.Vector3(0, 0, 1);
+      const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, forward), up, forward);
+      const deep = number < 150 ? (random() - 0.5) * 0.35 : 1.43 - Math.sqrt(Math.max(0, 3.8 - radius * radius)) + 0.04;
+      return {spot: new THREE.Vector3(normal.x * radius, normal.y * radius, deep), turn: new THREE.Quaternion().setFromRotationMatrix(basis), normal: up, forward, size: 0.28 + random() * 0.14, seed: random()};
+    });
+    partList.push({group: ear, pack: rim, ratList, isEar: true});
+    head.add(ear);
+  }
   const jaw = buildPart(head, [0, 0.245, 0.34], [
     tube([[0, 0.235, 0.33, 0.075, 0.04], [0, 0.205, 0.45, 0.062, 0.032], [0, 0.195, 0.57, 0.036, 0.022], [0, 0.198, 0.63, 0.012, 0.01]], 12),
   ], 150, 0.45);
@@ -97,18 +120,27 @@ export function buildGiant(look, random) {
     head.add(eye);
     return eye;
   });
-  const ivory = new THREE.MeshStandardMaterial({color: 0xd9b56a, roughness: 0.28});
-  const tooth = (parent, joint, stationList) => {
-    const mesh = new THREE.Mesh(loft(big(stationList), {sides: 10, steps: 5}), ivory);
+  const ivory = new THREE.MeshStandardMaterial({color: 0xcfc3a0, roughness: 0.3, emissive: 0x141210});
+  const hair = new THREE.MeshStandardMaterial({color: 0x9a8a84, roughness: 0.6});
+  const tooth = (parent, joint, stationList, material = ivory) => {
+    const mesh = new THREE.Mesh(loft(big(stationList), {sides: 10, steps: 5}), material);
     mesh.position.sub(joint);
     parent.add(mesh);
   };
+  const nose = new THREE.Mesh(ball(0.3, 0, 2.64, 8.45, 16, 12), membrane);
+  nose.position.sub(headOffset);
+  head.add(nose);
+  // Claws on the front paws
+  for (const half of [-1, 1]) for (const toe of [-1, 0, 1]) {
+    const x = half * 0.24 + toe * 0.096;
+    tooth(trunk, trunk.userData.joint, [[x, -0.075, 0.505, 0.012, 0.012], [x + toe * 0.012, -0.06, 0.56, 0.008, 0.008], [x + toe * 0.022, -0.11, 0.6, 0.001, 0.001]]);
+  }
   for (const half of [-1, 1]) {
-    tooth(head, headOffset, [[half * 0.022, 0.25, 0.68, 0.02, 0.014], [half * 0.022, 0.18, 0.715, 0.017, 0.012], [half * 0.02, 0.11, 0.68, 0.002, 0.002]]);
+    tooth(head, headOffset, [[half * 0.02, 0.255, 0.74, 0.017, 0.012], [half * 0.022, 0.19, 0.775, 0.013, 0.01], [half * 0.018, 0.13, 0.75, 0.002, 0.002]]);
     tooth(jaw, jaw.userData.joint, [[half * 0.018, 0.2, 0.59, 0.012, 0.01], [half * 0.018, 0.24, 0.62, 0.009, 0.007], [half * 0.016, 0.275, 0.605, 0.001, 0.001]]);
     for (let number = 0; number < 5; number += 1) {
       const lift = (number - 2) * 0.02;
-      tooth(head, headOffset, [[half * 0.05, 0.27 + lift * 0.4, 0.6, 0.004, 0.004], [half * 0.22, 0.29 + lift * 1.8, 0.6 - number * 0.02, 0.0025, 0.0025], [half * 0.4, 0.2 + lift * 3, 0.5 - number * 0.04, 0.0005, 0.0005]]);
+      tooth(head, headOffset, [[half * 0.045, 0.27 + lift * 0.4, 0.66, 0.0018, 0.0018], [half * 0.19, 0.29 + lift * 1.6, 0.65 - number * 0.02, 0.0012, 0.0012], [half * 0.33, 0.22 + lift * 2.6, 0.56 - number * 0.04, 0.0003, 0.0003]], hair);
     }
   }
   const mouth = new THREE.Object3D();
@@ -126,23 +158,27 @@ export function buildGiant(look, random) {
       head.rotation.set(nod, turn, roll);
       jaw.rotation.x = open * 0.62;
       legList.forEach((leg, number) => { leg.rotation.x = Math.sin(walk + [0, 2.6, 3.14, 5.7][number]) * 0.42; });
-      tail.forEach((piece, number) => { piece.rotation.set(number ? Math.sin(t * 1.3 - number) * 0.1 : 0, Math.sin(t * 1.9 - number * 0.9) * 0.24, 0); });
+      tail.forEach((piece, number) => { piece.rotation.set([0.75, 0.5, 0.15, -0.45, -0.6][number] + Math.sin(t * 1.3 - number) * 0.1, Math.sin(t * 1.9 - number * 0.9) * 0.24, 0); });        // it rises in a long curve
       trunk.scale.set(1 + beat * 0.035, 1 + beat * 0.035, 1);
       glowMaterial.opacity = smooth(0.8, 1, gather) * (0.3 + beat * 0.3);
       for (const eye of eyeList) eye.scale.setScalar(Math.max(0.001, smooth(0.75, 1, gather) * (1 + beat * 0.4)));
-      partList.forEach(({group, pack, ratList}, place) => {
-        group.position.copy(rest[place]);
+      partList.forEach(({group, pack, ratList, isEar}, place) => {
         const core = group.children[0];
         const whole = smooth(0.55, 0.95, gather);
         core.visible = whole > 0.02;
-        core.scale.setScalar(0.4 + 0.58 * whole);
-        for (const child of group.children) if (child !== core && child !== pack && !child.userData.joint) child.visible = gather > 0.8;
+        if (isEar) group.visible = gather > 0.6;
+        else {
+          group.position.copy(rest[place]);
+          core.scale.setScalar(0.4 + 0.58 * whole);
+          for (const child of group.children) if (child !== core && child !== pack && !child.userData.joint) child.visible = gather > 0.8;
+        }
         pack.begin();
         for (const rat of ratList) {
           const own = smooth(rat.seed * 0.55, rat.seed * 0.55 + 0.45, gather);
           if (own <= 0) continue;
           const crawl = Math.sin(t * (3 + rat.seed * 4) + rat.seed * 40);
-          spot.copy(rat.spot).addScaledVector(rat.normal, Math.max(0, crawl) * 0.12 + beat * rat.seed * 0.45);
+          spot.copy(rat.spot).addScaledVector(rat.normal, Math.max(0, crawl) * 0.1 + beat * rat.seed * 0.35);
+          spot.addScaledVector(rat.forward, Math.sin(t * (1.6 + rat.seed * 2) + rat.seed * 77) * (isEar ? 0.25 : 0.55));        // they run to and fro over it
           if (own < 1) {
             spot.x += Math.sin(rat.seed * 91) * 26 * (1 - own);
             spot.z += Math.cos(rat.seed * 57) * 26 * (1 - own);

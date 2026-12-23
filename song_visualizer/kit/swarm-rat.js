@@ -121,7 +121,7 @@ export function buildRatGeometry(level, {isLeader = false} = {}) {
     const under = THREE.MathUtils.clamp((0.29 - spot.y) * 5.5, 0, 1);
     const scar = spot.x < -0.02 && Math.abs((spot.z - 0.43) - (spot.y - 0.31) * 0.85) < 0.011 && spot.y > 0.255 && spot.y < 0.39 && spot.z > 0.34;
     const grizzle = 0.5 + 0.5 * Math.sin(spot.z * 37 + spot.x * 23) * Math.sin(spot.y * 41 - spot.z * 11);
-    return scar ? [0.5, 0.26, 0.23] : [0.075 + under * 0.2 + grizzle * 0.025, 0.065 + under * 0.17 + grizzle * 0.022, 0.062 + under * 0.15 + grizzle * 0.02];
+    return scar ? [0.55, 0.27, 0.24] : [0.028 + under * 0.07 + grizzle * 0.012, 0.025 + under * 0.06 + grizzle * 0.012, 0.028 + under * 0.058 + grizzle * 0.014];
   };
   const stationList = level === 0 ? [BODY[0], BODY[3], BODY[5], BODY[6], BODY[9], BODY[12]] : BODY;
   pieceList.push(paint(loft(stationList, {sides, steps}), bodyColour, FUR));
@@ -141,6 +141,8 @@ export function buildRatGeometry(level, {isLeader = false} = {}) {
       if (near) for (const toe of [-1, 0, 1]) {
         const [x, y, z] = [line[4][0], 0.014, line[4][2] + 0.02];
         pieceList.push(paint(loft([[x + toe * 0.01, y, z, 0.01, 0.009], [x + toe * 0.028, y, z + 0.04, 0.007, 0.007], [x + toe * 0.038, 0.004, z + 0.062, 0.002, 0.002]], {sides: 5, steps: 2}), SKIN_PINK, part, pivot));
+        const sharp = isLeader ? 1.7 : 1;        // the claw, hooked into the ground
+        pieceList.push(paint(loft([[x + toe * 0.037, 0.01, z + 0.058, 0.0055 * sharp, 0.0055 * sharp], [x + toe * 0.044, 0.016, z + 0.058 + 0.022 * sharp, 0.003 * sharp, 0.003 * sharp], [x + toe * 0.048, -0.002, z + 0.058 + 0.038 * sharp, 0.0004, 0.0004]], {sides: 4, steps: 3}), [0.55, 0.45, 0.33], HARD, pivot));
       }
     }
     // Ears and eyes
@@ -161,12 +163,21 @@ export function buildRatGeometry(level, {isLeader = false} = {}) {
         pieceList.push(paint(loft([[...start, 0.0022, 0.0022], [half * (0.15 + number * 0.008), 0.262 + lift * 2.1, 0.6 - number * 0.022, 0.0015, 0.0015], [half * (0.27 + number * 0.014), 0.22 + lift * 3.6, 0.54 - number * 0.035, 0.0004, 0.0004]],
                                   {sides: 3, steps: 5}), [0.5, 0.45, 0.4], HARD));
       }
-      pieceList.push(paint(loft([[half * 0.012, 0.215, 0.615, 0.01, 0.006], [half * 0.012, 0.19, 0.625, 0.008, 0.005], [half * 0.011, 0.166, 0.612, 0.002, 0.002]], {sides: 6, steps: 3}), [0.7, 0.48, 0.16], HARD));
+      if (isLeader) {        // long yellow front teeth, fangs below, in an open mouth
+        pieceList.push(paint(loft([[half * 0.015, 0.212, 0.625, 0.014, 0.009], [half * 0.016, 0.165, 0.655, 0.012, 0.008], [half * 0.014, 0.118, 0.632, 0.0015, 0.0015]], {sides: 8, steps: 5}), [0.85, 0.62, 0.22], HARD));
+        pieceList.push(paint(loft([[half * 0.014, 0.118, 0.565, 0.008, 0.007], [half * 0.015, 0.155, 0.6, 0.006, 0.005], [half * 0.013, 0.19, 0.595, 0.001, 0.001]], {sides: 6, steps: 4}), [0.8, 0.6, 0.3], HARD));
+        for (let tooth = 0; tooth < 3; tooth += 1) pieceList.push(paint(new THREE.ConeGeometry(0.006, 0.024, 5).rotateX(Math.PI).translate(half * (0.04 - tooth * 0.003), 0.205, 0.53 - tooth * 0.035), [0.8, 0.7, 0.45], HARD));
+      } else pieceList.push(paint(loft([[half * 0.012, 0.215, 0.615, 0.01, 0.006], [half * 0.012, 0.19, 0.625, 0.008, 0.005], [half * 0.011, 0.166, 0.612, 0.002, 0.002]], {sides: 6, steps: 3}), [0.7, 0.48, 0.16], HARD));
       pieceList.push(paint(ball(0.008, half * 0.014, 0.242, 0.668, 6, 5), [0.02, 0.008, 0.008], SKIN));
     }
   }
   if (level > 0) pieceList.push(paint(ball(0.025, 0, 0.234, 0.652, near ? 14 : 6, near ? 10 : 4), [0.3, 0.12, 0.12], SKIN));
-  if (near) pieceList.push(paint(loft([[0, 0.2, 0.36, 0.06, 0.03], [0, 0.19, 0.48, 0.045, 0.022], [0, 0.2, 0.575, 0.022, 0.012], [0, 0.207, 0.595, 0.004, 0.004]], {sides: 10, steps: 3}), furColour, FUR));
+  if (near && !isLeader) pieceList.push(paint(loft([[0, 0.2, 0.36, 0.06, 0.03], [0, 0.19, 0.48, 0.045, 0.022], [0, 0.2, 0.575, 0.022, 0.012], [0, 0.207, 0.595, 0.004, 0.004]], {sides: 10, steps: 3}), furColour, FUR));
+  if (isLeader) {        // the lower jaw hangs open, with the red of the mouth above it
+    pieceList.push(paint(loft([[0, 0.17, 0.35, 0.06, 0.028], [0, 0.128, 0.47, 0.042, 0.02], [0, 0.11, 0.56, 0.024, 0.013], [0, 0.112, 0.595, 0.004, 0.004]], {sides: 12, steps: 4}), bodyColour, FUR));
+    pieceList.push(paint(new THREE.SphereGeometry(1, 12, 8).scale(0.036, 0.022, 0.1).rotateX(0.28).translate(0, 0.17, 0.47), [0.12, 0.008, 0.008], SKIN));
+    pieceList.push(paint(loft([[0, 0.14, 0.42, 0.025, 0.008], [0, 0.132, 0.53, 0.018, 0.007], [0, 0.145, 0.575, 0.004, 0.003]], {sides: 8, steps: 3}), [0.42, 0.1, 0.1], SKIN));
+  }
   if (near && !isLeader) pieceList.push(buildHair(randomOf(11), 2600, 1.9));        // hairs that stand out of the near ones, so no rat is smooth
 
   return mergeGeometries(pieceList);
@@ -176,7 +187,7 @@ export function buildRatGeometry(level, {isLeader = false} = {}) {
 export const buildRatLook = () => ({rimColour: {value: new THREE.Color(0.5, 0.6, 0.8)}, eyeColour: {value: new THREE.Color(1, 0.2, 0.05)}, eyeShine: {value: 2}, flashSeed: {value: 0}});
 
 export function buildRatMaterial(look, {isLeader = false} = {}) {
-  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: isLeader ? 0.44 : 0.52, side: THREE.DoubleSide, envMapIntensity: 0.5});
+  const material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: isLeader ? 0.3 : 0.48, side: THREE.DoubleSide, envMapIntensity: isLeader ? 0.75 : 0.5});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, look);
     shader.vertexShader = shader.vertexShader
@@ -295,7 +306,7 @@ function buildIronCrown() {
 }
 
 // Thousands of thin hairs that lie back along the body and stand out against the light
-function buildHair(random, amount = 26000, thick = 1) {
+function buildHair(random, amount = 26000, thick = 1, dark = false) {
   const spotList = [];
   const normalList = [];
   const colourList = [];
@@ -320,11 +331,12 @@ function buildHair(random, amount = 26000, thick = 1) {
       const under = THREE.MathUtils.clamp((0.29 - root.y) * 5.5, 0, 1);
       const scar = root.x < -0.02 && Math.abs((z - 0.43) - (root.y - 0.31) * 0.85) < 0.02 && z > 0.34;
       if (scar) continue;
-      const silver = random() < 0.14 ? 0.3 : 0;
+      const silver = random() < 0.1 ? (dark ? 0.1 : 0.3) : 0;
       for (const [spot, light] of [[root.clone().add(wide), 0.6], [root.clone().sub(wide), 0.6], [tip, 1.9]]) {
         spotList.push(spot.x, spot.y, spot.z);
         normalList.push(normal.x, normal.y, normal.z);
-        colourList.push((0.085 + under * 0.2 + silver) * light, (0.072 + under * 0.17 + silver) * light, (0.066 + under * 0.15 + silver) * light);
+        const part = dark ? 0.42 : 1;        // the leader's coat is dark and wet
+        colourList.push((0.085 + under * 0.2) * light * part + silver, (0.072 + under * 0.17) * light * part + silver, (0.066 + under * 0.15) * light * part + silver * 1.15);
       }
     }
   });
@@ -340,9 +352,10 @@ function buildHair(random, amount = 26000, thick = 1) {
 
 // The leader: `set(matrix, step, gait)` places him; `group` holds his body, his hair and his crown
 export function buildLeader(look, random) {
-  const material = buildRatMaterial(look, {isLeader: true});
+  const own = {...look, rimColour: {value: new THREE.Color(0.5, 0.7, 1.2)}};        // his own cold rim of light
+  const material = buildRatMaterial(own, {isLeader: true});
   const body = buildPack(buildRatGeometry(2, {isLeader: true}), material, 1);
-  const hair = buildPack(buildHair(random), material, 1);
+  const hair = buildPack(buildHair(random, 30000, 1, true), material, 1);
   const crown = buildIronCrown();
   const holder = new THREE.Group();
   crown.position.set(-0.012, 0.415, 0.34);
@@ -352,7 +365,7 @@ export function buildLeader(look, random) {
   holder.matrixAutoUpdate = false;
   const group = new THREE.Group();
   group.add(body, hair, holder);
-  return {group, crown, set(matrix, step, gait) {
+  return {group, crown, rim: own.rimColour.value, set(matrix, step, gait) {
     for (const mesh of [body, hair]) {
       mesh.begin();
       mesh.add(matrix, step, gait, 0.42);

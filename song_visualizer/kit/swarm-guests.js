@@ -43,7 +43,8 @@ function coat(root, material, {count, long, thick, back, random}) {
 
 // Black birds with a blue sheen; they sit, turn their heads, and open their wings on a hard beat
 export function buildRavens(count, random) {
-  const feather = new THREE.MeshPhysicalMaterial({color: 0x0a0b12, roughness: 0.34, metalness: 0.3, sheen: 1, sheenColor: 0x2b3c7a, side: THREE.DoubleSide});
+  const feather = new THREE.MeshPhysicalMaterial({color: 0x0a0b12, roughness: 0.72, metalness: 0.05, specularIntensity: 0.25, sheen: 1, sheenColor: 0x2b3c7a, side: THREE.DoubleSide});
+  const plain = new THREE.MeshStandardMaterial({color: 0x07080e, roughness: 0.9, side: THREE.DoubleSide});        // of the wings: dull and bare, or a folded wing shines like a blade
   const beak = new THREE.MeshStandardMaterial({color: 0x23222a, roughness: 0.2, metalness: 0.5});
   const eye = new THREE.MeshBasicMaterial({color: new THREE.Color(0.9, 0.85, 1)});
   const wingShape = new THREE.Shape();
@@ -62,7 +63,7 @@ export function buildRavens(count, random) {
     for (const half of [-1, 1]) head.add(new THREE.Mesh(ball(0.026, half * 0.115, 0.13, 0.13), eye));
     bird.add(head);
     const wingList = [-1, 1].map((half) => {
-      const mesh = new THREE.Mesh(wing, feather);
+      const mesh = new THREE.Mesh(wing, plain);
       mesh.scale.x = half;
       mesh.position.set(half * 0.17, 0.6, 0.06);
       bird.add(mesh);
@@ -82,6 +83,7 @@ export function buildRavens(count, random) {
       wingList.forEach((wing_, side) => {
         const half = side ? 1 : -1;
         wing_.rotation.set(0, half * (1.35 - open * 1.3), half * (-0.55 + open * 1.1));
+        wing_.scale.x = half * (0.55 + Math.min(1, open) * 0.45);        // drawn in while folded
       });
     });
   }};
@@ -190,7 +192,7 @@ export function buildChandelier(gold, glow) {
   hang.add(new THREE.Mesh(mergeGeometries(goldList.map(bare)), gold), new THREE.Mesh(mergeGeometries(waxList.map(bare)), wax), new THREE.Mesh(mergeGeometries(dropList.map(bare)), crystal));
   group.add(hang);
 
-  return {group, show(t, {beat, sway}) {
+  return {group, hang, show(t, {beat, sway}) {
     hang.rotation.set(Math.sin(t * 1.9) * 0.1 * sway, 0, Math.sin(t * 2.4 + 1) * 0.16 * sway);
     flameList.forEach((flame, number) => flame.scale.set(0.75 + beat * 0.25, 1.25 + Math.sin(t * 17 + number * 2.7) * 0.25 + beat * 0.8, 1));
   }};

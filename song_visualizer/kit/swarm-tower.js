@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildStone} from "./swarm-kings.js";
 import {ball, loft} from "./swarm-rat.js";
+import {roughBox} from "./swarm-rough.js";
 import {clamp, mix} from "./song.js";
 
 export const SUMMIT = 180;
@@ -48,7 +49,8 @@ function buildBatch() {
 
 // Turns a piece that was made at the front (along +z, at distance 0) round to its place on the tower
 const place = (geometry, angle, radius, y) => geometry.translate(0, y, radius).rotateY(angle);
-const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+const box = (w, h, d, x = 0, y = 0, z = 0) => roughBox(w, h, d, x, y, z, 0.11);
+const plate = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 // Lit windows of many towers: each column listens to one band and lights its windows up to that height
 function buildWindows(list, uniforms) {
@@ -154,6 +156,7 @@ function buildClouds(random, uniforms) {
   for (let number = 0; number < 520; number += 1) {
     const angle = random() * Math.PI * 2;
     const far = 75 + random() ** 1.3 * 520;
+    if (far < 260 && Math.sin(angle * 5 + far * 0.03) + Math.sin(angle * 3 - far * 0.021) > 0.1) continue;        // breaks, through which the city is seen
     list.push([Math.sin(angle) * far, 128 + random() * 16 + (random() < 0.08 ? 26 : 0) - far * 0.015, Math.cos(angle) * far, 16 + random() * 34, random()]);
   }
   const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2));
@@ -250,23 +253,23 @@ export function buildTower(random) {
                     stars: {value: 1}, flash: {value: 0}};
   const materials = {
     brick: buildStone(0x46534c, {blocks: 0.75, vein: 0.12, rough: 0.5, grime: 1}),
-    pipe: new THREE.MeshStandardMaterial({color: 0x4a3a2c, metalness: 0.75, roughness: 0.55}),
+    pipe: buildStone(0x5c5048, {vein: 0.1, grain: 1.3, rough: 0.48, metalness: 0.7, rust: 1}),
     hollow: new THREE.MeshBasicMaterial({color: 0x020403}),
-    plaster: buildStone(0x6e5848, {vein: 0.18, grain: 1.6, rough: 0.85, grime: 0.9}),
-    timber: buildStone(0x2e1c12, {vein: 0.5, grain: 2.4, rough: 0.8}),
-    tiles: buildStone(0x5a2a22, {vein: 0.1, grain: 2.2, rough: 0.7, blocks: 1.6}),
-    slate: buildStone(0x252a38, {vein: 0.1, grain: 2.2, rough: 0.55, blocks: 1.6}),
+    plaster: buildStone(0x8a7462, {vein: 0.3, grain: 1.6, rough: 0.85, grime: 1, blocks: 1.3}),
+    timber: buildStone(0x4a3020, {vein: 0.2, grain: 1.4, rough: 0.8, wood: 1}),
+    tiles: buildStone(0x7a3a2a, {vein: 0.1, grain: 2.2, rough: 0.6, grime: 0.9, moss: 0.5}),
+    slate: buildStone(0x3a4256, {vein: 0.2, grain: 2.2, rough: 0.45, grime: 0.8, moss: 0.3}),
     wall: buildStone(0x555a66, {blocks: 0.5, vein: 0.15, rough: 0.7, grime: 0.8}),
-    iron: new THREE.MeshStandardMaterial({color: 0x2a2624, metalness: 0.85, roughness: 0.42}),
-    marble: buildStone(0x9a9086, {vein: 0.55, grain: 0.7, rough: 0.28, grime: 0.55}),
+    iron: buildStone(0x34302e, {vein: 0.05, grain: 2, rough: 0.42, metalness: 0.85, rust: 0.6}),
+    marble: buildStone(0xd8cfbe, {vein: 0.5, grain: 0.7, rough: 0.3, grime: 0.45}),
     gold: new THREE.MeshStandardMaterial({color: 0xc8922f, metalness: 0.95, roughness: 0.3}),
-    stair: buildStone(0xc99a3e, {vein: 0.3, grain: 1.8, rough: 0.34, metalness: 0.45, grime: 0.6}),
-    floor: buildStone(0x5c5560, {vein: 0.6, grain: 0.45, rough: 0.62, grime: 0.5, blocks: 0}),
+    stair: buildStone(0xe0ae48, {vein: 0.3, grain: 1.8, rough: 0.3, metalness: 0.55, grime: 0.5}),
     cloth: new THREE.MeshStandardMaterial({color: 0x5a0d14, roughness: 0.8, side: THREE.DoubleSide}),
     city: buildStone(0x232733, {blocks: 0.35, vein: 0.1, grain: 0.6, rough: 0.8}),
   };
   const {brick, pipe, hollow, plaster, timber, tiles, slate, wall, iron, marble, gold, cloth, city} = materials;
-  materials.stair.emissive.set(0x2c1b04);        // the golden stairs hold a little light of their own
+  materials.stair.emissive.set(0x1e1202);        // the golden stairs and the white stone of the halls hold a little light of their own
+  materials.marble.emissive.set(0x1c1610);
   const batch = buildBatch();
   const windowList = [];
   const flameList = [];
@@ -345,7 +348,20 @@ export function buildTower(random) {
     const rise = 1.4 + random() * 2.2;
     const slope = Math.atan2(rise, w / 2);
     const material = random() < 0.6 ? tiles : slate;
-    for (const half of [-1, 1]) batch.add(material, bake(box(Math.hypot(w / 2, rise) + 0.7, 0.3, d + 0.9).rotateZ(-half * slope).translate(half * w / 4, h + rise / 2 + 0.1, 0)));
+    const long = Math.hypot(w / 2, rise) + 0.6;
+    for (const half of [-1, 1]) {
+      const onRoof = (geometry) => bake(geometry.rotateZ(-half * slope).translate(half * w / 4, h + rise / 2 + 0.1, 0));
+      batch.add(timber, onRoof(plate(long, 0.14, d + 0.8, 0, -0.06, 0)));
+      // rows of tiles that lie over each other, some slipped, some gone
+      const rows = Math.ceil(long / 0.75);
+      const across = Math.ceil((d + 0.9) / 0.8);
+      for (let row = 0; row < rows; row += 1) for (let column = 0; column < across; column += 1) {
+        if (random() < 0.04) continue;
+        const tile = plate(0.92, 0.1, 0.72, 0, 0, 0).rotateZ(half * 0.14).rotateY((random() - 0.5) * 0.14);
+        batch.add(material, onRoof(tile.translate(half * (-long / 2 + 0.4 + row * (long - 0.6) / rows), 0.12 + random() * 0.05, -(d + 0.9) / 2 + 0.4 + column * 0.8 + (row % 2) * 0.3)));
+      }
+    }
+    batch.add(timber, bake(box(0.35, 0.35, d + 1.1, 0, h + rise + 0.22, 0)));
     const gable = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [0, rise]].map(([x, up]) => new THREE.Vector2(x, up)));
     batch.add(plaster, bake(new THREE.ShapeGeometry(gable).translate(0, h, d / 2 - 0.02)));
     batch.add(tiles, bake(box(0.9, 2.6, 0.9, w * 0.28, h + rise * 0.55 + 0.8, -d * 0.15)));
@@ -457,23 +473,15 @@ export function buildTower(random) {
     batch.add(gold, new THREE.TorusGeometry(radiusAt(floor) + 8.5, 0.4, 8, 120).rotateX(Math.PI / 2).translate(0, floor, 0));
   }
 
-  // 7. The round floor of the kings, carried by stone brackets; rings of gold are laid into it
-  batch.add(materials.floor, new THREE.CylinderGeometry(42, 40, 3, 96).translate(0, SUMMIT - 1.55, 0));
-  batch.add(gold, new THREE.TorusGeometry(42, 0.7, 10, 128).rotateX(Math.PI / 2).translate(0, SUMMIT - 0.4, 0));
-  for (const radius of [9, 17, 18.2, 36]) batch.add(gold, new THREE.RingGeometry(radius, radius + 0.35, 128).rotateX(-Math.PI / 2).translate(0, SUMMIT + 0.03, 0));
+  // 7. Under the floor of the kings (kit/swarm-summit.js): its rim and the stone brackets that carry it
+  batch.add(gold, new THREE.TorusGeometry(42.2, 0.6, 10, 128).rotateX(Math.PI / 2).translate(0, SUMMIT - 2.4, 0));
+  batch.add(marble, new THREE.CylinderGeometry(42.4, 40, 2.2, 96, 1, true).translate(0, SUMMIT - 3.4, 0));
   for (let number = 0; number < 28; number += 1) {
     const angle = (number / 28) * Math.PI * 2;
     batch.add(marble, place(loft([[0, -16, 0.6, 0.5, 0.5], [0, -9, 3, 1, 1.2], [0, -4, 10, 1.3, 1.5], [0, -2.6, 20, 1.4, 1.2]], {sides: 10, steps: 5}), angle, 19, SUMMIT));
     batch.add(marble, place(box(1.6, 1.6, 1.6, 0, 0.8, 0), angle + 0.11, 41, SUMMIT));
   }
-  // A broken colonnade behind the kings, and organ chimneys below the rim that breathe fire band by band
-  for (let number = 5; number <= 19; number += 1) {
-    const angle = (number / 24) * Math.PI * 2;
-    const high = 9 + random() * 24;
-    batch.add(marble, place(new THREE.CylinderGeometry(1.1, 1.35, high, 20).translate(0, high / 2, 0), angle, 39.5, SUMMIT));
-    batch.add(gold, place(new THREE.TorusGeometry(1.4, 0.4, 8, 20).rotateX(Math.PI / 2).translate(0, 0.5, 0), angle, 39.5, SUMMIT));
-    batch.add(marble, place(new THREE.TetrahedronGeometry(1.6).translate(0, high + 0.4, 0), angle, 39.5, SUMMIT));
-  }
+  // Organ chimneys below the rim that breathe fire band by band
   for (let number = 0; number < 40; number += 1) {
     const angle = (number / 40) * Math.PI * 2 + 0.04;
     const high = 8 + 5 * Math.abs(Math.sin(number * 0.8));
