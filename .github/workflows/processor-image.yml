@@ -75,7 +75,10 @@ jobs:
       - name: FFmpeg changes the speed of a sound
         run: docker exec provider ffmpeg -v error -f lavfi -i sine=duration=1 -filter:a atempo=0.9 -f null -
       - name: The voice server runs on this processor
-        run: docker exec provider sh -c '/opt/zonos3/zonos3-server /none 2>&1 | grep -q "failed to load model"'
+        run: |
+          said=$(docker exec provider /opt/zonos3/zonos3-server /none 2>&1 || true)
+          echo "$said"
+          echo "$said" | grep -q "failed to load model"
       - name: Stable Audio's packages load
         run: docker exec provider /opt/stable-audio/bin/python -c "import soundfile, stable_audio_3"
       - name: What the container said

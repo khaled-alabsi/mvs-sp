@@ -25,6 +25,8 @@ COPY requirements/requirements-processor.txt requirements/
 RUN pip install --no-cache-dir -r requirements/requirements-processor.txt \
   && ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" /usr/local/bin/ffmpeg
 
+# the voice server shares its work between the processor's threads with this library
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY --from=voice /voice/zonos3-server /opt/zonos3/zonos3-server
 COPY --from=voice /voice/source/model /opt/zonos3/source/model
 COPY --from=voice /voice/source/assets /opt/zonos3/source/assets
