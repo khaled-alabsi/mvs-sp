@@ -899,17 +899,16 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
 
   // `spot` of the feet's middle, `yaw`, `lean` forwards, `roll`, `twist` of the breast, `nod` of the head; `hands[side]` = {at, way}: where the fist is
   // and where its sword points, both in the world; `feet[side]`: where each foot stands, in the world, or null for hanging legs
-  root.pose = ({spot, yaw, scale = 1, lean = 0, roll = 0, twist = 0, turn = 0, nod = 0, breathe = 0, hands, feet = null, wing, core = 1, now, readGlow}) => {
-    root.position.copy(spot);
+  root.pose = ({spot, yaw, scale = 1, lean = 0, roll = 0, twist = 0, turn = 0, nod = 0, breathe = 0, hands, feet = null, wing, core = 1, now, readGlow, drop = 0, hip = 0, tumble = 0}) => {
+    // `drop` lowers the hips, `hip` turns them, `tumble` throws the whole body forwards or back about its hips
+    const high = HIP_HIGH - drop;
     root.scale.setScalar(scale);
-    root.rotation.set(0, yaw, 0);
-    body.position.set(0, HIP_HIGH, 0);
-    body.rotation.set(lean, 0, roll, "YXZ");
-    body.position.set(0, 0, 0);
-    hips.position.y = HIP_HIGH;
-    hips.rotation.set(lean * 0.4, 0, roll * 0.5);
-    body.rotation.set(0, 0, 0);
-    waist.rotation.set(lean * 0.35, twist * 0.5, roll * 0.3);
+    root.rotation.set(tumble, yaw, 0, "YXZ");
+    root.position.set(0, high, 0).applyEuler(root.rotation).multiplyScalar(-scale).add(spot);
+    root.position.y += high * scale;
+    hips.position.y = high;
+    hips.rotation.set(lean * 0.4, hip, roll * 0.5);
+    waist.rotation.set(lean * 0.35, twist * 0.5, roll * 0.3);      // the twist is of the breast against the hips
     chest.rotation.set(lean * 0.3 - breathe * 0.04, twist * 0.5, roll * 0.2);
     neck.rotation.set(nod * 0.4, turn * 0.4, 0);
     head.rotation.set(nod * 0.6, turn * 0.6, 0);
@@ -934,7 +933,7 @@ export function buildGiant(kindList, {swordSides = [0], fused = null} = {}) {
       // the hand: its grip along the sword, the rest along the forearm
       bladeWay.copy(hand.way).transformDirection(inverse);
       way.subVectors(to, bend).normalize();
-      if (arm.holds) {
+      if (arm.holds || hand.holds) {                        // `hand.holds`: the other fist has taken the grip too
         axisX.copy(bladeWay);
         axisY.copy(way).addScaledVector(axisX, -way.dot(axisX)).negate();
         if (axisY.lengthSq() < 1e-4) axisY.set(0, 1, 0).addScaledVector(axisX, -axisX.y);
