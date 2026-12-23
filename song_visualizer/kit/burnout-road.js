@@ -133,14 +133,16 @@ function buildStrip(course, from, to, section, step = 2) {
 
 // Wet asphalt with broad patches and puddles that mirror, lane marks, kerbs with a line of light. Behind `gone` the road is bitten away.
 export function buildAsphalt(course) {
-  const shared = {gone: {value: -1e6}, kerb: {value: new THREE.Color(0x2a8cff)}, beat: {value: 0}, wet: {value: 1}};
+  const shared = {gone: {value: -1e6}, kerb: {value: new THREE.Color(0x2a8cff)}, beat: {value: 0}, wet: {value: 1},
+                  mirrorMap: {value: null}, mirrorMatrix: {value: new THREE.Matrix4()}, planeY: {value: -999}};
   const buildRoadMaterial = (isTop) => {
-    const material = new THREE.MeshStandardMaterial({color: isTop ? 0x1b1c22 : 0x24232a, roughness: 0.6, metalness: isTop ? 0.25 : 0.1, side: THREE.DoubleSide});
+    const material = new THREE.MeshStandardMaterial({color: isTop ? 0x1b1c22 : 0x24232a, roughness: 0.78, metalness: 0.05, side: THREE.DoubleSide, envMapIntensity: 0.35});
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, shared);
-      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRoad;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoad = uv;");
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vRoad; uniform float gone, beat, wet; uniform vec3 kerb;\n${NOISE}`)
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRoad; varying vec3 vWorld, vUpWay;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoad = uv; vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vUpWay = normal;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vRoad; varying vec3 vWorld, vUpWay;
+        uniform float gone, beat, wet, planeY; uniform vec3 kerb; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix;\n${NOISE}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           float edge_ = vRoad.y - gone - (torn(vRoad * vec2(0.5, 0.45) + 3.0) - 0.5) * 7.0;
           if (edge_ < 0.0) discard;
@@ -151,12 +153,58 @@ export function buildAsphalt(course) {
           float mark = 0.0;
           ${isTop ? `mark = (1.0 - smoothstep(0.09, 0.09 + fine_, abs(abs(vRoad.x) - 2.4))) * step(fract(vRoad.y / 9.0), 0.45);
           mark = max(mark, 1.0 - smoothstep(0.07, 0.07 + fine_, abs(abs(vRoad.x) - 6.6)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.4, 0.36) * (0.6 + patch_ * 0.6), mark);` : ""}`)
+          float worn = smoothstep(0.22, 0.6, torn(vRoad * vec2(2.3, 0.8)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.42, 0.36) * (0.55 + patch_ * 0.6), mark * worn);
+          // Repairs: oblongs of newer and older asphalt with a tarred seam round each
+          vec2 plot = floor(vec2(vRoad.x / 4.6 + 0.3, vRoad.y / 13.0));
+          if (chance2(plot + 4.0) > 0.66) {
+            vec2 in_ = vec2(fract(vRoad.x / 4.6 + 0.3) * 4.6, fract(vRoad.y / 13.0) * 13.0) - vec2(2.3, 6.5);
+            vec2 size = vec2(0.8 + chance2(plot) * 1.2, 1.5 + chance2(plot + 9.0) * 4.0);
+            float far_ = max(abs(in_.x) - size.x, abs(in_.y) - size.y) + (soft2(vRoad * 5.0) - 0.5) * 0.14;
+            if (far_ < 0.0) diffuseColor.rgb *= chance2(plot + 2.0) > 0.5 ? 0.62 : 1.45;
+            diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.03, 0.09 + fine_, abs(far_))) * 0.7;
+          }
+          // Joints across the deck, and cracks that wander
+          diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.035, 0.07 + fine_, abs(fract(vRoad.y / 26.0) - 0.5) * 26.0)) * 0.75;
+          diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.008, 0.02 + fine_ * 0.3, abs(torn(vRoad * vec2(0.5, 0.28)) - 0.5))) * 0.55 * step(0.55, soft2(vRoad * 0.09));
+          // Tyre marks of those who braked here
+          float lane = floor(vRoad.y / 37.0);
+          float black_ = 0.0;
+          for (float side = -1.0; side <= 1.0; side += 2.0) {
+            float middle = (chance2(vec2(lane, side)) - 0.5) * 10.0 + sin(vRoad.y * 0.09 + side) * 1.4 * chance2(vec2(lane, 7.0));
+            black_ = max(black_, (1.0 - smoothstep(0.07, 0.13 + fine_, abs(vRoad.x - middle))) * sin(fract(vRoad.y / 37.0) * 3.14159));
+          }
+          diffuseColor.rgb *= 1.0 - black_ * 0.6 * (0.5 + soft2(vRoad * vec2(9.0, 1.1)));
+          // Iron drain covers
+          vec2 lid = vec2(vRoad.x - (chance2(vec2(floor(vRoad.y / 21.0), 1.0)) - 0.5) * 11.0, (fract(vRoad.y / 21.0) - 0.5) * 21.0);
+          float disc = length(lid);
+          float iron_ = 1.0 - smoothstep(0.55, 0.57 + fine_, disc);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.075, 0.065) * (0.6 + 0.9 * step(0.5, fract(disc * 7.0)) + 0.5 * step(0.5, fract(atan(lid.y, lid.x) * 2.5))), iron_);
+          diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + fine_, abs(disc - 0.6))) * 0.7;
+          puddle *= 1.0 - iron_;` : ""}`)
         .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-          roughnessFactor = mix(roughnessFactor + 0.08 - patch_ * 0.2, 0.2, puddle);`)
+          roughnessFactor = mix(roughnessFactor + 0.08 - patch_ * 0.16, 0.45, puddle);`)
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
           totalEmissiveRadiance += kerb * (1.0 - smoothstep(0.05, 0.05 + fine_, abs(abs(vRoad.x) - ${(HALF - 0.12).toFixed(2)}))) * (0.55 + beat * 1.6);
-          totalEmissiveRadiance += vec3(1.3, 0.3, 0.03) * exp(-max(edge_, 0.0) * 1.8) * step(edge_, 4.0) * (0.3 + torn(vRoad * 1.7));`);
+          totalEmissiveRadiance += vec3(1.3, 0.3, 0.03) * exp(-max(edge_, 0.0) * 1.8) * step(edge_, 4.0) * (0.3 + torn(vRoad * 1.7));
+          // What stands above mirrors in the wet: drawn out into long streaks on the rough asphalt, clear in a puddle
+          float level_ = step(abs(vWorld.y - planeY), 0.9) * smoothstep(0.93, 0.99, abs(vUpWay.y));
+          if (level_ > 0.0) {
+            vec4 at_ = mirrorMatrix * vec4(vWorld, 1.0);
+            vec2 uv_ = at_.xy / at_.w;
+            float grit = soft2(vRoad * vec2(7.0, 2.2)) - 0.5;
+            float spread = mix(0.2, 0.02, puddle);
+            uv_.x += grit * mix(0.012, 0.002, puddle);
+            vec3 seen_ = vec3(0.0); float sum_ = 0.0;
+            for (int tap = -9; tap <= 9; tap++) {
+              float k = (float(tap) + chance2(gl_FragCoord.xy + float(tap)) - 0.5) / 9.0;
+              float weight = exp(-k * k * 3.0);
+              seen_ += min(texture2D(mirrorMap, uv_ + vec2(0.0, k * spread + grit * 0.02 * (1.0 - puddle))).rgb, vec3(3.0)) * weight;
+              sum_ += weight;
+            }
+            float slant = 1.0 - clamp(dot(normalize(cameraPosition - vWorld), vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
+            totalEmissiveRadiance += seen_ / sum_ * (0.16 + 0.84 * slant * slant) * (0.5 + puddle * 0.75) * level_ * wet * step(edge_, 1e8);
+          }`);
     };
     material.customProgramCacheKey = () => "burnout road " + isTop;
     return material;
@@ -191,6 +239,41 @@ export function buildAsphalt(course) {
   group.shared = shared;
 
   return group;
+}
+
+// The picture of the world as the road mirrors it: the scene drawn once more from under the road, at half size
+export function buildMirror(renderer) {
+  const size = renderer.getSize(new THREE.Vector2());
+  const target = new THREE.WebGLRenderTarget(Math.ceil(size.x / 2), Math.ceil(size.y / 2), {type: THREE.HalfFloatType});
+  const lens = new THREE.PerspectiveCamera();
+  const matrix = new THREE.Matrix4();
+  const [ahead, up] = [new THREE.Vector3(), new THREE.Vector3()];
+  // `fov`: what the picture's camera really sees, which in a tall picture is more than it says
+  const render = (scene, camera, planeY, fov, hideList) => {
+    lens.fov = fov;
+    lens.aspect = camera.aspect;
+    lens.near = camera.near;
+    lens.far = camera.far;
+    ahead.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    lens.position.set(camera.position.x, 2 * planeY - camera.position.y, camera.position.z);
+    ahead.y *= -1;
+    up.y *= -1;
+    lens.up.copy(up);
+    lens.lookAt(ahead.add(lens.position));
+    lens.updateProjectionMatrix();
+    lens.updateMatrixWorld();
+    matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(lens.projectionMatrix).multiply(lens.matrixWorldInverse);
+    const seen = hideList.map((part) => part.visible);
+    for (const part of hideList) part.visible = false;
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(scene, lens);
+    renderer.setRenderTarget(null);
+    hideList.forEach((part, number) => { part.visible = seen[number]; });
+  };
+
+  return {render, texture: target.texture, matrix};
 }
 
 // The burning tracks: each rider's line over the whole song, seen only up to the present moment. `readPlace(rider, t, into)` gives where the

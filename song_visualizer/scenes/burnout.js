@@ -12,7 +12,7 @@ import {buildSmoke, buildWheelFire, glowing, NOISE} from "../kit/burnout-fire.js
 import {buildEnvironment} from "../kit/burnout-light.js";
 import {buildMachine, REAR_Z, FRONT_Z, WHEEL} from "../kit/burnout-machine.js";
 import {buildRider} from "../kit/burnout-rider.js";
-import {buildAsphalt, buildCourse, buildTracks, HALF, headingAt} from "../kit/burnout-road.js";
+import {buildAsphalt, buildCourse, buildMirror, buildTracks, HALF, headingAt} from "../kit/burnout-road.js";
 import {buildRoofEvent} from "../kit/burnout-roof.js";
 import {buildStreetEvent} from "../kit/burnout-street.js";
 import {buildTowerEvent} from "../kit/burnout-tower.js";
@@ -30,13 +30,14 @@ const EVENT_SHARE = 0.95;
 const PIVOT = new THREE.Vector3(0, 0, REAR_Z);
 
 const MOODS = {
-  blue: {sky: 0x071034, low: 0x26386e, fog: 0x17213f, thick: 0.0062, key: 0x9ab8ff, keyPower: 1.6, rim: 0x3fa0ff, tint: 0x1f7bff, other: 0x8a4bff, lamp: 0xffb868, stone: 0x141728},
-  orange: {sky: 0x190d22, low: 0xa0441c, fog: 0x4a2116, thick: 0.0068, key: 0xffa24a, keyPower: 2.2, rim: 0x4a78ff, tint: 0xff7a12, other: 0xffd060, lamp: 0xff9a30, stone: 0x1c1512},
-  pink: {sky: 0x1a0b2e, low: 0x8a2a70, fog: 0x46204c, thick: 0.0105, key: 0xff7ac8, keyPower: 1.8, rim: 0x38d8ff, tint: 0xff2a94, other: 0x30d8ff, lamp: 0xff7ac0, stone: 0x1b1224},
-  green: {sky: 0x041a1c, low: 0x146a52, fog: 0x0c3a32, thick: 0.008, key: 0x8affc0, keyPower: 1.7, rim: 0xffb040, tint: 0x20ff9a, other: 0xd0ff40, lamp: 0x9affb0, stone: 0x0f1b1a},
-  white: {sky: 0x121a30, low: 0x6a7aa8, fog: 0x333c58, thick: 0.0068, key: 0xe4ecff, keyPower: 2.4, rim: 0xff7a40, tint: 0x90c8ff, other: 0xffffff, lamp: 0xd8e4ff, stone: 0x181c28, storm: 1},
-  red: {sky: 0x240414, low: 0xc8321a, fog: 0x3c102a, thick: 0.0056, key: 0xffa078, keyPower: 3, rim: 0x2ab0ff, tint: 0xff2a30, other: 0x30c8ff, lamp: 0xffb060, stone: 0x18121e},
-  gold: {sky: 0x2a3a78, low: 0xffa85a, fog: 0x9a6458, thick: 0.0036, key: 0xffc27a, keyPower: 3.4, rim: 0x6a90ff, tint: 0xffb030, other: 0xfff0b0, lamp: 0xffd090, stone: 0x2a2228, sun: 1},
+  // Each part has one strong light and a second one against it; the houses keep their own colours under both
+  blue: {sky: 0x071034, low: 0x26386e, fog: 0x121d3c, thick: 0.0058, key: 0xa8c0ff, keyPower: 2, rim: 0x3fa0ff, tint: 0x1f7bff, other: 0x8a4bff, lamp: 0xffb060, stone: 0x141728},
+  orange: {sky: 0x050c28, low: 0x1c3a72, fog: 0x0d1c40, thick: 0.0064, key: 0x7ea2ff, keyPower: 1.8, rim: 0xff8a20, tint: 0xff8a14, other: 0x2a70ff, lamp: 0xff8c1c, stone: 0x151620},        // sodium lamps, blue shadow
+  pink: {sky: 0x04161a, low: 0x125a48, fog: 0x0c342c, thick: 0.0095, key: 0x9ae0c8, keyPower: 1.9, rim: 0xff3aa8, rimPower: 0.55, tint: 0xff2a94, other: 0x30ffc0, lamp: 0xb8ffe4, stone: 0x10201c},        // pink signs in green fog
+  green: {sky: 0x041a1c, low: 0x146a52, fog: 0x0a2c2a, thick: 0.0072, key: 0xbadcff, keyPower: 1.7, rim: 0xffa030, tint: 0x20ff9a, other: 0xd0ff40, lamp: 0xffa848, stone: 0x0f1b1a},
+  white: {sky: 0x080a10, low: 0x3a4254, fog: 0x141820, thick: 0.0062, key: 0xf0f4ff, keyPower: 2.8, rim: 0xc8dcff, tint: 0x90c8ff, other: 0xffffff, lamp: 0xe8f0ff, stone: 0x121418, storm: 1},        // white lightning on wet black
+  red: {sky: 0x2c0308, low: 0xd8341a, fill: 0x46608c, fog: 0x2a141c, thick: 0.0046, key: 0xb4d4ff, keyPower: 2.8, rim: 0xff3a20, rimPower: 0.5, tint: 0x40c8ff, other: 0x60a0ff, lamp: 0xc8ecff, stone: 0x16141c},        // red sky behind cold lamps
+  gold: {sky: 0x2a3a78, low: 0xffa85a, fog: 0x8a5a60, thick: 0.0032, key: 0xffb060, keyPower: 3.6, rim: 0x6a90ff, tint: 0xffb030, other: 0xfff0b0, lamp: 0xffd090, stone: 0x2a2228, sun: 1},
 };
 const MOOD_ORDER = ["blue", "blue", "orange", "pink", "pink", "green", "white", "pink", "red", "blue", "red", "red", "orange", "gold"];
 
@@ -270,6 +271,7 @@ export function buildBurnout({renderer, song, random}) {
     scene.add(light);
     return {machine, rider, fire, light, state: {spot: new THREE.Vector3(), quaternion: new THREE.Quaternion(), ahead: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0), right: new THREE.Vector3(-1, 0, 0)}};
   });
+  const visorColours = riders.map(({rider}) => rider.visor.color.getHex());
   // Sparks from under the rear wheels on the beats, and from a knee in a hard curve
   const spot = new THREE.Vector3();
   const leanOf = (rider, t) => {
@@ -304,7 +306,7 @@ export function buildBurnout({renderer, song, random}) {
   scene.add(smoke);
 
   // 7. The events
-  const context = {song, random, pulseList, findBeat, beatAt, beatPower, course, wayAt, sideAt, speedAt, isTall, size, scene, renderer};
+  const context = {song, random, pulseList, findBeat, beatAt, beatPower, course, wayAt, sideAt, speedAt, isTall, size, scene, renderer, kit: city.kit};
   const builders = {tower: buildTowerEvent, dragon: buildDragonEvent, street: buildStreetEvent};
   const eventList = eventSpans.map((span, number) => ({name: names[number], ...builders[names[number]](context, span), ...span}));
   eventList.push({name: "roof", ...buildRoofEvent(context, {from: roofFrom, to: song.seconds}), from: roofFrom, to: song.seconds + 1});
@@ -316,7 +318,7 @@ export function buildBurnout({renderer, song, random}) {
   // 8. Light and sky
   const sky = buildSky();
   scene.add(sky);
-  const environments = Object.fromEntries(Object.entries(MOODS).map(([name, mood]) => [name, buildEnvironment(renderer, {sky: mood.sky, horizon: mood.low})]));
+  const environments = Object.fromEntries(Object.entries(MOODS).map(([name, mood]) => [name, buildEnvironment(renderer, {sky: mood.sky, horizon: mood.fill ?? mood.low})]));
   const hemisphere = new THREE.HemisphereLight(0x6a80c0, 0x2a1a20, 0.8);
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.castShadow = true;
@@ -360,7 +362,7 @@ export function buildBurnout({renderer, song, random}) {
   scene.add(shop);
 
   // 9. The views of the road, a new one every eight beats
-  const VIEWS = ["quarter", "wheel", "front", "shoulder", "top", "chase", "window", "low", "long", "high", "wheel", "front", "quarter"];
+  const VIEWS = ["quarter", "wheel", "front", "shoulder", "top", "chase", "window", "low", "long", "quarter", "wheel", "front", "quarter", "low", "wheel", "quarter"];
   const shotList = [];
   {
     let bag = [];
@@ -368,7 +370,8 @@ export function buildBurnout({renderer, song, random}) {
     for (const event of eventList) startList.push(event.to);
     startList.sort((one, two) => one - two);
     for (const t of startList) {
-      if (eventList.some((event) => t >= event.from - 0.1 && t < event.to - 0.1)) continue;
+      // No view starts inside an event, nor so shortly before one that it would only flash
+      if (eventList.some((event) => t >= event.from - 1.2 && t < event.to - 0.1)) continue;
       if (shotList.length && t - shotList.at(-1).t < 1.2) continue;
       if (!bag.length) bag = VIEWS.map((name) => [random(), name]).sort().map(([, name]) => name);
       const s = wayAt(t);
@@ -452,7 +455,8 @@ export function buildBurnout({renderer, song, random}) {
   function placeRoadCamera(t, shot, next) {
     const hero = riders[shot.hero].state;
     const since = t - shot.t;
-    const long = (next?.t ?? song.seconds) - shot.t;
+    // A view ends where the next one starts, or where an event takes the camera away first
+    const long = Math.min(next?.t ?? song.seconds, eventList.find((item) => item.from > shot.t)?.from ?? song.seconds) - shot.t;
     const share = clamp(since / long);
     const {spot: at, ahead, up, right} = hero;
     const side = Math.abs(sideAt(shot.hero, shot.t).across) > 1.5 ? Math.sign(sideAt(shot.hero, shot.t).across) : shot.side;
@@ -463,51 +467,59 @@ export function buildBurnout({renderer, song, random}) {
     let roll = 0;
     if (shot.name === "loop") {
       course.frame(shot.at - 2, anchor);
-      eye.copy(anchor.spot).addScaledVector(anchor.right, -13).addScaledVector(anchor.ahead, -25 + since * 3).addScaledVector(anchor.up, 5 + since * 2);
+      eye.copy(anchor.spot).addScaledVector(anchor.right, -11.5).addScaledVector(anchor.ahead, -25 + since * 3).addScaledVector(anchor.up, 5 + since * 2);
       look.copy(anchor.spot).addScaledVector(anchor.right, 3).addScaledVector(anchor.up, 10).lerp(middle, 0.45);
       upWay.copy(anchor.up);
       fov = 58;
+    } else if (shot.name === "alone") {
+      // Only `force` asks for it: the city from the height of a rider's eyes, with nobody in it
+      set(eye, at, 1.55, 0, 0);
+      set(look, at, 2.6, 14, 0);
+      fov = 66;
     } else if (shot.name === "quarter") {
-      set(eye, at, 1.05 + share * 0.5, (isTall ? 4.6 : 3.3) - share * 1.4, side * ((isTall ? 3 : 3.2) - share * 0.6));
+      set(eye, at, 0.7 + share * 0.5, (isTall ? 3.6 : 2.5) - share * 1.1, side * ((isTall ? 2.5 : 2.3) - share * 0.4));
       set(look, at, 0.72, 0.05, 0);
       fov = 40;
     } else if (shot.name === "wheel") {
-      set(eye, at, 0.45, 1.3 - share * 2.4, side * (isTall ? 4.6 : 3.6));
+      // A tall picture takes a wider lens here: farther out the camera would stand past the road's edge
+      set(eye, at, 0.32, 1.1 - share * 2.0, side * (isTall ? 3.6 : 2.7));
       set(look, at, 0.68, -0.05, 0);
-      fov = 38;
-      roll = 0.05 * side;
+      fov = isTall ? 50 : 40;
+      roll = 0.07 * side;
     } else if (shot.name === "front") {
-      set(eye, at, 0.7 + share * 0.9, (isTall ? 6.8 : 5.6) - share, side * 0.9);
-      set(look, at, 0.85, -3, 0);
+      // From its front quarter: head on, a machine is too narrow to fill the picture
+      set(eye, at, 0.5 + share * 0.6, (isTall ? 4.4 : 2.8) - share * 0.5, side * (isTall ? 1.5 : 1.8));
+      set(look, at, 0.78, -0.5, 0);
       fov = 42;
     } else if (shot.name === "shoulder") {
       set(eye, at, 1.85, -1.9 + share * 0.35, side * 0.62);
       set(look, at, 0.9, 11, 0);
       fov = 66;
     } else if (shot.name === "chase") {
-      set(eye, middle, 1.9 + share * 1.3, -8.6 - share, side * (2.5 - share * 4));
-      set(look, middle, 0.9, 7, 0);
-      fov = 60;
+      set(eye, at, 0.95 + share * 0.7, (isTall ? -4.2 : -3.2) - share, side * (1.7 - share * 2.6));
+      set(look, at, 0.7, 3.4, -side * 0.6 * (1 - share));
+      fov = 58;
     } else if (shot.name === "low") {
-      set(eye, at, 0.22, 3.4 - share * 0.8, side * 1.2);
-      set(look, at, 0.85, -0.2, 0);
+      set(eye, at, 0.22, (isTall ? 3.6 : 2.2) - share * 0.5, side * (isTall ? 1.4 : 1.8));
+      set(look, at, 0.78, -0.1, 0);
       fov = 52;
     } else if (shot.name === "top") {
-      set(eye, middle, 34 + share * 26, -6 - share * 16, 0);
+      set(eye, middle, 24 + share * 20, -5 - share * 12, 0);
       set(look, middle, 0, -4 - share * 14, 0);
       upWay.copy(ahead);
       fov = 50;
     } else if (shot.name === "high") {
-      set(eye, middle, 13 + share * 5, -24 + share * 6, side * 12);
-      set(look, middle, 1, 12, 0);
+      set(eye, middle, 8 + share * 4, -15 + share * 5, side * 7);
+      set(look, middle, 1, 8, 0);
       fov = 52;
     } else if (shot.name === "window") {
       // The camera stands behind a shop window beside the road and looks out; they shoot by
       course.frame(wayAt(shot.t + long * 0.55), anchor);
-      eye.copy(anchor.spot).addScaledVector(anchor.right, side * 10.2).addScaledVector(anchor.up, 1.35);
+      // At the road's edge: from behind the pavement's railing and parked cars the view is blocked
+      eye.copy(anchor.spot).addScaledVector(anchor.right, side * (HALF - 0.5)).addScaledVector(anchor.up, 1.5);
       look.copy(middle).addScaledVector(anchor.up, 0.8);
       upWay.copy(anchor.up);
-      fov = 38;
+      fov = 44;
       shop.visible = true;
     } else {
       // A long lens from far ahead
@@ -515,7 +527,7 @@ export function buildBurnout({renderer, song, random}) {
       eye.copy(anchor.spot).addScaledVector(anchor.right, side * 2).addScaledVector(anchor.up, 1.5);
       set(look, middle, 0.9, 0, 0);
       upWay.copy(anchor.up);
-      fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan((isTall ? 5.8 : 4.2) / eye.distanceTo(look))), 4, 40);
+      fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan((isTall ? 4.8 : 2.8) / eye.distanceTo(look))), 4, 40);
     }
     // No lens inside a ramp: it rises over one
     if (!["window", "long", "loop"].includes(shot.name)) {
@@ -526,7 +538,7 @@ export function buildBurnout({renderer, song, random}) {
       eye.addScaledVector(up, over * Math.max(0, RAMP_HIGH + 0.55 - high));
     }
     // Nor inside another rider who crosses its way: it gives room, smoothly
-    for (const {state} of riders) {
+    for (const {state} of shot.name === "alone" ? [] : riders) {
       direction.copy(state.spot).addScaledVector(up, 0.9);
       const gap = eye.distanceTo(direction);
       const room = shot.name === "shoulder" && state === hero ? 0 : 2.7;
@@ -534,6 +546,40 @@ export function buildBurnout({renderer, song, random}) {
     }
     return {fov, roll};
   }
+
+  const mirror = buildMirror(renderer);
+  asphalt.shared.mirrorMap.value = mirror.texture;
+  asphalt.shared.mirrorMatrix.value = mirror.matrix;
+
+  // Streaks of rain and light that rush past the lens while they ride
+  const STREAKS = 150;
+  const streakSpots = new THREE.BufferAttribute(new Float32Array(STREAKS * 6), 3);
+  const streakLooks = new THREE.BufferAttribute(new Float32Array(STREAKS * 2), 1);
+  const streakShape = new THREE.BufferGeometry();
+  streakShape.setAttribute("position", streakSpots);
+  streakShape.setAttribute("aShine", streakLooks);
+  const streakColour = {value: new THREE.Color()};
+  const streaks = new THREE.LineSegments(streakShape, glowing({
+    uniforms: {colour: streakColour},
+    vertexShader: "attribute float aShine; varying float vShine; void main() { vec4 seen = modelViewMatrix * vec4(position, 1.0); vShine = aShine * smoothstep(0.6, 2.5, -seen.z) * smoothstep(34.0, 12.0, -seen.z); gl_Position = projectionMatrix * seen; }",
+    fragmentShader: "uniform vec3 colour; varying float vShine; void main() { gl_FragColor = vec4(colour * vShine, 1.0); }",
+  }));
+  streaks.frustumCulled = false;
+  scene.add(streaks);
+  const streakList = Array.from({length: STREAKS}, () => ({across: (random() - 0.5) * 17, high: 0.1 + random() ** 2 * 5, along: random() * 44, bright: 0.25 + random() * 0.75}));
+  const showStreaks = (t, hero) => {
+    const way = wayAt(t);
+    const long = speedAt(t) * 0.035;
+    streakList.forEach(({across, high, along, bright}, number) => {
+      const far = (((along - way) % 44) + 44) % 44 - 12;
+      for (const end of [0, 1]) {
+        vector.copy(hero.spot).addScaledVector(hero.right, across).addScaledVector(hero.up, high).addScaledVector(hero.ahead, far + end * long);
+        streakSpots.setXYZ(number * 2 + end, vector.x, vector.y, vector.z);
+        streakLooks.setX(number * 2 + end, end ? 0 : bright * 0.5);
+      }
+    });
+    streakSpots.needsUpdate = streakLooks.needsUpdate = true;
+  };
 
   const level = new Float32Array(BANDS);
   const colour = new THREE.Color();
@@ -550,19 +596,19 @@ export function buildBurnout({renderer, song, random}) {
     scene.fog.density = mood.thick;
     scene.environment = environments[moodNameOf(t)];
     scene.environmentIntensity = 0.85 + beat * 0.3;
-    hemisphere.color.set(mood.low).lerp(colour.set(0xffffff), 0.45);
+    hemisphere.color.set(mood.fill ?? mood.low).lerp(colour.set(0xffffff), 0.6);
     hemisphere.groundColor.set(mood.fog);
-    hemisphere.intensity = 0.85 + bolt * 2;
+    hemisphere.intensity = 0.8 + bolt * 2;
     key.color.set(mood.key);
-    key.intensity = mood.keyPower * 0.8 + bolt * 3;
+    key.intensity = mood.keyPower * 0.85 + bolt * 3;
     rim.color.set(mood.rim);
-    rim.intensity = 1.2 + beat * 0.9;
+    rim.intensity = (2.6 + beat * 1.2) * (mood.rimPower ?? 1);
     const uniforms = city.shared;
     uniforms.tint.value.set(mood.tint);
     uniforms.other.value.set(mood.other);
     uniforms.lampColour.value.set(mood.lamp);
     uniforms.stone.value.set(mood.stone);
-    uniforms.skylight.value.set(mood.low);
+    uniforms.skylight.value.set(mood.fill ?? mood.low);
     uniforms.fogColour.value.set(mood.fog);
     uniforms.thick.value = mood.thick;
     uniforms.sun.value = mood.sun ?? 0;
@@ -606,10 +652,11 @@ export function buildBurnout({renderer, song, random}) {
       machine.show({way: state.way, bend: state.bend, dive: state.dive, squat: state.squat, heat: 0.8 + beat * 0.7});
       rider.show(state.pose);
       fire.visible = state.power > 0.02;
-      fire.show(t + number * 3.1, {power: state.power * (0.72 + beat * 0.55 + now.intensity * 0.2), sweep: clamp(speedAt(t) / 36), long: 0.35 + song.pulse(song.kicks, t, 9) * 0.8});
-      vector.set(0, 1.5, -1.6).applyQuaternion(state.quaternion).add(state.spot);
+      fire.show(t + number * 3.1, {power: state.power * (0.55 + beat * 0.45 + now.intensity * 0.15), sweep: clamp(speedAt(t) / 36), long: 0.35 + song.pulse(song.kicks, t, 9) * 0.8});
+      // Their own fire lights them from below
+      vector.set(0, 0.22, -0.75).applyQuaternion(state.quaternion).add(state.spot);
       light.position.copy(vector);
-      light.intensity = state.power * (2.6 + beat * 3.5);
+      light.intensity = state.power * (1.6 + beat * 2.2);
     });
 
     // 2. The world
@@ -617,7 +664,6 @@ export function buildBurnout({renderer, song, random}) {
     world.visible = !event || Boolean(event.showsRoad);
     asphalt.shared.gone.value = event?.gone?.(t) ?? -1e6;
     asphalt.shared.beat.value = beat;
-    city.show(t, {beat, kick: song.pulse(song.kicks, t, 9), level});
     tracks.show(t, beat, 1);
     sparks.show(t);
     archGlow.color.setRGB(0.2 + beat * 0.5, 1.1 + beat * 1.6, 0.55 + beat * 0.8);
@@ -645,7 +691,7 @@ export function buildBurnout({renderer, song, random}) {
     shop.visible = false;
     if (event) view = event.camera(t, {eye, look, up: upWay, riders, middle});
     else view = placeRoadCamera(t, shot, shotList[shotList.indexOf(shot) + 1]);
-    const shake = beat * 0.022 * (event ? 3 : 1) + (event?.shake?.(t) ?? 0);
+    const shake = beat * (event ? 0.066 : 0.045) + (event ? 0 : clamp((speedAt(t) - 30) / 24) * 0.012) + (event?.shake?.(t) ?? 0);
     const reach = Math.min(1, eye.distanceTo(look) / 6);
     camera.position.copy(eye);
     camera.position.x += Math.sin(t * 47) * shake * reach;
@@ -675,8 +721,35 @@ export function buildBurnout({renderer, song, random}) {
     rim.target.position.copy(middle);
     rim.position.copy(middle).add(vector.set(direction.x * 9 + direction.z * 11, 13, direction.z * 9 - direction.x * 11));
 
-    event?.draw?.(t, now, {beat, level, camera, riders, middle});
+    city.show(t, {beat, kick: song.pulse(song.kicks, t, 9), level, eye: camera.position, way: wayAt(t)});
+    streaks.visible = !event;
+    if (!event) {
+      streakColour.value.set(mood.lamp).multiplyScalar(0.8 + beat * 0.6);
+      showStreaks(t, riders[shot.hero].state);
+    }
+    // The visors as they are on the road; the roof gives them its own picture
+    for (const [number, {rider}] of riders.entries()) {
+      Object.assign(rider.visor, {envMap: null, envMapIntensity: 0.8, roughness: 0.52, emissiveIntensity: 1});
+      rider.visor.color.set(visorColours[number]);
+    }
+    event?.draw?.(t, now, {beat, level, camera, riders, middle, mood, sky});
+
+    const isAlone = shot.name === "alone";
+    for (const {machine, fire, light} of riders) {
+      machine.group.visible = !isAlone;
+      if (isAlone) { fire.visible = false; light.intensity = 0; }
+    }
+    smoke.visible = sparks.visible = !isAlone;
+    if (isAlone) streaks.visible = false;
+
+    // 6. The road mirrors what stands on it, at the height the race is on
+    asphalt.shared.planeY.value = -999;
+    if (world.visible) {
+      const height = riders[shot.hero].state.spot.y - jumpAt(wayAt(t) + sideAt(shot.hero, t).gap).high;
+      mirror.render(scene, camera, height, isTall ? Math.min(95, camera.fov * 1.38) : camera.fov, [asphalt, city.ground, city.pavements, shop, streaks]);
+      asphalt.shared.planeY.value = height;
+    }
     stage.bloom.strength = 0.3 + beat * 0.12 + (event?.flash?.(t) ?? 0);
-    stage.render(t, now.drop * 0.5 + now.kick * 0.14 + (event ? beat * 0.25 : 0));
+    stage.render(t, now.drop * 0.6 + now.kick * 0.2 + (event ? beat * 0.25 : 0));
   }};
 }

@@ -2,7 +2,7 @@
 // feet on the pegs; the hips and the chest move first, into a curve, forward under braking and back for a lifted front wheel.
 import * as THREE from "three";
 import {GRIP, PEG, SEAT} from "./burnout-machine.js";
-import {buildGrain, buildLimb, buildLoft, buildTube, findJoint, shadowAll, vec} from "./burnout-shapes.js";
+import {buildGrain, buildLimb, buildLoft, buildTube, findJoint, paintCanvas, shadowAll, vec} from "./burnout-shapes.js";
 
 const SUITS = [
   {hide: 0x191416, mark: 0x8e1010, helmet: 0x7a0a0a, visor: 0xffa648},
@@ -19,21 +19,62 @@ export function buildRider(number, random) {
   const hide = buildHide(suit.hide);
   const mark = buildHide(suit.mark);
   const shell = new THREE.MeshPhysicalMaterial({color: suit.helmet, roughness: 0.22, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.03});
-  const visor = new THREE.MeshPhysicalMaterial({color: suit.visor, roughness: 0.035, metalness: 1, iridescence: 0.7, iridescenceIOR: 1.8, envMapIntensity: 1.8});
+  // The visor mirrors long bands of light, soft above and a thin one below, across its whole width
+  const bands = paintCanvas(64, 256, (pen) => {
+    pen.fillStyle = "#000000";
+    pen.fillRect(0, 0, 64, 256);
+    for (const [y, high, shade] of [[52, 46, 0.85], [142, 14, 0.5], [184, 26, 0.18]]) {
+      const soft = pen.createLinearGradient(0, y, 0, y + high);
+      soft.addColorStop(0, "rgba(255,255,255,0)");
+      soft.addColorStop(0.35, `rgba(255,255,255,${shade})`);
+      soft.addColorStop(1, "rgba(255,255,255,0)");
+      pen.fillStyle = soft;
+      pen.fillRect(0, y, 64, high);
+    }
+  });
+  const visor = new THREE.MeshPhysicalMaterial({color: suit.visor, roughness: 0.52, metalness: 1, iridescence: 0.6, iridescenceIOR: 1.8, envMapIntensity: 0.8,
+                                                emissive: new THREE.Color(suit.visor).multiplyScalar(0.55), emissiveMap: bands});
   const plate = new THREE.MeshPhysicalMaterial({color: 0x23242a, roughness: 0.3, metalness: 0.6, clearcoat: 0.6});
   const steel = new THREE.MeshStandardMaterial({color: 0xb9bec6, roughness: 0.2, metalness: 1});
+  const black = new THREE.MeshStandardMaterial({color: 0x050506, roughness: 0.85});
+
+  // The leather of the limbs: a stripe in the rider's colour, stitched seams, a ribbed stretch panel at the joint
+  const paintSleeve = (isColour) => paintCanvas(256, 512, (pen) => {
+    pen.fillStyle = isColour ? `#${new THREE.Color(suit.hide).getHexString()}` : "#909090";
+    pen.fillRect(0, 0, 256, 512);
+    pen.fillStyle = isColour ? `#${new THREE.Color(suit.mark).getHexString()}` : "#a0a0a0";
+    pen.fillRect(52, 0, 30, 512);
+    pen.fillRect(90, 0, 6, 512);
+    for (let y = 214; y < 300; y += 14) {
+      pen.fillStyle = isColour ? "#07070a" : "#303030";
+      pen.fillRect(0, y, 256, 6);
+    }
+    for (const x of [20, 49, 85, 146, 167]) {
+      pen.fillStyle = isColour ? "#050507" : "#202020";
+      pen.fillRect(x, 0, 3, 512);
+      pen.fillStyle = isColour ? "#8a8690" : "#e0e0e0";
+      for (let y = 0; y < 512; y += 9) pen.fillRect(x + 4, y, 2, 5);
+    }
+    for (let number = 0; number < 1600; number += 1) {
+      pen.fillStyle = random() < 0.5 ? "rgba(0,0,0,0.16)" : "rgba(255,255,255,0.07)";
+      pen.fillRect(random() * 256, random() * 512, 1 + random() * 3, 1 + random() * 3);
+    }
+  }, {isColour});
+  const sleeve = new THREE.MeshPhysicalMaterial({map: paintSleeve(true), bumpMap: paintSleeve(false), bumpScale: 3, roughness: 0.42, metalness: 0.05, clearcoat: 0.45, clearcoatRoughness: 0.28});
 
   const group = new THREE.Group();
 
-  // 1. Hips
+  // 1. Hips: narrower than the shoulders, with a belt
   const hips = new THREE.Group();
-  hips.add(new THREE.Mesh(buildLoft([[-0.13, 0, 0.07, 0.06, 2, 2], [-0.06, 0, 0.155, 0.11, 2.4, 2], [0.05, 0, 0.15, 0.105, 2.4, 2], [0.13, 0.02, 0.1, 0.08, 2, 2]], {round: 32}), hide));
+  hips.add(new THREE.Mesh(buildLoft([[-0.12, 0, 0.055, 0.05, 2, 2], [-0.055, 0, 0.112, 0.092, 2.4, 2], [0.05, 0, 0.11, 0.09, 2.4, 2], [0.125, 0.02, 0.085, 0.07, 2, 2]], {round: 32}), hide));
+  hips.add(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.013, 8, 36).scale(1.14, 0.95, 1).rotateX(0.1), plate));
+  hips.children[1].position.z = 0.07;
   group.add(hips);
 
   // 2. Chest: built standing along +z, then stood up along +y; its front is +z of the rider
   const chest = new THREE.Group();
-  const torso = buildLoft([[-0.04, 0, 0.125, 0.09, 2.2, 2.2], [0.08, 0.005, 0.118, 0.09, 2.4, 2.2], [0.2, 0.005, 0.152, 0.107, 2.6, 2.2], [0.32, 0, 0.19, 0.122, 2.8, 2.2],
-                           [0.42, -0.005, 0.21, 0.11, 3, 2], [0.49, -0.005, 0.16, 0.08, 2.4, 2], [0.53, 0, 0.065, 0.055, 2, 2]],
+  const torso = buildLoft([[-0.04, 0, 0.1, 0.08, 2.2, 2.2], [0.08, 0.005, 0.102, 0.082, 2.4, 2.2], [0.2, 0.005, 0.142, 0.1, 2.6, 2.2], [0.32, 0, 0.196, 0.118, 2.8, 2.2],
+                           [0.42, -0.005, 0.232, 0.108, 3, 2], [0.49, -0.005, 0.175, 0.08, 2.4, 2], [0.53, 0, 0.065, 0.055, 2, 2]],
   {round: 48, fine: 6, dent: (v, turn) => 0.018 * Math.sin(v * 46 + turn * 2) * Math.exp(-(((v - 0.22) / 0.12) ** 2))});
   torso.rotateX(-Math.PI / 2);                       // z becomes up, and the section's y the back side (-z)
   chest.add(new THREE.Mesh(torso, hide));
@@ -43,13 +84,21 @@ export function buildRider(number, random) {
     geometry.rotateX(-Math.PI / 2);
     return new THREE.Mesh(geometry, material);
   };
-  chest.add(buildUpright([[0.12, -0.1, 0.01, 0.01], [0.24, -0.118, 0.05, 0.03], [0.37, -0.132, 0.082, 0.055], [0.46, -0.105, 0.072, 0.045], [0.51, -0.06, 0.02, 0.012]], mark));
+  // The back protector: seven plates that lap over each other down the spine, each with a ridge
+  for (let number = 0; number < 7; number += 1) {
+    const y = 0.07 + number * 0.063;
+    const back = -0.082 - Math.sin((number / 6) * 2.2) * 0.04;
+    const wide = 0.04 + Math.sin((number / 6) * 2.4) * 0.038;
+    chest.add(buildUpright([[y, back + 0.012, wide * 0.75, 0.01, 3, 3], [y + 0.012, back - 0.006, wide, 0.02, 3, 3], [y + 0.064, back + 0.004, wide * 0.9, 0.018, 3, 3], [y + 0.076, back + 0.02, wide * 0.6, 0.008, 3, 3]], number % 3 === 2 ? mark : plate, 24));
+    chest.add(buildTube([[0, y + 0.012, back - 0.024], [0, y + 0.06, back - 0.018]], 0.006, steel, {steps: 4, round: 6}));
+  }
+  for (const side of [-1, 1]) chest.add(buildTube([[side * 0.07, 0.04, -0.085], [side * 0.1, 0.22, -0.108], [side * 0.17, 0.4, -0.1], [side * 0.2, 0.47, -0.045]], 0.007, mark, {steps: 24, round: 6}));
   chest.add(buildUpright([[0.24, 0.092, 0.02, 0.01], [0.32, 0.108, 0.11, 0.024, 3, 3], [0.41, 0.098, 0.13, 0.022, 3, 3], [0.46, 0.075, 0.07, 0.012]], mark));
   for (const side of [-1, 1]) {
     chest.add(buildTube([[side * 0.03, 0.08, 0.098], [side * 0.075, 0.24, 0.12], [side * 0.14, 0.4, 0.1]], 0.008, steel, {steps: 20, round: 8}));
     const cup = new THREE.Mesh(new THREE.SphereGeometry(0.074, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), mark);
     cup.scale.set(0.92, 0.6, 1.08);
-    cup.position.set(side * 0.19, 0.443, -0.005);
+    cup.position.set(side * 0.208, 0.443, -0.005);
     cup.rotation.z = -side * 0.55;
     chest.add(cup);
   }
@@ -90,8 +139,8 @@ export function buildRider(number, random) {
     return mesh;
   };
   const sides = [-1, 1].map((side) => {
-    const leg = limb([0.08, 0.098, 0.092, 0.076, 0.066, 0.07, 0.068, 0.052, 0.045], hide, {steps: 34});
-    const arm = limb([0.06, 0.068, 0.058, 0.047, 0.048, 0.05, 0.042, 0.033], hide, {steps: 30});
+    const leg = limb([0.064, 0.08, 0.077, 0.061, 0.054, 0.064, 0.058, 0.043, 0.042], sleeve, {steps: 48});
+    const arm = limb([0.062, 0.064, 0.052, 0.043, 0.047, 0.047, 0.038, 0.032], sleeve, {steps: 40});
 
     const knee = new THREE.Group();
     const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mark);
@@ -99,12 +148,16 @@ export function buildRider(number, random) {
     const slider = new THREE.Mesh(buildLoft([[-0.045, 0, 0.012, 0.025, 3, 3], [0, 0, 0.022, 0.04, 3, 3], [0.045, 0, 0.012, 0.025, 3, 3]], {round: 16}), steel);
     slider.position.set(side * 0.05, -0.01, 0.01);
     knee.add(cap, slider);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), plate);
-    elbow.scale.set(0.035, 0.035, 0.048);
+    // A flat hard pad on the point of the elbow
+    const elbow = new THREE.Group();
+    elbow.add(new THREE.Mesh(buildLoft([[-0.06, 0, 0.012, 0.008, 3, 3], [-0.02, 0, 0.032, 0.02, 3, 3], [0.02, 0, 0.034, 0.02, 3, 3], [0.06, 0, 0.012, 0.008, 3, 3]], {round: 16}), plate));
 
     const boot = new THREE.Group();
     boot.add(new THREE.Mesh(buildLoft([[-0.085, 0.012, 0.032, 0.035, 2, 2], [-0.05, 0.015, 0.058, 0.062, 2.2, 3], [0.03, 0.002, 0.058, 0.052, 2.2, 3.5], [0.11, -0.018, 0.052, 0.036, 2.4, 4], [0.165, -0.022, 0.028, 0.022, 2, 3]], {round: 28}), plate));
-    boot.add(buildUpright([[0.02, 0.0, 0.052, 0.058], [0.09, 0.0, 0.058, 0.064], [0.16, 0.0, 0.056, 0.06]], plate));
+    boot.add(buildUpright([[0.02, 0.0, 0.05, 0.055], [0.09, 0.0, 0.056, 0.061], [0.16, 0.0, 0.052, 0.056], [0.175, 0.0, 0.058, 0.063], [0.19, 0.0, 0.048, 0.052]], plate));
+    // The sole with its heel, and buckles
+    boot.add(new THREE.Mesh(buildLoft([[-0.092, -0.038, 0.04, 0.017, 4, 4], [-0.035, -0.045, 0.058, 0.017, 4, 4], [0.02, -0.048, 0.056, 0.011, 4, 4], [0.11, -0.05, 0.058, 0.014, 4, 4], [0.17, -0.038, 0.028, 0.012, 3, 3]], {round: 24}), black));
+    for (const y of [0.05, 0.1, 0.15]) boot.add(buildTube([[side * 0.056, y, -0.035], [side * 0.066, y, 0.005], [side * 0.052, y - 0.012, 0.045]], 0.007, steel, {steps: 8, round: 6}));
     boot.add(buildTube([[side * 0.052, 0.15, -0.02], [side * 0.062, 0.08, 0.0], [side * 0.06, 0.03, 0.06], [side * 0.055, 0.0, 0.12]], 0.008, mark, {steps: 14, round: 8}));
 
     const glove = new THREE.Group();
@@ -148,8 +201,11 @@ export function buildRider(number, random) {
       wrist.copy(hand).add(bend.set(0, 0.035, -0.07));
       findJoint(shoulder, wrist, 0.31, 0.3, bend.set(side * 0.9, -0.55, -0.15), joint);
       arm.set(shoulder, joint, wrist);
-      elbow.position.copy(joint).addScaledVector(bend.set(side * 0.9, -0.5, -0.2).normalize(), 0.025);
+      elbow.position.copy(joint).addScaledVector(bend.set(side * 0.9, -0.5, -0.2).normalize(), 0.034);
+      elbow.quaternion.setFromUnitVectors(FRONT, hand.sub(shoulder).normalize());
+      hand.set(side * GRIP.x, GRIP.y, GRIP.z);
       glove.position.copy(hand);
+      glove.scale.setScalar(1.14);
       glove.rotation.set(0.3, -side * 0.18, 0);
 
       // The leg: from the hip to the peg; in a hard curve the inner knee opens and reaches for the road
@@ -167,5 +223,5 @@ export function buildRider(number, random) {
   };
   show();
 
-  return {group, show, head};
+  return {group, show, head, visor};
 }

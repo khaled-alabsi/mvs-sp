@@ -75,11 +75,11 @@ function joinSeam(geometry, rows, wide) {
 }
 
 // A limb that bends at a joint, one smooth skin from root to end. `radiusList` gives the thickness at even steps along it, `set` bends it.
-export function buildLimb(radiusList, material, {round = 18, steps = 28, soft = 0.3, crease = 0.07} = {}) {
+export function buildLimb(radiusList, material, {round = 28, steps = 44, soft = 0.22, crease = 0.14} = {}) {
   const spots = new Float32Array((steps + 1) * (round + 1) * 3);
   const uvList = [];
   const indexList = [];
-  for (let row = 0; row <= steps; row += 1) for (let step = 0; step <= round; step += 1) uvList.push(step / round * 2, row / steps * 4);
+  for (let row = 0; row <= steps; row += 1) for (let step = 0; step <= round; step += 1) uvList.push(step / round, row / steps);
   for (let row = 0; row < steps; row += 1) for (let step = 0; step < round; step += 1) {
     const at = row * (round + 1) + step;
     indexList.push(at, at + 1, at + round + 1, at + 1, at + round + 2, at + round + 1);
@@ -121,15 +121,18 @@ export function buildLimb(radiusList, material, {round = 18, steps = 28, soft = 
       const place = share * (radiusList.length - 1);
       const low = Math.min(radiusList.length - 2, Math.floor(place));
       let radius = THREE.MathUtils.lerp(radiusList[low], radiusList[low + 1], THREE.MathUtils.smoothstep(place - low, 0, 1));
-      const near = (share - bendAt) / 0.09;
-      radius *= 1 + crease * Math.sin(near * 9) * Math.exp(-near * near * 2);            // leather folds at the joint
+      const near = (share - bendAt) / 0.11;
+      const fold = crease * Math.sin(near * 10) * Math.exp(-near * near * 1.6);          // leather folds at the joint
       if (row === 0 || row === steps) radius *= 0.55;
       for (let step = 0; step <= round; step += 1) {
         const turn = (step / round) * Math.PI * 2;
         const at = (row * (round + 1) + step) * 3;
-        spots[at] = spot.x + (side.x * Math.cos(turn) + over.x * Math.sin(turn)) * radius;
-        spots[at + 1] = spot.y + (side.y * Math.cos(turn) + over.y * Math.sin(turn)) * radius;
-        spots[at + 2] = spot.z + (side.z * Math.cos(turn) + over.z * Math.sin(turn)) * radius;
+        // The folds are deeper on one side, and two seams run the whole length
+        const seam = Math.min(Math.abs(Math.sin((turn - 0.5) / 2)), Math.abs(Math.sin((turn - 3.6) / 2)));
+        const wide = radius * (1 + fold * (0.55 + 0.45 * Math.sin(turn * 2 + share * 9))) * (1 - 0.1 * Math.exp(-((seam / 0.07) ** 2)));
+        spots[at] = spot.x + (side.x * Math.cos(turn) + over.x * Math.sin(turn)) * wide;
+        spots[at + 1] = spot.y + (side.y * Math.cos(turn) + over.y * Math.sin(turn)) * wide;
+        spots[at + 2] = spot.z + (side.z * Math.cos(turn) + over.z * Math.sin(turn)) * wide;
       }
     }
     geometry.attributes.position.needsUpdate = true;

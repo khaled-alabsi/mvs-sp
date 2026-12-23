@@ -1,115 +1,155 @@
-// The event `dragon`: the burning tracks rise from the asphalt, join into a dragon of flame as long as a district that chases the race, bites
-// the road away behind it, and at last takes the riders on its neck and climbs into the sky with them.
+// The event `dragon`: the burning tracks rise from the asphalt, join into a dragon of fire as long as a district that chases the race, grips
+// the house fronts with its claws and tears pieces out, bites the road away behind it, and at last takes the riders on its neck into the sky.
+// Its body is glowing coal with cracks; flames stream back from every edge of it.
 import * as THREE from "three";
 import {NOISE, buildSmoke, glowing} from "./burnout-fire.js";
-import {buildLoft, buildTube} from "./burnout-shapes.js";
+import {buildLimb, buildLoft, buildTube} from "./burnout-shapes.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const LENGTH = 105;
-const RINGS = 150;
-const ROUND = 28;
-const WISPS = 90;
-const TAIL = 16;                     // points of one rising streak
+const RINGS = 170;
+const ROUND = 36;
+const TONGUES = 1500;
+const MANE = 260;                    // of them round the head and as its whiskers
+const WISPS = 110;
+const TAIL = 14;                     // flames of one rising streak
 const CHUNKS = 260;
+const BRICKS = 26;                   // torn out by one claw
+const GRIP = 15;                     // of road between two holds of a claw
+const WALL = 13.4;                   // from the middle of the road to the house fronts
+const LEGS = [{d: 9, side: -1, phase: 0.1}, {d: 12, side: 1, phase: 0.6}, {d: 44, side: -1, phase: 0.55}, {d: 48, side: 1, phase: 0.05}];
 
-const MOOD = {sky: 0x12030a, low: 0x8a2410, fog: 0x32100e, thick: 0.0062, key: 0xffa060, keyPower: 2, rim: 0x3a6aff, tint: 0xff4a10, other: 0xffb020, lamp: 0xff8a30, stone: 0x1a0f12};
+const MOOD = {sky: 0x0a0308, low: 0x6a1c10, fog: 0x1c0c14, thick: 0.0058, key: 0x9ab4ff, keyPower: 1.5, rim: 0xff8a30, tint: 0xff4a10, other: 0x3060ff, lamp: 0xff9a40, stone: 0x1a0f12};
 
-// Skin of the dragon: dark glowing scales with bright seams, white hot where it bends to the light
-const skinMaterial = (uniforms, isHead) => new THREE.ShaderMaterial({
+// Coal with cracks: black lumps, fire in the seams between them, hotter at the belly and where it breathes
+const coalMaterial = (uniforms, isFlat) => new THREE.ShaderMaterial({
   uniforms,
   side: THREE.DoubleSide,
-  vertexShader: `attribute float aAlong; varying vec3 vSide, vLook, vAt; varying vec2 vUv; varying float vAlong;
+  vertexShader: `varying vec3 vSide, vLook; varying vec2 vUv; varying vec3 vAt;
     void main() {
       vec4 seen = modelViewMatrix * vec4(position, 1.0);
-      vSide = normalize(normalMatrix * normal); vLook = -seen.xyz; vAt = position; vUv = uv; vAlong = ${isHead ? "0.0" : "aAlong"};
+      vSide = normalize(normalMatrix * normal); vLook = -seen.xyz; vAt = position; vUv = uv;
       gl_Position = projectionMatrix * seen;
     }`,
-  fragmentShader: `uniform float now, beat; varying vec3 vSide, vLook, vAt; varying vec2 vUv; varying float vAlong;
+  fragmentShader: `uniform float now, beat; varying vec3 vSide, vLook, vAt; varying vec2 vUv;
     ${NOISE}
     void main() {
-      vec2 at = ${isHead ? "vec2(vAt.z * 2.1 + vAt.x * 1.3, vAt.y * 2.4 + vAt.x)" : "vec2(vUv.x * 24.0, vUv.y * 110.0)"};
-      vec2 cell = at + vec2(0.5 * mod(floor(at.y), 2.0), 0.0) + (torn(at * 0.7) - 0.5) * 0.7;
-      vec2 in_ = fract(cell) - 0.5;
-      float scale = max(abs(in_.x) * 1.1 + max(in_.y, 0.0) * 0.7, -in_.y);
-      float seam = smoothstep(0.3, 0.52, scale);
-      float flow = torn(vec2(at.x * 0.3, at.y * 0.22 + now * 3.5));
+      vec2 at = ${isFlat ? "vec2(vAt.z * 1.7 + vAt.x * 1.1, vAt.y * 2.0 + vAt.x * 0.6)" : "vec2(abs(vUv.x - 0.75) * 15.0, vUv.y * 62.0)"};
+      at += (vec2(soft2(at * 1.3), soft2(at * 1.3 + 5.0)) - 0.5) * 0.9;
+      // The nearest of scattered points and the second: their border is a crack
+      vec2 cell = floor(at), in_ = fract(at);
+      float first = 8.0, second = 8.0, own = 0.0;
+      for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+        vec2 step_ = vec2(x, y);
+        vec2 spot = step_ + vec2(chance2(cell + step_), chance2(cell + step_ + 31.7)) - in_;
+        float far = dot(spot, spot);
+        if (far < first) { second = first; first = far; own = chance2(cell + step_ + 7.0); } else if (far < second) second = far;
+      }
+      float crack = 1.0 - smoothstep(0.015, 0.15, sqrt(second) - sqrt(first));
+      float breathe = soft2(at * 0.23 + vec2(now * 0.9, now * 1.7));
+      float belly = ${isFlat ? "0.25" : "smoothstep(0.55, 0.0, abs(vUv.x - 0.25)) "};
       float face = abs(dot(normalize(vSide), normalize(vLook)));
-      float heat = seam * (0.15 + flow * 0.65) * (0.8 + beat * 0.6);
-      // Each scale is a raised plate: dark, lit at its upper edge, glowing only in the seams where the fire inside flows
-      float plate = (1.0 - seam) * clamp(0.5 + in_.y * 1.3 + in_.x * 0.4, 0.0, 1.0);
-      vec3 colour = vec3(0.11, 0.012, 0.01) * (0.3 + face * 0.7) + vec3(0.42, 0.09, 0.03) * plate * plate * (0.5 + torn(at * 1.9));
-      float river = smoothstep(0.42, 0.72, torn(vec2(at.x * 0.16, at.y * 0.09 + now * 1.4)));
-      colour += fireColour(clamp(heat * (0.35 + river), 0.0, 1.0)) * heat * (0.25 + river * 0.95);
-      colour += vec3(1.3, 0.28, 0.02) * pow(1.0 - face, 2.5) * (0.55 + beat * 0.5);
+      // Each lump of coal is a solid thing: lit from above on one side, dark below, grey with ash on top
+      vec3 sideWay = normalize(vSide) * (gl_FrontFacing ? 1.0 : -1.0);
+      float above = max(0.0, dot(sideWay, normalize(vec3(-0.35, 0.8, 0.45))));
+      float bulge = smoothstep(0.0, 0.45, sqrt(second) - sqrt(first));
+      vec3 coal = vec3(0.075, 0.035, 0.032) * (0.5 + own) * (0.25 + above * 1.5) * (0.45 + bulge * 0.75) + vec3(0.11, 0.085, 0.09) * smoothstep(0.55, 0.85, torn(at * 3.0)) * above;
+      float heat = crack * clamp(breathe * 1.6 - 0.5 + belly * 0.6 + beat * 0.2, 0.0, 1.0);
+      vec3 colour = coal + fireColour(heat) * heat * 0.8 + vec3(0.25, 0.015, 0.0) * crack;
+      colour += fireColour(belly * breathe) * belly * smoothstep(0.4, 0.8, breathe) * (1.0 - bulge * 0.5) * 0.4;
+      colour += vec3(0.85, 0.13, 0.01) * pow(1.0 - face, 3.0) * (0.55 + beat * 0.5);
       gl_FragColor = vec4(colour, 1.0);
     }`,
 });
 
-// The flames that stand off the skin
-const flameMaterial = (uniforms) => glowing({
-  uniforms,
-  vertexShader: `uniform float now; varying vec2 vUv; varying float vFace;
-    void main() {
-      vec3 spot = position + normal * (0.7 + 0.65 * sin(position.x * 2.1 + now * 9.0) * sin(position.z * 1.7 - now * 7.0));
-      vec4 seen = modelViewMatrix * vec4(spot, 1.0);
-      vFace = abs(dot(normalize(normalMatrix * normal), normalize(-seen.xyz))); vUv = uv;
-      gl_Position = projectionMatrix * seen;
-    }`,
-  fragmentShader: `uniform float now, beat; varying vec2 vUv; varying float vFace;
-    ${NOISE}
-    void main() {
-      float tongue = torn(vec2(vUv.x * 22.0, vUv.y * 46.0 + now * 6.0));
-      float heat = clamp((tongue * 2.5 - 1.0) * (1.0 - vFace * 0.55), 0.0, 1.0);
-      gl_FragColor = vec4(fireColour(heat) * heat * (0.3 + beat * 0.3), 1.0);
-    }`,
-});
+// Tongues of fire, each from a root to a tip, turned to the lens
+function buildTongues(count, uniforms) {
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const root = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const tip = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const form = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
+  geometry.setAttribute("aRoot", root);
+  geometry.setAttribute("aTip", tip);
+  geometry.setAttribute("aForm", form);
+  geometry.instanceCount = count;
+  const mesh = new THREE.Mesh(geometry, glowing({
+    uniforms,
+    vertexShader: `attribute vec3 aRoot, aTip; attribute vec2 aForm; varying vec2 vUv; varying float vSeed, vShine;
+      void main() {
+        vec4 from = modelViewMatrix * vec4(aRoot, 1.0), to = modelViewMatrix * vec4(aTip, 1.0);
+        vec3 along = to.xyz - from.xyz;
+        vec3 across = normalize(cross(along, from.xyz) + vec3(1e-5));
+        vec3 place = from.xyz + along * position.y + across * position.x * aForm.x;
+        vUv = vec2(position.x + 0.5, position.y); vSeed = aForm.y; vShine = smoothstep(3.0, 16.0, -place.z) * 0.88 + smoothstep(1.0, 5.0, -place.z) * 0.12;
+        gl_Position = projectionMatrix * vec4(place, 1.0);
+      }`,
+    fragmentShader: `uniform float now, beat; varying vec2 vUv; varying float vSeed, vShine;
+      ${NOISE}
+      void main() {
+        float wave = torn(vec2(vUv.x * 2.2 + vSeed * 17.0, vUv.y * 2.6 - now * 4.5));
+        float x = (vUv.x - 0.5) * 2.0 + (wave - 0.5) * 1.5 * vUv.y;
+        float body = 1.0 - smoothstep(0.05, max(0.1, 0.85 * (1.0 - vUv.y)), abs(x));
+        float heat = body * clamp((torn(vec2(vUv.x * 4.0 + vSeed * 31.0, vUv.y * 3.6 - now * 6.0)) * 2.2 - vUv.y * 1.3 - 0.15) * 1.3, 0.0, 1.0) * smoothstep(0.0, 0.14, vUv.y);
+        gl_FragColor = vec4(fireColour(heat * 0.85) * heat * vShine * (0.32 + beat * 0.18), 1.0);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.put = (index, from, to, wide, seed) => {
+    root.setXYZ(index, from.x, from.y, from.z);
+    tip.setXYZ(index, to.x, to.y, to.z);
+    form.setXY(index, wide, seed);
+  };
+  mesh.done = () => { root.needsUpdate = tip.needsUpdate = form.needsUpdate = true; };
+
+  return mesh;
+}
 
 function buildHead(uniforms) {
-  const skin = skinMaterial(uniforms, true);
-  const bone = new THREE.MeshBasicMaterial({color: new THREE.Color(1.7, 1.05, 0.55)});
-  const dark = new THREE.MeshBasicMaterial({color: new THREE.Color(0.12, 0.012, 0.008)});
-  const eyeSkin = new THREE.MeshBasicMaterial({color: new THREE.Color(3.4, 3.0, 1.2)});
+  const skin = coalMaterial(uniforms, true);
+  const bone = new THREE.MeshBasicMaterial({color: new THREE.Color(1.5, 0.85, 0.35)});
+  const dark = new THREE.MeshStandardMaterial({color: 0x140a0a, roughness: 0.4, metalness: 0.5, emissive: 0x3a0a02});
+  const eyeSkin = new THREE.MeshBasicMaterial({color: new THREE.Color(3.4, 2.8, 0.9)});
   const group = new THREE.Group();
   // Skull and upper jaw: brow ridges, a long snout with a hooked nose
-  group.add(new THREE.Mesh(buildLoft([[-1.6, 0.2, 1.25, 1.1, 2, 2], [-0.4, 0.55, 1.55, 1.15, 2.6, 1.8], [0.7, 0.65, 1.35, 0.95, 2.2, 2.4], [1.7, 0.35, 0.85, 0.6, 2.4, 3], [2.9, 0.25, 0.68, 0.46, 2.6, 3.5],
-                                      [3.8, 0.32, 0.6, 0.5, 2, 3], [4.35, 0.18, 0.28, 0.3, 2, 2]], {round: 44}), skin));
+  group.add(new THREE.Mesh(buildLoft([[-1.8, 0.2, 1.3, 1.15, 2, 2], [-0.4, 0.6, 1.65, 1.2, 2.6, 1.8], [0.7, 0.68, 1.3, 0.9, 2.2, 2.4], [1.7, 0.35, 0.8, 0.55, 2.4, 3], [2.9, 0.25, 0.66, 0.42, 2.6, 3.5],
+                                      [3.8, 0.36, 0.62, 0.52, 2, 3], [4.45, 0.16, 0.26, 0.3, 2, 2]], {round: 48, dent: (v, turn) => 0.07 * Math.sin(v * 40) * Math.max(0, Math.sin(turn))}), skin));
   const jaw = new THREE.Group();
-  jaw.add(new THREE.Mesh(buildLoft([[-0.3, -0.1, 0.9, 0.35, 2, 2], [0.9, -0.22, 0.85, 0.34, 3, 2], [2.3, -0.2, 0.55, 0.24, 3, 2], [3.5, -0.12, 0.38, 0.2, 2.4, 2], [3.95, 0.0, 0.12, 0.1, 2, 2]], {round: 36}), skin));
+  jaw.add(new THREE.Mesh(buildLoft([[-0.3, -0.1, 0.9, 0.35, 2, 2], [0.9, -0.24, 0.85, 0.34, 3, 2], [2.3, -0.2, 0.55, 0.23, 3, 2], [3.5, -0.1, 0.38, 0.2, 2.4, 2], [3.95, 0.02, 0.12, 0.1, 2, 2]], {round: 40}), skin));
   jaw.position.set(0, -0.35, -0.3);
   group.add(jaw);
   const tooth = (parent, x, y, z, high, down) => {
-    const mesh = new THREE.Mesh(new THREE.ConeGeometry(high * 0.17, high, 7).translate(0, high / 2, 0), bone);
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(high * 0.15, high, 7).translate(0, high / 2, 0), bone);
     mesh.position.set(x, y, z);
-    mesh.rotation.set(down ? Math.PI - 0.18 : -0.18, 0, 0);
+    mesh.rotation.set(down ? Math.PI - 0.2 : -0.2, 0, 0);
     parent.add(mesh);
   };
-  for (let number = 0; number < 8; number += 1) {
-    const z = 1.2 + number * 0.38;
-    const wide = 0.72 - number * 0.06;
-    const high = number === 7 ? 0.85 : number % 3 === 0 ? 0.6 : 0.36;
+  for (let number = 0; number < 9; number += 1) {
+    const z = 1.0 + number * 0.37;
+    const wide = 0.74 - number * 0.055;
+    const high = number === 8 ? 1.0 : number % 3 === 0 ? 0.72 : 0.4;
     for (const side of [-1, 1]) {
       tooth(group, side * wide, -0.02, z, high, true);
-      tooth(jaw, side * wide * 0.82, 0.05, z + 0.3, high * 0.75, false);
+      tooth(jaw, side * wide * 0.82, 0.05, z + 0.3, high * 0.8, false);
     }
   }
-  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 16), new THREE.MeshBasicMaterial({color: new THREE.Color(2.6, 0.9, 0.12)}));
-  throat.scale.set(1, 0.5, 1.5);
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24, 16), new THREE.MeshBasicMaterial({color: new THREE.Color(3, 1.1, 0.16)}));
+  throat.scale.set(1, 0.55, 1.6);
   throat.position.set(0, -0.3, 0.3);
   group.add(throat);
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), eyeSkin);
-    eye.scale.set(0.6, 0.55, 1.2);
-    eye.position.set(side * 1.12, 0.82, 0.95);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 16), eyeSkin);
+    eye.scale.set(0.6, 0.5, 1.25);
+    eye.position.set(side * 1.14, 0.84, 0.95);
     eye.rotation.y = side * 0.42;
     group.add(eye);
-    group.add(buildTube([[side * 0.8, 1.15, 1.75], [side * 1.28, 1.28, 0.85], [side * 1.45, 1.25, -0.1]], 0.24, skin, {steps: 16, taper: (u) => 0.35 + Math.sin(u * Math.PI) * 0.75}));
-    // Two swept horns on each side and whiskers of flame
-    group.add(buildTube([[side * 0.9, 1.25, 0.0], [side * 1.6, 2.15, -1.3], [side * 1.85, 2.5, -3.2], [side * 1.55, 3.3, -4.7]], 0.36, dark, {steps: 36, taper: (u) => 1 - u * 0.94}));
-    group.add(buildTube([[side * 1.3, 0.65, -0.6], [side * 2.3, 0.85, -1.9], [side * 2.7, 0.6, -3.4]], 0.22, dark, {steps: 24, taper: (u) => 1 - u * 0.93}));
+    group.add(buildTube([[side * 0.75, 1.1, 1.8], [side * 1.3, 1.32, 0.85], [side * 1.55, 1.3, -0.2]], 0.26, skin, {steps: 16, taper: (u) => 0.3 + Math.sin(u * Math.PI) * 0.8}));
+    group.add(buildTube([[side * 0.9, 1.3, 0.0], [side * 1.6, 2.35, -1.3], [side * 1.9, 2.7, -3.4], [side * 1.55, 3.8, -5.0]], 0.34, dark, {steps: 36, taper: (u) => (1 - u * 0.95) * (1 + 0.12 * Math.sin(u * 44))}));
+    group.add(buildTube([[side * 1.7, 2.45, -1.9], [side * 2.5, 2.7, -2.7], [side * 2.9, 3.4, -3.4]], 0.17, dark, {steps: 20, taper: (u) => 1 - u * 0.95}));
     for (let spike = 0; spike < 4; spike += 1) group.add(buildTube([[side * (1.3 - spike * 0.1), -0.1 - spike * 0.22, 0.1 - spike * 0.2], [side * (2.0 - spike * 0.1), -0.3 - spike * 0.35, -1.0 - spike * 0.2]], 0.15, skin, {steps: 8, taper: (u) => 1 - u * 0.95}));
-    group.add(buildTube([[side * 0.55, 0.35, 3.9], [side * 1.6, 0.9, 3.0], [side * 2.4, 0.45, 1.3], [side * 3.3, 1.1, -0.6]], 0.075, bone, {steps: 40, round: 8, taper: (u) => 1 - u * 0.9}));
-    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), eyeSkin);
-    nostril.position.set(side * 0.3, 0.68, 4.0);
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), eyeSkin);
+    nostril.position.set(side * 0.3, 0.7, 4.05);
     group.add(nostril);
   }
   group.scale.setScalar(1.35);
@@ -118,16 +158,16 @@ function buildHead(uniforms) {
   return {group, jaw};
 }
 
-export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, sideAt, isTall, findBeat}, {from, to}) {
+export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, isTall}, {from, to}) {
   const group = new THREE.Group();
   const long = to - from;
   const uniforms = {now: {value: 0}, beat: {value: 0}};
   const shareOf = (t) => (t - from) / long;
 
-  // How far the head is behind the race; less than nothing once it has passed under them
+  // How far the head is behind the race; less than nothing once it has passed under them. It takes shape close behind them
   const gapAt = (t) => {
     const u = shareOf(t);
-    const chase = mix(62, 19, smooth(0, 0.24, u)) + Math.sin(t * 1.7) * 3 - beatPower(t) * 5 * smooth(0.15, 0.3, u);
+    const chase = mix(17, 30, smooth(0.16, 0.3, u)) - 11 * smooth(0.34, 0.5, u) + Math.sin(t * 1.7) * 3 - beatPower(t) * 5 * smooth(0.15, 0.3, u);
     return mix(chase, -10, smooth(0.63, 0.8, u));
   };
   const headAt = (t) => wayAt(t) - gapAt(t);
@@ -142,16 +182,15 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
     return into.copy(frame.spot).addScaledVector(frame.up, 4.6 + rise + Math.sin(d * 0.13 - t * 4.2) * 2.6 * free - smooth(70, 105, d) * 3)
       .addScaledVector(frame.right, Math.sin(d * 0.082 - t * 2.9) * 4.6 * free);
   };
-  const radiusAt = (d) => (1.35 + Math.sin(clamp((d - 5) / 45) * Math.PI) * 1.15) * (1 - smooth(35, LENGTH, d) * 0.9);
+  // A thick neck into heavy shoulders, a waist, the hips, and a long thin tail
+  const radiusAt = (d) => (1.35 + 1.6 * Math.exp(-(((d - 11) / 7) ** 2)) + 0.9 * Math.exp(-(((d - 46) / 9) ** 2)) - 0.35 * smooth(18, 30, d)) * (1 - smooth(48, LENGTH, d) * 0.93);
 
-  // 1. The body: a skin that follows the spine, with a ridge of blades along its back
+  // 1. The body
   const spots = new Float32Array(RINGS * (ROUND + 1) * 3);
   const uvList = [];
-  const alongList = [];
   const indexList = [];
   for (let ring = 0; ring < RINGS; ring += 1) for (let step = 0; step <= ROUND; step += 1) {
     uvList.push(step / ROUND, ring / RINGS);
-    alongList.push(ring / RINGS);
     if (ring < RINGS - 1 && step < ROUND) {
       const at = ring * (ROUND + 1) + step;
       indexList.push(at, at + ROUND + 1, at + 1, at + 1, at + ROUND + 1, at + ROUND + 2);
@@ -160,88 +199,178 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
   const bodyShape = new THREE.BufferGeometry();
   bodyShape.setAttribute("position", new THREE.BufferAttribute(spots, 3));
   bodyShape.setAttribute("uv", new THREE.Float32BufferAttribute(uvList, 2));
-  bodyShape.setAttribute("aAlong", new THREE.Float32BufferAttribute(alongList, 1));
   bodyShape.setIndex(indexList);
-  const body = new THREE.Mesh(bodyShape, skinMaterial(uniforms, false));
-  const shell = new THREE.Mesh(bodyShape, flameMaterial(uniforms));
-  const FINS = 46;
-  const finSpots = new Float32Array(FINS * 9);
-  const finShape = new THREE.BufferGeometry();
-  finShape.setAttribute("position", new THREE.BufferAttribute(finSpots, 3));
-  const fins = new THREE.Mesh(finShape, new THREE.MeshBasicMaterial({color: new THREE.Color(0.75, 0.13, 0.012), side: THREE.DoubleSide}));
-  for (const mesh of [body, shell, fins]) mesh.frustumCulled = false;
+  const body = new THREE.Mesh(bodyShape, coalMaterial(uniforms, false));
+  body.frustumCulled = false;
   const head = buildHead(uniforms);
-  group.add(body, shell, fins, head.group);
+  const tongues = buildTongues(TONGUES, uniforms);
+  const tongueList = Array.from({length: TONGUES - MANE}, (_, index) => {
+    // Most along the back and the sides, more where the body is thick
+    const d = index % 3 === 0 ? 3 + random() ** 1.6 * 24 : 3 + random() * (LENGTH - 8);
+    return {d, turn: Math.PI / 2 + (random() - 0.5) * (random() < 0.7 ? 3 : 6.2), long: 0.7 + random() ** 2 * 1.5, seed: random()};
+  });
+  const maneList = Array.from({length: MANE}, () => ({x: (random() - 0.5) * 3, y: -0.6 + random() * 2.4, z: -0.4 - random() * 1.6, long: 2 + random() * 4, seed: random()}));
+  group.add(body, tongues, head.group);
 
-  // 2. Streaks of fire that rise from the tracks and become the body
-  const wispSpots = new THREE.BufferAttribute(new Float32Array(WISPS * TAIL * 3), 3);
-  const wispLooks = new THREE.BufferAttribute(new Float32Array(WISPS * TAIL), 1);
-  const wispShape = new THREE.BufferGeometry();
-  wispShape.setAttribute("position", wispSpots);
-  wispShape.setAttribute("aShine", wispLooks);
-  const wisps = new THREE.Points(wispShape, glowing({
-    vertexShader: "attribute float aShine; varying float vShine; void main() { vec4 seen = modelViewMatrix * vec4(position, 1.0); vShine = aShine * smoothstep(1.0, 5.0, -seen.z); gl_Position = projectionMatrix * seen; gl_PointSize = clamp(aShine * 1600.0 / -seen.z, 1.5, 90.0); }",
-    fragmentShader: `varying float vShine; ${NOISE} void main() { float soft = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); gl_FragColor = vec4(fireColour(clamp(vShine, 0.0, 1.0)) * soft * soft * vShine, 1.0); }`,
-  }));
-  wisps.frustumCulled = false;
+  // Its light on the street and the fronts
+  const lights = [3, 24, 52].map((d) => {
+    const light = new THREE.PointLight(0xff6a1a, 0, 55, 1.5);
+    group.add(light);
+    return {light, d};
+  });
+
+  // 2. Four legs that grip the house fronts, and the bricks they tear out
+  const hide = coalMaterial(uniforms, true);
+  const horn = new THREE.MeshStandardMaterial({color: 0x1a0c08, roughness: 0.3, metalness: 0.6, emissive: 0x5a1400});
+  const brickShape = new THREE.BoxGeometry(0.7, 0.36, 0.45);
+  const bricks = new THREE.InstancedMesh(brickShape, new THREE.MeshStandardMaterial({color: 0x8a3420, roughness: 0.8, emissive: 0x4a1202}), LEGS.length * BRICKS);
+  bricks.frustumCulled = false;
+  group.add(bricks);
+  const legList = LEGS.map(({d, side, phase}) => {
+    const upper = buildLimb([1.7, 1.85, 1.25, 1.0, 1.15, 0.8, 0.65], hide, {round: 18, steps: 30, soft: 0.2, crease: 0.08});
+    const hand = new THREE.Group();
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), hide);
+    palm.scale.set(0.55, 0.9, 1.0);
+    hand.add(palm);
+    // Four hooked talons that bite into the wall (it lies towards +x of the hand)
+    for (const [y, z] of [[0.55, 0.85], [0.75, 0.0], [0.45, -0.85], [-0.75, 0.2]]) {
+      hand.add(buildTube([[0, y * 0.4, z * 0.4], [0.35, y * 1.5, z * 1.3], [0.95, y * 1.65, z * 1.45], [1.45, y * 1.05, z * 1.2]], 0.24, horn, {steps: 18, round: 8, taper: (u) => 1 - u * 0.93}));
+    }
+    hand.scale.setScalar(1.45);
+    hand.traverse((part) => { part.frustumCulled = false; });
+    group.add(upper, hand);
+    const debris = Array.from({length: BRICKS}, () => ({out: 4 + random() * 9, up: -1 + random() * 7, along: (random() - 0.5) * 9, spin: random() * 9, size: 0.4 + random() ** 2 * 1.3}));
+    return {d, side, phase, upper, hand, debris};
+  });
+
+  // 3. Streaks of fire that rise from the tracks and become the body
+  const wisps = buildTongues(WISPS * TAIL, uniforms);
   group.add(wisps);
-  const wispList = Array.from({length: WISPS}, (_, index) => ({start: from + 0.1 + (index / WISPS) * long * 0.2, across: (index % 3 - 1) * 3.3, behind: random() * 45, d: random() * 85, turn: random() * 6.3}));
+  const wispList = Array.from({length: WISPS}, (_, index) => ({start: from - 0.5 + (index / WISPS) * 3, across: (index % 3 - 1) * 3.3, behind: random() * 40 - 6, d: random() * 60, turn: random() * 6.3}));
 
-  // 3. The road it bites off: blocks that fall where the bite passes
+  // 4. The road it bites off: blocks that fall where the bite passes
   const chunkShape = new THREE.DodecahedronGeometry(1, 0).scale(1.3, 0.45, 1);
   const chunks = new THREE.InstancedMesh(chunkShape, new THREE.MeshStandardMaterial({color: 0x2a2126, roughness: 0.6, metalness: 0.3, emissive: 0x7a1c02, emissiveIntensity: 0.55, flatShading: true}), CHUNKS);
   chunks.frustumCulled = false;
   group.add(chunks);
   const goneAt = (t) => headAt(t) + 1.5;
   const chunkList = [];
-  const [first, last] = [goneAt(from + long * 0.18), goneAt(from + long * 0.66)];
+  const [first, last] = [goneAt(from + long * 0.3), goneAt(from + long * 0.66)];
   for (let index = 0; index < CHUNKS; index += 1) {
     const s = first + ((last - first) * index) / CHUNKS;
-    let when = from + long * 0.18;
+    let when = from + long * 0.3;
     while (when < to && goneAt(when) < s) when += 1 / 30;
     chunkList.push({s, t: when, across: (random() - 0.5) * 13, size: 0.6 + random() * 1.2, spin: random() * 6, throw_: random()});
   }
   const holder = new THREE.Object3D();
-  const smoke = buildSmoke(90, 0x5a2018);
+  const smoke = buildSmoke(90, 0x3a1c18);
   group.add(smoke);
 
-  const [one, two, three, side, over] = Array.from({length: 5}, () => new THREE.Vector3());
+  const [one, two, three, side, over, root, tip, joint] = Array.from({length: 8}, () => new THREE.Vector3());
   const basis = new THREE.Matrix4();
   const UP = new THREE.Vector3(0, 1, 0);
+  const readSection = (d, t) => {
+    spine(d, t, one);
+    spine(d + 1, t, two);
+    three.subVectors(one, two).normalize();                        // towards the head
+    side.crossVectors(three, UP).normalize();
+    over.crossVectors(side, three);
+  };
 
   function shapeBody(t, grown) {
     for (let ring = 0; ring < RINGS; ring += 1) {
       const d = (ring / (RINGS - 1)) * LENGTH;
-      spine(d, t, one);
-      spine(d + 1, t, two);
-      three.subVectors(one, two).normalize();
-      side.crossVectors(three, UP).normalize();
-      over.crossVectors(side, three);
-      const radius = radiusAt(d) * clamp(grown * 1.4 - (d / LENGTH) * 0.4) + 0.001;
+      readSection(d, t);
+      const radius = radiusAt(d) * clamp(grown * 1.6 - (d / LENGTH) * 0.6) + 0.001;
       for (let step = 0; step <= ROUND; step += 1) {
         const turn = (step / ROUND) * Math.PI * 2;
-        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        const [cos, sin] = [Math.cos(turn - Math.PI), Math.sin(turn - Math.PI)];
         const at = (ring * (ROUND + 1) + step) * 3;
-        const belly = sin < -0.3 ? 0.82 : 1;
-        spots[at] = one.x + (side.x * cos + over.x * sin * belly) * radius;
-        spots[at + 1] = one.y + (side.y * cos + over.y * sin * belly) * radius;
-        spots[at + 2] = one.z + (side.z * cos + over.z * sin * belly) * radius;
+        const lumps = 1 + 0.07 * Math.sin(d * 2.3 + turn * 3) * Math.sin(turn * 5 - d * 1.1) + (sin > 0.85 ? 0.16 * Math.abs(Math.sin(d * 1.5)) : 0);
+        const reach = radius * lumps * (sin < -0.3 ? 0.84 : 1);
+        spots[at] = one.x + (side.x * cos + over.x * sin) * reach;
+        spots[at + 1] = one.y + (side.y * cos + over.y * sin) * reach;
+        spots[at + 2] = one.z + (side.z * cos + over.z * sin) * reach;
       }
     }
     bodyShape.attributes.position.needsUpdate = true;
     bodyShape.computeVertexNormals();
-    for (let fin = 0; fin < FINS; fin += 1) {
-      const d = 4 + fin * 2.1;
-      spine(d, t, one);
-      spine(d + 1, t, two);
-      three.subVectors(one, two).normalize();
-      const radius = radiusAt(d) * clamp(grown * 1.4 - (d / LENGTH) * 0.4);
-      // Blades stand up and sweep back; none where the riders sit
-      const tall = radius * (0.6 + 0.3 * Math.sin(fin * 2.4 + t * 8)) * (d > 6 && d < 22 ? 0.12 : 1);
-      one.y += radius * 0.85;
-      finSpots.set([one.x + three.x, one.y, one.z + three.z, one.x - three.x * 1.1, one.y - 0.1, one.z - three.z * 1.1, one.x - three.x * 2.2, one.y + tall, one.z - three.z * 2.2], fin * 9);
-    }
-    finShape.attributes.position.needsUpdate = true;
+  }
+
+  // The flames stand on the skin and stream back towards the tail; the mane and the whiskers come off the head
+  function shapeTongues(t, grown) {
+    tongueList.forEach((tongue, index) => {
+      readSection(tongue.d, t);
+      const radius = radiusAt(tongue.d);
+      const flicker = 0.75 + 0.35 * Math.sin(t * 13 + tongue.seed * 40);
+      root.copy(one).addScaledVector(side, Math.cos(tongue.turn) * radius * 0.92).addScaledVector(over, Math.sin(tongue.turn) * radius * 0.92);
+      // The riders' seat on its neck stays clear
+      const isSeat = tongue.d > 6 && tongue.d < 19 && Math.sin(tongue.turn) > 0.6;
+      const length = tongue.long * (0.7 + radius * 0.8) * flicker * clamp(grown * 1.6 - (tongue.d / LENGTH) * 0.6) * (isSeat ? 0.15 : 1);
+      tip.copy(root).addScaledVector(three, -length * 1.25).addScaledVector(side, Math.cos(tongue.turn) * length * 0.55).addScaledVector(over, Math.sin(tongue.turn) * length * 0.55 + length * 0.2);
+      tongues.put(index, root, tip, length * 0.55, tongue.seed);
+    });
+    head.group.updateMatrixWorld();
+    const size = head.group.scale.x;
+    maneList.forEach((tongue, number) => {
+      const index = TONGUES - MANE + number;
+      const isWhisker = number < 60;
+      if (isWhisker) {
+        // Two long whiskers from the snout, each a chain of flames that waves
+        const half = number % 2 ? 1 : -1;
+        const along = Math.floor(number / 2) / 30;
+        const place = (u, into) => into.set(half * (0.55 + Math.sin(u * 2.6) * 2.6 + Math.sin(u * 9 - t * 9) * u * 0.6), 0.35 + Math.sin(u * 7 - t * 7 + half) * u * 1.1, 3.9 - u * 7.5);
+        place(along, root).applyMatrix4(head.group.matrixWorld);
+        place(along + 0.09, tip).applyMatrix4(head.group.matrixWorld);
+        tongues.put(index, root, tip, (0.42 - along * 0.3) * size, tongue.seed);
+        return;
+      }
+      const sway = Math.sin(t * 11 + tongue.seed * 50) * 0.35;
+      root.set(tongue.x, tongue.y, tongue.z).applyMatrix4(head.group.matrixWorld);
+      tip.set(tongue.x * (1.5 + sway * 0.4), tongue.y + (tongue.y - 0.3) * 0.5 + 0.6 + sway, tongue.z - tongue.long * (0.8 + beatPower(t) * 0.4)).applyMatrix4(head.group.matrixWorld);
+      tongues.put(index, root, tip, (0.8 + tongue.seed * 0.7) * size * clamp(grown * 2 - 0.6), tongue.seed);
+    });
+    tongues.done();
+  }
+
+  // A claw holds its place on the wall while the body runs past, then snatches the next one and tears bricks out
+  function shapeLegs(t, grown) {
+    const speed = Math.max(12, (headAt(t + 0.1) - headAt(t - 0.1)) / 0.2);
+    legList.forEach((leg, number) => {
+      const run = (headAt(t) - leg.d) / GRIP + leg.phase;
+      const hold = Math.floor(run);
+      const reach = smooth(0.68, 1, run - hold);
+      const gripAt = (hold - leg.phase + 0.5 + reach) * GRIP;
+      const shown = grown > 0.75 && climbAt(t) < 6;
+      leg.upper.visible = leg.hand.visible = shown;
+      const age = (run - hold) * GRIP / speed;
+      const holdS = (hold - leg.phase + 0.5) * GRIP;
+      leg.debris.forEach((brick, index) => {
+        const slot = number * BRICKS + index;
+        if (!shown || age > 1.4) holder.scale.setScalar(0);
+        else {
+          course.place(holdS + brick.along * age, leg.side * (WALL - brick.out * age), 6.5 + brick.up * age - 9 * age * age, holder.position);
+          holder.scale.setScalar(brick.size);
+          holder.rotation.set(age * brick.spin, age * 5, brick.spin);
+        }
+        holder.updateMatrix();
+        bricks.setMatrixAt(slot, holder.matrix);
+      });
+      if (!shown) return;
+      readSection(leg.d, t);
+      // `side` points to the body's left of its travel; a leg starts on the flank that faces its wall
+      course.frame(headAt(t) - leg.d, frame);
+      root.copy(one).addScaledVector(frame.right, leg.side * radiusAt(leg.d) * 0.8).addScaledVector(over, -radiusAt(leg.d) * 0.25);
+      course.place(gripAt, leg.side * (WALL - 0.9 - Math.sin(reach * Math.PI) * 4), 6.5 + Math.sin(reach * Math.PI) * 2.5, tip);
+      joint.lerpVectors(root, tip, 0.48).addScaledVector(frame.up, 3.2).addScaledVector(frame.ahead, -2.2);
+      leg.upper.set(root, joint, tip);
+      course.frame(gripAt, frame);
+      one.copy(frame.right).multiplyScalar(leg.side);
+      two.crossVectors(one, frame.up);
+      leg.hand.position.copy(tip);
+      leg.hand.quaternion.setFromRotationMatrix(basis.makeBasis(one, frame.up, two));
+    });
+    bricks.instanceMatrix.needsUpdate = true;
   }
 
   const pose = (number, t, state) => {
@@ -254,10 +383,9 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
     three.subVectors(two, one).normalize();
     side.crossVectors(UP, three).normalize();
     over.crossVectors(three, side);
-    one.addScaledVector(over, radiusAt(d) * 1.02).addScaledVector(side, (number - 1) * 0.5);
-    const lift = Math.sin(carried * Math.PI) * 5;
+    one.addScaledVector(over, radiusAt(d) * 1.04).addScaledVector(side, (number - 1) * 0.5);
     state.spot.lerp(one, carried);
-    state.spot.y += lift;
+    state.spot.y += Math.sin(carried * Math.PI) * 5;
     const onBack = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(side, over, three));
     state.quaternion.slerp(onBack, carried);
     state.power = 1;
@@ -266,7 +394,7 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
 
   const beats = pulseList.filter((pulse) => pulse.t >= from && pulse.t < to).map((pulse) => pulse.t);
   const snap = (share) => beats.reduce((best, beat) => (Math.abs(beat - (from + long * share)) < Math.abs(best - (from + long * share)) ? beat : best), from + long * share);
-  const cuts = [[from, "rise"], [snap(0.2), "back"], [snap(0.34), "maw"], [snap(0.47), "above"], [snap(0.58), "flank"], [snap(0.68), "take"], [snap(0.82), "crown"], [snap(0.92), "sky"]];
+  const cuts = [[from, "rise"], [snap(0.22), "back"], [snap(0.35), "maw"], [snap(0.47), "claw"], [snap(0.58), "above"], [snap(0.68), "take"], [snap(0.82), "crown"], [snap(0.92), "sky"]];
   const look_ = course.frame(0);
 
   const camera = (t, {eye, look, up, middle}) => {
@@ -279,40 +407,44 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
     let fov = 58;
     let roll = 0;
     if (name === "rise") {
-      set(eye, middle, 6 + since * 2, 9 - since, 6);
-      set(look, middle, 3, -16, 0);
-      fov = 64;
+      // Low over the tracks, close before the place where they leave the road and become a head
+      spine(0, t, one);
+      set(eye, one, -3.4 + since * 0.5, 11 - since * 0.8, isTall ? 2.5 : 4.5);
+      set(look, one, -1.8 + since * 0.45, -2, 0);
+      fov = isTall ? 70 : 66;
+      roll = 0.09;
     } else if (name === "back") {
-      set(eye, middle, 1.1 + since * 0.35, 9.5 - since * 0.6, isTall ? 1.6 : 2.8);
-      set(look, middle, 3.4, -10, 0);
-      fov = isTall ? 58 : 56;
+      set(eye, middle, 1.0 + since * 0.3, 8.5 - since * 0.6, isTall ? 1.6 : 2.8);
+      set(look, middle, 3.6, -10, 0);
+      fov = isTall ? 58 : 54;
       roll = 0.07;
     } else if (name === "maw") {
       spine(0, t, one);
-      set(eye, one, 0.5 + since * 0.3, 14 - since * 1.2, -5.5);
-      set(look, one, 0.3, 0, 0);
-      fov = 52;
+      set(eye, one, -1.2 + since * 0.3, 11.5 - since * 1.2, -4.6);
+      set(look, one, 0.5, 0, 0);
+      fov = 55;
       roll = -0.14;
+    } else if (name === "claw") {
+      // Close by a claw as it takes hold of a front, the shoulder behind it
+      const leg = legList[1];
+      const holdS = (Math.floor((headAt(start) - leg.d) / GRIP + leg.phase) + 1.5 - leg.phase) * GRIP;
+      course.place(Math.max(holdS, headAt(t) - leg.d - 4) + 9, leg.side * 4.5, 4 + since * 0.4, eye);
+      course.place(headAt(t) - leg.d + 2, leg.side * 10, 6.2, look);
+      fov = isTall ? 78 : 70;
+      roll = 0.12;
     } else if (name === "above") {
       spine(22, t, one);
-      set(eye, one, 34 + since * 3, -14, 9);
-      set(look, one, -3, 12, 0);
+      set(eye, one, 27 + since * 3, -14, 8);
+      set(look, one, -3, 10, 0);
       fov = 62;
-    } else if (name === "flank") {
-      spine(9, t, one);
-      set(eye, one, 2 - since, 8, isTall ? 13 : 13.5);
-      set(look, one, -0.5, -4, 0);
-      fov = 66;
-      roll = 0.1;
     } else if (name === "take") {
-      set(eye, middle, 5 - since, -13, -9);
-      set(look, middle, 0.5, 4, 0);
+      set(eye, middle, 4 - since, -11, -8);
+      set(look, middle, 0.8, 4, 0);
       fov = 60;
     } else if (name === "crown") {
-      // Beside the neck, where the three sit, the head before them
       spine(10, t, one);
-      set(eye, one, 6 - since * 0.6, 5.5 - since * 2, isTall ? 8 : 6.5);
-      set(look, one, 1.6, 0, 0);
+      set(eye, one, 9 - since * 0.6, 7.5 - since * 2, isTall ? 12 : 10);
+      set(look, one, 2, 0, 0);
       fov = 58;
       roll = -0.1;
     } else {
@@ -327,43 +459,62 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
   return {
     group, mood: MOOD, pose, camera,
     showsRoad: true,
-    gone: (t) => (shareOf(t) > 0.18 ? Math.min(goneAt(t), goneAt(from + long * 0.66)) : -1e6),
-    shake: (t) => beatPower(t) * 0.1 * smooth(0.2, 0.3, shareOf(t)) * smooth(0.75, 0.65, shareOf(t)),
-    flash: (t) => 0.35 * Math.exp(-Math.abs(t - from - long * 0.2) * 5),
+    gone: (t) => (shareOf(t) > 0.3 ? Math.min(goneAt(t), goneAt(from + long * 0.66)) : -1e6),
+    shake: (t) => beatPower(t) * 0.11 * smooth(0.2, 0.3, shareOf(t)) * smooth(0.75, 0.65, shareOf(t)),
+    flash: (t) => 0.12 * Math.exp(-Math.abs(t - from - long * 0.19) * 5),
     draw(t, now, {beat, camera: lens}) {
       const u = shareOf(t);
-      const grown = smooth(0.05, 0.3, u);
+      const grown = smooth(0.02, 0.24, u);
       uniforms.now.value = t;
       uniforms.beat.value = beat;
-      body.visible = shell.visible = fins.visible = grown > 0.02;
-      if (body.visible) shapeBody(t, grown);
+      body.visible = tongues.visible = grown > 0.02;
 
-      // The head, looking along the spine, its jaws snapping with the beat
+      // The head, looking along the spine, its jaws wide open on the beat
       spine(0, t, one);
       spine(5, t, two);
-      head.group.visible = u > 0.14;
+      head.group.visible = u > 0.06;
       head.group.position.copy(one);
       head.group.lookAt(three.copy(one).multiplyScalar(2).sub(two));
-      head.group.scale.setScalar(1.35 * smooth(0.14, 0.3, u));
-      head.jaw.rotation.x = 0.12 + beat * 0.62 + smooth(0.9, 0.96, u) * 0.3;
+      head.group.scale.setScalar(1.55 * smooth(0.05, 0.22, u));
+      head.jaw.rotation.x = 0.2 + beat * 0.8 + smooth(0.9, 0.96, u) * 0.3;
+      if (body.visible) {
+        shapeBody(t, grown);
+        shapeTongues(t, grown);
+      }
+      shapeLegs(t, grown);
+      for (const {light, d} of lights) {
+        spine(d, t, light.position);
+        light.position.y += 1;
+        light.intensity = grown * (55 + beat * 60);
+      }
 
-      wispList.forEach((wisp, index) => {
-        for (let step = 0; step < TAIL; step += 1) {
-          const then = t - step * 0.022;
-          const share = clamp((then - wisp.start) / 1.7);
-          const at = index * TAIL + step;
-          if (share <= 0 || share >= 1) { wispLooks.setX(at, 0); continue; }
-          course.place(wayAt(wisp.start) - wisp.behind, wisp.across, 0.2, one);
-          spine(wisp.d, then, two);
-          one.lerp(two, share * share);
-          const swirl = Math.sin(share * Math.PI) * 4;
-          one.x += Math.cos(wisp.turn + share * 9) * swirl;
-          one.y += Math.sin(share * Math.PI) * 5 + Math.sin(wisp.turn + share * 9) * swirl * 0.5;
-          wispSpots.setXYZ(at, one.x, one.y, one.z);
-          wispLooks.setX(at, (1 - step / TAIL) * 0.8 * Math.sin(share * Math.PI) ** 0.4);
-        }
-      });
-      wispSpots.needsUpdate = wispLooks.needsUpdate = true;
+      // Each streak is a chain of flames along the way it has come
+      const readWisp = (wisp, then, into) => {
+        const share = clamp((then - wisp.start) / 1.6);
+        course.place(wayAt(wisp.start + 0.8) - wisp.behind, wisp.across, 0.2, into);
+        spine(wisp.d, then, two);
+        into.lerp(two, share * share);
+        const swirl = Math.sin(share * Math.PI) * 3;
+        into.x += Math.cos(wisp.turn + share * 9) * swirl;
+        into.y += Math.sin(share * Math.PI) * 3 + Math.sin(wisp.turn + share * 9) * swirl * 0.4;
+        return share;
+      };
+      wisps.visible = t < from + 4;
+      if (wisps.visible) {
+        wispList.forEach((wisp, index) => {
+          let share = readWisp(wisp, t, root);
+          for (let step = 0; step < TAIL; step += 1) {
+            const then = t - (step + 1) * 0.03;
+            const next = readWisp(wisp, then, tip);
+            const wide = share > 0 && share < 1 ? 1.1 * (1 - step / TAIL) * Math.sin(share * Math.PI) ** 0.4 : 0;
+            one.lerpVectors(root, tip, 1.5);
+            wisps.put(index * TAIL + step, root, one, wide, (index * 0.37 + step * 0.11) % 1);
+            root.copy(tip);
+            share = next;
+          }
+        });
+        wisps.done();
+      }
 
       chunkList.forEach((chunk, index) => {
         const age = t - chunk.t;
@@ -379,7 +530,7 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, s
       chunks.instanceMatrix.needsUpdate = true;
 
       const puffList = [];
-      if (u > 0.18 && u < 0.68) for (let index = 0; index < 90; index += 1) {
+      if (u > 0.3 && u < 0.68) for (let index = 0; index < 90; index += 1) {
         const age = (t * 1.3 + index * 0.137) % 1.6;
         course.place(headAt(t - age) + 1 + Math.sin(index * 5) * 3, Math.sin(index * 2.7) * 8, age * 3 - 1, one);
         if (one.distanceTo(lens.position) > 7) puffList.push({x: one.x, y: one.y, z: one.z, size: 1.2 + age * 3, alpha: 0.3 * (1 - age / 1.6), seed: (index * 0.31) % 1});
