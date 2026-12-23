@@ -29,8 +29,6 @@ const HEIGHT = `
   uniform float uIron, uNeedle, uSize, uSea, uHills, uThroat, uSpin, uKick, uEyeLow, uRipple, uStill, uBeatAge, uLast, uPatternHigh;
   uniform int uPattern;
   uniform float uBands[${BANDS}];
-  // Two black hills that stand by the lens, each: place, the turn of its long way, and height
-  uniform vec4 uHump[2];
   float ridge = 0.0;          // 1 along the sharp top of a hill, left by the last call of surface()
 
   // The nearest point of the lattice of six neighbours: its place, how far this place is from it in shares of half a step, and the share to the edge
@@ -96,18 +94,6 @@ const HEIGHT = `
     float storm = uHills * smoothstep(12.0, 30.0, away) * farFromEye * smoothstep(330.0, 120.0, away);
     high += storm * hills(p);
     ridge *= min(storm, 1.0);
-    for (int number = 0; number < 2; number++) {
-      vec4 one = uHump[number];
-      if (one.w <= 0.0) continue;
-      vec2 from = p - one.xy;
-      vec2 long_ = vec2(cos(one.z), sin(one.z));
-      vec2 local = vec2(dot(from, long_) / 17.0, dot(from, vec2(-long_.y, long_.x)) / 9.0);
-      float rise = max(1.0 - length(local), 0.0);
-      // A steep flank up to a sharp crest that rolls
-      float crest = one.w * pow(rise, 1.25) * (0.86 + 0.14 * sin(local.x * 6.0 + uNow * 3.0 + float(number) * 2.0));
-      high += crest + rise * ((noise3(vec3(p * 0.5, uNow * 1.8)) - 0.5) * 4.2 + (noise3(vec3(p * 1.4, uNow * 2.6)) - 0.5) * 1.3);
-      ridge = max(ridge, smoothstep(0.62, 0.95, rise));
-    }
 
     // The magnets: a field and its slope
     float field = 0.0;
@@ -171,15 +157,10 @@ const HEIGHT = `
     // They lean out of their swelling, most where its flank falls
     vec2 aside = -slope_ / max(steep, 1e-4) * needle * needle * 0.24 * min(steep * 6.0, 1.0);          // by the square of the height, so each tip bends out in a curve
 
-    // Where the beam strikes, the liquid boils and throws a wave off both edges of its lane
+    // The beam throws a wave off both edges of its lane
     float pool = poolShare(p);
     float alive = min(uBeam, 1.0) * (1.0 - uThroat) * (1.0 - uStill);
-    // Smooth in the middle with fine rings running outward, boiling at the edge, and round it needles that lean away from the light
-    high += (exp(-pow((pool - 1.0) * 4.0, 2.0)) * (noise3(vec3(p * 1.5, uNow * 9.0)) - 0.3) * 1.5 + sin(pool * 22.0 - uNow * 14.0) * 0.13 * smoothstep(1.0, 0.2, pool)) * alive * clearEye;
-    float around = exp(-pow((pool - 1.34) * 4.2, 2.0)) * alive * rock * clearEye;
-    float leaning = around * shape * 1.9;
-    high += leaning;
-    aside = mat2(c, -s, s, c) * aside + normalize(p - vec2(cos(uBeamTurn), sin(uBeamTurn)) * ${POOL_AWAY.toFixed(1)} + 1e-3) * leaning * 0.85;
+    aside = mat2(c, -s, s, c) * aside;
     float side = uBeamTurn - atan(p.y, p.x);
     side = atan(sin(side), cos(side));
     high += exp(-pow((abs(side) - 0.24) * 13.0, 2.0)) * smoothstep(14.0, 22.0, away) * smoothstep(75.0, 40.0, away) * 1.5 * alive * (0.6 + uKick * 0.8) * clearEye;
@@ -187,6 +168,12 @@ const HEIGHT = `
     // A ring leaves the rock on each beat
     float front = away - 11.0 - uBeatAge * 42.0;
     high += uRipple * uBeat * exp(-front * front * 0.22) * 1.2 * rock * clearEye;
+
+    // The liquid shrinks from the light: inside the pool it lies flat and still, only the slow swell moves it
+    float calm = smoothstep(1.8, 0.8, pool) * alive * smoothstep(12.0, 17.0, away);
+    high = mix(high, swell(flow) * 0.6, calm);
+    aside *= 1.0 - calm;
+    ridge *= 1.0 - calm;
 
     // The one small spike of the end
     float last = length(p - vec2(13.5, 19.0));
@@ -229,8 +216,7 @@ export function buildSea(shared) {
   const own = {uCentre: {value: new THREE.Vector2()}, uEyeFlat: {value: new THREE.Vector2(999, 999)},
                uMag: {value: Array.from({length: MAGNETS}, () => new THREE.Vector4(0, 0, 1, 0))}, uIron: number(), uNeedle: number(), uSize: number(1.5), uSea: number(0.5),
                uHills: number(), uThroat: number(), uSpin: number(), uKick: number(), uEyeLow: number(), uRipple: number(), uStill: number(), uLast: number(),
-               uPattern: number(), uPatternHigh: number(), uAcid: number(), uWindow: number(), uClear: number(), uEye: number(),
-               uHump: {value: [new THREE.Vector4(), new THREE.Vector4()]}};
+               uPattern: number(), uPatternHigh: number(), uAcid: number(), uWindow: number(), uClear: number(), uEye: number()};
   const material = new THREE.ShaderMaterial({
     uniforms: {...shared, ...own},
     transparent: true,
@@ -261,30 +247,35 @@ export function buildSea(shared) {
         // Small shivers of the skin, gone far away
         float fade = smoothstep(120.0, 10.0, far_) * (1.0 - uStill * 0.8);
         vec3 shiver = vec3(noise3(vec3(vSpot.xz * 1.9, uNow * 1.7)) - 0.5, 0.0, noise3(vec3(vSpot.zx * 1.9 + 31.0, uNow * 1.5)) - 0.5);
-        normal_ = normalize(normal_ + shiver * (0.035 + uHills * 0.012) * fade);
         float away = length(vSpot.xz);
+        // How far this place lies inside the pool of the beam, where the skin is still
+        vec2 way = vec2(cos(uBeamTurn), sin(uBeamTurn));
+        vec2 from = vSpot.xz - way * ${POOL_AWAY.toFixed(1)};
+        float pool = length(vec2(dot(from, way) / 13.0, dot(from, vec2(-way.y, way.x)) / 6.5));
+        float shone = min(uBeam, 1.2) * (1.0 - uThroat) * (1.0 - uStill) * smoothstep(12.0, 17.0, away);
+        float calm = smoothstep(1.8, 0.8, pool) * min(shone, 1.0);
+        normal_ = normalize(normal_ + shiver * (0.035 + uHills * 0.012) * fade * (1.0 - calm));
         // On the hills of the storm the sky runs softly over black, with no torn patches; only the ridges are bright
-        tornShare = 1.0 - clamp(max(uHills, vRidge), 0.0, 1.0) * 0.93;
+        tornShare = (1.0 - clamp(max(uHills, vRidge), 0.0, 1.0) * 0.93) * (1.0 - calm);
         vec3 colour = liquidColour(vSpot, normal_, eye, max(smoothstep(60.0, 260.0, far_), min(uHills, 1.0) * 0.7));
         colour += (uKey * 0.34 + uOther * 0.22 + uGlow * 0.2 + 0.03) * pow(vRidge, 3.0) * (0.55 + 0.45 * noise3(vec3(vSpot.xz * 0.35, uNow * 1.3))) * (1.0 + uFlash);
         // Lightning lights the whole water
         colour += vec3(0.3, 0.36, 0.6) * uFlash * (0.05 + pow(1.0 - clamp(normal_.y, 0.0, 1.0), 0.8) * 0.3);
 
-        // The pool of the beam: a hard bright ground where it strikes, white at the boil
-        float behind = uBeamTurn - atan(vSpot.z, vSpot.x);
-        behind = atan(sin(behind), cos(behind));
-        vec2 way = vec2(cos(uBeamTurn), sin(uBeamTurn));
-        vec2 from = vSpot.xz - way * ${POOL_AWAY.toFixed(1)};
-        float pool = length(vec2(dot(from, way) / 13.0, dot(from, vec2(-way.y, way.x)) / 6.5));
-        float lit = smoothstep(1.3, 0.8, pool) * min(uBeam, 1.2) * (1.0 - uThroat) * (1.0 - uStill);
-        float steep = pow(1.0 - clamp(normal_.y, 0.0, 1.0), 0.9);
-        // The lamp's warm light on the liquid, which stays liquid in it: it shines on every flank and ring and boils white at the edge
-        float glint = pow(max(dot(reflect(normalize(vSpot - eye), normal_), normalize(uLamp - vSpot)), 0.0), 20.0);
-        float boil = exp(-pow((pool - 1.0) * 5.0, 2.0)) * smoothstep(0.55, 0.85, noise3(vec3(vSpot.xz * 2.4, uNow * 8.0)));
-        colour *= 1.0 + lit * 0.8;
-        colour += (vec3(1.0, 0.52, 0.14) * (0.035 + steep * 0.55 + glint * 1.5 + exp(-pool * pool * 2.2) * 0.34) + vec3(1.0, 0.78, 0.46) * boil * 0.7) * lit * uLampPower;
-        float glow_ = exp(-pool * pool * 0.45) * uBeam * (1.0 - uThroat) * (1.0 - uStill);
-        colour += vec3(1.0, 0.72, 0.42) * glow_ * (0.012 + steep * 0.2) * uLampPower;
+        // The pool of the beam is only the lamp's warm light on the black liquid: an oval glow without an edge, strongest in its middle, and
+        // in it a few long smooth reflections that the slow swell breaks and carries. Pale warm at the rim too, never brown
+        if (shone > 0.0) {
+          float glow_ = exp(-pool * pool * 0.95);
+          // Black under the light, so its warmth is the lamp's and no colour of the sky muddies it
+          colour *= 1.0 - smoothstep(2.0, 0.3, pool) * min(shone, 1.0) * 0.62;
+          float along = dot(from, way), across = dot(from, vec2(-way.y, way.x));
+          float roll = sin(along * 0.23 - uNow * 1.3) * 1.4 + sin(across * 0.31 + uNow * 0.9) * 0.9;
+          // The reflections lie across the line of sight, as light on water does, and the swell bends and carries them
+          vec2 sight = normalize(eye.xz - way * ${POOL_AWAY.toFixed(1)} + vec2(0.01));
+          float streak = pow(0.5 + 0.5 * sin(dot(from, sight) * 1.05 + roll), 3.0) * (0.65 + 0.35 * sin(dot(from, vec2(-sight.y, sight.x)) * 0.21 + roll * 0.6));
+          float facing_ = clamp(dot(normal_, normalize(eye - vSpot)), 0.0, 1.0);
+          colour += mix(vec3(1.0, 0.92, 0.82), vec3(1.0, 0.86, 0.6), glow_) * glow_ * (0.12 + glow_ * glow_ * 0.95 + streak * (0.75 + 0.35 * (1.0 - facing_))) * min(shone, 1.2) * uLampPower;
+        }
 
         // The synth of the intro draws slow lines of light through the liquid
         if (uAcid > 0.0) {

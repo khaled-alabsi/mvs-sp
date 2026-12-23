@@ -40,12 +40,14 @@ export function buildBeams(shared, random) {
         float facing = abs(dot(view, normalize(vNormal_)));
         float body = pow(facing, 2.2);
         // Mist drifts through the cone and rain falls through it
-        float thin = 0.55 + pow(fbm3(vSpot * 0.12 + vec3(uNow * 0.9, -uNow * 0.35, 0.0)), 2.0) * 2.3;
-        float rain = pow(noise3(vec3(vSpot.x * 1.4 + vSpot.y * 0.25, vSpot.y * 0.16 + uNow * 9.0, vSpot.z * 1.4)), 6.0) * 2.2;
+        // Just over the water the cone is smooth and faint, so it lays no grain on its pool
+        float clear_ = smoothstep(0.5, 6.0, vSpot.y);
+        float thin = mix(0.9, 0.55 + pow(fbm3(vSpot * 0.12 + vec3(uNow * 0.9, -uNow * 0.35, 0.0)), 2.0) * 2.3, clear_);
+        float rain = pow(noise3(vec3(vSpot.x * 1.4 + vSpot.y * 0.25, vSpot.y * 0.16 + uNow * 9.0, vSpot.z * 1.4)), 6.0) * 2.2 * clear_;
         float fade = (uFloor + (1.0 - uFloor) * pow(1.0 - vAlong, 1.3)) * smoothstep(0.0, 0.012, vAlong) * smoothstep(1.0, 0.85, vAlong) * smoothstep(1.0, 8.0, length(cameraPosition - vSpot));
         float head_ = 1.0 - smoothstep(0.86, 0.99, abs(dot(vAxis, view)));
         float core = pow(facing, 9.0);
-        float shine = (body * (thin + rain) * 0.75 + core * 0.5) * fade * head_ * uPower * uStrength;
+        float shine = (body * (thin + rain) * 0.75 + core * 0.5) * fade * head_ * uPower * uStrength * (0.35 + 0.65 * smoothstep(-0.5, 5.0, vSpot.y));
         gl_FragColor = vec4(mix(vec3(1.0, 0.66, 0.3), vec3(1.0, 0.93, 0.78), core) * shine, 1.0);
       }`,
   });
@@ -77,7 +79,7 @@ export function buildBeams(shared, random) {
         float wide = 0.03 + place.z * 0.97;
         place.xy = place.xy * wide + vec2(sin(uNow * 1.3 + aSeed * 40.0), cos(uNow * 1.1 + aSeed * 70.0)) * 0.04;
         vec4 seen = modelViewMatrix * vec4(place, 1.0);
-        vShine = uPower * (1.0 - place.z) * (0.3 + pow(aSeed, 3.0));
+        vShine = uPower * (1.0 - place.z) * (0.3 + pow(aSeed, 3.0)) * smoothstep(0.5, 7.0, (modelMatrix * vec4(place, 1.0)).y);
         gl_Position = projectionMatrix * seen;
         gl_PointSize = clamp((2.0 + aSeed * 3.0) * 38.0 / -seen.z, 1.0, 7.0);
       }`,
@@ -97,18 +99,14 @@ export function buildBeams(shared, random) {
   const streak = buildGlare();
   glare.renderOrder = streak.renderOrder = 20;
 
-  // Steam that rises where the pool has just been
-  const puffTexture = paintSoft([[0, 0.55], [0.45, 0.3], [1, 0]]);
-  // Added light, so the steam glows where the beam catches it
-  const puffs = Array.from({length: 46}, () => new THREE.Sprite(new THREE.SpriteMaterial({map: puffTexture, color: 0xffb877, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending})));
   const group = new THREE.Group();
-  group.add(down, level, glare, streak, ...puffs);
+  group.add(down, level, glare, streak);
   const target = new THREE.Vector3();
   const way = new THREE.Vector3();
   const toEye = new THREE.Vector3();
 
-  // `aim`: a place the first beam holds instead of its turn, to cut the great wave. `turnAt`: the beam's turn at any moment, for the steam
-  return {group, down, level, glare, show({t, turn, power, lamp, aim, eye, turnAt, steam}) {
+  // `aim`: a place the first beam holds instead of its turn, to cut the great wave
+  return {group, down, level, glare, show({turn, power, lamp, aim, eye}) {
     down.position.copy(lamp);
     level.position.copy(lamp);
     if (aim) target.copy(aim); else target.set(Math.cos(turn) * POOL_AWAY, 0, Math.sin(turn) * POOL_AWAY);
@@ -140,21 +138,6 @@ export function buildBeams(shared, random) {
     streak.scale.set(far * (0.2 + flash * 0.9), far * 0.01 * (0.4 + flash), 1);
     streak.material.opacity = Math.min(1, flash * 0.6);
     glare.visible = streak.visible = power > 0.01;
-
-    puffs.forEach((puff, number) => {
-      const age = number * 0.045 + (t * 1.0) % 0.045;
-      puff.visible = steam > 0.01;
-      if (!puff.visible) return;
-      const then = turnAt(t - age);
-      const wobble = Math.sin(number * 12.7 + Math.floor(t / 0.045 - number) * 2.3);
-      // They leave the boiling edge of the pool, all round it
-      const round = Math.floor(t / 0.045 - number) * 2.39996;
-      const out = POOL_AWAY + Math.cos(round) * 11;
-      const beside = Math.sin(round) * 5.5;
-      puff.position.set(Math.cos(then) * out - Math.sin(then) * beside, 0.8 + age * (4.2 + wobble), Math.sin(then) * out + Math.cos(then) * beside);
-      puff.scale.setScalar(2.4 + age * 4);
-      puff.material.opacity = steam * 0.3 * (1 - number / puffs.length) * Math.min(1, number / 3);
-    });
   }};
 }
 

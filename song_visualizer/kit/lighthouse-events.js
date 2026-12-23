@@ -112,6 +112,150 @@ export function buildWave(shared) {
   }};
 }
 
+// The outline of a breaking wave, seen along its length: `s` outward from the lens' way, `h` up, both for a wave one unit high. Up its back,
+// over its crest, out along the lip that curls in, and back down the hollow under it
+const curlAt = (v, lean) => {
+  const spots = [
+    [[0.8, -0.1], [0.36, 0.14], [0.34, 0.98], [0.0, 1.0]],
+    [[0.0, 1.0], [-0.24, 1.015], [-lean * 0.9, 0.98], [-lean, 0.72]],
+    [[-lean, 0.72], [-lean * 0.62, 0.87], [-0.02, 0.8], [-0.04, 0.5]],
+    [[-0.04, 0.5], [-0.05, 0.27], [-0.17, 0.08], [-0.3, -0.1]],
+  ];
+  const piece = Math.min(3, Math.floor(v * 4));
+  const u = v * 4 - piece;
+  const [a, b, c, d] = spots[piece];
+
+  return [0, 1].map((axis) => (1 - u) ** 3 * a[axis] + 3 * (1 - u) ** 2 * u * b[axis] + 3 * (1 - u) * u * u * c[axis] + u ** 3 * d[axis]);
+};
+const LIP = 0.5;                // the share of the outline where the lip's edge lies
+const HALF = 23;                // half its length, so it reaches past the lens
+const DRIPS = 46;
+
+// Two waves of the black liquid that stand on both sides of the lens' way and curl their lips over it, threads hanging from the lips. Each
+// is black, with the sky in it as one long soft light and a thin line of oil colour on the lip
+export function buildGorge(shared, random) {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {...shared},
+    side: THREE.DoubleSide,
+    vertexShader: `${SKY}
+      attribute float aLip;
+      varying vec3 vSpot, vNormal_; varying float vLip, vHigh;
+      void main() {
+        #ifdef USE_INSTANCING
+          vec4 spot = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vLip = 0.0;
+        #else
+          vec4 spot = modelMatrix * vec4(position, 1.0);
+          // A slow heave runs along it
+          // All but the lip itself, where the threads hang, heaves in two sizes, so it moves as liquid and not as a sail
+          vec3 big = vec3(noise3(spot.xyz * 0.16 + uNow * 0.9), noise3(spot.xyz * 0.16 + 9.0 - uNow * 0.7), noise3(spot.xyz * 0.16 + 21.0 + uNow * 0.8)) - 0.5;
+          vec3 small = vec3(noise3(spot.xyz * 0.55 - vec3(0.0, uNow * 2.6, 0.0)), noise3(spot.xyz * 0.55 + 4.0), noise3(spot.xyz * 0.55 + 13.0 + uNow * 1.9)) - 0.5;
+          spot.xyz += (big * 2.2 + small * 0.55) * smoothstep(0.01, 0.14, abs(aLip - ${LIP.toFixed(2)})) * smoothstep(-0.5, 2.0, spot.y);
+          vLip = aLip;
+        #endif
+        #ifdef USE_INSTANCING
+          vNormal_ = mat3(modelMatrix) * mat3(instanceMatrix) * normal;
+        #else
+          vNormal_ = mat3(modelMatrix) * normal;
+        #endif
+        vSpot = spot.xyz; vHigh = position.y;
+        gl_Position = projectionMatrix * viewMatrix * spot;
+      }`,
+    fragmentShader: `${SKY}
+      varying vec3 vSpot, vNormal_; varying float vLip, vHigh;
+      void main() {
+        vec3 view = normalize(cameraPosition - vSpot);
+        vec3 normal_ = normalize(vNormal_);
+        if (dot(normal_, view) < 0.0) normal_ = -normal_;
+        // Ripples run down its skin
+        vec3 at = vSpot * vec3(0.7, 0.3, 0.7) + vec3(0.0, uNow * 1.6, 0.0);
+        normal_ = normalize(normal_ + (vec3(noise3(at), noise3(at + 9.0), noise3(at + 21.0)) - 0.5) * 0.34);
+        float facing = clamp(dot(normal_, view), 0.0, 1.0);
+        vec3 ray = reflect(-view, normal_);
+        float graze = pow(1.0 - facing, 2.0);
+        // Black, with the sky in it as one long soft reflection
+        float band = exp(-pow((ray.y - 0.34) * 3.0, 2.0)) * 0.2;
+        vec3 sky = uHorizon * 0.75 + uGlow * 0.5 + uOther * 0.12;
+        vec3 colour = vec3(0.001, 0.001, 0.003) + uZenith * 0.035 + sky * (band * (0.35 + graze) + graze * graze * 0.09);
+        colour += uKey * pow(max(dot(ray, uKeyWay), 0.0), 60.0) * 0.25;
+        colour += vec3(1.0, 0.64, 0.3) * pow(max(dot(ray, normalize(uLamp - vSpot)), 0.0), 40.0) * 0.14 * uLampPower;
+        colour += sky * uFlash * (0.15 + graze);
+        // A thin line of oil colour along the lip, and nowhere else
+        float line = exp(-pow((vLip - ${LIP.toFixed(2)}) * 170.0, 2.0));
+        vec3 film = 0.5 + 0.5 * cos(6.2832 * (vSpot.x * 0.05 + vSpot.z * 0.04 + vec3(0.0, 0.33, 0.67)));
+        colour += mix(sky, film, 0.5) * line * (0.45 + uBeat * 0.3);
+        // A thread and its bead show by their wet rims
+        #ifdef USE_INSTANCING
+          colour += sky * graze * graze * 0.55;
+        #endif
+        gl_FragColor = vec4(mist(colour, vSpot, cameraPosition), 1.0);
+      }`,
+  });
+  // Heights and lean differ
+  const waves = [{high: 12.5, lean: 0.46}, {high: 17, lean: 0.62}].map(({high, lean}) => {
+    const geometry = new THREE.PlaneGeometry(1, 1, 90, 128);
+    const flat = geometry.attributes.position;
+    const lips = new Float32Array(flat.count);
+    const tall = (z) => high * Math.pow(Math.max(0, 1 - (z / HALF) ** 2), 0.55) * (0.93 + 0.07 * Math.sin(z * 0.23 + high));
+    for (let index = 0; index < flat.count; index += 1) {
+      const z = flat.getX(index) * 2 * HALF;
+      const v = flat.getY(index) + 0.5;
+      const [s, h] = curlAt(v, lean);
+      flat.setXYZ(index, s * tall(z), h * tall(z), z);
+      lips[index] = v;
+    }
+    geometry.setAttribute("aLip", new THREE.BufferAttribute(lips, 1));
+    geometry.computeVertexNormals();
+    const group = new THREE.Group();
+    const skin = new THREE.Mesh(geometry, material);
+    skin.frustumCulled = false;
+    // Threads from the lip, each with its bead
+    // A thread of thick liquid: wide where it leaves the lip, drawn to a neck, swelling again into its drop
+    const drawnOut = [[0.55, -1], [0.3, -0.86], [0.26, -0.55], [0.45, -0.3], [0.9, -0.13], [1.8, -0.04], [3.4, 0.02]];
+    const threads = new THREE.InstancedMesh(new THREE.LatheGeometry(drawnOut.map(([r, y]) => new THREE.Vector2(r, y)), 8), material, DRIPS);
+    const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), material, DRIPS);
+    threads.frustumCulled = beads.frustumCulled = false;
+    const list = Array.from({length: DRIPS}, () => {
+      const z = (random() * 2 - 1) * HALF * 0.88;
+      const [s, h] = curlAt(LIP, lean);
+      return {x: s * tall(z), y: h * tall(z), z, long: 0.8 + random() ** 2 * 4.2, thick: 0.045 + random() * 0.075, speed: 0.35 + random() * 0.7, phase: random()};
+    });
+    group.add(skin, threads, beads);
+
+    return {group, threads, beads, list};
+  });
+  const group = new THREE.Group();
+  group.add(...waves.map((wave) => wave.group));
+  const matrix = new THREE.Matrix4();
+  const place = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  const still = new THREE.Quaternion();
+
+  // `stands`: for each wave [x, z, the turn of its long way, height share]; `eye`: the lens, on whose side each lip curls
+  return {group, show({t, stands, eye}) {
+    group.visible = !!stands;
+    if (!stands) return;
+    waves.forEach(({group: wave, threads, beads, list}, number) => {
+      const [x, z, way, share] = stands[number];
+      const turn = Math.atan2(Math.cos(way), Math.sin(way));
+      wave.position.set(x, 0, z);
+      wave.rotation.y = turn;
+      // Its outside lies away from the lens
+      wave.scale.set((x - eye.x) * Math.cos(turn) - (z - eye.z) * Math.sin(turn) > 0 ? 1 : -1, share, 1);
+      list.forEach((one, index) => {
+        const age = (t * one.speed + one.phase) % 1;
+        const long = one.long * (0.35 + age * 0.9);
+        matrix.compose(place.set(one.x, one.y + 0.1, one.z), still, size.set(one.thick, long, one.thick));
+        threads.setMatrixAt(index, matrix);
+        const bead = one.thick * (0.6 + age * 0.8);
+        matrix.compose(place.set(one.x, one.y + 0.1 - long - Math.max(0, age - 0.8) * 14, one.z), still, size.set(bead, bead * 2.1, bead));
+        beads.setMatrixAt(index, matrix);
+      });
+      threads.instanceMatrix.needsUpdate = beads.instanceMatrix.needsUpdate = true;
+    });
+  }};
+}
+
 // In a storm a skirt of the liquid runs up the tower in tongues and tears at the gallery. It never reaches the lamp
 export function buildSurge(shared) {
   const own = {uSurge: {value: 0}};

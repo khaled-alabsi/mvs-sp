@@ -2,7 +2,7 @@
 // spikes of the intro, hands without a body, a forest of blades, a staircase, a horse herd of waves. Also the drowned town under the surface.
 import * as THREE from "three";
 import {BANDS, LIQUID, SKY} from "./lighthouse-glsl.js";
-import {EYE, throatHeight} from "./lighthouse-sea.js";
+import {EYE, POOL_AWAY, throatHeight} from "./lighthouse-sea.js";
 
 // The liquid's skin on a shaped mesh. `aGlow`: a colour of light on its rim and tip, black for none
 export function buildOil(shared, more = {}) {
@@ -68,6 +68,13 @@ function buildInstances(geometry, material, count) {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+// 0 inside the pool of the beam, 1 well outside it: what the liquid makes shrinks from the light
+const outOfPool = (x, z, turn) => {
+  const [dx, dz] = [x - Math.cos(turn) * POOL_AWAY, z - Math.sin(turn) * POOL_AWAY];
+
+  return THREE.MathUtils.smoothstep(Math.hypot((dx * Math.cos(turn) + dz * Math.sin(turn)) / 13, (dz * Math.cos(turn) - dx * Math.sin(turn)) / 6.5), 0.8, 1.7);
+};
+
 // Tall spikes round the rock, one group of three for each band, mirrored left and right
 export function buildEqualizer(shared, random) {
   const GROUPS = 32;
@@ -91,14 +98,14 @@ export function buildEqualizer(shared, random) {
   const turned = new THREE.Quaternion();
   const axis = new THREE.Vector3();
 
-  return {mesh, show({level, kick, grow, eye, bright}) {
+  return {mesh, show({level, kick, grow, eye, bright, turn}) {
     mesh.visible = grow > 0.01;
     if (!mesh.visible) return;
     list.forEach((one, index) => {
       const band = level[Math.floor(one.group / GROUPS * BANDS)];
       let high = grow * one.own * (0.5 + band ** 1.4 * 9.5) * (0.78 + kick * 0.34);
       spot.set(Math.sin(one.turn) * one.away, -0.15, Math.cos(one.turn) * one.away);
-      high *= 0.15 + 0.85 * THREE.MathUtils.smoothstep(Math.hypot(spot.x - eye.x, spot.z - eye.z), 3.5, 11);
+      high *= (0.15 + 0.85 * THREE.MathUtils.smoothstep(Math.hypot(spot.x - eye.x, spot.z - eye.z), 3.5, 11)) * outOfPool(spot.x, spot.z, turn);
       axis.set(Math.cos(one.turn), 0, -Math.sin(one.turn));
       turned.setFromAxisAngle(axis, 0.1 + 0.05 * Math.sin(one.turn * 7));
       matrix.compose(spot, turned, size.set(0.85 + high * 0.1, Math.max(0.05, high), 0.85 + high * 0.1));
@@ -129,14 +136,14 @@ export function buildCurious(shared, random) {
   const place = new THREE.Vector3();
   const size = new THREE.Vector3();
 
-  return {mesh, list, show({t, pulseList, share, kick, lamp, eye}) {
+  return {mesh, list, show({t, pulseList, share, kick, lamp, eye, turn}) {
     mesh.visible = share > 0.01;
     if (!mesh.visible) return;
     list.forEach((one, index) => {
       const born = pulseList[2 + one.late * 3]?.t ?? 2 + one.late;
       const up = THREE.MathUtils.smoothstep(t, born, born + 1.6) * share;
       const near = THREE.MathUtils.smoothstep(Math.hypot(one.x - eye.x, one.z - eye.z), 2.5, 7);
-      const high = Math.max(0.01, one.high * up * near * (0.9 + kick * 0.2));
+      const high = Math.max(0.01, one.high * up * near * (0.9 + kick * 0.2) * outOfPool(one.x, one.z, turn));
       const wide = 0.5 + high * 0.14;
       matrix.compose(place.set(one.x, -0.1, one.z), still, size.set(wide, high, wide));
       mesh.setMatrixAt(index, matrix);
@@ -251,7 +258,7 @@ export function buildBlades(shared, random) {
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const turned = new THREE.Quaternion();
 
-  return {mesh, show({t, since, left, beatNumber, share: beatShare, eye}) {
+  return {mesh, show({t, since, left, beatNumber, share: beatShare, eye, beamTurn}) {
     const share = THREE.MathUtils.smoothstep(since, 0, 0.7) * THREE.MathUtils.smoothstep(left, 0, 0.8);
     mesh.visible = share > 0.01;
     list.forEach((one, index) => {
@@ -260,7 +267,7 @@ export function buildBlades(shared, random) {
       const beats = ((beatNumber - one.group) % 3 + 3) % 3 + beatShare;
       const shot = THREE.MathUtils.smoothstep(beats, 0, 0.18) * Math.exp(-Math.max(0, beats - 0.18) * 0.7);
       const near = THREE.MathUtils.smoothstep(Math.hypot(place.x - eye.x, place.z - eye.z), 6, 16);
-      const high = Math.max(0.01, one.high * share * near * (0.2 + shot * 1.2));
+      const high = Math.max(0.01, one.high * share * near * (0.2 + shot * 1.2) * outOfPool(place.x, place.z, beamTurn));
       euler.set(-0.2 - shot * 0.18, turn + Math.PI / 2 * (one.row % 2 ? 1 : -1), 0);
       matrix.compose(place, turned.setFromEuler(euler), size.set(high * 0.26, high, high * 0.66));
       mesh.setMatrixAt(index, matrix);

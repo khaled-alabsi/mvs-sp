@@ -8,19 +8,18 @@
 // Every picture is a function of the time alone, so any second can be drawn by itself.
 import * as THREE from "three";
 import {buildBeams, buildFlying, buildGlass, buildLightning, buildRain, buildStone} from "../kit/lighthouse-beam.js";
-import {buildShell, buildSurge, buildWave, SPHERE, WAVE} from "../kit/lighthouse-events.js";
+import {buildGorge, buildShell, buildSurge, buildWave, SPHERE, WAVE} from "../kit/lighthouse-events.js";
 import {buildBlades, buildCurious, buildEqualizer, buildHands, buildHorses, buildOil, buildRacers, buildStairs, buildTown, buildWhirlTown, GRIPS} from "../kit/lighthouse-forms.js";
 import {BANDS, buildShared, SKY} from "../kit/lighthouse-glsl.js";
 import {buildSea, EYE, MAGNETS, PATTERNS, throatHeight} from "../kit/lighthouse-sea.js";
 import {buildTower, LAMP_HIGH} from "../kit/lighthouse-tower.js";
-import {buildSparks, buildStage} from "../kit/stage.js";
-import {clamp, mix, smooth} from "../kit/song.js";
+import {buildStage} from "../kit/stage.js";
+import {buildRandom, clamp, mix, smooth} from "../kit/song.js";
 
 const SHOT_BEATS = 8;
 const EVENT_SHARE = 0.9;
 const EVENT_LEAST_S = 8;
 const LOUD_LEVEL = 0.55;
-const SPOT_AWAY = 32;                 // where the tilted beam touches the liquid
 
 const MOODS = {
   aurora: {zenith: 0x030a22, horizon: 0x10405e, glow: 0x158a90, key: 0x9ccaff, other: 0x2fffa0, fog: 0x0a2436, moonColour: 0xcfe4ff, auroraColour: 0x18ff8c,
@@ -217,9 +216,10 @@ export function buildLighthouse({renderer, song, random}) {
   const racers = buildRacers(shared, random);
   const wave = buildWave(shared);
   const surge = buildSurge(shared);
+  const gorge = buildGorge(shared, buildRandom(41));
   const shell = buildShell(shared);
   const halo = buildHalo();
-  scene.add(halo, sky, sea, tower.group, beams.group, lightning.group, rain, glass, equalizer.mesh, curious.mesh, town.group, whirlTown.group, wave.group, surge.mesh, shell.mesh, racers.mesh);
+  scene.add(halo, sky, sea, tower.group, beams.group, lightning.group, rain, glass, equalizer.mesh, curious.mesh, town.group, whirlTown.group, wave.group, surge.mesh, shell.mesh, racers.mesh, gorge.group);
   for (const guest of Object.values(guests)) scene.add(guest.group ?? guest.mesh);
 
   // The magnets under the sea: the first two stand where the view looks, the others travel round the rock
@@ -233,16 +233,11 @@ export function buildLighthouse({renderer, song, random}) {
     return (Math.max(0, beat.number) + mix(beat.share, smooth(0.12, 0.7, beat.share), whip)) / 4 * Math.PI * 2;
   };
   const dropList = [];
-  const hissList = [];
   const foamList = [];
   const stoneList = [];
   const addDrop = (list, t, x, y, z, vx, vy, vz, size, life) => list.push({t, x, y, z, vx, vy, vz, size, life});
   for (const {t, s} of pulseList) {
     if (t >= endFrom - 0.5 || eventAt(t)) continue;
-    const turn = turnAt(t);
-    for (const away of [SPOT_AWAY - 9, SPOT_AWAY, SPOT_AWAY + 10]) {
-      hissList.push({t, x: Math.cos(turn) * away, y: 1, z: Math.sin(turn) * away, colour: "#ffc27a", count: Math.round(8 + 14 * s), speed: 7, life: 0.7, size: 0.2, lift: 1.6});
-    }
     if (stormAt(t) < 0.5) continue;
     for (let number = 0; number < Math.round(26 * s); number += 1) {
       const round = random() * Math.PI * 2;
@@ -303,8 +298,7 @@ export function buildLighthouse({renderer, song, random}) {
   const drops = buildFlying(dropList, buildOil(shared), {fall: 14, shape: new THREE.IcosahedronGeometry(1, 1), most: 2400});
   const foam = buildFlying(foamList, new THREE.MeshBasicMaterial({color: 0xb9d0dc, transparent: true, opacity: 0.6, depthWrite: false}), {fall: 14, shape: new THREE.IcosahedronGeometry(1, 0), most: 1800});
   const stones = buildFlying(stoneList, buildStone(shared), {fall: 16, shape: new THREE.IcosahedronGeometry(1, 0), most: 500, isRound: true});
-  const hiss = buildSparks(hissList, random, {drag: 1.5, fall: 10});
-  scene.add(drops, foam, stones, hiss);
+  scene.add(drops, foam, stones);
 
   // 6. The camera
   const eye = new THREE.Vector3();
@@ -346,8 +340,9 @@ export function buildLighthouse({renderer, song, random}) {
       look.set(0, 17, 0);
       const way = Math.atan2(-eye.z, -eye.x);
       const roll = Math.sin(s * 1.9);
-      const humps = [[...before(18, 12 + roll), way + 0.12, 12.5 + roll * 1.6], [...before(22, -12.5 + roll), way - 0.14, 15 - roll * 1.8]];
-      return {fov: 62, focus: before(34, 3 * shot.side), humps, roll: 0.07 * Math.sin(s * 1.6) * shot.side};
+      // Each: place, the turn of its long way, its height as a share
+      const stands = [[...before(19, 12 + roll), way + 0.12, 1 + roll * 0.09], [...before(23, -13.5 + roll), way - 0.14, 1 - roll * 0.08]];
+      return {fov: 62, focus: before(34, 3 * shot.side), stands, roll: 0.07 * Math.sin(s * 1.6) * shot.side};
     },
     // Close up along the wall, the liquid racing past the lens
     wallrun: (s, shot) => {
@@ -613,11 +608,8 @@ export function buildLighthouse({renderer, song, random}) {
     own.uEyeFlat.value.set(eye.x, eye.z);
     own.uEyeLow.value = eye.y < 22 ? 1 : 0;
     own.uSea.value = (0.24 + intensity * 0.55 + storm * 0.35) * (1 - still * 0.75);
-    own.uHills.value = isAbove || view.isClose ? storm * 0.25 : storm * (0.6 + 0.4 * intensity) * (view.humps ? 0.5 : 1);
-    own.uHump.value.forEach((hump, number) => {
-      const one = view.humps?.[number];
-      hump.set(one?.[0] ?? 0, one?.[1] ?? 0, one?.[2] ?? 0, one ? one[3] * (0.94 + kick * 0.08) : 0);
-    });
+    own.uHills.value = isAbove || view.isClose ? storm * 0.25 : storm * (0.6 + 0.4 * intensity) * (view.stands ? 0.5 : 1);
+    gorge.show({t, stands: view.stands, eye: camera.position});
     own.uThroat.value = throat;
     own.uSpin.value = isThroat ? (t - event.from) * 0.55 : 0;
     own.uKick.value = kick * (1 - still);
@@ -653,9 +645,8 @@ export function buildLighthouse({renderer, song, random}) {
     const aimShare = wall ? smooth(cut - 0.15, cut + 0.35, t) : 0;
     const isCutting = event?.name === "wall" && t >= cut - 0.5 && t < cut + 1.1;
     const beamPower = event?.name === "swallow" ? 0 : isThroat ? power * 0.6 : power * (isCutting ? 2.4 : event?.name === "wall" ? 0.5 : 1) * (1 - still);
-    beams.show({t, turn: shared.uBeamTurn.value, power: view.isInside ? beamPower * 0.3 : beamPower, lamp,
-                aim: isCutting ? aim.set(0, mix(2, WAVE.high * 1.05, aimShare), WAVE.back + 10) : null,
-                eye: camera.position, turnAt, steam: event || view.isInside || isAbove ? 0 : clamp(beamPower) * smooth(9, 36, t) * (0.6 + storm * 0.4)});
+    beams.show({turn: shared.uBeamTurn.value, power: view.isInside ? beamPower * 0.3 : beamPower, lamp,
+                aim: isCutting ? aim.set(0, mix(2, WAVE.high * 1.05, aimShare), WAVE.back + 10) : null, eye: camera.position});
 
     // Waves of the storm run up the tower, one great one every eight beats
     const gust = 0.5 + 0.5 * Math.sin(((beatNow.number + beatNow.share) / 8 + shot.turn) * Math.PI * 2);
@@ -665,8 +656,8 @@ export function buildLighthouse({renderer, song, random}) {
     rain.show(view.isInside || isThroat ? 0 : (event?.name === "swallow" ? 0 : storm * (isAbove ? 0.3 : 0.75)));
 
     const isFree = !event && t < endFrom;
-    equalizer.show({level, kick, grow: isFree && storm < 0.5 && !view.isClose ? smooth(6, 20, t) * (shot.name === "top" ? 0 : 0.8) : 0, eye, bright: 0.55});
-    curious.show({t, pulseList, share: smooth(38, 34, t), kick, lamp, eye});
+    equalizer.show({level, kick, grow: isFree && storm < 0.5 && !view.isClose ? smooth(6, 20, t) * (shot.name === "top" ? 0 : 0.8) : 0, eye, bright: 0.55, turn: shared.uBeamTurn.value});
+    curious.show({t, pulseList, share: smooth(38, 34, t), kick, lamp, eye, turn: shared.uBeamTurn.value});
     for (const [name, guest] of Object.entries(guests)) {
       const isHere = isFree && shot.guest === name;
       (guest.group ?? guest.mesh).visible = isHere;
@@ -698,7 +689,6 @@ export function buildLighthouse({renderer, song, random}) {
     foam.show(t, camera.position);
     stones.show(t, camera.position);
     stones.visible = isShot;
-    hiss.show(t);
     // Spray on the lens when the halves crash past, and the flood of light when the lamp bursts
     const flood = t >= burst && t < burst + 1.2 ? Math.exp(-(t - burst) * 4) : 0;
     if (flood) {
@@ -787,9 +777,9 @@ export function buildLighthouse({renderer, song, random}) {
     const {x, y, z} = camera.position;
     const away = Math.hypot(x, z);
     if (!view.isInside && ((y < 7 && away < 16) || (y < 40 && away < 7))) failList.push("in rock or tower");
-    for (const [hx, hz, way, high] of view.humps ?? []) {
+    for (const [hx, hz, way] of view.stands ?? []) {
       const [dx, dz] = [x - hx, z - hz];
-      if (high > y - 1 && Math.hypot((dx * Math.cos(way) + dz * Math.sin(way)) / 17, (dz * Math.cos(way) - dx * Math.sin(way)) / 9) < 1) failList.push("in a hill");
+      if (Math.abs(dx * Math.cos(way) + dz * Math.sin(way)) < 23 && Math.abs(dz * Math.cos(way) - dx * Math.sin(way)) < 6) failList.push("in a wave");
     }
     const under = sea.own.uThroat.value;
     const top = throatHeight(away, under) + sea.own.uSea.value * 2.7 + (under > 0 ? 4 : 0.6);

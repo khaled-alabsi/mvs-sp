@@ -136,7 +136,7 @@ export const LIQUID = `
     if (uStars > 0.0) {
       vec3 spot = ray * 130.0; vec3 cell = floor(spot);
       float one = hash3(cell);
-      colour += vec3(0.8, 0.88, 1.0) * step(0.982, one) * smoothstep(0.55, 0.1, length(fract(spot) - 0.5)) * (0.5 + 4.0 * fract(one * 91.7)) * uStars;
+      colour += vec3(0.8, 0.88, 1.0) * step(0.982, one) * smoothstep(0.55, 0.1, length(fract(spot) - 0.5)) * (0.5 + 4.0 * fract(one * 91.7)) * uStars * tornShare;
     }
     return colour;
   }
