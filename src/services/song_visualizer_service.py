@@ -50,7 +50,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("elevator", "two mirror dancers ride a glass elevator up a tower where every floor is another party; in loud parts the tower ties a knot, "
                             "opens like a fan or a giant mirror ball hangs over the city"),
                ("orbit", "a girl in a space suit rides a flying board from one small planet to the next; in loud parts everything floats, "
-                         "planets hit each other or she spins them all around her"))
+                         "planets hit each other or she spins them all around her"),
+               ("doodle", "two hand-drawn doodles dance through a sketchbook that fills up with drawings; in loud parts the pages race by as a flipbook, "
+                          "spilled ink becomes a neon city or the doodles climb off the page into the room"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
