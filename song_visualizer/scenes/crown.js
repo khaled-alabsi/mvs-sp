@@ -38,7 +38,9 @@ const STORY = [["far"], ["throne"], ["jewels"], ["reflection"], ["farLow", "bell
 const BETWEEN = ["far", "jewels", "reflection", "throneUp", "candles", "throne"];
 const RUIN = ["ruinWide", "ruinThrone", "ruinWindows", "ruinUp", "reflection", "ruinFar"];
 // the views where the crown is not the main thing, or is meant to be cut: the camera is not turned to keep it whole
-const UNFRAMED = new Set(["engraving", "jewels", "throne", "candles", "reflection", "march", "windowOut", "gateOut", "gate", "burstGate", "ruinWindows"]);
+const UNFRAMED = new Set(["engraving", "jewels", "throne", "candles", "reflection", "march", "windowOut", "gateOut", "gate", "burstGate", "ruinWindows", "ringUp", "cracks"]);
+// after the fall, one picture after another of the crown in the lake
+const FALLEN = ["drop", "crater", "ringUp", "cracks", "gateFar", "above", "jewels", "cracks", "ringUp"];
 const FAR_VIEWS = new Set(["far", "farLow", "vaultTop", "windowOut", "ruinFar", "ruinWide"]);
 const OUTSIDE = new Set(["windowOut", "gateOut"]);
 
@@ -114,7 +116,6 @@ export function buildCrown({renderer, song, random}) {
   const candles = buildCandles(random);
   const bells = buildBells(new THREE.MeshStandardMaterial({color: 0x9a6a38, metalness: 1, roughness: 0.34, envMap: calmGold, envMapIntensity: 0.9}));
   const ram = buildRam(hall.stone, hall.iron);
-  ram.group.children[0].children[0].material = new THREE.MeshStandardMaterial({color: 0x24140a, roughness: 0.9});
   ram.group.rotation.y = Math.PI;            // it strikes from outside
   const banners = buildBanners();
   const braziers = buildBraziers(hall.iron);
@@ -168,7 +169,7 @@ export function buildCrown({renderer, song, random}) {
     if (event.kind === "fall") {
       if (t < event.loose - 0.1) return {t, name: "glow", side, event};
       event.views = event.views ?? 0;
-      return {t, name: ["drop", "crater", "rim", "glow", "drop", "crater"][event.views++ % 6], side, event};
+      return {t, name: FALLEN[event.views++ % FALLEN.length], side, event};
     }
     const stageName = t >= event.join - 0.01 ? "join" : t >= event.burstAt - 0.01 ? "shatter" : t >= event.white - 0.01 ? "blaze" : t >= event.cold - 0.01 ? "cold" : "burst";
     event.colds = event.colds ?? 0;
@@ -290,6 +291,45 @@ export function buildCrown({renderer, song, random}) {
   sparkList.push({t: lastAt, x: 6, y: 24, z: 6, colour: 0xffd080, count: 300, speed: 22, life: 1, size: 0.8}, {t: lastAt + 1, x: 0, y: 2.5, z: 10, colour: 0xffa030, count: 1500, speed: 34, life: 1.8, size: 0.9, lift: 1.4});
   for (let part = 0; part < 12; part += 1) smoke(lastAt + 1 + random() * 0.2, jit(16), 1.5, 9 + jit(10), 3 + random() * 3, 3.4, {move: [jit(18), 2, jit(12)]});
   stoneList.push({t: lastAt + 1, x: 0, y: 3, z: 9, count: 36, whole: true, size: 0.6});
+  // what happens on the two hardest beats of each view of the fallen crown, and what rises where the army marches
+  const breakList = [];       // a point of the crown breaks off
+  const heaveList = [];       // a slab rears up
+  shotList.forEach((shot, number) => {
+    const next = shotList[number + 1]?.t ?? song.seconds;
+    const inShot = pulseList.filter((pulse) => pulse.t > shot.t + 0.25 && pulse.t < next - 0.4);
+    if (!inShot.length) return;
+    const hitList = [...inShot].sort((one, two) => two.s - one.s).slice(0, 2).sort((one, two) => one.t - two.t).map((pulse) => pulse.t);
+    const {side, event, name} = shot;
+    if (event?.kind === "fall" && ["ringUp", "cracks", "gateFar", "above"].includes(name)) {
+      const spotList = {ringUp: [[-side * 11, -11], [side * 13, -6]], cracks: [[-side * 10, 4], [side * 11, -4]], gateFar: [[-13, 4], [13, 2]], above: [[side * 11, 6], [-side * 9, -9]]}[name];
+      hitList.forEach((t, hit) => {
+        const [x, z] = spotList[hit];
+        jetList.push({t, x, z, power: 1});
+        sparkList.push({t, x, y: 0, z, colour: 0xffb428, count: 220, speed: 30, life: 1.3, size: 0.8, lift: 2.1});
+      });
+      // the point that breaks is the one that stands there as the crown lies: its turn then is known before
+      const yaw = song.read(song.travelled, event.impact) * 0.16;
+      const facing = {ringUp: Math.PI + side * 0.4, above: side * 1.2}[name];
+      if (facing !== undefined) {
+        const off = (spike) => Math.abs(Math.atan2(Math.sin(spike.angle + yaw - facing), Math.cos(spike.angle + yaw - facing)));
+        const free = crown.spikeList.map((spike, index) => ({spike, index})).filter(({index}) => !breakList.some((item) => item.index === index));
+        const {index} = free.reduce((best, item) => (off(item.spike) < off(best.spike) ? item : best));
+        breakList.push({t: hitList[0], index, until: event.to});
+        const at = crown.spikeList[index].angle + yaw;
+        sparkList.push({t: hitList[0], x: Math.sin(at) * RADIUS, y: 2.5, z: Math.cos(at) * RADIUS, colour: 0xffe0a0, count: 320, speed: 22, life: 1, size: 0.8, lift: 1});
+      }
+      if (name === "cracks") hitList.forEach((t, hit) => heaveList.push({t, x: side * (hit ? 2 : 9), z: hit ? 12.5 : 9}));
+      if (name === "above") heaveList.push({t: hitList.at(-1), x: -side * 10, z: 7});
+    }
+    if (name === "march" || name === "windowOut" || name === "gateOut") {
+      inShot.forEach(({t, s}, place) => {
+        const z = name === "gateOut" ? FAR - 7 : 6 + jit(14);
+        const x = name === "gateOut" ? jit(20) : side * (name === "march" ? WALL - 2 : WALL + 3);
+        sparkList.push({t, x, y: 2 + random() * 6, z, colour: 0xffa030, count: Math.round(30 + 90 * s), speed: 9, life: 1.6, size: 0.45, lift: 2.4});
+        if (place % 2 === 0) smoke(t, x, 2, z, name === "march" ? 1.8 : 3, 3, {move: [jit(3), 7, jit(3)]});
+      });
+    }
+  });
   const bursts = buildBursts(fireList, {most: 110, clear: 12});
   const jets = buildJets(jetList.sort((one, two) => one.t - two.t));
   const sparks = buildSparks(sparkList, random, {drag: 1.7, fall: 13});
@@ -378,11 +418,33 @@ export function buildCrown({renderer, song, random}) {
     // from the top of the vault, down along a chain; a tall picture looks from under the ribs, which would else bar the crown
     vaultTop: (a, side) => { eye.set(side * (9 - a * 0.5) * (isTall ? 0.6 : 1), (isTall ? 43 : 55) - a * (isTall ? 0.8 : 1.3), 13 - a * 0.4); look.set(0, 9, -1); },
     // a window close, the army passing behind it
-    march: (a, side) => { eye.set(side * (17.5 + a * 0.4), 7 + a * 0.3, 14.5 - a * 0.5); look.set(side * 31, 14.5, 7.5); return 64; },
+    march: (a, side) => {
+      if (isTall) { eye.set(side * (16.5 + a * 0.4), 8 + a * 0.3, 13.5 - a * 0.4); look.set(side * 31, 17, 9); return 50; }
+      eye.set(side * (17.5 + a * 0.4), 7 + a * 0.3, 14.5 - a * 0.5);
+      look.set(side * 31, 14.5, 7.5);
+      return 64;
+    },
     // from outside, through a window, over the heads of those who march
-    windowOut: (a, side) => { eye.set(side * (WALL + 25 - a * 1.1), 9 - a * 0.1, 18 - a * 0.7); look.set(side * 12, 13.5, 2); return 50; },
+    windowOut: (a, side) => {
+      if (isTall) { eye.set(side * (WALL + 20 - a * 0.8), 8, 16 - a * 0.5); look.set(side * WALL, 11.5, 8); return 46; }
+      eye.set(side * (WALL + 25 - a * 1.1), 9 - a * 0.1, 18 - a * 0.7);
+      look.set(side * 12, 13.5, 2);
+      return 50;
+    },
     // behind the army at the gate, as its ram goes in
-    gateOut: (a, side) => { eye.set(side * (19 - a * 0.8), 17 - a * 0.3, FAR - 36 + a * 0.8); look.set(-side * 1, 9, FAR - 3); },
+    gateOut: (a, side) => {
+      if (isTall) { eye.set(side * (11 - a * 0.5), 15 - a * 0.2, FAR - 29 + a * 0.8); look.set(0, 11, FAR - 3); return 44; }
+      eye.set(side * (19 - a * 0.8), 17 - a * 0.3, FAR - 36 + a * 0.8);
+      look.set(-side * 1, 9, FAR - 3);
+    },
+    // from inside the ring, up past its points into the vault
+    ringUp: (a, side) => { eye.set(side * (2.5 - a * 0.3), 2.3 + a * 0.12, 6 - a * 0.25); look.set(-side * 1.5, isTall ? 15 : 13, -8); return 74; },
+    // low over the broken floor, the lava between the lens and the crown
+    cracks: (a, side) => { eye.set(side * (7 - a * 0.5), 2.3 - a * 0.05, 19.5 - a * 0.6); look.set(0, 2.6, 4); return 60; },
+    // from the gate, far off, over a row of those who have broken in
+    gateFar: (a, side) => { eye.set(side * (4 - a * 0.3), isTall ? 15 : 10.2, FAR + 5 + a * 0.9); look.set(0, isTall ? 3.6 : 9.6, -8); return isTall ? 25 : 31; },
+    // straight down on it
+    above: (a, side) => { eye.set(Math.sin(a * 0.2 * side) * 3, 36 - a * 1.1, Math.cos(a * 0.2 * side) * 3); look.set(0, 0, 0); },
     // inside, close to the gate that takes the blows
     gate: (a, side) => { eye.set(side * (8 - a * 0.5), 5 + a * 0.1, FAR + 30 - a * 1.1); look.set(0, 10, FAR); },
     burstGate: (a, side) => { eye.set(side * (6 - a * 0.3), 9, -31 + a * 2.5); look.set(0, 11, FAR); },
@@ -555,10 +617,15 @@ export function buildCrown({renderer, song, random}) {
       crown.group.rotation.set(mix(0.16 + sway * 0.04, isTall ? 0.17 : 0.1, drop) + rock * 0.08, 0.35, mix(0.4 + sway * 0.05, isTall ? -0.06 : -0.14, drop) + rock * 0.1);
       crown.group.scale.setScalar(1);
     } else {
-      crown.group.position.set(Math.sin(t * 0.43) * 0.5 * (1 - fallen) + storm * Math.sin(t * 2.3) * 0.7 * (1 - apart), mix(hangY, DOWN + (broken ? beat * 1.5 : 0), fallen), storm * Math.cos(t * 1.9) * 0.5);
+      // seen from straight above, every beat of the view drives it deeper into the lake
+      const sunk = view === "above" ? 0.24 * Math.max(0, beatNow.number - pulseList.findLastIndex((pulse) => pulse.t <= shot.t) + smooth(0, 0.3, beatNow.share)) : 0;
+      crown.group.position.set(Math.sin(t * 0.43) * 0.5 * (1 - fallen) + storm * Math.sin(t * 2.3) * 0.7 * (1 - apart), mix(hangY, DOWN + (broken ? beat * 1.5 : 0) - sunk, fallen),
+                               storm * Math.cos(t * 1.9) * 0.5);
+      // lying in the lake it no longer turns
+      const turned = fall ? mix(way, song.read(song.travelled, fall.impact), lies) : way;
       // in the storm it spins: whole turns over the event, so it ends facing as it began
       const whirl = collapse ? clamp((t - collapse.from) / (collapse.to + HEAL_S - collapse.from)) * Math.round((collapse.to - collapse.from) * 0.1) * Math.PI * 2 : 0;
-      crown.group.rotation.set(fallen * 0.2 + Math.sin(t * 0.55) * 0.035 + jolt * side * 0.035 + storm * Math.sin(t * 2.9) * 0.05, way * 0.16 + whirl,
+      crown.group.rotation.set(fallen * 0.2 + Math.sin(t * 0.55) * 0.035 + jolt * side * 0.035 + storm * Math.sin(t * 2.9) * 0.05, turned * 0.16 + whirl,
                                fallen * 0.15 + Math.sin(t * 0.8) * 0.03 - jolt * side * 0.05);
       crown.group.scale.setScalar(1 + jolt * 0.035 + (broken ? beat * 0.05 : 0) + white * beat * 0.05);
     }
@@ -567,6 +634,17 @@ export function buildCrown({renderer, song, random}) {
     contact.material.uniforms.strength.value = smooth(0.6, 1.05, sinceLast) * 0.85;
     crown.group.updateMatrixWorld();
     crown.scatter(apart, whirled);
+    for (const spike of crown.spikeList) spike.part.visible = true;
+    for (const item of breakList) {
+      const since = t - item.t;
+      if (since < 0 || t >= item.until) continue;
+      // it tips outward over its foot and drops into the lake
+      const {part, angle} = crown.spikeList[item.index];
+      const foot = new THREE.Vector3(Math.sin(angle) * RADIUS, 1.6, Math.cos(angle) * RADIUS);
+      part.quaternion.setFromAxisAngle(new THREE.Vector3(Math.cos(angle), 0, -Math.sin(angle)), Math.min(2.4, since * 2.2));
+      part.position.copy(foot).applyQuaternion(part.quaternion).negate().add(foot).add(new THREE.Vector3(Math.sin(angle) * since * 3.5, since * 5 - since * since * 9, Math.cos(angle) * since * 3.5));
+      part.visible = since < 1.5;
+    }
     crown.group.updateMatrixWorld();
     crown.spikeList.forEach((spike, index) => { spikeLevels[index] = song.bandAt(t, spike.share) ** 0.85; });
     crown.show({t, levelList: spikeLevels, beat, heat, melt: fall ? heat * fallen * (1 - lies) * 0.8 + lies * 0.12 : 0, white, low: lies,
@@ -599,7 +677,7 @@ export function buildCrown({renderer, song, random}) {
     crown.spikeList.forEach((spike, index) => {
       spot.copy(spike.spot).applyMatrix4(spike.part.matrixWorld);
       const level = spikeLevels[index];
-      tipFlames.set(index, spot.x, spot.y + 0.1, spot.z, 0.7 + level * 0.8, level > 0.08 && lit > 0.05 ? (level ** 1.5 * 4.5 + beat * level * 1.5) * lit : 0,
+      tipFlames.set(index, spot.x, spot.y + 0.1, spot.z, 0.7 + level * 0.8, spike.part.visible && level > 0.08 && lit > 0.05 ? (level ** 1.5 * 4.5 + beat * level * 1.5) * lit : 0,
                     (0.45 + level * 0.6) * (1 - lies * 0.75) * (1 - cold * 0.3) * (view === "engraving" || view === "jewels" ? 0.3 : 1) * lit);
     });
     tipFlames.finish(t);
@@ -616,7 +694,8 @@ export function buildCrown({renderer, song, random}) {
                broken: ruined ? 0.62 : fall ? 0.34 * wild : clamp(fever - 0.6) * 0.2,
                ruined, damage, breach: ruined ? -1 : breach, outside: isOutside, march, travel, see: view === "windowOut" ? 1 : 0, wide: isFar ? 1 : 0});
     const floor = hall.floor;
-    floor.pose(t, fall ? t - fall.impact : -1, fall ? healed(fall) : 1, beat);
+    const heaving = fall && heaveList.findLast((item) => item.t <= t && t - item.t < 2.5);
+    floor.pose(t, fall ? t - fall.impact : -1, fall ? healed(fall) : 1, beat, heaving ? {x: heaving.x, z: heaving.z, age: t - heaving.t} : null);
     const uniforms = floor.uniforms;
     uniforms.clock.value = t;
     uniforms.sigil.value = clamp(now.bass * 0.5 + beat * 0.8) * (story ? 1 - asleep * 0.8 : 1 - out);
@@ -636,7 +715,8 @@ export function buildCrown({renderer, song, random}) {
     throne.show({split: ruined ? 1 : story ? smooth(27, 82, t) : 0, rust: ruined ? 0.85 : story ? smooth(25, 70, t) : 0, beatAge: beatNow.age,
                  power: beatNow.power * (1 - out), smashed: fall && t < fall.to ? smashed : -1});
     if (fall && t >= fall.to) throne.group.visible = false;
-    army.show(t, travel, beatNow.share, isOutside ? "out" : breach >= 0 && !ruined ? "door" : "");
+    const fire = !story || view === "gateOut" ? 0 : march * (view === "march" ? 1.15 : view === "windowOut" ? 0.75 : 0.3);
+    army.show({t, travel, step: beatNow.share, where: view === "gateFar" ? "row" : isOutside ? "out" : breach >= 0 && !ruined ? "door" : "", beat, fire});
 
     // 5. The guest of this view, and the ram
     const guest = shot.guest;
@@ -713,6 +793,17 @@ export function buildCrown({renderer, song, random}) {
     farLight.position.set(0, 24, -62);
     farLight.intensity = (800 + beat * 1400) * (1 - dark * 0.8) * (ruined ? 0.6 : 1);
     farLight.color.setRGB(mix(0.22, 1, orange), mix(0.12, 0.25, orange), mix(1, 0.05, orange));
+    // the stones of the vault in the air
+    hall.flying.crownAt.value.copy(crown.group.position);
+    hall.flying.gold.value = 1 + beat * 0.8;
+    hall.flying.bolt.value = bolt + beat * storm * 0.3;
+    // from the gate the row stands black: nothing lights their backs
+    if (view === "gateFar") farLight.intensity = 0;
+    if (story && view === "march") {
+      farLight.color.setRGB(1, 0.42, 0.1);
+      farLight.position.set(shot.side * 25, 9, 12);
+      farLight.intensity = march * (120 + beat * 650);
+    }
     if (isOutside || view === "gate" || view === "burstGate") {
       // the army's fire lights what it stands before
       farLight.color.setRGB(1, 0.45, 0.14);

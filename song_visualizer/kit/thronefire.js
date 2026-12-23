@@ -496,11 +496,41 @@ export function buildBells(bronze) {
 }
 
 // A great ram on chains before the gate: a trunk with an iron ram's head, drawn back between the beats and driven in on each
+// A felled tree: ridged bark with deep furrows, and pale wounds where it has struck and splintered
+function buildBarkLog() {
+  const log = new THREE.CylinderGeometry(1.7, 1.85, 18, 180, 60).rotateX(Math.PI / 2);
+  const spots = log.attributes.position;
+  const shades = [];
+  const ripple = (a, b) => Math.sin(a * 17 + Math.sin(b * 1.9) * 2.3) * 0.6 + Math.sin(a * 31 + Math.sin(b * 4.3 + a * 3) * 1.7) * 0.4;
+  for (let index = 0; index < spots.count; index += 1) {
+    const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+    const around = Math.atan2(y, x);
+    const ridge = 1 - Math.abs(ripple(around, z));
+    const wound = Math.max(0, Math.sin(around * 3 + z * 0.9 + 1) * Math.sin(z * 2.1 - around * 2) - 0.55) * 2.4;
+    const swell = 1 + (ridge - 0.5) * 0.11 - wound * 0.08;
+    spots.setXYZ(index, x * swell, y * swell, z);
+    const bark = 0.004 + ridge ** 3 * 0.035;
+    shades.push(bark + wound * 0.2, bark * 0.55 + wound * 0.1, bark * 0.35 + wound * 0.035);
+  }
+  log.setAttribute("color", new THREE.Float32BufferAttribute(shades, 3));
+  log.computeVertexNormals();
+
+  return new THREE.Mesh(log, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}));
+}
+
 export function buildRam(wood, iron) {
   const group = new THREE.Group();
   const trunk = new THREE.Group();
-  trunk.add(new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.85, 18, 24).rotateX(Math.PI / 2), wood));
-  for (const z of [-8.4, -4, 2, 7]) trunk.add(new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.3, 10, 40).translate(0, 0, z), iron));
+  trunk.add(buildBarkLog());
+  for (const z of [-8.4, -4, 2, 7]) {
+    // a broad band between two beads, studded with rivets
+    trunk.add(new THREE.Mesh(new THREE.CylinderGeometry(2.02, 2.02, 0.95, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, z), iron));
+    for (const edge of [-0.48, 0.48]) trunk.add(new THREE.Mesh(new THREE.TorusGeometry(2.03, 0.13, 8, 40).translate(0, 0, z + edge), iron));
+    for (let number = 0; number < 14; number += 1) {
+      const angle = (number / 14) * Math.PI * 2;
+      trunk.add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6).translate(Math.cos(angle) * 2.06, Math.sin(angle) * 2.06, z), iron));
+    }
+  }
   trunk.add(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.15, 3.4, 8).rotateX(Math.PI / 2).translate(0, 0, -10.4), iron));
   for (const side of [-1, 1]) {
     const horn = new THREE.CatmullRomCurve3([[1.3, 1, -10], [2.9, 3, -9], [4.3, 1.2, -8.6], [3.6, -1.1, -9.8], [2.5, -0.2, -11.4], [3.2, 1, -12.2]].map(([x, y, z]) => new THREE.Vector3(x * side, y, z)));

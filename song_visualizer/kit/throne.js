@@ -60,7 +60,7 @@ export function buildHallStone(colour, roughness = 0.82) {
 // blast starts the piece is hit, `speed` how it flies off, `spin` how it tumbles.
 // In a ruined hall a piece stands while it is lower than the broken top of the wall there; higher, a block of `ruin` "rubble" lies on the floor
 // beside its wall, and any other piece is gone.
-function buildPieces(shape, material, list, {falls = GRAVITY, casts = true, ruin = "hide"} = {}) {
+function buildPieces(shape, material, list, {falls = GRAVITY, casts = true, ruin = "hide", only = "", atBlast = false} = {}) {
   const mesh = new THREE.InstancedMesh(shape, material, list.length);
   mesh.frustumCulled = false;
   mesh.castShadow = casts;
@@ -133,6 +133,10 @@ function buildPieces(shape, material, list, {falls = GRAVITY, casts = true, ruin
         tumble.setFromEuler(euler.set(piece.spin.x * flown * keep, piece.spin.y * flown * keep, piece.spin.z * flown * keep));
         place.quaternion.multiply(tumble);
       }
+      // a set that is only the whole thing, or only its flying pieces, is out of sight the rest of the time. With `atBlast` the whole thing gives
+      // way to its pieces as the blast starts, before each of them leaves its place
+      const isBroken = atBlast ? !isStill && age >= 0 : a > 0;
+      if ((only === "still" && isBroken) || (only === "flying" && !isBroken)) place.scale.setScalar(0);
       place.updateMatrix();
       mesh.setMatrixAt(index, place.matrix);
     });
@@ -546,13 +550,16 @@ function buildFloor(random, size) {
 
   return {group, uniforms: shared,
     // `age`: seconds since the floor was struck, `back` 0 to 1 while it heals
-    pose(t, age, back, beat) {
+    // `heave`: a slab near {x, z} rears up, `age` seconds after its beat
+    pose(t, age, back, beat, heave = null) {
       lake.material.uniforms.clock.value = t;
       lake.material.uniforms.heat.value = age > 0 ? (1 - back) * (0.85 + beat * 0.45) : 0;
       // until the blow the floor is whole; then the middle of it is slabs over the lake
       const isBroken = age > 0 && back < 1;
       shared.holed.value = isBroken ? 1 : 0;
       lake.visible = isBroken;
+      const off = ({centre}) => Math.hypot(centre[0] - heave.x, centre[1] - heave.z);
+      const heaved = heave && slabList.reduce((best, slab) => (off(slab) < off(best) ? slab : best));
       for (const slab of slabList) {
         const {mesh, centre, far, up, out, spin, sink, tilt, phase} = slab;
         mesh.visible = isBroken;
@@ -569,9 +576,58 @@ function buildFloor(random, size) {
         const y = a < air ? up * a - 15 * a * a : sink + Math.sin(t * 2.2 + phase) * 0.22 + beat * 0.5 * (far < 12 ? 1 : 0.4);
         mesh.position.set(centre[0] * (1 + spread * 0.45), mix(y, 0, back), centre[1] * (1 + spread * 0.45));
         mesh.rotation.set(mix(spin[0] * flown, tilt[0], settled) * (1 - back), spin[1] * flown * (1 - back), mix(spin[2] * flown, tilt[1], settled) * (1 - back));
+        if (slab === heaved && heave.age >= 0) {
+          // up fast, then it settles back: it turns about the side away from the middle
+          const amount = heave.age < 0.22 ? heave.age / 0.22 : Math.exp(-(heave.age - 0.22) * 1.7);
+          mesh.position.y += amount * 2.6;
+          mesh.rotation.x += amount * 1.05 * (centre[1] / far);
+          mesh.rotation.z -= amount * 1.05 * (centre[0] / far);
+        }
       }
     },
   };
+}
+
+// A broken slab of stone, about 1 wide, thick and long: a ragged outline, a rough top and bottom, flat faces where it split
+function buildBrokenSlab(seed) {
+  const chance = (number) => ((Math.sin((seed + number) * 127.1) * 43758.5453) % 1 + 1) % 1;
+  const outline = Array.from({length: 11}, (_, step) => {
+    const angle = (step / 11) * Math.PI * 2;
+    const far = 0.44 + chance(step) * 0.3;
+    return new THREE.Vector2(Math.cos(angle) * far, Math.sin(angle) * far);
+  });
+  const slab = new THREE.ExtrudeGeometry(new THREE.Shape(outline), {depth: 1, steps: 2, bevelEnabled: false}).rotateX(Math.PI / 2).translate(0, 0.5, 0);
+  const spots = slab.attributes.position;
+  for (let index = 0; index < spots.count; index += 1) {
+    const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+    const key = Math.round(x * 97) * 13 + Math.round(y * 7) * 31 + Math.round(z * 89);
+    spots.setXYZ(index, x + (chance(key) - 0.5) * 0.16, y + (chance(key + 1) - 0.5) * 0.7, z + (chance(key + 2) - 0.5) * 0.16);
+  }
+  slab.computeVertexNormals();
+
+  return slab;
+}
+
+// Stone in the air: the crown's gold light on the faces turned to it, the lightning on those turned to the sky, a thin lit edge
+function buildFlyingStone(uniforms) {
+  const material = buildHallStone(0x8a7a8c, 0.75);
+  const dress = material.onBeforeCompile;
+  material.flatShading = true;
+  material.onBeforeCompile = (shader) => {
+    dress(shader);
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 crownAt; uniform float gold, bolt;")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        vec3 toCrown = (viewMatrix * vec4(crownAt, 1.0)).xyz + vViewPosition;
+        float facing = max(dot(normal, normalize(toCrown)), 0.0) * 75.0 / (45.0 + length(toCrown));
+        float sky = max(dot(normal, normalize(mat3(viewMatrix) * vec3(-0.4, 0.5, -0.75))), 0.0);
+        float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);
+        totalEmissiveRadiance += diffuseColor.rgb * (vec3(1.5, 0.62, 0.14) * facing * gold + vec3(0.45, 0.5, 1.6) * (0.18 + sky * 0.8 + bolt * (0.4 + sky * 3.0))) * 0.75
+          + vec3(0.2, 0.17, 0.5) * edge * (0.25 + bolt);`);
+  };
+  material.customProgramCacheKey = () => "flying stone";
+
+  return material;
 }
 
 export function buildHall(random, size) {
@@ -627,7 +683,7 @@ export function buildHall(random, size) {
       blocks.push({at: vector(x, y, NEAR + 0.6), size: vector(4.62, ROW - 0.16, 1.8), late: 0.8 + random(), speed: vector(jitter(16), random() * 12, 8 + random() * 20), spin: tumble(5)});
     }
   }
-  add(bevelBox, stone, blocks, {casts: false, ruin: "rubble"});
+  add(bevelBox, stone, blocks, {casts: false, ruin: "rubble", only: "still"});
   // behind the walls, so that no joint between two blocks and no corner under the vault shows the sky while the hall stands
   const mortar = new THREE.MeshBasicMaterial({color: 0x0b0809, side: THREE.DoubleSide});
   const behind = [[-WALL - 1.75, 23.4, (NEAR + FAR) / 2, NEAR - FAR, 46.8, Math.PI / 2], [WALL + 1.75, 23.4, (NEAR + FAR) / 2, NEAR - FAR, 46.8, Math.PI / 2], [0, 34, FAR - 2.3, 2 * WALL + 4, 68, 0]]
@@ -654,7 +710,19 @@ export function buildHall(random, size) {
       }
     }
   }
-  add(bevelBox, darkStone, vault, {casts: false});
+  add(bevelBox, darkStone, vault, {casts: false, only: "still", atBlast: true});
+  // in the air each panel is three thick broken pieces, each on a way of its own
+  const flying = {crownAt: {value: new THREE.Vector3()}, gold: {value: 1}, bolt: {value: 0}};
+  const flyingStone = buildFlyingStone(flying);
+  // a block of the walls flies as a broken stone too
+  add(buildBrokenSlab(61), flyingStone, blocks.map((block) => ({...block, size: block.size.clone().multiply(vector(1.15, 1.05, 1.1))})), {casts: false, only: "flying"});
+  [0, 1, 2].forEach((part) => {
+    add(buildBrokenSlab(part * 17 + 3), flyingStone, vault.map((panel, index) => {
+      const off = (shift) => Math.sin((index * 3 + part) * 12.9898 + shift * 4.1);
+      return {...panel, at: panel.at.clone().add(vector(off(1) * 0.7, off(2) * 0.5, (part - 1) * 3.9)), size: vector(panel.size.x * (0.8 + off(3) * 0.25), 1.9 + off(4) * 0.6, 4.6 + off(5)),
+              speed: panel.speed.clone().add(vector(off(6) * 4, off(7) * 4, (part - 1) * 3 + off(8) * 3)), spin: panel.spin.clone().add(vector(off(9), off(10), off(11)).multiplyScalar(1.4))};
+    }), {casts: false, only: "flying", atBlast: true});
+  });
 
   // 3. Pillars of clustered shafts, in three drums, so they break apart
   const shaft = (high, thick, ringList) => {
@@ -744,7 +812,7 @@ export function buildHall(random, size) {
   const floor = buildFloor(random, size);
   group.add(floor.group);
 
-  return {group, floor, glass, rose, iron, stone, windowList: glass.list,
+  return {group, floor, glass, rose, iron, stone, flying, windowList: glass.list,
     // `age`: seconds since the walls were blown out (below 0: they stand); `back`: 0 to 1 while they heal; `gate`: how far the doors stand open,
     // `burst`: seconds since they flew off
     // `ruined`: the hall stays broken; `damage` of the gate 0 to 1; `breach`: seconds since the army broke it open, or below 0; `outside`: the camera
