@@ -23,6 +23,7 @@ const TONE = [0.1, 0.26, 0.12, 0.4, 0.34, 0.2, 0.86, 0.26, 0.6];       // the re
 const SPEED = 62;            // units a second where the song is loud
 const STEPS = 60;            // a second, in which his way is added up
 const SHOT_BEATS = 8;
+const EXTREME = 0.9;         // of the loudest part's loudness: only from here on does he do his great deeds
 const CHUNK_BEATS = 23;      // of a loud part for each great deed
 const TOP = 60;              // where he stands in the air with burning eyes
 const LANDED_BEATS = 5;     // he stays on his knee
@@ -58,8 +59,9 @@ export function buildHeroScene({renderer, song, random}) {
   const pick = (list) => list[Math.floor(random() * list.length)];
 
   // 1. The great deeds: a loud part is cut into pieces of about CHUNK_BEATS, and each ends in one
+  const spanList = song.findExtremeSpans(EXTREME);
   const featList = [];
-  for (const span of song.findExtremeSpans()) {
+  for (const span of spanList) {
     const first = findNumber(span.from);
     const last = pulseList.findLastIndex((pulse) => pulse.t <= Math.min(span.to + 0.1, song.seconds - 1.6));
     const count = Math.max(1, Math.round((last - first) / CHUNK_BEATS));
@@ -86,7 +88,7 @@ export function buildHeroScene({renderer, song, random}) {
   feat_.list = featList;
 
   // 2. The views between them, eight beats each, and the deed of each view
-  const isLoudAt = (t) => song.findExtremeSpans().some((span) => t >= span.from - 0.05 && t < span.to);
+  const isLoudAt = (t) => spanList.some((span) => t >= span.from - 0.05 && t < span.to);
   const viewList = [];
   let number = 0;
   while (number < pulseList.length) {
