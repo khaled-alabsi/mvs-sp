@@ -84,7 +84,7 @@ export function buildDrums({renderer, song, random}) {
   const fort = buildFort(seed + 2);
   const sky = buildSky(buildRandom(seed + 3));
   const smoke = buildCards(1800);
-  const flames = buildCards(600, {flame: true});
+  const flames = buildCards(600, {flame: true, screen: {within: LIQUID_UNIFORMS.within, peopled: LIQUID_UNIFORMS.peopled}});
   scene.add(fort, sky.group, smoke, flames);
   scene.fog = new THREE.FogExp2(0x2d5b84, 0.0034);
 
@@ -656,6 +656,7 @@ export function buildDrums({renderer, song, random}) {
     // two rows of tall drummers stand in the wave, on their feet and drumming: drawn apart and seen through the liquid
     const inWave = flooding && floodState.high > 4;
     LIQUID_UNIFORMS.peopled.value = inWave ? 1 : 0;
+    flames.userData.line.value = hz - 74;                     // a flame farther than the front row is behind the wave's drummers
     waveTroop.start();
     waveSkins.start();
     for (let number = 0; number < 16 && inWave; number += 1) {

@@ -10,7 +10,7 @@ test.describe("the Song video tool", () => {
     await expect(page.getByRole("button", {name: "Run"})).toBeDisabled();
     await page.locator("#song-video-audio").setInputFiles(FIXTURE_PATH_DICT.speech);
     await press(page.locator("#song-video-effect"));
-    await expectInScreen(page.getByRole("option", {name: "Maw"}), "the last effect");
+    await expectInScreen(page.getByRole("option", {name: "Drums"}), "the last effect");
     await checkAndShoot(page, testInfo, "song-video-effects-open");
     await press(page.getByRole("option", {name: "Hero"}));
     await expect(page.getByText(/^Shows a superhero who protects a city/)).toBeVisible();

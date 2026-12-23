@@ -40,7 +40,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("abyss", "a diver in an old brass suit who sinks into the deep sea; in loud parts a monster hunts him or a volcano throws him up"),
                ("swarm", "thousands of rats who climb a tower of kings; in loud parts they become one giant rat or tear the kings from their thrones"),
                ("bull", "a giant bull of black porcelain whose cracks fill with gold; in loud parts the ground splits under him or he runs through towers"),
-               ("maw", "a beast of scrap metal that eats the world and grows with every bite; in loud parts it swallows a city block, a storm or the moon"))
+               ("maw", "a beast of scrap metal that eats the world and grows with every bite; in loud parts it swallows a city block, a storm or the moon"),
+               ("drums", "an army of iron drummers in a black fortress; in loud parts a red wave floods the yard, the walls burst or they become one giant"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

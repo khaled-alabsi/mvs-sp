@@ -83,7 +83,10 @@ function buildDeck() {
 }
 
 // Cards that always face the view: smoke and dust (laid over), or flames and glows (added). Placed anew for every frame
-export function buildCards(count, {flame = false} = {}) {
+// `screen` = {within, peopled}: the picture of figures drawn apart from the depth test (those in the flood's wave). A flame
+// that stands farther than `userData.line.value` (world z) is hidden where such a figure is
+export function buildCards(count, {flame = false, screen = null} = {}) {
+  const line = {value: -1e6};
   const geometry = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
   geometry.setAttribute("position", quad.attributes.position);
@@ -94,23 +97,33 @@ export function buildCards(count, {flame = false} = {}) {
   geometry.setAttribute("aLook", new THREE.InstancedBufferAttribute(look, 4).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seed, 1).setUsage(THREE.DynamicDrawUsage));
   const material = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: flame ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: {time: SKY_UNIFORMS.time},
+    uniforms: {time: SKY_UNIFORMS.time, line, ...screen},
     vertexShader: `attribute vec4 aSpot, aLook; attribute float aSeed; varying vec2 vUv; varying vec4 vLook; varying float vSeed;
+      ${screen ? "uniform float line; varying vec2 vScreen; varying float vBeyond;" : ""}
       void main() {
         vUv = uv; vLook = aLook; vSeed = aSeed;
         vec4 seen = modelViewMatrix * vec4(aSpot.xyz, 1.0);
         seen.xy += position.xy * aSpot.w * vec2(1.0, ${flame ? "1.9" : "1.0"});
         ${flame ? "seen.y += position.y > -0.4 ? aSpot.w * 0.5 : 0.0;" : ""}
         gl_Position = projectionMatrix * seen;
+        ${screen ? "vScreen = gl_Position.xy / gl_Position.w * 0.5 + 0.5; vBeyond = step(aSpot.z, line);" : ""}
       }`,
     fragmentShader: `uniform float time; varying vec2 vUv; varying vec4 vLook; varying float vSeed; ${NOISE}
+      ${screen ? "uniform sampler2D within; uniform float peopled; varying vec2 vScreen; varying float vBeyond;" : ""}
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
+        float clear = 1.0;
+        ${screen ? `if (vBeyond * peopled > 0.5) {
+          // the widest of a few looks round the place: the figure's edge swims a little in the liquid
+          float covered = texture2D(within, vScreen).a;
+          for (int tap = 0; tap < 8; tap++) covered = max(covered, texture2D(within, vScreen + vec2(cos(float(tap) * 0.7854), sin(float(tap) * 0.7854)) * 0.0025).a);
+          clear = 1.0 - smoothstep(0.05, 0.5, covered);
+        }` : ""}
         ${flame ? `
         float n = sfbm(vec2(p.x * 2.2 + vSeed, p.y * 1.6 - time * 2.6 - vSeed * 3.0));
         float shape = 1.0 - smoothstep(0.25, 0.95, length(vec2(p.x * (1.2 + max(p.y, 0.0) * 1.6), p.y * 0.8 + 0.1)) + (n - 0.5) * 1.1);
         vec3 colour = mix(vLook.rgb, vec3(1.0, 0.85, 0.55) * max(vLook.r, vLook.g), pow(shape, 3.0) * 0.7);
-        gl_FragColor = vec4(colour * shape * 1.7, vLook.a);` : `
+        gl_FragColor = vec4(colour * shape * 1.7, vLook.a * clear);` : `
         float n = sfbm(p * 1.7 + vSeed * 9.0 + vec2(0.0, -time * 0.16));
         float shape = (1.0 - smoothstep(0.25, 1.0, length(p) + (n - 0.5) * 0.9)) * smoothstep(0.2, 0.65, n);
         gl_FragColor = vec4(vLook.rgb * (0.65 + 0.7 * sfbm(p * 3.1 + vSeed)) * (1.0 + p.y * 0.3), shape * vLook.a);`}
@@ -118,6 +131,7 @@ export function buildCards(count, {flame = false} = {}) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = flame ? 9 : 8;
+  mesh.userData.line = line;
   let used = 0;
   mesh.start = () => { used = 0; };
   mesh.put = (x, y, z, size, colour, alpha, own = 0) => {
