@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
+import soundfile
 
 from support import harness
 from support import model_server_fakes
@@ -22,6 +23,7 @@ from support import model_server_fakes
 import config
 from model_server import zonos3_cuda_server
 from models.host_device import HostDeviceSpec
+from models.model_endpoint_errors import ModelEndpointError
 from models.server_launch_settings import ServerLaunchSettings
 from models.speech_request import SpeechRequest
 from services import device_service
@@ -130,6 +132,80 @@ def test_a_line_on_an_nvidia_computer_starts_the_cuda_server_not_zyphras_mac_ser
     harness.check("the CUDA server's launch and files were used, in that order, and none of the Mac's",
                   call_list == ["cuda launch", "cuda files"], str(call_list))
     harness.check("the server's address is a local one", url.startswith("http://127.0.0.1:"), url)
+
+
+class _StandInProcess:
+    """The child server's process, replaced: runs until it is ended."""
+
+    def __init__(self) -> None:
+        self.is_ended = False
+
+    def poll(self) -> int | None:
+        return 0 if self.is_ended else None
+
+    def terminate(self) -> None:
+        self.is_ended = True
+
+    def wait(self, timeout: float) -> int:
+        return 0
+
+
+def _speak_with_answers(answer_list: list) -> tuple[list[str], list[bool], str]:
+    """Speak one line while the child servers answer `answer_list` in turn (an error is raised). Give me the ports that were
+    asked, whether each server that was started had ended after the line, and the refusal's words ("" when it was spoken)."""
+
+    process_list: list[_StandInProcess] = []
+    port_list: list[str] = []
+
+    def _start_stand_in():
+        process_list.append(_StandInProcess())
+        return zonos3_speech_service._RunningServer(process=process_list[-1], port=len(process_list), ready_line="", is_ready=True)
+
+    def _answer(endpoint, path, body):
+        port_list.append(endpoint.base_url.rsplit(":", 1)[1])
+        answer = answer_list.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    saved = zonos3_speech_service._start_server, zonos3_speech_service.model_endpoint_client.send_json_for_bytes
+    zonos3_speech_service._start_server = _start_stand_in
+    zonos3_speech_service.model_endpoint_client.send_json_for_bytes = _answer
+    refusal = ""
+    try:
+        zonos3_speech_service.speak_zonos3(request=SpeechRequest(engine="zonos3", voice="Thaddeus", text="Hi.", speed=1.0,
+                                                                 language="en", mood="neutral"))
+    except zonos3_speech_service.Zonos3Unavailable as refused:
+        refusal = str(refused)
+    finally:
+        is_ended_list = [process.is_ended for process in process_list]
+        zonos3_speech_service.stop_server()
+        zonos3_speech_service._start_server, zonos3_speech_service.model_endpoint_client.send_json_for_bytes = saved
+
+    return port_list, is_ended_list, refusal
+
+
+def test_a_voice_server_whose_card_was_full_is_started_again_defect():
+    # defect: while another program filled the graphics card, one line failed with "CUDA error: out of memory", and after the
+    # card was free again every later line failed the same way until a person ended the server by hand
+    # fix: a card error ends the child server, a new one is started and the line is asked once more
+    sound = io.BytesIO()
+    soundfile.write(file=sound, data=np.zeros(4410, dtype=np.float32), samplerate=44100, format="WAV")
+    full_card = ModelEndpointError(url="http://127.0.0.1:1/v2/generate", status=500,
+                                   detail="AcceleratorError: CUDA error: out of memory")
+    port_list, is_ended_list, refusal = _speak_with_answers([full_card, sound.getvalue()])
+    harness.check("the line is spoken by a second server", port_list == ["1", "2"] and not refusal, f"{port_list} {refusal}")
+    harness.check("the broken server was ended and the new one goes on", is_ended_list == [True, False], str(is_ended_list))
+
+    port_list, is_ended_list, refusal = _speak_with_answers([full_card, full_card])
+    harness.check("a card still full refuses the line after one more try", port_list == ["1", "2"] and "out of memory" in refusal,
+                  f"{port_list} {refusal}")
+    harness.check("and leaves no broken server for the next line", is_ended_list == [True, True], str(is_ended_list))
+
+    wrong_request = ModelEndpointError(url="http://127.0.0.1:1/v2/generate", status=400, detail="'text' must be a non-empty text")
+    port_list, _, refusal = _speak_with_answers([wrong_request])
+    harness.check("a wrong request is refused at once by the same server", port_list == ["1"] and "non-empty" in refusal,
+                  f"{port_list} {refusal}")
 
 
 def test_a_server_that_never_says_it_is_ready_is_refused_naming_its_log_and_the_setup_command():
