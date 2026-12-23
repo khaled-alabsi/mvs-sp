@@ -16,6 +16,8 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
+import subprocess
 import sys
 import threading
 import time
@@ -28,6 +30,18 @@ SEED = 42                                                     # the model sample
 TEMPERATURE = 0.7                                             # the model card's voice cloning example
 TOP_P = 0.95                                                  # the model card's voice cloning example
 DEFAULT_PORT = 8794
+NEEDED_MAC_MEMORY_GB = 14.0                                   # the weights and the tokenizer take 9.5 GB; the rest is for speaking and for the Mac
+FREE_MEMORY_LINES = ("Pages free", "Pages speculative", "File-backed pages")   # the file cache counts: macOS drops it on demand
+
+
+def read_free_mac_memory_gb() -> float:
+    """Give me how many GB of this Mac's memory a new program can take without pushing another one onto the disk."""
+
+    memory_text = subprocess.run(["/usr/bin/vm_stat"], capture_output=True, text=True, check=True).stdout
+    page_bytes = int(re.search(r"page size of (\d+) bytes", memory_text).group(1))
+    page_count = sum(int(re.search(rf"^{name}:\s+(\d+)\.", memory_text, re.MULTILINE).group(1)) for name in FREE_MEMORY_LINES)
+
+    return page_count * page_bytes / 2 ** 30
 
 
 class HiggsVoice:
@@ -136,6 +150,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.device == "mps":                                  # a Mac's chip shares its memory with every other program
+        free_memory_gb = read_free_mac_memory_gb()
+        if free_memory_gb < NEEDED_MAC_MEMORY_GB:
+            print(f"Higgs TTS 3 is not loaded: this Mac has {free_memory_gb:.1f} GB of free memory and the voice needs "
+                  f"{NEEDED_MAC_MEMORY_GB:.0f}. Close other models and builds, then start it again.", flush=True)
+            return 1
     print(f"loading Higgs TTS 3 on {args.device} ...", flush=True)
     voice = HiggsVoice(models_dir=args.models_dir, voice_dir=Path(args.voice_dir), device=args.device)
     server = ThreadingHTTPServer((args.host, args.port), build_handler(voice))

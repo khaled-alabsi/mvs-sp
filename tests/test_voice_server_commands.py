@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib.util
 import logging
 import subprocess
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -35,12 +35,16 @@ def _run_command(monkeypatch,
     return cli.HANDLERS[args.command](args), started_list
 
 
-def _read_as_the_server_does(command: list[str]) -> dict:
-    spec = importlib.util.spec_from_file_location("voice_server_under_test", command[1])
+def _load_server(server_path: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location("voice_server_under_test", server_path)
     server = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(server)
 
-    return vars(server.build_parser().parse_args(command[2:]))
+    return server
+
+
+def _read_as_the_server_does(command: list[str]) -> dict:
+    return vars(_load_server(command[1]).build_parser().parse_args(command[2:]))
 
 
 @pytest.mark.parametrize(("command", "python", "expected"), [
@@ -63,6 +67,29 @@ def test_higgs_runs_on_the_chip_the_settings_name_defect(monkeypatch, higgs_sett
     exit_code, started_list = _run_command(monkeypatch=monkeypatch, narration=narration, command_line=["serve-higgs"])
     assert exit_code == 0
     assert _read_as_the_server_does(started_list[0])["device"] == device
+
+
+@pytest.mark.parametrize(("device", "free_pages", "file_pages", "is_loaded"), [
+    ("mps", 75_000, 200_000, False),                          # 1.1 GB unused and 3.1 GB of file cache: too little
+    ("mps", 600_000, 400_000, True),                          # 9.2 GB and 6.1 GB: enough
+    ("cuda", 75_000, 200_000, True)])                         # an NVIDIA card has its own memory: main memory is not asked
+def test_higgs_does_not_load_on_a_mac_with_too_little_free_memory_defect(monkeypatch, capsys, device, free_pages, file_pages, is_loaded):
+    # Defect: the server loaded its 9.5 GB model on a Mac with 1.2 GB of unused memory, and the Mac restarted minutes later.
+    # Fix: on a Mac it reads the free memory first, and with under 14 GB it says so and loads nothing.
+    exit_code, started_list = _run_command(monkeypatch=monkeypatch, narration=NARRATION, command_line=["serve-higgs"])
+    assert exit_code == 0
+    server = _load_server(started_list[0][1])
+    memory_text = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+                   f"Pages free:                 {free_pages}.\nPages active:               495834.\n"
+                   f"Pages speculative:               0.\nFile-backed pages:          {file_pages}.\n")
+    loaded_list = []
+    monkeypatch.setattr(server.subprocess, "run", lambda command, **options: SimpleNamespace(stdout=memory_text))
+    monkeypatch.setattr(server, "HiggsVoice", lambda **folders: loaded_list.append(folders))
+    monkeypatch.setattr(server, "ThreadingHTTPServer", lambda address, handler: SimpleNamespace(serve_forever=lambda: None,
+                                                                                                server_close=lambda: None))
+    exit_code = server.main(["--models-dir", "/higgs/models", "--voice-dir", "/voices/higgs", "--device", device])
+    assert (exit_code, len(loaded_list)) == ((0, 1) if is_loaded else (1, 0))
+    assert ("4.2 GB of free memory" in capsys.readouterr().out) == (not is_loaded)
 
 
 @pytest.mark.parametrize(("command", "setting_list"), [
