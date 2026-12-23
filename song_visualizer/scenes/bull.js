@@ -11,7 +11,7 @@ import {EYE, EYE_WAY, NOSTRIL} from "../kit/bull-shape.js";
 import {buildTowers, buildWave} from "../kit/bull-events.js";
 import {buildCyclone} from "../kit/bull-cyclone.js";
 import {blendPose, chargePose, holdPose, hitPose, roarPose, stampPose, standPose} from "../kit/bull-poses.js";
-import {buildChasm, buildCracks, buildForeground, buildGuests, buildLeftovers, buildPlain, buildSky, buildSlabs, mixMood, readMood} from "../kit/bull-world.js";
+import {buildChasm, buildCracks, buildForeground, buildGuests, buildLeftovers, buildPlain, buildSaltTowers, buildSky, buildSlabs, mixMood, readMood} from "../kit/bull-world.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 
@@ -161,10 +161,11 @@ export function buildBull({renderer, song, random}) {
   const sky = buildSky();
   const plain = buildPlain();
   plain.group.rotation.y = Math.PI / 2;           // the tear runs along him
-  const chasm = buildChasm();
-  chasm.group.rotation.y = Math.PI / 2;
+  const chasm = buildChasm(plain.uniforms, random);
   const cracks = buildCracks(random);
   const slabs = buildSlabs(random);
+  const saltTowers = buildSaltTowers(random);
+  scene.add(saltTowers);
   const leftovers = buildLeftovers(random);
   const guests = buildGuests(random);
   const foreground = buildForeground(random);
@@ -193,8 +194,10 @@ export function buildBull({renderer, song, random}) {
   if (charge) {
     const beatList = pulseList.filter(({t}) => t > charge.from + 0.8 && t < charge.to - 0.2).filter((_, number) => number % 2 === 0);
     beatList.forEach(({t}, number) => {
-      towerList.push({x: runAt(t) + NOSE + 1, z: (number % 2 ? 1.6 : -1.6), t, seed: random(), high: 22 + random() * 10});
-      for (let side = 0; side < 2; side += 1) towerList.push({x: runAt(t) + random() * 12, z: -17 - side * 13 - random() * 6, t: t + 0.45 + side * 0.45, seed: random(), high: 28 + random() * 26});
+      towerList.push({x: runAt(t) + NOSE + 1, z: (number % 2 ? 1.6 : -1.6), t, seed: random(), high: 34 + random() * 14});
+      // behind him three rows that fold and fall toward the lens one after another, and one far row before him
+      for (let row = 0; row < 3; row += 1) towerList.push({x: runAt(t) + 4 + random() * 9, z: -23 - row * 14 - random() * 4, t: t + 0.25 + row * 0.5, seed: random(), high: 34 + random() * 26 + row * 8});
+      towerList.push({x: runAt(t) + 16 + random() * 8, z: 46 + random() * 8, t: t + 0.9, seed: random(), high: 30 + random() * 20});
     });
   }
   const towers = buildTowers(towerList, random);
@@ -358,9 +361,9 @@ export function buildBull({renderer, song, random}) {
       return bags[name].shift();
     };
     const add = (t, view, more = {}) => list.push({t, view, side: random() < 0.5 ? -1 : 1, lean: random(), ...more});
-    add(0, "far", {side: 1});
+    add(0, "far", {side: 1, opening: true});
     add(pulseAfter(5.5), "eye", {side: 1});
-    add(pulseAfter(9.5), "profile", {side: 1, guest: "birds"});
+    add(pulseAfter(7.1), "profile", {side: 1, guest: "birds"});      // the close eye holds at most about 2 s
     const spanList = [{from: pulseAfter(14.2), to: endAt}];
     for (const event of eventList) {
       const last = spanList.pop();
@@ -384,6 +387,7 @@ export function buildBull({renderer, song, random}) {
         if (view === lastView || (view === "heart" && !holes)) view = draw(group, choices);
         if (view === "heart" && !holes) view = "crack";
         lastView = view;
+        if (view === "eye") end = Math.min(end, pulseList[number + 4]?.t ?? end);
         let guest = null;
         if (group !== "close" && view !== "star") {
           if (!guestBag.length) guestBag = ["birds", "devils", "tree", "water", "rain"].map((name) => [random(), name]).sort().map(([, name]) => name);
@@ -396,7 +400,7 @@ export function buildBull({renderer, song, random}) {
     }
     for (const event of eventList) {
       const names = event.kind === "charge" ? ["run-side", "run-head", "run-way", "run-under", "run-high", "run-head", "run-side", "run-way"]
-        : event.kind === "split" ? ["split-front", "split-deep", "split-high", "split-head", "split-side", "split-back", "split-front", "split-deep"] : [];
+        : event.kind === "split" ? ["split-front", "split-deep", "split-high", "split-side", "split-deep", "split-back", "split-head", "split-front"] : [];
       if (event.kind === "storm") {
         for (const [at, view] of [[event.from, "storm-gather"], [hitAt - 0.42, "storm-slam"], [roarAt, "storm-head"], [roarAt + 0.8, "storm-wave"], [roarAt + 2.1, "storm-stand"]]) {
           if (at < event.to - 0.5) add(at, view, {side: 1});
@@ -470,7 +474,11 @@ export function buildBull({renderer, song, random}) {
       case "front": frame(BODY_POINTS, s * (isTall ? 14 : 22) + drift * 18, 2, {fov: 46, fill: 0.82 + share * 0.05, shift: 0.02}); break;
       case "low": frame(BODY_POINTS, s * (isTall ? 34 : 55) + drift * 14, -12, {fov: 62, fill: 0.9, shift: 0.02}); break;
       case "rear": frame(BODY_POINTS, s * (isTall ? 148 : 132) + drift * 20, 16, {fov: 42, fill: 0.86, shift: 0.08}); break;
-      case "far": frame(BODY_POINTS, s * 70 + drift * 14, 7, {fov: 40, fill: isTall ? 0.46 : 0.26, shift: 0.14}); break;
+      case "far":
+        // the first picture holds him large and comes closer; later the same view sets him small in the plain
+        if (shot.opening) frame(BODY_POINTS, s * (isTall ? 48 : 70) + drift * 14, 5, {fov: 40, fill: (isTall ? 0.72 : 0.52) + share * 0.14, shift: 0.1});
+        else frame(BODY_POINTS, s * 70 + drift * 14, 7, {fov: 40, fill: isTall ? 0.46 : 0.26, shift: 0.14});
+        break;
       case "wide": frame(BODY_POINTS, s * (isTall ? 40 : 75) + drift * 30, 24, {fov: 46, fill: isTall ? 0.6 : 0.42, shift: 0.02}); break;
       case "star": {
         const turn = shot.lean * 6 + age * 0.09;
@@ -482,8 +490,8 @@ export function buildBull({renderer, song, random}) {
       }
       case "head": frame(HEAD_POINTS, s * (24 + shot.lean * 30) + drift * 16, -4 + shot.lean * 14, {fov: 32, fill: 0.82 + share * 0.06}); break;
       case "eye": {
-        const far = 4.3 - share * 0.6;
-        camera.fov = 19 - share * 2;
+        const far = 5.4 - share * 0.7;
+        camera.fov = 13.6 - share * 1.6;
         bull.where("head", away.set(EYE.x, EYE.y, s * EYE.z), look);
         bull.where("head", away.set(EYE.x + EYE_WAY.x * far + 0.2, EYE.y + 0.1 + shot.lean * 0.35, s * (EYE.z + EYE_WAY.z * far)), eye);
         break;
@@ -514,12 +522,22 @@ export function buildBull({renderer, song, random}) {
         look.set(run + 7.5, 7.6, 0);
         break;
       case "run-high": frame(BODY_POINTS, turned(125), 36, {fov: 46, fill: isTall ? 0.9 : 0.64}); break;
-      case "split-front": frame(BODY_POINTS, 4 - share * 8, 9 + share * 5, {fov: 58, fill: isTall ? 0.82 : 0.64, shift: 0.06}); break;
-      case "split-deep": frame(BODY_POINTS, -34 - share * 8, -8, {fov: 66, fill: isTall ? 0.92 : 0.8}); break;
-      case "split-high": frame([...BODY_POINTS, [null, 16, 0, 9], [null, -13, 0, -9]], 8 + drift * 20, 58, {fov: 48, fill: 0.86}); break;
-      case "split-head": frame(HEAD_POINTS, 12 + drift * 12, 6, {fov: 38, fill: 0.72}); break;
-      case "split-side": frame(BODY_POINTS, 22 + drift * 8, 24, {fov: 50, fill: isTall ? 0.9 : 0.72}); break;
-      case "split-back": frame(BODY_POINTS, 176 + drift * 10, 20, {fov: 52, fill: isTall ? 0.86 : 0.62}); break;
+      case "split-front": frame(BODY_POINTS, s * (isTall ? 34 : 56) + drift * 14, 32 - share * 6, {fov: 58, fill: isTall ? 0.66 : 0.4, shift: 0.02}); break;
+      case "split-deep": {
+        // far down in the abyss, looking up at him as at a bridge
+        camera.fov = isTall ? 58 : 38;
+        eye.set(-1 + drift * 7, -17 + share * 5, s * (31 - share * 3));
+        look.set(-1, 3, 0);
+        break;
+      }
+      case "split-high":
+        // a tall picture sees him from the side and near, so the abyss runs up and down it and he stays large
+        if (isTall) frame(BODY_POINTS, s * 72 + drift * 16, 57, {fov: 52, fill: 0.8});
+        else frame([...BODY_POINTS, [null, 19, 0, 17], [null, -21, 0, -17]], s * 68 + drift * 20, 55, {fov: 52, fill: 0.86});
+        break;
+      case "split-head": frame(HEAD_POINTS, 24 * s + drift * 12, 22, {fov: 46, fill: 0.55}); break;
+      case "split-side": frame(BODY_POINTS, s * (isTall ? 62 : 90) + drift * 12, 15, {fov: 56, fill: isTall ? 0.7 : 0.42, shift: 0.1}); break;
+      case "split-back": frame(BODY_POINTS, s * (isTall ? 150 : 122) + drift * 12, 30, {fov: 56, fill: isTall ? 0.66 : 0.42}); break;
       case "storm-gather": frame([...BODY_POINTS, ...KINDS.map((_, turn) => [null, ...stormSpot(turn, isTall).toArray()])], 90 - share * 12, 3, {fov: 50, fill: 0.9}); break;
       case "storm-slam": frame(BODY_POINTS, turned(58), -10, {fov: 60, fill: 0.62 + share * 0.2}); break;
       case "storm-head": frame(HEAD_POINTS, 46 - share * 16, -9, {fov: 40, fill: 0.78 + share * 0.08}); break;
@@ -573,7 +591,9 @@ export function buildBull({renderer, song, random}) {
     return share > 0.04 ? [seenView, Math.round(share * 100)] : null;
   }
 
-  return {probe, plan: {events: eventList, blows: blowList.map((blow) => [Number(blow.t.toFixed(2)), blow.kind]), views: viewList.map((view) => [Number(view.t.toFixed(2)), view.view, view.guest ?? ""]), moods: moodList},
+  // for looking close: `aimed` [eye x y z, target x y z, angle] puts the camera there instead of where the view would
+  let aimed = null;
+  return {probe, aim(spot) { aimed = spot; }, plan: {events: eventList, blows: blowList.map((blow) => [Number(blow.t.toFixed(2)), blow.kind]), views: viewList.map((view) => [Number(view.t.toFixed(2)), view.view, view.guest ?? ""]), moods: moodList},
     draw(t, now) {
       const beat = beatAt(t);
       const thump = beat.power * Math.exp(-beat.age * 6);
@@ -610,9 +630,8 @@ export function buildBull({renderer, song, random}) {
       uniforms.uNeutral.value = mix(song.parts[partAt(t)].level < CALM || t < startAt ? 0.82 : 0.62, 0.2, ending);
 
       // 2. The plain, its cracks and what stands in them
-      const gap = split && t >= split.from && t < split.to + 0.2 ? smooth(split.from, split.from + 1.4, t) * smooth(split.to + 0.15, split.to - 0.3, t) * (7.4 + thump * 1.6 + Math.sin(t * 2.3) * 0.5) : 0;
-      plain.uniforms.uGap.value = gap;
-      plain.uniforms.uFold.value = gap > 0 ? smooth(split.from + 0.3, split.from + 4, t) * smooth(split.to, split.to - 0.4, t) * (0.8 + thump * 0.08) : 0;
+      // the earth tears across him: open under him at once, and the two halves keep pulling apart beat by beat
+      const torn = split && t >= split.from && t < split.to + 0.2 ? smooth(split.from, split.from + 1.1, t) * smooth(split.to + 0.15, split.to - 0.35, t) : 0;
       plain.uniforms.uBeat.value = thump;
       const recent = blowList.filter((blow) => blow.t <= t && t - blow.t < 1.4).slice(-4);
       plain.uniforms.uRings.value.forEach((ring, index) => {
@@ -620,7 +639,7 @@ export function buildBull({renderer, song, random}) {
         if (blow) ring.set(-blow.spot.z * 0.3, blow.spot.x * 0.3, t - blow.t, 0.7);
         else ring.set(0, 0, -1, 0);
       });
-      chasm.show(t, gap, thump);
+      chasm.show(t, {open: torn, far: torn > 0 ? 9 + smooth(split.from + 0.5, split.to, t) * 11 + thump * 1.3 : 0, beat: thump, from: split?.from ?? 0, eye: camera.position});
       const isRunning = event?.kind === "charge";
       // the second equalizer: in every other calm and loud stretch the slabs take over from the fountains
       const slabTime = [2, 5].includes(partAt(t) % 7) && !event && t > startAt && t < endAt;
@@ -629,12 +648,21 @@ export function buildBull({renderer, song, random}) {
 
       // 3. The camera, and then what stands before it
       placeCamera(t, shot, length);
+      if (aimed) {
+        camera.position.set(aimed[0], aimed[1], aimed[2]);
+        camera.lookAt(aimed[3], aimed[4], aimed[5]);
+        camera.fov = aimed[6];
+        camera.clearViewOffset();
+        camera.updateProjectionMatrix();
+      }
       cracks.show(t, {
         levelAt: (share) => song.bandAt(t, share * 0.92) * (0.75 + thump * 0.45),
         high: (event?.kind === "storm" ? 9 : event ? 12 : slabTime ? 3 : 7 + now.intensity * 5) * smooth(startAt - 6, startAt + 2, t) * (1 - ending) * (shot.view === "star" ? 1.4 : 1),
         beat, night: mood.night, eye: camera.position,
-        reach: isRunning || gap > 0.3 ? 0 : 0.25 + 0.75 * smooth(0, startAt + 6, t),
+        reach: isRunning || torn > 0.04 ? 0 : 0.25 + 0.75 * smooth(0, startAt + 6, t),
       });
+      // nothing of the plain's furniture hangs over the abyss
+      cracks.group.visible = slabs.group.visible = torn < 0.04;      saltTowers.visible = torn < 0.04 && !isRunning;
       const isDistant = ["far", "wide", "end-far"].includes(shot.view);
       // a place on the way from the camera to what it looks at: `share` of that way, `off` of half the picture's width to the side
       const before = (share, off, into) => {
@@ -644,7 +672,7 @@ export function buildBull({renderer, song, random}) {
         const half = far * Math.tan(((isTall ? Math.min(95, camera.fov * 1.45) : camera.fov) * Math.PI) / 360) * camera.aspect;
         return into.set(eye.x + forward.x * far - forward.z * off * half, 0, eye.z + forward.z * far + forward.x * off * half);
       };
-      guests.show(t, event ? null : isDistant && !shot.guest ? "birds" : shot.guest, {age: t - shot.t, beat: thump, before, eye, isDistant,
+      guests.show(t, event ? null : isDistant && !shot.guest ? "birds" : shot.guest, {age: t - shot.t, beat: thump, before, eye, isDistant, opening: shot.opening,
         backAt: (share, side, into) => bull.where(share < 0.3 ? "hips" : share < 0.55 ? "spine" : "chest", away.set(-6.5 + share * 11, share > 0.6 ? 14.0 - (share - 0.6) * 5 : 11.2 + share, side * 1.4), into)});
       foreground.show(isDistant && !event, before, shot.side);
       const shakeList = blowList.filter((blow) => t >= blow.t && t - blow.t < 0.8);
@@ -655,6 +683,7 @@ export function buildBull({renderer, song, random}) {
       eye.y += Math.sin(t * 59 + 1) * shake * near;
       camera.fov *= 1 - thump * 0.02;
       camera.lookAt(look);
+      if (aimed) camera.lookAt(aimed[3], aimed[4], aimed[5]);
       camera.updateMatrixWorld();
 
       // 4. The sky and the light
@@ -668,6 +697,9 @@ export function buildBull({renderer, song, random}) {
       scene.environment = envDict[name];
       scene.environmentIntensity = 0.55 + mood.night * 0.1;
       scene.fog.color.copy(mood.low).lerp(mood.top, 0.25);
+      plain.uniforms.uLow.value.copy(mood.low);
+      plain.uniforms.uTop.value.copy(mood.top);
+      plain.uniforms.uNow.value = t;
       scene.fog.density = shot.view === "star" ? 0.0012 : isRunning ? 0.004 : 0.0028;
       hemi.color.copy(mood.sky);
       hemi.groundColor.copy(mood.ground);
@@ -687,8 +719,8 @@ export function buildBull({renderer, song, random}) {
       const struck = blowList.findLast((blow) => blow.t <= t && t - blow.t < 1);
       strike.intensity = struck ? Math.exp(-(t - struck.t) * 6) * (struck.isStorm ? 45 : struck.kind === "bolt" ? 50 : 80) : 0;
       if (struck) strike.position.copy(struck.spot).addScaledVector(struck.way, 3);
-      belowLight.position.set(0, gap > 0.3 ? -5 : 1.2, gap > 0.3 ? 0 : 5);
-      belowLight.intensity = gap > 0.3 ? 90 + thump * 160 :mood.night * (1 - ending) * (30 + thump * 70);
+      belowLight.position.set(0, torn > 0.04 ? -7 : 1.2, torn > 0.04 ? 0 : 5);
+      belowLight.intensity = torn > 0.04 ? 45 + thump * 60 : mood.night * (1 - ending) * (30 + thump * 70);
 
       // 5. What flies, after the camera stands, since what is too near it is left out
       towers.show(t, Boolean(isRunning), camera.position, bull.where("chest", away.set(2, 9, 0), sightBody), bull.where("head", away.set(9.6, 9.5, 0), sightHead));

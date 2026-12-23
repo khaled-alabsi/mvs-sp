@@ -1,18 +1,93 @@
-// The storm's funnel: the salt crust torn up in blocks as big as houses, wheeling round the bull until the roar throws it off.
+// The storm's funnel: everything that ever hit him, grown huge, wheeling round the bull until the roar throws it off - wrecking
+// balls, anvils, harpoons, the drums of pillars, burning meteors and torn blocks of the crust. A few of the greatest hang close
+// over him and shade him.
 import * as THREE from "three";
 import {clamp, smooth} from "./song.js";
 
-const PIECES = 460;
+// Many shapes as one, their faces kept sharp
+function join(shapeList) {
+  const placeList = [];
+  const normalList = [];
+  for (const shape of shapeList) {
+    const flat = shape.index ? shape.toNonIndexed() : shape;
+    placeList.push(...flat.attributes.position.array);
+    normalList.push(...flat.attributes.normal.array);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(placeList, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normalList, 3));
+
+  return geometry;
+}
+
+function roughen(shape, much) {
+  const spots = shape.attributes.position;
+  for (let index = 0; index < spots.count; index += 1) {
+    const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+    const rough = 1 + much * (Math.sin(x * 4.1 + 1) * Math.sin(y * 3.7 + 2) * Math.sin(z * 4.6) + 0.5 * Math.sin(x * 9 + y * 7 + z * 8));
+    spots.setXYZ(index, x * rough, y * rough, z * rough);
+  }
+  shape.computeVertexNormals();
+
+  return shape;
+}
+
+// Each weapon about two units from its middle to its end
+function buildShapes() {
+  const spikes = Array.from({length: 26}, (_, number) => {
+    const way = new THREE.Vector3().setFromSphericalCoords(1, Math.acos(1 - (2 * (number + 0.5)) / 26), number * 2.39996);
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
+    return new THREE.ConeGeometry(0.2, 0.8, 8).applyQuaternion(turn).translate(way.x * 1.75, way.y * 1.75, way.z * 1.75);
+  });
+  const links = Array.from({length: 6}, (_, number) => new THREE.TorusGeometry(0.28, 0.08, 8, 16).scale(1, 1.45, 1).rotateY(number % 2 ? Math.PI / 2 : 0).translate(0, 1.85 + number * 0.58, 0));
+  const ball = join([new THREE.SphereGeometry(1.5, 32, 22), new THREE.TorusGeometry(1.52, 0.11, 8, 48), new THREE.TorusGeometry(1.52, 0.11, 8, 48).rotateX(Math.PI / 2), ...spikes, ...links]);
+  const side = new THREE.Shape([[-1.5, 1.6], [0.9, 1.6], [2.5, 1.35], [0.9, 1.05], [0.45, 0.95], [0.3, 0.45], [1.0, 0], [-1.0, 0], [-0.3, 0.45], [-0.55, 1.0], [-1.5, 1.05]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const anvil = join([new THREE.ExtrudeGeometry(side, {depth: 0.9, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 2}).translate(0, -0.8, -0.45)]);
+  const barbs = [0, 1, 2, 3].map((number) => new THREE.ConeGeometry(0.09, 0.9, 6).rotateZ(2.6).translate(0.24, 1.75, 0).rotateY((number * Math.PI) / 2));
+  const harpoon = join([new THREE.CylinderGeometry(0.11, 0.11, 4.6, 10), new THREE.ConeGeometry(0.36, 1.3, 4).translate(0, 2.9, 0), ...barbs,
+    new THREE.TorusGeometry(0.28, 0.07, 8, 16).translate(0, -2.4, 0)]);
+  const drum = join([new THREE.CylinderGeometry(0.95, 1.0, 2.6, 20), new THREE.CylinderGeometry(1.25, 1.25, 0.3, 20).translate(0, 1.45, 0), new THREE.CylinderGeometry(1.3, 1.3, 0.3, 20).translate(0, -1.45, 0),
+    ...Array.from({length: 14}, (_, number) => new THREE.CylinderGeometry(0.1, 0.1, 2.6, 6).translate(Math.cos((number / 14) * Math.PI * 2) * 0.96, 0, Math.sin((number / 14) * Math.PI * 2) * 0.96))]);
+  const meteor = join([roughen(new THREE.IcosahedronGeometry(1.5, 4), 0.28)]);
+  const block = join([roughen(new THREE.BoxGeometry(2.6, 1.1, 2.1, 6, 3, 5), 0.11)]);
+
+  return {ball, anvil, harpoon, drum, meteor, block};
+}
 
 export function buildCyclone(random) {
-  const pieceList = Array.from({length: PIECES}, () => {
+  const iron = new THREE.MeshStandardMaterial({color: 0x6a707e, metalness: 0.9, roughness: 0.3});
+  const paints = {
+    ball: iron,
+    anvil: new THREE.MeshStandardMaterial({color: 0x4b4f5c, metalness: 0.92, roughness: 0.36}),
+    harpoon: new THREE.MeshStandardMaterial({color: 0x9a6a48, metalness: 0.85, roughness: 0.34}),
+    drum: new THREE.MeshStandardMaterial({color: 0xc4b6a8, roughness: 0.7, flatShading: true}),
+    meteor: new THREE.MeshStandardMaterial({color: 0x2a201c, roughness: 0.75, flatShading: true, emissive: 0x200600}),
+    block: new THREE.MeshStandardMaterial({color: 0x6c6864, roughness: 0.8, flatShading: true}),
+  };
+  const shapes = buildShapes();
+  const kinds = Object.keys(shapes);
+  const axis = () => new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize();
+  const pieceList = Array.from({length: 190}, (_, number) => {
+    const kind = kinds[number % kinds.length];
     const far = random() ** 0.7;
 
-    return {radius: 19 + far * 58, start: random() * Math.PI * 2, speed: (1.15 - far * 0.65) * (0.8 + random() * 0.4), high: 0.5 + random() ** 1.3 * 40,
-            wait: random() * 1.8, size: 0.5 + random() ** 3 * 6.2, flat: 0.3 + random() * 0.7, tumble: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), spin: 0.6 + random() * 2.2};
+    return {kind, radius: 21 + far * 52, start: random() * Math.PI * 2, speed: (1.15 - far * 0.65) * (0.8 + random() * 0.4), high: 0.5 + random() ** 1.3 * 40,
+            wait: random() * 1.6, size: (kind === "block" ? 0.6 : 0.9) + random() ** 2.5 * 3.4, tumble: axis(), spin: 0.4 + random() * 1.5};
   });
-  const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({color: 0x4a3a2c, roughness: 0.7, flatShading: true}), PIECES);
-  mesh.frustumCulled = false;
+  // the great ones over him, one of each weapon
+  kinds.forEach((kind, number) => {
+    pieceList.push({kind, great: true, radius: 12 + (number % 3) * 3.5, start: (number / kinds.length) * Math.PI * 2, speed: 0.34, high: 19 + (number % 2) * 6 + random() * 3,
+                    wait: number * 0.22, size: kind === "harpoon" ? 4.6 : 3.2, tumble: axis(), spin: 0.3});
+  });
+  const group = new THREE.Group();
+  const meshes = Object.fromEntries(kinds.map((kind) => {
+    const mesh = new THREE.InstancedMesh(shapes[kind], paints[kind], pieceList.filter((piece) => piece.kind === kind).length);
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    group.add(mesh);
+    return [kind, mesh];
+  }));
+  for (const kind of kinds) pieceList.filter((piece) => piece.kind === kind).forEach((piece, index) => { piece.index = index; });
   const place = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const spot = new THREE.Vector3();
@@ -21,22 +96,25 @@ export function buildCyclone(random) {
   const near = new THREE.Vector3();
 
   // `from`: the storm's first second; `roarAt`: the roar; `eye` and `sight`: the camera and the head it looks at, which stay free
-  return {group: mesh, show(t, from, roarAt, eye, sight) {
-    mesh.visible = t >= from && t < roarAt + 2.6;
-    if (!mesh.visible) return;
+  return {group, show(t, from, roarAt, eye, sight) {
+    group.visible = t >= from && t < roarAt + 2.6;
+    if (!group.visible) return;
     const thrown = smooth(roarAt, roarAt + 2.4, t);
     line.set(eye, sight);
-    pieceList.forEach((piece, number) => {
-      const up = smooth(from + piece.wait * 0.6, from + piece.wait * 0.6 + 1.8, t);
-      const angle = piece.start + piece.speed * ((t - from) + 0.07 * (t - from) ** 2);
+    for (const piece of pieceList) {
+      const up = smooth(from + piece.wait * 0.6, from + piece.wait * 0.6 + 1.6, t);
+      const angle = piece.start + piece.speed * ((t - from) + (piece.great ? 0 : 0.07 * (t - from) ** 2));
       const radius = piece.radius + thrown * 130;
-      spot.set(Math.cos(angle) * radius, -2 + (piece.high + 2) * up + Math.sin(t * 1.7 + piece.start) * 1.2 + thrown * 30, Math.sin(angle) * radius);
+      // the great ones come down from the sky to hang over him; the rest rise off the plain
+      const high = piece.great ? piece.high + (1 - up) * 60 : -2 + (piece.high + 2) * up;
+      spot.set(Math.cos(angle) * radius, high + Math.sin(t * 1.7 + piece.start) * 1.2 + thrown * 30, Math.sin(angle) * radius);
       const size = piece.size * clamp(up * 2) * (1 - thrown * 0.6);
-      const isInTheWay = spot.distanceTo(eye) < 12 + size * 2 || spot.distanceTo(line.closestPointToPoint(spot, true, near)) < 5 + size * 1.5;
-      turn.setFromAxisAngle(piece.tumble, t * piece.spin);
-      place.compose(spot, turn, scale.set(size, size * piece.flat, size).multiplyScalar(isInTheWay ? 0 : 1));
-      mesh.setMatrixAt(number, place);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
+      const isInTheWay = spot.distanceTo(eye) < 8 + size * 3 || spot.distanceTo(line.closestPointToPoint(spot, true, near)) < 3.5 + size * 2.2;
+      // a great one keeps its broad side down and only sways
+      turn.setFromAxisAngle(piece.tumble, piece.great ? Math.sin(t * 0.8 + piece.start) * 0.5 + (piece.kind === "harpoon" ? 1.3 : 0.2) : t * piece.spin + piece.start);
+      place.compose(spot, turn, scale.setScalar(isInTheWay ? 0 : size));
+      meshes[piece.kind].setMatrixAt(piece.index, place);
+    }
+    for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
   }};
 }

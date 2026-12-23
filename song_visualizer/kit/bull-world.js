@@ -28,6 +28,16 @@ const NOISE = `
     return mix(mix(wHash(i), wHash(i + vec2(1, 0)), f.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), f.x), f.y); }
   float wCloud(vec2 p) { return wSoft(p) * 0.5 + wSoft(p * 2.13) * 0.27 + wSoft(p * 4.4) * 0.15 + wSoft(p * 9.1) * 0.08; }`;
 
+// Where the abyss has its two edges (side -1 behind him, 1 before him), as x along him, at `wz` across him: close under his
+// belly, so that he bridges it from one spur of rock to the other, and far apart away from him
+const RIFT = `uniform float uOpen, uFar;
+  float riftEdge(float wz, float side) {
+    float wide = smoothstep(2.2, 13.0, abs(wz));
+    float jag = (wCloud(vec2(wz * 0.16, side)) * 3.2 + wCloud(vec2(wz * 0.8, side + 3.0)) * 1.3 - 2.1) * (0.3 + wide * 1.6);
+    return -1.0 + (side > 0.0 ? 3.6 : -3.8) * uOpen + side * (wide * uFar + jag) * uOpen;
+  }`;
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
 export function readMood(name) {
   const mood = MOODS[name];
   const out = {...mood};
@@ -119,60 +129,87 @@ export function buildSky() {
   return {dome, show};
 }
 
-// The salt: flat plates with raised rims, a little wet between, sparkling against the sun. `uGap` and `uFold` tear it along z and lift its two sides
+// The salt: flat plates with raised rims, a little wet between, sparkling against the sun. `uOpen` and `uFar` tear it across him
 export function buildPlain() {
-  const uniforms = {uGap: {value: 0}, uFold: {value: 0}, uHole: {value: 0}, uBeat: {value: 0}, uNow: {value: 0}, uRings: {value: Array.from({length: 4}, () => new THREE.Vector4(0, 0, -1, 0))}};
+  const uniforms = {uOpen: {value: 0}, uFar: {value: 0}, uHole: {value: 0}, uBeat: {value: 0}, uNow: {value: 0}, uLow: {value: new THREE.Color()}, uTop: {value: new THREE.Color()},
+    uRings: {value: Array.from({length: 4}, () => new THREE.Vector4(0, 0, -1, 0))}};
   const group = new THREE.Group();
   for (const side of [-1, 1]) {
     const shape = new THREE.PlaneGeometry(700, 1400, 140, 180).rotateX(-Math.PI / 2).translate(side * 350, 0, 0);
     const material = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide});
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms, {uSide: {value: side}});
-      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uGap, uFold, uSide, uHole; varying vec3 vFlat; varying float vLift;")
-        .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
-          float past = max(abs(position.x) - 9.0, 0.0);
-          float along = exp(-position.z * position.z / 30000.0);
-          float slope = uFold * along * (past < 36.0 ? past / 12.0 : 3.0);
-          objectNormal = normalize(vec3(-uSide * slope, 1.0, 0.0));`)
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vFlat;")
         .replace("#include <begin_vertex>", `#include <begin_vertex>
-          vFlat = position;
-          transformed.x += uSide * uGap * 0.5 * exp(-position.z * position.z / 16000.0);
-          vLift = uFold * along * (past < 36.0 ? past * past / 24.0 : 54.0 + (past - 36.0) * 3.0);
-          vLift = min(vLift, 90.0 * uFold);
-          transformed.y += vLift;`);
+          vFlat = position;`);
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-          uniform float uGap, uFold, uSide, uHole, uBeat, uNow; uniform vec4 uRings[4]; varying vec3 vFlat; varying float vLift; ${NOISE}
-          float gRidge = 0.0, gHigh = 0.0, gEdge = 0.0;`)
+          uniform float uSide, uHole, uBeat, uNow; uniform vec4 uRings[4]; uniform vec3 uLow, uTop; varying vec3 vFlat; ${NOISE} ${RIFT}
+          float gRidge = 0.0, gHigh = 0.0, gEdge = 0.0, gWater = 0.0;
+          // broken cells: x how far to the nearest rim, y the plate's own tone
+          vec2 wPlates(vec2 q) {
+            vec2 i = floor(q), f = fract(q), one = vec2(0), two = vec2(0);
+            float first = 9.0, second = 9.0, own = 0.0;
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+              vec2 g = vec2(x, y), s = g + 0.02 + wHash2(i + g) * 0.96;
+              float d = dot(s - f, s - f);
+              if (d < first) { second = first; two = one; first = d; one = s; own = wHash(i + g + 5.0); } else if (d < second) { second = d; two = s; }
+            }
+            return vec2(dot((one + two) * 0.5 - f, normalize(two - one + 1e-5)), own);
+          }`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           vec2 p = vFlat.xz;
-          if (uGap > 0.0) {
-            float jag = (wCloud(vec2(p.y * 0.16, uSide)) * 3.2 + wCloud(vec2(p.y * 0.8, uSide + 3.0)) * 1.0 - 1.5) * min(uGap * 0.3, 1.0);
-            float away = abs(p.x) - jag;
-            if (away < 0.0 && abs(p.y) < 260.0) discard;
-            gEdge = 1.0 - smoothstep(0.0, 1.4, away);
+          if (uOpen > 0.0) {
+            // the plain is turned a quarter: p.y runs along him, -p.x across
+            float past = max(riftEdge(-p.x, -1.0) - p.y, p.y - riftEdge(-p.x, 1.0));
+            if (past < 0.0 && abs(p.x) < 250.0) discard;
+            gEdge = (1.0 - smoothstep(0.0, 1.2, past)) * step(abs(p.x), 250.0);
           }
-          vec2 q = p * 0.23 + (vec2(wSoft(p * 0.11), wSoft(p * 0.11 + 7.0)) - 0.5) * 0.9;
-          vec2 i = floor(q), f = fract(q), one = vec2(0), two = vec2(0);
-          float first = 9.0, second = 9.0, own = 0.0;
-          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(x, y), s = g + 0.1 + wHash2(i + g) * 0.8;
-            float d = dot(s - f, s - f);
-            if (d < first) { second = first; two = one; first = d; one = s; own = wHash(i + g + 5.0); } else if (d < second) { second = d; two = s; }
-          }
-          float edge = dot((one + two) * 0.5 - f, normalize(two - one + 1e-5));
           float fade = 1.0 - smoothstep(60.0, 260.0, length(vViewPosition));
-          float wide = fwidth(q.x) + fwidth(q.y);
-          gRidge = (1.0 - smoothstep(0.02, 0.1 + wide, edge)) * fade;
           float grain = wSoft(p * 7.0) * 0.6 + wSoft(p * 2.3) * 0.4;
-          gHigh = gRidge * (0.13 + wSoft(p * 3.0) * 0.1) + grain * 0.025 * fade;
+          // the floor changes from place to place: small broken cells, great cracked plates, wind drifts, ridges, shallow water
+          float pool = wCloud(p * 0.028 + 11.0);
+          gWater = smoothstep(0.575, 0.595, pool);
+          float shore = (1.0 - smoothstep(0.0, 0.022, abs(pool - 0.57))) * (1.0 - gWater);
+          float drift = smoothstep(0.53, 0.63, wCloud(p * 0.034 + 23.0)) * (1.0 - gWater);
+          float great = smoothstep(0.47, 0.53, wCloud(p * 0.021 + 41.0));
+          vec2 warp = (vec2(wCloud(p * 0.09), wCloud(p * 0.09 + 7.0)) - 0.5) * 6.0 + (vec2(wSoft(p * 0.8), wSoft(p * 0.8 + 4.0)) - 0.5) * 0.55;
+          vec2 small_ = wPlates((p + warp) * 0.27);
+          vec2 large = wPlates((p + warp * 1.6) * 0.075 + 5.0);
+          float own = mix(small_.y, large.y, great);
+          float edge = mix(small_.x / 0.27, large.x / 0.075, great);                 // to the nearest crack, in units of the plain
+          float wide = fwidth(p.x) + fwidth(p.y);
+          // a rim is not everywhere the same: here high, there gone
+          float kept = smoothstep(0.3, 0.55, wSoft(p * 0.21 + 3.0));
+          gRidge = (1.0 - smoothstep(0.05, 0.42 + wide, edge)) * (1.0 - great) * kept * fade * (1.0 - drift) * (1.0 - gWater);
+          float split_ = (1.0 - smoothstep(0.03 + wSoft(p * 1.7) * 0.22, 0.3 + wide, edge)) * great * fade * (1.0 - gWater);
+          float lip = (1.0 - smoothstep(0.1, 1.5, edge)) * great * (1.0 - split_) * (1.0 - gWater);
+          float press = (1.0 - smoothstep(0.0, 0.03, abs(wCloud(p * vec2(0.045, 0.017) + wCloud(p * 0.06) * 1.4) - 0.5))) * (1.0 - gWater) * fade;
+          float ripple = sin(dot(p, vec2(0.8, 0.6)) * 2.3 + wCloud(p * 0.22) * 11.0);
+          // the tracks he left: two toes to a print, in two lines behind him
+          float behind = -p.y - 9.0;
+          float print_ = 0.0;
+          if (behind > 0.0 && behind < 130.0) {
+            float side = sign(-p.x);
+            float along = mod(behind + (side > 0.0 ? 1.6 : 0.0), 3.3) - 1.65;
+            vec2 at_ = vec2(abs(abs(p.x + (wSoft(vec2(behind * 0.07, 2.0)) - 0.5) * 5.0) - 1.9), along);
+            float toe = length((at_ - vec2(0.27, 0.0)) / vec2(0.26, 0.62));
+            print_ = (1.0 - smoothstep(0.75, 1.1, toe)) * (1.0 - smoothstep(90.0, 130.0, behind));
+          }
+          gHigh = gRidge * (0.16 + wSoft(p * 3.0) * 0.2) + lip * (0.12 + wSoft(p * 1.4) * 0.14) - split_ * 0.2
+                + press * (0.25 + wSoft(p * 1.3) * 0.75) + drift * ripple * 0.085 * fade + grain * 0.03 * fade - print_ * 0.22;
+          gHigh *= 1.0 - gWater;
           float damp = smoothstep(0.55, 0.75, wCloud(p * 0.035));
-          vec3 salt = mix(vec3(0.66, 0.66, 0.67), vec3(0.82, 0.8, 0.78), own);
-          salt = mix(salt, vec3(0.93, 0.92, 0.9), gRidge);
-          salt *= 0.9 + grain * 0.16;
-          salt = mix(salt, salt * vec3(0.52, 0.55, 0.6), damp * (1.0 - gRidge));
+          vec3 salt = mix(vec3(0.6, 0.6, 0.62), vec3(0.84, 0.8, 0.77), own);
+          salt = mix(salt, vec3(0.95, 0.94, 0.92), max(max(gRidge, press), max(drift * (0.6 + ripple * 0.4), shore)));
+          salt *= 0.86 + grain * 0.24;
+          salt = mix(salt, salt * vec3(0.52, 0.55, 0.6), damp * (1.0 - gRidge) * (1.0 - drift));
+          salt = mix(salt, vec3(0.13, 0.11, 0.11), split_ * 0.85);
+          salt *= 1.0 - print_ * 0.42;
+          // seen through it the salt floor still shows, so from above it is shallow water and no hole
+          salt = mix(salt, salt * vec3(0.3, 0.42, 0.5) * (0.8 + wSoft(p * 0.8) * 0.4), gWater);
           salt *= 1.0 - gEdge * 0.45;
           diffuseColor.rgb = salt;`)
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.62, 0.3, damp * (1.0 - gRidge));")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.62, 0.3, damp * (1.0 - gRidge)), 0.04, gWater);")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           {
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
@@ -190,6 +227,15 @@ export function buildPlain() {
               totalEmissiveRadiance += vec3(1.0, 0.62, 0.2) * exp(-reach * reach * 0.25) * exp(-ring.z * 2.6) * ring.w * (0.25 + gRidge * 1.4);
             }
             totalEmissiveRadiance += vec3(1.0, 0.42, 0.06) * gEdge * gEdge * (0.55 + uBeat);
+            if (gWater > 0.0) {
+              // still water holds the sky: the bright horizon, darker overhead, small moving creases
+              vec3 look = normalize(vViewPosition);
+              float crease = (wSoft(vFlat.xz * 0.9 + uNow * 0.3) - 0.5) * 0.06 + (wSoft(vFlat.xz * 3.1 - uNow * 0.5) - 0.5) * 0.03;
+              float facing = clamp(abs(dot(look, normalize(vNormal))) + crease, 0.0, 1.0);
+              float shine = 0.3 + pow(1.0 - facing, 3.0) * 0.65;
+              float hills = step(0.035 + wSoft(vec2(vFlat.x * 0.05 - vFlat.z * 0.03, 1.0)) * 0.05, facing + crease);
+              totalEmissiveRadiance += gWater * mix(uLow, uTop, smoothstep(0.03, 0.55, facing)) * shine * (0.55 + 0.45 * hills);
+            }
           }`);
     };
     material.customProgramCacheKey = () => "bull-salt";
@@ -202,48 +248,145 @@ export function buildPlain() {
   return {group, uniforms};
 }
 
-// The deep under a torn plain: rock walls with veins of fire and a river of gold far below
-export function buildChasm() {
-  const uniforms = {now: {value: 0}, beat: {value: 0}};
+// Towers of crystal salt, in groups far out on the plain: stacked broken layers, each a little aside of the one under it.
+// None stands in the way he charges or close to him.
+export function buildSaltTowers(random) {
+  const layer = new THREE.CylinderGeometry(0.8, 1, 1, 9, 2);
+  const spots = layer.attributes.position;
+  for (let index = 0; index < spots.count; index += 1) {
+    const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
+    const rough = 1 + 0.3 * Math.sin(x * 7.3 + y * 5) * Math.sin(z * 6.1 + 2) + 0.16 * Math.sin(x * 13 + z * 11);
+    spots.setXYZ(index, x * rough, y + 0.12 * Math.sin(x * 9 + z * 7), z * rough);
+  }
+  const pieceList = [];
+  for (let group = 0; group < 34; group += 1) {
+    const turn = (group / 34) * Math.PI * 2 + random() * 0.15;
+    const far = 62 + random() ** 1.3 * 170;
+    for (let number = 0; number < 2 + Math.floor(random() * 4); number += 1) {
+      let [x, z] = [Math.cos(turn) * far + (random() - 0.5) * 16, Math.sin(turn) * far + (random() - 0.5) * 16];
+      if (Math.abs(z) < 34) z = z < 0 ? z - 34 : z + 34;
+      const high = 2 + random() ** 2 * 15;
+      let wide = 0.7 + random() * 1.3 + high * 0.09;
+      for (let y = 0; y < high; y += wide * 0.55) {
+        pieceList.push({x: x + (random() - 0.5) * wide * 0.4, y: y + wide * 0.28, z: z + (random() - 0.5) * wide * 0.4, wide, high: wide * (0.5 + random() * 0.35), turn: random() * 6});
+        wide *= 0.86;
+        if (wide < 0.35) break;
+      }
+    }
+  }
+  const mesh = new THREE.InstancedMesh(layer, new THREE.MeshStandardMaterial({color: 0xd9d2cd, roughness: 0.4, flatShading: true}), pieceList.length);
+  const place = new THREE.Object3D();
+  pieceList.forEach((piece, index) => {
+    place.position.set(piece.x, piece.y, piece.z);
+    place.rotation.set(Math.sin(piece.turn) * 0.1, piece.turn, Math.cos(piece.turn) * 0.1);
+    place.scale.set(piece.wide, piece.high, piece.wide);
+    place.updateMatrix();
+    mesh.setMatrixAt(index, place.matrix);
+  });
+  mesh.frustumCulled = false;
+
+  return mesh;
+}
+
+// The abyss under a torn plain: rock in layers that falls 900 units into a river of fire, and pieces of the plain dropping
+// into it. `uniforms` are the plain's own, so both tear along the same edge.
+export function buildChasm(shared, random) {
+  const uniforms = {now: {value: 0}, beat: {value: 0}, uOpen: shared.uOpen, uFar: shared.uFar};
   const group = new THREE.Group();
-  const paint = (isRiver) => new THREE.ShaderMaterial({uniforms, side: THREE.DoubleSide,
-    vertexShader: "varying vec3 at; void main() { at = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }",
+  const paint = (isRiver, side = 1) => new THREE.ShaderMaterial({uniforms: {...uniforms, side_: {value: side}}, side: THREE.DoubleSide,
+    vertexShader: isRiver
+      ? "varying vec3 at; void main() { at = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }"
+      : `uniform float side_; varying vec3 at; ${NOISE} ${RIFT}
+        void main() {
+          float wz = position.x, share = 1.0 - uv.y;
+          float deep = share * share * share * 900.0;
+          // ledges and buttresses, the rock drawing back as it goes down
+          float ledge = (wCloud(vec2(wz * 0.22, deep * 0.035)) - 0.45) * 7.0 + (wSoft(vec2(wz * 0.7, floor(deep * 0.22))) - 0.3) * 2.2 + (wCloud(vec2(wz * 1.3, deep * 0.6)) - 0.5) * 2.4;
+          float x = riftEdge(wz, side_) + side_ * (ledge * min(deep * 0.25, 1.0) + min(deep * 0.03, 6.0));
+          at = vec3(x, -deep, wz);
+          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+        }`,
     fragmentShader: `uniform float now, beat; varying vec3 at; ${NOISE}
       void main() {
         ${isRiver ? `
-        vec2 p = at.xz * 0.11 + vec2(0.0, now * 0.6);
-        float flow = wCloud(p + wCloud(p * 1.7 - now * 0.2) * 2.0);
-        vec3 colour = mix(vec3(0.22, 0.02, 0.0), vec3(1.0, 0.36, 0.02), smoothstep(0.3, 0.62, flow));
-        colour = mix(colour, vec3(1.8, 1.25, 0.45), smoothstep(0.62, 0.85, flow)) * (0.8 + beat * 0.7);` : `
-        vec2 p = vec2(at.z * 0.12, at.y * 0.3);
-        float rock = wCloud(p * 2.0 + wCloud(p) * 2.0);
-        float vein = 1.0 - smoothstep(0.0, 0.05, abs(wCloud(p * vec2(1.3, 0.6) + 4.0) - 0.5));
-        float deep = clamp(-at.y / 34.0, 0.0, 1.0);
-        vec3 colour = vec3(0.02, 0.011, 0.01) * (0.3 + rock * 2.0) + vec3(1.0, 0.3, 0.03) * (deep * deep * (0.5 + beat * 0.5) + vein * deep * 1.6);
-        colour += vec3(0.04, 0.026, 0.022) * smoothstep(-3.0, 0.0, at.y) * (0.4 + rock * 1.6);`}
+        vec2 p = at.xz * 0.025 + vec2(now * 0.06, 0.0);
+        float flow = wCloud(p + wCloud(p * 1.7 - now * 0.05) * 2.0);
+        vec3 colour = mix(vec3(0.12, 0.012, 0.0), vec3(1.0, 0.33, 0.02), smoothstep(0.3, 0.62, flow));
+        colour = mix(colour, vec3(1.9, 1.3, 0.45), smoothstep(0.62, 0.85, flow)) * (0.8 + beat * 0.6);` : `
+        vec3 face = normalize(cross(dFdx(at), dFdy(at)));
+        if (dot(face, cameraPosition - at) < 0.0) face = -face;
+        float deep = -at.y;
+        // broken stone: the light falls on many small faces, not on the mesh's large ones
+        vec3 lump = vec3(wCloud(at.zy * 0.8) , wCloud(at.xz * 0.8 + 5.0), wCloud(at.xy * 0.8 + 9.0)) - 0.5;
+        face = normalize(face + lump * 1.7 * (1.0 - smoothstep(20.0, 90.0, deep)));
+        float bed =deep * 0.55 + wCloud(vec2(at.z * 0.05, deep * 0.02)) * 5.0;
+        float tone = wSoft(vec2(floor(bed), 3.0));
+        vec3 rock = mix(vec3(0.16, 0.07, 0.045), vec3(0.55, 0.3, 0.16), tone);
+        rock = mix(rock, vec3(0.66, 0.55, 0.46), step(0.82, wSoft(vec2(floor(bed), 9.0))));
+        rock = mix(vec3(0.85, 0.83, 0.82), rock, smoothstep(0.5, 1.4, deep));      // the crust of salt on top
+        float crack = smoothstep(0.02, 0.0, abs(wCloud(vec2(at.z * 0.5 + at.x * 0.3, deep * 0.04)) - 0.5));
+        rock *= (0.65 + wCloud(vec2(at.z + at.x, at.y) * 0.9) * 0.7) * (1.0 - crack * 0.6) * (0.55 + 0.45 * smoothstep(0.0, 0.22, fract(bed)));
+        float sun = max(dot(face, normalize(vec3(-0.5, 0.6, 0.62))), 0.0);
+        vec3 colour = rock * (0.22 + sun * 1.0 + max(face.y, 0.0) * 0.4);
+        float glow = smoothstep(60.0, 800.0, deep);
+        colour *= 1.0 - smoothstep(4.0, 130.0, deep) * 0.82;
+        colour = mix(colour, vec3(0.05, 0.035, 0.09), smoothstep(30.0, 260.0, deep) * 0.85);      // the haze of the depth
+        colour += vec3(0.9, 0.24, 0.02) * glow * glow * (0.6 + beat * 0.5) * (0.5 + max(-face.y, 0.3));
+        colour += vec3(1.0, 0.4, 0.05) * crack * smoothstep(12.0, 120.0, deep) * (0.5 + beat);`}
         gl_FragColor = vec4(colour, 1.0);
       }`});
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(90, 560).rotateX(-Math.PI / 2), paint(true));
-  river.position.y = -34;
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), paint(true));
+  river.position.y = -900;
   group.add(river);
-  const wallList = [-1, 1].map((side) => {
-    const shape = new THREE.PlaneGeometry(520, 36, 200, 14).rotateY(Math.PI / 2).translate(0, -18, 0);
-    const spots = shape.attributes.position;
-    for (let index = 0; index < spots.count; index += 1) {
-      const [y, z] = [spots.getY(index), spots.getZ(index)];
-      spots.setX(index, side * (Math.abs(Math.sin(z * 0.31 + y * 0.5)) * 0.7 + Math.abs(Math.sin(z * 0.11 - y * 0.23)) * 0.8 + Math.abs(Math.sin(z * 0.9 + y * 1.3)) * 0.3 - y * 0.1));
-    }
-    const wall = new THREE.Mesh(shape, paint(false));
-    wall.userData.side = side;
+  for (const side of [-1, 1]) {
+    // u across him, v down
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(500, 1, 420, 110).translate(0, -3000, 0), paint(false, side));
+    wall.frustumCulled = false;
     group.add(wall);
-    return wall;
-  });
+  }
 
-  return {group, show(t, gap, beat) {
-    group.visible = gap > 0.05;
+  // blocks of the crust that break from the edges and tumble down, again and again
+  const PIECES = 320;
+  const pieceList = Array.from({length: PIECES}, (_, number) => {
+    const wz = (number % 2 ? 1 : -1) * (3.5 + random() ** 1.7 * 85);
+    return {side: number % 4 < 2 ? -1 : 1, wz, period: 2.6 + random() * 4.5, phase: random(), size: (0.25 + random() ** 3 * 2.8) * (Math.abs(wz) < 9 ? 0.45 : 1),
+            out: 0.5 + random() * 3.5, flat: 0.35 + random() * 0.5, tumble: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), spin: 0.5 + random() * 2.5};
+  });
+  const lump = new THREE.IcosahedronGeometry(1, 2);
+  const corners = lump.attributes.position;
+  for (let index = 0; index < corners.count; index += 1) {
+    const [x, y, z] = [corners.getX(index), corners.getY(index), corners.getZ(index)];
+    const rough = 1 + 0.42 * Math.sin(x * 5.1 + 1) * Math.sin(y * 4.3 + 2) * Math.sin(z * 4.7) + 0.2 * Math.sin(x * 11 + y * 9 + z * 8);
+    corners.setXYZ(index, x * rough, Math.max(-0.55, Math.min(0.55, y * rough)), z * rough);      // flat above and below, as a piece of crust is
+  }
+  const pieces = new THREE.InstancedMesh(lump, new THREE.MeshStandardMaterial({color: 0x8d8078, roughness: 0.85, flatShading: true}), PIECES);
+  pieces.frustumCulled = false;
+  group.add(pieces);
+  const place = new THREE.Matrix4();
+  const turn = new THREE.Quaternion();
+  const spot = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+
+  // `from` is when the earth tears
+  return {group, show(t, {open, far, beat, from, eye}) {
+    group.visible = open > 0.01;
+    shared.uOpen.value = open;
+    shared.uFar.value = far;
     uniforms.now.value = t;
     uniforms.beat.value = beat;
-    for (const wall of wallList) wall.position.x = wall.userData.side * (gap * 0.5 + 0.9);
+    if (!group.visible) return;
+    pieceList.forEach((piece, number) => {
+      const since = Math.max(0, t - from - 0.4);
+      const age = (since + piece.phase * piece.period) % piece.period;
+      const wide = clamp01((Math.abs(piece.wz) - 2.2) / 10.8);
+      const edge = -1 + ((piece.side > 0 ? 3.6 : 3.8)) * open * piece.side + piece.side * wide * wide * (3 - 2 * wide) * far * open;
+      spot.set(edge - piece.side * Math.min(piece.out * (0.4 + age), 9), 0.3 - age * age * 7, piece.wz);
+      turn.setFromAxisAngle(piece.tumble, t * piece.spin);
+      const size = since > 0 && !(since + piece.phase * piece.period < piece.period && age < piece.phase * piece.period) && spot.distanceTo(eye) > 7 + piece.size * 2 ? piece.size * open : 0;
+      place.compose(spot, turn, scale.set(size, size * piece.flat, size * 0.8));
+      pieces.setMatrixAt(number, place);
+    });
+    pieces.instanceMatrix.needsUpdate = true;
   }};
 }
 
@@ -251,6 +394,7 @@ export function buildChasm() {
 function buildWalls(armList, uniforms, random) {
   const [ALONG, HIGH_STEPS] = [8, 8];
   const spotList = [];
+  const upList = [];
   const dataList = [];
   const sideList = [];
   const indexList = [];
@@ -258,7 +402,7 @@ function buildWalls(armList, uniforms, random) {
     for (let band = 0; band < BANDS; band += 1) {
       const own = 0.75 + random() * 0.5;
       const readSpot = (share) => {
-        const at = 1 + (band + 0.025 + share * 0.95) * 1.45;
+        const at = 1 + (band + share) * 1.45;
         return arm.spotList[Math.floor(at)].clone().lerp(arm.spotList[Math.floor(at) + 1], at % 1);
       };
       // two faces that meet at the top and at the ends
@@ -268,7 +412,9 @@ function buildWalls(armList, uniforms, random) {
           const spot = readSpot(i / ALONG);
           const way = readSpot(Math.min(1, i / ALONG + 0.05)).sub(readSpot(Math.max(0, i / ALONG - 0.05))).normalize();
           for (let j = 0; j <= HIGH_STEPS; j += 1) {
-            spotList.push(spot.x, j / HIGH_STEPS, spot.y);
+            // the raw shape lies under the ground: the contact shading draws it without this shader and would shade it as boards
+            spotList.push(spot.x, -6, spot.y);
+            upList.push(j / HIGH_STEPS);
             dataList.push(band, i / ALONG, own, (number * 3.7 + band) % 17);
             sideList.push(way.y * face, -way.x * face);
           }
@@ -285,20 +431,21 @@ function buildWalls(armList, uniforms, random) {
   shape.setAttribute("position", new THREE.Float32BufferAttribute(spotList, 3));
   shape.setAttribute("aData", new THREE.Float32BufferAttribute(dataList, 4));
   shape.setAttribute("aSide", new THREE.Float32BufferAttribute(sideList, 2));
+  shape.setAttribute("aUp", new THREE.Float32BufferAttribute(upList, 1));
   shape.setIndex(indexList);
   const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({uniforms, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 aData; attribute vec2 aSide; uniform float now, reach, uHigh[${BANDS}]; varying vec3 at, side; varying float up, high, seed, along; ${NOISE}
+    vertexShader: `attribute vec4 aData; attribute vec2 aSide; attribute float aUp; uniform float now, reach, uHigh[${BANDS}]; varying vec3 at, side; varying float up, high, seed, along; ${NOISE}
       void main() {
         int band = int(aData.x);
         float seedOwn = aData.w, share = aData.y;
         float tall = uHigh[band] * aData.z * step(aData.x / ${BANDS}.0, reach);
-        float ends = pow(sin(clamp(share, 0.01, 0.99) * 3.14159), 0.06);      // round shoulders
+        float ends = 0.8 + 0.2 * pow(sin(clamp(share, 0.01, 0.99) * 3.14159), 0.3);      // round shoulders, the bands run into one another
         high = tall * (0.93 + 0.07 * sin(share * 8.0 + seedOwn * 2.0 + now * 3.0)) * ends;
         // a wall between the camera and him stays low, so it never hides him
         float facing = dot(normalize(position.xz), normalize(cameraPosition.xz + 0.001));
         float before = smoothstep(0.72, 0.94, facing) * step(length(position.xz), length(cameraPosition.xz) + 6.0) * step(cameraPosition.y, 45.0);
         high *= 1.0 - before * 0.78;
-        up = position.y;
+        up = aUp;
         float thick = (0.2 + aData.x * 0.014 + 0.5 * pow(1.0 - up, 5.0)) * (1.0 - up * up * 0.6) * ends * step(0.2, tall);
         thick *= 1.0 + 0.4 * sin(share * 17.0 + seedOwn * 3.0 + sin(up * 3.0 - now * 2.0) * 1.6);      // the folds of a pouring metal
         vec3 place = vec3(position.x + aSide.x * thick, up * high - 0.05, position.z + aSide.y * thick);
@@ -308,7 +455,7 @@ function buildWalls(armList, uniforms, random) {
       }`,
     fragmentShader: `uniform float now, night, shine; varying vec3 at, side; varying float up, high, seed, along; ${NOISE}
       void main() {
-        if (high < 0.7) discard;
+        if (high < 0.9) discard;
         // a skin of liquid metal: smooth folds that mirror a light sky above and a dark floor below
         vec3 lengthways = normalize(vec3(-side.z, 0.0, side.x));
         float fold = cos(along * 17.0 + seed * 3.0 + sin(up * 3.0 - now * 2.0) * 1.6);
@@ -330,6 +477,8 @@ function buildWalls(armList, uniforms, random) {
         float run = (1.0 - smoothstep(0.05, 0.13, abs(aside))) * step(low, up) * step(0.35, chance);
         float bead = (1.0 - smoothstep(0.11, 0.17, length(vec2(aside * 1.4, (up - low) * high * 0.7)))) * step(0.35, chance);
         colour = mix(colour, vec3(0.95, 0.56, 0.07) * (0.75 + 0.5 * (0.5 - abs(aside))), max(run * 0.75, bead));
+        // a low wall is still molten: it glows from within instead of standing as a dull board
+        colour += vec3(1.1, 0.6, 0.08) * (1.0 - smoothstep(0.9, 4.5, high)) * (0.6 + 0.4 * fold);
         // and the thin edge of the crest glows
         colour += vec3(1.25, 0.82, 0.25) * (smoothstep(0.93, 0.985, up) + bead * 0.25);
         gl_FragColor = vec4(colour * shine * (0.82 + night * 0.18), 1.0);
@@ -509,12 +658,14 @@ export function buildSlabs(random) {
       // a block of salt that stands up out of the floor, gold light round its foot
       place.position.set(item.x, up + 0.25, item.z);
       place.rotation.set(Math.sin(item.turn) * 0.012 * up, item.turn, Math.cos(item.turn) * 0.012 * up);
-      place.scale.set(item.wide * 1.15, up + 0.4, item.wide * 1.15);
+      // a slab that is down is not there at all: its flat top would cut through the cracks
+      const stands = clamp(up / 0.8);
+      place.scale.set(item.wide * 1.15 * stands, up + 0.4, item.wide * 1.15 * stands);
       place.updateMatrix();
       slabs.setMatrixAt(index, place.matrix);
       place.position.set(item.x, 0, item.z);
       place.rotation.set(0, item.turn, 0);
-      place.scale.set(item.wide * 1.7, Math.min(up * 0.12 + 0.02, 0.45), item.wide * 1.7);
+      place.scale.set(item.wide * 1.7 * stands, Math.min(up * 0.12 + 0.02, 0.45), item.wide * 1.7 * stands);
       place.updateMatrix();
       glows.setMatrixAt(index, place.matrix);
     });
@@ -627,9 +778,9 @@ export function buildGuests(random) {
   const group = new THREE.Group();
   const white = new THREE.MeshStandardMaterial({color: 0xf4f2ee, roughness: 0.6, side: THREE.DoubleSide});
   const bodyShape = new THREE.SphereGeometry(0.22, 12, 8).scale(1.7, 0.85, 0.8);
-  const headShape = new THREE.SphereGeometry(0.12, 10, 8);
+  const headShape = new THREE.SphereGeometry(0.1, 10, 8).scale(1.5, 0.9, 0.9).translate(-0.05, -0.06, 0);      // set into the body, not a ball on it
   const wingShape = new THREE.BufferGeometry();
-  wingShape.setAttribute("position", new THREE.Float32BufferAttribute([0.18, 0, 0, -0.2, 0, 0, -0.1, 0, 0.55, 0.18, 0, 0, -0.1, 0, 0.55, -0.34, 0, 1.0], 3));
+  wingShape.setAttribute("position", new THREE.Float32BufferAttribute([0.2, 0, 0, -0.22, 0, 0, -0.06, 0, 0.75, 0.2, 0, 0, -0.06, 0, 0.75, -0.55, 0, 1.55], 3));
   wingShape.computeVertexNormals();
   const birdList = Array.from({length: 26}, () => {
     const bird = new THREE.Group();
@@ -708,7 +859,7 @@ export function buildGuests(random) {
   const spot = new THREE.Vector3();
 
   // `backAt(share)` gives a place on his back; `before` a place on the camera's way to him; `age` seconds since the view began
-  return {group, show(t, guest, {age, backAt, beat, before, eye, isDistant}) {
+  return {group, show(t, guest, {age, backAt, beat, before, eye, isDistant, opening}) {
     devils.visible = guest === "devils";
     if (devils.visible) devilUniforms.feet.value.forEach((foot, number) => before([0.55, 0.7, 1.35][number], [-0.55, 0.6, 0.35][number], foot));
     devilUniforms.shine.value = smooth(0, 1, age);
@@ -742,7 +893,14 @@ export function buildGuests(random) {
         bird.position.y = 1.2 + side * eye.y * 0.65 + Math.sin(t * 2 + seed * 9) * 0.5;
         bird.rotation.y = Math.atan2(eye.z, -eye.x) + Math.PI / 2;
         bird.scale.setScalar(1.25);
-      }
+        if (opening) {
+          // the first picture: a skein of them crosses the sky over him, near enough to be seen as birds
+          before(0.46 + where * 0.14, (((seed * 3 + t * 0.09) % 1) - 0.5) * 1.9, bird.position);
+          const far = Math.hypot(bird.position.x - eye.x, bird.position.z - eye.z);
+          bird.position.y = eye.y + far * (0.04 + side * 0.16) + Math.sin(t * 2 + seed * 9) * 0.4;
+          bird.scale.setScalar(1.7);
+        }
+      } else if (guest === "birds" && opening && number >= 14) bird.scale.setScalar(1.6);
     });
   }};
 }

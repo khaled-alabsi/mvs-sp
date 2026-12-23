@@ -1,7 +1,7 @@
 // The bull himself: a porcelain shell over a skeleton, the gold that fills his cracks, the holes that show the steel ribs and the great heart,
 // horns, eyes, hooves and tail. `pose` sets him for one moment; nothing is remembered from the moment before.
 import * as THREE from "three";
-import {BONES, buildSkinShape, EYE, EYE_WAY, NOSTRIL} from "./bull-shape.js";
+import {BONES, buildEyeGround, buildSkinShape, EYE, EYE_WAY, NOSTRIL} from "./bull-shape.js";
 
 export const HOLES = 6;
 export const HEART = new THREE.Vector3(1.6, 8.0, 0);
@@ -43,13 +43,13 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aCrack, aThin; varying vec3 vBind; varying float vCrack, vThin;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position; vCrack = aCrack; vThin = aThin;");
+      .replace("#include <common>", "#include <common>\nattribute float aCrack, aThin, aOpen; varying vec3 vBind; varying float vCrack, vThin, vOpen;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position; vCrack = aCrack; vThin = aThin; vOpen = aOpen;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
         uniform float uNow, uFill, uWet, uNight, uBeat, uNeutral; uniform vec3 uRim; uniform vec4 uHoles[${HOLES}];
-        varying vec3 vBind; varying float vCrack, vThin; ${NOISE}
-        float gGold = 0.0, gHot = 0.0, gHigh = 0.0, gPaint = 0.0;`)
+        varying vec3 vBind; varying float vCrack, vThin, vOpen; ${NOISE}
+        float gGold = 0.0, gHot = 0.0, gHigh = 0.0, gPaint = 0.0, gChip = 0.0;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 p = vBind;
         float grain = bSoft(p * 2.3);
@@ -76,6 +76,7 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           vec3 c = i == 0 ? vec3(3.0, 9.3, 3.1) : i == 1 ? vec3(-5.7, 8.1, 2.6) : i == 2 ? vec3(9.5, 10.0, 0.0) : vec3(-1.0, 9.3, 2.5);
           float size = i == 0 ? 1.45 : i == 1 ? 1.6 : i == 2 ? 0.62 : 0.8;
           vec3 d = (q - c) / size;
+          if (i == 2) d = vec3(p.z, p.y - c.y, p.x - c.x) / size;      // the brow looks forward: its rosette is drawn from the front
           float r = length(d.xy) + abs(d.z) * 0.25;
           if (r > 1.35) continue;
           float a = atan(d.y, d.x);
@@ -94,35 +95,69 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           paint = max(paint, saddle * max(STROKE(stem, 0.045), step(abs(stem), 0.34) * smoothstep(0.75, 0.9, leaf) * 0.8));
           paint = max(paint, saddle * STROKE(q.z - 0.12, 0.03));
         }
-        paint *= 0.8 + grain * 0.2;
-        glaze = mix(glaze, vec3(0.012, 0.05, 0.25), min(paint * 1.15, 1.0));
+        // a brush's touch: the colour lies in hairs along the stroke, pooled here and thin there
+        float hairs = bSoft(p * vec3(5.0, 21.0, 9.0) + warp * 3.0);
+        paint *= 0.62 + 0.38 * smoothstep(0.2, 0.62, hairs) + grain * 0.12;
+        vec3 cobalt = mix(vec3(0.07, 0.19, 0.5), vec3(0.006, 0.02, 0.14), smoothstep(0.25, 0.75, bSoft(p * 3.3) * 0.7 + hairs * 0.3));
+        glaze = mix(glaze, cobalt, min(paint * 1.15, 1.0));
+        #ifdef HAS_CRACKS
+          // what a near lens finds on an old glaze: a crackle of hair lines, chips down to the biscuit, pin holes and dust
+          float near_ = 1.0 - smoothstep(0.02, 0.07, wide);
+          if (near_ > 0.0) {
+            Plate crackle = bPlate(p * 3.6 + warp * 1.6 + fine);
+            float hairLine = (1.0 - smoothstep(0.006, 0.006 + wide * 4.0, crackle.edge)) * step(crackle.seam, 0.62);
+            glaze *= 1.0 - hairLine * 0.2 * near_;
+            float broke = bSoft(p * 2.0 + 31.0) * 0.66 + bSoft(p * 7.0) * 0.34;
+            float spot = smoothstep(0.79, 0.805, broke) * near_;
+            float ring = smoothstep(0.77, 0.788, broke) * (1.0 - spot) * near_;
+            vec3 biscuit = mix(vec3(0.42, 0.3, 0.2), vec3(0.62, 0.52, 0.4), bSoft(p * 26.0));
+            glaze = mix(glaze, biscuit, spot);
+            glaze *= 1.0 - ring * 0.45;
+            gChip = spot;
+            gHigh -= spot * (0.035 + bSoft(p * 19.0) * 0.02);
+            glaze *= 1.0 - smoothstep(0.87, 0.91, bSoft(p * 17.0)) * 0.35 * near_;       // pin holes
+            float upward = smoothstep(10.2, 12.4, p.y) + smoothstep(9.6, 10.6, p.y) * step(7.5, p.x);
+            float dust = smoothstep(0.62, 0.8, bSoft(p * 31.0) * 0.55 + bSoft(p * 2.4) * 0.45) * min(upward, 1.0) * near_;
+            glaze = mix(glaze, vec3(0.66, 0.54, 0.44), dust * 0.55);
+            gChip = max(gChip, dust * 0.7);
+          }
+        #endif
         float gold = 0.0, dark = 0.0, leaf = 0.5, vein = 0.0;
         #ifdef HAS_CRACKS
           float since = uNow - vCrack;
           float open = smoothstep(0.0, 0.18, since);
-          vec3 at = p * 0.82 + warp * 0.75 + fine * 0.13;
-          float thick = 0.012 + min(uFill, 1.0) * 0.02;
+          vec3 at = p * 0.7 + warp * 0.75 + fine * 0.13;
           float soft = fwidth(at.x) + fwidth(at.y) + 0.002;
           if (open > 0.0 || uFill > 0.01) {
             Plate big = bPlate(at);
+            // a vein of metal in the crack, half round, swelling unevenly and wider the more he has taken
+            float thick = (0.014 + min(uFill, 1.0) * 0.034) * (0.55 + bSoft(p * 1.9) * 0.9);
             float seam = open * step(big.seam, 0.86) * (1.0 - smoothstep(thick - soft, thick + soft, big.edge));
-            float line = open * step(big.seam, 0.86) * (1.0 - smoothstep(thick * 2.0, thick * 2.0 + soft, big.edge));
-            // gold creeps from the seams over whole plates, one after another
-            float creep = (uFill - 0.12 - big.own) * 0.75 + (grain - 0.5) * 0.18;
-            float plate = smoothstep(-soft, soft, creep - big.edge);
+            float bead = seam * sqrt(max(0.0, 1.0 - pow(big.edge / thick, 2.0)));
+            // only in the last part it floods the plates, one after another, until he is gold all over
+            float creep = (uFill - 0.95 - big.own * 0.55) * 1.7 + (grain - 0.5) * 0.18;
+            float plate = smoothstep(-soft, soft, creep - big.edge) * step(0.97, uFill);
             gold = max(seam, plate);
             leaf = big.own;
-            vein = plate * (1.0 - smoothstep(0.035, 0.035 + soft, big.edge));
-            dark = max(line - seam, plate * (1.0 - smoothstep(0.035, 0.06 + soft, big.edge)) * smoothstep(0.02, 0.035, big.edge) * 0.7);
-            gHot = seam * exp(-max(since, 0.0) * 1.1);
-            gHigh = seam * 0.05 - (1.0 - smoothstep(0.0, 0.06, big.edge)) * plate * 0.02;
+            vein = bead;
+            dark = open * step(big.seam, 0.86) * (1.0 - smoothstep(thick + 0.012, thick + 0.012 + soft, big.edge)) * (1.0 - seam) * (1.0 - plate) * 0.65;
+            gHot = seam * exp(-max(since, 0.0) * 0.65);
+            gHigh = bead * (0.05 + thick * 1.2);
           }
           if (since > 0.5) {
             Plate small = bPlate(p * 2.1 + warp * 0.8 + fine * 0.3);
-            float hair = step(small.seam, 0.5) * (1.0 - smoothstep(0.012, 0.012 + soft * 2.0, small.edge)) * smoothstep(0.5, 1.6, since);
-            gold = max(gold, hair * 0.95);
+            float fineThick = 0.02;
+            float hair = step(small.seam, 0.42) * (1.0 - smoothstep(fineThick - soft, fineThick + soft * 2.0, small.edge)) * smoothstep(0.5, 1.6, since);
+            gold = max(gold, hair);
+            gHigh = max(gHigh, hair * sqrt(max(0.0, 1.0 - pow(small.edge / fineThick, 2.0))) * 0.03);
           }
-          if (rimHole < 0.2) { gold = max(gold, 1.0 - smoothstep(0.08, 0.2, rimHole)); }
+          if (rimHole < 0.55) {      // where a piece broke out, a thick rounded lip of gold with runs hanging from it
+            float wideLip = 0.2 + bSoft(p * 2.6) * 0.24;
+            float lip = 1.0 - smoothstep(wideLip - 0.02, wideLip + 0.02, rimHole);
+            gold = max(gold, lip);
+            gHigh = max(gHigh, lip * sqrt(max(0.0, 1.0 - pow((rimHole - wideLip * 0.4) / (wideLip * 0.65), 2.0))) * 0.17);
+            dark *= 1.0 - lip;
+          }
           // round the eyes: folds of skin and a fine craze in the glaze
           vec3 fromEyeWay = vec3(p.x, p.y, abs(p.z)) - vec3(${EYE.x.toFixed(3)}, ${EYE.y.toFixed(3)}, ${EYE.z.toFixed(3)});
           float fromEye = length(fromEyeWay);
@@ -134,25 +169,27 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
             gHigh -= fold * 0.026 * round_ * smoothstep(0.24, 0.38, fromEye);
             glaze *= 1.0 - fold * 0.14 * round_;
             Plate craze = bPlate(p * 7.0 + warp);
-            glaze *= 1.0 - 0.4 * round_ * (1.0 - smoothstep(0.008, 0.035, craze.edge)) * step(craze.seam, 0.7);
+            glaze *= 1.0 - 0.16 * round_ * (1.0 - smoothstep(0.006, 0.028, craze.edge)) * step(craze.seam, 0.55);
           }
         #endif
         #ifdef IS_LID
           Plate craze = bPlate(p * 11.0);
-          glaze *= 1.0 - 0.45 * (1.0 - smoothstep(0.01, 0.05, craze.edge)) * step(craze.seam, 0.6);
+          glaze *= 1.0 - 0.18 * (1.0 - smoothstep(0.008, 0.035, craze.edge)) * step(craze.seam, 0.5);
+          gold = smoothstep(0.0, 0.1, (uFill - 1.05) * 1.7 - bSoft(p * 3.0) * 0.7);        // the lids turn gold with the rest of him
+          gold = max(gold, (1.0 - smoothstep(0.004, 0.014, bPlate(p * 4.0 + 2.0).edge)) * smoothstep(0.3, 0.8, uFill));
         #endif
         gGold = gold;
         gPaint = min(paint, 1.0);
-        vec3 goldColour = vec3(${GOLD.r.toFixed(3)}, ${GOLD.g.toFixed(3)}, ${GOLD.b.toFixed(3)}) * (0.8 + bSoft(p * 3.1) * 0.35);
-        goldColour *= (1.0 - paint * 0.6) * (0.62 + leaf * 0.6);      // the painting can still be read through the leaf, and every plate has its own tone
-        goldColour = mix(goldColour, vec3(1.0, 0.86, 0.52), vein * 0.8);
+        vec3 goldColour = vec3(${GOLD.r.toFixed(3)}, ${GOLD.g.toFixed(3)}, ${GOLD.b.toFixed(3)});
+        goldColour *= (1.0 - paint * 0.45) * (0.88 + leaf * 0.24);      // the painting can still be read through the leaf
+        goldColour = mix(goldColour, vec3(1.0, 0.8, 0.36), vein * 0.5);
         diffuseColor.rgb = mix(mix(glaze, vec3(0.04, 0.025, 0.02), dark * (1.0 - gold)), mix(goldColour, vec3(0.13, 0.06, 0.012), dark), gold);
         if (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.025, 0.02, 0.025); gGold = 0.0; gHot = 0.0; }`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         float speck = smoothstep(0.62, 0.75, bSoft(vBind * 6.0));
-        roughnessFactor = mix(mix(0.24, 0.05, uWet * speck), 0.26 + bSoft(vBind * 4.0) * 0.2, gGold);
+        roughnessFactor = mix(mix(mix(0.24, 0.05, uWet * speck), 0.85, gChip), 0.1 + bSoft(vBind * 4.0) * 0.1, gGold);
         if (!gl_FrontFacing) roughnessFactor = 0.6;`)
-      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = gGold * 0.95;")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = gGold;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         {
           float high = gHigh * 1.0 + bSoft(vBind * 1.7) * 0.012;
@@ -166,7 +203,7 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
         {
           float facing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
           vec3 goldGlow = vec3(1.0, 0.52, 0.1);
-          totalEmissiveRadiance += goldGlow * (gHot * 1.7 + gGold * (0.03 + uNight * (0.32 + uBeat * 0.25)));
+          totalEmissiveRadiance += goldGlow * (gHot * 2.2 + gGold * uNight * (0.1 + uBeat * 0.14));
           // light shines into the thin glaze at ears, fold and edges, and along the outline
           totalEmissiveRadiance += (1.0 - gGold) * (vThin * vThin * vec3(0.12, 0.05, 0.025) + uRim * pow(1.0 - facing, 3.0) * 0.2);
           if (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.16, 0.05, 0.012) * (0.15 + uBeat) * smoothstep(4.0, 0.0, length(vBind - vec3(${HEART.x}, ${HEART.y}, 0.0)));
@@ -180,6 +217,20 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           float key = clamp(dot(normal, normalize(vec3(-0.5, 0.55, 0.66))) * 0.75 + 0.25, 0.0, 1.0);
           outgoingLight = outgoingLight * (1.0 - 0.3 * uNeutral) + diffuseColor.rgb * vec3(1.0, 0.97, 0.93) * key * key * uNeutral * mix(0.62, 0.4, gGold);
         }
+        if (gGold > 0.0) {
+          // polished metal: a mirror of dark ground, bright horizon and sky, and two hard lamps, whatever the mood's light
+          vec3 back = reflect(-normalize(vViewPosition), normal);
+          float up = dot(back, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+          float sky = mix(0.1, 1.5, smoothstep(-0.3, 0.02, up));
+          sky = mix(sky, 0.42, smoothstep(0.06, 0.5, up));
+          sky = mix(sky, 1.0, smoothstep(0.65, 0.95, up));
+          float lamps = pow(max(dot(back, normalize(vec3(-0.55, 0.6, 0.55))), 0.0), 40.0) * 3.0 + pow(max(dot(back, normalize(vec3(0.8, 0.2, 0.4))), 0.0), 14.0) * 0.9;
+          vec3 metal = diffuseColor.rgb * sky * 0.95 + mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.8), 0.5) * lamps;
+          outgoingLight = mix(outgoingLight, metal + totalEmissiveRadiance, gGold * 0.8);
+        }
+        #ifdef HAS_CRACKS
+          outgoingLight *= mix(vec3(0.26, 0.24, 0.3), vec3(1.0), smoothstep(0.05, 0.95, vOpen));      // shade in the hollows, a little cool
+        #endif
         #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => (hasCracks ? "bull-glaze" : isLid ? "bull-lid" : "bull-horn");
@@ -189,26 +240,164 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
 
 const clampUnit = (value) => Math.min(1, Math.max(-1, value));
 
-// The eye's dark glass holds a picture of the plain and the sky: salt plates below the horizon, the mood's colours above
-function buildEyeGlass(uniforms) {
-  const glass = new THREE.MeshPhysicalMaterial({color: 0x070403, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02});
+// The eyeball: a dark white at the rim, a wide brown iris with fibres, a level oblong pupil with a thin ember in it, and the
+// plain and sky mirrored on its wet front. All of it is drawn from the place on the ball, x to the side and y up.
+function buildEyeGlass(uniforms, ember) {
+  const glass = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.015});
   glass.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {uRim: uniforms.uRim});
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform vec3 uRim; ${NOISE}`)
+    Object.assign(shader.uniforms, {uRim: uniforms.uRim, uEmber: {value: ember}});
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBall = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform vec3 uRim; uniform vec3 uEmber; varying vec3 vBall; ${NOISE}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec2 q = vBall.xy - vec2(0.0, 0.012);
+        float soft = fwidth(q.x) + fwidth(q.y);
+        float out_ = length(q / vec2(0.265, 0.205));                                  // 1 at the iris' rim
+        float turn = atan(q.y * 1.3, q.x);
+        float fibre = bSoft(vec3(turn * 9.0, out_ * 2.2, 1.0)) * 0.6 + bSoft(vec3(turn * 27.0, out_ * 5.0, 3.0)) * 0.4;
+        vec3 iris = mix(vec3(0.05, 0.017, 0.004), vec3(0.28, 0.11, 0.02), smoothstep(0.25, 0.75, fibre));
+        iris = mix(vec3(0.34, 0.16, 0.03) * (0.6 + fibre), iris, smoothstep(0.42, 0.7, out_));      // amber round the pupil
+        iris = mix(iris, vec3(0.022, 0.008, 0.003), smoothstep(0.8, 1.0, out_));
+        vec3 white = mix(vec3(0.05, 0.022, 0.014), vec3(0.3, 0.19, 0.15), smoothstep(1.3, 1.75, out_) * (0.4 + bSoft(vBall * 14.0) * 0.6));
+        vec2 half_ = vec2(0.135, 0.05);
+        vec2 past = abs(q) - half_ + 0.045;
+        float toPupil = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - 0.045 + (bSoft(vBall * 40.0) - 0.5) * 0.008;
+        // the small dark grains that hang from a grazing animal's upper pupil edge
+        toPupil = min(toPupil, length(vec2(mod(q.x + 0.016, 0.032) - 0.016, q.y - half_.y)) - 0.014 + smoothstep(0.05, 0.1, abs(q.x)));
+        vec3 eyeColour = mix(white, iris, 1.0 - smoothstep(1.0 - 0.02, 1.04, out_));
+        eyeColour = mix(vec3(0.002, 0.003, 0.006), eyeColour, smoothstep(-soft, soft, toPupil));
+        float shade = 1.0 - smoothstep(0.02, 0.17, q.y - q.x * q.x * -0.6) * 0.6;       // the upper lid and lashes shade it
+        diffuseColor.rgb = eyeColour * shade;`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
+          totalEmissiveRadiance += diffuseColor.rgb * 0.18;
+          totalEmissiveRadiance += uEmber * 0.4 * (1.0 - smoothstep(0.001, 0.012, length(vec2(max(abs(q.x) - 0.07, 0.0), q.y))));
           vec3 turned = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
-          vec3 seen = mix(vec3(0.5, 0.36, 0.3) + uRim * 0.25, uRim * 0.16, clamp(turned.y * 1.6, 0.0, 1.0));
+          vec3 seen = mix(vec3(0.95, 0.66, 0.46) + uRim * 0.4, uRim * 0.3 + vec3(0.04, 0.07, 0.16), smoothstep(0.02, 0.45, turned.y));
           if (turned.y < 0.0) {
             Plate salt = bPlate(vec3(turned.xz / (0.16 - turned.y) * 1.7, 0.5));
-            seen = mix(vec3(0.2, 0.19, 0.2), vec3(0.62, 0.6, 0.6), 1.0 - smoothstep(0.02, 0.09, salt.edge)) * (1.0 + turned.y * 0.7);
+            seen = mix(vec3(0.62, 0.58, 0.56), vec3(0.2, 0.17, 0.17), 1.0 - smoothstep(0.02, 0.09, salt.edge)) * (1.0 + turned.y * 0.9);
           }
-          totalEmissiveRadiance += seen * 0.3;
+          seen *= 1.0 - (1.0 - smoothstep(0.0, 0.05, abs(turned.y + 0.04))) * 0.6 * step(0.45, bSoft(vec3(turned.xz * 9.0, 2.0)));     // hills on the horizon
+          float front = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          totalEmissiveRadiance += seen * (0.055 + pow(1.0 - front, 2.0) * 0.55) * (0.4 + shade * 0.6);
+          // the sky's bright window high on the glass, and the sun as a small hard point
+          vec2 pane = (vBall.xy - vec2(-0.12, 0.085)) * vec2(1.0, 1.7) + vec2(0.0, pow(vBall.x + 0.12, 2.0) * 3.0);
+          float window = (1.0 - smoothstep(0.035, 0.06, length(pane))) * smoothstep(0.003, 0.007, abs(vBall.x + 0.115));
+          totalEmissiveRadiance += (vec3(0.75, 0.82, 1.0) + uRim * 0.3) * window * 0.95 + vec3(2.2) * (1.0 - smoothstep(0.008, 0.016, length(vBall.xy - vec2(0.1, -0.05))));
         }`);
   };
   glass.customProgramCacheKey = () => "bull-eye";
 
   return glass;
+}
+
+// Many shapes as one, so hundreds of lashes are one draw
+function mergeShapes(shapeList) {
+  const placeList = [];
+  const normalList = [];
+  const indexList = [];
+  for (const shape of shapeList) {
+    const from = placeList.length / 3;
+    placeList.push(...shape.attributes.position.array);
+    normalList.push(...shape.attributes.normal.array);
+    indexList.push(...[...shape.index.array].map((index) => index + from));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(placeList, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normalList, 3));
+  geometry.setIndex(indexList);
+
+  return geometry;
+}
+
+// One eye in its own space: z looks out of the head, y is up, `front` is the x that points to the nose.
+const EYE_BALL = 0.43;
+function buildEye(front, ground, {glass, lidPaint, margin, lash, flesh, plain}) {
+  const eye = new THREE.Group();
+  const centre = 0.065 - EYE_BALL;
+  const ballAt = (x, y) => centre + Math.sqrt(Math.max(0.004, EYE_BALL * EYE_BALL - x * x - y * y));
+  // the opening between the lids: an almond with pointed corners, the corner at the nose a little lower
+  const edge = (angle) => {
+    const x = Math.cos(angle) * 0.345;
+    const high = Math.sin(angle);
+    return [x, Math.sign(high) * Math.abs(high) ** 1.3 * (high > 0 ? 0.185 : 0.135) - (x / 0.345) * front * 0.035];
+  };
+
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(EYE_BALL, 96, 72), glass);
+  ball.position.z = centre;
+  eye.add(ball);
+
+  // the lids are one piece round the opening: a thick rounded rim that lies on the ball, then folds, then it sinks into the head
+  const around = 128;
+  const rowList = [-0.06, -0.02, 0, 0.025, 0.05, 0.08, 0.11, 0.15, ...Array.from({length: 34}, (_, number) => 0.175 + number * 0.025)];
+  const placeList = [];
+  const indexList = [];
+  for (let i = 0; i <= around; i += 1) {
+    const angle = (i / around) * Math.PI * 2;
+    const [x, y] = edge(angle);
+    const up = Math.max(0, Math.sin(angle));
+    const outer = [Math.cos(angle) * 0.74, Math.sin(angle) * (Math.sin(angle) > 0 ? 0.64 : 0.52)];
+    for (const v of rowList) {
+      const share = Math.max(0, v);
+      const px = x + (outer[0] - x) * share;
+      const py = y + (outer[1] - y) * share;
+      // from the ball's surface out to the skin itself, so the lid grows out of the head with no rim round it
+      const inner = Math.min(ballAt(px, py), 0.08);
+      const blend = Math.min(1, share / 0.6) ** 2 * (3 - 2 * Math.min(1, share / 0.6));
+      const rest = inner + (ground(px, py) - 0.012 - inner) * blend;
+      const rim = 0.05 * Math.sin(Math.min(1, share / 0.2) * Math.PI * 0.55) * (1 - blend);
+      const swell = Math.sin(Math.min(1, share) * Math.PI) * (0.045 + up * 0.05);
+      const fold = Math.max(0, Math.sin((share - 0.2) * 17 + Math.sin(angle * 3) * 0.6)) ** 0.6 - 0.5;
+      const crease = fold * (0.022 + up * 0.034) * Math.min(1, Math.max(0, (share - 0.2) * 6)) * (1 - share);
+      // never under the skin while it is away from the rim, or the skin's cut edge would show through
+      const made = rest + rim + swell + crease;
+      const least = ground(px, py) + 0.03 - Math.max(0, share - 0.72) * 0.25;
+      placeList.push(px, py, v < 0 ? ballAt(px, py) - 0.02 - v * -0.2 : share < 0.2 ? made : Math.max(made, least));
+    }
+  }
+  const rows = rowList.length;
+  for (let i = 0; i < around; i += 1) for (let j = 0; j < rows - 1; j += 1) {
+    const a = i * rows + j;
+    const b = a + rows;
+    indexList.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const lids = new THREE.BufferGeometry();
+  lids.setAttribute("position", new THREE.Float32BufferAttribute(placeList, 3));
+  lids.setIndex(indexList);
+  lids.computeVertexNormals();
+  eye.add(new THREE.Mesh(plain(lids), lidPaint));
+
+  // the dark wet margin of the lids
+  const spotAt = (angle, lift) => {
+    const [x, y] = edge(angle);
+    return [x, y, ballAt(x, y) + lift];
+  };
+  eye.add(new THREE.Mesh(buildTaper(Array.from({length: 49}, (_, number) => spotAt((number / 48) * Math.PI * 2, 0.022)), () => 0.02, {steps: 160, around: 10}), margin));
+
+  // lashes: long ones hang from the upper lid over the eye, short ones stand out from the lower
+  const lashList = [];
+  for (const [count, from, to, long, hang] of [[64, 0.12, 0.88, 0.2, 1], [34, 1.18, 1.82, 0.07, -0.35]]) {
+    for (let number = 0; number < count; number += 1) {
+      const chance = Math.abs(Math.sin(number * 12.9898 + long * 78.233) * 43758.5453) % 1;
+      const angle = Math.PI * (from + ((number + chance * 0.8) / count) * (to - from));
+      const [x, y, z] = spotAt(angle, 0.05);
+      const reach = long * (0.65 + chance * 0.55) * (0.55 + Math.abs(Math.sin(angle)) * 0.45);
+      const aside = x * 0.45 + (chance - 0.5) * 0.05;
+      lashList.push(buildTaper([[x, y + 0.004, z], [x + aside * reach * 2, y + reach * 0.12 * hang, z + reach * 0.6], [x + aside * reach * 4.4, y - reach * 0.42 * hang, z + reach * 0.82]],
+        (share) => 0.0085 * (1 - share) + 0.0008, {steps: 10, around: 5}));
+    }
+  }
+  eye.add(new THREE.Mesh(mergeShapes(lashList), lash));
+
+  // the tear duct in the corner by the nose
+  const duct = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16).scale(0.062, 0.038, 0.035), flesh);
+  const [x, y] = edge(front > 0 ? 0 : Math.PI);
+  duct.position.set(x * 0.93, y, ballAt(x * 0.93, y) + 0.008);
+  duct.rotation.z = -front * 0.35;
+  eye.add(duct);
+
+  return eye;
 }
 
 // A tube that narrows from its foot to its tip
@@ -400,38 +589,21 @@ export function buildBullBody(uniforms) {
     }
   }
 
-  // 2. Eyes: small, dark, almond shaped and deep under the brow, half covered by a porcelain lid; a thin ember in the pupil
-  const eyeGlass = buildEyeGlass(uniforms);
-  const lidPorcelain = buildPorcelain(uniforms, {hasCracks: false, isLid: true});
+  // 2. Eyes: large, dark and wet under a heavy porcelain lid with lashes; a thin ember in the pupil
   const ember = new THREE.MeshBasicMaterial({color: new THREE.Color(0.5, 0.14, 0.01)});
-  const gleam = new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 2.3, 2.5)});
+  const eyeParts = {
+    glass: buildEyeGlass(uniforms, ember.color),
+    lidPaint: buildPorcelain(uniforms, {hasCracks: false, isLid: true}),
+    margin: new THREE.MeshPhysicalMaterial({color: 0x1b0c08, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08}),
+    lash: new THREE.MeshStandardMaterial({color: 0x1a0d06, roughness: 0.5, metalness: 0.2}),
+    flesh: new THREE.MeshPhysicalMaterial({color: 0x2c100e, roughness: 0.25, clearcoat: 1}),
+    plain,
+  };
   for (const z of [-1, 1]) {
-    const eye = new THREE.Group();
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 32, 24).scale(1.2, 0.92, 1), eyeGlass);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10).scale(1.5, 0.42, 0.3), ember);
-    pupil.position.set(0, -0.025, 0.166);
-    const wet = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), gleam);
-    wet.position.set(-z * 0.06, 0.012, 0.172);
-    eye.add(ball, pupil, wet);
-    // the two lids are caps of one larger ball; the upper one hangs low
-    // leaning apart this way, the two edges meet in the corners and open in the middle: an almond
-    for (const [from, long, lean, size] of [[0, 0.46, -0.3, 0.95], [0.52, 0.48, 0.55, 0.93]]) {
-      const lid = new THREE.Mesh(plain(new THREE.SphereGeometry(0.205 * size, 40, 16, 0, Math.PI * 2, from * Math.PI, long * Math.PI)), lidPorcelain);
-      lid.scale.set(1.28, 0.95, 1.03);
-      lid.rotation.x = lean;
-      eye.add(lid);
-    }
-    // folds of skin over the lid and under it
-    for (const [radius, thick, start, sweep] of [[0.29, 0.045, 0.45, 2.3], [0.37, 0.022, 0.95, 1.4]]) {
-      const fold = new THREE.Mesh(plain(new THREE.TorusGeometry(radius, thick, 8, 40, sweep)), lidPorcelain);
-      fold.rotation.z = start;
-      fold.scale.set(1.2, 0.85, 1);
-      fold.position.z = 0.04;
-      eye.add(fold);
-    }
+    const eye = buildEye(z, buildEyeGround(z, 0.02), eyeParts);
     const way = new THREE.Vector3(EYE_WAY.x, EYE_WAY.y, z * EYE_WAY.z);
     eye.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(way, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
-    carry("head", eye, new THREE.Vector3(EYE.x, EYE.y, z * EYE.z).addScaledVector(way, -0.135));
+    carry("head", eye, new THREE.Vector3(EYE.x, EYE.y, z * EYE.z).addScaledVector(way, -0.02));
     const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshStandardMaterial({color: 0x120606, roughness: 0.8, emissive: 0x3a0e02}));
     carry("head", nostril, new THREE.Vector3(NOSTRIL.x - 0.14, NOSTRIL.y, z * NOSTRIL.z));
   }
@@ -447,8 +619,10 @@ export function buildBullBody(uniforms) {
     const hoof = new THREE.Group();
     hoof.scale.set(name.startsWith("f") ? 1.3 : 1.18, 1, name.startsWith("f") ? 1.3 : 1.18);
     for (const half of [-1, 1]) {
-      const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.54, 0.74, 24, 1, false).scale(1.15, 1, 0.52), darkSteel);
-      toe.position.set(half * 0.02, 0.37, half * 0.25);
+      // two toes with a cleft between them, their points turned a little outward
+      const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.56, 0.74, 24, 1, false).scale(1.3, 1, 0.5), darkSteel);
+      toe.position.set(0.06, 0.37, half * 0.27);
+      toe.rotation.y = -half * 0.14;
       hoof.add(toe);
     }
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.07, 10, 36).rotateX(Math.PI / 2), goldMetal);
