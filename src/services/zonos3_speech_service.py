@@ -67,6 +67,7 @@ SERVER_LOG_PATH = config.PLAYBOOK_ROOT / ".cache" / "zonos3-server.log"   # what
 SERVER_START_LIMIT_S = 300                                    # loading the model took 10 s; the limit covers a slow disk
 REQUEST_TIMEOUT_S = 600
 SERVER_STOP_LIMIT_S = 60
+CARD_ERROR_WORD = "CUDA"                                      # in every error PyTorch gives for the card ("CUDA error: out of memory")
 MODEL_FILE_LIST = ("gguf/backbone-ptq.gguf", "gguf/zac-keep2.gguf", "gguf/spk-encoder.gguf", "gguf/steer.gguf")
 REFERENCE_FILE_LIST = ("gguf/zac-encoder.gguf", "gguf/ssl-teacher.gguf")   # copying a voice by `reference` needs these too
 MODEL_FOLDER = "gguf/"                                        # the folder of the model's files in Zyphra's repository
@@ -412,6 +413,32 @@ def find_server_url() -> str:
         return f"http://127.0.0.1:{_running_server.port}"
 
 
+def _end_server_at(url: str) -> None:
+    """End the child server at `url`, unless another line already ended it and a new one runs."""
+
+    with _start_lock:
+        if _running_server is not None and url == f"http://127.0.0.1:{_running_server.port}":
+            stop_server()
+
+
+def _ask_server(body: dict) -> bytes:
+    """Give me the sound the ZONOS3-Mini server makes of `body`. A server that met an error of the graphics card (its memory
+    was full) fails every later line too, so it is ended, and the line is asked once more of a new one."""
+
+    for is_last_try in (False, True):
+        server_url = find_server_url()
+        endpoint = ModelEndpointSpec(base_url=server_url, api_key_env="", timeout_s=REQUEST_TIMEOUT_S)
+        try:
+            return model_endpoint_client.send_json_for_bytes(endpoint=endpoint, path="v2/generate", body=body)
+        except ModelEndpointError as refused:
+            is_card_error = CARD_ERROR_WORD in refused.detail
+            if is_card_error:
+                _end_server_at(url=server_url)
+            if is_last_try or not is_card_error:
+                raise Zonos3Unavailable(f"Zyphra's server refused the line: {refused}") from refused
+            print(f"the ZONOS3-Mini server met an error of the graphics card and is started again: {refused.detail}", flush=True)
+
+
 def speak_zonos3(request: SpeechRequest) -> tuple[np.ndarray, int]:
     """Give me the request's animation spoken by ZONOS3-Mini in its voice and mood of its voice personality (the default
     table for none) as mono samples and their rate; a speed other than 1.0 is applied afterwards, since the model has none.
@@ -419,11 +446,7 @@ def speak_zonos3(request: SpeechRequest) -> tuple[np.ndarray, int]:
     ("build_request_body")."""
 
     body = build_request_body(request=request)
-    endpoint = ModelEndpointSpec(base_url=find_server_url(), api_key_env="", timeout_s=REQUEST_TIMEOUT_S)
-    try:
-        wav = model_endpoint_client.send_json_for_bytes(endpoint=endpoint, path="v2/generate", body=body)
-    except ModelEndpointError as refused:
-        raise Zonos3Unavailable(f"Zyphra's server refused the line: {refused}") from refused
+    wav = _ask_server(body=body)
     samples, sample_rate = soundfile.read(file=io.BytesIO(wav), dtype="float32")
     if samples.ndim > 1:
         samples = samples.mean(axis=1)
