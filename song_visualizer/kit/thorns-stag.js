@@ -293,13 +293,23 @@ export function buildStag(random, {muscle, steel, tip, surge, iris, buildRose}) 
   const sum = (a, b) => [a[0] + b[0], a[1] + b[1]];
   const angleOf = ([x, y]) => Math.atan2(y, x);
 
-  // `foot`: {x, y} is how far this hoof stands from its usual place, `fold` how much the leg is drawn up
-  function placeLeg(number, shoulder, above, foot) {
+  const hipSpot = new THREE.Vector3(), inverse = new THREE.Matrix4();
+  const groupTurn = new THREE.Quaternion(), aboveTurn = new THREE.Quaternion(), rollTurn = new THREE.Quaternion(), planeTurn = new THREE.Quaternion();
+  const AHEAD = new THREE.Vector3(1, 0, 0), SIDEWAYS = new THREE.Vector3(0, 0, 1);
+
+  // `target`: [x, y, z, fold]: where this hoof's tip stands in the stag's own space, and how much the leg is drawn up.
+  // The leg works in one upright plane; the plane swings out about the hip until the hoof is where it must be, so a planted hoof stays put
+  function placeLeg(number, [atX, atY, atZ, fold = 0]) {
     const leg = LEGS[number];
     const isFront = leg.bend < 0;
-    const footTurn = -foot.fold * (isFront ? 1.3 : 0.9);
-    const cannonTurn = -foot.fold * (isFront ? 1.55 : 0.75) + (foot.x ?? 0) * 0.09;
-    const tip = [leg.tip[0] + foot.x, foot.y];
+    const upper = boneDict[`upper${number}`];
+    upper.getWorldPosition(hipSpot).applyMatrix4(inverse);
+    const [down, out] = [atY - hipSpot.y, atZ - hipSpot.z];
+    const roll = clamp(Math.atan2(-out, Math.max(1, -down)), -0.75, 0.75);
+    const shoulder = [hipSpot.x, hipSpot.y];
+    const footTurn = -fold * (isFront ? 1.3 : 0.9);
+    const cannonTurn = -fold * (isFront ? 1.55 : 0.75) + (atX - leg.tip[0]) * 0.09;
+    const tip = [atX, hipSpot.y - Math.hypot(down, out)];
     const fetlock = gap(turnAbout(gap(leg.fetlock, leg.tip), footTurn), tip);
     const ankle = gap(turnAbout(gap(leg.ankle, leg.fetlock), cannonTurn), fetlock);
     const long = Math.hypot(...gap(leg.hip, leg.knee));
@@ -311,33 +321,30 @@ export function buildStag(random, {muscle, steel, tip, surge, iris, buildRose}) 
     const knee = sum(shoulder, turnAbout([long, 0], upperAngle));
     const upperTurn = upperAngle - angleOf(gap(leg.hip, leg.knee));
     const foreTurn = angleOf(gap(knee, sum(shoulder, turnAbout([far, 0], angleOf(reach))))) - angleOf(gap(leg.knee, leg.ankle));
-    boneDict[`upper${number}`].rotation.z = upperTurn - above;
+    upper.parent.getWorldQuaternion(aboveTurn).premultiply(groupTurn);
+    upper.quaternion.copy(aboveTurn.invert()).multiply(rollTurn.setFromAxisAngle(AHEAD, roll)).multiply(planeTurn.setFromAxisAngle(SIDEWAYS, upperTurn));
     boneDict[`fore${number}`].rotation.z = foreTurn - upperTurn;
     boneDict[`cannon${number}`].rotation.z = cannonTurn - foreTurn;
     boneDict[`foot${number}`].rotation.z = footTurn - cannonTurn;
   }
 
-  // `pose`: {lift, pitch, arch, neck, nod, yaw, tail, feet: [{x, y, fold} of front right, front left, hind right, hind left]}
-  function pose({lift = 0, pitch = 0, arch = 0, neck = 0, nod = 0, yaw = 0, tail = 0, breath = 0, feet}) {
+  // `pose`: {lift, pitch, arch, neck, nod, yaw, twist (the head rolls), bend (the spine towards a side), lag (the hindquarters trail), tail,
+  // feetAt: [[x, y, z, fold] of front right, front left, hind right, hind left], or feet: [{x, y, fold}] counted from their usual places}
+  function pose({lift = 0, pitch = 0, arch = 0, neck = 0, nod = 0, yaw = 0, twist = 0, bend = 0, lag = 0, tail = 0, breath = 0, feet, feetAt}) {
     const root = boneDict.root;
-    const rootSpot = [BONES.root[0], BONES.root[1] + lift];
-    root.position.set(rootSpot[0], rootSpot[1], 0);
-    root.rotation.z = pitch;
-    boneDict.spine.rotation.z = arch;
-    boneDict.chest.rotation.z = -arch * 0.6;
+    root.position.set(BONES.root[0], BONES.root[1] + lift, 0);
+    root.rotation.set(0, lag, pitch);
+    boneDict.spine.rotation.set(0, bend * 0.5 - lag, arch);
+    boneDict.chest.rotation.set(0, bend * 0.5, -arch * 0.6);
     boneDict.chest.scale.set(1, 1 + breath * 0.025, 1 + breath * 0.05);
     boneDict.neck1.rotation.set(0, yaw * 0.35, neck * 0.6);
     boneDict.neck2.rotation.set(0, yaw * 0.3, neck * 0.4);
-    boneDict.head.rotation.set(0, yaw * 0.35, nod);
+    boneDict.head.rotation.set(twist, yaw * 0.35, nod);
     boneDict.tail.rotation.z = tail;
-    const spineSpot = sum(rootSpot, turnAbout(gap(BONES.root, BONES.spine), pitch));
-    const chestSpot = sum(spineSpot, turnAbout(gap(BONES.spine, BONES.chest), pitch + arch));
-    const chestTurn = pitch + arch * 0.4;
-    feet.forEach((foot, number) => {
-      const isFront = LEGS[number].bend < 0;
-      const shoulder = isFront ? sum(chestSpot, turnAbout(gap(BONES.chest, LEGS[number].hip), chestTurn)) : sum(rootSpot, turnAbout(gap(BONES.root, LEGS[number].hip), pitch));
-      placeLeg(number, shoulder, isFront ? chestTurn : pitch, foot);
-    });
+    group.updateMatrixWorld(true);
+    inverse.copy(group.matrixWorld).invert();
+    group.getWorldQuaternion(groupTurn).invert();
+    (feetAt ?? feet.map((foot, number) => [LEGS[number].tip[0] + foot.x, foot.y, LEGS[number].z * LEGS[number].side, foot.fold])).forEach((target, number) => placeLeg(number, target));
     group.updateMatrixWorld(true);
   }
 
@@ -345,7 +352,8 @@ export function buildStag(random, {muscle, steel, tip, surge, iris, buildRose}) 
   // Where a point of the head is in the world now
   const headSpot = (point, into = new THREE.Vector3()) => into.set(point[0] - BONES.head[0], point[1] - BONES.head[1], point[2]).applyMatrix4(boneOf.matrixWorld);
 
-  return {group, pose, headSpot, boneDict, roseList, eyeMaterial, field};
+  return {group, pose, headSpot, boneDict, roseList, eyeMaterial, field, antlers, onBone};
 }
 
 export const LEG_LATE = LEGS.map((leg) => leg.late);
+export const HOOVES = LEGS.map((leg) => [leg.tip[0], leg.z * leg.side]);        // where each hoof usually stands: [ahead, to the side]

@@ -1,31 +1,28 @@
 // Two colossal stags of steel thorns, red roses in the antlers of one and white in the other's, love and fight each other in a snowy valley
-// over a glass heart that beats with the song. A hedge of roses round the lake shows the sound, thorn vines race over the ice on the strong
-// beats, and petals come off with every blow. In the loud parts come three extreme events, in an order `random` picks: the clash (the stags
-// charge and lock antlers), the briar (a forest of thorns shoots up and carries the lens through it) and the heartfire (the heart bursts and
-// both stags burn). The stags are towers: pines stand no higher than their knees, mist drifts at their chests, birds are dots round the
-// antlers and snow slides off the mountains when they stamp. Each calm view has one small guest. PJ ABSI is cut into an old stone at the shore.
+// over a glass heart that beats with the song. They walk the ring side by side, lower their heads and lock antlers above the heart, and then the
+// two foreheads stay at one spot while the bodies circle, push, wring and rear (kit/thorns-fight.js). A hedge of roses round the lake shows the
+// sound, thorn vines race over the ice on the strong beats, and petals and sparks come off with every blow. In the loud parts come three of five
+// extreme effects, picked by `random` (kit/thorns-extremes.js): the heart breaks, the antlers grow into a cathedral of thorns, the briar lifts the
+// ring above the clouds, the lake breaks, or the two become one giant. PJ ABSI is cut into an old stone at the shore.
 import * as THREE from "three";
-import {buildBirds, buildBriar, buildFlames, buildHalo, buildMist, buildShock, buildSlabs, buildSteam} from "../kit/thorns-events.js";
+import {buildBirds, buildHalo, buildMist, buildSteam} from "../kit/thorns-events.js";
+import {EXTREMES, EXTREME_PEAK, buildExtremes} from "../kit/thorns-extremes.js";
+import {LOCK_HIGH, buildFight} from "../kit/thorns-fight.js";
 import {RED, WHITE, buildHedge, buildPetalMaterial, buildPetals, buildRacers, buildRoseShape} from "../kit/thorns-flora.js";
 import {buildGuests} from "../kit/thorns-guests.js";
 import {buildHeart} from "../kit/thorns-heart.js";
-import {BROW, CROWN, EYE, LEG_LATE, NOSE, buildStag, buildSurge} from "../kit/thorns-stag.js";
+import {BROW, CROWN, EYE, HOOVES, NOSE, buildStag, buildSurge} from "../kit/thorns-stag.js";
 import {MOODS, buildSky, buildWorld, groundAt} from "../kit/thorns-world.js";
 import {buildRandom, clamp, mix, smooth} from "../kit/song.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 
-const HIT = 10.4;            // from the middle to each stag when their antlers strike
-const APART = 14.2;          // between two blows
-const CLOSE = 9.2;           // forehead to forehead
 const SHOT_BEATS = 8;
-const EVENT_S = {clash: 11, briar: 13, heartfire: 11};
-const EVENT_MOOD = {clash: "fire", briar: "green", heartfire: "red"};
+const EVENT_S = {heart: 11, antlers: 12, briar: 13, lake: 11, giant: 12};
 const MOOD_FROM = [[0, "night"], [13, "red"], [30, "green"], [52, "fire"], [68, "blizzard"], [84, "night"], [96, "blizzard"], [107, "green"], [116.2, "fire"],
                    [131, "blizzard"], [147, "green"], [160, "night"], [167, "dawn"]];
 const CLOSE_PARTS = [[29, 41.5], [111.9, 116.3], [164.8, 171]];        // "Closer / Hold me", and the quiet gaps
 const HEART_AT = new THREE.Vector3(0, 3.9, 0);
 const HEART_BOX = [[3.9, 0.2, 0], [-3.9, 0.2, 0], [0, 0.2, 3.9], [0, 0.2, -3.9], [0, 8.4, 0]].map((spot) => new THREE.Vector3(...spot));       // the cage, so no view cuts it off
-const STEP_ORDER = [0, 2, 3, 1];      // which hoof is lifted after which
 
 export function buildThorns({renderer, song, random}) {
   renderer.shadowMap.enabled = true;
@@ -43,40 +40,39 @@ export function buildThorns({renderer, song, random}) {
     return {number, age: age < 0 ? 9 : age, power: age < 0 ? 0 : pulseList[number].s};
   };
 
-  // 0. The extreme events: at three places of the loud time, in an order of chance
-  const spanList = song.findExtremeSpans();
-  const loudSeconds = spanList.reduce((sum, span) => sum + span.to - span.from, 0);
-  const findLoud = (share) => {
-    let left = share * loudSeconds;
-    for (const span of spanList) {
-      if (left < span.to - span.from) return {t: span.from + left, to: span.to};
-      left -= span.to - span.from;
-    }
-    return {t: song.seconds - 30, to: song.seconds - 5};
-  };
-  const nameList = ["clash", "briar", "heartfire"].map((name) => [random(), name]).sort().map(([, name]) => name);
+  // 0. The extreme effects: three of the five, at three places of the loudest time, none in a calm part
+  const spanList = song.findExtremeSpans(0.9);
+  const loudest = spanList.reduce((sum, span) => sum + span.to - span.from, 0);
+  const picked = EXTREMES.map((name) => [random(), name]).sort().map(([, name]) => name).slice(0, 3);
   const chance = buildRandom(Math.floor(random() * 1e6) + 1);      // the views have their own run of chance, so a changed shape moves no view
-  const eventList = [0.29, 0.585, 0.83].map((share, number) => {
-    const name = nameList[number];
-    const spot = findLoud(share);
-    const from = nearestPulse(Math.max(0, Math.min(spot.t, spot.to - EVENT_S[name])));
-    const event = {name, from, to: nearestPulse(from + EVENT_S[name])};
-    event.hit = nearestPulse(from + (name === "clash" ? 4.8 : name === "heartfire" ? 3 : 8));
-    return event;
+  const eventList = [];
+  // one after the other through the loudest time, a breath between them; a song with little of it starts the first one earlier
+  const needed = picked.reduce((sum, name) => sum + EVENT_S[name] + 4, 0);
+  let cursor = Math.min(spanList[0]?.from ?? song.seconds, song.seconds - needed - 4);
+  picked.forEach((name) => {
+    const long = EVENT_S[name];
+    let from = cursor;
+    for (const [calmFrom, calmTo] of CLOSE_PARTS) if (from < calmTo && from + long > calmFrom) from = calmTo + 0.5;       // into no calm part
+    for (const span of spanList) if (from >= span.to - 4) from = Math.max(from, spanList.find((next) => next.from >= span.to)?.from ?? from);
+    from = Math.min(from, song.seconds - long - 2);
+    cursor = from + long + 4;
+    const hit = nearestPulse(from + EXTREME_PEAK[name]);
+    eventList.push({name, from: hit - EXTREME_PEAK[name], to: Math.min(song.seconds - 1, hit - EXTREME_PEAK[name] + long), hit, long});
   });
+  console.log(`thorns: ${loudest.toFixed(0)} s at 0.9 of the peak, spans ${spanList.map((span) => `${span.from.toFixed(1)}-${span.to.toFixed(1)}`).join(" ")};${eventList.map((event) => `${event.name} ${event.from.toFixed(1)}-${event.to.toFixed(1)} peak ${event.hit.toFixed(1)}`).join(", ")}`);
   const eventAt = (t) => eventList.find((event) => t >= event.from && t < event.to);
   const isClose = (t) => !eventAt(t) && CLOSE_PARTS.some(([from, to]) => t >= from && t < to);
 
-  // 1. The blows: on every fourth beat of the fight, the eighth harder
-  const strikeList = [];
-  pulseList.forEach(({t, s}, number) => {
-    if (number % 4 || t < 11.5 || t > song.seconds - 6 || isClose(t) || eventList.some((event) => t > event.from - 1.2 && t < event.to + 1.2)) return;
-    strikeList.push({t, s, hard: number % 8 === 0});
-  });
+  // 1. The fight, laid out once
+  const fight = buildFight({pulseList, random: buildRandom(Math.floor(random() * 1e6) + 1), seconds: song.seconds, calmList: CLOSE_PARTS});
+  const strikeList = fight.strikeList.filter(({t}) => t < song.seconds - 4 && !eventList.some((event) => t > event.from - 0.5 && t < event.to + 0.5));
+  const strikeSpot = strikeList.map(({t}) => fight.read(t).centre);
+  console.log(`thorns moves: ${fight.moveList.map((move) => `${move.t.toFixed(1)} ${move.name}`).join(", ")}`);
 
-  // 2. The world
+  // 2. The world. `ring` holds all that stands on it, so the briar can lift it
   const world = buildWorld(random);
-  scene.add(world.group);
+  const ring = new THREE.Group();
+  scene.add(world.group, ring);
   scene.fog = new THREE.FogExp2(0x0e1a2e, 0.004);
   const environmentDict = {};
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -98,7 +94,6 @@ export function buildThorns({renderer, song, random}) {
   }
   const hemisphere = new THREE.HemisphereLight(0x56627a, 0x101216, 1.3);
   const key = new THREE.DirectionalLight(0xd0dcf0, 2.4);       // low, so the shadows lie long over the snow
-  key.position.set(52, 24, 26);
   key.target.position.set(0, 6, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -108,261 +103,275 @@ export function buildThorns({renderer, song, random}) {
   const rim = new THREE.DirectionalLight(0x5a86d8, 3);       // the colour of a mood comes from this one side
   rim.target.position.set(0, 6, 0);
   const heartLight = new THREE.PointLight(0xff1a30, 0, 26, 1.6);
-  heartLight.position.set(0, 4.2, 0);
-  const flashLight = new THREE.PointLight(0xffa050, 0, 120, 1.3);
-  scene.add(hemisphere, key, key.target, rim, rim.target, heartLight, flashLight);
+  const flashLight = new THREE.PointLight(0xffa050, 0, 140, 1.2);
+  scene.add(hemisphere, key, key.target, rim, rim.target, flashLight);
+  ring.add(heartLight);
 
   // 3. The stags and the heart
   const roseShape = buildRoseShape(28, 6, 6);
   const roseGlow = [{value: 0.2}, {value: 0.1}];
   const roseMaterial = [RED, WHITE].map((colour, number) => buildPetalMaterial(colour.clone(), roseGlow[number]));
   const surgeList = [buildSurge(0xff1c30), buildSurge(0xff3448)];
+  const makeRose = (material) => (wide) => {
+    const rose = new THREE.Mesh(roseShape, material);
+    rose.scale.setScalar(wide);
+    rose.userData.size = wide;
+    return rose;
+  };
   const stagList = [0, 1].map((number) => {
     const stag = buildStag(random, {muscle: number ? 0x171a24 : 0x140e14, steel: number ? 0xb4c2da : 0x8e96b0, tip: number ? 0xf4faff : 0xecdce4, surge: surgeList[number],
-      iris: number ? "#5cc8ff" : "#ff8a20",
-      buildRose: (wide) => {
-        const rose = new THREE.Mesh(roseShape, roseMaterial[number]);
-        rose.scale.setScalar(wide);
-        rose.userData.size = wide;
-        return rose;
-      }});
-    scene.add(stag.group);
+      iris: number ? "#5cc8ff" : "#ff8a20", buildRose: makeRose(roseMaterial[number])});
+    ring.add(stag.group);
     return stag;
   });
   const heart = buildHeart(random);
-  heart.group.position.copy(HEART_AT);
-  scene.add(heart.group);
+  ring.add(heart.group);
 
-  // 4. Roses, vines, petals, sparks
+  // the one giant the two become: larger, with a second pair of antlers, roses of both colours
+  let giantSurge = null;
+  const buildGiantStag = () => {
+    giantSurge = buildSurge(0x66a8ff);
+    let made = 0;
+    const stag = buildStag(random, {muscle: 0x141826, steel: 0x9fb0d4, tip: 0xf4faff, surge: giantSurge, iris: "#bfe8ff", buildRose: (wide) => makeRose(roseMaterial[(made += 1) % 2])(wide)});
+    const pivot = new THREE.Vector3(5.8, 14.8, 0);
+    const second = new THREE.Group();
+    second.position.copy(pivot);
+    const antlers = new THREE.Mesh(stag.antlers.geometry, stag.antlers.material);
+    antlers.position.copy(pivot).negate();
+    second.add(antlers);
+    second.rotation.z = 0.75;
+    second.scale.set(0.85, 0.85, 1.5);
+    stag.onBone("head", second);
+    const group = new THREE.Group();
+    group.add(stag.group);
+    stag.group.position.set(2.5, 0, 0);                  // so that his middle stands over the heart
+    stag.group.scale.setScalar(2.5);
+    group.rotation.y = -Math.PI / 2 + 0.85;
+    const rear = (share, beat) => {
+      const paw = Math.sin(beat.t * 7);
+      const feetAt = HOOVES.map(([x, z], leg) => (leg < 2 ? [x + share * (1.6 + paw * (leg ? -0.7 : 0.7)), share * (4.4 + paw * (leg ? -1 : 1)), z, share] : [x, 0, z * 1.25, 0]));
+      stag.pose({pitch: share * 0.6, lift: share * 2.3 - 0.2, neck: mix(-0.35, 0.12, share), nod: mix(-0.3, -0.45, share), tail: share * 0.6, feetAt});
+      giantSurge.uTime.value = beat.t;
+      giantSurge.uFront.value = beat.age * 34 - 1;
+      giantSurge.uPower.value = beat.pulse;
+      giantSurge.uBlaze.value = 0;
+    };
+    return {group, rear};
+  };
+  const extremes = buildExtremes(random, picked.includes("giant") ? buildGiantStag() : null, picked);
+  scene.add(extremes.group);
+
+  // 4. Roses, vines, petals, sparks, snow
   const hedge = buildHedge(random);
   const strongList = pulseList.filter((pulse, number) => number % 4 === 0 && pulse.t > 4 && pulse.s > 0.45);
   const racers = buildRacers(random, strongList);
-  const burstList = strikeList.map(({t, hard}) => ({t, x: 0, y: 13, z: 0, count: hard ? 50 : 22, speed: hard ? 15 : 10, red: 0.7, size: 0.45}));
-  for (const event of eventList) {
-    if (event.name === "clash") burstList.push({t: event.hit, x: 0, y: 13, z: 0, count: 260, speed: 36, red: 0.7, size: 0.45});
-    if (event.name === "heartfire") burstList.push({t: event.hit, x: 0, y: 5, z: 0, count: 300, speed: 24, red: 0.8, size: 0.5});
-    if (event.name === "briar") burstList.push({t: event.from + 0.2, x: 0, y: 2, z: 14, count: 260, speed: 24, red: 0.6, size: 0.55}, {t: event.hit, x: 0, y: 12, z: 0, count: 260, speed: 26, red: 0.6, size: 0.55});
-  }
+  const burstList = strikeList.map(({t, hard}, number) => ({t, x: strikeSpot[number][0], y: LOCK_HIGH + 2, z: strikeSpot[number][1], count: hard ? 90 : 26, speed: hard ? 18 : 10, red: 0.7, size: 0.45}));
+  for (const event of eventList) burstList.push({t: event.hit, x: 0, y: event.name === "giant" ? 30 : 12, z: 0, count: 260, speed: 34, red: 0.7, size: 0.5});
   burstList.sort((one, two) => one.t - two.t);
   const petals = buildPetals(random, burstList);
-  const sparkList = strikeList.map(({t, hard}) => ({t, x: 0, y: 13.4, z: 0, colour: "#ffd9a8", count: hard ? 110 : 50, speed: hard ? 26 : 17, life: 0.7, size: hard ? 0.45 : 0.32}));
-  for (const event of eventList) {
-    for (const [colour, count, speed] of [["#ffe2b0", 240, 44], ["#ff4a20", 200, 30]]) {
-      if (event.name === "heartfire") sparkList.push({t: event.hit, x: 0, y: 5, z: 0, colour, count, speed, life: 1.8, size: 0.45});
-    }
-  }
+  const sparkList = strikeList.flatMap(({t, hard}, number) => {
+    const at = {t, x: strikeSpot[number][0], y: LOCK_HIGH + 0.6, z: strikeSpot[number][1]};
+    const small = {...at, colour: "#ffd9a8", count: hard ? 190 : 60, speed: hard ? 30 : 17, life: hard ? 1.1 : 0.7, size: hard ? 0.5 : 0.32};
+    return hard ? [small, {...at, colour: "#ff5a20", count: 90, speed: 18, life: 1.4, size: 0.4}] : [small];
+  });
   const sparks = buildSparks(sparkList, random, {drag: 1.6, fall: 10});
-  scene.add(hedge.group, racers.group, petals.group, sparks);
-
-  // 5. Fire, steam, shock, ice, briar, guests
-  const flames = buildFlames(700);
+  const guests = buildGuests();
   const steam = buildSteam(160);
   steam.uniforms.uTint.value.setRGB(0.2, 0.25, 0.34);
-  const shock = buildShock();
-  const slabs = buildSlabs(random);
-  const briar = buildBriar(random);
-  const guests = buildGuests();
-  const snowDust = buildSteam(420);                  // snow that the hooves and the sliding slopes throw up
-  snowDust.uniforms.uTint.value.setRGB(0.2, 0.23, 0.3);
+  const snowDust = buildSteam(900);                  // snow that the hooves and the sliding slopes throw up
   const mist = buildMist(80);
   const birds = buildBirds(random);
   const halo = buildHalo();
-  scene.add(flames.mesh, steam.mesh, snowDust.mesh, mist.mesh, birds.mesh, halo.mesh, shock.group, slabs.mesh, briar.group, guests.group);
+  // the torn snow and scratched ice where their hooves came down
+  const tracks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x05060c, transparent: true, opacity: 0.55, depthWrite: false}), 260);
+  const chips = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({color: 0xaebbd4, roughness: 0.6, flatShading: true}), 900);
+  for (const mesh of [tracks, chips]) mesh.frustumCulled = false;
+  ring.add(hedge.group, racers.group, petals.group, sparks, guests.group, steam.mesh, snowDust.mesh, birds.mesh, halo.mesh, tracks, chips);
+  scene.add(mist.mesh);
   const seedList = Array.from({length: 1000}, () => [random(), random(), random()]);
 
-  // 6. The views: a new one on every eighth beat; far, middle and near take turns, and calm views bring one guest each
-  const FAR = ["wide", "moon", "low"], MID = ["profile", "low", "over"], NEAR = ["antlers", "heart", "eye", "vine", "heart"];
-  const startList = pulseList.filter((pulse, number) => number % SHOT_BEATS === 0).map((pulse) => pulse.t);
-  const cutList = [0, ...startList.filter((t) => t > 1.5 && !eventList.some((event) => t > event.from - 1.6 && t < event.to + 1.2))];
+  // 5. The views: a new one with every move, so a cut falls on a blow
+  const VIEWS = ["circle", "wide", "lock", "above", "circle", "hoof", "heart", "lock", "moon", "wide", "above", "circle", "stone"];
+  const CALM_VIEWS = ["lock", "heart", "circle", "above"];       // no eye: forehead to forehead the other one's antlers stand before it
+  let bag = [];
+  const draw = () => {
+    if (!bag.length) bag = VIEWS.map((name) => [chance(), name]).sort().map(([, name]) => name);
+    return bag.shift();
+  };
+  const cutList = [0, 4.2, 8.1, ...fight.moveList.map((move) => move.t)];
   for (const event of eventList) cutList.push(event.from, event.to);
-  for (const [from] of CLOSE_PARTS) cutList.push(nearestPulse(from));
   cutList.sort((one, two) => one - two);
-  const bags = [[], [], []];
-  const draw = (tier, list) => {
-    if (!bags[tier].length) bags[tier] = list.map((name) => [chance(), name]).sort().map(([, name]) => name);
-    return bags[tier].shift();
-  };
-  let guestBag = [];
-  const nextGuest = () => {
-    if (!guestBag.length) guestBag = ["fox", "deer", "stone"].map((name) => [chance(), name]).sort().map(([, name]) => name);
-    return guestBag.shift();
-  };
-  let tier = 0;
   let calmCount = 0;
+  let last = "";
   const shotList = cutList.filter((t, number) => !number || t - cutList[number - 1] > 0.8).map((t, number) => {
-    const event = eventList.find((item) => Math.abs(t - item.from) < 0.01);
     const shot = {t, side: chance() < 0.5 ? -1 : 1, who: chance() < 0.5 ? 0 : 1, turn: chance()};
-    if (event) return {...shot, name: event.name, event};
-    const loud = song.read(song.intensity, t + 1.5);
-    calmCount += 1;
-    // a guest comes where the song breathes, and now and then in between: a small one inside a far or middle view, or the stone
-    let guest = null;
-    if (number > 2 && (loud < 0.45 || calmCount >= 4)) {
-      calmCount = 0;
-      guest = nextGuest();
-      if (guest === "stone") return {...shot, name: guest};
-      tier = chance() < 0.5 ? 0 : 1;
-      return {...shot, guest, name: draw(tier, tier ? MID : FAR)};
-    }
-    tier = number === 0 ? 0 : (tier + 1 + (chance() < 0.25 ? 1 : 0)) % 3;
-    if (number === 0) return {...shot, name: "moon"};
-    const list = [FAR, MID, NEAR][tier];
-    let name = draw(tier, list);
-    if (isClose(t + 0.5)) name = tier === 2 ? "antlers" : tier === 1 ? "over" : name;
-    if (name === "eye" && isClose(t + 3)) name = "antlers";       // forehead to forehead the other one's antlers would stand before the eye
-    return {...shot, name};
+    if (number < 3) return {...shot, name: ["moon", "wide", "circle"][number]};
+    let name = isClose(t + 0.5) ? CALM_VIEWS[(calmCount += 1) % CALM_VIEWS.length] : draw();
+    if (name === last) name = draw();
+    last = name;
+    // a small guest runs through every third far view
+    const guest = (name === "wide" || name === "circle") && chance() < 0.4 ? (chance() < 0.5 ? "fox" : "deer") : null;
+    return {...shot, name, guest};
   });
   const shotAt = (t) => shotList.findLast((shot) => shot.t <= t) ?? shotList[0];
-  // 7. What the stags do at a moment: how far from the middle, how the pair is turned, and each one's pose
-  const readFeet = (t, beat, many, restless) => Array.from({length: 4}, (_, leg) => {
-    // a slow heavy step: over two beats one hoof rises and stamps down on the second
-    const step = Math.floor(beat.number / 2);
-    const from = pulseList[step * 2].t;
-    const next = pulseList[step * 2 + 2]?.t ?? from + 0.9;
-    const share = clamp((t - from) / Math.max(0.4, next - from));
-    const lifts = (step + STEP_ORDER[leg] + many) % 4 === 0;
-    const up = lifts ? Math.sin(Math.PI * share ** 1.5) * restless : 0;
-    return {x: up * 0.6, y: up * (leg < 2 ? 2 : 1), fold: up * (leg < 2 ? 0.8 : 0.4)};
+  console.log(`thorns views: ${shotList.map((shot) => `${shot.t.toFixed(1)} ${shot.name}`).join(", ")}`);
+
+  // What each extreme effect leaves on the ring until the song ends: cracks, charred flakes or fallen thorns
+  const hash = (k) => (((Math.sin(k * 12.9898) * 43758.5453) % 1) + 1) % 1;
+  const traces = eventList.map((event, number) => {
+    const cracked = event.name === "lake" || event.name === "giant";
+    const count = cracked ? 9 * 12 : event.name === "heart" ? 420 : 110;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({color: cracked ? 0x05060a : event.name === "heart" ? 0x0b0708 : 0x3a2415, roughness: 0.9}), count);
+    const part = new THREE.Object3D();
+    const tip = [0, 0];
+    let way = 0;
+    for (let k = 0; k < count; k += 1) {
+      const seed = number * 1000 + k;
+      if (cracked) {
+        // nine jagged cracks running out from under the heart, thinner towards their ends
+        if (k % 12 === 0) {
+          way = (k / 12) * 0.698 + hash(seed) * 0.4;
+          [tip[0], tip[1]] = [Math.cos(way) * 3, Math.sin(way) * 3];
+        }
+        const turn = way + (hash(seed + 1) - 0.5) * 1.5;
+        const long = 1.4 + hash(seed + 2) * 0.9;
+        part.position.set(tip[0] + Math.cos(turn) * long * 0.5, 0.2, tip[1] + Math.sin(turn) * long * 0.5);
+        part.rotation.set(0, -turn, 0);
+        part.scale.set(long * 1.12, 0.1, 0.75 * (1 - (k % 12) / 13));
+        tip[0] += Math.cos(turn) * long;
+        tip[1] += Math.sin(turn) * long;
+      } else {
+        const [turn, far] = [hash(seed) * 6.283, 4 + Math.sqrt(hash(seed + 1)) * 15];
+        part.position.set(Math.cos(turn) * far, 0.26, Math.sin(turn) * far);
+        part.rotation.set(0, hash(seed + 2) * 6.283, 0);
+        if (event.name === "heart") part.scale.set(0.3 + hash(seed + 3) * 0.8, 0.14, 0.3 + hash(seed + 4) * 0.6);
+        else part.scale.set(1.2 + hash(seed + 3) * 2.6, 0.22, 0.22);
+      }
+      part.updateMatrix();
+      mesh.setMatrixAt(k, part.matrix);
+    }
+    mesh.visible = false;
+    scene.add(mesh);
+    return {mesh, from: event.to - 1};
   });
 
-  function readDance(t) {
+  // 6. The stags: the fight says where their foreheads are, how they hold themselves and where their hooves stand
+  const browSpot = new THREE.Vector3();
+  const lerpAngle = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
+
+  // `mod`: what an extreme effect does to them
+  function placeStags(t, state, mod, event) {
     const beat = beatAt(t);
     const nod = beat.power * Math.exp(-beat.age * 7);
-    const turn = 0.42 * Math.sin(t * 0.085) + 0.12 * Math.sin(t * 0.23);
-    const next = strikeList.find((strike) => strike.t > t);
-    const last = strikeList.findLast((strike) => strike.t <= t);
-    const till = next ? next.t - t : 9;
-    const since = last ? t - last.t : 9;
-    // fight: recoil after a blow, pace, then lunge so that the antlers meet on the beat
-    const fighting = smooth(3.2, 1.8, till) + smooth(2.6, 1.4, since) > 0 ? 1 : 0;
-    const lunge = smooth(0.55, 0, till);
-    const clash = Math.max(lunge, Math.exp(-since * 3.4));
-    const recoil = smooth(0, 0.45, since);
-    let far = mix(APART, HIT, clash);
-    let neck = mix(-0.2, -0.86, clash) - nod * 0.07;
-    let head = mix(-0.08, -0.42, clash) + nod * 0.06 + Math.exp(-since * 2.5) * Math.sin(since * 16) * 0.12 * recoil;
-    let restless = 1 - clash;
-    let pitch = -0.04 * clash;
-    let lift = -0.35 * clash - nod * 0.18;
-    let yaw = 0.1 * Math.sin(t * 0.7) * (1 - clash);
-    if (!fighting) { far = APART; neck = -0.3; head = -0.15; }
-    // the opening: they come from far off
-    const coming = smooth(11.5, 0.5, t);
-    far = mix(far, 17.5, coming);
-    neck = mix(neck, -0.05 - nod * 0.12, coming);
-    // close: forehead to forehead, then apart and up on their hind legs
-    for (const [from, to] of CLOSE_PARTS) {
-      const near = smooth(from - 0.2, from + 1.8, t) * smooth(to + 0.6, to - 0.5, t);
-      const breaking = from < 50 ? smooth(to - 2.4, to - 1.6, t) * smooth(to + 0.6, to - 0.4, t) : 0;
-      if (near <= 0) continue;
-      far = mix(far, CLOSE + 0.2 * Math.sin(t * 1.3), near) + breaking * 6;
-      neck = mix(neck, -0.62 + 0.05 * Math.sin(t * 1.1), near) + breaking * 0.8;
-      head = mix(head, -0.62, near) + breaking * 0.55;
-      yaw = mix(yaw, 0.16 + 0.07 * Math.sin(t * 0.9), near);
-      restless *= 1 - near * 0.85;
-      pitch += breaking * 0.42;
-      lift += breaking * 0.9;
-    }
-    const stags = [0, 1].map((number) => {
-      const feet = readFeet(t, beat, number * 2, restless);
-      const rear = clamp(pitch / 0.42);
-      if (rear > 0.02) for (const leg of [0, 1]) feet[leg] = {x: rear * (1.2 + Math.sin(t * 9 + leg * 2) * 0.5), y: rear * (3.4 + Math.sin(t * 9 + leg * 2) * 0.7), fold: rear};
-      return {far, pose: {feet, lift, pitch, neck, nod: head, yaw, arch: 0.03 * clash, tail: nod * 0.5, breath: Math.sin(t * 2.2 + number)}};
-    });
-
-    return {turn, stags};
-  }
-
-  // The charge: back off, stamp, gallop, leap, lock and push
-  function readClash(event, t, dance) {
-    const run = t - (event.hit - 1.7);
-    const since = t - event.hit;
-    const beat = beatAt(t);
-    const nod = beat.power * Math.exp(-beat.age * 7);
-    const back = smooth(event.from, event.from + 2.2, t);
-    const charge = clamp(run / 1.7);
-    const stags = [0, 1].map((number) => {
-      const start = isTall ? 29 : 19;       // a wide picture keeps them near enough to fill it
-      let far = mix(dance.stags[number].far, start, back);
-      let pose = {feet: readFeet(t, beat, number * 2, 1.4 * back), lift: -0.3 - nod * 0.2, pitch: -0.03, neck: -0.45 * back - nod * 0.1, nod: -0.3 * back, yaw: 0};
-      if (run > 0 && since < 0) {
-        far = mix(start, HIT, charge ** 1.7);
-        const stride = run * 7.5;
-        const leap = smooth(1.15, 1.7, run);
-        pose = {lift: Math.abs(Math.sin(stride)) * 0.8 * (1 - leap) + Math.sin(leap * Math.PI * 0.62) * 2.6, pitch: Math.sin(stride) * 0.1 * (1 - leap) + Math.sin(leap * Math.PI) * 0.22,
-                neck: -0.9, nod: -0.45, arch: Math.sin(stride) * 0.06, tail: 0.6,
-                feet: LEG_LATE.map((late, leg) => {
-                  const phase = stride + late * Math.PI * 2 * 0.5 + (leg < 2 ? 0 : Math.PI);
-                  return {x: mix(Math.cos(phase) * 2.2, leg < 2 ? 2 : -2.4, leap), y: mix(Math.max(0, Math.sin(phase)) * 2.2, leg < 2 ? 3 : 2, leap), fold: mix(Math.max(0, Math.sin(phase)), leg < 2 ? 0.9 : 0.25, leap)};
-                })};
-      } else if (since >= 0) {
-        const settle = smooth(0, 0.35, since);
-        const part = smooth(event.to - 2.4, event.to - 0.6, t);
-        // locked at the antlers, their two faces apart, so both heads read
-        far = mix(HIT + 0.55, APART, part) + Math.sin(since * 2.3) * 0.4 * (1 - part) * (number ? -1 : 1);
-        pose = {lift: mix(2, -0.7 - nod * 0.3, settle) * (1 - part), pitch: -0.1 * (1 - part), neck: mix(-0.92, -0.25, part), nod: mix(-0.45, -0.1, part) + Math.sin(since * 21) * 0.1 * Math.exp(-since),
-                yaw: Math.sin(since * 3.1) * 0.12 * (1 - part),
-                feet: LEG_LATE.map((_, leg) => ({x: (leg < 2 ? 0.9 : -1.3) * (1 - part), y: leg < 2 ? mix(2.4, 0, settle) : mix(1.6, 0, settle), fold: (1 - settle) * 0.6}))};
+    stagList.forEach((stag, i) => {
+      const own = state.stags[i];
+      let values = {...own.values};
+      let [ax, az] = own.anchor;
+      let {yaw, headTurn} = own;
+      let y = null;
+      let leaping = 0;
+      let feet = fight.hooves(t, i);
+      // apart and up: the heart is breaking between them
+      const back = mod.stagBack ?? 0;
+      const rear = Math.max(values.rear, mod.stagRear ?? 0);
+      ax -= Math.cos(yaw) * back;
+      az += Math.sin(yaw) * back;
+      if (back > 0) {
+        const share = clamp(back / 4);
+        values.neck = mix(values.neck, 0.1, share);
+        values.nod = mix(values.nod, -0.2, share);
+        values.pitch = mix(values.pitch, 0.6 * (mod.stagRear ?? 0), share);
+        values.lift = mix(values.lift, 2.4 * (mod.stagRear ?? 0) - 0.3, share);
+        headTurn *= 1 - share;
       }
-      return {far, pose};
+      // the cathedral: they stand braced forehead to forehead under it and do not turn
+      if (event?.name === "antlers") {
+        const hold = smooth(event.from, event.from + 1.5, t) * smooth(event.to, event.to - 1.5, t);
+        const at = fight.read(event.from).theta + i * Math.PI;
+        const strain = Math.sin(t * 17 + i * 2) * 0.12 * nod;
+        ax = mix(ax, -Math.cos(at) * (0.9 - strain), hold);
+        az = mix(az, Math.sin(at) * (0.9 - strain), hold);
+        yaw = lerpAngle(yaw, at, hold);
+        headTurn *= 1 - hold;
+        values.neck = mix(values.neck, -0.9, hold);
+        values.nod = mix(values.nod, -0.45, hold);
+        values.lift = mix(values.lift, -1.1 - nod * 0.4, hold);
+        values.pitch = mix(values.pitch, -0.08, hold);
+        values.brace = mix(values.brace, 1, hold);
+        values.twist *= 1 - hold;
+        if (hold > 0.5) feet = null;
+      }
+      // the broken lake: from plate to plate, and at the peak both leap to the middle and meet in the air
+      if (mod.leap) {
+        const since = beat.number - findPulse(event.from);
+        const step = Math.floor(since / 2);
+        const inStep = ((since % 2) + clamp(beat.age / 0.5)) / 2;
+        const flight = clamp((inStep - 0.4) / 0.6);
+        const angle = i * Math.PI + 0.6 + (step + flight * flight * (3 - 2 * flight)) * 1.25;
+        const meet = smooth(event.hit - 1.1, event.hit - 0.1, t) * smooth(event.hit + 1.2, event.hit + 0.3, t);
+        const share = mod.leap;
+        const home = angle + Math.PI;
+        ax = mix(ax, mix(Math.cos(angle) * 8, -Math.cos(home) * 0.9, meet), share);
+        az = mix(az, mix(-Math.sin(angle) * 8, Math.sin(home) * 0.9, meet), share);
+        yaw = lerpAngle(yaw, lerpAngle(angle + Math.PI, fight.read(event.hit).theta + i * Math.PI, meet), share);
+        leaping = share * Math.max(Math.sin(Math.PI * flight), meet);
+        y = share * mix(2.4 + Math.sin(Math.PI * flight) * 9, 8.5, meet);
+        values.neck = mix(values.neck, mix(-0.3, -0.85, meet), share);
+        values.nod = mix(values.nod, mix(-0.2, -0.42, meet), share);
+        values.pitch = mix(values.pitch, mix(Math.sin(Math.PI * 2 * flight) * 0.3, 0.12, meet), share);
+        headTurn *= 1 - share;
+        if (share > 0.5) feet = null;
+      }
+      const breath = Math.sin(t * 2.2 + i);
+      const body = {lift: values.lift - nod * 0.2 * (1 - rear), pitch: values.pitch, arch: values.arch, neck: values.neck - nod * 0.06, nod: values.nod + nod * 0.05,
+                    yaw: headTurn, twist: values.twist, bend: values.bend, lag: values.lag, tail: nod * 0.5, breath};
+      const ahead = (leg) => [HOOVES[leg][0] - (leg > 1 ? values.brace * 1.8 : 0), 0, HOOVES[leg][1] * (1 + (leg > 1 ? values.brace * 0.35 : 0)), 0];
+      // first stand him with the body so, then move him until his forehead is where it belongs, then set his hooves
+      stag.group.position.set(0, 0, 0);
+      stag.group.rotation.y = yaw;
+      stag.pose({...body, feetAt: [0, 1, 2, 3].map(ahead)});
+      browSpot.copy(stag.headSpot(BROW));
+      const high = y ?? clamp((LOCK_HIGH - browSpot.y) * 0.7, -1.2, 1.2) * clamp(state.locked) * (1 - rear);
+      // once the heads are apart the body stands by itself, or a head thrown up would drag it across its planted hooves
+      const free = clamp(Math.max(rear * 3, values.back / 1.2, back));
+      const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+      stag.group.position.set(ax - mix(browSpot.x, cos * 9, free), high, az - mix(browSpot.z, -sin * 9, free));
+      const feetAt = [0, 1, 2, 3].map((leg) => {
+        const front = leg < 2;
+        let [x, up, z, fold] = ahead(leg);
+        if (feet) {
+          const [dx, dz] = [feet[leg].x - stag.group.position.x, feet[leg].z - stag.group.position.z];
+          [x, z] = [clamp(dx * cos - dz * sin, x - 4.5, x + 4.5), dx * sin + dz * cos];
+          up = -high + feet[leg].up * 1.8;
+          fold = feet[leg].up * (front ? 0.9 : 0.5);
+        }
+        if (leaping > 0) {
+          x = mix(x, HOOVES[leg][0] + (front ? 1.8 : -2.2), leaping);
+          up = mix(up, front ? 3.6 : 2.2, leaping);
+          fold = mix(fold, front ? 0.9 : 0.3, leaping);
+        }
+        if (front && rear > 0.02) {
+          const paw = Math.sin(t * 9 + leg * 3 + i);
+          x = mix(x, HOOVES[leg][0] + 1.6 + paw * 0.8, rear);
+          up = mix(up, 4.6 + paw * 1.1, rear);
+          fold = mix(fold, 1, rear);
+        }
+        return [x, up, z, fold];
+      });
+      stag.pose({...body, feetAt});
+      stag.group.visible = !mod.stagsGone;
     });
-
-    return {turn: dance.turn * (1 - back), stags};
   }
 
-  // While the heart burns they stand up over it
-  function readFire(event, t, dance) {
-    const since = t - event.hit;
-    const fire = smooth(-0.1, 0.5, since) * smooth(event.to - 0.3, event.to - 2.5, t);
-    const before = smooth(event.from, event.from + 1.4, t) * (since < 0 ? 1 : 0);
-    const beat = beatAt(t);
-    const nod = beat.power * Math.exp(-beat.age * 7);
-    const stags = [0, 1].map((number) => {
-      const paw = (leg) => Math.sin(t * 7 + leg * 2.4 + number);
-      const rear = fire * smooth(0, 0.7, since) * (0.75 + 0.25 * Math.sin(since * 2.2));
-      const feet = readFeet(t, beat, number * 2, 0.8);
-      for (const leg of [0, 1]) if (rear > 0.05) feet[leg] = {x: rear * (1.4 + paw(leg) * 0.6), y: rear * (4 + paw(leg) * 0.9), fold: rear};
-      const pose = dance.stags[number].pose;
-      return {far: mix(mix(dance.stags[number].far, 10, before), 12.6, fire),
-              pose: {...pose, feet, pitch: rear * 0.38, lift: rear * 0.8 - nod * 0.2, neck: mix(mix(pose.neck, -0.75, before), 0.15 + nod * 0.14, fire), nod: mix(mix(pose.nod, -0.4, before), 0.35 - nod * 0.2, fire), yaw: 0.08 * before}};
-    });
-
-    return {turn: dance.turn, stags};
-  }
-
-  function readStags(t) {
-    const dance = readDance(t);
-    const event = eventAt(t);
-    if (event?.name === "clash") return readClash(event, t, dance);
-    if (event?.name === "heartfire") return readFire(event, t, dance);
-    return dance;
-  }
-
-  const axis = new THREE.Vector3();
-  function placeStags(t) {
-    const {turn, stags} = readStags(t);
-    axis.set(Math.cos(turn), 0, -Math.sin(turn));
-    stags.forEach(({far, pose}, number) => {
-      const stag = stagList[number];
-      const way = number ? 1 : -1;
-      // in a tall picture they stand closer, so both are larger in it; where the antlers meet stays the same
-      const stand = isTall && far > HIT ? HIT + (far - HIT) * 0.35 : far;
-      stag.group.position.copy(axis).multiplyScalar(stand * way);
-      stag.group.rotation.y = turn + (number ? Math.PI : 0);
-      stag.pose(pose);
-    });
-
-    return turn;
-  }
-
-  // 8. The camera
+  // 7. The camera
   const eye = camera.position;
   const look = new THREE.Vector3();
   const forward = new THREE.Vector3(), right = new THREE.Vector3(), above = new THREE.Vector3(), away = new THREE.Vector3(), point = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
 
   // Stand in the direction `azimuth`, `high` from the middle of `pointList`, just so far that all of them are in the picture
-  function fit(pointList, azimuth, high, fov, room = 1.08, shift = 0) {
+  function fit(pointList, azimuth, high, fov, room = 1.08) {
     away.set(Math.sin(azimuth) * Math.cos(high), Math.sin(high), Math.cos(azimuth) * Math.cos(high));
     forward.copy(away).negate();
     right.crossVectors(forward, UP).normalize();
@@ -388,106 +397,15 @@ export function buildThorns({renderer, song, random}) {
       distance = Math.max(distance, (Math.abs(point.dot(right)) * room) / tanWide - depth, (Math.abs(point.dot(above)) * room) / tanHigh - depth);
     }
     eye.copy(look).addScaledVector(away, distance);
-    look.addScaledVector(above, shift * distance * tanHigh);
-    eye.addScaledVector(above, shift * distance * tanHigh);
     const least = groundAt(eye.x, eye.z) + 1.2;
     if (eye.y < least) eye.y = least;
   }
 
   const headPoints = (number) => [[5.3, 23.3, 3.9], [5.3, 23.3, -3.9], [3, 21.8, 3.6], [3, 21.8, -3.6], [8.2, 17.6, 0], [8.9, 12.3, 0], [4.8, 12.3, 0]].map((spot) => stagList[number].headSpot(spot));
   const bodyPoints = (number) => [[-6.3, 10.3, 0], [-5.2, 0, 1.4], [3.2, 0, -1.4], [-1, 11.2, 0]].map((spot) => stagList[number].group.localToWorld(new THREE.Vector3(...spot)));
-  const allPoints = () => [0, 1].flatMap((number) => [...headPoints(number), ...bodyPoints(number)]);
   const bothHeads = () => [...headPoints(0), ...headPoints(1)];
-  // What a view of the pair must hold: the heart whole, and both stags; a tall picture holds their heads and forelegs, left and right of the heart
-  const mainPoints = () => (isTall
-    ? [...bothHeads(), ...[0, 1].flatMap((number) => [[3.2, 0, 1.4], [3.2, 0, -1.4]].map((spot) => stagList[number].group.localToWorld(new THREE.Vector3(...spot)))), ...HEART_BOX]
-    : [...allPoints(), ...HEART_BOX]);
-
-  // Stand near the snow and look far up at them
-  function lookUp(angle, high, reach, pointList, fov, room) {
-    // a tall picture looks from higher, so the red lake and the roses fill its lower part and not bare snow
-    eye.set(Math.sin(angle) * reach, isTall ? high + 11 : high, Math.cos(angle) * reach);
-    look.set(0, 11, 0);
-    fitFromHere(pointList, fov, isTall ? room * 1.08 : room);       // and leaves the antlers' roses room at its sides
-  }
-
-  // Each view moves: `run` 0 to 1 over its time
-  function placeView(shot, t, run, turn) {
-    const s = shot.side;
-    const drift = (run - 0.5) * s;
-    let fov = isTall ? 56 : 40;
-    const {who} = shot;
-    const name = isTall && shot.name === "vine" ? "low" : shot.name;
-    // a tall picture stays near the side of the two, so their heads stand left and right and never one before the other
-    const swing = isTall ? 0.35 : 1;
-    if (name === "wide") lookUp(turn + (s * 0.2 + drift * 0.45) * swing, 2.6 + shot.turn * 3, 40, mainPoints(), fov, 1.08 - run * 0.05);
-    else if (name === "moon") {
-      fov = isTall ? 58 : 46;
-      fit([...mainPoints(), new THREE.Vector3(0, isTall ? 33 : 28, 0)], -0.05 + (isTall ? s * 0.12 : 0) + drift * 0.14, -0.03, fov, (isTall ? 1.12 : 1.34) - run * 0.14);
-    } else if (name === "low") {
-      fov = isTall ? 62 : 66;
-      lookUp(turn + (s * 0.34 + drift * 0.5) * swing, 0.7 + run * 0.6, 24 - run * 3, mainPoints(), fov, 1.05);
-    } else if (name === "profile") lookUp(turn + (s * 0.08 + drift * 0.4) * swing, 5.5, 34, [...bothHeads(), ...HEART_BOX], fov, (isTall ? 1.08 : 1.12) - run * 0.06);
-    else if (name === "over") {
-      // one head large and near, the other small behind it: from that one's side, never so far round that its body covers the two
-      const angle = turn + (who ? 1 : -1) * ((isTall ? 0.62 : 0.88) + drift * 0.16);
-      fit([...bothHeads(), ...HEART_BOX], angle, 0.06 + shot.turn * 0.06, fov, 1.1 - run * 0.04);
-    } else if (name === "antlers") {
-      fov = isTall ? 46 : 34;
-      fit(isTall ? [...bothHeads(), ...HEART_BOX] : bothHeads(), turn + (s * 0.3 + drift * 0.6) * swing, isTall ? 0.02 + run * 0.08 : -0.16 + run * 0.14, fov, 1.06);
-    } else if (name === "stone") {
-      fov = isTall ? 60 : 46;
-      const stone = world.stone.group.position;
-      // beside the stone, so it never covers the heart; a narrow tall picture looks past it from nearer its own line and from higher
-      eye.copy(stone).multiplyScalar(1.4 - run * 0.08).add(point.set(isTall ? 4 : 8, 0, 4));
-      eye.y = isTall ? 12 : 2.2;       // low in the wide picture, so little bare snow lies before the stags
-      look.set(0, 9, 0);
-      // the stone whole: its two sides and its top
-      const sides = [-2.3, 2.3].flatMap((across) => [0, 4.6].map((up) => new THREE.Vector3(across, up, 0).applyAxisAngle(UP, world.stone.group.rotation.y).add(stone)));
-      const held = [...mainPoints(), ...sides];
-      fitFromHere(held, fov, 1.06);
-      sinkTo(held, fov, -0.86);
-    } else if (name === "heart") {
-      fov = isTall ? 58 : 44;
-      const angle = turn + s * (run * 0.7 - 0.35);       // from the side of the two, so no head is cut through
-      const reach = (isTall ? 17 : 14.5) - run * 2;
-      eye.set(Math.sin(angle) * reach, 2.2 + run * 2.4, Math.cos(angle) * reach);
-      look.set(0, 4.4, 0);
-    } else if (name === "eye") {
-      fov = isTall ? 44 : 28;
-      const stag = stagList[who];
-      look.copy(stag.headSpot(EYE));
-      const sideways = stag.headSpot([EYE[0], EYE[1], 3]).sub(look).normalize();
-      const k = sideways.z >= 0 ? 1 : -1;
-      look.copy(stag.headSpot([EYE[0], EYE[1], EYE[2] * k]));
-      const out = stag.headSpot([EYE[0] + 2.2 - run * 0.9, EYE[1] - 0.25, EYE[2] * k + 4.4 * k]);
-      eye.copy(out).sub(look).multiplyScalar(1.45 - run * 0.35).add(look);
-    } else if (name === "vine") {
-      fov = isTall ? 66 : 58;
-      const angle = turn + s * 0.5 + drift * 0.3;
-      const reach = 29 - run * 8;
-      eye.set(Math.sin(angle) * reach, 2.2 + run * 1.6, Math.cos(angle) * reach);
-      look.set(0, 9, 0);
-      fitFromHere(mainPoints(), fov, 1.06);
-    }
-    return fov;
-  }
-
-  // Aim higher until the lowest point stands at `bottom` of the picture, so spare room goes to the sky and not to bare snow
-  function sinkTo(pointList, fov, bottom) {
-    const high = Math.tan((fov * Math.PI) / 360);
-    for (let again = 0; again < 3; again += 1) {
-      forward.subVectors(look, eye).normalize();
-      right.crossVectors(forward, UP).normalize();
-      above.crossVectors(right, forward);
-      let low = 1e9;
-      for (const spot of pointList) {
-        point.subVectors(spot, eye);
-        low = Math.min(low, point.dot(above) / Math.max(1, point.dot(forward)) / high);
-      }
-      look.addScaledVector(above, Math.max(0, low - bottom) * high * eye.distanceTo(look));
-    }
-  }
+  // What a view of the pair must hold: the heart whole, and both stags; a tall picture may lose their hindquarters, never a head
+  const mainPoints = () => (isTall ? [...bothHeads(), ...HEART_BOX] : [...bothHeads(), ...bodyPoints(0), ...bodyPoints(1), ...HEART_BOX]);
 
   // The lens stays where it is and steps back until all points are in the picture
   function fitFromHere(pointList, fov, room) {
@@ -507,6 +425,8 @@ export function buildThorns({renderer, song, random}) {
       const span = Math.max((most - left) / 2, (top - low) / 2) * room;
       const distance = eye.distanceTo(look);
       look.addScaledVector(above, ((top + low) / 2) * high * distance * 0.8).addScaledVector(right, ((most + left) / 2) * high * aspect * distance * 0.8);
+      // a lens that looks up steps back level, or the snow would stop it before the antlers fit
+      if (forward.y > 0) forward.setY(0).normalize();
       if (span > 1) eye.addScaledVector(forward, -(span - 1) * distance * 0.8);
       const least = groundAt(eye.x, eye.z) + 1.2;       // never under the snow
       if (eye.y < least) eye.y = least;
@@ -517,6 +437,83 @@ export function buildThorns({renderer, song, random}) {
   world.stone.group.position.set(STONE_AT[0], groundAt(...STONE_AT) - 0.15, STONE_AT[1]);
   world.stone.group.rotation.y = -0.55;       // its name faces outward, to the lens
 
+  // Each view moves: `run` 0 to 1 over its time
+  function placeView(shot, t, run, state) {
+    const s = shot.side;
+    const drift = (run - 0.5) * s;
+    const {theta} = state;
+    let fov = isTall ? 56 : 40;
+    const name = shot.name;
+    if (name === "circle") {
+      // walking round with them, so the wheel is seen against a turning valley
+      const angle = theta + s * 0.35 + drift * 1.1;
+      eye.set(Math.sin(angle) * 38, isTall ? 17 : 5 + shot.turn * 5, Math.cos(angle) * 38);
+      look.set(0, 10, 0);
+      fitFromHere(mainPoints(), fov, 1.07 - run * 0.04);
+    } else if (name === "wide") {
+      fit(mainPoints(), s * 0.5 + drift * 0.3, isTall ? 0.3 : 0.2, fov, 1.14 - run * 0.08);
+    } else if (name === "above") {
+      // straight down on the wheel
+      fov = isTall ? 56 : 42;
+      fit([...mainPoints(), ...bodyPoints(0), ...bodyPoints(1)], s * 0.4 + drift * 0.3, 1.42, fov, 1.08 - run * 0.06);
+    } else if (name === "moon") {
+      fov = isTall ? 58 : 46;
+      fit([...mainPoints(), new THREE.Vector3(0, isTall ? 33 : 28, 0)], -0.05 + drift * 0.14, -0.03, fov, (isTall ? 1.12 : 1.34) - run * 0.14);
+    } else if (name === "lock") {
+      fov = isTall ? 46 : 34;
+      fit(bothHeads(), theta + s * (0.15 + drift * 0.6), -0.06 + run * 0.16, fov, 1.08 - run * 0.05);
+    } else if (name === "hoof") {
+      // low behind a hind hoof that tears the snow, both heads above
+      fov = isTall ? 66 : 54;
+      const foot = fight.hooves(t, shot.who)[2];
+      const far = Math.hypot(foot.x, foot.z) || 1;
+      // off to the side of him, so his rump does not stand between the lens and the heads
+      eye.set(foot.x + (foot.x / far) * 8 - (foot.z / far) * s * 13, 1.6, foot.z + (foot.z / far) * 8 + (foot.x / far) * s * 13);
+      look.set(0, 9, 0);
+      fitFromHere([...bothHeads(), new THREE.Vector3(foot.x, 0.3, foot.z)], fov, 1.05);
+    } else if (name === "stone") {
+      fov = isTall ? 60 : 46;
+      const stone = world.stone.group.position;
+      // beside the stone, so it never covers the heart; a narrow tall picture looks past it from nearer its own line and from higher
+      eye.copy(stone).multiplyScalar(1.4 - run * 0.08).add(point.set(isTall ? 4 : 8, 0, 4));
+      eye.y = isTall ? 12 : 2.2;
+      look.set(0, 9, 0);
+      const sides = [-2.3, 2.3].flatMap((across) => [0, 4.6].map((up) => new THREE.Vector3(across, up, 0).applyAxisAngle(UP, world.stone.group.rotation.y).add(stone)));
+      fitFromHere([...mainPoints(), ...sides], fov, 1.06);
+    } else if (name === "heart") {
+      // under their chins: the heart large, the two faces above it
+      fov = isTall ? 62 : 48;
+      const angle = theta + s * (0.3 + run * 0.4);
+      eye.set(Math.sin(angle) * 19, 2.2 + run * 1.6, Math.cos(angle) * 19);
+      look.set(0, 7, 0);
+      fitFromHere([...HEART_BOX, ...bothHeads()], fov, 1.06);
+    } else if (name === "eye") {
+      fov = isTall ? 44 : 28;
+      const stag = stagList[shot.who];
+      look.copy(stag.headSpot(EYE));
+      const sideways = stag.headSpot([EYE[0], EYE[1], 3]).sub(look).normalize();
+      const k = sideways.z >= 0 ? 1 : -1;
+      look.copy(stag.headSpot([EYE[0], EYE[1], EYE[2] * k]));
+      const out = stag.headSpot([EYE[0] + 0.6 - run * 0.4, EYE[1] - 0.25, EYE[2] * k + 4.8 * k]);
+      eye.copy(out).sub(look).multiplyScalar(1.45 - run * 0.35).add(look);
+    }
+    return fov;
+  }
+
+  // The effect's own view, pulled back and widened for a tall picture
+  function placeEventView(event, age, high, turned) {
+    const view = extremes.view(event.name, age, event.long, high);
+    look.set(...view.look);
+    eye.set(...view.eye);
+    if (turned) {
+      eye.applyAxisAngle(UP, turned);
+      look.applyAxisAngle(UP, turned);
+    }
+    if (isTall) eye.sub(look).multiplyScalar(1.22).add(look);
+    eye.y = Math.max(eye.y, groundAt(eye.x, eye.z) + 3);       // never under the snow
+    return view.fov + (isTall ? 18 : 0);
+  }
+
   // The small guest of a view runs across the picture, before the heart and between the stags' legs
   const guestMiddle = new THREE.Vector3(), guestWay = new THREE.Vector3(), rimTint = new THREE.Color();
   function placeGuest(shot, t) {
@@ -525,105 +522,8 @@ export function buildThorns({renderer, song, random}) {
     guests.show(shot.guest ?? null, t - shot.t, guestMiddle, guestWay, rimTint.copy(world.sky.uniforms.uGlow.value).multiplyScalar(1.6));
   }
 
-  function placeEvent(shot, t, turn) {
-    const {event, side: s} = shot;
-    const since = t - event.hit;
-    const age = t - event.from;
-    let fov = isTall ? 56 : 44;
-    if (event.name === "clash") {
-      if (since < 0) {
-        const angle = turn + s * (isTall ? 1.01 : 0.62) + s * age * 0.02;      // from a slant, so the near one is large
-        fit(allPoints(), angle, isTall ? 0.2 : -0.05, fov, isTall ? 1.08 : 0.98, 0);
-      } else if (since < 2.8 && isTall) {
-        // the blow in a tall picture: close on the two faces and the locked antlers, level with them, the sky behind
-        fov = 44;
-        const faces = [0, 1].flatMap((number) => [[8.6, 12.4, 0], [3.4, 14.5, 0], [5, 21.5, 2.2], [5, 21.5, -2.2]].map((spot) => stagList[number].headSpot(spot)));
-        fit(faces, turn + s * (0.04 + since * 0.05), -0.04, fov, 1.06 - since * 0.02);
-      } else if (since < 2.8) {
-        // the blow itself: two heads and the locked antlers, from the side
-        fov = isTall ? 54 : 40;
-        lookUp(turn + s * (0.04 + since * 0.04), 3.5, 36, [...bothHeads(), new THREE.Vector3(0, 7, 0)], fov, 1.1 - since * 0.02);
-      } else {
-        fov = isTall ? 60 : 56;
-        lookUp(turn + s * (0.16 + (since - 2.8) * (isTall ? 0.04 : 0.14)), 1.2, 30, mainPoints(), fov, 1.05);
-      }
-    } else if (event.name === "heartfire") {
-      if (since < 0) {
-        const angle = turn + s * (0.15 + age * 0.14);
-        const reach = (isTall ? 24 : 18) - age * 1.4;
-        eye.set(Math.sin(angle) * reach, 3.2 + age * 0.4, Math.cos(angle) * reach);
-        look.set(0, 5, 0);
-      } else if (since < 4.6 && isTall) {
-        const angle = turn + s * (0.14 + since * 0.04);
-        eye.set(Math.sin(angle) * 38, 4.5, Math.cos(angle) * 38);
-        look.set(0, 11, 0);
-        fitFromHere(mainPoints(), fov, 1.04);
-        sinkTo(mainPoints(), fov, -0.9);
-      } else if (since < 4.6) {
-        lookUp(turn + s * (0.14 + since * (isTall ? 0.04 : 0.09)), 3, 38, [...mainPoints(), new THREE.Vector3(0, isTall ? 30 : 27, 0)], fov, 1.12 - since * 0.018);
-      } else {
-        fov = isTall ? 62 : 58;
-        lookUp(turn - s * (isTall ? 0.2 : 0.5) + s * (since - 4.6) * 0.14, 1.2, 29, mainPoints(), fov, 1.05);
-      }
-    } else {
-      // the ride through the forest of thorns, then high over it
-      fov = isTall ? 70 : 60;
-      const ride = clamp(age / 8);
-      if (age < 8) {
-        const share = mix(ride, smooth(0, 1, ride), 0.5) * 0.66;
-        eye.copy(briar.way.getPoint(share));
-        look.copy(briar.way.getPoint(Math.min(1, share + 0.16))).lerp(point.set(0, 11, 0), smooth(0.45, 0.95, ride));
-      } else {
-        fov = isTall ? 60 : 48;
-        fit(mainPoints(), turn + (isTall ? 0.3 : 0.62) - (age - 8) * 0.13, 0.32 - (age - 8) * 0.04, fov, 1.14);
-      }
-    }
-    return fov;
-  }
-
-  // 9. Fire and steam
-  const flameColour = new THREE.Color(), spotVector = new THREE.Vector3();
-  function showFire(t, event) {
-    const since = event ? t - event.hit : -1;
-    if (event?.name === "heartfire") {
-      const before = smooth(event.from, event.hit, t) * (since < 0 ? 1 : 0);
-      const fire = smooth(0, 0.4, since) * smooth(event.to - 0.2, event.to - 2.2, t);
-      // round the heart
-      for (let number = 0; number < 120; number += 1) {
-        const [a, b, c] = seedList[number];
-        const share = (t * (0.9 + c) + a) % 1;
-        const strength = before * 0.6 + fire;
-        if (strength < 0.02) break;
-        flames.write((b - 0.5) * 5.4 * (1 - share * 0.5), 2 + share * 9 * strength + c * 2, (c - 0.5) * 4.5 * (1 - share * 0.5), (1 + a * 1.6) * strength * (1 - share * 0.55), share * 0.9 + (1 - strength) * 0.1, a);
-      }
-      // on the backs, necks and antlers of both
-      if (fire > 0.02) stagList.forEach((stag, k) => {
-        for (let number = 0; number < 170; number += 1) {
-          const [a, b, c] = seedList[200 + k * 170 + number];
-          const share = (t * (1.1 + c * 0.9) + a) % 1;
-          if (number < 110) stag.group.localToWorld(spotVector.set(mix(-5.5, 4.5, b), 10.2 + Math.max(0, b - 0.7) * 9 + (c - 0.5), (a - 0.5) * 2.4));
-          else spotVector.copy(stag.headSpot([4.6 + b, 16 + c * 6.5, (number % 2 ? 1 : -1) * (1 + c * 2.4)]));
-          flames.write(spotVector.x, spotVector.y + share * 3.4, spotVector.z, (0.65 + b * 0.75) * fire * (1 - share * 0.5), share, a + k);
-        }
-      });
-    }
-    // the burst of the heart: a ball of fire that runs out
-    if (event?.name === "heartfire" && since >= 0 && since < 2.2) {
-      const high = 5;
-      for (let number = 0; number < 180; number += 1) {
-        const [a, b, c] = seedList[600 + number];
-        const turn = a * Math.PI * 2;
-        const up = b * 2 - 0.8;
-        const out = (1 - Math.exp(-since * (2.6 + c))) * (4 + c * 11);
-        const share = clamp(since / (1 + c * 1.2));
-        if (share >= 1) continue;
-        flames.write(Math.cos(turn) * out * (1 - Math.abs(up) * 0.4), high + up * out * 0.7 + share * 2.5, Math.sin(turn) * out * (1 - Math.abs(up) * 0.4), 0.5 + c * 1.5 * (0.4 + share), 0.15 + share * 0.85, a);
-      }
-    }
-    flames.finish(t);
-  }
-
-  function showSteam(t, event) {
+  // 8. Breath, snow, tracks, mist
+  function showSteam(t) {
     const beat = beatAt(t);
     stagList.forEach((stag, k) => {
       // a blast from the nostrils on every other beat, one stag after the other
@@ -645,37 +545,39 @@ export function buildThorns({renderer, song, random}) {
     steam.finish(t);
   }
 
-  // Snow in the air from below: round a hoof that has just stamped, and sliding down the slopes after a hard blow
-  const hoofSpot = new THREE.Vector3();
-  function showSnow(t, restless, charge) {
-    const beat = beatAt(t);
-    // a gallop throws snow up behind the hind hooves: it trails back the way they came
-    if (charge) stagList.forEach((stag, k) => {
-      const [x, z] = [stag.group.position.x, stag.group.position.z];
-      const far = Math.hypot(x, z) || 1;
-      for (let puff = 0; puff < 110; puff += 1) {
-        const [a, b, c] = seedList[(puff + k * 150 + 37) % 1000];
-        const back = (a + charge.run * 1.9) % 1;
-        const reach = 2.5 + back * 9;
-        const side = (b - 0.5) * (3 + back * 7);
-        snowDust.write(x + (x / far) * reach - (z / far) * side, 0.5 + Math.sin(Math.PI * Math.min(1, back * 1.2)) * (2 + c * 7) * charge.power, z + (z / far) * reach + (x / far) * side,
-                       (0.4 + back * (0.8 + c * 1.4)) * charge.power, 0.2 + back * 0.72, a * 9 + k);
+  const place = new THREE.Object3D();
+  // Snow from below: thrown where a hoof comes down or drives, lying torn where they have walked, and sliding down the slopes after a hard blow
+  function showSnow(t, state, isDown) {
+    let track = 0;
+    let chip = 0;
+    for (const print of isDown ? fight.prints(t) : []) {
+      const fade = smooth(22, 14, print.age);
+      const drive = state.stags[print.i].values.brace;
+      place.position.set(print.x, 0.07 + (print.number % 7) * 0.002, print.z);
+      place.rotation.set(0, Math.atan2(-print.z, print.x) + Math.PI / 2, 0);
+      place.scale.set((0.55 + Math.min(1.6, print.far * 0.3)) * fade + 0.001, 1, 0.5 * fade + 0.001);
+      place.updateMatrix();
+      if (track < 260) tracks.setMatrixAt(track++, place.matrix);
+      if (print.age > 0.75) continue;
+      for (let k = 0; k < 9 && chip < 900; k += 1) {
+        const [a, b, c] = seedList[(print.number * 13 + print.i * 101 + print.leg * 29 + k) % 1000];
+        const out = print.age * (2.5 + b * 5) * (1 + drive);
+        place.position.set(print.x + Math.cos(a * 6.283) * out, 0.2 + print.age * (5 + c * 6) - 13 * print.age * print.age, print.z + Math.sin(a * 6.283) * out);
+        place.rotation.set(a * 9 + t * 5, b * 9, 0);
+        place.scale.setScalar(Math.max(0.001, (0.1 + c * 0.22) * (1 - print.age / 0.75)));
+        place.updateMatrix();
+        chips.setMatrixAt(chip++, place.matrix);
       }
-    });
-    const step = Math.floor(beat.number / 2);
-    const landed = pulseList[step * 2].t;
-    const age = t - landed;
-    if (step > 0 && age < 1.2 && restless) stagList.forEach((stag, k) => {
-      for (let leg = 0; leg < 4; leg += 1) {
-        if ((step - 1 + STEP_ORDER[leg] + k * 2) % 4) continue;
-        stag.boneDict[`foot${leg}`].getWorldPosition(hoofSpot);
-        for (let puff = 0; puff < 22; puff += 1) {
-          const [a, b, c] = seedList[(puff + leg * 22 + k * 88) % 1000];
-          const out = (1 - Math.exp(-age * 3.5)) * (1.5 + b * 3.5);
-          snowDust.write(hoofSpot.x + Math.cos(a * 6.283) * out, 0.3 + c * out * 0.5 + age * 0.4, hoofSpot.z + Math.sin(a * 6.283) * out, 0.5 + age * (0.8 + c), age / 1.2, a + leg);
-        }
+      for (let k = 0; k < 6; k += 1) {
+        const [a, b, c] = seedList[(print.number * 7 + print.leg * 41 + print.i * 211 + k) % 1000];
+        const out = (1 - Math.exp(-print.age * 4)) * (0.8 + b * 2.4);
+        snowDust.write(print.x + Math.cos(a * 6.283) * out, 0.3 + c * out * 0.6, print.z + Math.sin(a * 6.283) * out, (0.45 + print.age * (1.4 + c)) * (1 + drive * 0.6), print.age / 0.75, a + print.leg);
       }
-    });
+    }
+    tracks.count = track;
+    chips.count = chip;
+    tracks.instanceMatrix.needsUpdate = true;
+    chips.instanceMatrix.needsUpdate = true;
     for (const strike of strikeList) {
       const since = t - strike.t;
       if (!strike.hard || since < 0 || since > 3.4) continue;
@@ -689,16 +591,18 @@ export function buildThorns({renderer, song, random}) {
         snowDust.write(Math.cos(turn) * far, 1 + (1 - fall ** 1.6) * (9 + c * 7), Math.sin(turn) * far, 1.2 + fall * (3 + c * 3), fall * 0.9, a * 7 + slide);
       }
     }
+    snowDust.uniforms.uTint.value.setRGB(0.3, 0.34, 0.46);
     snowDust.finish(t);
   }
 
   // Ragged mist at the height of their chests, only on the far side, so it stands behind the heads
+  const other = new THREE.Color();
   function showMist(t) {
     const toEye = Math.hypot(eye.x, eye.z) || 1;
     for (let number = 0; number < 70; number += 1) {
       const [a, b, c] = seedList[(number * 7 + 3) % 1000];
       const turn = a * Math.PI * 2 + t * (0.012 + c * 0.02);
-      const far = 17 + b * 52;
+      const far = 24 + b * 52;
       const [x, z] = [Math.cos(turn) * far, Math.sin(turn) * far];
       if ((x * eye.x + z * eye.z) / far / toEye > 0.15) continue;
       mist.write(x, 4.8 + c * 4.5, z, 4.5 + b * 8, c * 0.35, a * 3);
@@ -707,19 +611,16 @@ export function buildThorns({renderer, song, random}) {
     mist.finish(t);
   }
 
-  const other = new THREE.Color();
-  function showMood(t, event, beat, pulse) {
-    let place = MOOD_FROM.findLastIndex(([from]) => from <= t);
-    const [from, name] = MOOD_FROM[Math.max(0, place)];
-    let previous = MOOD_FROM[Math.max(0, place - 1)][1];
+  function showMood(t, event, eventMood, pulse) {
+    let from = MOOD_FROM.findLastIndex(([start]) => start <= t);
+    const [start, name] = MOOD_FROM[Math.max(0, from)];
+    let previous = MOOD_FROM[Math.max(0, from - 1)][1];
     let now = name;
-    let share = smooth(from, from + 1.4, t);
-    for (const item of eventList) {
-      const own = smooth(item.from - 0.2, item.from + 1, t) * smooth(item.to + 1.2, item.to - 0.1, t);
-      if (own <= 0) continue;
-      previous = share > 0.5 ? name : previous;
-      now = EVENT_MOOD[item.name];
-      share = own;
+    let share = smooth(start, start + 1.4, t);
+    if (event) {
+      previous = name;
+      now = eventMood;
+      share = smooth(event.from, event.from + 1.2, t) * smooth(event.to, event.to - 1, t);
     }
     const [one, two] = [MOODS[previous], MOODS[now]];
     const colourInto = (colour, field) => colour.set(one[field]).lerp(other.set(two[field]), share);
@@ -736,11 +637,10 @@ export function buildThorns({renderer, song, random}) {
     colourInto(world.mist, "low").lerp(other.copy(uniforms.uGlow.value), 0.14);
     scene.fog.density = mix(0.0036, 0.0075, uniforms.uStorm.value);
     colourInto(key.color, "key");
-    key.intensity = mix(one.keyPower, two.keyPower, share) * (1 + pulse * 0.16);
+    key.intensity = mix(one.keyPower, two.keyPower, share) * (1 + pulse * 0.16) * 1.2;
     colourInto(rim.color, "rim");
     rim.intensity = 3.4 + pulse * 2.4;
     rim.position.set(-48, 6.5, -8);       // grazing, so only the drifts' flanks take its colour and the snow stays grey
-    key.intensity *= 1.2;
     colourInto(hemisphere.color, "sky");
     colourInto(hemisphere.groundColor, "ground");
     scene.environment = environmentDict[share > 0.5 ? now : previous];
@@ -750,21 +650,30 @@ export function buildThorns({renderer, song, random}) {
     world.flakes.uHigh.value = size.y;
   }
 
+  const flameColour = new THREE.Color();
+  const localEye = new THREE.Vector3();
   return {draw(t, now) {
     const beat = beatAt(t);
     const pulse = beat.power * Math.exp(-beat.age * 6.5);
     const event = eventAt(t);
-    const since = event ? t - event.hit : -1;
+    const age = event ? t - event.hit + EXTREME_PEAK[event.name] : 0;
     const shot = shotAt(t);
     const nextShot = shotList[shotList.indexOf(shot) + 1];
     const run = clamp((t - shot.t) / ((nextShot?.t ?? song.seconds) - shot.t));
-    showMood(t, event, beat, pulse);
+    ring.position.y = 0;                      // all is laid out on the ground; the ring is lifted at the end
 
-    // 1. The stags
-    const turn = placeStags(t);
-    const fire = event?.name === "heartfire" ? smooth(0, 0.5, since) * smooth(event.to, event.to - 2.2, t) : 0;
+    // 1. What an effect does
+    let mod = {};
+    if (event) mod = extremes.play(event.name, age, event.long, {t, pulse, age: beat.age, number: beat.number});
+    else extremes.hide();
+    showMood(t, event, mod.mood, pulse);
+
+    // 2. The stags
+    const state = fight.read(t);
+    placeStags(t, state, mod, event);
+    const fire = mod.burn ?? 0;
     const struck = strikeList.findLast((strike) => strike.t <= t);
-    const strikeGlow = struck ? Math.exp(-(t - struck.t) * 4) : 0;
+    const strikeGlow = struck ? Math.exp(-(t - struck.t) * 4) * (struck.hard ? 1 : 0.55) : 0;
     surgeList.forEach((surge) => {
       surge.uFront.value = beat.age * 34 - 1;
       surge.uPower.value = beat.power * Math.exp(-beat.age * 1.6) * (0.5 + now.intensity * 0.7);
@@ -777,36 +686,36 @@ export function buildThorns({renderer, song, random}) {
       roseGlow[number].value = (number ? 0.02 : 0.06) + level * level * (number ? 0.16 : 0.5) + pulse * (number ? 0.04 : 0.1) + fire * 0.5;
       roseMaterial[number].color.copy(number ? WHITE : RED).lerp(flameColour.set(0xff5a14), fire * 0.85);
       stag.roseList.forEach((rose, k) => rose.scale.setScalar(rose.userData.size * (0.9 + song.bandAt(t, (number ? 0.5 : 0.04) + (k % 9) * 0.05) * 0.5)));
-      stag.eyeMaterial.emissiveIntensity = 0.9 + pulse * 1.3 + fire * 2;
+      stag.eyeMaterial.emissiveIntensity = (state.calm && !event ? 0.35 : 0.9) + pulse * 1.3 + fire * 2;       // half dimmed while they nuzzle
     });
 
-    // 2. The heart and what runs from it
-    const burst = event?.name === "heartfire" && since >= 0 ? smooth(0, 1.6, since) ** 0.45 * smooth(event.to - 1.6, event.to - 3.8, t) : 0;
-    const blaze = event?.name === "heartfire" ? smooth(event.from, event.hit, t) * smooth(event.to + 0.5, event.to - 1.5, t) : smooth(52, 56, t) * 0.12;
-    heart.show(t, {beat: pulse, squeeze: beat.power * Math.exp(-beat.age * 9) - Math.sin(clamp(beat.age * 5) * Math.PI) * 0.25 * beat.power, blaze: clamp(blaze), burst});
-    heart.group.visible = !(event?.name === "clash" && since > -2);
-    heartLight.intensity = 10 + pulse * 55 + fire * 60;
+    // 3. The heart and what runs from it
+    const blaze = mod.blaze ?? smooth(52, 56, t) * 0.12;
+    heart.show(t, {beat: pulse, squeeze: beat.power * Math.exp(-beat.age * 9) - Math.sin(clamp(beat.age * 5) * Math.PI) * 0.25 * beat.power, blaze: clamp(blaze), burst: 0});
+    const heartScale = mod.heartScale ?? 1;
+    heart.group.scale.setScalar(heartScale);
+    heart.group.position.set(0, HEART_AT.y + (mod.heartHigh ?? (mod.lakeGone ? 3.5 : 0)), 0);
+    heart.group.visible = !mod.heartGone && !mod.stagsGone;
+    heartLight.position.set(0, heart.group.position.y + 0.3, 0);
+    heartLight.intensity = heart.group.visible ? 10 + pulse * 55 + blaze * 50 : 0;
     heartLight.color.set(0xff1a30).lerp(other.set(0xff7a20), blaze);
+    world.lake.mesh.visible = !mod.lakeGone;
     const lake = world.lake.uniforms;
     for (let back = 0; back < 3; back += 1) {
       const item = pulseList[beat.number - back];
-      const age = item ? t - item.t : 9;
-      lake.uFront.value[back] = age * 17 + 2.5;
-      lake.uPower.value[back] = item && age >= 0 ? item.s * Math.exp(-age * 2.1) : 0;
+      const since = item ? t - item.t : 9;
+      lake.uFront.value[back] = since * 17 + 2.5;
+      lake.uPower.value[back] = item && since >= 0 ? item.s * Math.exp(-since * 2.1) : 0;
     }
     lake.uBase.value = 0.1 + pulse * 0.25 + blaze * 0.5;
 
-    // 3. Roses, vines, petals, sparks
-    const view = event ? event.name : shot.name;
-    // close under the antlers in a wide picture the heart would only poke its cage into the lower edge
-    if (view === "antlers" && !isTall) heart.group.visible = false;
-    const isTallBlow = isTall && view === "clash" && since >= 0 && since < 2.8;
-    racers.group.visible = view !== "clash";
-    racers.show(t);
-    sparks.show(t);
-
     // 4. The camera
-    const fov = event ? placeEvent(shot, t, turn) : placeView(shot, t, run, turn);
+    const high = mod.ringHigh ?? 0;
+    const view = event ? event.name : shot.name;
+    const turned = event?.name === "antlers" ? fight.read(event.from).theta : 0;
+    extremes.group.rotation.y = turned;
+    const fov = event ? placeEventView(event, age, high, turned) : placeView(shot, t, run, state);
+    localEye.copy(eye).setY(eye.y - high);
     placeGuest(event ? {side: 1, t} : shot, t);
     world.eyeSpot.copy(eye);
     world.stone.group.visible = view === "stone";       // only in its own view, where no edge of the picture cuts it
@@ -814,20 +723,17 @@ export function buildThorns({renderer, song, random}) {
       surge.uHazeFrom.value = Math.max(12, eye.distanceTo(look));
       surge.uHaze.value.copy(world.mist).multiplyScalar(0.9);
     });
-    // At the blow and forehead to forehead one strong light stands behind the heads, and the front light gives way
-    const clashEvent = eventList.find((item) => item.name === "clash");
-    const lock = event === clashEvent && since >= 0 ? Math.exp(-since * 0.45) * smooth(event.to, event.to - 1.5, t) : 0;
-    const close = isClose(t) ? 1 : 0;
-    // the roses on the brows would hide the eye that is looked at, and both faces at the blow
-    const isBare = view === "eye" || lock > 0.15;
-    for (const stag of stagList) for (const rose of stag.roseList) rose.visible = !(isBare && (isTallBlow || rose.position.y < 18.6));
-    const behind = Math.max(lock, close * 0.6);
+    if (giantSurge) {
+      giantSurge.uHazeFrom.value = 200;
+    }
+    // close at the locked antlers, and under an effect, one strong light stands behind, and the front light gives way
+    const behind = view === "lock" ? 0.8 : view === "giant" || view === "antlers" ? 0.6 : 0;
     if (behind > 0) {
       rim.position.copy(look).sub(eye).setY(0).normalize().multiplyScalar(40).add(look);
       rim.position.y = 9;
       rim.intensity = mix(rim.intensity, 9, behind);
-      key.intensity *= 1 - behind * 0.55;
-      scene.environmentIntensity *= 1 - behind * 0.45;
+      key.intensity *= 1 - behind * 0.45;
+      scene.environmentIntensity *= 1 - behind * 0.3;
     }
     // right at the eye the lamps are turned down, or the near thorns would burn white
     if (view === "eye") {
@@ -836,20 +742,18 @@ export function buildThorns({renderer, song, random}) {
       scene.environmentIntensity *= 0.6;
       bloom.strength = 0.28;
     } else bloom.strength = 0.36 + pulse * 0.18;
-    // the light behind the locked antlers, and the ring of the blow
+    // the roses on the brows would hide the eye that is looked at, and both faces close at the lock
+    const isBare = view === "eye" || view === "lock";
+    for (const stag of stagList) for (const rose of stag.roseList) rose.visible = !(isBare && rose.position.y < 18.6);
+    // the light at the locked foreheads, and the ring of a hard blow
     const brow = stagList[0].headSpot(BROW).add(stagList[1].headSpot(BROW)).multiplyScalar(0.5);
-    halo.show(brow, eye, view === "eye" || view === "heart" || view === "briar" ? 0 : lock * 0.75 + close * 0.14 + strikeGlow * 0.25, lock > 0 ? since : -1,
+    const locked = !event && view !== "eye" && view !== "heart" && view !== "above" ? clamp(state.locked) : 0;
+    halo.show(brow, localEye, locked * (0.06 + strikeGlow * 0.6 + (view === "lock" ? 0.14 + pulse * 0.2 : 0)), !event && struck?.hard ? t - struck.t : -1,
               other.copy(world.sky.uniforms.uGlow.value).lerp(flameColour.set(0xfff0e0), 0.5));
-    birds.mesh.visible = view !== "eye" && view !== "briar";
+    birds.mesh.visible = view !== "eye" && !mod.stagsGone;
     birds.show(t, stagList.map((stag) => stag.headSpot(CROWN)));
-    let shake = 0;
-    for (const item of eventList) {
-      if (t >= item.hit && t < item.to) shake += Math.exp(-(t - item.hit) * 2) * 0.9;
-      if (item.name === "briar" && t >= item.from && t < item.from + 1.5) shake += (1 - (t - item.from) / 1.5) * 0.5;
-    }
-    if (struck && view !== "eye") shake += Math.exp(-(t - struck.t) * 7) * (struck.hard ? 0.34 : 0.16);
-    const stampAge = t - pulseList[Math.floor(beat.number / 2) * 2].t;       // the ground answers every stamp
-    if (!event && !isClose(t) && view !== "eye") shake += Math.exp(-stampAge * 9) * 0.09;
+    let shake = mod.shake ?? 0;
+    if (!event && struck && view !== "eye") shake += Math.exp(-(t - struck.t) * 7) * (struck.hard ? 0.55 : 0.2);
     eye.x += Math.sin(t * 43) * shake;
     eye.y += Math.sin(t * 57 + 1) * shake;
     camera.up.copy(UP);
@@ -857,34 +761,30 @@ export function buildThorns({renderer, song, random}) {
     camera.rotateZ(Math.sin(t * 0.7) * 0.012 + Math.sin(t * 37) * shake * 0.02);
     camera.fov = fov * (1 - pulse * 0.032);       // every beat pushes the picture in
     world.sky.dome.position.copy(eye);
-    petals.show(t, eye, view === "heart" || view === "briar" ? [] : stagList.map((stag) => stag.headSpot([6.5, 15, 0])), isTallBlow ? eye.distanceTo(look) + 4 : 0);
-    hedge.group.visible = view !== "eye" && !isTallBlow;
-    hedge.show((share) => song.bandAt(t, share), pulse, eye, smooth(1, 9, t), isTall ? 0.35 : 0.84,        // a tall picture has room for roses below
+    petals.show(t, localEye, view === "heart" || event ? [] : stagList.map((stag) => stag.headSpot([6.5, 15, 0])), view === "lock" ? eye.distanceTo(look) + 3 : 0);
+    hedge.group.visible = view !== "eye" && !mod.lakeGone;
+    hedge.show((share) => song.bandAt(t, share), pulse, localEye, smooth(1, 9, t), isTall || view === "above" ? 0.35 : 0.84,        // a tall picture has room for roses below
                view === "stone" ? other.copy(world.stone.group.position).lerp(eye, 0.12) : null);
-
-    // 5. What the events bring
-    const clash = eventList.find((item) => item.name === "clash");
-    slabs.show(t - (clash.hit - 1.7), t - clash.hit);
-    shock.show(event && event.name !== "briar" ? since : -1);
-    shock.group.position.set(0, event?.name === "clash" ? 0 : 0.2, 0);
-    const forest = eventList.find((item) => item.name === "briar");
-    briar.colourRim(rim.color);
-    briar.show(t - forest.from, clamp((t - forest.from) / 8) * 0.66, smooth(forest.to - 0.4, forest.to + 1.6, t), t - forest.hit, eye);
-    showFire(t, event);
-    showSteam(t, event);
-    steam.mesh.visible = view !== "heart";          // the noses are out of that picture, so their breath would be loose blobs
-    const galloped = t - (clash.hit - 1.7);
-    const charge = event === clash && galloped > 0 && since < 0.5 ? {run: galloped, power: smooth(0, 0.3, galloped) * smooth(0.5, 0, since)} : null;
-    snowDust.uniforms.uTint.value.setRGB(0.2, 0.23, 0.3).multiplyScalar(1 + (charge?.power ?? 0) * 0.5);       // thrown snow catches the light
-    showSnow(t, !event && !close, charge);
+    racers.group.visible = !mod.lakeGone && !mod.stagsGone;
+    racers.show(t);
+    sparks.show(t);
+    showSteam(t);
+    steam.mesh.visible = view !== "heart" && !mod.stagsGone;
+    showSnow(t, state, !mod.lakeGone && !mod.stagsGone && event?.name !== "antlers");
     showMist(t);
-    const bang = event && event.name !== "briar" && since >= 0 ? Math.exp(-since * 2.4) : 0;
-    flashLight.position.set(0, event?.name === "clash" ? 14 : 7, event?.name === "clash" ? -3 : 3);
-    flashLight.intensity = bang * 110 + strikeGlow * (view === "eye" ? 0 : 70);
-    if (!bang && strikeGlow) flashLight.position.set(0, 14, -2);
-    if (!heart.group.visible && view === "clash") heartLight.intensity = 0;
-    bloom.strength -= bang * 0.12 + fire * 0.08;
+    mist.mesh.visible = !high;
 
-    stage.render(t, pulse * 0.22 + bang * 0.4);
+    // 5. Light of the blows and the effects
+    flashLight.position.set(...(mod.flashAt ?? [brow.x, brow.y + 1, brow.z]));
+    flashLight.color.set(mod.flashColour ?? 0xffa050);
+    flashLight.intensity = (mod.flash ?? 0) * 130 + (event || view === "eye" ? 0 : strikeGlow * 90);
+    bloom.strength -= (mod.flash ?? 0) * 0.1 + fire * 0.06;
+    ring.position.y = high;
+    flashLight.position.y += high;
+    key.position.set(52, 24 + high, 26);
+    key.target.position.y = 6 + high;
+
+    for (const {mesh, from} of traces) mesh.visible = t >= from && !mod.lakeGone && !mod.ringHigh;
+    stage.render(t, pulse * 0.22 + (mod.flash ?? 0) * 0.35);
   }};
 }
