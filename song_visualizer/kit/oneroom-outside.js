@@ -66,7 +66,7 @@ vec3 sky(float kind, vec3 d) {
     c = mix(vec3(0.42, 0.24, 0.20), c, smoothstep(-0.08, 0.2, up));          // the last of the dusk under the storm
     return c + vec3(0.55, 0.65, 0.95) * flash * smoothstep(0.4, 0.8, roll); }
   if (kind < 1.5) { vec3 c = mix(vec3(0.28, 0.13, 0.22), vec3(0.012, 0.022, 0.09), smoothstep(-0.05, 0.4, up));
-    vec2 cell = floor(p * 26.0); float star = step(0.985, hash(cell)) * smoothstep(0.02, 0.3, up);
+    vec2 cell = floor(p * 40.0); float star = step(0.985, hash(cell)) * smoothstep(0.3, 0.08, length(fract(p * 40.0) - 0.5)) * smoothstep(0.02, 0.3, up);
     return c + star * (0.5 + 0.5 * sin(time * 3.0 + hash(cell + 3.0) * 6.0)) + soft(p * 1.5 - vec2(time * 0.02, 0.0)) * 0.04; }
   if (kind < 2.5) { vec3 c = mix(vec3(0.92, 0.36, 0.14), vec3(0.16, 0.08, 0.30), smoothstep(-0.04, 0.16, up));
     c = mix(c, vec3(0.02, 0.05, 0.20), smoothstep(0.14, 0.55, up));
@@ -88,7 +88,7 @@ vec3 sky(float kind, vec3 d) {
     float wave = up - (n - 2.0) * 0.13 - sin(around * (3.0 + n) + time * (0.3 + n * 0.07)) * (0.035 + kick * 0.03);
     float bead = 0.4 + 0.6 * smoothstep(0.55, 1.0, sin(around * (55.0 + n * 9.0) - time * 2.0 + n));
     c += (0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + n * 0.9)) * exp(-abs(wave) * 170.0) * bead; }
-  return c + step(0.995, hash(floor(p * 40.0))) * 0.7;
+  return c + step(0.99, hash(floor(p * 55.0))) * smoothstep(0.34, 0.08, length(fract(p * 55.0) - 0.5)) * 0.8;
 }
 void main() {
   vec3 d = normalize(way);
@@ -219,7 +219,7 @@ export function buildOutside(scene, glow) {
     context.fillStyle = shade;
     context.fillRect(0, 0, 256, 256);
   }
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 64), new THREE.MeshStandardMaterial({map: textureOf(town), emissiveMap: textureOf(lamps), emissive: "#ffffff", roughness: 0.6,
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 64), new THREE.MeshStandardMaterial({map: textureOf(town), emissiveMap: textureOf(lamps), emissive: "#ffffff", emissiveIntensity: 3, roughness: 0.6,
                                                                                                      alphaMap: textureOf(fade, {colour: false}), transparent: true}));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = GROUND;

@@ -146,7 +146,12 @@ export function buildRings(glow) {
     const paints = [...own.values()].map((material) => ({material, colour: material.color.clone(), glow: material.emissive.clone(), strength: material.emissiveIntensity,
                                                          tape: material === own.get(tape.material), edge: material.emissiveIntensity === 0.55, tooth: material === own.get(toothMaterial)}));
     group.add(ring);
-    return {ring, spin, items, teeth, flare, waves, paints, colour, place, headAngle, born: Infinity, stop: Infinity};
+    // Where the ring rests: a thin glowing groove in the floor boards, under crate, chair and lamp, through none of them
+    const groove = new THREE.Mesh(new THREE.RingGeometry(place.radius - 0.022, place.radius + 0.022, 220, 1).rotateX(-Math.PI / 2),
+                                  new THREE.MeshBasicMaterial({color: colour, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+    groove.frustumCulled = false;
+    group.add(groove);
+    return {ring, spin, items, teeth, flare, waves, paints, colour, groove, place, headAngle, born: Infinity, stop: Infinity};
   });
 
   // What each ring listens to
@@ -185,11 +190,17 @@ export function buildRings(glow) {
   const local = new THREE.Vector3();
 
   // `turn` is the angle all rings share, `wild` how far they lean into a clockwork, `eye` where the camera stands in the room
-  function update(t, song, heard, {turn, beat, wild, spread = 0, turnAt, eye}) {
+  function update(t, song, heard, {turn, beat, wild, spread = 0, turnAt, eye, boards, keep}) {
     score ??= scoreOf(song);
+    // A flash that would hang between the lens and the floating guitar is put out, so the guitar stays wood and strings
+    const toGuitar = keep.clone().sub(eye);
+    const uncovered = (place) => {
+      const to = place.clone().sub(eye);
+      return to.length() > toGuitar.length() ? 1 : smooth(0.1, 0.26, to.angleTo(toGuitar));
+    };
     rings.forEach((ring, number) => {
       const age = t - ring.born;
-      ring.ring.visible = age > 0 && t < ring.stop + 1.4;
+      ring.ring.visible = ring.groove.visible = age > 0 && t < ring.stop + 1.4;
       if (!ring.ring.visible) return;
       const laid = smooth(0, 1.6, age);
       const fold = smooth(ring.stop, ring.stop + 1.4, t);
@@ -199,11 +210,22 @@ export function buildRings(glow) {
       const lead = clamp(readLead(number, t));
       const [low, high] = score.ranges[number];
       const play = smooth(low, high, soundOf(number, heard));
-      const light = clamp(smooth(0.35, 0.95, lead) * (0.62 + 0.38 * play)) * (1 - fold) * laid;
-      const tall = mix(0.1 + number * 0.07, ring.place.height, lead);
+      const light = clamp(smooth(0.15, 0.85, lead) * (0.62 + 0.38 * play)) * (1 - fold) * laid;
+      const up = smooth(0.12, 0.6, lead);                        // 0: sunk in the boards, 1: standing in the air
+      const tall = mix(0.02, ring.place.height, up);
+      ring.ring.visible = up > 0.01;
       ring.ring.position.y = tall * (1 - fold * 0.95) + Math.sin(beat * Math.PI * 0.5 + number) * 0.05 * lead + spread * (number - 3) * 0.9;
+      ring.spin.scale.y = Math.max(0.05, up);
+      // The groove follows the boards as they lift
+      ring.groove.material.opacity = (1 - up) * (0.42 + play * 0.4) * laid * (1 - fold);
+      const spots = ring.groove.geometry.attributes.position;
+      for (let spot = 0; spot < spots.count; spot += 1) {
+        const board = boards[clamp(Math.floor(((spots.getX(spot) + 4.6) / 9.2) * boards.length), 0, boards.length - 1)];
+        spots.setY(spot, board.position.y + 0.115);
+      }
+      spots.needsUpdate = true;
       ring.ring.rotation.set(ring.place.lean * wild * lead * Math.sin(beat * 0.11 + number), 0, ring.place.lean * wild * lead * Math.cos(beat * 0.09 + number * 2));
-      const shade = 0.2 + 0.8 * lead;
+      const shade = 0.3 + 0.7 * up;                              // whatever stands in the air shows its colour: no black hoop
       for (const paint of ring.paints) {
         paint.material.color.copy(paint.colour).multiplyScalar(shade);
         if (paint.tape) {
@@ -216,7 +238,7 @@ export function buildRings(glow) {
         } else paint.material.emissiveIntensity = paint.strength * shade + light * 0.3;
         if (!paint.tape && !paint.edge && !paint.tooth) paint.material.emissive.copy(paint.glow).lerp(ring.colour, light * 0.5);
       }
-      const size = 0.3 + 0.7 * lead;
+      const size = up * (0.5 + 0.5 * lead);
       // Whatever would hang in front of the lens shrinks away
       const nearness = (angle, radius, height) => smooth(3.6, 6.2, local.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius).distanceTo(eye));
       ring.ring.scale.setScalar(Math.max(0.001, (0.25 + 0.75 * laid) * (1 - fold * 0.9) * (1 + spread * 0.25)));
@@ -236,12 +258,14 @@ export function buildRings(glow) {
         const clear = Math.max(0.001, nearness(angle, ring.place.radius, ring.ring.position.y + 0.5));
         tooth.scale.set(1.35 * size * clear, (0.08 + Math.pow(value, 1.5) * 1.5 * laid) * size * clear, 1.35 * size * clear);
       });
-      ring.flare.material.opacity = light * (0.25 + play * 0.6);
+      const headAt = local.set(Math.sin(ring.headAngle) * ring.place.radius, ring.ring.position.y + 0.36, Math.cos(ring.headAngle) * ring.place.radius);
+      const free = uncovered(headAt);
+      ring.flare.material.opacity = light * (0.25 + play * 0.6) * free * up;
       ring.flare.scale.setScalar(0.4 + light * play * 2.4);
       ring.waves.forEach((wave, one) => {
         const share = (beat * 0.5 + one / 2 + number * 0.13) % 1;
         wave.scale.setScalar(0.4 + share * 2);
-        wave.material.opacity = (1 - share) * sound * 0.7 * light;
+        wave.material.opacity = (1 - share) * sound * 0.7 * light * free * up;
       });
     });
   }

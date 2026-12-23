@@ -1,9 +1,9 @@
 // The three loud events: the walls unfold into a flower of a thousand rooms, one spark sets every ring alight with paint that burns, and
 // all of it turns out to be the inside of one colossal guitar in the sky
 import * as THREE from "three";
-import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {ROOM, buildGlow, chanceOf, rod, buildCanvas, textureOf} from "./oneroom-room.js";
 import {RING_COLOURS} from "./oneroom-rings.js";
+import {KINDS, buildSuite, lightOf} from "./oneroom-suite.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const NAMES = ["unfold", "spark", "giant"];
@@ -32,15 +32,6 @@ export function findEvents(song, pulse, random) {
     [names[place], names[other]] = [names[other], names[place]];
   }
   return found.sort((one, two) => one.from - two.from).map((one, place) => ({from: one.from, to: one.to, name: names[place]}));
-}
-
-function paintParts(list) {
-  return mergeGeometries(list.map(([geometry, colour, x, y, z, turn = 0]) => {
-    const made = (geometry.index ? geometry.toNonIndexed() : geometry).rotateY(turn).translate(x, y, z);
-    const tone = new THREE.Color(colour);
-    made.setAttribute("color", new THREE.BufferAttribute(new Float32Array(Array.from({length: made.attributes.position.count}, () => tone.toArray()).flat()), 3));
-    return made;
-  }));
 }
 
 const FIRE = `
@@ -91,28 +82,7 @@ export function buildEvents({scene, room, rings, glow}) {
   // ------------------------------------------------ 1. The flower of rooms (also what lives inside the giant guitar)
   const flower = new THREE.Group();
   scene.add(flower);
-  // A room is painted with its own light: the shell in shades of one hue, which each room is given. Its window and lamp stay warm.
-  const roomShape = paintParts([
-    [new THREE.BoxGeometry(9, 0.4, 9), "#4a4a4a", 0, -0.2, 0],
-    [new THREE.BoxGeometry(9, 3.4, 0.3), "#f0f0f0", 0, 1.7, -4.4],
-    [new THREE.BoxGeometry(0.3, 2.6, 9), "#a0a0a0", -4.4, 1.3, 0],
-    [new THREE.BoxGeometry(1.8, 1.5, 0.1), "#202434", 2, 2.2, -4.2],
-    [new THREE.CircleGeometry(2.9, 24).rotateX(-Math.PI / 2), "#8c8c8c", 0, 0.02, 0],
-  ]);
-  // Six instruments, one to a room, large and pale so that each reads against its room's light
-  const flat = (radius, deep) => new THREE.CylinderGeometry(radius, radius, deep, 20).rotateX(Math.PI / 2);
-  const post = (long, thick = 0.14) => new THREE.CylinderGeometry(thick, thick, long, 8);
-  const lay = (long, thick = 0.16) => new THREE.CylinderGeometry(thick, thick, long, 8).rotateZ(Math.PI / 2);
-  const INSTRUMENTS = [
-    [[flat(1.3, 0.55), "#fff0cc", 0, 1.4, 0], [flat(0.95, 0.56), "#fff0cc", 0, 3.0, 0], [flat(0.42, 0.62), "#3a1c10", 0, 1.9, 0], [new THREE.BoxGeometry(0.42, 2.6, 0.3), "#3a1c10", 0, 4.7, 0], [new THREE.BoxGeometry(0.8, 0.7, 0.34), "#fff0cc", 0, 6.2, 0]],
-    [[flat(1.6, 1.3), "#d8302c", 0, 1.7, 0], [flat(1.45, 1.36), "#fff6e4", 0, 1.7, 0], [post(2.6), "#2c2622", -2.2, 1.3, 0], [new THREE.CylinderGeometry(1.1, 1.1, 0.14, 22), "#ffd24a", -2.2, 2.7, 0], [post(2.0), "#2c2622", 2.1, 1.0, 0], [new THREE.CylinderGeometry(0.85, 0.85, 0.7, 20), "#fff6e4", 2.1, 2.2, 0]],
-    [[new THREE.BoxGeometry(5.4, 0.7, 1.7), "#241c2c", 0, 2.0, 0], ...Array.from({length: 9}, (_, key) => [new THREE.BoxGeometry(0.48, 0.2, 1.3), "#ffffff", -2.2 + key * 0.55, 2.42, 0.2]), ...[0, 1, 3, 4, 6, 7].map((key) => [new THREE.BoxGeometry(0.3, 0.24, 0.8), "#101010", -1.92 + key * 0.55, 2.52, -0.05]), [post(2), "#241c2c", -2.3, 1, 0], [post(2), "#241c2c", 2.3, 1, 0]],
-    [[new THREE.ConeGeometry(1.5, 2.2, 24, 1, true).rotateZ(Math.PI / 2), "#ffd24a", -1.4, 3, 0], [lay(3.6, 0.3), "#ffd24a", 1.2, 3, 0], [new THREE.TorusGeometry(0.9, 0.24, 8, 26), "#ffd24a", 1.2, 2.5, 0], ...[0.6, 1.2, 1.8].map((x) => [post(1.1, 0.18), "#fff0cc", x, 3.5, 0]), [post(2.4), "#2c2622", 1, 1.2, 0]],
-    [[post(5, 0.28), "#ffd24a", -1.8, 2.5, 0], [new THREE.CylinderGeometry(0.24, 0.24, 4.6, 8).rotateZ(-0.95), "#ffd24a", 0.2, 3.9, 0], [new THREE.CylinderGeometry(0.3, 0.3, 5.0, 8).rotateZ(0.8), "#ffd24a", 0.2, 1.9, 0], ...Array.from({length: 7}, (_, string) => [post(3.6 - string * 0.4, 0.07), "#ffffff", -1.3 + string * 0.5, 3.0 - string * 0.1, 0])],
-    [...["#ff5a5a", "#ffa53c", "#ffe14a", "#6ee06a", "#46d8ff", "#b48cff"].map((colour, bar) => [new THREE.BoxGeometry(0.7, 0.3, 3.4 - bar * 0.34), colour, -2.2 + bar * 0.88, 2.1, 0]), [lay(5.6), "#2c2622", 0, 1.8, 0.8], [lay(5.6), "#2c2622", 0, 1.8, -0.8], [post(1.8), "#2c2622", -2.4, 0.9, 0], [post(1.8), "#2c2622", 2.4, 0.9, 0]],
-  ].map(paintParts);
-  const lacquer = new THREE.MeshBasicMaterial({vertexColors: true});
-  const hueOf = (number) => new THREE.Color().setHSL((number * 0.618) % 1, 0.82, 0.46);
+  const suite = buildSuite(scene.environment, {wide: 9, deep: 9, tall: 3.4, grown: 1.2});
   const cells = [];
   for (let q = -17; q <= 17; q += 1) {
     for (let r = -17; r <= 17; r += 1) {
@@ -122,12 +92,25 @@ export function buildEvents({scene, room, rings, glow}) {
       cells.push({x, z, ring, far: Math.hypot(x, z)});
     }
   }
-  const rooms = new THREE.InstancedMesh(roomShape, lacquer, cells.length);
-  cells.forEach((cell, number) => rooms.setColorAt(number, hueOf(number)));
-  const played = INSTRUMENTS.map((shape) => new THREE.InstancedMesh(shape, lacquer, Math.ceil(cells.length / 6)));
-  for (const mesh of [rooms, ...played]) mesh.frustumCulled = false;
-  flower.add(rooms, ...played);
+  // Every kind of room many times over: one instanced mesh for each thing it is made of
+  const made = suite.kinds.map((kind, place) => {
+    const mine = cells.map((cell, number) => number).filter((number) => number % KINDS === place);
+    const meshOf = ({geometry, material, tint}) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, mine.length);
+      if (tint) mine.forEach((number, one) => mesh.setColorAt(one, lightOf(number, tint)));
+      mesh.frustumCulled = false;
+      flower.add(mesh);
+      return mesh;
+    };
+    return {still: [...kind.surfaces, ...kind.rest].map(meshOf), played: kind.instrument.map(meshOf)};
+  });
+  // A warm point at every lamp
+  const bulbs = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(cells.length * 3), 3)),
+                                 new THREE.PointsMaterial({map: glow, color: "#ffc070", size: 2.2, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false}));
+  bulbs.frustumCulled = false;
+  flower.add(bulbs);
   const dummy = new THREE.Object3D();
+  const lampAt = new THREE.Vector3();
   // `open` runs from 0 to 1 as the rooms unfold, ring of rooms after ring of rooms, from the middle outwards
   function bloom(open, turn, beat, {cup = 1} = {}) {
     const hop = Math.exp(-(beat % 1) * 5);
@@ -143,15 +126,18 @@ export function buildEvents({scene, room, rings, glow}) {
       const worth = mix(1, smooth(0.25, 0.75, petal), cup * smooth(25, 75, cell.far));
       dummy.scale.setScalar(Math.max(0.001, own * worth));
       dummy.updateMatrix();
-      rooms.setMatrixAt(number, dummy.matrix);
-      // Its instrument hops on the beat, every other room in turn
-      dummy.position.y += hop * 0.8 * ((number + Math.floor(beat)) % 2);
-      dummy.rotation.z = Math.sin(turn * 4 + number) * 0.1;
-      dummy.scale.setScalar(Math.max(0.001, own * worth * (1 + hop * 0.12)));
+      const {still, played} = made[number % KINDS];
+      const one = Math.floor(number / KINDS);
+      for (const mesh of still) mesh.setMatrixAt(one, dummy.matrix);
+      lampAt.copy(suite.lamp).applyMatrix4(dummy.matrix);
+      bulbs.geometry.attributes.position.setXYZ(number, lampAt.x, lampAt.y, lampAt.z);
+      // Its instrument gives a little hop on the beat, every other room in turn
+      dummy.position.y += hop * 0.25 * ((number + Math.floor(beat)) % 2);
       dummy.updateMatrix();
-      played[number % 6].setMatrixAt(Math.floor(number / 6), dummy.matrix);
+      for (const mesh of played) mesh.setMatrixAt(one, dummy.matrix);
     });
-    for (const mesh of [rooms, ...played]) mesh.instanceMatrix.needsUpdate = true;
+    for (const {still, played} of made) for (const mesh of [...still, ...played]) mesh.instanceMatrix.needsUpdate = true;
+    bulbs.geometry.attributes.position.needsUpdate = true;
   }
 
   // ------------------------------------------------ 2. The spark
@@ -226,20 +212,31 @@ export function buildEvents({scene, room, rings, glow}) {
   burstTexture.repeat.set(1 / 110, 1 / 125);
   burstTexture.offset.set(0.5, 0.5);
   const wood = new THREE.MeshStandardMaterial({map: burstTexture, roughness: 0.3, color: "#8a6a58", emissive: "#140804"});
-  // Seven lit rooms stand inside the wood, round the true one
-  const BIG = [[-27, -20], [0, -6], [27, -20], [-25, -45], [25, -45], [-16, 32], [19, 32]];
+  // The body is a house cut open: nine rooms set into the wood, each on its own floor, deep from the guitar's back to its front.
+  // The middle of the second floor is left open, and there the true room floats
+  const DEEP = {wide: 21, deep: 14, tall: 21};
+  const house = buildSuite(scene.environment, {...DEEP, grown: 3, detail: 1.5});
+  const BIG = [[-22, -52], [0, -52], [22, -52], [-23, -30], [23, -30], [-12, -8], [12, -8], [-13, 16], [13, 16]];
+  const joist = new THREE.MeshStandardMaterial({color: "#c8904c", roughness: 0.45, emissive: "#3a2008"});
   const lodgers = BIG.map(([x, y], number) => {
     const lodger = new THREE.Group();
-    const tint = hueOf(number + 2);
-    const shell = new THREE.Mesh(roomShape, new THREE.MeshBasicMaterial({vertexColors: true, color: tint}));
-    const instrument = new THREE.Mesh(INSTRUMENTS[number % 6], lacquer);
-    const halo = buildGlow(glow, tint, 19);
-    halo.material.opacity = 0.55;
-    halo.position.set(0, 2, -5);
-    lodger.add(shell, instrument, halo);
-    lodger.position.set(x, y, 1);
-    lodger.rotation.x = 0.5;
-    lodger.scale.setScalar(2.1);
+    const kind = house.kinds[(number + 2) % KINDS];
+    for (const {geometry, material, tint} of [...kind.surfaces, ...kind.rest]) {
+      const mesh = new THREE.Mesh(geometry, tint ? material.clone() : material);
+      if (tint) mesh.material.color.copy(lightOf(number + 3, tint));
+      lodger.add(mesh);
+    }
+    const instrument = new THREE.Group();
+    for (const {geometry, material} of kind.instrument) instrument.add(new THREE.Mesh(geometry, material));
+    const halo = buildGlow(glow, "#ffc070", 9);
+    halo.position.copy(house.lamp);
+    // The joist under the room and the post beside it, in the guitar's own wood
+    const under = new THREE.Mesh(new THREE.BoxGeometry(DEEP.wide + 1.6, 1.1, 1.4), joist);
+    under.position.set(0, -0.8, DEEP.deep / 2);
+    const beside = new THREE.Mesh(new THREE.BoxGeometry(1.1, DEEP.tall, 1.4), joist);
+    beside.position.set(DEEP.wide / 2 + 0.3, DEEP.tall / 2 - 0.6, DEEP.deep / 2);
+    lodger.add(instrument, halo, under, beside);
+    lodger.position.set(x, y, -9);
     return {lodger, instrument, halo};
   });
   const rim = new THREE.Shape(outline(1.08));
@@ -250,15 +247,16 @@ export function buildEvents({scene, room, rings, glow}) {
   back.position.z = -18;
   const binding = new THREE.MeshStandardMaterial({color: "#f1e2bc", roughness: 0.4, emissive: "#40351c"});
   const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outline(1.08).map((spot) => new THREE.Vector3(spot.x, spot.y, 6))), 300, 1.1, 8, true), binding);
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(11, 74, 5), new THREE.MeshStandardMaterial({color: "#3a2416", roughness: 0.4}));
-  neck.position.set(0, 86, 2);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(11, 42, 5), new THREE.MeshStandardMaterial({color: "#3a2416", roughness: 0.4}));
+  neck.position.set(0, 71, 2);
   const headstock = new THREE.Mesh(new THREE.BoxGeometry(17, 24, 4), wood);
-  headstock.position.set(2, 134, 2);
+  headstock.position.set(2, 102, 2);
   headstock.rotation.z = -0.2;
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(20, 4, 4), neck.material);
   bridge.position.set(0, -42, 8);
   giant.add(sides, back, edge, neck, headstock, bridge, ...lodgers.map((one) => one.lodger));
-  for (let number = 0; number < 14; number += 1) giant.add(rod([-5.6, 56 + number * 4.6, 5], [5.6, 56 + number * 4.6, 5], 0.35, binding));
+  for (let number = 0; number < 9; number += 1) giant.add(rod([-5.6, 53 + number * 4.4, 5], [5.6, 53 + number * 4.4, 5], 0.35, binding));
+  for (const x of [-10, 13]) for (let peg = 0; peg < 3; peg += 1) giant.add(rod([x - 2.5, 95 + peg * 7, 2], [x + 2.5, 95 + peg * 7, 2], 1.1, binding));
   const gold = new THREE.MeshStandardMaterial({color: "#ffe7b0", metalness: 0.8, roughness: 0.25, emissive: "#8a5a20"});
   const strings = Array.from({length: 6}, (_, number) => {
     const x = -7 + number * 2.8;
@@ -275,13 +273,13 @@ export function buildEvents({scene, room, rings, glow}) {
     const struck = u > 0.42 ? Math.exp(-(u - 0.42) * 4) : 0;
     const hop = Math.exp(-(beat % 1) * 5);
     lodgers.forEach(({instrument, halo}, number) => {
-      instrument.position.y = hop * 0.8 * ((number + Math.floor(beat)) % 2);
-      halo.material.opacity = 0.35 + hop * 0.35;
+      instrument.position.y = hop * 0.7 * ((number + Math.floor(beat)) % 2);
+      halo.material.opacity = 0.45 + hop * 0.3;
     });
     strings.forEach((pieces, number) => {
       // The strings swing with the bass, one string struck hard besides
       const swing = 0.3 + bass * (5.5 - number * 0.5) + (number === 2 ? struck * 7 : 0);
-      const at = (share) => new THREE.Vector3(pieces[0].x + Math.sin(share * Math.PI) * Math.sin(t * 19 + number * 1.7 + share * (number === 2 ? 9 : 3)) * swing, -42 + share * 170, 17);
+      const at = (share) => new THREE.Vector3(pieces[0].x + Math.sin(share * Math.PI) * Math.sin(t * 19 + number * 1.7 + share * (number === 2 ? 9 : 3)) * swing, -42 + share * 134, 12);
       pieces.forEach(({piece}, place) => {
         const [one, two] = [at(place / 40), at((place + 1) / 40)];
         piece.position.copy(one).add(two).multiplyScalar(0.5);
@@ -302,9 +300,9 @@ export function buildEvents({scene, room, rings, glow}) {
   // What each event does to the scene at its share `u`, and where its camera stands
   const views = {
     // Down among the rooms: out of the true one, low along the petals, one look over all of it, and home
-    unfold: [[0, [0, 9, 19], [0, 1.5, 0]], [0.2, [10, 9, 30], [16, 2, 8]], [0.38, [34, 9, 24], [44, 1, -12]], [0.55, [36, 9, -24], [6, 1, -46]], [0.68, [-4, 10, -42], [-44, 1, -14]], [0.83, [-34, 40, 30], [0, 0, 0]], [1, [0, 13, 20], [0, 2, 0]]],
+    unfold: [[0, [0, 9, 19], [0, 1.5, 0]], [0.2, [10, 11, 30], [16, 1, 8]], [0.38, [34, 12, 24], [44, 0, -12]], [0.55, [36, 12, -24], [6, 0, -46]], [0.68, [-4, 13, -42], [-44, 0, -14]], [0.83, [-34, 40, 30], [0, 0, 0]], [1, [0, 13, 20], [0, 2, 0]]],
     spark: [[0, [-6, 4.6, 8], [-0.6, 0.8, 0.5]], [0.24, [4.4, 5.4, 7.6], [0, 1.5, 0.4]], [0.42, [0, 4.6, 13], [0, 2, 0]], [0.6, [10, 6, 8], [0, 1.6, 0]], [0.8, [11, 2.2, -4], [0, 2.2, 0]], [1, [-8, 5, 11], [0, 2.4, 0]]],
-    giant: [[0, [0, 8, 26], [0, 3, 0]], [0.2, [24, 20, 90], [0, 14, 0]], [0.4, [0, 46, 340], [0, 65, 0]], [0.6, [-40, 16, 132], [0, 6, 0]], [0.8, [26, 0, 92], [-3, -3, 0]], [1, [0, 9, 22], [0, 2, 0]]],
+    giant: [[0, [0, 8, 26], [0, 3, 0]], [0.2, [26, 40, 232], [0, 57, 0]], [0.4, [0, 50, 240], [0, 57, 0]], [0.62, [-46, 36, 236], [0, 57, 0]], [0.8, [34, 16, 104], [-3, 0, 0]], [1, [0, 9, 22], [0, 2, 0]]],
   };
   // Through the keys on a smooth curve, with no stop at any of them
   function cameraOf(event, u) {

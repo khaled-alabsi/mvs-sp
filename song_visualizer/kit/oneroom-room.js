@@ -43,7 +43,7 @@ export const buildGlow = (texture, colour, size) => {
 };
 
 // Old white plaster: patches of lime, fine grain, hair cracks, paint that peels to the brown coat under it
-function plasterCanvases(seed) {
+export function plasterCanvases(seed) {
   const [colour, bump, cracks] = [0, 1, 2].map(() => buildCanvas(1024, 1024));
   const [paint, relief, light] = [colour, bump, cracks].map((canvas) => canvas.getContext("2d"));
   paint.fillStyle = "#e9e3d6";
@@ -115,7 +115,7 @@ function plasterCanvases(seed) {
   return {colour, bump, cracks};
 }
 
-function woodCanvas(seed, base = "#8a5a32", dark = "58,30,12") {
+export function woodCanvas(seed, base = "#8a5a32", dark = "58,30,12") {
   const canvas = buildCanvas(256, 1024);
   const context = canvas.getContext("2d");
   context.fillStyle = base;
@@ -324,7 +324,7 @@ export function buildRoom(glow) {
   surface.rotation.x = -Math.PI / 2;
   surface.position.y = 1.47;
   crate.add(cup, handle, surface);
-  crate.position.set(2.5, 0, 0.9);
+  crate.position.set(3.75, 0, 3.7);                              // in the corner, outside every ring
   room.add(crate);
   function drawCoffee(ages) {
     const context = coffee.getContext("2d");
@@ -355,10 +355,10 @@ export function buildRoom(glow) {
   bulbGlow.position.set(0.55, 2.82, 0);
   bulbGlow.material.opacity = 0.55;
   lampGroup.add(shade, bulbGlow);
-  lampGroup.position.set(-3.5, 0, -3.2);
+  lampGroup.position.set(-3.95, 0, -3.95);                       // in the other corner, outside every ring
   room.add(lampGroup);
   const warm = new THREE.PointLight("#ffb05c", 26, 0, 1.7);
-  warm.position.set(-2.9, 2.75, -3);
+  warm.position.set(-3.35, 2.75, -3.75);
   warm.castShadow = true;
   warm.shadow.mapSize.set(1024, 1024);
   warm.shadow.bias = -0.003;
@@ -367,9 +367,9 @@ export function buildRoom(glow) {
 
   // Cables that lie on the boards, from the pedals to the lamp and the chair
   const rubber = standard({color: "#1d1a1c", roughness: 0.5});
-  const cablePaths = [[[0.4, 0.08, 2], [-1.2, 0.06, 2.4], [-2.4, 0.06, 0.6], [-3.6, 0.06, -1], [-3.5, 0.1, -3]],
+  const cablePaths = [[[0.4, 0.08, 2], [-1.2, 0.06, 2.4], [-2.4, 0.06, 0.6], [-3.6, 0.06, -1], [-3.95, 0.1, -3.7]],
                       [[-0.6, 0.08, 2], [-1.4, 0.06, 1], [-0.7, 0.06, -0.4], [-0.5, 0.5, -0.6]],
-                      [[1.1, 0.08, 2], [2, 0.06, 2.6], [3.4, 0.06, 1.8], [2.9, 0.06, -0.4], [1.2, 0.06, -2.6], [-1.6, 0.06, -3.9], [-3.4, 0.08, -3.3]]];
+                      [[1.1, 0.08, 2], [2, 0.06, 2.6], [3.4, 0.06, 1.8], [2.9, 0.06, -0.4], [1.2, 0.06, -2.6], [-1.6, 0.06, -3.9], [-3.8, 0.08, -3.9]]];
   const cables = cablePaths.map((points) => new THREE.CatmullRomCurve3(points.map((one) => new THREE.Vector3(...one))));
   for (const curve of cables) {
     const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.045, 7), rubber);
@@ -424,15 +424,29 @@ export function buildGuitar(glow) {
     context.bezierCurveTo(number * 5.8 + 9, 160, number * 5.8 - 9, 340, number * 5.8 + 3, 512);
     context.stroke();
   }
+  // Two dark sound holes in the shape of a comma, so it reads as a guitar however small it stands
+  context.strokeStyle = "#160804";
+  context.lineCap = "round";
+  context.lineWidth = 15;
+  for (const way of [-1, 1]) {
+    context.beginPath();
+    context.moveTo(256 + way * 72, 262);
+    context.bezierCurveTo(256 + way * 122, 300, 256 + way * 72, 344, 256 + way * 112, 388);
+    context.stroke();
+  }
   const top = textureOf(paint);
   top.repeat.set(1 / 1.7, 1 / 1.5);
   top.offset.set(0.5, 0.53);
-  const lacquer = new THREE.MeshStandardMaterial({map: top, roughness: 0.18});
-  const side = new THREE.MeshStandardMaterial({color: "#e8d9b0", roughness: 0.3});
+  // Its wood keeps its own colour in every light: no lamp close by can wash it out, from any side
+  const lacquer = new THREE.MeshBasicMaterial({map: top, color: "#b4a494"});
+  const side = new THREE.MeshBasicMaterial({color: "#4a2a14"});
   const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, {depth: 0.2, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2, curveSegments: 24}), [lacquer, side]);
   body.position.z = -0.1;
   body.castShadow = true;
   guitar.add(body);
+  // The pale binding that draws its outline
+  const rim = new THREE.CatmullRomCurve3(shape.getSpacedPoints(120).slice(0, -1).map((spot) => new THREE.Vector3(spot.x, spot.y, 0.125)), true);
+  guitar.add(new THREE.Mesh(new THREE.TubeGeometry(rim, 160, 0.022, 6, true), new THREE.MeshBasicMaterial({color: "#f4e4bc"})));
   const ebony = new THREE.MeshStandardMaterial({color: "#2a1a12", roughness: 0.4});
   const chrome = new THREE.MeshStandardMaterial({color: "#dcd8d0", metalness: 1, roughness: 0.22});
   const neck = new THREE.Mesh(new THREE.BoxGeometry(0.19, 1.35, 0.09), ebony);
@@ -452,14 +466,11 @@ export function buildGuitar(glow) {
   const strings = Array.from({length: 6}, (_, number) => {
     const x = -0.075 + number * 0.03;
     return Array.from({length: 18}, () => {
-      const piece = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 1, 5), wire);
+      const piece = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 5), wire);
       guitar.add(piece);
       return {piece, x};
     });
   });
-  const shine = buildGlow(glow, "#ffd28a", 1.1);
-  shine.position.set(0, -0.25, 0.3);
-  guitar.add(shine);
   const up = new THREE.Vector3(0, 1, 0);
   // Each string swings by its own band
   function pluck(t, song) {
@@ -473,7 +484,6 @@ export function buildGuitar(glow) {
         piece.quaternion.setFromUnitVectors(up, two.sub(one).normalize());
       });
     });
-    shine.material.opacity = 0.08 + Math.pow(song.bandAt(t, 0.45), 2) * 0.35;
   }
 
   return {group: guitar, pluck};

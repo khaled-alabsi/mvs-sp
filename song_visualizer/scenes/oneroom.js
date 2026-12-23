@@ -141,7 +141,7 @@ export function buildOneroom({renderer, song, random}) {
       case "skim": return {position: round(side * (way * 1.7 + 0.2), 8.6, 1.5 + share * 0.9), look: v(0, 1.7, 0)};
       case "rise": return {position: round(side * 0.7 + way * 0.5, 9.8 - share * 1.4, 1.3 + share * 5), look: v(0, 1.8, -0.4)};
       case "push": return {position: round(side * (0.9 - share * 0.4), 13.5 - share * 5, 4.6 - share), look: v(0, 1.9, -1.5)};
-      case "cup": return {position: v(4.8 - drift, 3.9, 5 - share), look: v(1.6, 1.6, 0.5)};
+      case "cup": return {position: v(6.4 - drift, 4.6, 8.2 - share), look: v(1.5, 1.3, 1.1)};
       case "pedals": return {position: v(-1.4 + drift * 2, 2.1, 5.6), look: v(0.1, 0.5, 1.5)};
       case "strings": return {position: round(0.4 + drift * 0.3, mix(5.8, 8.6, grown) - share * 0.4, mix(2.7, 6.2, grown)), look: v(0.3, 1.7, 0.7)};
       case "chair": return {position: round(drift * 1.2, mix(6.4, 9.6, grown), mix(3.6, 6.4, grown)), look: v(0, 1.6, 0)};
@@ -243,9 +243,6 @@ export function buildOneroom({renderer, song, random}) {
     const wild = smooth(0.62, 0.8, (song.parts.findLast((part) => part.t <= t)?.level ?? 0) / most);
     const staged = events.show(event, eventList, t, {turn, beat, level: room.group.position.y, bass: heard.bass});
     cameraAt(t, staged, event);
-    const near = camera.position.clone();
-    near.y -= room.group.position.y;
-    rings.update(t, song, heard, {turn, beat, wild: Math.max(wild * 0.8, smooth(starts[6], starts[7] + 4, t) * (1 - smooth(ending, ending + 4, t)) * 0.8), turnAt, eye: near});
 
     // The room answers: walls breathe, cracks fill with light, boards lift, the chair rocks, pedals press themselves
     const breathe = heard.kick * 0.05 * (1 - still);
@@ -265,9 +262,17 @@ export function buildOneroom({renderer, song, random}) {
     const heardIn = smooth(starts[1], starts[2] + 2, t);
     guitar.group.visible = t > starts[2] - 0.5 && t < ending + 7;
     guitar.group.position.set(0.25, 1.75 + Math.sin(beat * Math.PI * 0.5) * 0.09 + hop * 0.05, 0.85);
-    guitar.group.rotation.set(-0.12, Math.sin(beat * 0.2) * 0.25, -0.95 + Math.sin(beat * Math.PI) * 0.04);
+    // Its strung face turns with the lens, so wood and strings show from wherever we look; it only sways a little on its own
+    room.group.updateMatrixWorld();
+    guitar.group.lookAt(camera.position);
+    guitar.group.rotateY(Math.sin(beat * 0.2) * 0.28);
+    guitar.group.rotateZ(-0.95 + Math.sin(beat * Math.PI) * 0.04);
     guitar.group.scale.setScalar(Math.max(0.01, smooth(starts[2] - 0.5, starts[2] + 1.5, t) * heardIn * (1 - smooth(ending + 5, ending + 7, t))));
     guitar.pluck(t, song);
+    // The rings last: they read where this frame's boards and guitar stand
+    const near = camera.position.clone();
+    near.y -= room.group.position.y;
+    rings.update(t, song, heard, {turn, beat, wild: Math.max(wild * 0.8, smooth(starts[6], starts[7] + 4, t) * (1 - smooth(ending, ending + 4, t)) * 0.8), turnAt, eye: near, boards: room.boards, keep: guitar.group.position});
     room.drawRain(t, heard.snare, 1 - smooth(ending + 6, ending + 11, t));
     room.drawCoffee(song.kicks.filter((kick) => kick.t <= t && t - kick.t < 1.1).map((kick) => [t - kick.t, kick.s]));
     // Outside, and the light it throws in: dusk, night or storm by the part of the song
@@ -301,7 +306,7 @@ export function buildOneroom({renderer, song, random}) {
     // Guests
     const guest = Math.floor(beat / 8) % 4;
     moth.visible = guest === 0;
-    moth.position.set(-2.9 + Math.sin(t * 2.1) * 0.55, 3 + Math.sin(t * 3.7) * 0.25, -3.1 + Math.cos(t * 2.6) * 0.55);
+    moth.position.set(-3.35 + Math.sin(t * 2.1) * 0.55, 3 + Math.sin(t * 3.7) * 0.25, -3.75 + Math.cos(t * 2.6) * 0.55);
     moth.rotation.y = -t * 2.3;
     wings.forEach((wing, number) => (wing.rotation.z = Math.sin(t * 24) * 0.8 * (number ? 1 : -1)));
     plane.visible = guest === 2;
@@ -317,7 +322,7 @@ export function buildOneroom({renderer, song, random}) {
     });
     motes.forEach((mote, number) => {
       const rise = (chanceOf(number, 82) * 3.6 + t * (0.05 + chanceOf(number, 83) * 0.1)) % 3.6;
-      mote.position.set(-2.9 + (chanceOf(number, 84) - 0.5) * 3 + Math.sin(t * 0.4 + number) * 0.2, 0.3 + rise, -2.9 + (chanceOf(number, 85) - 0.5) * 3);
+      mote.position.set(-3 + (chanceOf(number, 84) - 0.5) * 3 + Math.sin(t * 0.4 + number) * 0.2, 0.3 + rise, -3.1 + (chanceOf(number, 85) - 0.5) * 3);
     });
 
     // A wall between the camera and the room is taken away, as in a doll's house
