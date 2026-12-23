@@ -4,8 +4,8 @@ The service provider of Media Vibe Studio: a server that offers this computer's 
 transcription, a talking presenter, short video shots, and a video that moves with a song. A program asks one address and names the model it wants. The requests follow
 OpenAI's shapes.
 
-It comes from [Media Vibe Studio](https://github.com/khaled-alabsi/media-vibe-studio), which still holds its own copy while this
-repository is being built.
+[Media Vibe Studio](https://github.com/khaled-alabsi/media-vibe-studio) runs no model itself: it asks this server for every voice, picture
+and clip, by the address in its settings.
 
 ## Install it
 
