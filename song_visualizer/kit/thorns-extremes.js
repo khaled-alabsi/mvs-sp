@@ -293,7 +293,7 @@ function buildLift(random) {
     const above = smooth(22, 55, high);
     const near = smooth(4.5, 8.5, age) * above;
     const far = mix(76, 44, near);
-    return {eye: [Math.sin(turn) * far, mix(5, high + 26 - near * 10, above), Math.cos(turn) * far], look: [0, high * 0.86 + 7 - above * 6 + near * 9, 0], fov: 52};
+    return {eye: [Math.sin(turn) * far, mix(5, high + 26 - near * 10, above), Math.cos(turn) * far], look: [0, high * 0.86 + 7 - above * 6 + near * 9 + smooth(4, 6, age) * above * 7, 0], fov: 52};       // high enough for the antlers when they rear
   };
 
   return {group, play, view};
