@@ -12,19 +12,24 @@ import {buildSparks, buildStage} from "../kit/stage.js";
 import {buildBolts, buildClouds, buildFalling, buildMotes, buildShards, buildShell, buildWave, addSpray, planSpray} from "../kit/twins-fx.js";
 import {buildFusedMaterial, buildGiant, buildKind} from "../kit/twins-giant.js";
 import {buildFight} from "../kit/twins-moves.js";
+import {buildBreak} from "../kit/twins-extreme.js";
 import {buildFlock, buildFlower, buildMountains, buildNamedStone, buildPillars, buildRubble, PILLARS} from "../kit/twins-scenery.js";
 import {buildGround, buildSky, readEdge, RINGS} from "../kit/twins-world.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TURN = 0.62;                    // how far each giant is turned from its opponent towards the camera
 const CLASH_HIGH = 15.4;
-const HEAVY_MOVES = ["kick", "charge", "leap", "sweep", "throw", "spin"];      // moves that need the two whole in the picture
-const CLOSE_VIEWS = ["feet", "blade", "helmets", "shoulderL", "shoulderE", "backL", "backE", "alongTear"];
+const HEAVY_MOVES = ["kick", "charge", "leap", "sweep", "throw", "spin"];      // the great moves, seen whole
+// the view that shows each move best: the flat cuts from above, the cut from below from low, the cut from above from the side
+const VIEW_OF_MOVE = {overhead: "side", waist: "above", neck: "above", rising: "low", thrust: "side", spin: "above", bind: "helmets", kick: "side", charge: "side", leap: "low", sweep: "side", throw: "side"};
+const FAR_VIEWS = ["tiny", "epic", "alongTear", "top"];                        // none of these lasts longer than 3 s
+const FRAMED_VIEWS = ["side", "low", "above", "wide", "chest", "wings", "groundSide", "helmets"];   // their eye comes as near as the two fill the picture
+const BREAK_LONG = 10;                                  // s: how long the world stays broken apart
 const MERGED_SIZE = 2.2;
-const WAVE_HIGH = 15;
+const WAVE_HIGH = 23;
 const GUESTS = ["feathers", "birds", "rocks"];
 // every view and how far it stands: two in a row never stand equally far
-const PLACE_OF_VIEW = {side: "far", low: "mid", top: "far", epic: "far", tiny: "far", wide: "far", shoulderL: "mid", shoulderE: "mid", backL: "mid", backE: "mid", chest: "mid", wings: "mid", groundSide: "mid",
+const PLACE_OF_VIEW = {side: "far", low: "mid", above: "mid", top: "far", epic: "far", tiny: "far", wide: "far", shoulderL: "mid", shoulderE: "mid", backL: "mid", backE: "mid", chest: "mid", wings: "mid", groundSide: "mid",
                        alongTear: "mid", feet: "near", blade: "near", helmets: "near", flower: "near", stone: "near"};
 const DUEL_VIEWS = ["side", "feet", "shoulderL", "low", "blade", "alongTear", "shoulderE", "helmets", "tiny", "wings", "backL", "groundSide", "epic", "backE", "top", "wide"];
 const CALM_VIEWS = ["tiny", "chest", "flower", "alongTear", "side", "backL", "stone", "epic", "top", "backE"];
@@ -183,12 +188,43 @@ export function buildTwins({renderer, song, random}) {
   const isElsewhere = (t) => spanList.some((span) => (span.kind === "sky" && t > span.from - 0.1 && t < span.to + 0.9) || (span.kind === "merge" && t > span.from && t < span.split + 1.4));
   const fight = buildFight({strikeList: strikeList.filter((strike) => !isElsewhere(strike.t)), pulseList, random, seconds: song.seconds, airAt, calmAt: findCalm,
                             skyList: spanList.filter((span) => span.kind === "sky")});
-  // a shot that would stand too close to a great move stands aside and sees it whole
-  shotList.forEach((shot, number) => {
-    const next = shotList[number + 1]?.t ?? song.seconds;
-    const great = fight.eventList.find((event) => event.t >= shot.t - 0.2 && event.t < next && HEAVY_MOVES.includes(event.move));
-    if (great && CLOSE_VIEWS.includes(shot.view) && !findSpan(shot.t)) shot.view = great.move === "leap" ? "low" : "side";
-  });
+  // the view is picked for the move too, not only for the time: a new shot starts with the wind-up
+  const addShot = (t, view) => {
+    const at = shotList.findLastIndex((shot) => shot.t <= t);
+    if (Math.abs(shotList[at].t - t) < 0.05) shotList[at].view = view;
+    else shotList.splice(at + 1, 0, {t, view, guest: "", thread: false, side: random() < 0.5 ? -1 : 1, high: random()});
+  };
+  const isOpen = (t) => !findSpan(t) || findSpan(t).kind === "final";
+  for (const chain of fight.chainList.filter((item) => !item.sky)) {
+    chain.moves.forEach((move, place) => {
+      const isGreat = HEAVY_MOVES.includes(move);
+      const at = chain.times[place] - (isGreat ? 1.0 : 0.5);
+      const view = VIEW_OF_MOVE[move];
+      if (at < 4 || !isOpen(at) || !isOpen(chain.times[place] + 0.6)) return;
+      const now = shotAt(at);
+      if (now.view === view) return;
+      if (at - now.t < (isGreat ? 0.8 : 2.2)) {
+        if (isGreat) now.view = view;
+        return;
+      }
+      // a shot that would start just after this one gives way to it
+      for (let number = shotList.length - 1; number > 0; number -= 1) if (shotList[number].t > at && shotList[number].t < at + 1.8 && isOpen(shotList[number].t)) shotList.splice(number, 1);
+      addShot(at, view);
+    });
+  }
+  // the world breaks apart from the flight on: its own view of it after the fight in the sky
+  const broken = spanList.find((span) => span.kind === "sky");
+  const breakTo = broken ? Math.min(broken.from + BREAK_LONG, spanList.find((span) => span.from > broken.from)?.from ?? song.seconds) : 0;
+  if (broken) {
+    for (let number = shotList.length - 1; number > 0; number -= 1) if (shotList[number].t >= broken.to - 0.5 && shotList[number].t < breakTo - 0.1) shotList.splice(number, 1);
+    addShot(broken.to, "voidFar");
+    addShot(Math.max(broken.to + 1.8, breakTo - 1.6), "side");
+  }
+  for (const shot of [...shotList]) {
+    const next = shotList[shotList.indexOf(shot) + 1]?.t ?? song.seconds;
+    if (FAR_VIEWS.includes(shot.view) && shot.t > 0 && isOpen(shot.t) && next - shot.t > 3.2) addShot(shot.t + 3, "side");
+  }
+  shotList.forEach((shot, place) => { shot.nth = shotList.slice(0, place).filter((item) => item.view === shot.view).length; });
   // the tear stands where the fight has been pushed to
   const edgeAt = (t) => fight.centreAt(t) + Math.sin(t * 0.47) * 0.6;
   const contactList = fight.eventList.filter((event) => ["blade", "bind", "body", "miss"].includes(event.kind));
@@ -212,7 +248,7 @@ export function buildTwins({renderer, song, random}) {
     clash.set(x, CLASH_HIGH, 1.2);
     for (const [index, state] of stateList.entries()) {
       const half = index ? 1 : -1;
-      fight.read(index, t, state);
+      fight.read(index, t, state);                 // `t` is the fight's own time here: it runs slow round the greatest blows
       state.seen = true;
       state.viewYaw = -half * (Math.PI / 2 - TURN);
       // the camera follows the giant calmly, not every jerk of its body
@@ -305,7 +341,9 @@ export function buildTwins({renderer, song, random}) {
   // ---- 4. The world ----
   const uniforms = {uTime: {value: 0}, uBeat: {value: 0}, uEdge: {value: 0}, uFlash: {value: 0},
                     uRings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, uRingKinds: {value: [new THREE.Vector4(), new THREE.Vector4()]},
-                    uShadows: {value: Array.from({length: 4}, () => new THREE.Vector4())}};
+                    uShadows: {value: Array.from({length: 4}, () => new THREE.Vector4())}, uVoid: {value: 0}};
+  const breaking = buildBreak(random);
+  scene.add(breaking);
   const sky = buildSky(uniforms);
   const ground = buildGround(uniforms);
   const mountains = buildMountains(uniforms);
@@ -330,6 +368,8 @@ export function buildTwins({renderer, song, random}) {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(mirrored, 0.015, 1, 900).texture;
   scene.environmentIntensity = 0.55;
 
+  // the light of the broken world, of the one giant and of the wave
+  const [violet, gold, green] = [0x8a52ff, 0xffd27a, 0x52e0b0].map((hex) => new THREE.Color(hex));
   const hemisphere = new THREE.HemisphereLight(0x8fb0e0, 0x3a1a10, 0.3);
   const key = new THREE.DirectionalLight(0xfff0e4, 0.85);
   key.position.set(-6, 62, 40);
@@ -458,7 +498,8 @@ export function buildTwins({renderer, song, random}) {
   const hotBalls = buildFireballs(hotList, {most: 60, clear: 7});
   const coldBalls = buildFireballs(coldList, {most: 60, clear: 7, heat: [[0.02, 0.1, 0.42], [0.08, 0.36, 0.85], [0.5, 0.8, 1.2]], mist: [0.1, 0.18, 0.34]});
   scene.add(sparks, shards, hotBalls, coldBalls);
-  window.twinsPlan = {shotList, strikeList, spanList, chainList: fight.chainList, eventList: fight.eventList, fight};      // read by a check
+  window.twinsPlan = {shotList, strikeList, spanList, chainList: fight.chainList, eventList: fight.eventList, fight, slow: fight.slow,
+                      breaking: broken ? {from: broken.from, to: breakTo} : null};      // read by a check
 
   // ---- 6. The camera ----
   const eye = new THREE.Vector3();
@@ -507,6 +548,18 @@ export function buildTwins({renderer, song, random}) {
     return 54;
   };
   const VIEWS = {
+    above: ({side}, since) => {                            // from high over them: a flat cut draws its whole arc
+      findBetween();
+      look.set(between.x, between.y + 9, between.z);
+      eye.set(between.x + side * (10 - since * 1.8), between.y + (isTall ? 54 : 40), between.z + (isTall ? 36 : 24) - since * 0.6);
+      return 48;
+    },
+    voidFar: ({side}, since) => {                          // the broken world from the floor: the slabs, the violet night, the split moon
+      findBetween();
+      look.set(between.x * 0.5, isTall ? 36 : 27, -70);
+      eye.set(between.x + side * (24 - since * 4), 3.5, between.z + (isTall ? 74 : 50) - since * 1.6);
+      return 62;
+    },
     side: ({side}, since) => {                             // from the side, both whole with their blades
       findBetween();
       look.set(between.x, between.y + (isTall ? 14 : 12.5), between.z);
@@ -673,17 +726,53 @@ export function buildTwins({renderer, song, random}) {
     },
   };
 
+  // the eye goes nearer or farther until the two fill the picture: in the tall one more than half of its width, and their heads stay in
+  const camRight = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  const frameTheTwo = () => {
+    const [least, most] = isTall ? [0.7, 0.9] : [0.4, 0.74];
+    const fov = camera.fov;
+    for (let round = 0; round < 3; round += 1) {
+      camera.fov = isTall ? Math.min(95, fov * 1.45) : fov;
+      camera.position.copy(eye);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(look);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+      let [low, high, top] = [9, -9, -9];
+      for (const state of stateList) {
+        for (const side of [-1, 1]) {
+          point.copy(state.viewSpot).addScaledVector(camRight, side * 4.2);
+          point.y += 12;
+          point.project(camera);
+          [low, high] = [Math.min(low, point.x), Math.max(high, point.x)];
+        }
+        point.copy(state.viewSpot);
+        point.y += 22;
+        top = Math.max(top, point.project(camera).y);
+      }
+      const share = (high - low) / 2;
+      let scale = share > most ? share / most : share < least ? share / least : 1;
+      if (top > 0.88) scale = Math.max(scale, 1.14);
+      eye.sub(look).multiplyScalar(clamp(scale, 0.45, 1.6)).add(look);
+    }
+    camera.fov = fov;
+  };
+
   const readBand = (t) => (share) => clamp(song.bandAt(t, share * 0.92) * 1.15);
   const coreSpot = [new THREE.Vector3(), new THREE.Vector3()];
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
   const crownAt = new THREE.Vector3();
 
-  return {draw(t, now) {
-    const beatNow = beatAt(t);
+  return {draw(real, now) {
+    // `real` is the song's time, for the beat and the camera; `t` the fight's own time, which everything thrown about follows
+    const t = fight.slow(real);
+    const beatNow = beatAt(real);
     const beat = beatNow.power * Math.exp(-beatNow.age * 6);
-    const shot = shotAt(t);
-    const since = t - shot.t;
+    const shot = shotAt(real);
+    const since = real - shot.t;
     const x = edgeAt(t);
     const span = findSpan(t);
     place(t);
@@ -721,8 +810,26 @@ export function buildTwins({renderer, song, random}) {
     stoneGlow.intensity = stone.visible ? 16 + beat * 22 : 0;
     camera.fov = VIEWS[shot.view](shot, since, {x, wave});
     eye.y = Math.max(eye.y, 2.2);                          // never under the floor
-    // the tall picture is narrow: the duel is seen from a little farther
-    if (isTall && !span) eye.sub(look).multiplyScalar(1.08).add(look);
+    if (FRAMED_VIEWS.includes(shot.view) && !merged.seen && (!span || span.kind === "final")) {
+      frameTheTwo();
+      eye.y = Math.max(eye.y, 2.2);
+    }
+    // the world breaks apart: a violet night, the light of it, and the eye set slanting
+    const breakAmount = broken && real > broken.from && real < breakTo + 0.6 ? smooth(broken.from, broken.from + 1.1, real) * (1 - smooth(breakTo - 0.5, breakTo + 0.6, real)) : 0;
+    // the one giant and the wave each have a sky and a light of their own
+    const big = spanList.find((item) => (item.kind === "merge" || item.kind === "tide") && real > item.from && real < item.to + 0.4);
+    const crowned = big?.kind === "merge" ? smooth(big.crash - 0.2, big.crash + 0.7, real) * (1 - smooth(big.split, big.split + 1.2, real)) : 0;
+    const flood = big?.kind === "tide" ? smooth(big.from, big.from + 2.4, real) * (1 - smooth(big.to - 1.6, big.to + 0.4, real)) : 0;
+    const [mood, amount, since2, tint, tintShare] = crowned > 0 ? ["crowned", crowned, real - big.crash, gold, crowned] : flood > 0 ? ["flood", flood, real - big.from, green, flood]
+      : ["break", breakAmount, broken ? real - broken.from : 0, violet, breakAmount];
+    breaking.show(amount, since2, t, beat, mood, merged.spot);
+    uniforms.uVoid.value = breakAmount;
+    hemisphere.color.setHex(0x8fb0e0).lerp(tint, tintShare);
+    hemisphere.intensity = 0.3 + tintShare * 0.5;
+    coldSide.color.setHex(0x5fa8ff).lerp(tint, tintShare * 0.6);
+    rim.color.setHex(0xffe0d8).lerp(tint, tintShare);
+    rim.intensity = 1.0 + tintShare * 2.2;
+    key.intensity = 0.85 - tintShare * 0.35;
     camera.fov *= 1 - 0.035 * beat * (span ? 1.6 : 1);
     // at a contact the eye turns to where the two meet, so that the blow is in the picture
     const contact = contactList.find((event) => t > event.t - 0.5 && t < event.t + 0.6);
@@ -739,7 +846,7 @@ export function buildTwins({renderer, song, random}) {
     camera.position.copy(eye);
     camera.up.set(0, 1, 0);
     camera.lookAt(look);
-    camera.rotateZ(Math.sin(t * 0.6) * 0.012 + (span ? Math.sin(t * 1.9) * 0.02 : 0));
+    camera.rotateZ(Math.sin(t * 0.6) * 0.012 + (span ? Math.sin(t * 1.9) * 0.02 : 0) + breakAmount * 0.09 * Math.sin((real - (broken?.from ?? 0)) * 0.45 + 0.7));
     camera.updateMatrixWorld();
 
     // 3. The world
@@ -757,7 +864,7 @@ export function buildTwins({renderer, song, random}) {
                        merged.seen ? [merged.spot.x, merged.spot.z, 8, 0.55] : [0, 0, 1, 0], [stone.position.x, stone.position.z, 2.6, stone.visible ? 0.5 : 0]];
     shadeList.forEach((shade, number) => uniforms.uShadows.value[number].set(...shade));
     const sinking = wave.span ? smooth(wave.span.from - 0.2, wave.span.from + 2.5, t) * (1 - smooth(wave.span.to - 1.2, wave.span.to + 0.1, t)) : 0;
-    pillars.show(t, x, (number) => song.bandAt(t, (number / (PILLARS - 1)) * 0.92) * (0.86 + beat * 0.25), sinking);
+    pillars.show(t, x, (number) => song.bandAt(real, (number / (PILLARS - 1)) * 0.92) * (0.86 + beat * 0.25), sinking);
     wall.show(wave.high, wave.z);
     rubble.show(t, x, clamp((span ? 0.8 : 0.15) + now.intensity * 0.3 + beat * 0.1), shot.guest === "rocks" ? 1 : 0, {round: merged.seen ? merged.spot : null, eye: camera.position});
     falling.show(t, x, shot.guest === "feathers" ? 0.8 : findCalm(t) && !shot.guest ? 0.45 : 0, camera.position);

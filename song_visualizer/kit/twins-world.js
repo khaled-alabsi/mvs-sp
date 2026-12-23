@@ -81,7 +81,7 @@ export function buildGround(uniforms) {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float uTime, uBeat, uEdge, uFlash; uniform vec4 uRings[${RINGS}]; uniform vec4 uRingKinds[2]; uniform vec4 uShadows[4]; varying vec3 vAt;
+        uniform float uTime, uBeat, uEdge, uFlash, uVoid; uniform vec4 uRings[${RINGS}]; uniform vec4 uRingKinds[2]; uniform vec4 uShadows[4]; varying vec3 vAt;
         ${NOISE} ${EDGE}
         float groundHigh, warm, pool, lava, from;
         vec3 glowAdd;`)
@@ -165,7 +165,10 @@ export function buildGround(uniforms) {
           vec3 bent = abs(det) * side_ - sign(det) * (dFdx(groundHigh) * r1 + dFdy(groundHigh) * r2);
           if (length(bent) > 1e-9) normal = normalize(bent);
         }`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += glowAdd + uFlash * vec3(0.08, 0.07, 0.08) * (warm + 0.3);")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        // when the world breaks apart the floor goes dark and violet, and only its cracks still burn
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.2, 0.62), uVoid);
+        totalEmissiveRadiance += glowAdd * mix(vec3(1.0), vec3(0.85, 0.45, 1.25), uVoid) + uFlash * vec3(0.08, 0.07, 0.08) * (warm + 0.3);`)
       // the cold half keeps its own light: the glow of the embers does not turn its marble pink, and no lamp is mirrored in it as a round spot
       .replace("#include <opaque_fragment>", `if (warm < 0.5) {
           vec3 lit = outgoingLight - totalEmissiveRadiance - (reflectedLight.directSpecular * 0.96 + reflectedLight.indirectSpecular * 0.5 * (1.0 - pool));

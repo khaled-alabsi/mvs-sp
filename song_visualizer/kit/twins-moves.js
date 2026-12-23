@@ -139,6 +139,80 @@ export const MOVES = {
 };
 const LIGHT = ["overhead", "waist", "rising", "thrust", "neck"];
 const HEAVY = ["kick", "charge", "leap", "sweep", "throw", "spin"];
+// a great move takes the time a body of that size needs: how long before its contact it starts and how long after it until both fight on
+const WIND_LONG = {kick: 0.7, charge: 0.7, leap: 0.95, sweep: 0.7, throw: 0.65, spin: 0.75};     // s
+const LASTS = {kick: 2.2, charge: 1.7, leap: 1.7, sweep: 2.6, throw: 2.75, spin: 1.3};          // s
+
+// After the contact of a great move, [seconds after it, pose, easing]: the flight, the landing that bounces and slides, the getting up
+const with_ = (shape, more) => ({...shape, ...more});
+const UP_AGAIN = (d, more = {}) => pose({d, drop: 1.8, f0: [-1.0, 2.4], f1: [3.0, -1.6], ...more});
+for (const [name, move] of Object.entries(MOVES)) {
+  const {att, def} = move;
+  if (name === "throw") move.fly = {
+    att: [[0.45, att.after, "out"], [1.3, UP_AGAIN(5.6), "slow"]],
+    def: [[0.3, with_(def.mid, {d: 3.0, w: 4.4, h: 6, tumble: 0.8, roll: 0.3}), "slow"], [0.65, def.mid, "slow"], [1.05, with_(def.after, {d: 9.4, w: 2.4}), "strike"],
+          [1.27, with_(def.after, {d: 10.2, w: 2, h: 1.3, tumble: -0.7, slide: true}), "out"], [1.55, with_(def.after, {d: 11.6, slide: true}), "strike"], [2.15, def.later, "slow"], [2.75, UP_AGAIN(9.6), "slow"]],
+    lands: [[1.05, 1, 1.4], [1.55, 1, 0.7]]};
+  if (name === "sweep") move.fly = {
+    att: [[0.4, att.after, "out"], [1.2, UP_AGAIN(6.6), "slow"]],
+    def: [[0.36, with_(def.hit, {d: 8.6, h: 3.6, tumble: -0.95}), "out"], [0.8, def.after, "strike"], [1.02, with_(def.after, {d: 11.2, h: 1.2, tumble: -0.9, slide: true}), "out"],
+          [1.34, with_(def.after, {d: 12, slide: true}), "strike"], [2.0, def.later, "slow"], [2.6, UP_AGAIN(9.8), "slow"]],
+    lands: [[0.8, 1, 1.3], [1.34, 1, 0.6]]};
+  if (name === "kick") move.fly = {
+    att: [[0.45, att.after, "out"], [1.25, UP_AGAIN(6.6), "slow"]],
+    def: [[0.3, with_(def.hit, {d: 6.8, h: 2.8, lean: -0.55, f0: [1.6, 2.2], f1: [3.4, -1.8], lift0: 1.2, lift1: 2.2}), "out"], [0.68, def.after, "strike"], [0.88, with_(def.after, {d: 10.4, h: 0.9, slide: true}), "out"],
+          [1.2, with_(def.after, {d: 11.2, drop: 4, slide: true}), "strike"], [1.75, def.later, "slow"], [2.2, UP_AGAIN(9.4), "slow"]],
+    lands: [[0.68, 1, 1.0], [1.2, 1, 0.5]]};
+  if (name === "charge") move.fly = {
+    att: [[0.5, att.after, "out"], [1.3, UP_AGAIN(4.8), "slow"]],
+    def: [[0.75, def.after, "out"], [1.0, with_(def.after, {d: 11.2, slide: true}), "out"], [1.6, UP_AGAIN(9.6), "slow"]],
+    lands: []};
+  if (name === "leap") move.fly = {
+    att: [[0.34, att.after, "strike"], [0.52, with_(att.after, {h: 0.9, drop: 4}), "out"], [0.72, with_(att.after, {d: 5.6}), "strike"], [1.35, UP_AGAIN(6), "slow"]],
+    def: [[0.45, def.after, "out"], [1.1, def.later, "slow"], [1.65, UP_AGAIN(8.6), "slow"]],
+    lands: [[0.34, 0, 1.3], [0.45, 1, 0.8]]};
+  if (name === "leap") move.midBefore = 0.42;
+}
+MOVES.charge.att.hit.d = 4.6;                           // the shoulder meets the breast, it does not go into it
+MOVES.charge.def.hit.d = 5.2;
+
+// ---- The most a part may change from one frame to the next, so that no limb moves faster than a giant's could ----
+const FRAME = 1 / 30;
+// name, how many numbers, the most per frame (0: taken as it is)
+const PARTS = [["spot", 3, 1.0], ["yaw", 1, 0.28], ["drop", 1, 0.45], ["hip", 1, 0.14], ["twist", 1, 0.14], ["lean", 1, 0.09], ["roll", 1, 0.11], ["nod", 1, 0.11], ["tumble", 1, 0.13], ["air", 1, 0],
+               ["foot0", 3, 1.6], ["foot1", 3, 1.6], ["hand0", 3, 1.35], ["hand1", 3, 1.35], ["way0", 3, 0.3], ["way1", 3, 0.3], ["pull0", 1, 0.35], ["pull1", 1, 0.35],
+               ["through0", 3, 0], ["through1", 3, 0], ["holds0", 1, 0], ["holds1", 1, 0], ["wing", 4, 0.09]];
+const WIDE = PARTS.reduce((sum, [, count]) => sum + count, 0);
+const PLACE = {};
+PARTS.reduce((place, [name, count]) => { PLACE[name] = place; return place + count; }, 0);
+// keeps every part within its most per frame: once forwards, once backwards, and the middle of the two
+function holdSpeed(table, frames) {
+  for (const [name, count, most] of PARTS) {
+    if (!most) continue;
+    const start = PLACE[name];
+    const passes = [1, -1].map((way) => {
+      const out = new Float32Array(frames * count);
+      const first = way > 0 ? 0 : frames - 1;
+      for (let number = 0; number < frames; number += 1) {
+        const frame = first + way * number;
+        let far = 0;
+        for (let part = 0; part < count; part += 1) {
+          const step = table[frame * WIDE + start + part] - (number ? out[(frame - way) * count + part] : table[frame * WIDE + start + part]);
+          far += step * step;
+        }
+        const share = far > most * most ? most / Math.sqrt(far) : 1;
+        for (let part = 0; part < count; part += 1) {
+          const last = number ? out[(frame - way) * count + part] : table[frame * WIDE + start + part];
+          out[frame * count + part] = last + (table[frame * WIDE + start + part] - last) * share;
+        }
+      }
+      return out;
+    });
+    for (let frame = 0; frame < frames; frame += 1) {
+      for (let part = 0; part < count; part += 1) table[frame * WIDE + start + part] = (passes[0][frame * count + part] + passes[1][frame * count + part]) / 2;
+    }
+  }
+}
 
 // ---- Laying out the keys ----
 
@@ -287,11 +361,30 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
   };
 
   // ---- the contacts in chains ----
-  const groupList = [];
+  const bag = {light: [], heavy: []};
+  const draw = (name, list, last) => {
+    if (!bag[name].length) bag[name] = list.map((move) => [random(), move]).sort().map(([, move]) => move);
+    const found = bag[name].findIndex((move) => move !== last);
+    return bag[name].splice(Math.max(found, 0), 1)[0];
+  };
+  // the great blows come first and get their time: a small blow that falls too close before or after one is dropped
+  const keptList = [];
+  let lastGreat = {t: -99, move: ""};
   for (const strike of strikeList) {
+    const wanted = strike.kind === "wing" ? "sweep" : strike.kind === "wave" ? "leap" : null;
+    const free = strike.t - lastGreat.t > Math.max(wanted ? 4.5 : 6, (LASTS[lastGreat.move] ?? 0) + 1.2);
+    if (only ? HEAVY.includes(only) : free && strike.t > 1.5 && strike.t < seconds - 2.5) {
+      const move = only ?? (wanted && wanted !== lastGreat.move ? wanted : draw("heavy", HEAVY, lastGreat.move));
+      while (keptList.length && !keptList.at(-1).great && keptList.at(-1).t > strike.t - WIND_LONG[move] - 0.45) keptList.pop();
+      keptList.push({...strike, great: move});
+      lastGreat = {t: strike.t, move};
+    } else if (strike.t - lastGreat.t >= (LASTS[lastGreat.move] ?? 0)) keptList.push(strike);
+  }
+  const groupList = [];
+  for (const strike of keptList) {
     const group = groupList.at(-1);
     const gap = group ? strike.t - group.at(-1).t : 99;
-    if (!group || gap > 2.4 || group.length >= group.size) {
+    if (!group || gap > 3.6 || group.length >= group.size) {
       const next = [strike];
       next.size = only ? 1 : 2 + Math.floor(random() * 3);
       groupList.push(next);
@@ -300,12 +393,6 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
 
   let leader = random() < 0.5 ? 0 : 1;
   let run = 0;
-  let bag = {light: [], heavy: []};
-  const draw = (name, list, last) => {
-    if (!bag[name].length) bag[name] = list.map((move) => [random(), move]).sort().map(([, move]) => move);
-    const found = bag[name].findIndex((move) => move !== last);
-    return bag[name].splice(Math.max(found, 0), 1)[0];
-  };
   let lastMove = "";
   let freeFrom = 0;                                    // from when nothing of the last chain is left to do
 
@@ -339,7 +426,7 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
   const flyUp = (span) => {
     const long = span.to - span.from;
     const beatNear = (share) => pulseList.reduce((best, pulse) => (Math.abs(pulse.t - span.from - share * long) < Math.abs(best - span.from - share * long) ? pulse.t : best), span.from + share * long);
-    const [dive, hook, hurl] = [beatNear(0.4), beatNear(0.54), beatNear(0.76)];
+    const [dive, hook, hurl] = [beatNear(0.36), beatNear(0.48), beatNear(0.66)];
     const who = leader;
     const flee = 1 - leader;
     const chain = {from: span.from, to: span.to, leader: who, moves: ["take off", "chase", "dive", "locked spin", "thrown down"], times: [dive, hurl], sky: true};
@@ -357,7 +444,7 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
     put(who, span.from + 0.27 * long, {...wide, ...fly, d: -3, h: 19, face: 0.1, lean: 0.75, wing: [1, 0.15, 0.8, 0.9], hand: [4, -2, 2], blade: [0.95, 0, 0.3]}, "slow");
     // he turns to meet the dive
     put(flee, dive - 0.45, {...wide, ...fly, d: 9, h: 19, lean: -0.1, nod: -0.4, hand: [3, -1, 1.6], blade: [0.3, 0.7, -0.6]}, "slow");
-    put(who, dive - 0.5, {...wide, ...fly, d: 9, h: 34, drop: 0, lean: -0.3, wing: [1, 0.85, 0.15, 0.6], hand: [-1.2, 5.2, 0.9], blade: [-0.8, 0.55, 0], two: 1}, "slow");
+    put(who, dive - 0.75, {...wide, ...fly, d: 9, h: 34, drop: 0, lean: -0.3, wing: [1, 0.85, 0.15, 0.6], hand: [-1.2, 5.2, 0.9], blade: [-0.8, 0.55, 0], two: 1}, "slow");
     const meet = new THREE.Vector3(centre, 36, 0.3);
     for (const [index, shape] of [[who, {...fly, d: 5.6, h: 23, lean: 0.55, hand: [5.2, 0, -1.2], blade: [0.8, -0.2, -0.2], two: 1, wing: [1, 0.25, 0.6, 0.9]}],
                                   [flee, {...fly, d: 6.4, h: 17, lean: -0.2, nod: -0.3, hand: [2.6, 3.4, 1.8], blade: [0.25, 0.3, -0.92], wing: [1, -0.25, 0.3, 1]}]]) {
@@ -386,15 +473,19 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
     put(who, hurl - 0.22, {...fly, d: 7, h: 25, lean: -0.3, hand: [-1.2, 5, 1.4], blade: [-0.8, 0.5, 0.2], two: 1, wing: [1, 0.8, 0.2, 0.6]}, "slow", {turn: turn + 2 * Math.PI});
     put(who, hurl, {d: 6.2, h: 22, lean: 0.5, hip: 0.4, f0: [7.4, 0.6], lift0: 7, f1: [-1, -1.6], lift1: 2, hand: [-1.4, -2.6, 4], blade: [-0.6, 0.4, 0.7], free: [1, -1, 4.6], wing: [1, 0.6, 0.2, 0.5]}, "strike", {isContact: true, hold: HOLD, turn: turn + 2 * Math.PI});
     put(flee, hurl, {...fly, d: 5.0, h: 22, lean: -0.55, nod: 0.45, hand: [1, -0.4, 4.4], blade: [-0.3, 0.6, 0.74], wing: [1, 0.6, 0.1, 0.5]}, "strike", {isContact: true, hold: HOLD, turn: turn + 2 * Math.PI});
-    eventList.push({t: hurl, kind: "body", x: centre, y: 34, z: 0.8, power: 1.3, side: sideOf(flee), move: "thrown down", heavy: true, seed: 0.8});
-    const land = hurl + 0.62;
-    put(flee, hurl + 0.34, {d: 9, h: 14, tumble: -0.8, roll: 0.3, nod: 0.5, lift0: 2, lift1: 3, f0: [3, 2], f1: [4, -1.8], hand: [0, 0, 4.6], blade: [0.2, 0.3, 0.93], free: [-1, 1, 4], wing: [1, 0.85, 0.1, 0.4]}, "out", {turn: turn + 2 * Math.PI});
+    eventList.push({t: hurl, kind: "body", x: centre, y: 34, z: 0.8, power: 1.3, side: sideOf(flee), move: "thrown down", heavy: true, great: true, seed: 0.8});
+    const land = hurl + 1.1;
+    put(flee, hurl + 0.55, {d: 9, h: 14, tumble: -0.8, roll: 0.3, nod: 0.5, lift0: 2, lift1: 3, f0: [3, 2], f1: [4, -1.8], hand: [0, 0, 4.6], blade: [0.2, 0.3, 0.93], free: [-1, 1, 4], wing: [1, 0.85, 0.1, 0.4]}, "out", {turn: turn + 2 * Math.PI});
     put(flee, land, {d: 11, drop: 7.8, tumble: -1.1, nod: 0.6, f0: [4.6, 2.4], f1: [3.6, -2.2], hand: [-0.6, -3.2, 5], blade: [0.2, 0.05, 0.98], free: [-3, -5, 3], wing: [1, -0.1, -0.2, 0.2]}, "strike", {turn: turn + 2 * Math.PI, hold: 0.25});
     eventList.push({t: land, kind: "ground", x: centre + sideOf(flee) * 11, y: 0, z: 0, power: 2.2, move: "crater", crater: true});
-    put(who, hurl + 0.6, {...wide, ...fly, d: 8, h: 18, nod: 0.4}, "slow", {turn: turn + 2 * Math.PI});
-    put(who, span.to - 0.25, {d: 8, drop: 4.6, lean: 0.4, f0: [-2.6, 2.4], f1: [2.8, -2], wing: [1, 0.3, 0.4, 0.9]}, "out", {turn: turn + 2 * Math.PI});
-    put(flee, span.to + 0.1, {d: 10, drop: 5.4, lean: 0.55, f0: [-1.6, 2.4], f1: [3, -2], hand: [3, -5.2, 2.6], blade: [0.6, -0.2, 0.6], free: [3, -7, 1.6]}, "slow", {turn: turn + 2 * Math.PI});
-    freeFrom = span.to + 0.2;
+    put(flee, land + 0.24, {d: 11.8, h: 1.4, tumble: -0.8, nod: 0.5, f0: [4.6, 2.4], f1: [3.6, -2.2], hand: [-0.6, -3.2, 5], blade: [0.2, 0.05, 0.98], wing: [1, 0.1, -0.2, 0.3], slide: true}, "out", {turn: turn + 2 * Math.PI});
+    put(flee, land + 0.55, {d: 13, drop: 7.8, tumble: -1.1, f0: [4.6, 2.4], f1: [3.6, -2.2], hand: [-0.6, -3.2, 5], blade: [0.2, 0.05, 0.98], wing: [1, -0.1, -0.2, 0.2], slide: true}, "strike", {turn: turn + 2 * Math.PI});
+    eventList.push({t: land + 0.55, kind: "ground", x: centre + sideOf(flee) * 13, y: 0, z: 0, power: 0.8, move: "crater", again: true});
+    put(who, hurl + 0.9, {...wide, ...fly, d: 8, h: 18, nod: 0.4}, "slow", {turn: turn + 2 * Math.PI});
+    put(who, span.to - 0.1, {d: 8, drop: 4.6, lean: 0.4, f0: [-2.6, 2.4], f1: [2.8, -2], wing: [1, 0.3, 0.4, 0.9]}, "out", {turn: turn + 2 * Math.PI});
+    put(flee, land + 1.15, {d: 10.5, drop: 5.4, lean: 0.55, f0: [-1.6, 2.4], f1: [3, -2], hand: [3, -5.2, 2.6], blade: [0.6, -0.2, 0.6], free: [3, -7, 1.6]}, "slow", {turn: turn + 2 * Math.PI});
+    put(flee, land + 1.8, {d: 8.6, drop: 1.8, f0: [-1.0, 2.4], f1: [3.0, -1.6]}, "slow", {turn: turn + 2 * Math.PI});
+    freeFrom = Math.max(span.to, land + 1.8) + 0.2;
     leader = flee;                                        // the one who was thrown answers next
   };
   const waitingList = [...skyList].sort((one, two) => one.from - two.from);
@@ -425,23 +516,16 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
       const before = place ? strike.t - group[place - 1].t : Math.max(1.4, strike.t - freeFrom);
       const after = place < group.length - 1 ? group[place + 1].t - strike.t : nextStart - strike.t;
       const isLast = place === group.length - 1;
-      let name = only;
-      if (!name) {
-        // never the same great move twice in a row, and a leap needs the time to get into the air
-        if (strike.kind === "wing" && lastMove !== "sweep") name = "sweep";
-        else if (strike.kind === "wave" && lastMove !== "leap" && before > 1.1) name = "leap";
-        else if (strike.kind === "bind" && lastMove !== "bind") name = "bind";
-        else if (isLast && after > 1.3) name = draw("heavy", HEAVY, lastMove);
-        else name = draw("light", LIGHT, lastMove);
-      }
+      let name = only ?? strike.great;
+      if (!name) name = strike.kind === "bind" && lastMove !== "bind" ? "bind" : draw("light", LIGHT, lastMove);
       lastMove = name;
       chain.moves.push(name);
       const move = MOVES[name];
       const roles = [leader, 1 - leader];                 // who attacks, who answers
       const middle = centre;
       const towards = sideOf(roles[1]);                   // from the middle to the defender
-      const windAt = strike.t - clamp(before * 0.44, 0.3, 0.66);
-      const midAt = (windAt + strike.t) / 2 + 0.02;
+      const windAt = strike.t - (WIND_LONG[name] ?? clamp(before * 0.44, 0.3, 0.66));
+      const midAt = move.midBefore ? strike.t - move.midBefore : (windAt + strike.t) / 2 + 0.02;
       const meet = new THREE.Vector3(middle + towards * move.meet[0] * Math.cos(turn), move.meet[1], move.meet[2] - towards * move.meet[0] * Math.sin(turn));
       roles.forEach((index, role) => {
         const part = role ? move.def : move.att;
@@ -456,7 +540,10 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
       // the follow-through ends early enough for the next wind-up
       const nextWind = isLast ? 9 : after - clamp(after * 0.44, 0.3, 0.66);
       const reach = Math.max(0.2, Math.min(0.42, after * 0.4, nextWind - HOLD - 0.16));
-      roles.forEach((index, role) => {
+      if (move.fly) roles.forEach((index, role) => {
+        for (const [dt, shape, ease] of role ? move.fly.def : move.fly.att) add(index, strike.t + dt, shape, ease, {x: pushed});
+      });
+      else roles.forEach((index, role) => {
         const part = role ? move.def : move.att;
         const room = after - Math.min(0.62, after * 0.46);
         if (part.mid && role) add(index, strike.t + Math.max(0.2, reach * 0.6), part.mid, "out", {x: (middle + pushed) / 2});
@@ -474,17 +561,16 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
       });
       // a full turn leaves its giant one round further on: every later key counts it
       if (move.spins) spins[leader] += move.spins;
-      if (move.land) {
-        const who = name === "rising" ? roles[1] : name === "leap" ? roles[0] : roles[1];
-        const land = keyList[who].findLast((key) => key.t <= strike.t + 1.2 && key.t > strike.t + 0.05);
-        if (land) eventList.push({t: land.t, kind: "ground", x: land.x, y: land.y, z: land.z, power: move.power * strike.power, move: name});
+      for (const [dt, role, power] of move.fly?.lands ?? (move.land ? [[0.45, 1, move.power]] : [])) {
+        const land = keyList[roles[role]].findLast((key) => key.t <= strike.t + dt + 0.05 && key.t > strike.t + 0.05);
+        if (land) eventList.push({t: strike.t + dt, kind: "ground", x: land.x, y: 0, z: land.z, power: power * strike.power, move: name, again: dt > 1.1});
       }
       centre = pushed;
       if (move.push) centreList.push({t: strike.t, x: pushed});
       eventList.push({t: strike.t, kind: move.miss ? "miss" : move.body ? "body" : name === "bind" ? "bind" : "blade", x: meet.x, y: meet.y, z: meet.z, power: move.power * strike.power, side: towards, move: name,
-                      heavy: Boolean(move.heavy), seed: strike.seed ?? 0.5});
-      if (name === "charge") for (let number = 1; number <= 5; number += 1) eventList.push({t: strike.t + HOLD + number * 0.06, kind: "tear", x: middle + towards * mix(4.2, 10.6, number / 5) + (pushed - middle) * number / 5, y: 0, z: 0, power: 0.7, side: towards});
-      freeFrom = strike.t + Math.min(after - 0.6, isLast && move.heavy ? 1.5 : 0.55);
+                      heavy: Boolean(move.heavy), great: Boolean(strike.great), seed: strike.seed ?? 0.5});
+      if (name === "charge") for (let number = 1; number <= 5; number += 1) eventList.push({t: strike.t + HOLD + number * 0.11, kind: "tear", x: middle + towards * mix(4.2, 10.6, number / 5) + (pushed - middle) * number / 5, y: 0, z: 0, power: 0.7, side: towards});
+      freeFrom = strike.t + (LASTS[name] ?? Math.min(after - 0.6, 0.55));
     });
     chain.to = freeFrom;
   });
@@ -539,13 +625,13 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
                              wing: {spread: 0.8, raise: 0, sweep: 0.5, curl: 1.4, size: 1}});
   const scratch = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
-  // Everything about giant `index` at `t`, written into `state`
-  const read = (index, t, state) => {
+  // Everything about giant `index` at `t` as the key poses say it, on flat ground, written into `state`
+  const readKeys = (index, t, state) => {
     const list = keyList[index];
     const side = sideOf(index);
     const [body, chest, hand, blade, wing, step] = [LEAD.pelvis, LEAD.chest, LEAD.hand, LEAD.blade, LEAD.wing, LEAD.feet].map((lead) => findSpot(list, t, lead));
-    const ground = airAt(t);
-    const height = readNumber(body, "h") + ground.y;
+    const ground = {y: 0, z: 0, air: airAt(t).air};
+    const height = readNumber(body, "h");
     state.spot.set(mix(body.from.x, body.to.x, body.eased), height, mix(body.from.z, body.to.z, body.eased) + ground.z);
     let delta = body.to.yaw - body.from.yaw;
     if (Math.abs(delta) > 7) delta -= Math.sign(delta) * 2 * Math.PI * Math.round(Math.abs(delta) / (2 * Math.PI));
@@ -604,23 +690,6 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
     main.at.add(turnOut(side, yaw, state.tumble + state.lean * 0.5, readArc(hand, "hand", scratch[0]), scratch[1]));
     turnOut(side, chestYaw(state.yaw, side, {hip: at.hip, tw: readNumber(blade, "tw")}), state.tumble, arcBetween(blade.from.shape.blade, blade.to.shape.blade, blade.eased, scratch[2]).toArray(), main.way).normalize();
     main.holds = true;
-    // outside a contact the blade stays out of the other's trunk: it passes beside him
-    const theirs = findSpot(keyList[1 - index], t, LEAD.pelvis);
-    const trunkX = mix(theirs.from.x, theirs.to.x, theirs.eased);
-    const trunkZ = mix(theirs.from.z, theirs.to.z, theirs.eased) + ground.z;
-    const hipY = readNumber(theirs, "h") + ground.y + HIP_HIGH - readNumber(theirs, "drop") * 0.55;
-    let inside = 0;
-    let aside = 0;
-    for (let along = 2; along <= 10.5; along += 0.85) {
-      scratch[3].copy(main.at).addScaledVector(main.way, along);
-      const far = Math.hypot(scratch[3].x - trunkX, scratch[3].y - clamp(scratch[3].y, hipY, hipY + 6.6), scratch[3].z - trunkZ);
-      const weight = 1 - smooth(1.2, 3.4, far);
-      if (weight <= inside) continue;
-      inside = weight;
-      aside = clamp((scratch[3].z - trunkZ + 0.8) / 0.8, -1, 1);
-    }
-    main.way.z += inside * aside * 0.8;
-    main.way.normalize();
     // at a contact both blades go through the one spot
     main.pull = 0;
     for (const key of [blade.from, blade.to]) {
@@ -647,6 +716,184 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
     return state;
   };
 
+  // ---- every frame of the song: blades and bodies kept apart, and no part faster than it could be ----
+  const frames = Math.ceil(seconds / FRAME) + 2;
+  const tableList = [0, 1].map(() => new Float32Array(frames * WIDE));
+  const probe = [buildState(), buildState()];
+  const scalarList = ["yaw", "drop", "hip", "twist", "lean", "roll", "nod", "tumble", "air"];
+  const point = new THREE.Vector3();
+  const near = new THREE.Vector3();
+  const segment = new THREE.Line3();
+  // where a giant's trunk, head and legs are: [from, to, how thick]
+  const findBody = (state) => {
+    const bend = state.lean + state.tumble;
+    const up = new THREE.Vector3(Math.sin(state.yaw) * Math.sin(bend), Math.cos(bend), Math.cos(state.yaw) * Math.sin(bend));
+    const hips = state.spot.clone().setY(state.spot.y + HIP_HIGH - state.drop);
+    const head = hips.clone().addScaledVector(up, 8.8);
+    return [[hips, hips.clone().addScaledVector(up, 6.6), 1.75], [head, head, 1.3], ...state.feet.map((foot) => [foot, hips, 0.8])];
+  };
+  // how deep a blade from `fist` along `way` is in that body, and on which side of it in depth
+  const findDepth = (fist, way, body) => {
+    let deep = 0;
+    let side = 1;
+    for (let along = 0.2; along <= 11; along += 0.6) {
+      point.copy(fist).addScaledVector(way, along);
+      for (const [from, to, thick] of body) {
+        segment.set(from, to).closestPointToPoint(point, true, near);
+        const inside = thick - point.distanceTo(near);
+        if (inside > deep) {
+          deep = inside;
+          side = point.z >= near.z ? 1 : -1;
+        }
+      }
+    }
+    return {deep, side};
+  };
+  const shiftList = [new Float32Array(frames), new Float32Array(frames)];     // how far each blade has to turn past the other, in depth
+  const apartList = new Float32Array(frames);                                 // how far two trunks have to be pushed apart
+  const fist = new THREE.Vector3();
+  const way = new THREE.Vector3();
+  // how far the blade of giant `index` has to turn past the other in depth to miss his body
+  const findShift = (index) => {
+    const hand = probe[index].hands[index];
+    const body = findBody(probe[1 - index]);
+    const {deep, side} = findDepth(hand.at, hand.way, body);
+    if (deep <= 0) return 0;
+    for (let turned = 0.2; turned <= 1.81; turned += 0.2) {
+      for (const toward of [side, -side]) {
+        way.copy(hand.way).setZ(hand.way.z + toward * turned).normalize();
+        fist.copy(hand.at).setZ(hand.at.z + toward * turned * 2);
+        if (findDepth(fist, way, body).deep <= 0) return toward * turned;
+      }
+    }
+
+    return side * 1.8;
+  };
+  for (let frame = 0; frame < frames; frame += 1) {
+    const t = frame * FRAME;
+    for (const index of [0, 1]) readKeys(index, t, probe[index]);
+    for (const index of [0, 1]) if (probe[index].hands[index].pull < 0.5) shiftList[index][frame] = findShift(index);
+    const [one, two] = probe;
+    const flat = Math.hypot(one.spot.x - two.spot.x, one.spot.z - two.spot.z);
+    if (Math.abs(one.spot.y - two.spot.y) < 6) apartList[frame] = Math.max(0, 5 - flat);
+  }
+  // a correction comes in and goes out gently
+  const soften = (list, rate) => {
+    for (const way of [1, -1]) {
+      for (let number = 1; number < frames; number += 1) {
+        const frame = way > 0 ? number : frames - 1 - number;
+        const last = list[frame - way];
+        if (Math.abs(last) - rate > Math.abs(list[frame])) list[frame] = last - Math.sign(last) * rate;
+      }
+    }
+  };
+  shiftList.forEach((list) => soften(list, 0.22));
+  soften(apartList, 0.3);
+  for (let frame = 0; frame < frames; frame += 1) {
+    for (const index of [0, 1]) {
+      const state = readKeys(index, frame * FRAME, probe[index]);
+      const table = tableList[index];
+      const at = frame * WIDE;
+      const shift = shiftList[index][frame];
+      state.spot.x += sideOf(index) * apartList[frame] / 2;
+      state.hands[index].way.setZ(state.hands[index].way.z + shift).normalize();
+      for (const hand of state.hands) hand.at.sub(state.spot);
+      state.hands[index].at.z += shift * 2;
+      state.spot.toArray(table, at + PLACE.spot);
+      for (const name of scalarList) table[at + PLACE[name]] = state[name];
+      for (const side of [0, 1]) {
+        const hand = state.hands[side];
+        state.feet[side].toArray(table, at + PLACE[`foot${side}`]);
+        hand.at.toArray(table, at + PLACE[`hand${side}`]);
+        hand.way.toArray(table, at + PLACE[`way${side}`]);
+        hand.through.toArray(table, at + PLACE[`through${side}`]);
+        table[at + PLACE[`pull${side}`]] = hand.pull;
+        table[at + PLACE[`holds${side}`]] = hand.holds ? 1 : 0;
+      }
+      table.set([state.wing.spread, state.wing.raise, state.wing.sweep, state.wing.curl], at + PLACE.wing);
+    }
+  }
+  // the yaw is carried on round the circle, so that nobody is turned back the long way
+  for (const table of tableList) {
+    for (let frame = 1; frame < frames; frame += 1) {
+      const place = frame * WIDE + PLACE.yaw;
+      const step = table[place] - table[place - WIDE];
+      table[place] -= 2 * Math.PI * Math.round(step / (2 * Math.PI));
+    }
+    holdSpeed(table, frames);
+  }
+
+  // Giant `index` at `t`, standing on whatever carries the two then
+  function read(index, t, state) {
+    const table = tableList[index];
+    const spot = clamp(t / FRAME, 0, frames - 1.001);
+    const frame = Math.floor(spot);
+    const share = spot - frame;
+    const value = (place) => mix(table[frame * WIDE + place], table[(frame + 1) * WIDE + place], share);
+    const fill = (vector, place) => vector.set(value(place), value(place + 1), value(place + 2));
+    const ground = airAt(t);
+    fill(state.spot, PLACE.spot);
+    state.spot.y += ground.y;
+    state.spot.z += ground.z;
+    for (const name of scalarList) state[name] = value(PLACE[name]);
+    state.air = Math.max(state.air, ground.air);
+    for (const side of [0, 1]) {
+      const hand = state.hands[side];
+      fill(state.feet[side], PLACE[`foot${side}`]);
+      state.feet[side].y += ground.y;
+      state.feet[side].z += ground.z;
+      fill(hand.at, PLACE[`hand${side}`]).add(state.spot);
+      fill(hand.way, PLACE[`way${side}`]).normalize();
+      fill(hand.through, PLACE[`through${side}`]);
+      hand.through.y += ground.y;
+      hand.through.z += ground.z;
+      hand.pull = value(PLACE[`pull${side}`]);
+      hand.holds = value(PLACE[`holds${side}`]) > 0.5;
+      state.footYaw[side] = 0;
+    }
+    Object.assign(state.wing, {spread: value(PLACE.wing), raise: value(PLACE.wing + 1), sweep: value(PLACE.wing + 2), curl: value(PLACE.wing + 3)});
+
+    return state;
+  }
+  // the speed limit softens a correction: what still grazes a body after it is turned aside once more, twice over
+  for (let round = 0; round < 5; round += 1) {
+    const moreList = [new Float32Array(frames), new Float32Array(frames)];
+    for (let frame = 0; frame < frames; frame += 1) {
+      for (const index of [0, 1]) read(index, frame * FRAME, probe[index]);
+      for (const index of [0, 1]) moreList[index][frame] = findShift(index);
+    }
+    moreList.forEach((list, index) => {
+      soften(list, 0.16);
+      const table = tableList[index];
+      for (let frame = 0; frame < frames; frame += 1) {
+        const [wayAt, handAt] = [frame * WIDE + PLACE[`way${index}`], frame * WIDE + PLACE[`hand${index}`]];
+        way.set(table[wayAt], table[wayAt + 1], table[wayAt + 2] + list[frame]).normalize().toArray(table, wayAt);
+        table[handAt + 2] += list[frame] * 2;
+      }
+      holdSpeed(table, frames);
+    });
+  }
+
+  // ---- slow motion round the greatest blows ----
+  // The fight's own time runs slower for a moment round such a contact and then catches up; the contact itself stays on its beat.
+  // [seconds round the contact, the fight's time there, how fast it runs there]
+  const WARP = [[-1.6, -1.6, 1], [-0.32, -0.1, 0.32], [0, 0, 0.28], [0.5, 0.15, 0.34], [2.4, 2.4, 1]];
+  const slowList = [];
+  for (const event of eventList.filter((item) => item.great && item.t > 3 && item.t < seconds - 4).sort((one, two) => two.power - one.power)) {
+    if (slowList.length < 3 && slowList.every((other) => Math.abs(other - event.t) > 20)) slowList.push(event.t);
+  }
+  const slow = (t) => {
+    const centreT = slowList.find((item) => t > item + WARP[0][0] && t < item + WARP.at(-1)[0]);
+    if (centreT === undefined) return t;
+    const s = t - centreT;
+    const number = WARP.findLastIndex(([at]) => at <= s);
+    const [[a, from, one], [b, to, two]] = [WARP[number], WARP[number + 1]];
+    const long = b - a;
+    const u = (s - a) / long;
+
+    return centreT + from * (2 * u ** 3 - 3 * u ** 2 + 1) + one * long * (u ** 3 - 2 * u ** 2 + u) + to * (-2 * u ** 3 + 3 * u ** 2) + two * long * (u ** 3 - u ** 2);
+  };
+
   // The middle of the fight, where the tear stands
   const centreAt = (t) => {
     const place = centreList.findLastIndex((item) => item.t <= t);
@@ -656,5 +903,5 @@ export function buildFight({strikeList, pulseList, random, seconds, only = null,
     return mix(before, now.x, smooth(now.t + 0.05, now.t + 0.55, t));
   };
 
-  return {read, buildState, centreAt, eventList, chainList, keyList};
+  return {read, buildState, centreAt, eventList, chainList, keyList, slow, slowList};
 }
