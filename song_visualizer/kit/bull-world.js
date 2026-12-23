@@ -869,6 +869,7 @@ export function buildGuests(random) {
   group.add(rain);
 
   const spot = new THREE.Vector3();
+  const offset = new THREE.Vector3();
 
   // `backAt(share)` gives a place on his back; `before` a place on the camera's way to him; `age` seconds since the view began
   return {group, show(t, guest, {age, backAt, beat, before, eye, isDistant, opening}) {
@@ -883,37 +884,44 @@ export function buildGuests(random) {
     birdList.forEach(({bird, wings, seed, where, side}, number) => {
       bird.visible = guest === "birds" || guest === "tree" && number < 5;
       if (!bird.visible) return;
-      const lands = guest === "tree" ? 0 : 1.2 + seed * 3.2;                       // seconds into the view
-      const left = guest === "tree" ? 1 : clamp((lands - age) / lands);
-      if (number < 14 && guest === "birds") backAt(number / 14 * 0.8 + where * 0.05, side - 0.5, spot);
-      else spot.set(Math.cos(seed * 30 + t * 0.35) * (10 + where * 9), 13 + side * 8, Math.sin(seed * 30 + t * 0.35) * (8 + where * 8));
-      const flies = left > 0.001 || number >= 14 || guest === "tree";
-      bird.position.copy(spot);
-      if (guest === "birds" && number < 14) bird.position.add(new THREE.Vector3(Math.sin(seed * 40) * 14, 9 + where * 6, 10 + side * 9).multiplyScalar(left ** 1.5));
-      else bird.position.y += Math.sin(t * 2 + seed * 9) * 0.6;
-      bird.rotation.y = flies ? (number >= 14 || guest === "tree" ? -seed * 30 - t * 0.35 - Math.PI / 2 : Math.atan2(10 + side * 9, -Math.sin(seed * 40) * 14)) : seed * 6;
+      const lands = 1.2 + seed * 3.2;                       // seconds into the view
+      const isLander = guest === "birds" && number < 14;
+      const isCrosser = guest === "birds" && isDistant && number >= 14 && number < 22;      // in a view from far off a few cross close before the camera
+      const flies = !isLander || age < lands;
+      // where it is, `later` seconds from now
+      const placeAt = (later, into) => {
+        const when = t + later;
+        if (isLander) {
+          backAt(number / 14 * 0.8 + where * 0.05, side - 0.5, into);
+          return into.addScaledVector(offset.set(Math.sin(seed * 40) * 14, 9 + where * 6, 10 + side * 9), clamp((lands - age - later) / lands) ** 1.5);
+        }
+        if (isCrosser && opening) {
+          // the first picture: a skein of them crosses the sky over him, near enough to be seen as birds
+          before(0.46 + where * 0.14, (((seed * 3 + t * 0.09) % 1) - 0.5 + later * 0.09) * 1.9, into);
+          const far = Math.hypot(into.x - eye.x, into.z - eye.z);
+          into.y = eye.y + far * (0.04 + side * 0.16) + Math.sin(when * 2 + seed * 9) * 0.4;
+          return into;
+        }
+        if (isCrosser) {
+          const pace = 0.05 + where * 0.04;
+          before(0.22 + where * 0.22, (((seed * 3 + t * pace) % 1) - 0.5 + later * pace) * 2.2, into);
+          into.y = 1.2 + side * eye.y * 0.65 + Math.sin(when * 2 + seed * 9) * 0.5;
+          return into;
+        }
+        const turn = seed * 30 + when * 0.35;
+        return into.set(Math.cos(turn) * (10 + where * 9), 13 + side * 8 + Math.sin(when * 2 + seed * 9) * 0.6, Math.sin(turn) * (8 + where * 8));
+      };
+      placeAt(0, bird.position);
+      // it flies where its beak points: the heading is read from its own way, never worked out apart from it
+      placeAt(0.05, spot).sub(bird.position);
+      bird.rotation.y = flies ? Math.atan2(-spot.z, spot.x) : seed * 6;
       wings.forEach((wing, half) => {
         const flap = flies ? Math.sin(t * 11 + seed * 20) * 0.75 + 0.1 : -1.2 + beat * 0.5;
         wing.rotation.x = (half ? -1 : 1) * flap;
         wing.children[1].rotation.x = flies ? -Math.sin(t * 11 + seed * 20 - 1.2) * 0.65 : 0.1;
         wing.scale.z = (half ? 1 : -1) * (flies ? 1 : 0.55);
       });
-      bird.scale.setScalar(0.85);
-      // in a view from far off a few cross close before the camera
-      if (guest === "birds" && isDistant && number >= 14 && number < 22) {
-        const across = (((seed * 3 + t * (0.05 + where * 0.04)) % 1) - 0.5) * 2.2;
-        before(0.22 + where * 0.22, across, bird.position);
-        bird.position.y = 1.2 + side * eye.y * 0.65 + Math.sin(t * 2 + seed * 9) * 0.5;
-        bird.rotation.y = Math.atan2(eye.z, -eye.x) + Math.PI / 2;
-        bird.scale.setScalar(1.25);
-        if (opening) {
-          // the first picture: a skein of them crosses the sky over him, near enough to be seen as birds
-          before(0.46 + where * 0.14, (((seed * 3 + t * 0.09) % 1) - 0.5) * 1.9, bird.position);
-          const far = Math.hypot(bird.position.x - eye.x, bird.position.z - eye.z);
-          bird.position.y = eye.y + far * (0.04 + side * 0.16) + Math.sin(t * 2 + seed * 9) * 0.4;
-          bird.scale.setScalar(1.7);
-        }
-      } else if (guest === "birds" && opening && number >= 14) bird.scale.setScalar(1.6);
+      bird.scale.setScalar(isCrosser ? (opening ? 1.7 : 1.25) : guest === "birds" && opening && number >= 14 ? 1.6 : 0.85);
     });
   }};
 }
