@@ -178,12 +178,19 @@ export function buildMouth({outline, long, hinge, group, upper, lower, add}) {
       gl_FragColor.rgb += vec3(0.75, 0.95, 1.0) * (rimmed * 1.1 + 0.05);
       gl_FragColor.a = clamp(0.1 + rimmed * 0.85, 0.0, 0.95);`);
   };
-  const thread = new THREE.MeshBasicMaterial({color: 0xffffff});
-  const poison = new THREE.MeshBasicMaterial({color: 0xffffff});
-  const bubble = new THREE.SphereGeometry(1, 10, 8);
+  const poison = buildPoison();
   const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [0.32, -0.8, 0], [0.24, -1.75, 0], [-0.16, -2.6, 0]].map((spot) => new THREE.Vector3(...spot)));
   const fangShape = buildCord(curve.getPoints(12), (share) => 0.34 * Math.max(0.03, 1 - share ** 1.4), (share, into) => into.set(0xffffff), {steps: 30, sides: 16});
-  const coreShape = buildCord(curve.getPoints(12), (share) => 0.055 * (1 - share * 0.8), (share, into) => into.set(0xffffff), {steps: 30, sides: 8});
+  // the liquid: the glass's own hollow from the root to two thirds of the fang, rounded off at its surface
+  const frames = curve.computeFrenetFrames(60, false);
+  const liquidShape = buildSurface(60, 24, (row, column, into) => {
+    const share = row * POISON_FILL, angle = column * Math.PI * 2;
+    const number = Math.round(share * 60);
+    const round = row > 0.93 ? Math.sqrt(Math.max(0, 1 - ((row - 0.93) / 0.07) ** 2)) : 1;
+    const wide = 0.34 * (1 - share ** 1.4) * 0.8 * round;
+    curve.getPointAt(share, into);
+    into.addScaledVector(frames.normals[number], Math.cos(angle) * wide).addScaledVector(frames.binormals[number], Math.sin(angle) * wide);
+  }, (row, column, into) => into.setRGB(row, column, 0));
   const sheathShape = buildSurface(16, 36, (row, column, into) => {
     const angle = column * Math.PI * 2;
     const wide = mix(0.46, 0.24, row) * (1 + 0.13 * Math.sin(angle * 7 + row * 3) * (0.4 + row) + 0.08 * Math.sin(row * 19));
@@ -193,20 +200,15 @@ export function buildMouth({outline, long, hinge, group, upper, lower, add}) {
   const fangList = [-1, 1].map((half) => {
     const fang = new THREE.Group();
     fang.position.copy(roofAt(0.8, half * 0.78, new THREE.Vector3())).sub(hinge);
-    const core = new THREE.Mesh(coreShape, poison);
+    const liquid = new THREE.Mesh(liquidShape, poison);
     const shell = new THREE.Mesh(fangShape, glass);
     shell.renderOrder = 1;
     const sheath = new THREE.Mesh(sheathShape, flesh);
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), thread);
-    bead.position.set(-0.16, -2.62, 0);
-    fang.add(core, shell, sheath, bead);
-    const bubbleList = Array.from({length: 11}, (_, number) => {
-      const drop = new THREE.Mesh(bubble, number % 3 ? poison : thread);
-      fang.add(drop);
-      return {drop, at: (number * 0.618) % 1, turn: number * 2.4};
-    });
+    const tip = new THREE.Object3D();          // where a drop leaves the fang
+    tip.position.set(-0.16, -2.62, 0);
+    fang.add(liquid, shell, sheath, tip);
     upper.add(fang);
-    return {fang, bead, bubbleList, half};
+    return {fang, tip, half};
   });
 
   // the skin at the corners of the mouth, in folds from jaw to jaw
@@ -223,25 +225,17 @@ export function buildMouth({outline, long, hinge, group, upper, lower, add}) {
   const axis = new THREE.Vector3(0, 0, 1);
   const turn = (into, angle) => into.sub(hinge).applyAxisAngle(axis, angle).add(hinge);
   // `wide` is how far the head has spread sideways: what must keep its shape in it is narrowed back
-  const spot = new THREE.Vector3();
   const pose = (open, fire, time = 0, wide = 1) => {
     for (const part of shownList) part.visible = open > 0.04;
-    poison.color.copy(venom.one.value).multiplyScalar(0.9 * fire);
+    poison.uniforms.fire.value = fire;
+    poison.uniforms.time.value = time;
     throat.scale.z = wide;
-    for (const {fang, bead, bubbleList, half} of fangList) {
+    for (const {fang, half} of fangList) {
       const out = smooth(0.08, 0.6, open);
       // they swing down out of the roof and point ahead, a little apart
       fang.rotation.set(-half * 0.1 * out, 0, mix(-1.5, 0.36, out));
       fang.scale.set(FANG_GROW, FANG_GROW, FANG_GROW / wide * 1.15);
       fang.visible = open > 0.06;
-      bead.material.color.copy(venom.one.value).multiplyScalar(1.45 * fire);
-      for (const {drop, at, turn} of bubbleList) {
-        const rise = (at + time * (0.5 + at)) % 1;
-        curve.getPointAt(0.96 - rise * 0.9, spot);
-        const room = 0.3 * (1 - (0.96 - rise * 0.9) ** 1.4);
-        drop.position.set(spot.x + Math.cos(turn + time * 7) * room * 0.55, spot.y, spot.z + Math.sin(turn + time * 7) * room * 0.55);
-        drop.scale.setScalar(0.035 + room * 0.22 * (0.4 + 0.6 * Math.sin(rise * 17 + turn) ** 2));
-      }
     }
     for (const {geometry, half} of webList) {
       const list = geometry.attributes.position;
@@ -268,5 +262,190 @@ export function buildMouth({outline, long, hinge, group, upper, lower, add}) {
     }
   };
 
-  return {pose, bead: fangList[1].bead};
+  return {pose, bead: fangList[1].tip};
+}
+
+// The venom in a fang: a liquid, bright at its surface and in its middle and dark at the glass wall, turning slowly, small bubbles rising to
+// the root. A vertex's colour holds its place: along the liquid and round it
+const POISON_FILL = 0.67;
+function buildPoison() {
+  return new THREE.ShaderMaterial({
+    uniforms: {one: venom.one, fire: {value: 1}, time: {value: 0}},
+    side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 color; varying vec2 vAt; varying vec3 vNormal_, vView;
+      void main() { vAt = color.xy; vNormal_ = normalMatrix * normal; vec4 seen = modelViewMatrix * vec4(position, 1.0); vView = -seen.xyz; gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `uniform vec3 one; uniform float fire, time; varying vec2 vAt; varying vec3 vNormal_, vView;
+      ${NOISE}
+      void main() {
+        float facing = abs(dot(normalize(vNormal_), normalize(vView)));
+        float round = vAt.y * 6.2832;
+        // two slow currents that wind round the fang
+        float wind = round + vAt.x * 7.0 - time * 1.1;
+        vec3 at = vec3(cos(wind) * 1.3, sin(wind) * 1.3, vAt.x * 5.0 + time * 0.35);
+        float swirl = fbm3(at + fbm3(at * 1.6 + 4.0) * 1.3);
+        float inner = pow(facing, 3.0);
+        float flow = smoothstep(0.38, 0.66, swirl);
+        vec3 colour = one * (0.025 + inner * (0.07 + flow * flow * 0.8)) + vec3(0.0, 0.025, 0.02) * (1.0 - inner);
+        colour += vec3(0.35, 0.55, 0.04) * inner * smoothstep(0.62, 0.8, swirl) * 0.6;
+        float surface = smoothstep(0.88, 0.97, vAt.x + sin(round * 2.0 + time * 2.3) * 0.012);
+        colour = mix(colour, one * 1.1 + vec3(0.2), surface * (0.45 + 0.45 * inner));
+        // small bubbles, each column of them rising at its own pace
+        vec2 cell = vec2(vAt.y * 9.0, vAt.x * 13.0 + time * (1.1 + 0.9 * fract(floor(vAt.y * 9.0) * 0.618)));
+        vec2 id = floor(cell);
+        float pick = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5);
+        vec2 off = fract(cell) - 0.5 - (vec2(pick, fract(pick * 7.3)) - 0.5) * 0.4;
+        float size = 0.12 + 0.2 * fract(pick * 13.7);
+        float far = length(off * vec2(0.8, 1.0));
+        float ring = smoothstep(size, size * 0.75, far) * smoothstep(size * 0.35, size * 0.8, far) + smoothstep(size * 0.3, 0.0, length(off - vec2(-size, -size) * 0.35));
+        colour += (one * 0.55 + vec3(0.28)) * ring * step(0.45, pick) * (1.0 - surface) * (0.3 + 0.7 * facing);
+        gl_FragColor = vec4(colour * (0.75 + 0.25 * fire), 1.0);
+      }`,
+  });
+}
+
+// The way down the throat as the lens sees it once it is swallowed: smooth oval ribs of muscle, one arch behind the other, in a tunnel that
+// bends down and to one side, wet and nearly black between the ribs. The poison's green glows from round the bend and slides along the ribs
+// towards the lens on each beat. The lens slides on down it; the fangs and the lower teeth stand dark at the picture's edges as it passes
+// them. It hangs before the lens and covers the picture. `show(t, power, since, camera)`
+export function buildThroatWay() {
+  const ROWS = 320, SIDES = 96, LONG = 34;
+  const position = [], index = [];
+  for (let row = 0; row <= ROWS; row += 1) {
+    const d = LONG * (1 - row / ROWS) ** 1.25;          // from the far end to the lens, so the near ribs are drawn last
+    for (let side = 0; side <= SIDES; side += 1) {
+      position.push((side / SIDES) * Math.PI * 2, d, 0);
+      if (row < ROWS && side < SIDES) {
+        const one = row * (SIDES + 1) + side, two = one + SIDES + 1;
+        index.push(one, one + 1, two, two, one + 1, two + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));          // the angle round and the depth
+  geometry.setIndex(index);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {one: venom.one, beats: venom.beats, travel: {value: 0}, power: {value: 0}},
+    side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `uniform float travel; varying vec3 vSpot, vNormal_; varying vec3 vAt;
+      float ribAt(float angle, float d) {          // one every 2.4 or so, none quite like the next
+        float s = d + travel;
+        return pow(0.5 + 0.5 * cos(s * 2.618 + sin(angle) * 1.3 + sin(s * 0.9) * 0.8 + sin(angle * 2.0 + s * 0.4) * 0.5), 1.6);
+      }
+      vec3 spot(float angle, float d) {
+        float wide = mix(2.7, 1.9, d / ${LONG.toFixed(1)}) * (1.0 - 0.26 * ribAt(angle, d));
+        float bent = max(d - 2.5, 0.0);
+        return vec3(cos(angle) * wide * 1.14 + bent * bent * 0.017, sin(angle) * wide * 0.8 - bent * bent * 0.011, -d);
+      }
+      void main() {
+        float angle = position.x, d = position.y;
+        vec3 at = spot(angle, d);
+        vec3 normal_ = normalize(cross(spot(angle + 0.02, d) - at, spot(angle, d + 0.02) - at));
+        float bent = max(d - 2.5, 0.0);
+        if (dot(normal_, vec3(bent * bent * 0.017, -bent * bent * 0.011, -d) - at) < 0.0) normal_ = -normal_;          // it looks into the tunnel
+        vAt = vec3(d, angle, ribAt(angle, d));
+        vSpot = at;
+        vNormal_ = normal_;
+        gl_Position = projectionMatrix * vec4(at, 1.0);
+      }`,
+    fragmentShader: `uniform vec3 one; uniform float beats, travel, power; varying vec3 vSpot, vNormal_, vAt;
+      ${NOISE}
+      void main() {
+        float d = vAt.x, rib = vAt.z;
+        vec3 flesh = vec3(cos(vAt.y) * 2.6, sin(vAt.y) * 2.6, (d + travel) * 0.9);
+        // the strands of the muscle run along the throat, and across them the wet skin is wrinkled
+        vec3 strand = vec3(cos(vAt.y) * 9.0, sin(vAt.y) * 9.0, (d + travel) * 0.55);
+        float grain = noise3(strand + noise3(flesh) * 2.0);
+        vec3 rough = vec3(noise3(flesh * 3.2), noise3(flesh * 3.2 + 7.0), noise3(flesh * 3.2 + 13.0)) - 0.5;
+        vec3 round = vec3(-sin(vAt.y), cos(vAt.y), 0.0);
+        vec3 normal_ = normalize(vNormal_ + rough * 0.75 + round * (noise3(strand + 0.35) - noise3(strand - 0.35)) * 0.9);
+        vec3 view = normalize(-vSpot);
+        float facing = max(dot(normal_, view), 0.0);
+        vec3 base = mix(vec3(0.001, 0.0001, 0.0018), mix(vec3(0.044, 0.0012, 0.006), vec3(0.013, 0.001, 0.02), noise3(flesh * 0.7)), smoothstep(0.08, 0.9, rib));
+        float vessel = 1.0 - smoothstep(0.0, 0.035, abs(noise3(flesh * 1.7 + rough) - 0.5));
+        vec3 colour = base * (0.35 + grain * 1.35) * (1.0 - vessel * 0.6) * (0.25 + facing * 0.9 + max(dot(normal_, normalize(vec3(-0.4, 0.7, 0.5))), 0.0) * 0.8) * exp(-d / 22.0);
+        // narrow wet highlights
+        float shine = pow(max(dot(reflect(-view, normal_), normalize(vec3(-0.5, 0.55, 0.67))), 0.0), 45.0)
+          + pow(max(dot(reflect(-view, normal_), normalize(vec3(0.6, -0.2, 0.75))), 0.0), 70.0) * 0.8
+          + pow(max(dot(reflect(-view, normal_), normalize(vec3(0.1, -0.7, 0.7))), 0.0), 70.0) * 0.5;
+        colour += vec3(0.17, 0.13, 0.2) * min(shine, 1.2) * exp(-d / 14.0) * smoothstep(0.1, 0.6, rib);
+        // each rib stands out as an arch: its body catches the light, and a broken wet streak runs along its crest
+        colour += mix(vec3(0.05, 0.0015, 0.007), vec3(0.018, 0.0012, 0.026), noise3(flesh * 0.5 + 9.0)) * pow(rib, 3.0) * (0.35 + grain * 1.3) * exp(-d / 17.0);
+        colour += vec3(0.11, 0.09, 0.15) * pow(rib, 24.0) * smoothstep(0.52, 0.72, noise3(flesh * 3.6 + 31.0)) * exp(-d / 18.0);
+        // the poison's light from round the bend: faint and steady, and a wave of it that slides to the lens on each beat
+        float bent = 17.0;
+        vec3 lamp = vec3(bent * bent * 0.017 * 0.55, -bent * bent * 0.011 * 0.55, -19.0);
+        vec3 toward = normalize(lamp - vSpot);
+        float front = 20.0 * (1.0 - fract(beats));
+        float wave = exp(-pow((d - front) / 2.6, 2.0)) * (1.0 - smoothstep(0.75, 1.0, fract(beats)) * 0.6);
+        float along = exp(-max(15.0 - d, 0.0) / 6.0);
+        float gleam = pow(max(dot(normal_, normalize(toward + view)), 0.0), 14.0);
+        float lit = max(dot(normal_, toward), 0.0);
+        float wet = smoothstep(0.3, 0.75, noise3(flesh * 1.9 + 21.0));          // the light catches where the skin is wettest
+        colour += one * smoothstep(0.2, 0.95, rib) * (0.25 + wet) * (gleam * (0.05 + along * 0.3 + wave * 0.42) + lit * lit * (along * 0.12 + wave * 0.07));
+        colour += one * along * along * 0.035 * (0.4 + rib) * (0.4 + grain);
+        gl_FragColor = vec4(min(colour, vec3(0.55)), power);          // no highlight so hot that it blooms
+      }`,
+  });
+  const tube = new THREE.Mesh(geometry, material);
+  tube.renderOrder = 8;
+
+  // the dark shapes the lens passes: two fangs from above and the small teeth of the lower jaw, laid flat over the picture
+  const shape = [], side = [], point = [], index2 = [];
+  const blade = (rootX, rootY, tipX, tipY, bow, wide) => {
+    const STEPS = 20;
+    const start = shape.length / 3;
+    for (let step = 0; step <= STEPS; step += 1) {
+      const share = step / STEPS;
+      const x = mix(rootX, tipX, share) + Math.sin(share * Math.PI) * bow, y = mix(rootY, tipY, share);
+      const half = wide * (1 - share ** 1.5);
+      shape.push(x - half, y, 0, x + half, y, 0);
+      side.push(-1, 1);
+      point.push(share, share);
+      if (step < STEPS) { const one = start + step * 2; index2.push(one, one + 1, one + 2, one + 2, one + 1, one + 3); }
+    }
+  };
+  for (const half of [-1, 1]) {
+    blade(half * 0.74, 1.12, half * 0.6, 0.02, half * 0.14, 0.085);
+    for (let number = 0; number < 9; number += 1) {
+      const x = half * (0.14 + number * 0.1);
+      blade(x, -1.1 + number * number * 0.0042, x - half * 0.012, -0.8 + number * number * 0.0042 - (number % 2) * 0.035, half * 0.008, 0.028);
+    }
+  }
+  const flat = new THREE.BufferGeometry();
+  flat.setAttribute("position", new THREE.Float32BufferAttribute(shape, 3));
+  flat.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
+  flat.setAttribute("aAlong", new THREE.Float32BufferAttribute(point, 1));
+  flat.setIndex(index2);
+  const shade = new THREE.ShaderMaterial({
+    uniforms: {one: venom.one, power: {value: 0}, passed: {value: 0}},
+    side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `attribute float aSide, aAlong; uniform float passed; varying vec2 vAt;
+      void main() { vAt = vec2(aSide, aAlong); gl_Position = vec4(position.xy * (1.0 + passed * passed * 0.75), 0.0, 1.0); }`,
+    fragmentShader: `uniform vec3 one; uniform float power; varying vec2 vAt;
+      void main() {
+        float rim = pow(abs(vAt.x), 5.0);
+        float gleam = exp(-pow((vAt.x + 0.45) * 6.0, 2.0)) * (1.0 - vAt.y);
+        vec3 colour = vec3(0.002, 0.0006, 0.004) + vec3(0.14, 0.08, 0.24) * rim + one * rim * vAt.y * 0.2 + vec3(0.12, 0.13, 0.18) * gleam;
+        gl_FragColor = vec4(colour, power);
+      }`,
+  });
+  const frame = new THREE.Mesh(flat, shade);
+  frame.renderOrder = 9;
+
+  const group = new THREE.Group();
+  group.add(tube, frame);
+  for (const mesh of [tube, frame]) mesh.frustumCulled = false;
+  group.show = (t, power, since, camera) => {
+    group.visible = power > 0.004;
+    if (!group.visible) return;
+    material.uniforms.travel.value = since * 14;          // three ribs and more go by before the picture changes
+    material.uniforms.power.value = power;
+    const passed = clamp(since / 0.5);
+    shade.uniforms.passed.value = passed;
+    shade.uniforms.power.value = power * (1 - smooth(0.55, 1, passed));
+    tube.position.copy(camera.position);
+    tube.quaternion.copy(camera.quaternion);
+  };
+
+  return group;
 }

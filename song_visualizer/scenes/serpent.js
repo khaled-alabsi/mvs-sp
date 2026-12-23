@@ -10,6 +10,7 @@ import {buildBody, buildHead, buildHood, HEAD_LONG, HEAD_SIZE, radiusAt} from ".
 import {buildBolts, buildCrest, buildDust, buildMountain, buildRays, buildShards, buildSpray, buildVeinWorld, MOUNTAIN_HIGH, mountainWide, VEIN_LONG, veinSpot} from "../kit/serpent-events.js";
 import {venom} from "../kit/serpent-glsl.js";
 import {buildGuests, GUESTS} from "../kit/serpent-guests.js";
+import {buildThroatWay} from "../kit/serpent-mouth.js";
 import {buildPlaces, PLACE_AT} from "../kit/serpent-places.js";
 import {buildEnvironments, buildFlowerWall, buildGarden, buildMist, buildNameStone, buildSky, buildTrees, buildWater, MOODS} from "../kit/serpent-world.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
@@ -123,6 +124,11 @@ export function buildSerpent({renderer, song, random}) {
     // the slow strike is held for its beat too, then the snake is seen from the side until what comes next
     if (slow) shotList.push({from: slow.from, to: beatAfter(slow.to, 1), name: "slow", side: 1}, {from: beatAfter(slow.to, 1), to: beatAfter(slow.to, 3), name: "three", side: 1});
     shotList.sort((one, two) => one.from - two.from);
+    // where the jaws close over the lens, its throat is looked down for a beat more
+    shotList.forEach((shot, number) => {
+      if (shot.strike?.way !== "above" || !shotList[number + 1]) return;
+      shot.to = shotList[number + 1].from = beatAfter(shot.strike.t, 2);
+    });
     // the gate's chains burst where the song sings of breaking chains: in the second chorus, after the peak
     const gate = shotList.filter((shot) => (shot.name === "place" || CALM_VIEWS.includes(shot.name)) && shot.to - shot.from > 2.5)
       .reduce((best, shot) => (Math.abs(shot.from - hydraEnd - 8) < Math.abs(best.from - hydraEnd - 8) ? shot : best));
@@ -377,7 +383,8 @@ export function buildSerpent({renderer, song, random}) {
     result.close = pose.out > 0.3;
     if (pose.closing > 0) {
       result.swallow = pose.closing;
-      result.dark = smooth(0.55, 1, pose.closing) * 0.88;          // inside its mouth it goes dark
+      result.tunnel = smooth(0.4, 0.8, pose.closing);          // inside its mouth the way down its throat opens
+      result.tunnelSince = Math.max(0, t - at - 0.24);
     }
     return stage_.fov;
   }
@@ -820,7 +827,8 @@ export function buildSerpent({renderer, song, random}) {
       result.rise = rise;
       result.hydra = count;
       result.swallow = last.out;
-      result.dark = smooth(0.45, 1, swallow) * 0.62;          // down its throat it goes dark
+      result.tunnel = smooth(0.4, 0.85, swallow);          // and down it the lens looks
+      result.tunnelSince = Math.max(0, t - hydraHit - 0.82);
       result.point = throne(pose.pos, pose.dir, t, {swing: 0.35, rise});
       result.fov = isTall ? 57 : 54;
       result.mood = "storm";
@@ -895,6 +903,8 @@ export function buildSerpent({renderer, song, random}) {
   flashPlane.frustumCulled = false;
   flashPlane.renderOrder = 10;
   scene.add(flashPlane);
+  const throatWay = buildThroatWay();
+  scene.add(throatWay);
 
   const guestPlace = {spot: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, isTall};
   function placeGuest(shot, t) {
@@ -1155,11 +1165,8 @@ export function buildSerpent({renderer, song, random}) {
     flashPlane.material.uniforms.power.value = state.flash;
     flashPlane.material.uniforms.colour.value.copy(venom.one.value).lerp(colour.set(0xffffff), 0.6);
     if (name === "vein") flashPlane.material.uniforms.colour.value.copy(venom.one.value).multiplyScalar(0.5);          // no pale frame inside the body
-    if (state.dark > state.flash) {
-      flashPlane.material.uniforms.power.value = state.dark;
-      flashPlane.material.uniforms.colour.value.set(0x0c0116);
-    }
-    flashPlane.visible = flashPlane.material.uniforms.power.value > 0.004;
+    throatWay.show(t, state.tunnel ?? 0, state.tunnelSince ?? 0, camera);
+    flashPlane.visible = state.flash > 0.004;
     stage.bloom.strength = inVein ? 0.22 + kick * 0.15 : 0.4 + kick * 0.2 + (state.shedTo > 0 ? 0.08 : 0);
     stage.bloom.threshold = inVein ? 0.9 : 0.92;
     let split = now.drop * 0.2 + (name === "hydra" || atMountain ? kick * 0.3 : 0);

@@ -44,7 +44,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("drums", "an army of iron drummers in a black fortress; in loud parts a red wave floods the yard, the walls burst or they become one giant"),
                ("wings", "a steel falcon under giant stone rulers who falls in every silence; in loud parts the rulers topple, the ceiling breaks or a storm of birds rises"),
                ("burnout", "three burning motorcycles race through a city at night; in loud parts a dragon of fire chases them, they ride up a tower or the street rolls up"),
-               ("serpent", "a giant snake of black glass whose glowing poison wakes a drowned garden; in loud parts it sheds its skin, grows nine heads or pulls you into its vein"))
+               ("serpent", "a giant snake of black glass whose glowing poison wakes a drowned garden; in loud parts it sheds its skin, grows nine heads or pulls you into its vein"),
+               ("lighthouse", "a lone lighthouse against a sea of black liquid that grows spikes on the beat; in loud parts a whirl opens over a drowned town, "
+                              "a giant wave rises or the sea swallows the tower"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
