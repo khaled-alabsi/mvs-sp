@@ -59,10 +59,18 @@ export function buildRange(random, {inner = 105, outer = 250, high = 62, turns =
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, buildRockMaterial(high));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// rock with strata and crags, snow where it is high and not too steep. `grown`: how much larger the pattern takes the shape to be than it is
+export function buildRockMaterial(high, {grown = 1, lift = 0} = {}) {
   const material = new THREE.MeshStandardMaterial({roughness: 0.92, side: THREE.DoubleSide});
+  material.customProgramCacheKey = () => `maw-rock-${high}-${grown}-${lift}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLand; varying float vUp;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLand = position; vUp = normal.y;");
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvLand = position * ${grown.toFixed(2)}; vUp = normal.y;`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vLand; varying float vUp; ${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec2 p = vLand.xz;
@@ -70,14 +78,52 @@ export function buildRange(random, {inner = 105, outer = 250, high = 62, turns =
         float crag = wf(vec2(p.x + vLand.y, p.y - vLand.y) * 0.35);
         vec3 rock = mix(vec3(0.028, 0.026, 0.038), vec3(0.135, 0.11, 0.12), strata * 0.7 + crag * 0.4) * (0.55 + wn(p * 0.9 + vLand.y) * 0.8);
         float snow = smoothstep(${(high * 0.36).toFixed(1)}, ${(high * 0.6).toFixed(1)}, vLand.y + wf(p * 0.11) * 16.0 - 8.0) * smoothstep(0.34, 0.62, vUp + wf(p * 0.4) * 0.35 - 0.12);
-        float streak = smoothstep(0.62, 0.74, wn(vec2(atan(p.x, p.y) * 190.0, vLand.y * 0.09))) * smoothstep(${(high * 0.28).toFixed(1)}, ${(high * 0.55).toFixed(1)}, vLand.y);
-        diffuseColor.rgb = mix(rock, vec3(0.62, 0.67, 0.82), max(snow, streak * 0.85));`)
+        float streak = smoothstep(0.62, 0.74, wn(vec2(atan(p.x, p.y) * ${grown > 1 ? "22.0" : "190.0"},vLand.y * 0.09))) * smoothstep(${(high * 0.28).toFixed(1)}, ${(high * 0.55).toFixed(1)}, vLand.y);
+        diffuseColor.rgb = mix(rock, vec3(0.62, 0.67, 0.82), max(snow, streak * ${grown > 1 ? "0.0" : "0.85"}));`)      // no snow gullies on a peak seen this close`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { float rough = wf(vec2(vLand.x + vLand.y * 0.7, vLand.z - vLand.y * 0.7) * 0.6) * 1.8;
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 one = cross(sy, normal), two = cross(normal, sx); float det = dot(sx, one);
+          rough /= ${grown.toFixed(2)};
           vec3 bent = abs(det) * normal - sign(det) * (dFdx(rough) * one + dFdy(rough) * two);
-          if (dot(bent, bent) > 1e-12) normal = normalize(bent); }`);
+          if (dot(bent, bent) > 1e-12) normal = normalize(bent); }`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${lift.toFixed(2)};`);
   };
+  return material;
+}
+
+// one mountain a unit wide and a good unit and a half high, with arms of rock running down from its summits
+export function buildPeak(random, material) {
+  const RINGS = 40, TURNS = 72;
+  const shift = [random() * 9, random() * 9];
+  const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const noise = (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
+  };
+  const position = [], index = [];
+  for (let j = 0; j <= RINGS; j += 1) {
+    const r = j / RINGS;
+    for (let i = 0; i <= TURNS; i += 1) {
+      const turn = (i / TURNS) * Math.PI * 2;
+      const spread = r * (1 + 0.22 * (noise((i % TURNS) * 0.17 + shift[0], 3) - 0.5));
+      const x = Math.sin(turn) * spread, z = Math.cos(turn) * spread;
+      let sum = 0, part = 0.55, px = x * 2.6 + shift[0], pz = z * 2.6 + shift[1];
+      for (let o = 0; o < 5; o += 1) {
+        sum += (1 - Math.abs(noise(px, pz) * 2 - 1)) ** 2 * part;
+        px = px * 2.13 + 11.7; pz = pz * 2.13 + 5.3; part *= 0.55;
+      }
+      position.push(x, Math.max(0, 1 - r) ** 1.15 * (0.75 + sum * 1.15) + (sum - 0.6) * 0.22 * Math.sin(Math.PI * r), z);
+    }
+  }
+  for (let j = 0; j < RINGS; j += 1) for (let i = 0; i < TURNS; i += 1) {
+    const a = j * (TURNS + 1) + i, b = a + TURNS + 1;
+    index.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   return mesh;

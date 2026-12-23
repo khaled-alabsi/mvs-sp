@@ -91,7 +91,7 @@ export function buildMaw({renderer, song, random, study}) {
   const nearList = Array.from({length: NEAR}, (_, i) => ({side: i % 2 ? 1 : -1, out: random(), along: (i + random() * 0.6) / NEAR, wide: 10 + random() * 6, deep: 10 + random() * 6,
     high: 22 + random() ** 1.3 * 38, band: Math.abs(((i * 5) % 24) / 12 - 1), seed: random() * 20}));
   const gear = buildRoofGear(buildMetalMaterial({seam: {value: 0}, seamColour: {value: new THREE.Color()}}), NEAR);
-  const city = buildCityField(random);
+  const city = buildCityField(random, 780);
   world.add(farTowers, nearTowers, gear, city);
 
   const material = buildMetalMaterial({seam: {value: 0}, seamColour: {value: new THREE.Color()}});
@@ -106,10 +106,11 @@ export function buildMaw({renderer, song, random, study}) {
   const haze = buildHaze();
   const dust = buildDust(random);
   // clouds at the height of his shoulders, only on the far side of him: the group turns away from the lens
-  const clouds = buildSteam(Array.from({length: 16}, (_, i) => {
-    const turn = Math.PI * (0.62 + (i / 15) * 0.76), far = 22 + random() * 30;
-    return {x: Math.sin(turn) * far, y: 10.5 + random() * 3.5, z: Math.cos(turn) * far, size: 3.5 + random() * 3};
-  }), random, {colour: 0x9a88a4, rise: 0.6, speed: 0.02, opacity: 0.2});
+  // thin and low on both sides, so the mountains stand clear above them
+  const clouds = buildSteam(Array.from({length: 10}, (_, i) => {
+    const turn = Math.PI * (i < 5 ? 0.6 + i * 0.055 : 1.18 + (i - 5) * 0.055), far = 26 + random() * 24;
+    return {x: Math.sin(turn) * far, y: 7.5 + random() * 2, z: Math.cos(turn) * far, size: 2.6 + random() * 2};
+  }), random, {colour: 0x9a88a4, rise: 0.4, speed: 0.02, opacity: 0.16});
   scene.add(range, mirror, haze, dust, clouds);
   const envs = Object.fromEntries(Object.entries(LOOKS).map(([name, look]) => [name, buildSurround(renderer, look.env)]));
 
@@ -292,6 +293,7 @@ export function buildMaw({renderer, song, random, study}) {
     const beat = beatAt(t);
     const gait = gaitAt(t);
     const paws = gait.paws;
+    setFeet(t, paws);
     let state = NEUTRAL();
     let gulp = -1, fire = 0.35 + clamp(song.read(song.intensity, t)) * 0.5, seam = 0, toe = [0, 0, 0, 0], curl = null;
     const galloping = gait.style === "gallop";
@@ -478,9 +480,9 @@ export function buildMaw({renderer, song, random, study}) {
   }
   const eventShot = (chapter, beat, view) => addShot(timeOf(chapter.number + beat), view, {side: 1});
   const sw = events.swallow, st = events.storm, mo = events.moon;
-  for (const [beat, view] of [[0, "low"], [3, "block"], [8, "blockLow"], [INTO - 3, "throat"], [INTO, "gullet"], [OUT, "ribs"], [OUT + 3, "blockWide"]]) eventShot(sw, beat, view);
+  for (const [beat, view] of [[0, "low"], [3, "block"], [8, "blockLow"], [INTO - 3, "throat"], [INTO, "gullet"], [OUT, "blockWide"]]) eventShot(sw, beat, view);
   for (const [beat, view] of [[0, "face"], [3, "stormSide"], [Math.round(st.beats * 0.3), "stormLow"], [Math.round(st.beats * 0.5), "stormTop"], [outAt - 2, "stormFace"], [outAt + 1, "stormSide"]]) eventShot(st, beat, view);
-  for (const [beat, view] of [[0, "moonFar"], [6, "moonSide"], [BITE_MOON - 1, "moonNear"], [BITE_MOON + 4, "moonFar"], [BITE_MOON + 8, "moonLow"], [BITE_MOON + 12, "moonWide"]]) if (beat < mo.beats - 1) eventShot(mo, beat, view);
+  for (const [beat, view] of [[0, "moonFar"], [6, "moonSide"], [BITE_MOON - 1, "moonNear"], [BITE_MOON + 4, "moonAfter"], [BITE_MOON + 8, "moonLow"], [BITE_MOON + 12, "moonWide"]]) if (beat < mo.beats - 1) eventShot(mo, beat, view);
   addShot(chapterOf.end.from, "end");
   shots.sort((a, b) => a.t - b.t);
   const shotAt = (t) => shots.findLast((shot) => shot.t <= t + 1e-3) ?? shots[0];
@@ -527,10 +529,40 @@ export function buildMaw({renderer, song, random, study}) {
     return count;
   };
 
+  const projected = new THREE.Vector3(), aim = new THREE.Vector3(), headMiddle = new THREE.Vector3(), turnBefore = new THREE.Quaternion(), turnTo = new THREE.Quaternion();
+  const headReach = () => {
+    camera.updateMatrixWorld();
+    let most = 0;
+    for (const point of beast.state.outline) {
+      projected.copy(point).applyMatrix4(camera.matrixWorldInverse);
+      if (projected.z > -1) return 9;                        // beside or behind the lens
+      projected.applyMatrix4(camera.projectionMatrix);
+      most = Math.max(most, Math.abs(projected.x), Math.abs(projected.y));
+    }
+    return most;
+  };
+  const keepHead = () => {
+    camera.updateProjectionMatrix();
+    headMiddle.set(0, 0, 0);
+    for (const point of beast.state.outline) headMiddle.addScaledVector(point, 1 / beast.state.outline.length);
+    for (let i = 0; i < 8 && headReach() > 0.93; i += 1) {
+      turnBefore.copy(camera.quaternion);
+      camera.lookAt(headMiddle);
+      turnTo.copy(camera.quaternion);
+      camera.quaternion.copy(turnBefore).slerp(turnTo, 0.35);
+      aim.copy(camera.position).sub(headMiddle).multiplyScalar(0.14);
+      camera.position.add(aim);
+    }
+  };
+
   // ---- 8. one picture ----
   const scratch = new THREE.Vector3(), other = new THREE.Vector3(), quaternion = new THREE.Quaternion(), headTurn = new THREE.Quaternion();
   // the size of the world round him at the start and the end of each part: it only ever shrinks, so he grows before the eye
-  const SCALES = {yard: [2.1, 0.85], motorway: [1.7, 0.55], rail: [1.9, 0.42], power: [1.0, 0.28], harbour: [1.0, 0.3], swallow: [0.5, 0.42], storm: [0.46, 0.38]};
+  const SCALES = {yard: [2.1, 0.85], motorway: [1.7, 0.55], rail: [1.9, 0.42], power: [1.0, 0.28], harbour: [1.0, 0.3]};
+  // of the two events in the city the first takes him from among the towers to above them, the second far above them
+  const inCity = ["swallow", "storm"].sort((one, two) => chapterOf[one].from - chapterOf[two].from);
+  SCALES[inCity[0]] = [0.66, 0.38];
+  SCALES[inCity[1]] = [0.38, 0.2];
   const growthAt = (t) => {
     const chapter = chapterAt(t);
     const [from, to] = SCALES[chapter.name] ?? [1, 1];
@@ -556,6 +588,62 @@ export function buildMaw({renderer, song, random, study}) {
     const k = clamp(Math.floor(t * RATE), 0, scrollList.length - 2);
     if (chapterAt((k + 1) / RATE) !== chapterAt(t)) return scrollList[k];
     return mix(scrollList[k], scrollList[k + 1], clamp(t * RATE - k));
+  };
+
+  // A standing paw is carried by the ground, which draws in under him as the world shrinks. Once it has drifted too far from where the
+  // gait wants it, it is lifted and set back, one paw at a time. Worked out once for the whole song, as how far each paw is off the gait.
+  const DRIFT = 0.9, RESTEP = 0.6;
+  const footList = [];
+  {
+    const feet = [0, 1, 2, 3].map(() => ({x: 0, z: 0, dx: 0, dz: 0, down: false, step: null}));
+    let was = null, sizeWas = 1, scrollWas = 0;
+    for (let k = 0; k <= Math.ceil(song.seconds * RATE) + 1; k += 1) {
+      const t = k / RATE;
+      const chapter = chapterAt(t), gait = gaitAt(t), size_ = growthAt(t), scroll = scrollAt(t);
+      const row = feet.map((foot, n) => {
+        const want = gait.paws[n];
+        const down = want.y === 0;
+        let hop = 0;
+        if (chapter !== was) { foot.dx = foot.dz = 0; foot.step = null; }
+        else if (!down) {                                  // the gait carries it: what it was off fades while it swings
+          foot.step = null;
+          foot.dx *= Math.exp(-7 / RATE);
+          foot.dz *= Math.exp(-7 / RATE);
+        } else if (foot.step) {
+          const p = clamp((t - foot.step.from) / RESTEP);
+          foot.dx = foot.step.dx * (1 - smooth(0, 1, p));
+          foot.dz = foot.step.dz * (1 - smooth(0, 1, p));
+          hop = Math.sin(Math.PI * p) * 1.1;
+          if (p >= 1) foot.step = null;
+        } else if (foot.down) {                             // planted: it goes where the ground under it goes
+          foot.dx = (foot.x * size_) / sizeWas - want.x;
+          foot.dz = size_ * (foot.z / sizeWas + scrollWas - scroll) - want.z;
+        }
+        foot.down = down && hop === 0;
+        foot.x = want.x + foot.dx;
+        foot.z = want.z + foot.dz;
+        return {dx: foot.dx, dz: foot.dz, hop};
+      });
+      if (!feet.some((foot) => foot.step) && !gait.moving) {
+        const off = feet.map((foot) => Math.hypot(foot.dx, foot.dz));
+        const worst = off.indexOf(Math.max(...off));
+        if (off[worst] > DRIFT && feet[worst].down) feet[worst].step = {from: t, dx: feet[worst].dx, dz: feet[worst].dz};
+      }
+      footList.push(row);
+      was = chapter;
+      sizeWas = size_;
+      scrollWas = scroll;
+    }
+  }
+  const setFeet = (t, paws) => {
+    const k = clamp(Math.floor(t * RATE), 0, footList.length - 2);
+    const share = chapterAt((k + 1) / RATE) === chapterAt(t) ? clamp(t * RATE - k) : 0;
+    paws.forEach((paw, n) => {
+      const a = footList[k][n], b = footList[k + 1][n];
+      paw.x += mix(a.dx, b.dx, share);
+      paw.z += mix(a.dz, b.dz, share);
+      paw.y += mix(a.hop, b.hop, share);
+    });
   };
 
   // where a meal is, before, between and after the jaws
@@ -643,7 +731,18 @@ export function buildMaw({renderer, song, random, study}) {
     });
   };
 
-  return {plan: {chapters: chapters.map(({name, from, beats}) => [name, +from.toFixed(1), beats]), meals: meals.map((meal) => [meal.place, meal.kind, +meal.t.toFixed(1)]),
+  // the measures of one moment, for the checks: the gap at every joint of the legs, where the paws are, and what the picture holds
+  const measure = (t) => {
+    const gaps = beast.legs.flatMap(({upper, lower, meta, paw, size}) => [[upper, size.upper, lower], [lower, size.lower, meta], [meta, size.meta, paw]]
+      .map(([part, long, next]) => new THREE.Vector3(0, -long, 0).applyQuaternion(part.quaternion).add(part.position).distanceTo(next.position)));
+    const seen = [...beast.state.outline, ...beast.state.feet].map((point) => point.clone().project(camera));
+    const head = beast.state.outline.map((point) => point.clone().project(camera));
+    return {chapter: chapterAt(t).name, view: shotAt(t).view, gaps, scale: growthAt(t), scroll: scrollAt(t),
+            feet: beast.state.feet.map((point, n) => [point.x, point.z, poseAt(t).paws[n].y]),
+            width: (Math.max(...seen.map((p) => p.x)) - Math.min(...seen.map((p) => p.x))) / 2, headOut: Math.max(...head.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))))};
+  };
+
+  return {measure, plan: {chapters: chapters.map(({name, from, beats}) => [name, +from.toFixed(1), beats]), meals: meals.map((meal) => [meal.place, meal.kind, +meal.t.toFixed(1)]),
                  span: [+plan.span.from.toFixed(1), +plan.span.to.toFixed(1)], shots: shots.map((shot) => [+shot.t.toFixed(1), shot.view])},
   draw(t, now) {
     const chapter = chapterAt(t);
@@ -741,7 +840,7 @@ export function buildMaw({renderer, song, random, study}) {
     }
     // mountains as high as three of him at first, no higher than he is at the end
     range.visible = name === "harbour";
-    if (range.visible) range.scale.set(0.8, clamp((scale - 0.1) * 1.1, 0.24, 1), 0.8);
+    if (range.visible) range.scale.set(0.8, clamp((scale - 0.1) * 1.1, 0.5, 1), 0.8);
     clouds.visible = name === "harbour";
     if (clouds.visible) clouds.show(t);
     const much = ending || name === "moon" || isWet && name !== "harbour" ? 0 : clamp((0.8 - scale) * 1.5);
@@ -978,11 +1077,6 @@ export function buildMaw({renderer, song, random, study}) {
         block.group.position.set(Math.sin(t) * 2, -901 + Math.sin(t * 1.4), eye.z + 34 - s * 8);
         block.group.rotation.set(t * 0.9, t * 0.6, t * 0.4);
         block.group.scale.setScalar(0.42);
-      } else if (shot.view === "ribs") {
-        const back = smooth(0, 3 * period, since);
-        eye.set(mix(4.2, 26, back), mix(3.6, 2.2, back), mix(0.2, 30, back));
-        look.set(0, mix(5.0, 9, back), mix(1.2, 4, back));
-        fov = isTall ? mix(82, 64, back) : mix(74, 42, back);
       } else if (shot.view === "blockWide") framed(1.0, 0.1, "all", 40, 1.35, []);
       else if (shot.view === "stormSide") framed(1.3, 0.04, "all", 42, 1.5, [corner(0, 22, 34)]);
       else if (shot.view === "stormLow") framed(0.6, -0.1, "front", 58, 1.25, [corner(0, 26, 30)], 1.0);
@@ -992,8 +1086,10 @@ export function buildMaw({renderer, song, random, study}) {
       else if (shot.view === "moonFar") framed(moonTurn(1.45), 0.02, "all", 40, 0.98, [moon.group.position.clone().add(corner(0, moon.R * 0.55, 0)), moon.group.position.clone().add(corner(0, 0, moon.R * 0.45)), corner(0, -2, 0)]);
       else if (shot.view === "moonSide") framed(moonTurn(1.7), -0.04, "all", 36, 0.96, [moon.group.position.clone().add(corner(0, moon.R * 0.4, 0))]);
       else if (shot.view === "moonNear") framed(1.6, -0.08, "head", 40, 1.0, [moon.group.position.clone().add(corner(0, 4, -12)), moon.group.position.clone().add(corner(0, -20, -20))]);
-      else if (shot.view === "moonLow") framed(moonTurn(1.25), -0.12, "all", 54, 0.96, [moon.group.position.clone().add(corner(0, moon.R * 0.6, -8))], 0.9);
-      else if (shot.view === "moonWide") framed(moonTurn(1.55), 0.1, "all", 44, 1.12, [moon.group.position.clone().add(corner(0, moon.R * 0.85, moon.R * 0.4)), corner(0, -8, 0)]);
+      // after the bite he stays the largest thing beside the moon: the lens frames him and only the moon's middle
+      else if (shot.view === "moonAfter") framed(moonTurn(1.45), 0.0, "all", 38, 0.98, [moon.group.position.clone().multiplyScalar(0.8)]);
+      else if (shot.view === "moonLow") framed(moonTurn(1.25), -0.12, "all", 54, 0.96, [moon.group.position.clone().multiplyScalar(0.8)], 0.9);
+      else if (shot.view === "moonWide") framed(moonTurn(1.55), 0.12, "all", 40, 0.82, [moon.group.position.clone().add(new THREE.Vector3(14, 3, -10))]);   // the whole hole, not the whole moon
     }
     // the beats move the lens, and heavy feet shake the ground under it
     const heavy = sizeName === "tower" || sizeName === "mountain" ? 1 : sizeName === "house" ? 0.6 : 0.25;
@@ -1011,6 +1107,8 @@ export function buildMaw({renderer, song, random, study}) {
     camera.lookAt(look);
     camera.rotateZ(roll + Math.sin(t * 0.8) * 0.012 + (chapter.isEvent ? Math.sin(t * 2.2) * 0.02 : 0));
     camera.near = view?.shot === "mouth" || inside ? 0.15 : 0.6;
+    // a tall picture is narrow: the lens turns toward his head and then draws back until all of it is inside
+    if (isTall && !inside && !ending && view?.shot !== "mouth" && shot.view !== "throat") keepHead();
     if (stormNow) storm.show(t, {...stormNow, lens: camera.position});
     for (const towers of [farTowers, nearTowers, city]) if (towers.visible) towers.clearFor(camera.position, towers === city ? 8 : 16);
     if (nearTowers.visible) {

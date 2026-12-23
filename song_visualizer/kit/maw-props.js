@@ -1,6 +1,7 @@
 // What the beast of "Devour" eats, and what of it grows on him afterwards: tin cans, bicycles, cars, a train, ships, a stadium, a mountain.
 import * as THREE from "three";
 import {addCable, addChain, addRod, box, buildForm, buildGear, buildPile, buildPlate, buildSaw, buildTooth, addScrapSkin} from "./maw-parts.js";
+import {buildPeak, buildRockMaterial} from "./maw-land.js";
 import {buildGlow} from "./maw-places.js";
 
 const q = Math.PI / 2;
@@ -379,23 +380,12 @@ export function buildTrophies(beast, material, random) {
   }
   // the stadium on his hips, the mountain on his shoulders
   add("harbour", beast.torso, buildStadium(material, random), 0, 2.0, -3.9, -0.12, 0, 0, 0.27);
-  const rock = new THREE.MeshStandardMaterial({color: 0x9a6a50, emissive: 0x2a1a14, roughness: 0.9, flatShading: true});
-  const snow = new THREE.MeshStandardMaterial({color: 0xf0f6ff, emissive: 0x506080, roughness: 0.6, flatShading: true});
+  // the rock of the harbour's mountains, its own light kept so it is seen on his back
+  const rock = buildRockMaterial(1.7 * 30, {grown: 30, lift: 0.16});
   for (const [x, y, z, size, turn] of [[-2.1, 3.1, 2.6, 1.5, 0.4], [2.2, 3.0, 2.9, 1.75, -0.35], [-1.7, 2.3, -0.9, 1.0, 0.3], [1.7, 2.2, -2.3, 0.9, -0.3], [-1.3, 3.2, 4.4, 0.85, 0.3]]) {
     const peak = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.ConeGeometry(1, 1.9, 7, 3), rock);
-    const spots = body.geometry.attributes.position;
-    for (let i = 0; i < spots.count; i += 1) {
-      const px = spots.getX(i), py = spots.getY(i), pz = spots.getZ(i);
-      const bump = 1 + 0.3 * Math.sin(px * 7 + py * 5) * Math.sin(pz * 6 + py * 3);
-      spots.setXYZ(i, px * bump, py, pz * bump);
-    }
-    body.geometry.computeVertexNormals();
-    body.position.y = 0.95;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 7), snow);
-    cap.position.y = 1.62;
-    peak.add(body, cap);
-    addLamp(peak, 0, 2.1, 0, 0xff5030, 0.6);
+    peak.add(buildPeak(random, rock));
+    addLamp(peak, 0, 1.72, 0, 0xff5030, 0.14);
     add("mountain", beast.torso, peak, x * 1.15, y - 0.5, z, -0.08, turn * 3, turn, size * 1.5);
   }
 

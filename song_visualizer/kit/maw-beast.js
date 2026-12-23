@@ -371,7 +371,7 @@ export function buildBeast(random) {
   // ---- where it all goes ----
   const place = new THREE.Object3D();
   const v = () => new THREE.Vector3();
-  const base = v(), headBack = v(), c1 = v(), c2 = v(), point = v(), ahead = v(), over = v(), side = v(), joint = v(), wrist = v(), hip = v(), mid = v(), pole = v(), metaWay = v();
+  const base = v(), headBack = v(), c1 = v(), c2 = v(), point = v(), ahead = v(), over = v(), side = v(), joint = v(), wrist = v(), hip = v(), mid = v(), pole = v(), metaWay = v(), bend = v();
   const basis = new THREE.Matrix4();
   const curve = new THREE.CubicBezierCurve3(base, c1, c2, headBack);
   const colour = new THREE.Color();
@@ -464,8 +464,8 @@ export function buildBeast(random) {
       metaWay.set(0, Math.cos(lean), Math.sin(lean));
       wrist.copy(foot).setY(foot.y + (isFront ? 0.78 : 0.72)).addScaledVector(metaWay, size.meta);
       point.copy(wrist);
-      twoBone(hip, wrist, size.upper, size.lower, mid.set(half * 0.18, 0, isFront ? -1 : 1), joint);
-      over.set(1, 0, 0);
+      // the way the joint bends is its own vector: twoBone uses `mid` for the line from hip to wrist
+      twoBone(hip, wrist, size.upper, size.lower, bend.set(half * 0.18, 0, isFront ? -1 : 1), joint);
       orient(leg.upper, hip, joint, mid.set(1, 0, 0));
       orient(leg.lower, joint, wrist, mid.set(1, 0, 0));
       // when the leg cannot reach, the foot comes up to it

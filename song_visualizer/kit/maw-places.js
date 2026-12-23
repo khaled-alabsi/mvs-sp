@@ -345,9 +345,9 @@ export function buildHarbour(material, random) {
     pile.add(box(3, 1.6, 6, 0.1), "blue", {at: [-side * 11, 8.4, 0]});
     const crane = new THREE.Group();
     crane.add(pile.finish(material));
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), lit(0xff2818, 4));
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), lit(0xff2818, 2.5));
     lamp.position.set(0, 24.6, 0);
-    const glow = buildGlow(0xff2818, 3, 0.6);
+    const glow = buildGlow(0xff2818, 1.2, 0.4);
     glow.position.copy(lamp.position);
     crane.add(lamp, glow);
     crane.position.set(x, 0.8, z);

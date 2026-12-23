@@ -188,7 +188,113 @@ export function buildCityField(random, reach = 620) {
   return mesh;
 }
 
-// ---- houses with roofs, chimneys, doors, lit windows and fenced yards ----
+// ---- a tree: a trunk, limbs, and at their ends clumps of many single leaves ----
+export function buildTreeShape(random) {
+  const limbs = [[[0, 0, 0], [0.05, 1.5, 0], 0.17]];
+  const clumps = [{at: [0, 3.5, 0], size: 0.75}];
+  const forks = 5 + Math.floor(random() * 3);
+  for (let i = 0; i < forks; i += 1) {
+    const turn = (i / forks) * Math.PI * 2 + random(), out = 0.7 + random() * 0.8, high = 2.1 + random() * 1.3;
+    const fork = [0.02, 0.9 + random() * 0.7, 0], end = [Math.cos(turn) * out, high, Math.sin(turn) * out];
+    limbs.push([fork, end, 0.08]);
+    limbs.push([[(fork[0] + end[0]) / 2, (fork[1] + end[1]) / 2, (fork[2] + end[2]) / 2], [end[0] * 1.35, end[1] - 0.1 + random() * 0.7, end[2] * 1.35 + random() * 0.4 - 0.2], 0.04]);
+    clumps.push({at: end, size: 0.55 + random() * 0.35}, {at: [end[0] * 1.35, end[1] + 0.3, end[2] * 1.35], size: 0.36 + random() * 0.2});
+  }
+  limbs.push([[0.05, 1.5, 0], [0, 3.4, 0], 0.09]);
+  const position = [], normal = [];
+  const one = new THREE.Vector3(), two = new THREE.Vector3(), flat = new THREE.Vector3(), middle = new THREE.Vector3(), out = new THREE.Vector3();
+  for (const clump of clumps) {
+    const count = Math.round(130 * clump.size);
+    for (let i = 0; i < count; i += 1) {
+      out.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize();
+      middle.set(...clump.at).addScaledVector(out, clump.size * (0.35 + random() * 0.75));
+      one.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize().multiplyScalar(0.15);
+      two.set(random() - 0.5, random() - 0.5, random() - 0.5).cross(one).normalize().multiplyScalar(0.075);
+      flat.crossVectors(one, two).normalize();
+      if (flat.dot(out) < 0) flat.negate();
+      flat.lerp(out, 0.5).normalize();                      // lit as a round crown, with every leaf a little its own
+      const tip = middle.clone().add(one), foot = middle.clone().sub(one), left = middle.clone().add(two), right = middle.clone().sub(two);
+      for (const p of [foot, right, tip, foot, tip, left]) { position.push(p.x, p.y, p.z); normal.push(flat.x, flat.y, flat.z); }
+    }
+  }
+  const leaves = new THREE.BufferGeometry();
+  leaves.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  leaves.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+  return {limbs, leaves};
+}
+
+// the light inside a window: a curtain drawn to each side, a lamp, the bars of the frame
+function paintWindow() {
+  const canvas = Object.assign(document.createElement("canvas"), {width: 128, height: 128});
+  const pen = canvas.getContext("2d");
+  const wall = pen.createRadialGradient(76, 52, 4, 64, 64, 96);
+  wall.addColorStop(0, "#fff0c0");
+  wall.addColorStop(0.45, "#d8984a");
+  wall.addColorStop(1, "#4a2c18");
+  pen.fillStyle = wall;
+  pen.fillRect(0, 0, 128, 128);
+  pen.fillStyle = "#2a1a14";
+  pen.fillRect(34, 92, 60, 36);                                       // a table, a chair back
+  pen.fillRect(50, 70, 14, 26);
+  for (const [from, way] of [[0, 1], [128, -1]]) {
+    for (let fold = 0; fold < 5; fold += 1) {
+      pen.fillStyle = fold % 2 ? "#8a3428" : "#b4503a";
+      pen.beginPath();
+      pen.moveTo(from + way * fold * 8, 0);
+      pen.lineTo(from + way * (fold * 8 + 9), 0);
+      pen.quadraticCurveTo(from + way * (fold * 7 + 14), 64, from + way * (fold * 4 + 5), 128);
+      pen.lineTo(from + way * fold * 4, 128);
+      pen.fill();
+    }
+  }
+  pen.fillStyle = "#e8e0d0";
+  pen.fillRect(61, 0, 6, 128);
+  pen.fillRect(0, 58, 128, 6);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const GRAIN = `
+float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`;
+
+// a painted instanced material whose surface is drawn from the place on the house, in the world's own measure
+function surfaceOf(options, code) {
+  const material = new THREE.MeshStandardMaterial(options);
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOwn; varying float vHouse;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvOwn = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vHouse = float(gl_InstanceID);");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vOwn; varying float vHouse; ${GRAIN}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${code}`);
+  };
+  material.customProgramCacheKey = () => code;
+  return material;
+}
+
+const WALL = `
+float along = vOwn.x + vOwn.z + vHouse * 3.7, up = vOwn.y;
+float shade = 1.0;
+if (mod(vHouse, 2.0) < 1.0) {                          // bricks and their mortar
+  float row = floor(up / 0.24); vec2 cell = vec2(along / 0.52 + mod(row, 2.0) * 0.5, up / 0.24);
+  float mortar = max(step(fract(cell.x), 0.07), step(fract(cell.y), 0.16));
+  shade = mix(0.72 + gh(floor(cell)) * 0.55, 1.45, mortar);
+} else {                                               // boards, each casting its line of shadow
+  float board = fract(up / 0.3);
+  shade = (0.72 + board * 0.45) * (0.85 + gh(vec2(floor(up / 0.3), floor(along / 2.3))) * 0.3) * (1.0 - step(board, 0.08) * 0.55);
+}
+float damp = smoothstep(1.3, 0.0, up) * 0.45 + smoothstep(0.55, 0.85, gn(vec2(along * 2.0, up * 0.35))) * 0.35;      // splashed and streaked
+diffuseColor.rgb *= shade * (1.0 - damp) * (0.85 + gn(vec2(along, up) * 3.0) * 0.3);`;
+
+const ROOF = `
+float row = vOwn.y / 0.3, column = (vOwn.z + vOwn.x * 0.001) / 0.34 + mod(floor(row), 2.0) * 0.5;
+vec2 tile = floor(vec2(column, row));
+diffuseColor.rgb *= (0.6 + 0.5 * smoothstep(0.0, 0.55, fract(row)) - 0.3 * step(0.9, fract(column))) * (0.65 + gh(tile + vHouse) * 0.7);
+diffuseColor.rgb *= 1.0 - step(0.955, gh(tile * 1.7 + vHouse)) * 0.75;                                       // tiles that are gone
+float moss = smoothstep(0.6, 0.82, gn(vec2(vOwn.z, vOwn.y) * 1.3 + vHouse));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.06, 0.025) * (0.6 + gn(vOwn.zy * 9.0)), moss * 0.8);`;
+
+// ---- houses with roofs, chimneys, doors, porches, gutters, lit windows and fenced yards ----
 export function buildVillage(random, count, place) {
   const group = new THREE.Group();
   const paint = (geometry, hex) => {
@@ -204,34 +310,31 @@ export function buildVillage(random, count, place) {
     return new THREE.ExtrudeGeometry(shape, {depth: 1.12, bevelEnabled: false}).translate(0, 0, -0.56);
   };
   const standard = () => new THREE.MeshStandardMaterial({roughness: 0.85});
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), standard(), count);
-  const roofs = new THREE.InstancedMesh(gable(), new THREE.MeshStandardMaterial({roughness: 0.55, metalness: 0.15}), count);
-  roofs.material.onBeforeCompile = (shader) => {          // rows of tiles
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTile;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTile = position;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTile;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat row = fract(vTile.y * 13.0); float column = fract(vTile.z * 11.0 + floor(vTile.y * 13.0) * 0.5);\ndiffuseColor.rgb *= 0.65 + 0.5 * smoothstep(0.0, 0.5, row) - 0.3 * smoothstep(0.86, 1.0, column);");
-  };
-  const chimneys = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), standard(), count);
-  const doors = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.08).translate(0, 0.5, 0), standard(), count);
-  const frames = new THREE.InstancedMesh(new THREE.BoxGeometry(1.25, 1.25, 0.06), standard(), count * 8);
-  const panes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side: THREE.DoubleSide}), count * 8);
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), surfaceOf({roughness: 0.9}, WALL), count);
+  const roofs = new THREE.InstancedMesh(gable(), surfaceOf({roughness: 0.6, metalness: 0.12}, ROOF), count);
+  const chimneys = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), surfaceOf({roughness: 0.9}, WALL), count);
+  const doors = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.08).translate(0, 0.5, 0), surfaceOf({roughness: 0.7}, "diffuseColor.rgb *= 0.75 + 0.4 * step(0.12, fract(vOwn.x / 0.3)) - 0.3 * step(0.7, abs(vOwn.y - 1.0));"), count);
+  const frames = new THREE.InstancedMesh(new THREE.BoxGeometry(1.22, 1.22, 0.1), standard(), count * 8);
+  const sills = new THREE.InstancedMesh(new THREE.BoxGeometry(1.45, 0.14, 0.34), standard(), count * 8);
+  const panes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: paintWindow(), side: THREE.DoubleSide}), count * 8);
+  const trim = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), standard(), count * 8);        // gutters, pipes, the porch and its step
+  const trees = [0, 1, 2].map(() => {
+    const {limbs, leaves} = buildTreeShape(random);
+    const pile = buildPile();
+    for (const [from, to, thick] of limbs) addRod(pile, from, to, thick, "iron");
+    const wood = pile.finish(new THREE.MeshStandardMaterial()).geometry;
+    return [new THREE.InstancedMesh(wood, new THREE.MeshStandardMaterial({color: 0x2a1c14, roughness: 0.95}), count),
+      new THREE.InstancedMesh(leaves, new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide}), count)];
+  });
   const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1, 0.16).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({color: 0xb9bcc4, roughness: 0.8}), count * 36);
   const lawns = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.08, 1), standard(), count);
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshStandardMaterial({color: 0x2c1c12, roughness: 0.9}), count * 2);
-  const leaves = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({color: 0x173a22, roughness: 0.95, flatShading: true}), count * 6);
-  const spots = leaves.geometry.attributes.position;
-  for (let i = 0; i < spots.count; i += 1) {
-    const x = spots.getX(i), y = spots.getY(i), z = spots.getZ(i);
-    const lump = 1 + 0.3 * Math.sin(x * 9 + y * 5) * Math.sin(z * 8 + y * 7);
-    spots.setXYZ(i, x * lump, y * lump, z * lump);
-  }
-  leaves.geometry.computeVertexNormals();
-  for (const mesh of [walls, roofs, chimneys, doors, frames, panes, posts, lawns, trunks, leaves]) {
+  for (const mesh of [walls, roofs, chimneys, doors, frames, sills, panes, trim, posts, lawns, ...trees.flat()]) {
     mesh.frustumCulled = false;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = mesh !== panes;
     group.add(mesh);
   }
   walls.castShadow = roofs.castShadow = true;
+  const none = new THREE.Matrix4().makeScale(0, 0, 0);
   const dummy = new THREE.Object3D(), colour = new THREE.Color(), base = new THREE.Object3D();
   const put = (mesh, i, x, y, z, sx, sy, sz, turn = 0) => {
     dummy.position.set(x, y, z);
@@ -250,20 +353,32 @@ export function buildVillage(random, count, place) {
     base.updateMatrixWorld();
     const w = 4.5 + random() * 2.5, h = 3 + random() * 1.8, d = 4 + random() * 2;
     put(walls, i, 0, 0, 0, w, h, d);
-    walls.setColorAt(i, colour.setHSL([0.08, 0.02, 0.58, 0.12][Math.floor(random() * 4)], 0.3, 0.24 + random() * 0.24));
+    // brick houses in the reds and browns of brick, boarded ones in weathered white, slate, green and ochre
+    const paints = i % 2 ? [0x8a8578, 0x44525c, 0x4c5844, 0x8a6a34] : [0x5c2c20, 0x6a3a26, 0x4a2a22, 0x6c5038];
+    walls.setColorAt(i, colour.set(paints[Math.floor(random() * 4)]).multiplyScalar(0.85 + random() * 0.3));
     put(roofs, i, 0, h, 0, w, h * 0.85, d);
-    roofs.setColorAt(i, colour.setHSL(random() < 0.65 ? 0.015 + random() * 0.03 : 0.6, 0.55, 0.13 + random() * 0.14));
+    roofs.setColorAt(i, colour.set([0x6a2c1c, 0x4a2418, 0x2c323c, 0x3a3430][Math.floor(random() * 4)]).multiplyScalar(0.85 + random() * 0.3));
+    // gutters along both eaves, a pipe down the front corner, a porch roof on two posts over the door, its step
+    const parts = [[w * 0.56 + 0.06, h, 0, 0.18, 0.16, d * 1.14], [-w * 0.56 - 0.06, h, 0, 0.18, 0.16, d * 1.14], [w / 2 + 0.06, h / 2, d / 2 + 0.06, 0.12, h, 0.12],
+      [-w * 0.24, 2.15, d / 2 + 0.6, 1.9, 0.14, 1.25], [-w * 0.24 - 0.85, 1.05, d / 2 + 1.15, 0.12, 2.1, 0.12], [-w * 0.24 + 0.85, 1.05, d / 2 + 1.15, 0.12, 2.1, 0.12],
+      [-w * 0.24, 0.1, d / 2 + 0.6, 1.7, 0.2, 1.1], [0, h + h * 0.527, 0, 0.2, 0.14, d * 1.16]];
+    parts.forEach(([px, py, pz, sx, sy, sz], k) => {
+      put(trim, i * 8 + k, px, py, pz, sx, sy, sz);
+      trim.setColorAt(i * 8 + k, colour.set(k === 3 || k === 7 ? 0x3a2a24 : k === 6 ? 0x55555c : 0x8d9096));
+    });
     put(chimneys, i, w * 0.26, h + h * 0.15, d * 0.2, 0.6, h * 0.55, 0.6);
     chimneys.setColorAt(i, colour.set(0x6a3428));
     put(doors, i, -w * 0.24, 0, d / 2 + 0.03, 0.9, 1.7, 1);
-    doors.setColorAt(i, colour.setHSL(random(), 0.5, 0.18));
+    doors.setColorAt(i, colour.setHSL(random(), 0.45, 0.14));
     const windows = [[w * 0.2, h * 0.5, d / 2], [-w * 0.24, h * 0.8, d / 2], [w * 0.2, h * 0.84, d / 2], [w * 0.2, h * 0.5, -d / 2], [-w * 0.2, h * 0.5, -d / 2], [w / 2, h * 0.5, 0], [-w / 2, h * 0.5, 0], [0, h * 1.18, d * 0.56]];
     windows.forEach(([wx, wy, wz], k) => {
       const side = k === 5 || k === 6;
-      put(frames, i * 8 + k, wx + (side ? Math.sign(wx) * 0.02 : 0), wy, wz + (side ? 0 : Math.sign(wz) * 0.02), 0.8, 0.85, 1, side ? q : 0);
-      frames.setColorAt(i * 8 + k, colour.set(0xcfd2d8));
-      put(panes, i * 8 + k, wx + (side ? Math.sign(wx) * 0.08 : 0), wy, wz + (side ? 0 : Math.sign(wz) * 0.08), 0.8, 0.85, 1, side ? q : 0);
-      panes.setColorAt(i * 8 + k, random() < 0.6 ? colour.setRGB(2.4, 1.5, 0.55) : colour.setRGB(0.03, 0.05, 0.1));
+      put(frames, i * 8 + k, wx + (side ? Math.sign(wx) * 0.02 : 0), wy, wz + (side ? 0 : Math.sign(wz) * 0.02), 0.82, 0.88, 1, side ? q : 0);
+      frames.setColorAt(i * 8 + k, colour.set(0xb4b0a6));
+      put(sills, i * 8 + k, wx + (side ? Math.sign(wx) * 0.12 : 0), wy - 0.58, wz + (side ? 0 : Math.sign(wz) * 0.12), 0.82, 1, 1, side ? q : 0);
+      sills.setColorAt(i * 8 + k, colour.set(0x77736c));
+      put(panes, i * 8 + k, wx + (side ? Math.sign(wx) * 0.09 : 0), wy, wz + (side ? 0 : Math.sign(wz) * 0.09), 0.82, 0.9, 1, side ? q : 0);
+      panes.setColorAt(i * 8 + k, random() < 0.6 ? colour.setRGB(1.5, 1.3, 1.05) : colour.setRGB(0.05, 0.09, 0.17));
     });
     // the yard and its fence
     const yw = w + 4, yd = d + 4.4;
@@ -274,10 +389,13 @@ export function buildVillage(random, count, place) {
       const fx = side < 2 ? along * yw : (side === 2 ? -0.5 : 0.5) * yw, fz = side < 2 ? (side ? 0.5 : -0.5) * yd : along * yd;
       put(posts, i * 36 + k, fx, 0, fz, 1, 0.9, 1);
     }
+    for (const [wood, leaves] of trees) { wood.setMatrixAt(i, none); leaves.setMatrixAt(i, none); }
     for (let k = 0; k < 2; k += 1) {
-      const tx = (k ? 1 : -1) * (w / 2 + 1.2), tz = (random() - 0.5) * yd * 0.8, size = 0.7 + random() * 0.6;
-      put(trunks, i * 2 + k, tx, 0, tz, size, size * 1.3, size);
-      for (let m = 0; m < 3; m += 1) put(leaves, i * 6 + k * 3 + m, tx + (random() - 0.5) * size, size * (2.2 + m * 0.55), tz + (random() - 0.5) * size, size * (1.05 - m * 0.2), size * (0.95 - m * 0.16), size * (1.05 - m * 0.2), random() * 6);
+      const [wood, leaves] = trees[(i + k) % 3];
+      const tx = (k ? 1 : -1) * (w / 2 + 1.3), tz = (random() - 0.5) * yd * 0.8, size = 0.75 + random() * 0.55, turn = random() * 6;
+      put(wood, i, tx, 0, tz, size, size * 1.15, size, turn);
+      put(leaves, i, tx, 0, tz, size, size * 1.15, size, turn);
+      leaves.setColorAt(i, colour.setHSL(0.24 + random() * 0.16, 0.45, 0.09 + random() * 0.08));
     }
   }
   // the houses between the lens and him are taken away for that picture
