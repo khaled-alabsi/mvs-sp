@@ -86,6 +86,32 @@ nothing is downloaded.
 - **Memory:** about 3.1 GB of the card, and no second large voice model fits beside it on a 4 GB card.
 - **Speed on an RTX A2000:** about 48 s for the first line, then 0.66 to 0.9 s for each second of speech.
 
+On a Linux computer with neither, ZONOS3-Mini runs on the processor. Build its server once (it needs a C++ compiler, cmake, ninja and Rust),
+then name the two paths the script prints at its top in the settings:
+
+```bash
+scripts/build_zonos3_processor.sh ~/zonos3
+```
+
+It reads the same 1.2 GB of files as on a Mac. An AMD Ryzen 9 6900HX spoke 7.6 s of speech in 4.3 s, and took 11 s for the first line.
+
+## Run it in a container
+
+The image is for a Linux computer with an x86 processor and no NVIDIA card. It holds the program and the packages of five models: ZONOS3-Mini,
+Whisper small, Stable Audio 3 small-music, 4xNomos8kDAT and BEN3. The models themselves come from a folder you mount:
+
+```bash
+docker run -d -p 127.0.0.1:8791:8791 -v ~/mvs-models:/models:ro ghcr.io/khaled-alabsi/mvs-sp:processor
+```
+
+| In the models folder | Holds |
+| --- | --- |
+| `zonos3-mini/gguf/` | ZONOS3-Mini's `backbone-ptq.gguf`, `zac-keep2.gguf`, `spk-encoder.gguf` and `steer.gguf` |
+| the rest | what `mvs-sp setup-model-server` puts into its models folder |
+
+Set `MVS_MODELS_DIR` to that folder to fill it with a copy of the program outside the container. The server has no password, so publish its
+port only to computers you trust.
+
 ## Settings
 
 `settings/playbook.default.json` holds the defaults. Put this computer's own values (its models folder, its programs) into
