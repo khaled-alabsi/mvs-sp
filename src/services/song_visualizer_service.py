@@ -70,7 +70,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
                             "sky and ground change places or a hall of salt grows"),
                ("mirrorheart", "a giant mirror ball in the shape of a heart whose mirrors fly off and form shoes, a crown or butterflies; in loud "
-                               "parts it hangs under a glowing dance floor, a carousel turns round it or it bursts into its own pictures"))
+                               "parts it hangs under a glowing dance floor, a carousel turns round it or it bursts into its own pictures"),
+               ("scrapyard", "an engine in a scrapyard builds itself out of junk and turns from rust to chrome; in loud parts a magnet lifts the "
+                             "whole yard, a press comes down on it or it leaps off a ramp through the gate's sign"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
