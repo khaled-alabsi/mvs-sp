@@ -125,74 +125,126 @@ export function buildSkins(count, rings, around) {
   return mesh;
 }
 
-// The crown of a splash: a wall of liquid that widens as it rises into thin points, with drops thrown off them
-export function buildCrowns(count, {around = 90, up = 10, drops = 26} = {}) {
-  const wall = new THREE.PlaneGeometry(1, 1, around, up);
-  const vertexCount = wall.attributes.position.count;
-  const info = new Float32Array(vertexCount * 3);
-  const uvList = wall.attributes.uv;
-  for (let i = 0; i < vertexCount; i += 1) info.set([uvList.getX(i) * Math.PI * 2, uvList.getY(i), 0], i * 3);
-  wall.setAttribute("aInfo", new THREE.BufferAttribute(info, 3));
-  wall.deleteAttribute("uv");
-  wall.deleteAttribute("normal");
-  const pieceList = [wall.toNonIndexed()];
-  for (let number = 0; number < drops; number += 1) {
-    const drop = new THREE.IcosahedronGeometry(1, 1);
+// Light in ruby glass: the core glows where one looks into it, the edges are dark, hard glints run over it, bubbles rise in it.
+// The colour comes out already laid on its own cover (premultiplied), so the glow adds to what stands behind
+const GLASS = `
+  uniform float time, fogThick, glowUp; uniform vec3 fogColour;
+  vec4 glass(vec3 n, vec3 seen, float below, vec2 skin, float cover) {
+    vec3 v = normalize(-seen);
+    if (dot(n, v) < 0.0) n = -n;
+    float facing = clamp(dot(n, v), 0.0, 1.0);
+    vec3 r = reflect(-v, n);
+    vec3 turn = normalize(vec3(sin(time * 2.3), 0.55, 0.45 + 0.4 * cos(time * 1.7)));
+    float glint = pow(max(dot(r, turn), 0.0), 130.0) * 1.3 + pow(max(dot(r, normalize(vec3(-turn.x, 0.2, 0.6))), 0.0), 260.0) * 2.0;
+    float alpha = mix(0.94, 0.55, facing) * cover;
+    // dark at the edges, where the eye looks through the most glass; bright in the core, fed from the drum below
+    vec3 light = vec3(0.42, 0.0012, 0.005) * pow(facing, 4.0) * below + vec3(0.55, 0.05, 0.04) * pow(facing, 16.0) * below
+               + vec3(0.14, 0.002, 0.035) * pow(1.0 - facing, 8.0);
+    vec2 cell = floor(skin), here = fract(skin) - 0.5;
+    float pick = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+    float size = 0.12 + 0.26 * fract(pick * 7.0);
+    float away = length(here - (vec2(fract(pick * 13.0), fract(pick * 29.0)) - 0.5) * 0.3);
+    float bubble = step(0.8, pick) * smoothstep(size, size * 0.82, away) * smoothstep(size * 0.45, size * 0.9, away);
+    light += vec3(0.9, 0.3, 0.2) * bubble * 0.7;
+    float far_ = length(seen) * fogThick * 0.7, haze = clamp(1.0 - exp(-far_ * far_), 0.0, 0.7);
+    vec3 colour = vec3(0.09, 0.0, 0.006) * alpha + (light * glowUp + vec3(1.0, 0.82, 0.78) * glint) * cover;
+    return vec4(mix(colour, fogColour * alpha, haze), alpha);
+  }
+  float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
+    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }`;
+
+const glassy = (vertexShader, fragmentShader) => {
+  const material = liquid(vertexShader, fragmentShader);
+  material.premultipliedAlpha = true;
+  return material;
+};
+
+// the drops of a shape: small solids that the shader throws; aInfo = (number, rank, another rank, 1)
+function buildDrops(count, detail) {
+  return Array.from({length: count}, (_, number) => {
+    const drop = new THREE.IcosahedronGeometry(1, detail);
     drop.deleteAttribute("uv");
     drop.deleteAttribute("normal");
-    const data = new Float32Array(drop.attributes.position.count * 3);
-    const angle = (number / drops) * Math.PI * 2 + Math.sin(number * 12.9) * 0.2;
-    const rank = Math.abs(Math.sin(number * 78.2) * 43.7) % 1;
-    for (let i = 0; i < drop.attributes.position.count; i += 1) data.set([angle, rank, 1], i * 3);
-    drop.setAttribute("aInfo", new THREE.BufferAttribute(data, 3));
-    pieceList.push(drop);
-  }
-  const geometry = mergeGeometries(pieceList);
-  const material = liquid(`attribute vec3 aInfo; attribute float aAge, aPower, aSeed; varying vec3 vSeen, vNormal_; varying float vTop, vFade, vDrop, vRound;
+    const data = new Float32Array(drop.attributes.position.count * 4);
+    const one = Math.abs(Math.sin(number * 78.2 + 1.7) * 437.5) % 1, two = Math.abs(Math.sin(number * 39.4 + 4.2) * 913.3) % 1;
+    for (let i = 0; i < drop.attributes.position.count; i += 1) data.set([number, one, two, 1], i * 4);
+    drop.setAttribute("aInfo", new THREE.BufferAttribute(data, 4));
+    return drop;
+  });
+}
+
+// a surface the shader shapes: aInfo = (around 0..1, up 0..1, which one, 0)
+function buildSurface(around, up, which) {
+  const plane = new THREE.PlaneGeometry(1, 1, around, up);
+  const info = new Float32Array(plane.attributes.position.count * 4);
+  for (let i = 0; i < plane.attributes.position.count; i += 1) info.set([plane.attributes.uv.getX(i), plane.attributes.uv.getY(i), which, 0], i * 4);
+  plane.setAttribute("aInfo", new THREE.BufferAttribute(info, 4));
+  plane.deleteAttribute("uv");
+  plane.deleteAttribute("normal");
+  return plane.toNonIndexed();
+}
+
+// drawn out along its flight, with a thin tail
+const TAIL = `
+  vec3 drawn(vec3 p, vec3 flight) {
+    float along = dot(p, flight);
+    vec3 shape = p + flight * (along < 0.0 ? along * 2.8 : along * 0.4);
+    if (along < 0.0) shape -= (p - flight * along) * min(1.0, -along) * 0.82;
+    return shape;
+  }`;
+
+// The crown of a splash: a thin sheet thrown up from the skin that widens, runs out into threads and tears into drops
+export function buildCrowns(count, {around = 120, up = 14, drops = 44} = {}) {
+  const geometry = mergeGeometries([buildSurface(around, up, 0), ...buildDrops(drops, 1)]);
+  const material = glassy(`attribute vec4 aInfo; attribute float aAge, aPower, aSeed; varying vec3 vSeen, vNormal_; varying vec2 vSkin; varying float vTop, vFade, vDrop, vAge; ${TAIL}
     void main() {
-      float a = aAge, angle = aInfo.x + aSeed, v = aInfo.y;
-      float rise = 1.0 - exp(-a * 12.0), fall = smoothstep(0.24, 0.62, a);
-      float high = 2.7 * aPower * rise * (1.0 - fall * 0.8);
-      float wide = 1.35 + 1.55 * (1.0 - exp(-a * 6.0)) * (0.55 + 0.45 * aPower);
-      float teeth = pow(0.5 + 0.5 * cos(angle * 11.0 + sin(angle * 3.0 + aSeed) * 2.2), 5.0);
-      float uneven = 0.75 + 0.5 * fract(sin(floor(angle * 11.0 / 6.2832) * 91.7 + aSeed) * 437.5);
+      float a = aAge;
+      float rise = 1.0 - exp(-a * 11.0), fall = smoothstep(0.26, 0.64, a);
+      float high = 3.0 * aPower * rise * (1.0 - fall * 0.75);
+      float wide = 1.45 + 1.7 * (1.0 - exp(-a * 5.5)) * (0.55 + 0.45 * aPower);
       vec3 place, normal_;
-      vDrop = aInfo.z;
-      vRound = angle;
-      if (aInfo.z < 0.5) {
-        float r = wide * (0.84 + 0.34 * v * v) + teeth * v * v * v * 0.55 * aPower;
-        place = vec3(cos(angle) * r, high * (0.42 * pow(v, 1.15) + 0.85 * teeth * uneven * v * v * v), sin(angle) * r);
-        normal_ = vec3(cos(angle), -0.45 * v - teeth * 0.4, sin(angle));
+      vDrop = aInfo.w;
+      if (aInfo.w < 0.5) {
+        float angle = aInfo.x * 6.28318 + aSeed, v = aInfo.y;
+        float teeth = pow(0.5 + 0.5 * cos(angle * 13.0 + sin(angle * 3.0 + aSeed) * 2.4), 9.0);
+        float uneven = 0.45 + 1.1 * fract(sin(floor(angle * 13.0 / 6.28318) * 91.7 + aSeed) * 437.5);
+        float wave = sin(angle * 5.0 + v * 4.0 - a * 14.0 + aSeed) * 0.16 * v;
+        float r = wide * (0.8 + 0.3 * v + 0.16 * v * v) + teeth * v * v * v * 0.8 * aPower + wave;
+        place = vec3(cos(angle) * r, high * (0.4 * pow(v, 1.1) + 1.05 * teeth * uneven * pow(v, 4.0)), sin(angle) * r);
+        normal_ = vec3(cos(angle + wave * 2.0), -0.35 * v - teeth * 0.3, sin(angle + wave * 2.0));
+        vSkin = vec2(angle * 5.0, v * 4.0 - a * 7.0);
         vTop = v;
       } else {
-        // a drop is drawn out along its flight, with a thin tail back to where it was torn off
-        float size = 0.13 * (0.35 + v * v * 1.3) * (1.0 - smoothstep(0.4, 0.68, a)) * min(1.0, aPower);
-        float r = wide * (1.2 + v * 0.4) + a * (1.0 + v * 2.5);
-        float y = high * (0.95 + v * 0.65) + a * a * (1.5 - v * 6.0);
-        vec3 flight = normalize(vec3(cos(angle), 1.3 - a * 5.0, sin(angle)));
-        float along = dot(position, flight);
-        vec3 shape = position + flight * (along < 0.0 ? along * 2.6 : along * 0.3);
-        if (along < 0.0) shape -= (position - flight * along) * min(1.0, -along) * 0.8;
-        place = vec3(cos(angle) * r, y, sin(angle) * r) + shape * size;
+        float angle = aInfo.x * 2.39996 + aSeed, pick = aInfo.y, other = aInfo.z;
+        float size = 0.15 * (0.3 + pick * pick * 1.5) * (1.0 - smoothstep(0.42, 0.7, a)) * min(1.0, aPower);
+        float speed = 2.0 + pick * 6.0;
+        float r = wide * (1.0 + other * 0.35) + a * speed * 0.55;
+        float lift = 6.0 + other * 9.0;
+        float y = high * (0.55 + other * 0.5) + lift * a - 19.0 * a * a;
+        vec3 flight = normalize(vec3(cos(angle) * speed * 0.55, lift - 38.0 * a, sin(angle) * speed * 0.55));
+        place = vec3(cos(angle) * r, y, sin(angle) * r) + drawn(position, flight) * size * aPower;
         normal_ = position;
-        vTop = 0.45;
+        vSkin = vec2(0.0); vTop = 0.6;
       }
-      vFade = aPower > 0.01 && a < 0.66 ? 1.0 - smoothstep(0.34, 0.66, a) : 0.0;
+      vAge = a;
+      vFade = aPower > 0.01 && a < 0.7 ? 1.0 - smoothstep(0.42, 0.7, a) : 0.0;
       vec4 seen = modelViewMatrix * instanceMatrix * vec4(place, 1.0);
       vSeen = seen.xyz; vNormal_ = mat3(modelViewMatrix) * mat3(instanceMatrix) * normal_;
       gl_Position = vFade > 0.0 ? projectionMatrix * seen : vec4(2.0, 2.0, 2.0, 1.0);
-    }`, `${RUBY}
-    varying vec3 vSeen, vNormal_; varying float vTop, vFade, vDrop, vRound;
+    }`, `${GLASS}
+    varying vec3 vSeen, vNormal_; varying vec2 vSkin; varying float vTop, vFade, vDrop, vAge;
     void main() {
-      vec3 n = normalize(vNormal_ + vec3(1e-6));
-      // ribs of thicker liquid run up the wall, each with a glint along it
-      float rib = sin(vRound * 23.0 + sin(vRound * 7.0 + vTop * 5.0) * 2.0);
-      if (vDrop < 0.5) n = normalize(n + vec3(rib * 0.32, 0.0, cos(vRound * 23.0) * 0.18));
-      vec3 colour = ruby(n, vSeen, 0.3 + 0.62 * vTop + rib * 0.12) * (vDrop > 0.5 ? 1.0 : 0.72 + 0.36 * rib * rib) + vec3(0.55, 0.005, 0.003) * smoothstep(0.75, 1.0, vTop)
-                  + vec3(1.3, 0.55, 0.5) * pow(max(rib, 0.0), 24.0) * smoothstep(0.1, 0.8, vTop) * (1.0 - vDrop) * 0.5;
-      float edge = 1.0 - abs(dot(n, normalize(-vSeen)));
-      float alpha = vDrop > 0.5 ? 0.95 : clamp(0.55 + edge * 0.4 + smoothstep(0.7, 1.0, vTop) * 0.3, 0.0, 0.96);
-      gl_FragColor = vec4(faded(colour, vSeen), alpha * vFade);
+      float torn = 0.0;
+      if (vDrop < 0.5) {      // holes open in the sheet from the top down and grow until only threads are left
+        float thin = grain(vSkin * vec2(1.5, 1.25)) * 0.72 + grain(vSkin * 3.4 + 9.0) * 0.28;
+        float open_ = smoothstep(0.02, 0.4, vAge) * (0.3 + vTop * 0.55) + vTop * vTop * 0.2;
+        if (thin < open_) discard;
+        torn = 1.0 - smoothstep(open_, open_ + 0.09, thin);
+      }
+      vec4 lit = glass(normalize(vNormal_ + vec3(1e-6)), vSeen, vDrop > 0.5 ? 1.1 : 1.45 - 0.8 * vTop, vSkin * 2.0, vDrop > 0.5 ? 1.0 : 0.92);
+      lit.rgb += vec3(1.1, 0.05, 0.015) * torn * 0.8 + vec3(0.22, 0.004, 0.006) * vDrop;
+      gl_FragColor = lit * vFade;
     }`);
   const mesh = instanced(geometry, material, count, ["aAge", "aPower", "aSeed"]);
   mesh.renderOrder = 3;
@@ -200,30 +252,56 @@ export function buildCrowns(count, {around = 90, up = 10, drops = 26} = {}) {
   return mesh;
 }
 
-// The columns of the equalizer: liquid standing on the long drums, `aHigh` units high
+// The equalizer: on each long drum a jet of a few twisting streams that swell, break into beads at the top, and fall back as drops
 export function buildColumns(count) {
-  const geometry = new THREE.CylinderGeometry(1, 1, 1, 28, 40, false).translate(0, 0.5, 0);
-  const material = liquid(`attribute float aHigh, aSeed; uniform float time; varying vec3 vSeen, vNormal_; varying float vUp, vFlow;
+  const geometry = mergeGeometries([0, 1, 2, 3].map((which) => buildSurface(10, 60, which)).concat(buildDrops(90, 1)));
+  const material = glassy(`attribute vec4 aInfo; attribute float aHigh, aSeed; uniform float time; varying vec3 vSeen, vNormal_; varying vec2 vSkin; varying float vUp, vDrop, vWhich; ${TAIL}
     void main() {
-      float v = position.y, y = v * aHigh, angle = atan(position.z, position.x + 1e-5);
-      float swell = 1.0 + 0.13 * sin(y * 1.35 - time * 11.0 + angle * 2.0 + aSeed) + 0.07 * sin(y * 3.1 - time * 17.0 - angle * 3.0);
-      // a waist, then a round bead at the head, as a jet of liquid has
-      float round_ = length(position.xz);
-      float thick = (1.0 - 0.28 * sin(v * 3.14)) * (1.0 + 0.42 * exp(-pow((y - aHigh + 0.75) * 1.6, 2.0))) * (1.0 - 0.45 * smoothstep(aHigh - 0.35, aHigh, y));
-      vec3 place = vec3(position.x * swell * thick, y, position.z * swell * thick);
-      if (v > 0.999) place.y += (1.0 - round_) * 0.45;
-      vUp = v; vFlow = 0.5 + 0.5 * sin(y * 0.8 - time * 9.0 + angle * 3.0 + aSeed * 5.0);
+      vec3 place, normal_;
+      vDrop = aInfo.w;
+      if (aInfo.w < 0.5) {
+        float s = aInfo.z, v = aInfo.y, turn = aInfo.x * 6.28318;
+        float top = aHigh * (s < 0.5 ? 1.0 : 0.5 + 0.13 * s + 0.1 * sin(time * 7.0 + s * 2.0 + aSeed));
+        float y = v * top;
+        float lean = (s < 0.5 ? 0.08 : 0.3 + 0.16 * s) * sin(min(1.0, v * 1.15) * 3.14159) * (0.3 + 0.7 * v);
+        float way = s * 2.2 + aSeed + y * 0.13 - time * 1.6;
+        float bead = sin(y * 1.5 - time * 14.0 + s * 3.0);
+        float r = (s < 0.5 ? 0.82 : 0.3) * (1.0 - 0.45 * v) * (1.0 + (0.1 + 0.7 * v * v) * bead) + 0.5 * exp(-v * top * 1.3);
+        r *= 1.0 - smoothstep(0.96, 1.0, v);
+        place = vec3(cos(way) * lean + cos(turn) * r, y, sin(way) * lean + sin(turn) * r);
+        normal_ = vec3(cos(turn), -cos(y * 1.5 - time * 14.0 + s * 3.0) * v * 0.7, sin(turn));
+        vSkin = vec2(turn * 1.3 + s * 4.0, y * 0.7 - time * 7.0);
+        vUp = v; vWhich = s;
+      } else {
+        float number = aInfo.x, pick = aInfo.y, other = aInfo.z;
+        float flight_ = 0.55 + other * 0.5;
+        float T = fract(time / flight_ + pick * 7.31 + number * 0.137) * flight_;
+        float angle = number * 2.39996 + aSeed;
+        float out_ = 0.6 + other * 3.2, lift = 2.0 + pick * 9.0;
+        float from = aHigh * (0.74 + 0.26 * fract(pick * 3.7));
+        float y = from + lift * T - 17.0 * T * T;
+        float r = 0.15 + out_ * T;
+        vec3 flight = normalize(vec3(cos(angle) * out_, lift - 34.0 * T, sin(angle) * out_));
+        float size = (0.09 + 0.22 * pick * pick) *(1.0 - 0.55 * T / flight_) * step(0.2, y) * smoothstep(0.6, 2.5, aHigh);
+        place = vec3(cos(angle) * r, y, sin(angle) * r) + drawn(position, flight) * size;
+        normal_ = position;
+        vSkin = vec2(0.0); vUp = clamp(y / max(aHigh, 0.1), 0.0, 1.0); vWhich = 0.0;
+      }
       vec4 seen = modelViewMatrix * instanceMatrix * vec4(place, 1.0);
-      vSeen = seen.xyz; vNormal_ = mat3(modelViewMatrix) * vec3(normal.x, normal.y + 0.25 * cos(y * 1.35 - time * 11.0 + angle * 2.0 + aSeed), normal.z);
+      vSeen = seen.xyz; vNormal_ = mat3(modelViewMatrix) * normal_;
       gl_Position = projectionMatrix * seen;
-    }`, `${RUBY}
-    varying vec3 vSeen, vNormal_; varying float vUp, vFlow;
+    }`, `${GLASS}
+    varying vec3 vSeen, vNormal_; varying vec2 vSkin; varying float vUp, vDrop, vWhich;
     void main() {
-      vec3 n = normalize(vNormal_ + vec3(1e-6));
-      float streak = pow(0.5 + 0.5 * sin(atan(n.x, n.z) * 9.0 + vUp * 23.0 - time * 7.0), 3.0);
-      vec3 colour = ruby(n, vSeen, 0.2 + 0.55 * vFlow * vFlow + 0.25 * vUp) * (0.7 + 0.5 * streak) + vec3(0.8, 0.012, 0.006) * smoothstep(0.82, 1.0, vUp);
-      float edge = 1.0 - abs(dot(n, normalize(-vSeen)));
-      gl_FragColor = vec4(faded(colour, vSeen), clamp(0.66 + edge * 0.35, 0.0, 0.95));
+      if (vDrop < 0.5) {      // the upper part is torn into threads and beads
+        float thin = grain(vSkin * vec2(1.4, 0.8)) * 0.7 + grain(vSkin * 3.0) * 0.3;
+        if (thin < (vUp - 0.62) * 1.7) discard;
+      }
+      // lit from below by its drum: brightest at the foot, and a pulse of light runs up it
+      float below = 1.5 - 0.8 * vUp + 0.6 * pow(0.5 + 0.5 * sin(vUp * 17.0 - time * 15.0 + vWhich), 4.0);
+      vec4 lit = glass(normalize(vNormal_ + vec3(1e-6)), vSeen, below, vSkin * 1.4, 0.97);
+      lit.rgb += vec3(0.2, 0.004, 0.006) * vDrop + vec3(0.42, 0.03, 0.012) * pow(1.0 - vUp, 7.0) * (1.0 - vDrop);
+      gl_FragColor = lit;
     }`);
   const mesh = instanced(geometry, material, count, ["aHigh", "aSeed"]);
   mesh.renderOrder = 2;

@@ -10,10 +10,10 @@ export const WALL_HIGH = 46;
 const WIDE = (YARD * 2) / 12;                  // of one wall segment
 
 export const FORT_UNIFORMS = {time: {value: 0}, flow: {value: 0}, boil: {value: 0}, climb: {value: 0}, crack: {value: 0}, shock: {value: new THREE.Vector4(0, 0, 100, 0)},
-                              redShine: {value: 1}};
+                              redShine: {value: 1}, torchShine: {value: 1}};
 
 const NOISE = `
-  uniform float time, flow, boil, climb, crack, redShine; uniform vec4 shock;
+  uniform float time, flow, boil, climb, crack, redShine, torchShine; uniform vec4 shock;
   float fc(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(fc(i), fc(i + vec2(1, 0)), f.x), mix(fc(i + vec2(0, 1)), fc(i + vec2(1, 1)), f.x), f.y); }
@@ -43,42 +43,62 @@ function buildGround() {
     Object.assign(shader.uniforms, FORT_UNIFORMS);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGround;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vGround; float gWet, gRed, gHigh;\n${NOISE}`)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vGround; float gWet, gRed, gHigh, gStone, gRough;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec2 at = vGround.xz;
-        // iron plates, laid in rows that are shifted against each other
-        vec2 cell = at / vec2(6.25, 6.5);
-        cell.x += 0.5 * mod(floor(cell.y), 2.0);
-        vec2 inside = abs(fract(cell) - 0.5) * vec2(6.25, 6.5);
+        // plates of many sizes: rows of uneven height, each cut into its own widths, some cut again
         float soft_ = max(length(fwidth(at)), 0.02);
-        float near_ = clamp(1.0 - soft_ * 0.9, 0.0, 1.0);
-        float seam = smoothstep(2.98 - soft_, 3.02 + soft_, max(inside.x, inside.y - 0.12)) * near_;
-        float rivet = (1.0 - smoothstep(0.16, 0.16 + soft_, length(inside - vec2(2.55, 2.65)))) * near_;
-        float tread = step(0.62, fn(floor(cell) * 3.7)) * smoothstep(0.3, 0.42, abs(fract((at.x + at.y * sign(fn(floor(cell)) - 0.5)) * 0.9) - 0.5)) * clamp(1.0 - soft_ * 7.0, 0.0, 1.0) * step(max(inside.x, inside.y), 2.4);
-        float grime = fbm(at * 0.13), fine = fn(at * 2.6), wear = smoothstep(0.58, 0.78, fbm(at * 0.42 + 9.0));
-        diffuseColor.rgb *= 0.55 + grime * 0.9 + (fc(floor(cell)) - 0.5) * 0.35;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.31, 0.34), wear * 0.45);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.035, 0.015), smoothstep(0.55, 0.75, fbm(at * 0.21 + 40.0)) * 0.6);
-        diffuseColor.rgb *= 1.0 - seam * 0.8;
-        diffuseColor.rgb += rivet * 0.12;
-        gHigh = -seam * 0.12 + rivet * 0.09 + tread * 0.06 + fine * 0.015 + grime * 0.12;
-        // the channels between the drummers: the red runs out from the first drummer and boils with the bass
-        vec2 lane = vec2(abs(mod(at.x, 12.5) - 6.25), abs(mod(at.y - 27.5, 13.0) - 6.5));
-        float inYard = step(abs(at.x), ${YARD.toFixed(1)}) * step(abs(at.y), ${YARD.toFixed(1)});
-        // a channel meanders a little, and the lanes across are cut only here and there
-        lane.x = abs(lane.x + (fn(vec2(at.y * 0.21, floor(at.x / 12.5))) - 0.5) * 0.8);
-        // no two side by side: a lane across ends on the channel, so they meet as a T and never as a cross
-        vec2 span_ = vec2(floor(at.x / 12.5 + 0.5), floor((at.y - 27.5) / 13.0 + 0.5));
-        lane.y += mod(span_.x + span_.y, 2.0) < 0.5 && fc(span_) > 0.3 ? 0.0 : 20.0;
-        float channel = (1.0 - smoothstep(0.34, 0.34 + soft_, min(lane.x, lane.y))) * inYard;
-        float lip = (1.0 - smoothstep(0.62, 0.62 + soft_, min(lane.x, lane.y))) * inYard - channel;
-        float reach = 1.0 - smoothstep(flow - 9.0, flow, length(at - vec2(0.0, 36.0)) + fbm(at * 0.11) * 14.0);
+        float near_ = clamp(1.6 - soft_ * 1.4, 0.0, 1.0);
+        float warped = at.y + sin(at.y * 0.37) * 1.9 + sin(at.y * 0.113 + 2.0) * 3.0;
+        float row = floor(warped / 6.0);
+        float wide = 3.5 + fc(vec2(row, 3.0)) * 9.0;
+        float along = at.x / wide + fc(vec2(row, 7.0)) * 13.0;
+        vec2 cell = vec2(floor(along), row);
+        vec2 inside = vec2(min(fract(along), 1.0 - fract(along)) * wide, min(fract(warped / 6.0), 1.0 - fract(warped / 6.0)) * 6.0);
+        if (fc(cell) < 0.3 && wide > 6.0) { inside.x = min(inside.x, abs(fract(along) - 0.5) * wide); cell.x += step(0.5, fract(along)) * 0.5; }
+        float stone = smoothstep(0.5, 0.53, fbm(floor(cell * 2.0) * 0.14 + 5.0) + (fc(cell + 9.0) - 0.5) * 0.3);
+        float ragged = (fn(at * 1.6) - 0.5) * 0.55 * stone;
+        float edge_ = min(inside.x, inside.y) + ragged;
+        float seam = (1.0 - smoothstep(0.07 + stone * 0.14 - soft_, 0.11 + stone * 0.14 + soft_, edge_)) * near_;
+        float rivet = (1.0 - smoothstep(0.17, 0.17 + soft_, length(inside - vec2(0.55)))) * near_ * (1.0 - stone);
+        float grime = fbm(at * 0.13), fine = fn(at * 2.6), wear = smoothstep(0.55, 0.78, fbm(at * 0.42 + 9.0));
+        vec3 iron_ = diffuseColor.rgb * (0.6 + grime * 0.9 + (fc(cell) - 0.5) * 0.8);
+        iron_ = mix(iron_, vec3(0.34, 0.35, 0.39), wear * 0.55);
+        iron_ = mix(iron_, vec3(0.13, 0.045, 0.014), smoothstep(0.52, 0.72, fbm(at * 0.21 + 40.0)) * 0.75);
+        vec3 rock = vec3(0.105, 0.092, 0.084) * (0.45 + fc(cell + 4.0) * 0.8 + fn(at * 0.9) * 0.6 + fine * 0.35);
+        diffuseColor.rgb = mix(iron_, rock, stone) * (1.0 - seam * 0.85) + rivet * 0.13;
+        float crackle = stone * (1.0 - smoothstep(0.015, 0.06, fshard(at * 0.55 + cell))) * step(0.6, fc(cell + 2.0)) * near_;
+        diffuseColor.rgb *= 1.0 - crackle * 0.7;
+        // ash that has drifted, and water that has stood
+        float ash = smoothstep(0.6, 0.74, fbm(at * 0.075 + 31.0) + (fine - 0.5) * 0.18);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.148) * (0.55 + fine * 0.8), ash);
+        float puddle = smoothstep(0.6, 0.625, fbm(at * 0.052 + 2.0) + (fn(at * 0.5) - 0.5) * 0.08) * (1.0 - ash);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.02), puddle);
+        gHigh = (-seam * 0.16 + rivet * 0.09 + stone * (fn(at * 0.75) * 0.3 + fine * 0.05) + fine * 0.015 - crackle * 0.06 + ash * (0.12 + fine * 0.05)) * (1.0 - puddle);
+        // few wide channels that wind from under the first drum out to the walls; they never meet one another
+        vec2 away_ = at - vec2(0.0, 36.0);
+        float far_ = length(away_);
+        float bearing = atan(away_.x, away_.y + 1e-4) + sin(far_ * 0.031) * 0.2 + sin(far_ * 0.013 + 1.0) * 0.14;
+        float off = (fract(bearing / 0.69813 + 0.5) - 0.5) * 0.69813;
+        float wideness = 0.5 + 1.7 * smoothstep(12.0, 170.0, far_);
+        float inYard = step(abs(at.x), ${YARD.toFixed(1)}) * step(abs(at.y), ${YARD.toFixed(1)}) * step(9.0, far_);
+        float gapTo = abs(off) * far_;
+        float channel = (1.0 - smoothstep(wideness, wideness + soft_, gapTo)) * inYard;
+        float lip = (1.0 - smoothstep(wideness + 0.8, wideness + 0.8 + soft_, gapTo)) * inYard - channel;
+        // two rails, which stop short of every channel
+        float rail = (1.0 - smoothstep(0.2, 0.2 + soft_, abs(abs(abs(at.x) - 56.25) - 1.5))) * step(wideness + 4.0, gapTo) * inYard;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.34, 0.33), rail * (0.6 + wear * 0.4));
+        float reach = 1.0 - smoothstep(flow - 9.0, flow, far_ + fbm(at * 0.11) * 14.0);
         gRed = channel * reach;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), channel);
-        diffuseColor.rgb += lip * 0.09;
-        gHigh -= channel * 0.35 - lip * 0.08;
-        gWet = max(smoothstep(0.56, 0.7, fbm(at * 0.07 + 2.0)), channel);`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.14 + fn(vGround.xz * 1.7) * 0.2, 0.46, gWet);")
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.19, 0.19) * (0.6 + fine), lip);
+        gHigh += rail * 0.25 - channel * 0.45 + lip * 0.16;
+        gWet = max(puddle, channel);
+        gStone = max(stone, ash);
+        gRough = mix(mix(0.42 + fine * 0.2 - wear * 0.14, 0.86, gStone), 0.07, puddle);
+        gRough = mix(gRough, 0.34, channel);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gRough;")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(0.72, 0.04, gStone);")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = fortBump(-vViewPosition, normal, gHigh);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         vec2 at_ = vGround.xz;
@@ -139,11 +159,15 @@ function buildWallMaterial() {
         float top = climb * ${WALL_HIGH.toFixed(1)} * (0.65 + 0.7 * fn(vec2((vWall.x + vOwn * 3.1) * 0.21, 3.0)));
         wVein = lane * (1.0 - smoothstep(top - 2.5, top, vWall.y)) * step(0.001, climb);
         wHigh = grime * 0.3 + fine * 0.03 - wCrack * 0.5 - lane * 0.14;`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (fn(vWall.xy * 0.8) - 0.5) * 0.35, 0.18, 0.9);")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.14 + (fn(vWall.xy * 0.8) - 0.5) * 0.35, 0.3, 0.92);")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = fortBump(-vViewPosition, normal, wHigh);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float pulse = 0.6 + 0.6 * fn(vec2(vWall.x * 0.3 + vOwn, vWall.y * 0.35 - time * 3.0)) + boil * 0.9;
-        totalEmissiveRadiance += redShine * pulse * (vec3(0.66, 0.005, 0.003) * wVein + vec3(0.55, 0.025, 0.003) * wCrack * (0.25 + climb));`);
+        totalEmissiveRadiance += redShine * pulse * (vec3(0.66, 0.005, 0.003) * wVein + vec3(0.55, 0.025, 0.003) * wCrack * (0.25 + climb));
+        // what the fire in its basket throws on the iron round it
+        vec2 fromFire = vec2(vWall.x * 0.13, (vWall.y - 43.0) * (vWall.y > 43.0 ? 0.11 : 0.072));
+        float flicker = 0.7 + 0.45 * fn(vec2(time * 7.0, vOwn * 5.0)) + 0.2 * fn(vec2(time * 17.0, vOwn));
+        totalEmissiveRadiance += vec3(1.0, 0.3, 0.045) * (diffuseColor.rgb * 2.6 + 0.02) * exp(-dot(fromFire, fromFire)) * step(vWall.z, -1.0) * flicker * torchShine;`);
   };
   material.customProgramCacheKey = () => "drums wall";
 
@@ -181,6 +205,16 @@ function buildSegment(random) {
   for (const high of [13.2, 35.4]) {
     pile.add(new THREE.CylinderGeometry(0.62, 0.62, WIDE, 10), "iron", {at: [0, high, -3.9], turn: [0, 0, Math.PI / 2], shade: 0.8});
     for (let number = 0; number < 4; number += 1) pile.add(new THREE.CylinderGeometry(0.85, 0.85, 0.7, 10), "brass", {at: [-WIDE / 2 + 4 + number * 7.6, high, -3.9], turn: [0, 0, Math.PI / 2], shade: 0.45});
+  }
+
+  // the fire basket on its bracket, on the inner face
+  pile.add(box(0.7, 0.7, 4.4, 0.15), "iron", {at: [0, 39.2, -4.4]});
+  pile.add(box(0.5, 0.5, 4.2, 0.1), "iron", {at: [0, 37.4, -4.2], turn: [-0.7, 0, 0]});
+  pile.add(new THREE.ConeGeometry(1.7, 2.2, 9, 1, true), "dark", {at: [0, 40.4, -6.2], turn: [Math.PI, 0, 0]});
+  for (const [high, radius] of [[41.4, 1.75], [43.2, 2.25]]) pile.add(new THREE.TorusGeometry(radius, 0.17, 5, 20).rotateX(Math.PI / 2), "steel", {at: [0, high, -6.2], shade: 0.6});
+  for (let number = 0; number < 9; number += 1) {
+    const a = (number / 9) * Math.PI * 2;
+    pile.add(new THREE.CylinderGeometry(0.13, 0.13, 2.4, 5), "steel", {at: [Math.cos(a) * 2.0, 42.3, -6.2 + Math.sin(a) * 2.0], turn: [Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22], shade: 0.6});
   }
 
   return pile.finish(null, {shadow: false}).geometry;
@@ -242,6 +276,7 @@ export function buildFort(seed) {
     mine.setAttribute("aOwn", new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
     const mesh = new THREE.InstancedMesh(mine, material, count);
     mesh.frustumCulled = false;
+    mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
@@ -282,6 +317,17 @@ export function buildFort(seed) {
   for (let number = 0; number < 7; number += 1) gate.add(new THREE.ConeGeometry(0.9, 3.6, 6), "iron", {at: [-13.5 + number * 4.5, 33.2, 0], turn: [Math.PI, 0, 0]});
   for (let number = 0; number < 6; number += 1) gate.add(box(3.6, 5, 2.4, 0.3), "dark", {at: [-15.5 + number * 6.2, 48.5, -3.6]});
   for (const x of [-11, 11]) gate.add(buildGear(4.2, 1.4, 16), "iron", {at: [x, 40, -5.6]});
+  // an iron brazier on a foot at each side of the gate, so that its fire has something to stand in
+  for (const x of [-13, 13]) {
+    gate.add(new THREE.CylinderGeometry(1.5, 2.1, 0.7, 10), "dark", {at: [x, 0.35, -7]});
+    gate.add(new THREE.CylinderGeometry(0.45, 0.6, 3.2, 8), "iron", {at: [x, 2.2, -7]});
+    gate.add(new THREE.CylinderGeometry(2.0, 0.8, 1.3, 12), "iron", {at: [x, 4.4, -7]});
+    for (let bar = 0; bar < 9; bar += 1) {
+      const turn = (bar * Math.PI * 2) / 9;
+      gate.add(box(0.3, 2.8, 0.3, 0.08), "dark", {at: [x + Math.sin(turn) * 2.0, 6.2, -7 + Math.cos(turn) * 2.0]});
+    }
+    gate.add(new THREE.TorusGeometry(2.0, 0.2, 6, 18).rotateX(Math.PI / 2), "iron", {at: [x, 7.4, -7]});
+  }
   const gateGeometry = gate.finish(null, {shadow: false}).geometry;
   gateGeometry.setAttribute("aBend", new THREE.BufferAttribute(new Float32Array(gateGeometry.attributes.position.count), 1));
   gateGeometry.setAttribute("aOwn", new THREE.BufferAttribute(new Float32Array(gateGeometry.attributes.position.count).fill(4), 1));
@@ -296,15 +342,17 @@ export function buildFort(seed) {
     const number = countBySide[side];
     countBySide[side] += 1;
     const turn = (number * 5) % 12;                        // not in a row along the wall
-    return [0, 2.4, 6.0, 2.6][side] + turn * (side === 2 ? 0.14 : 0.26) + random() * 0.12;
+    return [0.1, 0.5, 1.0, 0.6][side] + turn * 0.085 + random() * 0.1;
   });
 
   const place = new THREE.Object3D();
   place.rotation.order = "YXZ";
   const sink = new THREE.Matrix4().makeTranslation(0, -5000, 0);
+  const tint = new THREE.Color();
 
-  // `fallAt`: when the first segment falls (Infinity: never), `bend` how far the walls belly out now
-  group.show = (t, {fallAt = Infinity, bend = 0} = {}) => {
+  // `fallAt`: when the first segment falls (Infinity: never), `bend` how far the walls belly out now, `gone` the segments that have
+  // burst into pieces, `swell` those that belly out further before they do
+  group.show = (t, {fallAt = Infinity, bend = 0, gone = null, swell = null} = {}) => {
     meshList.forEach((mesh) => {
       mesh.geometry.attributes.aBend.needsUpdate = true;
       mesh.geometry.attributes.aOwn.needsUpdate = true;
@@ -312,25 +360,29 @@ export function buildFort(seed) {
     placeList.forEach((spot, number) => {
       const age = t - (fallAt + afterList[number]);
       const share = clamp(age / 1.8);
-      const angle = share ** 1.8 * 1.5 - (age > 1.8 ? Math.sin((age - 1.8) * 9) * 0.05 * Math.exp(-(age - 1.8) * 3) : 0);
-      place.position.set(spot.x, -share * 0.5, spot.z);
+      const angle = share ** 1.8 * 1.52 - (age > 1.8 ? Math.sin((age - 1.8) * 9) * 0.05 * Math.exp(-(age - 1.8) * 3) : 0);
+      // a falling segment turns to point away from the middle of the yard, and every second one is thrown further: what lies
+      // round the yard afterwards is a ring of petals, not four straight strips
+      const off = Math.atan2(spot.x, spot.z) - spot.yaw;
+      const fan = Math.atan2(Math.sin(off), Math.cos(off)) * share;
+      const thrown = share * share * (number % 2 ? 24 : 6);
+      const yaw = spot.yaw + fan;
+      place.position.set(spot.x + Math.sin(yaw) * thrown, -share * 0.5 - (gone?.has(number) ? 5000 : 0), spot.z + Math.cos(yaw) * thrown);
       // a standing segment rocks with every stamp; a falling one twists as it tears free
-      place.rotation.set(angle + bend * 0.11 * (1 - share), spot.yaw, share * ((number % 3) - 1) * 0.2);
+      place.rotation.set(angle + bend * 0.11 * (1 - share), yaw, share * ((number % 3) - 1) * 0.08);
       place.updateMatrix();
+      // the face that lies open to the sky catches the dawn
+      tint.setRGB(1 + share * 5.5, 1 + share * 3.8, 1 + share * 2.4);
       meshList.forEach((mesh, variant) => {
         mesh.setMatrixAt(number, number % 2 === variant ? place.matrix : sink);
-        mesh.geometry.attributes.aBend.array[number] = bend * (1 + 0.3 * ((number % 5) - 2) / 2) * (1 - share);
+        mesh.setColorAt(number, tint);
+        mesh.geometry.attributes.aBend.array[number] = (bend * (1 + 0.3 * ((number % 5) - 2) / 2) * (1 - share)) * (swell?.has(number) ? 1.7 : 1);
         mesh.geometry.attributes.aOwn.array[number] = spot.own;
       });
-      slits.setMatrixAt(number, share > 0.25 ? sink : place.matrix);
+      slits.setMatrixAt(number, share > 0.25 || gone?.has(number) ? sink : place.matrix);
     });
     for (const mesh of [...meshList, slits]) mesh.instanceMatrix.needsUpdate = true;
-    towerList.forEach(({mesh, isGate, x, z}, number) => {
-      if (isGate) return;
-      const age = clamp((t - (fallAt + 1.5 + number * 0.9)) / 3.2);
-      mesh.rotation.set((Math.sign(z) * age ** 2) * 0.75, 0, -(Math.sign(x) * age ** 2) * 0.75);
-      mesh.position.y = -(age ** 2) * 34;
-    });
+    for (const mesh of meshList) mesh.instanceColor.needsUpdate = true;
   };
   group.segmentList = placeList.map((spot, number) => ({...spot, fallAfter: afterList[number]}));
 

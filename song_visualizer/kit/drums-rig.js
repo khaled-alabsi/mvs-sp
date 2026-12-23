@@ -17,6 +17,10 @@ export const SHOULDER = new THREE.Vector3(3.75, 4.1, -0.15);
 const UPPER = 3.3;
 const FORE = 4.3;
 const HAMMER = 0.98;                            // the radius of a hammer's head: it rests on the skin with this much above it
+export const KIND_DRUM = [1, 0.8, 0.66];        // how wide the drum of each kind is: bass, snare, the small one under the cymbals
+const CYMBAL = new THREE.Vector3(2.95, 2.45, 3.1);
+const CYMBAL_HIT = new THREE.Vector3(2.95, CYMBAL.y + 1.2, CYMBAL.z);
+const STRIKE_WIDE = [1.3, 1.05, CYMBAL.x];
 
 // where the hammer is, in the chest's measure: on the skin, wound up, and waiting
 const CONTACT = DRUM.centre.clone().addScaledVector(DRUM.normal, HAMMER);
@@ -128,7 +132,8 @@ function buildPelvis(fine) {
 // kind 0 beats the bass drum, 1 the snare, 2 the hats
 function buildChest(kind, fine) {
   const pile = buildPile();
-  const {centre, normal, radius, deep} = DRUM;
+  const {centre, normal, deep} = DRUM;
+  const radius = DRUM.radius * KIND_DRUM[kind];
 
   // 1. The trunk behind the drum: a riveted boiler with bands
   pile.add(lathe([[0.01, 0.1], [1.55, 0.2], [2.15, 1.3], [2.85, 2.9], [3.05, 3.9], [2.45, 4.8], [1.1, 5.25], [0.01, 5.35]], fine ? 24 : 9).rotateX(-Math.PI / 2), "iron", {at: [0, 0, -0.75], size: [1.08, 1, 0.66]});
@@ -206,9 +211,10 @@ function buildChest(kind, fine) {
     }
   }
   if (kind === 2) for (const side of [-1, 1]) {
-    // the hats: two thin brass discs on stalks beside the drum
-    pile.add(barrel(0.09, 2.2, 6), "steel", {at: [side * 2.9, 1.3, 2.0], turn: [0.3, 0, side * -0.5]});
-    for (const gap of [0, 0.24]) pile.add(new THREE.ConeGeometry(1.0, 0.22, fine ? 26 : 9), "brass", {at: [side * 3.45, 2.3 + gap, 2.3], turn: [gap ? 0 : Math.PI, 0, side * -0.2]});
+    // the hats: two wide brass discs on arms beside the small drum, and it is these they strike
+    addRam(pile, [side * 1.2, 1.0, 1.6], [side * CYMBAL.x, CYMBAL.y - 0.45, CYMBAL.z], 0.14);
+    for (const gap of [0, 0.26]) pile.add(new THREE.ConeGeometry(1.55, 0.3, fine ? 30 : 10), "brass", {at: [side * CYMBAL.x, CYMBAL.y - 0.18 + gap, CYMBAL.z], turn: [gap ? 0 : Math.PI, 0, side * -0.14]});
+    if (fine) for (const reach of [0.6, 1.1]) pile.add(new THREE.TorusGeometry(reach, 0.04, 4, 30).rotateX(Math.PI / 2), "bright", {at: [side * CYMBAL.x, CYMBAL.y + 0.25 - reach * 0.17, CYMBAL.z], turn: [0, 0, side * -0.14]});
   }
 
   // 5. A collar under the head
@@ -406,10 +412,10 @@ function bend(into, root, end, first, second, pole) {
 }
 
 // Where a hammer is, in the chest's measure, mirrored by `hand` (-1 left, 1 right). `lift` 0 on the skin, 0.5 waiting, 1 wound up
-export function placeHammer(into, hand, lift) {
-  if (lift <= 0.5) into.lerpVectors(CONTACT, WAIT, lift * 2);
+export function placeHammer(into, hand, lift, kind = 0) {
+  if (lift <= 0.5) into.lerpVectors(kind === 2 ? CYMBAL_HIT : CONTACT, WAIT, lift * 2);
   else into.lerpVectors(WAIT, WOUND, lift * 2 - 1);
-  into.x = hand * (lift <= 0.5 ? mix(1.3, WAIT.x, lift * 2) : into.x);
+  into.x = hand * (lift <= 0.5 ? mix(STRIKE_WIDE[kind], WAIT.x, lift * 2) : into.x);
   into.z += Math.sin(Math.PI * lift) * 0.7;
   return into;
 }
@@ -419,11 +425,11 @@ export const buildPose = () => PARTS.map(() => new THREE.Matrix4()).concat([new 
 const chestMatrix = new THREE.Matrix4(), headMatrix = new THREE.Matrix4(), turnBy = new THREE.Quaternion(), euler = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
 const shoulder = new THREE.Vector3(), elbow = new THREE.Vector3(), hammer = new THREE.Vector3(), hip = new THREE.Vector3(), knee = new THREE.Vector3(), ankle = new THREE.Vector3();
 const skinTurn = new THREE.Quaternion().setFromUnitVectors(Y, DRUM.normal);
-const skinLocal = new THREE.Matrix4().compose(DRUM.centre, skinTurn, one);
+const skinLocal = KIND_DRUM.map((wide) => new THREE.Matrix4().compose(DRUM.centre, skinTurn, new THREE.Vector3(wide, 1, wide)));
 
 // Fills `matrixList` (see `buildPose`) in the drummer's own measure. state: lift [left, right] of the hammers, wake 0..1, drop (how far the
 // hips sink), lean, twist, nod, feet [[y, z], [y, z]] of the ankles (z from the drummer's middle, y above the ground)
-export function pose(matrixList, {lift = [0.5, 0.5], wake = 1, drop = 0, lean = 0, twist = 0, nod = 0, feet = [[0, 0], [0, 0]], wide = FOOT_WIDE} = {}) {
+export function pose(matrixList, {kind = 0, lift = [0.5, 0.5], wake = 1,drop = 0, lean = 0, twist = 0, nod = 0, feet = [[0, 0], [0, 0]], wide = FOOT_WIDE} = {}) {
   const sleep = 1 - wake;
   const sink = drop + sleep * 2.7;
   const hipHigh = HIP_HIGH - sink;
@@ -439,7 +445,7 @@ export function pose(matrixList, {lift = [0.5, 0.5], wake = 1, drop = 0, lean = 
   // 2. Arms: the shoulder goes with the chest, the hammer goes where the lift says
   for (const [number, hand] of [[0, -1], [1, 1]]) {
     shoulder.set(hand * SHOULDER.x, SHOULDER.y, SHOULDER.z).applyMatrix4(chestMatrix);
-    placeHammer(hammer, hand, lift[number]);
+    placeHammer(hammer, hand, lift[number], kind);
     if (sleep > 0) hammer.lerp(vA.set(hand * ASLEEP.x, ASLEEP.y, ASLEEP.z), sleep);
     hammer.applyMatrix4(chestMatrix);
     bend(elbow, shoulder, hammer, UPPER, FORE, vB.set(hand * 1, -0.45, -0.55));
@@ -456,7 +462,7 @@ export function pose(matrixList, {lift = [0.5, 0.5], wake = 1, drop = 0, lean = 
     aim(matrixList[9 + number], knee, ankle, Z);
     matrixList[11 + number].makeTranslation(ankle.x, ankle.y, ankle.z);
   }
-  matrixList[13].multiplyMatrices(chestMatrix, skinLocal);
+  matrixList[13].multiplyMatrices(chestMatrix, skinLocal[kind]);
 
   return matrixList;
 }

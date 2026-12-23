@@ -36,8 +36,10 @@ export function planSong(song, random) {
   const endAt = wall.to;
 
   // 2. The strikes: kick drummers on every beat, snare drummers on strong snares, hat drummers on hats
-  const strong = beatTimes.filter((_, place) => place % 4 === 0);
-  titan.strikes = strong.filter((time) => time > titan.from + 4.6 && time < titan.to - 0.3);
+  // the titan climbs together, gathers himself for eight beats while the light goes out, strikes, and again every four beats
+  const first = before(beatTimes, titan.from + 3.3) + 1;
+  titan.gatherFrom = beatTimes[first];
+  titan.strikes = beatTimes.filter((time, place) => place >= first + 8 && (place - first - 8) % 4 === 0 && time < titan.to - 0.3);
   const lastSoft = snap(song.seconds - 2.6);
   const quiet = (t) => (t > flood.from - 1.3 && t < flood.from + 1.2) || t > endAt - 0.05;
   const withShared = (list) => [...list.filter((t) => !quiet(t)), flood.from].sort((one, two) => one - two);
@@ -102,7 +104,7 @@ export function planSong(song, random) {
   }
 
   // 5. The light of each stretch
-  const lookList = [[0, "steel"], [24, "torch"], [47, "magenta"], [73, "white"], [flood.from, "ruby"], [flood.to - 0.6, "black"], [127, "violet"], [143.9, "fire"],
+  const lookList = [[0, "steel"], [24, "torch"], [47, "magenta"], [73, "white"], [flood.from, "ruby"], [flood.to - 0.6, "ice"], [121, "gold"], [132.4, "void"], [138, "storm"],
                     [march.from, "march"], [titan.from, "titan"], [endAt, "ash"]].sort((one, two) => one[0] - two[0]);
   function lookAt(t) {
     const place = Math.max(0, lookList.findLastIndex(([second]) => second <= t));
@@ -112,13 +114,14 @@ export function planSong(song, random) {
   }
 
   // 6. The views: [type, from]. Every cut sits on a beat. Events have their own views
-  const calm = [[0, "alone"], [7, "inside"], [12.5, "splash"], [18, "hero"], [24, "waking"], [30, "row"], [36, "feet"], [41.5, "top"], [47, "rampart"], [53, "piano"],
-                [59.5, "orbit"], [66, "row"], [71, "inside"], [75, "rampart"], [81, "splash"], [86, "feet"], [91.5, "piano"], [95.5, "hero"]];
-  const after = [[flood.to, "top"], [115, "orbit"], [121, "climb"], [127, "row"], [132.5, "feet"], [138, "piano"], [143.9, "horizon"]];
+  const calm = [[0, "alone"], [6.5, "inside"], [11.5, "slit"], [15.5, "hammer"], [20, "hero"], [24, "waking"], [30, "row"], [36, "feet"], [41.5, "shoulder"],
+                [47, "orbit"], [53, "piano"], [59.5, "hammer"], [64.5, "row"], [70, "inside"], [74, "rampart"], [79.5, "splash"], [84, "feet"], [88.5, "shoulder"],
+                [92.5, "slit"], [95.5, "hero"]];
+  const after = [[flood.to, "shoulder"], [115, "alongwall"], [121, "orbit"], [126.8, "hammer"], [132.4, "rampart"], [138, "piano"], [143.9, "horizon"]];
   const eventViews = {
     flood: [[0, "floodRise"], [2.3, "floodRush"], [5.0, "floodInside"], [8.0, "floodDrain"]],
-    march: [[0, "marchFeet"], [2.6, "marchHigh"], [5.6, "marchWall"], [8.8, "marchRows"]],
-    titan: [[0, "titanClimb"], [3.2, "titanRise"], [6.4, "titanStrike"], [9.4, "titanSky"]],
+    march: [[0, "marchFeet"], [3.2, "marchWall"], [8.6, "marchAbove"]],
+    titan: [[0, "titanClimb"], [3.1, "titanRise"], [5.0, "titanGather"], [6.7, "titanStrike"], [9.6, "titanSky"]],
   };
   const shotList = [...calm, ...after].map(([from, type]) => ({type, from: snap(from)}));
   for (const event of eventList) {
