@@ -57,7 +57,9 @@ sys.path.append(str(config.PLAYBOOK_ROOT))
 
 from model_server import http_server # noqa: E402
 from model_server import idle_unloader  # noqa: E402
+from model_server import mac_memory  # noqa: E402
 from model_server.idle_unloader import IdlePolicy  # noqa: E402
+from model_server.memory_check import MemoryReading  # noqa: E402
 from model_server import model_residency  # noqa: E402
 from model_server.host_handles import HostHandles  # noqa: E402
 from model_server.model_residency import ModelResidencySpec  # noqa: E402
@@ -289,7 +291,18 @@ def build_host_handles(device: HostDeviceSpec,
                        missing_model_name_list=missing_name_list,
                        describe_model=model_facts_service.describe_model,
                        residency_dict=build_residency_dict(device=device),
-                       idle_policy=build_idle_policy())
+                       idle_policy=build_idle_policy(),
+                       # a Mac's models share the memory of every other program; an NVIDIA card has its own
+                       memory_reading=(MemoryReading(read_free_gb=mac_memory.read_free_gb, find_size_bytes=_find_size_bytes)
+                                       if device.torch_device == "mps" else None))
+
+
+def _find_size_bytes(model_id: str) -> int | None:
+    """Give me the bytes of the files of the model `model_id` on this machine, None when they are not known."""
+
+    facts = model_facts_service.describe_model(model_id=model_id)
+
+    return facts["size_on_disk_bytes"] if facts is not None else None
 
 
 def build_idle_policy() -> IdlePolicy:

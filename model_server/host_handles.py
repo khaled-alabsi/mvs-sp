@@ -14,6 +14,7 @@ from PIL import Image
 
 from model_server.idle_unloader import IdlePolicy
 from model_server.idle_unloader import ModelUseClock
+from model_server.memory_check import MemoryReading
 from model_server.model_residency import ModelResidencySpec
 from models.picture_request import PictureRequest
 from models.song_video_request import SongVideoRequest
@@ -63,4 +64,6 @@ class HostHandles:
     residency_dict: dict[str, ModelResidencySpec] = field(default_factory=dict)
     # how long an unused model stays in memory (the settings file's `modelServer`); None: a model is never freed for it
     idle_policy: IdlePolicy | None = None
+    # the free memory and each model's size, read before a model is brought in (a Mac); None: a model is loaded unchecked
+    memory_reading: MemoryReading | None = None
     use_clock: ModelUseClock = field(default_factory=ModelUseClock)       # when each model was last used

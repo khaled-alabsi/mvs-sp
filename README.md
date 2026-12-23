@@ -69,6 +69,9 @@ A new effect is one file in `song_visualizer/scenes/`, named in `visualizer_page
 It lists the models with their download size and installs the ones you name. The server never downloads a model by itself: a request for a
 missing model answers HTTP 503 and names this command.
 
+On a Mac the server reads the free memory before it loads a model. When the model does not fit, the request answers HTTP 503 with
+`not_enough_memory` and says how much is free and how much the model needs.
+
 ### The voice ZONOS3-Mini
 
 ZONOS3-Mini fetches its files the first time a line is asked for, 1.2 GB on a Mac with Apple silicon. Set `narration.zonos3.modelDir` and

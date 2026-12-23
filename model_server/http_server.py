@@ -12,6 +12,7 @@ from typing import Callable
 
 from model_server import endpoint_replies
 from model_server import idle_unloader
+from model_server import memory_check
 from model_server.host_handles import HostHandles
 from model_server.route_reply import RouteReply
 from model_server.route_request import RouteRequest
@@ -66,6 +67,19 @@ def _find_route(route_dict: dict[tuple[str, str], RouteFunction],
 class ModelRequestHandler(BaseHTTPRequestHandler):
     """Answers one request with the function of its method and path, given what the request carried."""
 
+    def _find_memory_refusal(self,
+                             request: RouteRequest,
+                             method: str) -> str | None:
+        """Give me why the request's model cannot be loaded now, or None; a machine with no memory reading refuses nothing."""
+
+        handles = self.server.handles
+        if handles.memory_reading is None:
+            return None
+
+        return memory_check.find_memory_refusal(request=request, method=method, kind=PATH_KIND_DICT.get(request.path, ""),
+                                                residency_dict=handles.residency_dict, models_prefix=MODELS_PREFIX,
+                                                reading=handles.memory_reading)
+
     def _answer(self,
                 method: str) -> None:
         path, _, query = self.path.partition("?")
@@ -87,7 +101,9 @@ class ModelRequestHandler(BaseHTTPRequestHandler):
             running_list = find_used() if method == "POST" else []  # what the model list says runs now, till the answer
             use_clock.start_run(model_id_list=running_list)
             try:
-                reply = route(request)
+                refusal = self._find_memory_refusal(request=request, method=method)
+                reply = route(request) if refusal is None else endpoint_replies.build_error_reply(
+                    status=503, error_type="not_enough_memory", message=refusal)
                 for model_id in find_used():
                     use_clock.mark_used(model_id=model_id, at=time.time())
             except Exception as failure:  # noqa: BLE001

@@ -60,7 +60,7 @@ class ModelUseClock:
             return self._last_use_dict.get(model_id)
 
 
-def _read_model_field(request: RouteRequest) -> str | None:
+def read_model_field(request: RouteRequest) -> str | None:
     """Give me the `model` a JSON or multipart request names, or None."""
 
     if request.content_type.lower().startswith("application/json"):
@@ -99,7 +99,7 @@ def find_used_model_list(request: RouteRequest,
         return [request.path[len(models_prefix):]]
     if method != "POST" or not kind:
         return []
-    named = _read_model_field(request=request)
+    named = read_model_field(request=request)
     if named is not None and named in residency_dict:
         return [named]
 
