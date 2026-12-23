@@ -257,7 +257,7 @@ export function buildHouseMaterials(uniforms) {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float aExtra; attribute vec3 aTone; varying float vKind, vHigh; varying vec3 vLocal, vTone, vFace;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKind = aExtra; vLocal = position + aTone.x * 17.0; vHigh = position.y; vTone = aTone; vFace = normal;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float now, beat, sun; uniform vec3 lampColour, other; varying float vKind, vHigh; varying vec3 vLocal, vTone, vFace;
+        uniform float now, beat, sun, festival; uniform vec3 lampColour, other, tint; varying float vKind, vHigh; varying vec3 vLocal, vTone, vFace;
         ${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec2 at = abs(vFace.z) > 0.5 ? vLocal.xy : abs(vFace.x) > 0.5 ? vLocal.zy : vLocal.xz;
@@ -278,7 +278,11 @@ export function buildHouseMaterials(uniforms) {
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (floor(vKind + 0.5) == 3.0) roughnessFactor = 0.34;")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nif (floor(vKind + 0.5) == 3.0) metalnessFactor = 0.75;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float lit_ = step(vTone.z, now);
+        float lit_ = max(step(vTone.z, now), step(vTone.x, festival * 1.3 - 0.2));
+        // Chorus by chorus the fronts are flooded from the pavement in colour, and what is lit stays lit
+        float flood = smoothstep(fract(vTone.x * 7.31 + vTone.y * 2.3) * 0.75, fract(vTone.x * 7.31 + vTone.y * 2.3) * 0.75 + 0.2, pow(festival, 0.6));
+        totalEmissiveRadiance += (diffuseColor.rgb * 1.3 + 0.05) * mix(mix(tint, other, fract(vTone.x * 5.7)), lampColour, step(0.6, fract(vTone.y * 9.1)))
+                                 * flood * (0.55 + 0.65 * exp(-vHigh * 0.07) + beat * 0.25) * (0.8 + festival * 1.3);
         float street = exp(-max(vHigh - 1.0, 0.0) * 0.2) * (0.55 + 0.45 * sin(vLocal.x * 0.34 + vTone.x * 9.0));
         totalEmissiveRadiance += diffuseColor.rgb * lampColour * street * (0.18 + lit_ * 0.75);                // the street lamps reach up the fronts
         totalEmissiveRadiance += diffuseColor.rgb * other * exp(-abs(vHigh - 11.0) * 0.22) * lit_ * (0.1 + beat * 0.3);`);
@@ -291,13 +295,14 @@ export function buildHouseMaterials(uniforms) {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aExtra; attribute vec3 aTone; varying vec4 vWin; varying vec2 vPane; varying vec3 vTone;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWin = aExtra; vPane = uv; vTone = aTone;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-        uniform float now, beat, level[${BANDS}]; uniform vec3 tint, other; varying vec4 vWin; varying vec2 vPane; varying vec3 vTone;
+        uniform float now, beat, festival, level[${BANDS}]; uniform vec3 tint, other; varying vec4 vWin; varying vec2 vPane; varying vec3 vTone;
         ${NOISE}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
           float one = chance2(vec2(vWin.z * 91.0 + floor(vTone.x * 61.0), vWin.y));
           float two = fract(one * 17.31), three = fract(one * 53.7);
-          float lit = step(vTone.z, now);
+          float lit = max(step(vTone.z, now), step(vTone.x, festival * 1.3 - 0.2));
+          float share = mix(0.14, mix(0.62, 0.93, festival), lit);
           vec3 room = vec3(0.0);
           vec3 warm = mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.78, 0.5), two);
           if (vWin.w > 0.5) {
@@ -305,7 +310,7 @@ export function buildHouseMaterials(uniforms) {
             float wares = step(0.45, soft2(vec2(vPane.x * 26.0 + vTone.x * 50.0, floor(vPane.y * 4.0) * 7.0))) * step(fract(vPane.y * 4.0), 0.6) * step(vPane.y, 0.75);
             room = warm * (0.3 + 0.55 * vPane.y) * (1.0 - shelf * 0.55) * (1.0 - wares * 0.7) + warm * exp(-length((vPane - vec2(0.5, 0.95)) * vec2(3.0, 9.0))) * 1.4;
             room *= 0.45 + lit * 0.75;
-          } else if (one < mix(0.14, 0.62, lit)) {
+          } else if (one < share) {
             float low = 0.45 + 0.55 * vPane.y;
             if (two < 0.3) {                                                         // curtains drawn part of the way, in folds
               float open = 0.12 + three * 0.36;
@@ -320,7 +325,9 @@ export function buildHouseMaterials(uniforms) {
               float thing = step(vPane.y, 0.18 + 0.2 * step(0.5, soft2(vec2(vPane.x * 5.0 + three * 30.0, 2.0))));
               room *= 1.0 - thing * 0.85;
             } else room = vec3(0.16, 0.3, 0.55) * (0.6 + 0.5 * soft2(vec2(now * 5.0, three * 40.0))) * low;
-            room *= 0.5 + three * 0.6;
+            room *= (0.5 + three * 0.6) * (1.0 + festival * 0.45);
+            // On some fronts every window burns in the same colour
+            if (fract(vTone.x * 13.7 + vTone.y * 5.1) < festival * festival * 0.55) room = mix(tint, other, fract(vTone.y * 7.0)) * (0.45 + beat * 0.3) * low;
           }
           // Some fronts are an equalizer: their floors fill with light up to the height of a band
           if (vTone.x > 0.62 && vWin.w < 0.5) {
@@ -339,8 +346,8 @@ export function buildHouseMaterials(uniforms) {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aTone; varying vec3 vTone;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTone = aTone;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float now, beat; varying vec3 vTone;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat since_ = now - vTone.z;\ntotalEmissiveRadiance += vColor.rgb * (since_ < 0.0 ? 0.05 : (1.3 + beat * 1.4 + 2.0 * exp(-since_ * 4.0)));");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float now, beat, festival; varying vec3 vTone;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat since_ = now - vTone.z;\nbool isLit_ = since_ >= 0.0 || vTone.x < festival * 1.3 - 0.2;\ntotalEmissiveRadiance += vColor.rgb * (!isLit_ ? 0.05 : (1.3 + beat * 1.4 + 2.0 * exp(-abs(since_) * 4.0)) * (1.0 + festival * 0.7));");
   };
   shine.customProgramCacheKey = () => "burnout shine";
 

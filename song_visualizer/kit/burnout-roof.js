@@ -10,7 +10,7 @@ const DEEP = -62;                    // the streets below the roof
 const MOOD = {sky: 0x26366e, low: 0xff9448, fog: 0x8a5658, thick: 0.0026, key: 0xffb260, keyPower: 4.4, rim: 0xffd090, tint: 0xffb030, other: 0xfff0b0, lamp: 0xffc080, stone: 0x2a2228, sun: 1};
 const STAND = [{x: 0.1, z: 0, turn: 2.45}, {x: -2.5, z: 1.7, turn: 2.05}, {x: 2.7, z: 1.4, turn: -2.3}];
 
-export function buildRoofEvent({random, isTall, kit, renderer, scene}, {from, to}) {
+export function buildRoofEvent({random, isTall, kit}, {from, to}) {
   const group = new THREE.Group();
   group.position.set(0, 0, ORIGIN_Z);
 
@@ -89,22 +89,7 @@ export function buildRoofEvent({random, isTall, kit, renderer, scene}, {from, to
   const heat = buildSmoke(200, 0xffc8a0);
   group.add(smoke, heat);
 
-  // 3. The sun in the visor
-  const glint = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), glowing({
-    depthTest: false,
-    vertexShader: "varying vec2 at; void main() { at = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec2 at;
-      void main() {
-        float far = length(at);
-        gl_FragColor = vec4(vec3(2.4, 1.5, 0.55) * (exp(-far * far * 60.0) + exp(-far * 6.0) * 0.18 + exp(-abs(at.y) * 40.0) * max(0.0, 0.8 - abs(at.x)) * 0.35), 1.0);
-      }`,
-  }));
-  glint.renderOrder = 9;
-  group.add(glint);
   group.traverse((part) => { if (part.isInstancedMesh) part.frustumCulled = false; });
-
-  const mirrorBox = new THREE.WebGLCubeRenderTarget(256, {type: THREE.HalfFloatType});
-  const mirrorLens = new THREE.CubeCamera(0.2, 900, mirrorBox);
 
   const pose = (number, t, state) => {
     const {x, z, turn} = STAND[number];
@@ -122,48 +107,37 @@ export function buildRoofEvent({random, isTall, kit, renderer, scene}, {from, to
   const camera = (t, {eye, look, up, riders}) => {
     const share = clamp((t - from) / long);
     up.set(0, 1, 0);
-    glint.visible = false;
-    if (share < 0.42) {
-      const since = share / 0.42;
+    if (share < 0.36) {
+      const since = share / 0.36;
       eye.set(-2.3 + since * 1.7, 0.5 + since * 0.35, ORIGIN_Z - (isTall ? 4.6 : 3.3) + since * 0.3);
       look.set(-0.1, 0.82, ORIGIN_Z + 0.5);
       return {fov: isTall ? 50 : 46, roll: -0.04};
     }
-    if (share < 0.7) {
-      const head = riders[0].rider.head;
-      head.updateWorldMatrix(true, false);
-      const spot = head.getWorldPosition(new THREE.Vector3());
-      const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
-      const side = new THREE.Vector3().crossVectors(up, ahead).normalize();
-      const since = (share - 0.42) / 0.28;
-      eye.copy(spot).addScaledVector(ahead, 0.95 - since * 0.16).addScaledVector(side, 0.34 - since * 0.55);
-      eye.y += 0.02;
-      look.copy(spot);
-      glint.position.copy(spot).addScaledVector(ahead, 0.172).addScaledVector(side, 0.05 - since * 0.07);
-      glint.position.y += 0.026;
-      glint.position.z -= ORIGIN_Z;
-      glint.lookAt(eye);
-      glint.scale.setScalar(0.8 + Math.sin(since * Math.PI) * 0.7);
-      glint.visible = true;
-      return {fov: isTall ? 38 : 32};
+    if (share < 0.62) {
+      // Back and up: the machines on their roof, the city and its burnt streets below
+      const since = (share - 0.36) / 0.26;
+      eye.set(-1.5 - since * 3, 1.9 + since * 9, ORIGIN_Z - 5.5 - since * 8);
+      look.set(0.5, 0.4 - since * 9, ORIGIN_Z + 6 + since * 40);
+      return {fov: 52 + since * 6};
     }
-    const since = (share - 0.7) / 0.3;
-    eye.set(-1.5 - since * 3, 1.9 + since * 9, ORIGIN_Z - 5.5 - since * 8);
-    look.set(0.5, 0.4 - since * 9, ORIGIN_Z + 6 + since * 40);
-    return {fov: 52 + since * 6};
+    // The last picture: one visor close
+    const head = riders[0].rider.head;
+    head.updateWorldMatrix(true, false);
+    const spot = head.getWorldPosition(new THREE.Vector3());
+    const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+    const side = new THREE.Vector3().crossVectors(up, ahead).normalize();
+    const since = (share - 0.62) / 0.38;
+    eye.copy(spot).addScaledVector(ahead, 0.98 - since * 0.2).addScaledVector(side, 0.42 - since * 0.5);
+    eye.y += 0.03;
+    look.copy(spot);
+    return {fov: isTall ? 40 : 33};
   };
 
   return {
     group, mood: MOOD, pose, camera,
     keyWay: new THREE.Vector3(17, 4.6, 7),
-    draw(t, now, {riders, sky}) {
-      for (const {rider} of riders) {
-        rider.visor.envMap = mirrorBox.texture;
-        rider.visor.envMapIntensity = 1.35;
-        rider.visor.roughness = 0.04;
-        rider.visor.emissiveIntensity = 0;
-        rider.visor.color.set(0xffd0a0);
-      }
+    draw(t, now, {riders}) {
+      for (const {rider} of riders) rider.visor.uniforms.dawn.value = 1;
       smoke.show(trackSmoke.map(({spot, seed}) => {
         const age = (t * 0.16 + seed * 7) % 1;
         return {x: spot.x + age * 8, y: DEEP + 2 + age * 22, z: spot.z, size: 2 + age * 8, alpha: 0.34 * (1 - age), seed};
@@ -182,17 +156,6 @@ export function buildRoofEvent({random, isTall, kit, renderer, scene}, {from, to
         }
       });
       heat.show(puffList);
-
-      // What the visors mirror is this roof and its sky, drawn each frame and after its smoke, so a picture depends on its time alone
-      const lensSpot = sky.position.clone();
-      const shown = riders.map(({machine}) => machine.group.visible);
-      riders.forEach(({machine}) => { machine.group.visible = false; });
-      mirrorLens.position.set(0, 1.5, ORIGIN_Z);
-      sky.position.copy(mirrorLens.position);
-      mirrorLens.update(renderer, scene);
-      mirrorBox.texture.needsPMREMUpdate = true;
-      riders.forEach(({machine}, number) => { machine.group.visible = shown[number]; });
-      sky.position.copy(lensSpot);
     },
   };
 }

@@ -65,7 +65,7 @@ function buildSigns(list, shared) {
     uniforms: shared, side: THREE.DoubleSide,
     vertexShader: `attribute vec3 aTone; varying vec3 vTone; varying vec2 vUv; varying float vFar;
       void main() { vUv = uv; vTone = aTone; vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vFar = -seen.z; gl_Position = projectionMatrix * seen; }`,
-    fragmentShader: `uniform float now, beat; varying vec3 vTone; varying vec2 vUv; varying float vFar;
+    fragmentShader: `uniform float now, beat, festival; varying vec3 vTone; varying vec2 vUv; varying float vFar;
       ${FOG}
       void main() {
         vec2 at = vUv * 2.0 - 1.0;
@@ -75,7 +75,8 @@ function buildSigns(list, shared) {
         else if (kind < 2.5) far = abs(fract((at.y + abs(at.x)) * 1.4) - 0.5) * 0.5 + step(0.72, abs(at.x)) + step(0.72, abs(at.y));
         else if (kind < 3.5) far = abs(fract((at.y + sin(at.x * 5.0 + now * 4.0) * 0.16) * 1.6) - 0.5) * 0.45 + step(0.75, abs(at.x)) + step(0.6, abs(at.y));
         else far = min(abs(length(at - vec2(0.0, -0.35)) - 0.42), abs(length(at - vec2(0.0, -0.35)) - 0.72)) + step(at.y, -0.35);
-        float since = now - vTone.z, lit = step(0.0, since);
+        float since = now - vTone.z, lit = max(step(0.0, since), step(vTone.x, festival * 1.3 - 0.2));
+        since = max(since, lit * 9.0 * step(since, 0.0));
         float flicker = 1.0 - 0.8 * step(since, 0.35) * step(0.5, fract(since * 13.0));
         vec3 ink = fract(vTone.y * 3.0) < 0.34 ? vec3(1.0, 0.1, 0.5) : fract(vTone.y * 3.0) < 0.67 ? vec3(0.1, 0.75, 1.0) : vec3(1.0, 0.45, 0.05);
         float tube = smoothstep(0.075, 0.03, far), halo = exp(-far * 9.0);
@@ -124,11 +125,12 @@ function buildLamps(list, shared) {
   glowShape.setAttribute("aFrom", new THREE.Float32BufferAttribute(whenList, 1));
   const points = new THREE.Points(glowShape, glowing({
     uniforms: shared,
-    vertexShader: `attribute float aFrom; uniform float now, beat, high; varying float vShine;
+    vertexShader: `attribute float aFrom; uniform float now, beat, high, festival; varying float vShine;
       void main() {
         vec4 seen = modelViewMatrix * vec4(position, 1.0);
         float since = now - aFrom;
-        vShine = since < 0.0 ? 0.0 : (0.85 + beat * 0.5 + 2.0 * exp(-since * 4.0)) * smoothstep(300.0, 60.0, -seen.z) * smoothstep(2.0, 9.0, -seen.z);
+        if (since < 0.0 && festival > 0.4) since = 9.0;
+        vShine = since < 0.0 ? 0.0 : (0.85 + beat * 0.5 + 2.0 * exp(-since * 4.0)) * (1.0 + festival * 0.6) * smoothstep(300.0, 60.0, -seen.z) * smoothstep(2.0, 9.0, -seen.z);
         gl_Position = projectionMatrix * seen; gl_PointSize = clamp(high * 2.1 / -seen.z, 2.0, high * 0.17);
       }`,
     fragmentShader: `uniform vec3 lampColour; varying float vShine;
@@ -219,8 +221,8 @@ function buildPavements(course, shared) {
 }
 
 // `passed(s)`: the second of the beat at which the race passes a distance
-export function buildCity(course, random, passed, height) {
-  const shared = {now: {value: 0}, beat: {value: 0}, kick: {value: 0}, level: {value: new Float32Array(BANDS)}, sun: {value: 0}, high: {value: height},
+export function buildCity(course, random, passed, height, chorusList) {
+  const shared = {now: {value: 0}, festival: {value: 0}, beat: {value: 0}, kick: {value: 0}, level: {value: new Float32Array(BANDS)}, sun: {value: 0}, high: {value: height},
                   tint: {value: new THREE.Color(0x1f6bff)}, other: {value: new THREE.Color(0xff3aa0)}, lampColour: {value: new THREE.Color(0xffb060)},
                   stone: {value: new THREE.Color(0x14151f)}, skylight: {value: new THREE.Color(0x3a4a80)}, fogColour: {value: new THREE.Color(0x141a33)}, thick: {value: 0.006}};
   const houses = KINDS.map((kind) => buildHouse(kind, random));
@@ -279,7 +281,11 @@ export function buildCity(course, random, passed, height) {
         const along = (random() - 0.5) * house.wide * 0.8;
         signList.push({x: x + cos * along + sin * 1.0, y: 5.4 + random() * 7, z: z - sin * along + cos * 1.0, size: 1.3 + random() * 1.1, turn: faces + Math.PI / 2, shape: random(), colour: random(), from});
       }
-      if (random() < 0.09) bowlList.push({x: x - sin * 2, y: house.high + 0.4, z: z - cos * 2, wide: 2.6, high: 3 + random() * 3, from: from + random() * 0.4});
+      // A fire bowl on a roof, alight from one of the choruses on
+      if (random() < 0.34) {
+        const lightsAt = Math.max(from + random() * 0.4, chorusList[Math.floor(random() * chorusList.length)]);
+        bowlList.push({x: x - sin * 2, y: house.high + 0.4, z: z - cos * 2, wide: 2.8, high: 3.5 + random() * 4, from: lightsAt});
+      }
     }
     if (ground - lastGround < 6.5) continue;
     lastGround = ground;
@@ -395,7 +401,9 @@ export function buildCity(course, random, passed, height) {
   group.kit = {houses, materials, shared};
   group.shared = shared;
   group.ground = ground;
-  group.show = (t, {beat, kick, level, eye, way}) => {
+  group.show = (t, {beat, kick, level, eye, way, festival}) => {
+    shared.festival.value = festival;
+    strip.color.setRGB(1.8, 0.9, 0.35).multiplyScalar(0.35 + festival * 1.8 + beat * festival);
     shared.now.value = t;
     shared.beat.value = beat;
     shared.kick.value = kick;

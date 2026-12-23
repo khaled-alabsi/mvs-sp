@@ -106,11 +106,45 @@ function buildTongues(count, uniforms) {
   return mesh;
 }
 
-function buildHead(uniforms) {
+function buildHead(uniforms, random) {
   const skin = coalMaterial(uniforms, true);
-  const bone = new THREE.MeshBasicMaterial({color: new THREE.Color(1.5, 0.85, 0.35)});
+  // A tooth of coal: black in its middle, glowing along its edges and where it grows out of the jaw
+  const fang = new THREE.ShaderMaterial({
+    vertexShader: "varying vec3 vSide, vLook; varying vec2 vUv; void main() { vec4 seen = modelViewMatrix * vec4(position, 1.0); vSide = normalize(normalMatrix * normal); vLook = -seen.xyz; vUv = uv; gl_Position = projectionMatrix * seen; }",
+    fragmentShader: `varying vec3 vSide, vLook; varying vec2 vUv;
+      void main() {
+        float face = abs(dot(normalize(vSide), normalize(vLook)));
+        float edge = fract(vUv.x * 5.0);                                   // the five edges of the tooth
+        edge = 1.0 - smoothstep(0.01, 0.08, min(edge, 1.0 - edge));
+        float pit = fract(sin(dot(floor(vUv * vec2(20.0, 7.0)), vec2(12.9898, 78.233))) * 43758.5453);   // coal is not smooth
+        vec3 colour = vec3(0.02, 0.011, 0.01) * (0.25 + face * face * 1.5) * (0.6 + pit * 0.8) + vec3(0.55, 0.1, 0.005) * edge * (1.0 - vUv.y * 0.75) + vec3(0.9, 0.15, 0.005) * smoothstep(0.13, 0.0, vUv.y);
+        gl_FragColor = vec4(colour, 1.0);
+      }`,
+  });
   const dark = new THREE.MeshStandardMaterial({color: 0x140a0a, roughness: 0.4, metalness: 0.5, emissive: 0x3a0a02});
-  const eyeSkin = new THREE.MeshBasicMaterial({color: new THREE.Color(3.4, 2.8, 0.9)});
+  const nose = new THREE.MeshBasicMaterial({color: new THREE.Color(2.6, 0.9, 0.12)});
+  // An eye: yellow round a slit that stands upright, seen from the side and from before
+  const eyeSkin = new THREE.ShaderMaterial({
+    vertexShader: "varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `varying vec3 at;
+      void main() {
+        float tall = sqrt(max(0.0, 1.0 - pow(at.y / 0.23, 2.0)));
+        float slit = max(1.0 - smoothstep(0.028 * tall, 0.045 * tall, abs(at.z)), (1.0 - smoothstep(0.028 * tall, 0.045 * tall, abs(at.x))) * step(0.0, at.z));
+        vec3 iris = mix(vec3(2.6, 1.9, 0.3), vec3(1.8, 0.35, 0.02), smoothstep(0.08, 0.22, length(at.yz)));
+        gl_FragColor = vec4(mix(iris, vec3(0.01, 0.0, 0.0), slit), 1.0);
+      }`,
+  });
+  // The throat: fire that rolls up out of the dark
+  const gullet = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: "varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float now, beat; varying vec3 at; ${NOISE}
+      void main() {
+        float flame = torn(vec2(at.x * 4.0 + at.y * 2.0, at.z * 2.5 - now * 4.0)) * 0.7 + torn(at.xy * 9.0 + now * 2.0) * 0.3;
+        float heat = clamp((flame - 0.34) * 2.4 + beat * 0.25, 0.0, 1.0);
+        gl_FragColor = vec4(vec3(0.09, 0.008, 0.004) + fireColour(heat) * heat * 1.8, 1.0);
+      }`,
+  });
   const group = new THREE.Group();
   // Skull and upper jaw: brow ridges, a long snout with a hooked nose
   group.add(new THREE.Mesh(buildLoft([[-1.8, 0.2, 1.3, 1.15, 2, 2], [-0.4, 0.6, 1.65, 1.2, 2.6, 1.8], [0.7, 0.68, 1.3, 0.9, 2.2, 2.4], [1.7, 0.35, 0.8, 0.55, 2.4, 3], [2.9, 0.25, 0.66, 0.42, 2.6, 3.5],
@@ -120,23 +154,24 @@ function buildHead(uniforms) {
   jaw.position.set(0, -0.35, -0.3);
   group.add(jaw);
   const tooth = (parent, x, y, z, high, down) => {
-    const mesh = new THREE.Mesh(new THREE.ConeGeometry(high * 0.15, high, 7).translate(0, high / 2, 0), bone);
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(high * (0.34 + random() * 0.12), high, 5).translate(0, high / 2, 0), fang);
     mesh.position.set(x, y, z);
-    mesh.rotation.set(down ? Math.PI - 0.2 : -0.2, 0, 0);
+    // Crooked: each leans its own way
+    mesh.rotation.set((down ? Math.PI - 0.2 : -0.2) + (random() - 0.5) * 0.45, random() * 2, (random() - 0.5) * 0.4);
     parent.add(mesh);
   };
   for (let number = 0; number < 9; number += 1) {
     const z = 1.0 + number * 0.37;
     const wide = 0.74 - number * 0.055;
-    const high = number === 8 ? 1.0 : number % 3 === 0 ? 0.72 : 0.4;
     for (const side of [-1, 1]) {
-      tooth(group, side * wide, -0.02, z, high, true);
-      tooth(jaw, side * wide * 0.82, 0.05, z + 0.3, high * 0.8, false);
+      const high = number === 7 ? 0.62 : 0.19 + random() * random() * 0.34;
+      tooth(group, side * wide, -0.02, z + (random() - 0.5) * 0.12, high, true);
+      tooth(jaw, side * wide * 0.82, 0.05, z + 0.3, 0.17 + random() * random() * 0.3, false);
     }
   }
-  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24, 16), new THREE.MeshBasicMaterial({color: new THREE.Color(3, 1.1, 0.16)}));
-  throat.scale.set(1, 0.55, 1.6);
-  throat.position.set(0, -0.3, 0.3);
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.72, 32, 24), gullet);
+  throat.scale.set(1.15, 0.8, 2.1);
+  throat.position.set(0, -0.3, 0.35);
   group.add(throat);
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 16), eyeSkin);
@@ -148,7 +183,7 @@ function buildHead(uniforms) {
     group.add(buildTube([[side * 0.9, 1.3, 0.0], [side * 1.6, 2.35, -1.3], [side * 1.9, 2.7, -3.4], [side * 1.55, 3.8, -5.0]], 0.34, dark, {steps: 36, taper: (u) => (1 - u * 0.95) * (1 + 0.12 * Math.sin(u * 44))}));
     group.add(buildTube([[side * 1.7, 2.45, -1.9], [side * 2.5, 2.7, -2.7], [side * 2.9, 3.4, -3.4]], 0.17, dark, {steps: 20, taper: (u) => 1 - u * 0.95}));
     for (let spike = 0; spike < 4; spike += 1) group.add(buildTube([[side * (1.3 - spike * 0.1), -0.1 - spike * 0.22, 0.1 - spike * 0.2], [side * (2.0 - spike * 0.1), -0.3 - spike * 0.35, -1.0 - spike * 0.2]], 0.15, skin, {steps: 8, taper: (u) => 1 - u * 0.95}));
-    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), eyeSkin);
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), nose);
     nostril.position.set(side * 0.3, 0.7, 4.05);
     group.add(nostril);
   }
@@ -202,7 +237,7 @@ export function buildDragonEvent({random, pulseList, beatPower, course, wayAt, i
   bodyShape.setIndex(indexList);
   const body = new THREE.Mesh(bodyShape, coalMaterial(uniforms, false));
   body.frustumCulled = false;
-  const head = buildHead(uniforms);
+  const head = buildHead(uniforms, random);
   const tongues = buildTongues(TONGUES, uniforms);
   const tongueList = Array.from({length: TONGUES - MANE}, (_, index) => {
     // Most along the back and the sides, more where the body is thick

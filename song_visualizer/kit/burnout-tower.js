@@ -298,10 +298,22 @@ export function buildTowerEvent({random, pulseList, beatPower, isTall}, {from, t
     state.pose = {tuck: share < FALL ? 0.35 : 0.6, stand: share < FALL ? 0.9 * Math.sin(sky * Math.PI) : landed, back: 0.2};
   };
 
+  // The trails of fire they draw across the sky
+  const trailList = [];
+  for (const number of [0, 1, 2]) for (let t = from + climbLong; t < from + long * FALL; t += 0.022) {
+    const at = spotOf(number, t, new THREE.Vector3());
+    trailList.push({t, x: at.x - ORIGIN, y: at.y, z: at.z, colour: number === 1 ? "#ffb428" : "#ff6a10", count: 18, speed: 1.3, life: 0.85, size: 0.4});
+  }
+  const trails = buildSparks(trailList, random, {drag: 2, fall: 0.6});
+  group.add(trails);
+
   // 5. The views, each from a beat on
   const snap = (share) => beats.reduce((best, beat) => (Math.abs(beat - (from + long * share)) < Math.abs(best - (from + long * share)) ? beat : best), from + long * share);
-  const cuts = [[from, "below"], [snap(0.15), "side"], [snap(0.28), "wall"], [snap(0.42), "down"], [snap(CLIMB), "leap"], [snap(0.68), "moon"], [snap(FALL - 0.04), "land"]];
+  const cuts = [[from, "below"], [snap(0.15), "side"], [snap(0.28), "wall"], [snap(0.42), "down"], [snap(CLIMB), "leap"], [snap(0.62), "moon"], [snap(FALL - 0.02), "land"]];
   const hero = new THREE.Vector3();
+  const centre = new THREE.Vector3();
+  const away = new THREE.Vector3();
+  const moonHome = moon.position.clone();
 
   const camera = (t, {eye, look, up}) => {
     const [start, name] = cuts.findLast(([at]) => at <= t) ?? cuts[0];
@@ -310,6 +322,8 @@ export function buildTowerEvent({random, pulseList, beatPower, isTall}, {from, t
     up.set(0, 1, 0);
     let fov = 55;
     let roll = 0;
+    moon.position.copy(moonHome);
+    moon.scale.setScalar(1);
     if (name === "below") {
       eye.set(ORIGIN + 3.4 - since * 0.4, hero.y - 6.2, -3.3 - since * 0.3);
       look.set(ORIGIN, hero.y + 2.4, 0.2);
@@ -335,9 +349,19 @@ export function buildTowerEvent({random, pulseList, beatPower, isTall}, {from, t
       look.copy(hero).lerp(eye, 0.0);
       fov = isTall ? 50 : 46;
     } else if (name === "moon") {
-      eye.set(hero.x + 5 - since * 1.2, hero.y - 1.6, hero.z - 7.5 + since);
-      look.set(hero.x - 1.5, hero.y + 0.8, hero.z);
-      fov = 52;
+      // Close before the three as they turn over, the moon behind them filling half the picture
+      centre.set(0, 0, 0);
+      for (const number of [0, 1, 2]) centre.addScaledVector(spotOf(number, t, away), 1 / 3);
+      const yaw = 0.72 - since * 0.1;
+      away.set(Math.sin(yaw), 0.16, Math.cos(yaw)).normalize();
+      eye.copy(centre).addScaledVector(away, -((isTall ? 10 : 7.4) - since * 0.35));
+      look.copy(centre);
+      look.y += 0.4;
+      moon.position.copy(eye).addScaledVector(away, 95);
+      moon.position.x -= ORIGIN;
+      moon.position.y += 9;
+      moon.scale.setScalar(1.18);
+      fov = 48;
       roll = 0.2 - since * 0.12;
     } else {
       // Low on the roof before them, as they come down and ride at the lens
@@ -361,6 +385,7 @@ export function buildTowerEvent({random, pulseList, beatPower, isTall}, {from, t
       uniforms.beat.value = beat;
       flames.show(t, beat);
       sparks.show(t);
+      trails.show(t);
       clouds.show(cloudList);
     },
   };

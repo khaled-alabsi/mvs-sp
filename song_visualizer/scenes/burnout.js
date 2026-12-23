@@ -204,7 +204,10 @@ export function buildBurnout({renderer, song, random}) {
   };
   const world = new THREE.Group();
   const asphalt = buildAsphalt(course);
-  const city = buildCity(course, random, passed, size.y);
+  // The city grows lighter chorus by chorus, from a dark start to a festival of light
+  const chorusList = song.parts.filter((part) => part.level > 0.67).map((part) => part.t);
+  const festivalAt = (t) => chorusList.reduce((sum, start) => sum + smooth(start, start + 2.5, t), 0) / chorusList.length;
+  const city = buildCity(course, random, passed, size.y, chorusList);
   const tracks = buildTracks(course, roofFrom, readPlace);
   world.add(asphalt, city, tracks);
   scene.add(world);
@@ -271,7 +274,6 @@ export function buildBurnout({renderer, song, random}) {
     scene.add(light);
     return {machine, rider, fire, light, state: {spot: new THREE.Vector3(), quaternion: new THREE.Quaternion(), ahead: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0), right: new THREE.Vector3(-1, 0, 0)}};
   });
-  const visorColours = riders.map(({rider}) => rider.visor.color.getHex());
   // Sparks from under the rear wheels on the beats, and from a knee in a hard curve
   const spot = new THREE.Vector3();
   const leanOf = (rider, t) => {
@@ -306,7 +308,7 @@ export function buildBurnout({renderer, song, random}) {
   scene.add(smoke);
 
   // 7. The events
-  const context = {song, random, pulseList, findBeat, beatAt, beatPower, course, wayAt, sideAt, speedAt, isTall, size, scene, renderer, kit: city.kit};
+  const context = {song, random, pulseList, findBeat, beatAt, beatPower, course, wayAt, sideAt, speedAt, isTall, size, scene, kit: city.kit};
   const builders = {tower: buildTowerEvent, dragon: buildDragonEvent, street: buildStreetEvent};
   const eventList = eventSpans.map((span, number) => ({name: names[number], ...builders[names[number]](context, span), ...span}));
   eventList.push({name: "roof", ...buildRoofEvent(context, {from: roofFrom, to: song.seconds}), from: roofFrom, to: song.seconds + 1});
@@ -504,9 +506,10 @@ export function buildBurnout({renderer, song, random}) {
       set(look, at, 0.78, -0.1, 0);
       fov = 52;
     } else if (shot.name === "top") {
-      set(eye, middle, 24 + share * 20, -5 - share * 12, 0);
-      set(look, middle, 0, -4 - share * 14, 0);
-      upWay.copy(ahead);
+      // Straight down and low: the nearest machine rides across the picture, a quarter of it long, the old tracks of the race under it
+      set(eye, at, (isTall ? 11.5 : 6.2) + share * 1.2, 0.01 - share * 0.6, 0);
+      set(look, at, 0, -share * 0.6, 0);
+      upWay.copy(right).multiplyScalar(side);
       fov = 50;
     } else if (shot.name === "high") {
       set(eye, middle, 8 + share * 4, -15 + share * 5, side * 7);
@@ -514,12 +517,15 @@ export function buildBurnout({renderer, song, random}) {
       fov = 52;
     } else if (shot.name === "window") {
       // The camera stands behind a shop window beside the road and looks out; they shoot by
-      course.frame(wayAt(shot.t + long * 0.55), anchor);
-      // At the road's edge: from behind the pavement's railing and parked cars the view is blocked
-      eye.copy(anchor.spot).addScaledVector(anchor.right, side * (HALF - 0.5)).addScaledVector(anchor.up, 1.5);
-      look.copy(middle).addScaledVector(anchor.up, 0.8);
+      // At the road's edge: from behind the pavement's railing and parked cars the view is blocked. They shoot by close within the first second,
+      // and the window goes on with them at most of their speed, so they stay large in it
+      const by = shot.t + 0.6;
+      course.frame(wayAt(by) + sideAt(shot.hero, by).gap + (wayAt(t) - wayAt(by)) * 0.82, anchor);
+      eye.copy(anchor.spot).addScaledVector(anchor.right, side * (HALF - 0.4)).addScaledVector(anchor.up, 1.35);
+      look.copy(anchor.spot).addScaledVector(anchor.right, sideAt(shot.hero, t).across).addScaledVector(anchor.up, 0.75);
+      look.lerp(vector.copy(at).addScaledVector(up, 0.75), 0.55);
       upWay.copy(anchor.up);
-      fov = 44;
+      fov = isTall ? 46 : 42;
       shop.visible = true;
     } else {
       // A long lens from far ahead
@@ -664,6 +670,8 @@ export function buildBurnout({renderer, song, random}) {
     world.visible = !event || Boolean(event.showsRoad);
     asphalt.shared.gone.value = event?.gone?.(t) ?? -1e6;
     asphalt.shared.beat.value = beat;
+    // Seen from above, the old tracks of the race glow across the road
+    asphalt.shared.older.value = shot.name === "top" && !event ? smooth(15, 35, t) : 0;
     tracks.show(t, beat, 1);
     sparks.show(t);
     archGlow.color.setRGB(0.2 + beat * 0.5, 1.1 + beat * 1.6, 0.55 + beat * 0.8);
@@ -721,16 +729,16 @@ export function buildBurnout({renderer, song, random}) {
     rim.target.position.copy(middle);
     rim.position.copy(middle).add(vector.set(direction.x * 9 + direction.z * 11, 13, direction.z * 9 - direction.x * 11));
 
-    city.show(t, {beat, kick: song.pulse(song.kicks, t, 9), level, eye: camera.position, way: wayAt(t)});
+    city.show(t, {beat, kick: song.pulse(song.kicks, t, 9), level, eye: camera.position, way: wayAt(t), festival: festivalAt(t)});
     streaks.visible = !event;
     if (!event) {
       streakColour.value.set(mood.lamp).multiplyScalar(0.8 + beat * 0.6);
       showStreaks(t, riders[shot.hero].state);
     }
-    // The visors as they are on the road; the roof gives them its own picture
-    for (const [number, {rider}] of riders.entries()) {
-      Object.assign(rider.visor, {envMap: null, envMapIntensity: 0.8, roughness: 0.52, emissiveIntensity: 1});
-      rider.visor.color.set(visorColours[number]);
+    // The visors show the night on the road; the roof turns them to the low sun
+    for (const {rider} of riders) {
+      rider.visor.uniforms.now.value = t;
+      rider.visor.uniforms.dawn.value = 0;
     }
     event?.draw?.(t, now, {beat, level, camera, riders, middle, mood, sky});
 

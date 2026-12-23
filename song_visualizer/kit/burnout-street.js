@@ -106,16 +106,36 @@ export function buildStreetEvent({random, pulseList, beatPower, isTall, kit}, {f
   floorSkin.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float beat; uniform vec3 line;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        diffuseColor.rgb *= 0.25 + torn(vFlat.xz * vec2(0.5, 0.12)) * 0.6;
-        diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.03, 0.1, abs(fract(vFlat.z / 11.0) - 0.5) * 11.0)) * 0.6;
-        float mark = (1.0 - smoothstep(0.1, 0.16, abs(abs(vFlat.x) - 3.0))) * step(fract(vFlat.z / 9.0), 0.45);
-        mark = max(mark, 1.0 - smoothstep(0.08, 0.14, abs(abs(vFlat.x) - 8.6))) * smoothstep(0.25, 0.6, torn(vFlat.xz * 1.7));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.46, 0.4), mark);
+        // The same wet asphalt as the road before it rose: grain, patches, joints, cracks, tyre marks, drain covers, worn paint
+        float patch_ = soft2(vFlat.xz * vec2(0.5, 0.09) + 9.0);
+        float puddle = smoothstep(0.5, 0.68, soft2(vFlat.xz * vec2(0.23, 0.075)) * 0.7 + soft2(vFlat.xz * vec2(0.7, 0.29)) * 0.3);
+        diffuseColor.rgb *= 0.34 + patch_ * 0.4 + (soft2(vFlat.xz * 11.0) - 0.5) * 0.36;
+        vec2 plot = floor(vec2(vFlat.x / 4.6 + 0.3, vFlat.z / 13.0));
+        if (chance2(plot + 4.0) > 0.66) diffuseColor.rgb *= chance2(plot + 2.0) > 0.5 ? 0.6 : 1.5;
+        diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.03, 0.1, abs(fract(vFlat.z / 11.0) - 0.5) * 11.0)) * 0.7;
+        diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.008, 0.03, abs(torn(vFlat.xz * vec2(0.5, 0.28)) - 0.5))) * 0.6;
+        float skid = 1.0 - smoothstep(0.08, 0.16, abs(abs(vFlat.x - sin(vFlat.z * 0.09) * 2.4) - 1.7));
+        diffuseColor.rgb *= 1.0 - skid * 0.55 * step(0.45, soft2(vec2(vFlat.z * 0.05, 3.0)));
+        vec2 lid = vec2(vFlat.x - (chance2(vec2(floor(vFlat.z / 21.0), 1.0)) - 0.5) * 11.0, (fract(vFlat.z / 21.0) - 0.5) * 21.0);
+        float disc = length(lid);
+        if (disc < 0.62) diffuseColor.rgb = vec3(0.11, 0.09, 0.08) * (0.5 + step(0.5, fract(disc * 7.0)));
+        float mark = (1.0 - smoothstep(0.1, 0.16, abs(abs(vFlat.x) - 2.4))) * step(fract(vFlat.z / 9.0), 0.45);
+        mark = max(mark, 1.0 - smoothstep(0.08, 0.14, abs(abs(vFlat.x) - 6.6))) * smoothstep(0.22, 0.6, torn(vFlat.xz * vec2(2.3, 0.8)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.51, 0.44), mark);
         if (abs(vFlat.x) > 9.2) diffuseColor.rgb *= 1.4 * (1.0 - step(0.45, abs(fract(vFlat.z / 1.3) - 0.5)) * 0.4);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.7, 0.45, puddle);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         totalEmissiveRadiance += line * (1.0 - smoothstep(0.06, 0.14, abs(abs(vFlat.x) - 9.2))) * (0.7 + beat * 1.8);
-        float wet = smoothstep(0.58, 0.82, torn(vFlat.xz * vec2(1.1, 0.045)));
-        totalEmissiveRadiance += mix(vec3(1.0, 0.5, 0.2), line, step(0.5, torn(vFlat.xz * vec2(0.13, 0.02) + 7.0))) * wet * (0.16 + beat * 0.12);`);
+        // The lamps and signs mirrored: long streaks under each, broken by the grain, up the walls of the tube with the road
+        float grit = soft2(vFlat.xz * vec2(7.0, 2.2));
+        for (int one = 0; one < 3; one++) {
+          float cell = floor(vFlat.z / (17.0 + float(one) * 6.0));
+          float along = fract(vFlat.z / (17.0 + float(one) * 6.0)) - 0.5;
+          float across = (chance2(vec2(cell, float(one))) - 0.5) * 26.0 + (grit - 0.5) * 0.5;
+          float streak = exp(-pow((vFlat.x - across) / 0.6, 2.0)) * exp(-along * along * 9.0);
+          vec3 ink = one == 0 ? vec3(1.0, 0.55, 0.18) : one == 1 ? line : vec3(0.15, 0.7, 1.0);
+          totalEmissiveRadiance += ink * streak * (0.35 + grit) * (0.55 + puddle * 0.9 + beat * 0.25);
+        }`);
   };
   floorSkin.customProgramCacheKey = () => "street floor";
   const floorUniforms = {...uniforms};
@@ -181,6 +201,19 @@ export function buildStreetEvent({random, pulseList, beatPower, isTall, kit}, {f
   const carBody = buildLoft([[-2.2, 0.62, 0.7, 0.22, 3, 3], [-1.9, 0.72, 0.9, 0.34, 4, 4], [-0.9, 0.78, 0.94, 0.38, 4, 4], [0.9, 0.74, 0.95, 0.36, 4, 4], [1.9, 0.62, 0.86, 0.26, 3, 3], [2.25, 0.55, 0.6, 0.14, 2, 2]], {round: 40});
   const carCabin = buildLoft([[-1.35, 1.1, 0.7, 0.05, 3, 3], [-0.8, 1.32, 0.78, 0.3, 3, 3], [0.15, 1.34, 0.76, 0.31, 3, 3], [0.95, 1.08, 0.7, 0.05, 3, 3]], {round: 32});
   const wheel = new THREE.CylinderGeometry(0.42, 0.42, 2, 20).rotateZ(Math.PI / 2);
+  // Dents: a few places pressed into the body
+  const bodySpots = carBody.attributes.position;
+  const dentList = Array.from({length: 7}, () => new THREE.Vector3((random() < 0.5 ? -1 : 1) * 0.85, 0.5 + random() * 0.45, (random() - 0.5) * 3.8));
+  const dented = new THREE.Vector3();
+  for (let index = 0; index < bodySpots.count; index += 1) {
+    dented.fromBufferAttribute(bodySpots, index);
+    for (const dent of dentList) {
+      const press = Math.max(0, 1 - dented.distanceTo(dent) / 0.55);
+      dented.x -= Math.sign(dent.x) * press * press * (0.2 + 0.05 * Math.sin(dented.z * 30 + dented.y * 40));
+    }
+    bodySpots.setXYZ(index, dented.x, dented.y, dented.z);
+  }
+  carBody.computeVertexNormals();
   const carList = Array.from({length: Math.floor((length - 120) / 21)}, (_, index) => ({x: (index % 2 ? 1 : -1) * 10.1, z: -130 + index * 21 + random() * 8, turn: random() < 0.5 ? 0 : Math.PI, tint: random()}));
   const carPaint = skin({color: 0xffffff, metalness: 0.75, roughness: 0.2});
   const cars = [[carBody, carPaint, 0, 0], [carCabin, skin({color: 0x07080c, metalness: 0.9, roughness: 0.08}), 0, 0], [wheel, skin({color: 0x0a0a0c, roughness: 0.8}), 0.42, -1.4],
@@ -215,6 +248,25 @@ export function buildStreetEvent({random, pulseList, beatPower, isTall, kit}, {f
       const tyre = new THREE.Mesh(wheel, paintOf({color: 0x0a0a0c, roughness: 0.8}));
       tyre.position.set(0, -0.26, along);
       car.add(tyre);
+    }
+    // Windows with their posts, and wheels with bright rims and five spokes
+    for (const side of [-1, 1]) {
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 1.75), paintOf({color: 0x0a1622, metalness: 1, roughness: 0.04, emissive: 0x16324a}));
+      pane.position.set(side * 0.775, 1.33, -0.2);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 0.09), car.material);
+      post.position.set(side * 0.785, 1.33, -0.25);
+      car.add(pane, post);
+      for (const along of [-1.4, 1.4]) {
+        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.05, 8, 24).rotateY(Math.PI / 2), paintOf({color: 0xb8bcc6, metalness: 1, roughness: 0.25}));
+        rimRing.position.set(side * 1.02, 0.16, along);
+        car.add(rimRing);
+        for (let spoke = 0; spoke < 5; spoke += 1) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.07), rimRing.material);
+          bar.position.set(side * 1.01, 0.16, along);
+          bar.rotation.x = (spoke / 5) * Math.PI;
+          car.add(bar);
+        }
+      }
     }
     // Two head lamps and a tail bar, so it reads as a car from any side
     for (const [wide, x, y, z, glow] of [[0.34, -0.45, 0.66, 2.24, 0xfff0d0], [0.34, 0.45, 0.66, 2.24, 0xfff0d0], [1.5, 0, 0.68, -2.22, 0xff1a10]]) {
@@ -322,6 +374,16 @@ export function buildStreetEvent({random, pulseList, beatPower, isTall, kit}, {f
   const snap = (share) => beats.reduce((best, beat) => (Math.abs(beat - (from + long * share)) < Math.abs(best - (from + long * share)) ? beat : best), from + long * share);
   const cuts = [[from, "rear"], [snap(0.17), "outside"], [snap(0.3), "over"], [snap(0.43), "tube"], [snap(0.56), "facing"], [snap(0.67), "wall"], [snap(0.77), "deep"], [snap(BREAK - 0.02), "burst"]];
 
+  // A lens held to one rider, in his own measure: over him, to his side and before him, looking at a point over and ahead of him
+  const besideOf = ({state: {spot, quaternion}}, over, side, ahead, lookOver, lookAhead, {eye, look, up}) => {
+    up.set(0, 1, 0).applyQuaternion(quaternion);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(quaternion);
+    eye.copy(spot).addScaledVector(up, over).addScaledVector(right, side);
+    eye.z += ahead;
+    look.copy(spot).addScaledVector(up, lookOver);
+    look.z += lookAhead;
+  };
+
   const camera = (t, {eye, look, up, riders}) => {
     const [start, name] = cuts.findLast(([at]) => at <= t) ?? cuts[0];
     const since = t - start;
@@ -347,29 +409,24 @@ export function buildStreetEvent({random, pulseList, beatPower, isTall, kit}, {f
       fov = 80;
       roll = 0.12;
     } else if (name === "tube") {
-      eye.set(ORIGIN, 2.6, z - 8.6 + since * 0.6);
-      look.set(ORIGIN, 4.5, z + 12);
-      fov = 76;
-      roll = since * 0.35 - 0.3;
+      // Close behind the middle rider, the tube turning round them
+      besideOf(riders[1], 1.15, 0.9 - since * 0.3, -3.2 + since * 0.4, 0.7, 2.5, {eye, look, up});
+      fov = 62;
+      roll = since * 0.3 - 0.2;
     } else if (name === "facing") {
-      eye.set(ORIGIN + 1.6, 2.0, z + 4.4 - since * 0.4);
-      look.set(ORIGIN, 3, z - 8);
-      fov = 74;
-      roll = -since * 0.25;
+      // Close before the first rider, looking back over him
+      besideOf(riders[0], 1.0, -1.1 + since * 0.5, 2.9 - since * 0.3, 0.9, -1.0, {eye, look, up});
+      fov = 60;
+      roll = -since * 0.2;
     } else if (name === "wall") {
       // Beside the middle rider, wherever on the wall he is
-      const {spot, quaternion} = riders[1].state;
-      const over = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion);
-      eye.copy(spot).addScaledVector(over, 1.1).addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(quaternion), 1.9);
-      eye.z += 2.2 - since * 1.2;
-      look.copy(spot).addScaledVector(over, 0.8);
-      up.copy(over);
-      fov = 60;
+      besideOf(riders[1], 1.0, 2.3, 1.6 - since, 0.7, 0, {eye, look, up});
+      fov = 56;
     } else if (name === "deep") {
-      eye.set(ORIGIN - 2, 6.5, z - 9.5 + since);
-      look.set(ORIGIN, 3, z + 4);
-      fov = 74;
-      roll = -0.4;
+      // High behind the last rider, close
+      besideOf(riders[2], 2.0, -1.0, -2.9 + since * 0.5, 0.4, 2.0, {eye, look, up});
+      fov = 64;
+      roll = -0.3;
     } else {
       eye.set(ORIGIN + 3 + since * 3, 3 + since * 2, z + 13);
       look.set(ORIGIN, 7, z - 6);

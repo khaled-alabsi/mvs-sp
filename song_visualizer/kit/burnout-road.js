@@ -133,7 +133,7 @@ function buildStrip(course, from, to, section, step = 2) {
 
 // Wet asphalt with broad patches and puddles that mirror, lane marks, kerbs with a line of light. Behind `gone` the road is bitten away.
 export function buildAsphalt(course) {
-  const shared = {gone: {value: -1e6}, kerb: {value: new THREE.Color(0x2a8cff)}, beat: {value: 0}, wet: {value: 1},
+  const shared = {gone: {value: -1e6}, kerb: {value: new THREE.Color(0x2a8cff)}, beat: {value: 0}, wet: {value: 1}, older: {value: 0},
                   mirrorMap: {value: null}, mirrorMatrix: {value: new THREE.Matrix4()}, planeY: {value: -999}};
   const buildRoadMaterial = (isTop) => {
     const material = new THREE.MeshStandardMaterial({color: isTop ? 0x1b1c22 : 0x24232a, roughness: 0.78, metalness: 0.05, side: THREE.DoubleSide, envMapIntensity: 0.35});
@@ -142,7 +142,7 @@ export function buildAsphalt(course) {
       shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRoad; varying vec3 vWorld, vUpWay;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoad = uv; vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vUpWay = normal;");
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vRoad; varying vec3 vWorld, vUpWay;
-        uniform float gone, beat, wet, planeY; uniform vec3 kerb; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix;\n${NOISE}`)
+        uniform float gone, beat, wet, planeY, older; uniform vec3 kerb; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix;\n${NOISE}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           float edge_ = vRoad.y - gone - (torn(vRoad * vec2(0.5, 0.45) + 3.0) - 0.5) * 7.0;
           if (edge_ < 0.0) discard;
@@ -187,8 +187,21 @@ export function buildAsphalt(course) {
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
           totalEmissiveRadiance += kerb * (1.0 - smoothstep(0.05, 0.05 + fine_, abs(abs(vRoad.x) - ${(HALF - 0.12).toFixed(2)}))) * (0.55 + beat * 1.6);
           totalEmissiveRadiance += vec3(1.3, 0.3, 0.03) * exp(-max(edge_, 0.0) * 1.8) * step(edge_, 4.0) * (0.3 + torn(vRoad * 1.7));
+          // Older tracks of the race cross the road: pairs of burnt lines that come from one side and leave by the other, still glowing
+          ${isTop ? `for (int old = 0; old < 3; old++) {
+            float long_ = 19.0 + float(old) * 6.0;
+            float turn_ = fract(vRoad.y / long_ + float(old) * 0.37);
+            float lot = chance2(vec2(floor(vRoad.y / long_ + float(old) * 0.37), float(old)));
+            // Each swings as a rider does: a long bend with a smaller weave in it, ragged at its edges
+            float middle = (turn_ - 0.5) * (30.0 + lot * 14.0) * (lot > 0.5 ? 1.0 : -1.0) + sin(turn_ * 9.0 + lot * 9.0) * 3.2
+                           + sin(turn_ * 23.0 + lot * 4.0) * 0.6 + (torn(vRoad * vec2(0.6, 0.9)) - 0.5) * 0.7;
+            float ragged = torn(vRoad * vec2(3.0, 1.3) + float(old));
+            float pair = exp(-pow((abs(vRoad.x - middle) - 0.55) / (0.07 + ragged * 0.11), 2.0));
+            totalEmissiveRadiance += vec3(1.1, 0.2, 0.02) * pair * older * smoothstep(0.25, 0.75, ragged) * 1.3;
+            diffuseColor.rgb *= 1.0 - pair * older * 0.5;
+          }` : ""}
           // What stands above mirrors in the wet: drawn out into long streaks on the rough asphalt, clear in a puddle
-          float level_ = step(abs(vWorld.y - planeY), 0.9) * smoothstep(0.93, 0.99, abs(vUpWay.y));
+          float level_ = smoothstep(2.6, 0.3, abs(vWorld.y - planeY)) * smoothstep(0.93, 0.99, abs(vUpWay.y));
           if (level_ > 0.0) {
             vec4 at_ = mirrorMatrix * vec4(vWorld, 1.0);
             vec2 uv_ = at_.xy / at_.w;
