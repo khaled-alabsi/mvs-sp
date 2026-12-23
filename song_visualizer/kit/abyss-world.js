@@ -3,7 +3,7 @@
 // Heights: the surface is at 0, the floor at FLOOR.
 import * as THREE from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
-import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
+import {mergeGeometries, mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
 import {fbm, loft, noise, paintGrime, paintTexture, readKeys, softDot} from "./abyss-common.js";
 import {clamp, mix, smooth} from "./song.js";
 
@@ -213,8 +213,76 @@ function sinkInWater(shader) {
     gl_FragColor.rgb = mix(gl_FragColor.rgb, murk, 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth));`);
 }
 
+// The water's light catches every edge, so wrecks, rocks and towers read as shapes in the murk. A fine grain of pits and growth, fixed
+// in the world, keeps a surface from looking flat close to the lens
+export const edgeColour = {value: new THREE.Color()};
+export function lightEdges(material, strength, grain = 1) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.edgeColour = edgeColour;
+    sinkInWater(shader);
+    shader.vertexShader = "varying vec3 vRough;\n" + shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+      vec4 rough_ = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        rough_ = instanceMatrix * rough_;
+      #endif
+      vRough = (modelMatrix * rough_).xyz;`);
+    shader.fragmentShader = "uniform vec3 edgeColour; varying vec3 vRough;\nfloat pit(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float n = dot(i, vec3(1.0, 57.0, 113.0)); vec4 a = fract(sin(vec4(n, n + 1.0, n + 57.0, n + 58.0)) * 43758.5453), b = fract(sin(vec4(n + 113.0, n + 114.0, n + 170.0, n + 171.0)) * 43758.5453); vec4 m = mix(a, b, f.z); vec2 k = mix(m.xz, m.yw, f.x); return mix(k.x, k.y, f.y); }\n"
+      + shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        float coarse = pit(vRough * 1.7), fine = pit(vRough * 6.5), dust = pit(vRough * 19.0);
+        diffuseColor.rgb *= mix(1.0, 0.35 + coarse * 0.55 + fine * 0.5 + dust * 0.35, ${grain.toFixed(2)});
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.7, 0.75, 0.95), smoothstep(0.62, 0.8, pit(vRough * 0.9 + 17.0)) * ${grain.toFixed(2)});`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        float grazing = pow(clamp(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += edgeColour * grazing * ${strength.toFixed(2)};
+        totalEmissiveRadiance += edgeColour * smoothstep(0.86, 0.95, pit(vRough * 8.0 + 5.0)) * 0.12 * ${grain.toFixed(2)};`);
+  };
+  material.customProgramCacheKey = () => "edge" + strength + "," + grain;
+  return material;
+}
+
+// Coral and small growth on the shelves: branching fans and knobbed clumps in warm and cold colours
+function buildCoral(spotList, random) {
+  const branches = [];
+  const grow = (from, way, long, wide, depth) => {
+    const to = from.clone().addScaledVector(way, long);
+    const bend = from.clone().lerp(to, 0.5).add(new THREE.Vector3((random() - 0.5) * long * 0.4, 0, (random() - 0.5) * long * 0.4));
+    branches.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, bend, to), 6, wide, 6));
+    branches.push(new THREE.SphereGeometry(wide * 1.5, 8, 6).translate(to.x, to.y, to.z));
+    if (depth <= 0) return;
+    for (let number = 0; number < 2 + (random() < 0.4 ? 1 : 0); number += 1) {
+      const next = way.clone().add(new THREE.Vector3((random() - 0.5) * 1.5, random() * 0.5, (random() - 0.5) * 1.5)).normalize();
+      grow(to, next, long * 0.74, wide * 0.68, depth - 1);
+    }
+  };
+  grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), 0.45, 0.085, 3);
+  const fan = mergeGeometries(branches);
+  const knob = mergeGeometries(Array.from({length: 26}, () => {
+    const [round, up] = [random() * 6.28, random()];
+    const flat = Math.sqrt(1 - up * up);
+    return new THREE.IcosahedronGeometry(0.1 + random() * 0.14, 2).translate(Math.cos(round) * flat * 0.42, up * 0.42, Math.sin(round) * flat * 0.42);
+  }));
+  const colours = [0xd8583a, 0xe0a040, 0x8a50c0, 0x30a89a, 0xc84878];
+  const group = new THREE.Group();
+  [fan, knob].forEach((shape, kind) => {
+    const mesh = new THREE.InstancedMesh(shape, lightEdges(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.6, emissive: 0x100806}), 0.5, 0.8), Math.floor(spotList.length / 2));
+    const stand = new THREE.Object3D();
+    for (let index = 0; index < mesh.count; index += 1) {
+      const [x, y, z] = spotList[index * 2 + kind];
+      stand.position.set(x, y, z);
+      stand.rotation.set((random() - 0.5) * 0.4, random() * 6.28, (random() - 0.5) * 0.4);
+      stand.scale.setScalar(0.5 + random() * random() * 2.2);
+      stand.updateMatrix();
+      mesh.setMatrixAt(index, stand.matrix);
+      mesh.setColorAt(index, new THREE.Color(colours[Math.floor(random() * colours.length)]));
+    }
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  });
+  return group;
+}
+
 // A rock of lumps: no two sides the same
-function rockShape(seed, detail = 4) {
+export function rockShape(seed, detail = 4) {
   const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, detail * 4).deleteAttribute("normal"), 1e-4);
   const spots = geometry.attributes.position;
   const spot = new THREE.Vector3();
@@ -245,15 +313,24 @@ function scatter(parent, geometry, material, count, placeAt) {
 
 // Weed that sways: ribbons standing on their places
 function buildWeed(spotList, random) {
-  const geometry = new THREE.PlaneGeometry(0.5, 1, 2, 12).translate(0, 0.5, 0);
-  const material = new THREE.MeshStandardMaterial({color: 0x2c5a30, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x06160c});
+  const geometry = new THREE.PlaneGeometry(0.5, 1, 6, 30).translate(0, 0.5, 0);
+  const leaf = paintTexture(64, 512, (pen, w, h) => {          // a midrib, side veins and ragged spots
+    paintGrime(pen, w, h, "#3c6a38", [["#14260f", 120, 4, 0.7], ["#8ab058", 90, 3, 0.6], ["#5a3a18", 40, 6, 0.6]], random);
+    pen.strokeStyle = "#a8cc70";
+    pen.lineWidth = 4;
+    pen.beginPath(); pen.moveTo(w / 2, 0); pen.lineTo(w / 2, h); pen.stroke();
+    pen.lineWidth = 1.5;
+    for (let y = 0; y < h; y += 17) for (const x of [0, w]) { pen.beginPath(); pen.moveTo(w / 2, y + 22); pen.lineTo(x, y); pen.stroke(); }
+  });
+  const material = new THREE.MeshStandardMaterial({map: leaf, bumpMap: leaf, bumpScale: 4, roughness: 0.45, side: THREE.DoubleSide, emissive: 0x06160c});
   const clock = {value: 0};
   material.onBeforeCompile = (shader) => {
     shader.uniforms.now = clock;
     shader.vertexShader = "uniform float now;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       float own = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z;
-      transformed.x *= 1.0 - position.y * 0.8;
-      transformed.x += sin(position.y * 7.0 + now * 1.3 + own) * 0.22 * position.y + position.y * position.y * sin(now * 0.6 + own) * 0.5;
+      transformed.x *= (1.0 - position.y * 0.8) * (0.8 + 0.3 * abs(sin(position.y * 31.0 + own)));          // a frilled edge
+      transformed.z += abs(position.x) * sin(position.y * 40.0 + own) * 0.5;
+      transformed.x +=sin(position.y * 7.0 + now * 1.3 + own) * 0.22 * position.y + position.y * position.y * sin(now * 0.6 + own) * 0.5;
       transformed.z += cos(position.y * 5.0 + now + own * 2.0) * 0.2 * position.y;`);
   };
   const mesh = new THREE.InstancedMesh(geometry, material, spotList.length);
@@ -416,18 +493,6 @@ export function buildWorld(random) {
     stone: new THREE.MeshStandardMaterial({map: rockSkin, bumpMap: rockSkin, bumpScale: 2.5, roughness: 0.8, color: 0xc8d4bc}),
     window: new THREE.MeshBasicMaterial({color: new THREE.Color(0.9, 2.2, 1.2), side: THREE.DoubleSide}),
   };
-  // The water's light catches every edge, so wrecks and rocks read as shapes in the murk
-  const edgeColour = {value: new THREE.Color()};
-  const lightEdges = (material, strength) => {
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.edgeColour = edgeColour;
-      sinkInWater(shader);
-      shader.fragmentShader = "uniform vec3 edgeColour;\n" + shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float grazing = pow(clamp(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);
-        totalEmissiveRadiance += edgeColour * grazing * ${strength.toFixed(2)};`);
-    };
-    material.customProgramCacheKey = () => "edge" + strength;
-  };
   lightEdges(parts.rock, 0.14);
   lightEdges(parts.wood, 0.42);
   lightEdges(parts.plank, 0.26);
@@ -445,6 +510,8 @@ export function buildWorld(random) {
 
   // The graveyard: wrecks and stone on shelves of rock at many depths
   const weedList = [];
+  const coralList = [];
+  const shelfList = [];
   const placeList = [];
   const growth = softDot();
   const addPlace = (thing, angle, far, y, turn, tilt = 0, scale = 1) => {
@@ -467,6 +534,11 @@ export function buildWorld(random) {
       const [round, out] = [random() * 6.28, Math.sqrt(random()) * 12 * scale];
       weedList.push([x + Math.cos(round) * out, y - 1.4, z + Math.sin(round) * out, 1.5 + random() * random() * 7]);
     }
+    shelfList.push({centre: shelf.position.clone(), wide: 14 * scale, high: 5 * scale});
+    for (let number = 0; number < 110; number += 1) {
+      const [round, out] = [random() * 6.28, Math.sqrt(random()) * 12.5 * scale];
+      coralList.push([shelf.position.x + Math.cos(round) * out, shelf.position.y + 5 * scale * Math.sqrt(Math.max(0, 1 - (out / (14 * scale)) ** 2)) * 0.72, shelf.position.z + Math.sin(round) * out]);
+    }
     placeList.push(new THREE.Vector3(x, y, z));
   };
   addPlace(buildWreck(parts, random), Math.PI * 1.32, 23, -108, 2.4, 0.16);
@@ -476,7 +548,7 @@ export function buildWorld(random) {
   addPlace(buildStone("horse", parts, random), Math.PI * 1.62, 23, -97, 0.2, -0.08, 1.15);
   addPlace(buildStone("shell", parts, random), Math.PI * 1.08, 22, -122, 0.5, 0.2, 1.1);
   addPlace(buildStone("columns", parts, random), Math.PI * 1.55, 27, -141, 0.1, 0.05);
-  addPlace(buildStone("horse", parts, random), Math.PI * 2.05, 29, -170, -0.9, 0.16, 1.3);
+  addPlace(buildStone("horse", parts, random), Math.PI * 2.05, 29, -154, -0.9, 0.16, 1.3);
   addPlace(buildStone("columns", parts, random), Math.PI * 1.2, 30, -76, 0.9, -0.1, 0.9);
 
   // The floor
@@ -556,17 +628,21 @@ export function buildWorld(random) {
     }
   }
   const weed = buildWeed(weedList, random);
-  group.add(weed);
+  group.add(weed, buildCoral(coralList, random));
   const smoke = buildSmoke(vents, random);
   group.add(smoke);
 
   const zone = newZone();
   const lava = new THREE.Color();
-  return {group, water, surface, rays, vents, placeList, wreckList, zone,
-    // `ventShine` follows the low sounds; `tear` 0 to 1 opens the floor
-    // `glow` 0 to 1 lights the water from below with the lava
-    show(t, {eye, flash, storm, boltTurn, boltShift, heatNow, tearNow, height, rayShine, glow = 0}) {
+  return {group, water, surface, rays, vents, placeList, wreckList, shelfList, zone,
+    // `heatNow` follows the low sounds; `tearNow` 0 to 1 opens the floor; `glow` 0 to 1 lights the water from below with the lava;
+    // `tints`: [{share, top, mid, bottom, light, rim}], the colours of a place that take over from those of the depth
+    show(t, {eye, flash, storm, boltTurn, boltShift, heatNow, tearNow, height, rayShine, glow = 0, tints = []}) {
       zoneAt(clamp(eye.y, FLOOR, 0), zone);
+      for (const tint of tints) {
+        if (tint.share <= 0) continue;
+        for (const name of ["top", "mid", "bottom", "light", "rim"]) zone[name].lerp(lava.set(tint[name]), tint.share);
+      }
       zone.bottom.lerp(lava.set(0xb83a06), glow * 0.85);
       zone.mid.lerp(lava.set(0x4a1008), glow * 0.7);
       edgeColour.value.copy(zone.rim).lerp(zone.top, 0.4);

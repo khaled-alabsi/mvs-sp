@@ -1,6 +1,7 @@
 // What lives and floats in the abyss: the glowing jellyfish and tube worms that are the equalizers, the shoal of silver fish, the calm guests
 // (turtle, ray, whale, octopus, lantern fish, a great bubble), and the diver's breath.
 import * as THREE from "three";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildGlow, loft, readKeys, softDot} from "./abyss-common.js";
 import {clamp, mix, smooth} from "./song.js";
 
@@ -22,6 +23,39 @@ export function buildRimMaterial(body = 0x050b12, rim = 0x4ab8d0, strength = 1) 
         vec3 colour = body * (0.6 + above * 1.2 + spots * 0.7) + rim * (edge * (0.25 + above) + above * above * 0.1) * strength;
         gl_FragColor = vec4(sunk(colour, length(vSeen)), 1.0);
       }`.replace("void main", "float viewMatrixUp(vec3 n) { return dot(n, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); }\n      void main")});
+}
+
+// A patterned hide with a rim of light: a dark back with rings and spots that shine, a pale belly, and, for an octopus, colour that
+// runs over it with the beat
+function buildSkinMaterial({back, belly, spot, rim, grain = 1}) {
+  return new THREE.ShaderMaterial({side: THREE.DoubleSide,
+    uniforms: {back: {value: new THREE.Color(back)}, belly: {value: new THREE.Color(belly)}, spot: {value: new THREE.Color(spot)}, rim: {value: new THREE.Color(rim)},
+               grain: {value: grain}, beat: {value: 0}, now: {value: 0}, fogColour: {value: new THREE.Color()}, fogThick: {value: 0.012}},
+    vertexShader: `varying vec3 vN, vSeen, vLocal, vUp;
+      void main() { vLocal = position; vec4 seen = modelViewMatrix * vec4(position, 1.0); vSeen = seen.xyz; vN = normalize(normalMatrix * normal);
+        vUp = normalize(mat3(modelViewMatrix) * vec3(0.0, 1.0, 0.0)); gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `uniform vec3 back, belly, spot, rim; uniform float grain, beat, now; varying vec3 vN, vSeen, vLocal, vUp; ${FOG_GLSL}
+      float chance(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float soft(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(chance(i), chance(i + vec3(1, 0, 0)), f.x), mix(chance(i + vec3(0, 1, 0)), chance(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(chance(i + vec3(0, 0, 1)), chance(i + vec3(1, 0, 1)), f.x), mix(chance(i + vec3(0, 1, 1)), chance(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      void main() {
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 p = vLocal * grain;
+        float marble = soft(p * 1.4) * 0.6 + soft(p * 4.0) * 0.3 + soft(p * 11.0) * 0.1;
+        float blot = soft(p * 2.2 + 11.0);
+        float ring = smoothstep(0.075, 0.02, abs(blot - 0.66));
+        float dot_ = smoothstep(0.74, 0.82, soft(p * 6.5 + 3.0));
+        float top = dot(n, vUp) * 0.5 + 0.5;
+        float under = smoothstep(0.05, -0.45, dot(vN, vUp));
+        vec3 colour = mix(back * (0.45 + marble * 1.3), belly * (0.6 + marble * 0.7), under);
+        float run = 0.5 + 0.5 * sin(p.y * 3.0 + p.x * 2.0 + p.z * 2.5 - now * 3.0);
+        colour = mix(colour, spot, clamp(ring * 0.9 + dot_ * 0.6, 0.0, 1.0) * (1.0 - under * 0.6) * (0.55 + beat * run * 0.9));
+        float facing = clamp(abs(dot(n, normalize(-vSeen))), 0.0, 1.0);
+        colour *= 0.35 + facing * 0.45 + top * 0.7;
+        colour += rim * pow(1.0 - facing, 2.2) * (0.6 + top) + vec3(pow(facing, 30.0) * 0.06) + spot * dot_ * beat * 0.5;
+        gl_FragColor = vec4(sunk(colour, length(vSeen)), 1.0);
+      }`});
 }
 
 // The equalizer of jellyfish: a ring of bells round the diver. Each listens to a band; its bell rises with it and its threads hang down to the same depth,
@@ -156,11 +190,56 @@ export function buildReef(count, random) {
       }`});
   const mesh = new THREE.InstancedMesh(shape, material, count * TUBES);
   mesh.frustumCulled = false;
-  const own = Array.from({length: count * TUBES}, (_, number) => ({
+  // Out of each tube's opening grows a crown of feathers that sways
+  const feathers = [];
+  const along = [];
+  for (let number = 0; number < 18; number += 1) {
+    const round = number / 18 * Math.PI * 2 + (number % 3) * 0.2;
+    const [spread, long] = [0.7 + (number % 3) * 0.35, 2.1 + (number % 2) * 0.7];
+    const plume = new THREE.PlaneGeometry(0.34, 1, 6, 14).translate(0, 0.5, 0).toNonIndexed();
+    const spots = plume.attributes.position;
+    for (let index = 0; index < spots.count; index += 1) {
+      const [across, v] = [spots.getX(index), spots.getY(index)];
+      const barb = 0.35 + 0.65 * Math.abs(Math.sin(v * 38 + Math.abs(across) * 22));       // barbs along the shaft
+      const out = Math.sin(spread * v * 1.25) * long * v + 0.12;
+      const up = Math.cos(spread * v) * long * v * 0.9;
+      const side = across * barb * (1 - v * v * 0.6) * 1.9;
+      spots.setXYZ(index, Math.cos(round) * out - Math.sin(round) * side, up, Math.sin(round) * out + Math.cos(round) * side);
+      along.push(v, Math.abs(across) * 6);
+    }
+    feathers.push(plume);
+  }
+  const plumeShape = mergeGeometries(feathers);
+  plumeShape.setAttribute("aAlong", new THREE.Float32BufferAttribute(along, 2));
+  plumeShape.setAttribute("aColour", new THREE.InstancedBufferAttribute(colours, 3));
+  plumeShape.setAttribute("aLive", new THREE.InstancedBufferAttribute(live, 1));
+  uniforms.now = {value: 0};
+  const plumes = new THREE.InstancedMesh(plumeShape, new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 aColour; attribute vec2 aAlong; attribute float aLive; uniform float now; varying vec3 vColour; varying vec2 vAlong; varying float vLive, vFar;
+      void main() {
+        vec3 p = position;
+        float own = instanceMatrix[3].x * 3.0 + instanceMatrix[3].z;
+        p.x += sin(now * 1.8 + own + p.y * 2.0) * 0.28 * aAlong.x * aAlong.x;
+        p.z += cos(now * 1.4 + own + p.y * 2.5) * 0.28 * aAlong.x * aAlong.x;
+        vec4 seen = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+        vColour = aColour; vAlong = aAlong; vLive = aLive; vFar = -seen.z;
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `varying vec3 vColour; varying vec2 vAlong; varying float vLive, vFar; uniform vec3 fogColour; uniform float fogThick;
+      void main() {
+        float shaft = smoothstep(0.35, 0.0, vAlong.y);
+        vec3 colour = mix(vColour, vec3(1.0, 0.85, 0.75), shaft * 0.5 + pow(vAlong.x, 3.0) * 0.5) * (0.05 + vLive * 0.17) * (0.35 + shaft * 0.65);
+        gl_FragColor = vec4(colour * exp(-pow(vFar * fogThick, 2.0)), 1.0);
+      }`}), count * TUBES);
+  plumes.frustumCulled = false;
+  const group = new THREE.Group();
+  group.add(mesh, plumes);
+  const tip = new THREE.Vector3();
+  const own =Array.from({length: count * TUBES}, (_, number) => ({
     x: (random() - 0.5) * 2.2, z: (random() - 0.5) * 2.2, high: number % TUBES === 0 ? 1 : 0.35 + random() * 0.5, wide: 0.55 + random() * 0.55, lean: (random() - 0.5) * 0.35}));
   const stand = new THREE.Object3D();
 
-  return {group: mesh, uniforms,
+  return {group, uniforms,
     set(clump, x, y, z, high, shine, colour) {
       for (let tube = 0; tube < TUBES; tube += 1) {
         const index = clump * TUBES + tube;
@@ -170,13 +249,59 @@ export function buildReef(count, random) {
         stand.scale.set(one.wide, high * one.high, one.wide);
         stand.updateMatrix();
         mesh.setMatrixAt(index, stand.matrix);
+        tip.set(0.18, 0.99, 0).applyMatrix4(stand.matrix);
+        stand.position.copy(tip);
+        stand.scale.setScalar(one.wide * 0.55 * Math.min(1, high * one.high));
+        stand.updateMatrix();
+        plumes.setMatrixAt(index, stand.matrix);
         colours.set([colour.r, colour.g, colour.b], index * 3);
         live[index] = shine;
       }
     },
-    finish() {
-      mesh.instanceMatrix.needsUpdate = true;
-      shape.attributes.aColour.needsUpdate = shape.attributes.aLive.needsUpdate = true;
+    finish(t) {
+      uniforms.now.value = t;
+      mesh.instanceMatrix.needsUpdate = plumes.instanceMatrix.needsUpdate = true;
+      for (const one of [shape, plumeShape]) one.attributes.aColour.needsUpdate = one.attributes.aLive.needsUpdate = true;
+    },
+  };
+}
+
+// The second equalizer of the open water: a ring of long living chains, bead on bead. Each listens to a band and lights and grows with it
+export function buildChains(count) {
+  const BEADS = 18;
+  // A bead is a clear skin with a bright heart, never a flat disc
+  const shape = new THREE.IcosahedronGeometry(0.34, 3);
+  const tints = new THREE.InstancedBufferAttribute(new Float32Array(count * BEADS * 3), 3);
+  shape.setAttribute("aTint", tints);
+  const beads = new THREE.InstancedMesh(shape, new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 aTint; varying vec3 vTint, vN, vSeen; void main() { vTint = aTint; vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      vSeen = seen.xyz; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * seen; }`,
+    fragmentShader: `varying vec3 vTint, vN, vSeen; void main() {
+      float facing = clamp(abs(dot(normalize(vN), normalize(-vSeen))), 0.0, 1.0);
+      vec3 colour = vTint * (pow(facing, 6.0) * 1.3 + pow(1.0 - facing, 2.0) * 0.6 + 0.08) + vec3(1.0) * pow(facing, 30.0) * dot(vTint, vec3(0.25));
+      gl_FragColor = vec4(colour * smoothstep(2.0, 6.0, length(vSeen)), 1.0); }`}), count * BEADS);
+  beads.frustumCulled = false;
+  const stand = new THREE.Object3D();
+  const colour = new THREE.Color();
+
+  return {group: beads,
+    // `place(number)`: {x, y, z, level, hue, fade} of a chain's foot
+    show(t, beat, place) {
+      for (let number = 0; number < count; number += 1) {
+        const {x, y, z, level, hue, fade} = place(number);
+        for (let bead = 0; bead < BEADS; bead += 1) {
+          const v = bead / (BEADS - 1);
+          const lit = smooth(v - 0.1, v + 0.02, level);
+          stand.position.set(x + Math.sin(t * 1.7 + bead * 0.5 + number) * 0.25 * v, y + bead * 0.62, z + Math.cos(t * 1.4 + bead * 0.45 + number) * 0.25 * v);
+          stand.rotation.set(t + bead, t * 0.7 + number, 0);
+          stand.scale.set(0.45 + lit * 0.55, (0.45 + lit * 0.55) * (bead % 2 ? 0.7 : 1.2), 0.45 + lit * 0.55).multiplyScalar(fade > 0.01 ? 1 : 0);
+          stand.updateMatrix();
+          beads.setMatrixAt(number * BEADS + bead, stand.matrix);
+          colour.setHSL((hue + v * 0.14) % 1, 0.92, 0.56).multiplyScalar((0.1 + lit * (0.9 + beat * 0.6)) * fade);
+          tints.setXYZ(number * BEADS + bead, colour.r, colour.g, colour.b);
+        }
+      }
+      beads.instanceMatrix.needsUpdate = tints.needsUpdate = true;
     },
   };
 }
@@ -312,14 +437,14 @@ function buildTurtle(material) {
 
 // A ray: one broad wing on each side that beats in a wave
 function buildRay(material) {
-  const [ROWS, AROUND] = [40, 30];
+  const [ROWS, AROUND] = [60, 40];
   const at = (v, angle, t) => {
     const x = (v * 2 - 1) * 4;
     const out = Math.abs(x) / 4;
     const front = 2.1 - 3.3 * out ** 1.25;                                                   // swept back to thin tips
     const back = mix(-1.9, -1.45, out) + 1.05 * Math.sin(Math.PI * out) ** 1.3 * (1 - out * 0.25);      // hollow behind each wing
     const z = mix(back, front, (Math.cos(angle) + 1) / 2);
-    const thick = Math.sin(angle) * (0.42 * Math.exp(-(x * x) * 1.3) + 0.05 * (1 - out));
+    const thick = Math.sin(angle) * (0.85 * Math.exp(-(x * x) * 0.75) + 0.16 * (1 - out));             // a full body in the middle
     return [x, thick + Math.sin(t * 2.4 - out * 2.4 + z * 0.5) * out ** 1.4 * 1.7, z];
   };
   const body = new THREE.Mesh(loft((v, angle) => at(v, angle, 0), ROWS, AROUND), material);
@@ -385,7 +510,30 @@ function buildOctopus(material) {
 // A lantern fish of our own: a deep head, a wide tail and a row of lights
 function buildLantern(material, dot) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(fishShape().scale(4.4, 2.9, 3.4), material);
+  const body = new THREE.Group();
+  const trunk = loft((v, angle) => {                     // deep in the head, narrow at the tail
+    const z = v * 3.6 - 1.6;
+    const radius = readKeys([[0, 0.07], [0.18, 0.16], [0.45, 0.6], [0.68, 0.86], [0.85, 0.72], [0.96, 0.4], [1, 0.02]], v);
+    return [Math.cos(angle) * radius * 0.58, Math.sin(angle) * radius + smooth(0.7, 1, v) * 0.06, z];
+  }, 50, 36);
+  body.add(new THREE.Mesh(trunk, material));
+  const fin = (spots) => {
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
+    shape.computeVertexNormals();
+    body.add(new THREE.Mesh(shape, material));
+  };
+  fin([0, 0, -1.45, 0, 0.72, -2.35, 0, 0.06, -1.95, 0, 0, -1.45, 0, 0.06, -1.95, 0, -0.72, -2.35]);
+  fin([0, 0.6, 0.6, 0, 1.3, -0.35, 0, 0.45, -0.3]);
+  fin([0, -0.55, 0.3, 0, -1.05, -0.45, 0, -0.35, -0.55]);
+  for (const half of [-1, 1]) {
+    fin([half * 0.45, -0.3, 0.9, half * 1.1, -0.75, 0.15, half * 0.45, -0.45, 0.35]);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(1.6, 1.3, 0.4)}));
+    eye.position.set(half * 0.36, 0.22, 1.45);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({color: 0x04060a}));
+    pupil.position.set(half * 0.49, 0.22, 1.5);
+    body.add(eye, pupil);
+  }
   group.add(body);
   for (let number = 0; number < 8; number += 1) {
     const light = buildGlow(dot, 0x8af0ff, 0.16, 0.9);
@@ -406,12 +554,29 @@ export function buildGuests(random) {
   const material = buildRimMaterial();
   const dot = softDot();
   const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), buildBubbleMaterial());
-  const guestDict = {whale: buildWhale(material), turtle: buildTurtle(material), ray: buildRay(material), octopus: buildOctopus(material), lantern: buildLantern(material, dot),
+  const skins = {ray: buildSkinMaterial({back: 0x1c3a52, belly: 0xa8c0c4, spot: 0x8ff0e0, rim: 0x58c8ff}),
+                 lantern: buildSkinMaterial({back: 0x39305c, belly: 0xc09a80, spot: 0xffc860, rim: 0x70e0ff, grain: 2.4}),
+                 octopus: buildSkinMaterial({back: 0x7a2038, belly: 0xd88a80, spot: 0xffb060, rim: 0x70b8ff})};
+  const guestDict = {whale: buildWhale(material), turtle: buildTurtle(material), ray: buildRay(skins.ray), octopus: buildOctopus(skins.octopus), lantern: buildLantern(skins.lantern, dot),
                      bubble: {group: bubble, animate(t) { bubble.material.uniforms.now.value = t; }}};
   const group = new THREE.Group();
   for (const guest of Object.values(guestDict)) group.add(guest.group);
+  const colour = new THREE.Color();
 
-  return {group, material, guestDict};
+  return {group, material, guestDict,
+    // The patterned ones: the beat lights their spots, and the octopus turns its colour with every beat
+    show(t, {beat, number, fogColour, fogThick}) {
+      for (const skin of Object.values(skins)) {
+        skin.uniforms.now.value = t;
+        skin.uniforms.beat.value = beat;
+        skin.uniforms.fogColour.value.copy(fogColour);
+        skin.uniforms.fogThick.value = fogThick * 0.7;
+      }
+      const hue = [0.96, 0.08, 0.78, 0.52][((number >> 1) % 4 + 4) % 4];
+      skins.octopus.uniforms.back.value.setHSL(hue, 0.7, 0.2 + beat * 0.12);
+      skins.octopus.uniforms.spot.value.copy(colour.setHSL((hue + 0.45) % 1, 0.9, 0.62));
+    },
+  };
 }
 
 // A bubble of air: clear in the middle, silver at the rim, with the light above and the diver's lamp mirrored in it

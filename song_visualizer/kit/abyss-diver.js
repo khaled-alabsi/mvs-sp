@@ -349,38 +349,34 @@ export function buildDiver(random) {
 
 // The cut air hose: rings of rubber and wire along a line that trails from the helmet and waves
 export function buildHose(diver) {
-  const COUNT = 110;
-  const shape = new THREE.CylinderGeometry(0.058, 0.058, 0.085, 10, 1, true).rotateX(Math.PI / 2);
-  const rubber = new THREE.InstancedMesh(shape, diver.parts.leather, COUNT);
-  const wire = new THREE.InstancedMesh(new THREE.TorusGeometry(0.062, 0.008, 6, 12), diver.parts.lead, COUNT);
-  const end = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.16, 12).rotateX(Math.PI / 2), diver.parts.trim);
+  const RINGS = 1300;
+  const shape = new THREE.CylinderGeometry(0.058, 0.058, 0.1, 10, 1, true).rotateX(Math.PI / 2);
+  const coil = new THREE.TorusGeometry(0.062, 0.009, 6, 12);
   const group = new THREE.Group();
-  group.add(rubber, wire, end);
-  rubber.frustumCulled = wire.frustumCulled = false;
-  const curve = new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map(() => new THREE.Vector3()), false, "centripetal");
   const spot = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   const stand = new THREE.Object3D();
-  const free = new THREE.Vector3();
-
-  return {group, end,
-    // `trail`: the direction the free end is pulled to; `floorY`: the hose does not go below it
-    show(t, trail, floorY) {
-      const [start, back] = [curve.points[0], curve.points[1]];
-      diver.helmet.updateWorldMatrix(true, false);
-      diver.helmet.localToWorld(start.set(0, 0.62, -0.6));
-      diver.helmet.localToWorld(back.set(0.1, 0.55, -1.5));
-      free.copy(trail).normalize();
-      for (let number = 2; number < 5; number += 1) {
-        const far = (number - 1) * 2.1;
-        curve.points[number].copy(back).addScaledVector(free, far);
-        curve.points[number].x += Math.sin(t * 1.1 - number * 1.4) * 0.55 * (number - 1) * 0.6;
-        curve.points[number].z += Math.cos(t * 0.8 - number * 1.1) * 0.5 * (number - 1) * 0.6;
-        curve.points[number].y = Math.max(floorY + 0.15, curve.points[number].y + Math.sin(t * 0.9 - number) * 0.25);
-      }
-      curve.updateArcLengths();
-      for (let index = 0; index < COUNT; index += 1) {
-        const share = index / (COUNT - 1);
+  // One length of hose along the line through its points; its last metre of rings is frayed where it is torn
+  const buildPiece = () => {
+    const rubber = new THREE.InstancedMesh(shape, diver.parts.leather, RINGS);
+    const wire = new THREE.InstancedMesh(coil, diver.parts.lead, RINGS);
+    const fray = new THREE.Group();
+    for (let number = 0; number < 6; number += 1) {          // strands of wire that stick out of a torn end
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.22, 5).translate(0, 0.11, 0).rotateX(Math.PI / 2), diver.parts.lead);
+      strand.position.set(Math.cos(number) * 0.04, Math.sin(number) * 0.04, 0);
+      strand.rotation.set(Math.sin(number * 2.3) * 0.7, Math.cos(number * 3.1) * 0.7, 0);
+      fray.add(strand);
+    }
+    group.add(rubber, wire, fray);
+    rubber.frustumCulled = wire.frustumCulled = false;
+    return (points, isTornAtStart) => {
+      rubber.visible = wire.visible = fray.visible = Boolean(points);
+      if (!points) return;
+      const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
+      curve.arcLengthDivisions = 400;
+      const count = Math.min(RINGS, Math.ceil(curve.getLength() / 0.085));
+      for (let index = 0; index < count; index += 1) {
+        const share = index / Math.max(1, count - 1);
         curve.getPointAt(share, spot);
         curve.getTangentAt(share, ahead);
         stand.position.copy(spot);
@@ -389,9 +385,20 @@ export function buildHose(diver) {
         rubber.setMatrixAt(index, stand.matrix);
         wire.setMatrixAt(index, stand.matrix);
       }
+      rubber.count = wire.count = count;
       rubber.instanceMatrix.needsUpdate = wire.instanceMatrix.needsUpdate = true;
-      end.position.copy(stand.position);
-      end.quaternion.copy(stand.quaternion);
+      fray.position.copy(isTornAtStart ? points[0] : points.at(-1));
+      fray.lookAt(isTornAtStart ? points[1].clone().multiplyScalar(-1).addScaledVector(points[0], 2) : points.at(-1).clone().multiplyScalar(2).sub(points.at(-2)));
+    };
+  };
+  const lower = buildPiece();
+  const upper = buildPiece();
+
+  return {group,
+    // `main`: the points from the helmet to the end of what still hangs on him; `loose`: what is torn off and drifts away, from its torn end
+    show(main, loose) {
+      lower(main, false);
+      upper(loose, true);
     },
   };
 }
