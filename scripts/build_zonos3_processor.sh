@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds Zyphra's ZONOS3-Mini server for the processor (servers/ggml of its source), for a Linux computer with no NVIDIA card.
-# It needs curl, patch, a C++ compiler, cmake, ninja and Rust's cargo.
+# It needs curl, patch, a C++ compiler, cmake, ninja, Rust's cargo and git (Zyphra's build looks for git and calls it for nothing).
 #
 # Usage: scripts/build_zonos3_processor.sh <folder>
 # Then set in settings/playbook.local.json, under narration.zonos3:

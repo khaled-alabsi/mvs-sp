@@ -7,7 +7,7 @@
 
 # Zyphra's voice server, built for the processor
 FROM docker.io/library/python:3.12-slim-bookworm AS voice
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl g++ patch && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl g++ git patch && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir cmake==4.5.1 ninja==1.13.2
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
 COPY scripts/build_zonos3_processor.sh /build/
