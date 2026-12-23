@@ -3,8 +3,9 @@
 import * as THREE from "three";
 import {LANDS, SIZE, landHeight} from "./burningmap-field.js";
 
-const PIXELS = 2048;
-const at = (value) => (value / SIZE + 0.5) * PIXELS;           // from the sheet's measure to the picture's
+const PIXELS = 2048;                      // the measure the drawing is told in
+const SHARP = 1.75;                       // so many dots of the picture to one of that measure, for hard lines close up
+const at =(value) => (value / SIZE + 0.5) * PIXELS;           // from the sheet's measure to the picture's
 const INK = "#3a200e";
 
 function drawRoad(pen, random, from, way, long) {
@@ -263,8 +264,9 @@ export function buildInk(random) {
   return [...LANDS, "titled"].map((kind, number) => {
     const land = number % LANDS.length;                       // the last picture: the hills once more, with the title on them
     const canvas = document.createElement("canvas");
-    Object.assign(canvas, {width: PIXELS, height: PIXELS});
+    Object.assign(canvas, {width: PIXELS * SHARP, height: PIXELS * SHARP});
     const pen = canvas.getContext("2d");
+    pen.scale(SHARP, SHARP);
     if (kind !== "blank") {
       drawFine(pen, random);
       drawLand(pen, random, land);
@@ -279,7 +281,7 @@ export function buildInk(random) {
     }
     if (land === 0) {
       pen.fillStyle = INK;
-      pen.font = "italic 46px Georgia";
+      pen.font = "italic 34px Georgia";
       pen.textAlign = "center";
       pen.clearRect(at(22) - 150, at(-12) - 50, 300, 70);
       pen.fillText("the old town", at(22), at(-12));
@@ -300,7 +302,7 @@ export function buildInk(random) {
       drawSeal(pen, random, -18, 24);
     }
     const texture = new THREE.CanvasTexture(canvas);
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
     texture.flipY = false;
     return texture;
   });
