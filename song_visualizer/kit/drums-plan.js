@@ -104,7 +104,9 @@ export function planSong(song, random) {
   }
 
   // 5. The light of each stretch
-  const lookList = [[0, "steel"], [24, "torch"], [47, "magenta"], [73, "white"], [flood.from, "ruby"], [flood.to - 0.6, "ice"], [121, "gold"], [132.4, "void"], [138, "storm"],
+  // the magenta stretch is long for one hue: it changes on a bar near its middle to white searchlights and blue shadows
+  const barAt = (from, near) => { const first = before(beatTimes, from) + 1; return beatTimes[first + 4 * Math.round((before(beatTimes, near) - first) / 4)]; };
+  const lookList = [[0, "steel"], [24, "torch"], [47, "magenta"], [barAt(47, 60), "search"], [73, "white"],[flood.from, "ruby"], [flood.to - 0.6, "ice"], [121, "gold"], [132.4, "void"], [138, "storm"],
                     [march.from, "march"], [titan.from, "titan"], [endAt, "ash"]].sort((one, two) => one[0] - two[0]);
   function lookAt(t) {
     const place = Math.max(0, lookList.findLastIndex(([second]) => second <= t));

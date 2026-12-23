@@ -7,7 +7,9 @@ import {DRUM} from "./drums-rig.js";
 
 // `behind` is the picture of everything that is not a splash or a jet, drawn first: the glass bends it
 export const LIQUID_UNIFORMS = {time: {value: 0}, fogColour: {value: new THREE.Color(0x102030)}, fogThick: {value: 0.002}, glowUp: {value: 1},
-                                behind: {value: null}, seenSize: {value: new THREE.Vector2(1, 1)}};
+                                behind: {value: null}, seenSize: {value: new THREE.Vector2(1, 1)},
+                                // `within` is the picture of the drummers who stand in the wave of the flood, on clear ground; `peopled` whether there are any
+                                within: {value: null}, peopled: {value: 0}};
 
 const NOISE = `
   float lc(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -236,6 +238,7 @@ export function buildCrowns(count, {around = 120, up = 14, drops = 44} = {}) {
         float lift = 6.0 + other * 9.0;
         float y = high * (0.55 + other * 0.5) + lift * a - 19.0 * a * a;
         vec3 flight = normalize(vec3(cos(angle) * speed * 0.55, lift - 38.0 * a, sin(angle) * speed * 0.55));
+        size *= clamp(length((modelViewMatrix * instanceMatrix * vec4(cos(angle) * r, y, sin(angle) * r, 1.0)).xyz) / 36.0, 0.5, 1.0);
         place = vec3(cos(angle) * r, y, sin(angle) * r) + drawn(position, flight) * size * aPower;
         normal_ = position;
         vSkin = vec2(0.0); vTop = 0.6;
@@ -256,11 +259,11 @@ export function buildCrowns(count, {around = 120, up = 14, drops = 44} = {}) {
         torn = 1.0 - smoothstep(open_, open_ + 0.09, thin);
       }
       float heat = vDrop > 0.5 ? 0.45 : clamp(1.0 - vTop * 0.9 - vAge * 1.2, 0.0, 1.0);
-      vec4 lit = glass(normalize(vNormal_ + vec3(1e-6)), vSeen, heat, vDrop > 0.5 ? 0.35 : clamp(vTop * 0.8 + vAge, 0.0, 1.0), vSkin * 2.0, vDrop > 0.5 ? 1.0 : 0.92);
+      vec4 lit = glass(normalize(vNormal_ + vec3(1e-6)), vSeen, heat, vDrop > 0.5 ? 0.9 : clamp(vTop * 0.8 + vAge, 0.0, 1.0), vSkin * 2.0, vDrop > 0.5 ? 0.78 : 0.92);
       lit.rgb += vec3(1.1, 0.14, 0.02) * torn * 0.8;
       if (vDrop > 0.5) {
         float middle = abs(dot(normalize(vNormal_ + vec3(1e-6)), normalize(-vSeen)));
-        lit.rgb = lit.rgb * (0.35 + 0.65 * middle) + vec3(1.3, 0.12, 0.05) * pow(middle, 7.0) + vec3(1.0, 0.16, 0.04) * smoothstep(0.4, 0.62, vAge);
+        lit.rgb = lit.rgb * (0.22 + 0.78 * middle * middle) + vec3(1.7, 0.75, 0.5) * pow(middle, 48.0);
       }
       gl_FragColor = lit * vFade;
     }`);
@@ -311,6 +314,8 @@ export function buildColumns(count) {
         float size = (0.025 + 0.15 * share * share * share * share) * (1.0 - 0.6 * spent) * (1.0 - smoothstep(0.95, 1.0, T / flight_)) * step(0.2, y) * smoothstep(0.6, 2.5, aHigh);
         vec3 flight = normalize(speed);
         float along = dot(position, flight);
+        // one that passes close to the lens stays small in the picture
+        size *= clamp(length((modelViewMatrix * instanceMatrix * vec4(cos(angle) * r, y, sin(angle) * r, 1.0)).xyz) / 36.0, 0.5, 1.0);
         // drawn into a streak: narrow across, long along its way, and longest behind
         float long_ = 0.6 + length(speed) * (along < 0.0 ? 0.34 : 0.1) + spent * 1.6;
         float thick = along < 0.0 ? 1.0 + along * 0.75 : 1.0;
@@ -326,6 +331,9 @@ export function buildColumns(count) {
     void main() {
       float torn = 0.0;
       if (vDrop < 0.5) {      // the upper part is torn into upright threads with nothing between them
+        // in the whole lower part only the outer side is drawn (this mesh winds inwards): the far side, blended through
+        // the near one only in the rings drawn before it, striped the foot like a ladder
+        if (gl_FrontFacing && vUp < 0.55) discard;
         float holes = grain(vSkin * vec2(2.6, 0.45)) * 0.68 + grain(vSkin * vec2(5.0, 1.7)) * 0.32;
         float open_ = (vUp - 0.5) * 1.25 + (vWhich > 0.5 ? 0.14 : 0.0);
         if (holes < open_) discard;
@@ -334,14 +342,18 @@ export function buildColumns(count) {
       // lit from below by its drum: hottest at the foot, and a pulse of light runs up it
       float pulse = pow(0.5 + 0.5 * sin(vUp * 17.0 - time * 15.0 + vWhich), 4.0);
       float heat = vDrop > 0.5 ? (1.0 - vUp) * 0.45 : clamp(1.08 - vUp * 2.3 + pulse * 0.25, 0.0, 1.0);
-      vec4 lit = glass(normalize(vNormal_ + vec3(1e-6)), vSeen, heat, vDrop > 0.5 ? 0.45 : smoothstep(0.25, 0.9, vUp), vSkin * 1.4, 0.98);
+      // bubbles only in the thick stream: on the thin strands their cells would line up as rows of dots
+      vec4 lit = glass(normalize(vNormal_ + vec3(1e-6)), vSeen, heat, vDrop > 0.5 ? 0.5 : smoothstep(0.25, 0.9, vUp),
+                       vDrop > 0.5 || vWhich > 0.5 ? vec2(0.0) : vSkin * 1.4, vDrop > 0.5 ? 0.92 : 0.98);
       lit.rgb += vec3(0.8, 0.02, 0.02) * torn * 0.5;
-      if (vDrop > 0.5) {      // a drop gathers the light into a point of its own and is dark round its edge
+      if (vDrop > 0.5) {      // a drop is clear, dark round its edge, with one bright spot
         float middle = abs(dot(normalize(vNormal_ + vec3(1e-6)), normalize(-vSeen)));
-        lit.rgb = lit.rgb * (0.35 + 0.65 * middle) + vec3(1.5, 0.16, 0.05) * pow(middle, 7.0) + vec3(1.6, 0.42, 0.06) * vWhich;
+        lit.rgb = lit.rgb * (0.3 + 0.7 * middle) + vec3(0.2, 0.003, 0.008) * middle + vec3(1.7, 0.75, 0.5) * pow(middle, 40.0) + vec3(1.2, 0.3, 0.05) * vWhich * middle;
       }
       gl_FragColor = lit;
     }`);
+  // the nearest sheet of a jet hides those behind it: blended in the order of the mesh they striped it like a ladder
+  material.depthWrite = true;
   const mesh = instanced(geometry, material, count, ["aHigh", "aSeed"]);
   mesh.renderOrder = 2;
 
@@ -365,10 +377,10 @@ export function buildFlood(camera) {
       vec4 seen = modelViewMatrix * vec4(x, y, z, 1.0);
       vSeen = seen.xyz; gl_Position = high > 0.05 ? projectionMatrix * seen : vec4(2.0, 2.0, 2.0, 1.0);
     }`, `${NOISE}${RUBY}
-    uniform float flowing; varying vec3 vSeen, vAt; varying float vUp, vSpike;
+    uniform float flowing, peopled; uniform sampler2D within; uniform vec2 seenSize; varying vec3 vSeen, vAt; varying float vUp, vSpike;
     void main() {
       vec3 n = normalize(cross(dFdx(vSeen), dFdy(vSeen)) + vec3(1e-7));
-      float run = ln(vec3(vAt.x * 0.22, vAt.y * 0.035 - flowing * 1.6, 1.0)) * 0.65 + ln(vec3(vAt.x * 0.8, vAt.y * 0.11 - flowing * 3.0, 5.0)) * 0.35;
+      float run= ln(vec3(vAt.x * 0.22, vAt.y * 0.035 - flowing * 1.6, 1.0)) * 0.65 + ln(vec3(vAt.x * 0.8, vAt.y * 0.11 - flowing * 3.0, 5.0)) * 0.35;
       vec3 bent = normalize(n + vec3((ln(vec3(vAt.xy * 0.3, flowing)) - 0.5) * 0.7, (ln(vec3(vAt.yx * 0.27, flowing + 9.0)) - 0.5) * 0.7, 0.0));
       vec3 colour = ruby(bent, vSeen, smoothstep(0.35, 0.75, run)) * (0.75 + 0.5 * run);
       colour += vec3(1.7, 0.12, 0.05) * smoothstep(0.82, 1.0, vUp) * (0.35 + vSpike) + vec3(1.4, 0.6, 0.55) * smoothstep(0.78, 0.83, run) * 0.45;
@@ -376,7 +388,21 @@ export function buildFlood(camera) {
       float shaft = pow(max(0.0, sin(vAt.x * 0.11 + sin(vAt.x * 0.031) * 4.0 + vAt.y * 0.06 + flowing)), 9.0) * smoothstep(0.05, 0.9, vUp);
       colour += vec3(1.1, 0.24, 0.1) * shaft * 0.75;
       float edge = 1.0 - abs(dot(bent, normalize(-vSeen)));
-      gl_FragColor =vec4(faded(colour, vSeen), clamp(${back ? "0.45" : "0.66"} + edge * 0.3 + smoothstep(0.85, 1.0, vUp) * 0.2, 0.0, 0.95));
+      float alpha = clamp(${back ? "0.45" : "0.66"} + edge * 0.3 + smoothstep(0.85, 1.0, vUp) * 0.2, 0.0, 0.95);
+      colour = faded(colour, vSeen);
+      ${back ? "" : `// the drummers who stand in the wave, seen through it: their edges soft and swimming, the liquid glowing round them
+      vec2 at = gl_FragCoord.xy / seenSize + vec2(sin(vAt.y * 0.5 + flowing * 9.0), cos(vAt.x * 0.31 - flowing * 7.0)) * 0.0016;
+      vec4 soft_ = texture2D(within, at);
+      for (int tap = 0; tap < 6; tap++) soft_ += texture2D(within, at + vec2(cos(float(tap) * 1.0472), sin(float(tap) * 1.0472)) * 1.3 * (seenSize.y / 1080.0) / seenSize);
+      soft_ *= peopled / 7.0;
+      // light comes from behind them: the liquid round a figure is bright, the figure dark in it, only its slit and its drum burn
+      float behind_ = peopled * (1.0 - smoothstep(0.68, 0.94, vUp));
+      colour = mix(colour, vec3(0.85, 0.075, 0.03) * (0.75 + 0.5 * run), behind_ * 0.8);
+      vec3 figure = soft_.rgb / max(soft_.a, 0.001);
+      figure = figure * vec3(0.3, 0.05, 0.05) + max(figure - 0.9, 0.0) * vec3(1.1, 0.5, 0.4) + vec3(0.025, 0.0, 0.004);
+      colour = mix(colour, figure, soft_.a * 0.96);
+      alpha = max(max(alpha, soft_.a * 0.98), behind_ * 0.9);`}
+      gl_FragColor = vec4(colour, alpha);
     }`, uniforms);
   for (const back of [true, false]) {
     const wall = new THREE.Mesh(sheet, wallShader(back));

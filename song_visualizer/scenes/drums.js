@@ -28,6 +28,7 @@ const LOOKS = {
   steel: {zenith: 0x040a18, horizon: 0x2d5b84, cloud: 0x0c1a2e, lit: 0x5b8fbe, haze: 0.0034, key: [0xdcecff, 2.4], sun: [0.55, 0.85, 0.65], back: [0x7fc4ff, 3.2], hemi: [0x6f92c0, 0x181418, 0.9], rim: 0x1b4d78, ember: 0x9fc8ff, red: 1, torch: 1},
   torch: {zenith: 0x0b0a1a, horizon: 0x8a3f1c, cloud: 0x1f1420, lit: 0xd0743a, haze: 0.0033, key: [0xffd8a8, 2.8], sun: [0.55, 0.85, 0.65], back: [0x5aa0ff, 2.8], hemi: [0x6a6a88, 0x2a160c, 0.85], rim: 0x6a2c0a, ember: 0xff7a20, red: 1, torch: 1},
   magenta: {zenith: 0x10061c, horizon: 0x8c2a7a, cloud: 0x24102e, lit: 0xd255b0, haze: 0.0036, key: [0xfff0fa, 2.4], sun: [0.55, 0.85, 0.65], back: [0xff5ad0, 3.6], hemi: [0x8a60b0, 0x1c0c20, 0.9], rim: 0x5c1a62, ember: 0xff5ac0, red: 1, torch: 1},
+  search: {zenith: 0x010312, horizon: 0x10246a, cloud: 0x050a2a, lit: 0x4666c0, haze: 0.0031, key: [0xf2f6ff, 2.2], sun: [0.55, 0.85, 0.65], back: [0xf6faff, 4.4], hemi: [0x2438b0, 0x030520, 0.95], rim: 0x2c4cb4, ember: 0xcfe0ff, red: 1.15, torch: 0.1},
   white: {zenith: 0x070b14, horizon: 0x66768c, cloud: 0x151b28, lit: 0xaebbd0, haze: 0.0034, key: [0xf4f7ff, 2.4], sun: [0.55, 0.85, 0.65], back: [0xdfe9ff, 3.6], hemi: [0x8c9ab4, 0x1c1a1c, 0.85], rim: 0x3c4a62, ember: 0xdfe8ff, red: 1, torch: 1},
   ruby: {zenith: 0x14030a, horizon: 0x8a1626, cloud: 0x24060e, lit: 0xd23a40, haze: 0.0030, key: [0xffd0c8, 2.8], sun: [0.55, 0.85, 0.65], back: [0xff4a50, 3.6], hemi: [0x9a4a5a, 0x22060a, 0.9], rim: 0x6a0c14, ember: 0xff4040, red: 1.3, torch: 0.6},
   // ice blue night, the drums the only red
@@ -180,12 +181,6 @@ export function buildDrums({renderer, song, random}) {
     return mesh;
   });
 
-  const swimmers = new THREE.InstancedMesh(buildTiny(false), new THREE.MeshBasicMaterial({color: 0x1c0002, fog: false, transparent: true, opacity: 0.72, depthWrite: false}), 23);
-  swimmers.renderOrder = 6;                        // over the wave's two sheets, so that they read as shapes within it
-  swimmers.frustumCulled = false;
-  swimmers.count = 0;
-  scene.add(swimmers);
-
   const nearSkins = buildSkins(72, 40, 72);
   const farSkins = buildSkins(900, 8, 20);
   const crowns = buildCrowns(520);
@@ -252,7 +247,8 @@ export function buildDrums({renderer, song, random}) {
 
   // ---------- the titan, what passes before him, the far lights, the litter of the yard ----------
   plan.titanZ = -34;
-  const titan = buildTitan(metal, buildRandom(seed + 7));
+  const moonUniforms = {rimColour: {value: new THREE.Color()}};
+  const titan = buildTitan(metal, buildIronMaterial(moonUniforms), buildRandom(seed + 7));
   titan.position.set(0, 0, plan.titanZ);
   const birds = buildBirds(buildRandom(seed + 8));
   const farLights = buildFarLights(army.filter((one, number) => !one.yard && number % 2 === 0), buildRandom(seed + 9));
@@ -264,6 +260,13 @@ export function buildDrums({renderer, song, random}) {
   const drumLight = new THREE.PointLight(0xff2a0c, 0, 520, 1.0);
   drumLight.position.copy(TITAN_DRUM.centre).addScaledVector(TITAN_DRUM.normal, 46).add(new THREE.Vector3(-20, 0, plan.titanZ));
   scene.add(drumLight);
+
+  // ---------- the drummers in the wave of the flood: drawn alone on a layer of their own, and seen through it ----------
+  const waveTroop = buildTroop(buildPartDict(false), 30, {shadow: false});
+  const waveSkins = buildSkins(30, 8, 20);
+  scene.add(waveSkins);
+  for (const part of [...waveTroop.children, waveSkins]) part.layers.set(1);
+  const clearBefore = new THREE.Color();
 
   // ---------- the light of the jets: seen bent through the glass, thrown on the floor, and on the iron round them ----------
   const drawn = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -278,6 +281,9 @@ export function buildDrums({renderer, song, random}) {
   pools.renderOrder = 1;
   const jetLights = [-1, 1].map((side) => Object.assign(new THREE.PointLight(0xff4a14, 0, 75, 1.3), {userData: {side}}));
   scene.add(pools, ...jetLights);
+  const within = new THREE.WebGLRenderTarget(behind.width, behind.height, {type: THREE.HalfFloatType});
+  LIQUID_UNIFORMS.within.value = within.texture;
+  for (const light of [hemi, key, back, lamp, torch, drumLight, ...jetLights]) light.layers.enable(1);
 
   // ---------- sparks where the first drummer strikes ----------
   const sparkList = [];
@@ -447,8 +453,11 @@ export function buildDrums({renderer, song, random}) {
     const leadLeft = strikes.findIndex((second) => second > t) % 2 === 0;
     // the light goes out while he gathers himself, long before the first blow, shorter before the others
     const dark = next < 1e8 ? (isFirst ? smooth(titanEvent.gatherFrom, next - 0.4, t) * 0.8 : rise * 0.45) : 0;
-    return {lift: [raised * (leadLeft ? 1 : 0.22), raised * (leadLeft ? 0.22 : 1)],sink: rise * (1 - down) + Math.exp(-(t - last) * 4) * 0.7,
-            strike: t - last, shine: 1 - dark, swell: next < 1e8 ? rise : 0, last};
+    // between two blows the leading arm starts low and travels the whole way; the other stays down, and the trunk follows late
+    const lead = isFirst ? raised : mix(0.05, 1, rise) * (1 - down), other = (isFirst ? raised * 0.22 : mix(0.24, 0.1, rise)) * (1 - down);
+    const late = smooth(0.2, 1, coming) * (1 - down) * 0.5;
+    return {lift: leadLeft ? [lead, other] : [other, lead], sink: rise * (1 - down) + Math.exp(-(t - last) * 4) * 0.7,
+            turnBy: leadLeft ? -late : late, strike: t - last, shine: 1 - dark, swell: next < 1e8 ? rise : 0, last};
   }
 
   // ---------- one frame ----------
@@ -644,6 +653,26 @@ export function buildDrums({renderer, song, random}) {
     }
     for (const mesh of tinyList) mesh.instanceMatrix.needsUpdate = true;
 
+    // two rows of tall drummers stand in the wave, on their feet and drumming: drawn apart and seen through the liquid
+    const inWave = flooding && floodState.high > 4;
+    LIQUID_UNIFORMS.peopled.value = inWave ? 1 : 0;
+    waveTroop.start();
+    waveSkins.start();
+    for (let number = 0; number < 16 && inWave; number += 1) {
+      const row = number % 2, odd = (Math.floor(number / 2) + beat.place) % 2, kind = Math.floor(number / 2) % 3;
+      const phase = Math.min(1, beat.age / (60 / 136));
+      const lift = phase < 0.78 ? smooth(0, 0.78, phase) : 1 - ((phase - 0.78) / 0.22) ** 2;
+      const hand = {lift: [lift * (odd ? 1 : 0.4), lift * (odd ? 0.4 : 1)]};
+      // wide apart, so that each figure has liquid and light all round it
+      root.compose(vector.set((Math.floor(number / 2) - 3.75) * 52 + row * 26, 7 + row * 6, hz - 76 - row * 60), quaternion.identity(), scale.setScalar(2.7));
+      const list = troopPose(kind, 10, 2.7 + odd * 0.001, 0, hand, walk);
+      waveTroop.put(kind, list, root, 1, kind);
+      matrix.multiplyMatrices(root, list[13]);
+      waveSkins.put(matrix, {aAge: beat.age, aPower: 1, aWake: 1});
+    }
+    waveTroop.finish();
+    waveSkins.finish();
+
     // the first drummer, always with all its parts
     const heroShown = !(titanOn && titanGrown > 0.3) && !fromAbove;
     if (heroShown) {
@@ -698,22 +727,7 @@ export function buildDrums({renderer, song, random}) {
       light.intensity = lit[number] * 14;
     });
 
-    // 7. The wave's crest, and the drummers it has torn up, dark inside it
-    swimmers.count = 0;
-    if (flooding && floodState.high > 4) {
-      for (let number = 0; number < swimmers.instanceMatrix.count; number += 1) {
-        // each apart from the next and nearly upright, so that it is seen to be a drummer
-        const x = -156 + number * 14 + Math.sin(number * 5.1) * 3;
-        const up = 0.22 + ((number * 0.373) % 1) * 0.45, y = floodState.high * up + Math.sin(floodAge * 2 + number) * 2;
-        const z = floodState.front + floodState.curl * up ** 3 * 26 - (1 - up) ** 2 * 16 - 2;
-        matrix.compose(vector.set(x, y - 8, z), quaternion.setFromEuler(euler.set(Math.sin(number * 3.7) * 0.25, Math.sin(number * 1.9) * 0.5, Math.cos(number * 2.3) * 0.5 + Math.sin(floodAge + number) * 0.12, "XYZ")),
-                       scale.setScalar(1.25 + ((number * 7) % 5) * 0.12));
-        swimmers.setMatrixAt(swimmers.count, matrix);
-        swimmers.count += 1;
-      }
-      quaternion.identity();
-      swimmers.instanceMatrix.needsUpdate = true;
-    }
+    // 7. The wave's crest
     if (flooding && floodState.high > 4) {
       for (let number = 0; number < 30; number += 1) {
         const x = -174 + number * 12 + Math.sin(number * 7.3) * 4;
@@ -735,7 +749,9 @@ export function buildDrums({renderer, song, random}) {
     let shockAt = null;
     drumLight.intensity = titanOn ? titanGrown * (260 + 420 * giant.swell + 450 * Math.exp(-strikeAge * 5) + 120 * kick) : 0;
     if (titanOn) {
-      titan.set({age: t - titanEvent.from, lift: giant.lift, sink: giant.sink, strike: giant.strike, beat, shine: giant.shine, t, swell: giant.swell});
+      // the darker it grows, the harder the moon draws the edge of his shoulders, arms and hammers
+      moonUniforms.rimColour.value.setRGB(0.22, 0.55, 1.25).multiplyScalar(0.9 + 3.6 * (1 - giant.shine));
+      titan.set({age: t - titanEvent.from, lift: giant.lift, sink: giant.sink, strike: giant.strike, beat, shine: giant.shine, t, swell: giant.swell, turnBy: giant.turnBy});
       birds.set(t, 0, plan.titanZ);
       // the light goes out: the sky, the lamps and what the iron mirrors
       const dim = 0.16 + 0.84 * giant.shine;
@@ -847,7 +863,7 @@ export function buildDrums({renderer, song, random}) {
     // 10. One guest a view, by how loud the song is and by chance
     const loud = now.intensity > 0.45;
     const state = lookState.name;
-    const guest = isEnd || titanOn || flooding || marching ? "none" : state === "white" ? "beams" : state === "magenta" ? "smoke" : state === "void" || state === "storm" ? "none"
+    const guest = isEnd || titanOn || flooding || marching ? "none" : state === "white" || state === "search" ? "beams" : state === "magenta" ? "smoke" : state === "void" || state === "storm" ? "none"
       : (loud ? ["beams", "vents", "smoke"] : ["smoke", "embers", "beams"])[Math.floor(shot.pick * 3)];
     sky.beams.list.forEach((beam, number) => {
       beam.visible = guest === "beams" && shot.type !== "inside";
@@ -855,7 +871,7 @@ export function buildDrums({renderer, song, random}) {
       beam.position.set(side * (YARD - 8), WALL_HIGH, -YARD + 30 + Math.floor(number / 2) * 68);
       beam.rotation.set(0.35 * Math.sin(t * 0.7 + number * 2.1), 0, side * (0.45 + 0.3 * Math.sin(t * 0.53 + number)) + side * kick * 0.06);
     });
-    sky.beams.material.uniforms.power.value = 0.17 + kick * 0.16;
+    sky.beams.material.uniforms.power.value = (0.17 + kick * 0.16) * (state === "search" ? 2.1 : 1);
     for (let number = 0; number < 36 && guest === "smoke" && shot.type !== "inside"; number += 1) {
       const rise = (t * (0.05 + (number % 5) * 0.008) + number * 0.137) % 1;
       puffColour.copy(SKY_UNIFORMS.lit.value).multiplyScalar(0.55);
@@ -963,6 +979,7 @@ export function buildDrums({renderer, song, random}) {
     LIQUID_UNIFORMS.fogThick.value = scene.fog.density;
     LIQUID_UNIFORMS.glowUp.value = (0.82 + kick * 0.3) * mix(1, 1.15, look.red - 1);
     stage.bloom.strength = 0.46 + kick * 0.14 + (flooding && floodAge < 0.6 ? 0.5 * (1 - floodAge / 0.6) : 0) + Math.exp(-strikeAge * 7) * 0.3;
+    drawWithin();
     drawBehind();
     stage.render(t, now.drop + Math.exp(-strikeAge * 6) + (marching ? kick * 0.4 : 0));
   }
@@ -970,18 +987,36 @@ export function buildDrums({renderer, song, random}) {
   // everything but the splashes, the jets and the sheets laid over the view, from the eye the stage will use
   function drawBehind() {
     if (!(columns.count || crowns.count || bigCrowns.count)) return;
-    const hidden = [crowns, bigCrowns, columns, flood, flash, swimmers].filter((part) => part.visible);
+    const hidden = [crowns, bigCrowns, columns, flood, flash].filter((part) => part.visible);
     for (const part of hidden) part.visible = false;
+    drawAside(behind);
+    for (const part of hidden) part.visible = true;
+  }
+
+  // the drummers of the wave alone, on clear ground, for the wall to show through itself
+  function drawWithin() {
+    if (!LIQUID_UNIFORMS.peopled.value) return;
+    const ground = scene.background, alpha = renderer.getClearAlpha();
+    renderer.getClearColor(clearBefore);
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0);
+    camera.layers.set(1);
+    drawAside(within);
+    camera.layers.set(0);
+    renderer.setClearColor(clearBefore, alpha);
+    scene.background = ground;
+  }
+
+  function drawAside(target) {
     const fov = camera.fov;
     if (isTall) camera.fov = Math.min(95, fov * 1.35);
     camera.updateProjectionMatrix();
-    renderer.setRenderTarget(behind);
+    renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    for (const part of hidden) part.visible = true;
   }
 
   const drop = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshPhysicalMaterial({color: 0x9a0008, emissive: 0x7a0004, emissiveIntensity: 1.6, roughness: 0.05, metalness: 0.1, clearcoat: 1}));

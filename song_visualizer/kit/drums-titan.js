@@ -129,7 +129,8 @@ function buildGreatSkin() {
 
 const Y = new THREE.Vector3(0, 1, 0);
 
-export function buildTitan(metal, random, count = 820) {
+// `upper` is the iron of his shoulders, arms and hammers, which the moon rims harder than the rest
+export function buildTitan(metal, upper, random, count = 820) {
   const group = new THREE.Group();
   group.frustumCulled = false;
   const parts = buildPartDict(false);
@@ -144,7 +145,8 @@ export function buildTitan(metal, random, count = 820) {
     group.add(mesh);
     return mesh;
   };
-  const clingerMeshes = [0, 1, 2].map((kind) => [make(buildClinger(parts, kind, [1, 0.55]), metal, count), make(buildClinger(parts, kind, [0, 0]), metal, count)]);
+  const shapes = [0, 1, 2].map((kind) => [buildClinger(parts, kind, [1, 0.55]), buildClinger(parts, kind, [0, 0])]);
+  const clingerMeshes = [metal, upper].map((material) => shapes.map((pair) => pair.map((shape) => make(shape, material, count))));
   const skinShape = new THREE.CircleGeometry(DRUM.radius, 20).rotateX(-Math.PI / 2).translate(0, 0.12, 0);
   const skins = make(skinShape, new THREE.MeshBasicMaterial({side: THREE.DoubleSide}), count);
   const slits = make(new THREE.BoxGeometry(1.7, 0.34, 0.3).translate(0, 1.12, 1.35), new THREE.MeshBasicMaterial(), count);
@@ -173,14 +175,14 @@ export function buildTitan(metal, random, count = 820) {
     group.add(mesh);
     return mesh;
   });
-  const helmet = new THREE.Mesh(buildHelmet(), metal);
+  const helmet = new THREE.Mesh(buildHelmet(), upper);
   const slit = new THREE.Mesh(box(48, 5.5, 4, 1.5), new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.36, 0.06).multiplyScalar(5), fog: false}));
   slit.position.set(0, 23, 35.5);
   helmet.add(slit);
   const hammerShape = buildHammer();
-  const hammers = [new THREE.Mesh(hammerShape, metal), new THREE.Mesh(hammerShape, metal)];
+  const hammers = [new THREE.Mesh(hammerShape, upper), new THREE.Mesh(hammerShape, upper)];
   const fistShape = buildFist();
-  const fists = [new THREE.Mesh(fistShape, metal), new THREE.Mesh(fistShape, metal)];
+  const fists = [new THREE.Mesh(fistShape, upper), new THREE.Mesh(fistShape, upper)];
   group.add(...fists);
   const drum = new THREE.Mesh(buildGreatDrum(), metal);
   const drumSkin = buildGreatSkin();
@@ -225,7 +227,7 @@ export function buildTitan(metal, random, count = 820) {
 
   // age: seconds since he began to gather himself; lift [left, right] of the hammers 0..1; sink: how deep he crouches;
   // strike: seconds since the last blow; beat: {age, place}; shine 0..1 is how much light there is
-  group.set = ({age, lift, sink, strike, beat, shine, t, swell}) => {
+  group.set = ({age, lift, sink, strike, beat, shine, t, swell, turnBy = 0}) => {
     // 1. The joints
     for (const [hand, letter] of [[-1, "L"], [1, "R"]]) {
       jointDict[`foot${letter}`].set(hand * 78, 0, hand * 14);
@@ -235,7 +237,8 @@ export function buildTitan(metal, random, count = 820) {
       // the trunk turns with the arm that leads: its shoulder rises and goes back, the other one sinks and comes forward
       const lead = share - lift[hand < 0 ? 1 : 0];
       const shoulder = jointDict[`shoulder${letter}`].set(hand * 108, 282 - sink * 24 + lead * 30, -4 - lead * 38);
-      const hammer = jointDict[`hand${letter}`].set(hand * mix(34, 190, share), mix(264, 392, share) - sink * 20, mix(112, 26, share) + Math.sin(Math.PI * share) * 45);
+      // a long way for the raised arm: out, high and back behind the shoulder
+      const hammer = jointDict[`hand${letter}`].set(hand * mix(34, 215, share), mix(264, 414, share) - sink * 20, mix(112, -52, share) + Math.sin(Math.PI * share) * 70);
       // two bones to the hammer, the elbow pushed outwards
       way.subVectors(hammer, shoulder);
       const far = clamp(way.length(), 20, UP_ARM + FORE_ARM - 1);
@@ -258,6 +261,12 @@ export function buildTitan(metal, random, count = 820) {
       jointDict[`shoulder${letter}`].z += breath * 4;
       jointDict[`elbow${letter}`].y += breath * 4;
     }
+    // the trunk turns after the arm: everything above the waist swings round his own middle
+    for (const name of ["neck", "shoulderL", "shoulderR", "elbowL", "elbowR", "handL", "handR"]) {
+      const joint = jointDict[name], x = joint.x - sway, z = joint.z;
+      joint.x = sway + x * Math.cos(turnBy) + z * Math.sin(turnBy);
+      joint.z = z * Math.cos(turnBy) - x * Math.sin(turnBy);
+    }
 
     // 2. The bones: their frames, and the dark cores
     BONES.forEach(([from, to, one, two, , flat], bone) => {
@@ -278,7 +287,10 @@ export function buildTitan(metal, random, count = 820) {
     helmet.scale.setScalar(Math.max(0.01, smooth(2.2, 3.4, age)));
     helmet.rotation.set(0.2 * sink + 0.12 - 0.2 * Math.max(...lift), (lift[0] - lift[1]) * 0.2, 0);
     hold.position.copy(TITAN_DRUM.centre);
-    hold.position.x += sway;
+    hold.position.x = TITAN_DRUM.centre.z * Math.sin(turnBy) + sway;
+    hold.position.z = TITAN_DRUM.centre.z * Math.cos(turnBy);
+    hold.quaternion.setFromUnitVectors(Y, TITAN_DRUM.normal).premultiply(quaternion.setFromAxisAngle(Y, turnBy));
+    helmet.rotation.y += turnBy;
     hold.position.y += breath * 5 - sink * 23;
     hold.scale.setScalar(Math.max(0.01, smooth(1.2, 3.0, age) * (1 + breath * 0.025)));
     helmet.position.x += sway;
@@ -325,7 +337,7 @@ export function buildTitan(metal, random, count = 820) {
     plates.instanceColor.needsUpdate = true;
 
     // 4. Those that hang on him: they climb in an arc from the ground, then strike in waves that run up his body
-    for (const pair of clingerMeshes) for (const mesh of pair) mesh.count = 0;
+    for (const mesh of clingerMeshes.flat(2)) mesh.count = 0;
     skins.count = 0;
     slits.count = 0;
     list.forEach((one, number) => {
@@ -367,7 +379,7 @@ export function buildTitan(metal, random, count = 820) {
       // bright on a muscle, black in the lane between two, so that from afar he has a shape and not a swarm
       const lit = mix(1, 0.09, between), moon = clamp(0.5 + side.x * 0.6 + side.y * 0.3);
       tint.setRGB(0.55 + moon * 0.5, 0.55 + moon * 0.6, 0.6 + moon * 0.8).multiplyScalar((0.35 + 0.65 * shine) * lit);
-      add(clingerMeshes[one.kind][isDown ? 1 : 0], world, tint);
+      add(clingerMeshes[one.bone >= 6 ? 1 : 0][one.kind][isDown ? 1 : 0], world, tint);
       if (between < 0.5) {
         tint.setRGB(1, 0.035, 0.012).multiplyScalar((isDown ? 2.6 : 0.16) + swell * 0.6);
         add(skins, matrix.multiplyMatrices(world, skinLocal[one.kind]), tint);
@@ -375,7 +387,7 @@ export function buildTitan(metal, random, count = 820) {
         add(slits, matrix.multiplyMatrices(world, slitLocal), tint);
       }
     });
-    for (const mesh of [...clingerMeshes.flat(), skins, slits]) {
+    for (const mesh of [...clingerMeshes.flat(2), skins, slits]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
     }
