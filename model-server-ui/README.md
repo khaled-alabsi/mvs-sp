@@ -37,7 +37,8 @@ Podman is the same with `podman` for `docker` and `host.containers.internal` for
 `http://127.0.0.1:8795`. `MODEL_SERVER_URL` has no slash at the end. On Linux Docker, add
 `--add-host=host.docker.internal:host-gateway`.
 
-Run both commands in this folder. No finished image is published, and a changed page needs the build again.
+Run both commands in this folder. To skip the build, start the finished image
+`ghcr.io/khaled-alabsi/mvs-sp-model-server-ui:latest` (amd64 and arm64) in place of `model-server-ui`.
 
 ## Tests
 
