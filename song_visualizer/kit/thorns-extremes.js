@@ -288,9 +288,12 @@ function buildLift(random) {
             flash: 0, flashColour: 0xffb080, flashAt: [0, 4, 0]};
   };
   const view = (age, length, high) => {
-    const turn = 0.45 - age * 0.06;
+    // once the ring is up, the lens flies round it and comes in on the stags
+    const turn = 0.45 - age * 0.06 - smooth(3.5, length - 1, age) * 0.9;
     const above = smooth(22, 55, high);
-    return {eye: [Math.sin(turn) * 76, mix(5, high + 26, above), Math.cos(turn) * 76], look: [0, high * 0.86 + 7 - above * 6, 0], fov: 52};
+    const near = smooth(4.5, 8.5, age) * above;
+    const far = mix(76, 44, near);
+    return {eye: [Math.sin(turn) * far, mix(5, high + 26 - near * 10, above), Math.cos(turn) * far], look: [0, high * 0.86 + 7 - above * 6 + near * 9, 0], fov: 52};
   };
 
   return {group, play, view};
@@ -374,9 +377,10 @@ function buildBreak(random) {
             flash: broke * (0.18 + beat.pulse * 0.22), flashColour: 0xff1a18, flashAt: [0, 2.5, 0]};
   };
   const view = (age) => {
-    const turn = -0.5 + age * 0.085;
-    const far = 39 - smooth(EXTREME_PEAK.lake - 1, EXTREME_PEAK.lake + 1, age) * 6;
-    return {eye: [Math.sin(turn) * far, 31 - age * 1.2, Math.cos(turn) * far], look: [0, 7, 0], fov: 54};
+    // from high above the break the lens circles down until the plates stand before it
+    const turn = -0.5 + age * 0.2;
+    const far = 39 - smooth(EXTREME_PEAK.lake - 1, EXTREME_PEAK.lake + 1, age) * 6 + smooth(5, 10, age) * 5;
+    return {eye: [Math.sin(turn) * far, 31 - age * 1.9, Math.cos(turn) * far], look: [0, 7 + smooth(4, 10, age) * 3, 0], fov: 54};
   };
 
   return {group, play, view};

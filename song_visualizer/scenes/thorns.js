@@ -437,6 +437,13 @@ export function buildThorns({renderer, song, random}) {
   world.stone.group.position.set(STONE_AT[0], groundAt(...STONE_AT) - 0.15, STONE_AT[1]);
   world.stone.group.rotation.y = -0.55;       // its name faces outward, to the lens
 
+  // Give me the direction nearest to `azimuth` from which neither stag hides the other: at most 0.8 off the line that shows them side by side.
+  // `firstTheta`, the pair's turn when the view began, picks the side of the ring, so the lens never jumps to the other side within a view.
+  function seeBothFrom(azimuth, theta, firstTheta) {
+    const sideOn = theta + Math.round((azimuth - firstTheta) / Math.PI) * Math.PI;
+    return sideOn + THREE.MathUtils.clamp(azimuth - sideOn, -0.8, 0.8);
+  }
+
   // Each view moves: `run` 0 to 1 over its time
   function placeView(shot, t, run, state) {
     const s = shot.side;
@@ -451,7 +458,7 @@ export function buildThorns({renderer, song, random}) {
       look.set(0, 10, 0);
       fitFromHere(mainPoints(), fov, 1.07 - run * 0.04);
     } else if (name === "wide") {
-      fit(mainPoints(), s * 0.5 + drift * 0.3, isTall ? 0.3 : 0.2, fov, 1.14 - run * 0.08);
+      fit(mainPoints(), seeBothFrom(s * 0.5 + drift * 0.6, theta, fight.read(shot.t).theta), isTall ? 0.3 : 0.2, fov, 1.14 - run * 0.08);
     } else if (name === "above") {
       // straight down on the wheel
       fov = isTall ? 56 : 42;

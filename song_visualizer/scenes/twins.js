@@ -863,7 +863,9 @@ export function buildTwins({renderer, song, random}) {
     const shadeList = [...stateList.map((state) => (state.seen ? [state.spot.x, state.spot.z, 4.2, 0.6 * clamp(1 - state.spot.y / 9)] : [0, 0, 1, 0])),
                        merged.seen ? [merged.spot.x, merged.spot.z, 8, 0.55] : [0, 0, 1, 0], [stone.position.x, stone.position.z, 2.6, stone.visible ? 0.5 : 0]];
     shadeList.forEach((shade, number) => uniforms.uShadows.value[number].set(...shade));
-    const sinking = wave.span ? smooth(wave.span.from - 0.2, wave.span.from + 2.5, t) * (1 - smooth(wave.span.to - 1.2, wave.span.to + 0.1, t)) : 0;
+    // gone before the wave's first view, which starts close to them
+    const tide = spanList.find((span) => span.kind === "tide" && t > span.from - 1.4 && t < span.to + 0.1);
+    const sinking = tide ? smooth(tide.from - 1.4, tide.from - 0.1, t) * (1 - smooth(tide.to - 1.2, tide.to + 0.1, t)) : 0;
     pillars.show(t, x, (number) => song.bandAt(real, (number / (PILLARS - 1)) * 0.92) * (0.86 + beat * 0.25), sinking);
     wall.show(wave.high, wave.z);
     rubble.show(t, x, clamp((span ? 0.8 : 0.15) + now.intensity * 0.3 + beat * 0.1), shot.guest === "rocks" ? 1 : 0, {round: merged.seen ? merged.spot : null, eye: camera.position});
