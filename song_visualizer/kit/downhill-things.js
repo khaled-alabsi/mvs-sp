@@ -254,7 +254,7 @@ export function buildLeap() {
   });
   group.add(train);
   const boat = make((add) => {
-    const hull = matte(0xf0e4c8, {roughness: 0.4, emissive: 0x4a3418});
+    const hull = matte(0xd8b888, {roughness: 0.95, emissive: 0x2a1c0c});     // rough: a smooth deck mirrored a light as one white glare
     const wood = matte(0x8a5a32, {roughness: 0.6});
     add(loft([[-3.6, 1.1, 1.3], [-2, 1.7, 1.2], [0.5, 1.75, 1.15], [2.6, 1.2, 1.25], [4.0, 0.08, 1.6]].map(([z, w, high]) => [[w, high], [w * 0.72, 0.25], [0, 0.0], [-w * 0.72, 0.25], [-w, high], [0, high - 0.1], [w, high]].map(([x, y]) => new THREE.Vector3(x, y, z)))), hull);
     for (const x of [-1.72, 1.72]) add(tube([[x * 0.66, 1.34, -3.6], [x, 1.25, -1], [x * 0.95, 1.25, 1], [x * 0.66, 1.34, 2.8]], 0.09, {sides: 8}), wood);
@@ -291,7 +291,7 @@ export function buildLeap() {
   sail.frustumCulled = false;
   sail.castShadow = true;
   boat.add(sail);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(9, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x2a90c0, roughness: 0.15, metalness: 0.4}));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(9, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x1c6a9c, roughness: 0.75, metalness: 0}));
   water.position.y = 0.12;
   boat.add(water);
   group.add(boat);

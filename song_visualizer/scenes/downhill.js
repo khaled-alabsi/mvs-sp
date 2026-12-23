@@ -384,11 +384,13 @@ export function buildDownhill({renderer, song, random, isFromSide = false}) {
     sky.nearPaint.color.copy(mixed.haze).lerp(mixed.far, 0.5);
     sky.farPaint.color.copy(mixed.haze).lerp(mixed.top, 0.35);
     world.stock.paints.glass.emissiveIntensity = night * 2.2;
-    // two lamps by the car and two further down the road, over the kerbs and the house fronts
+    // two lamps by the car and two further down the road, over the kerbs and the house fronts; in the jump higher, since they ran through the
+    // boat and the haystack there and burnt them white
+    const lampHigh = leapAt && t > leapAt.from && t < leapAt.to ? 12 : 4.6;
     glows.forEach((lamp_, number) => {
       lamp_.intensity = night * (number < 2 ? 13 : 80) * (0.7 + song.pulse(number % 2 ? song.snares : song.kicks, t, 6) * 0.6);
       if (number < 2) lamp_.position.copy(carPoint).add(new THREE.Vector3(number ? -4 : 4, 3.5, number ? 3 : -3));
-      else course.spot(s + (number === 2 ? 14 : 30), number === 2 ? 5.4 : -5.4, 4.6, lamp_.position);
+      else course.spot(s + (number === 2 ? 14 : 30), number === 2 ? 5.4 : -5.4, lampHigh, lamp_.position);
     });
   }
 
