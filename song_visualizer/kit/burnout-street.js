@@ -419,8 +419,13 @@ export function buildStreetEvent({random, pulseList, beatPower, isTall, kit}, {f
       fov = 60;
       roll = -since * 0.2;
     } else if (name === "wall") {
-      // Beside the middle rider, wherever on the wall he is
-      besideOf(riders[1], 1.0, 2.3, 1.6 - since, 0.7, 0, {eye, look, up});
+      // Beside the middle rider, wherever on the wall he is, on his side toward the middle of the road: on the other side stand the parked cars
+      const inward = acrossOf(1, start) > 0 ? -1 : 1;
+      besideOf(riders[1], 1.0, 2.3 * inward, 1.6 - since, 0.7, 0, {eye, look, up});
+      // He leans into the bend and the lens with him: it stays at least 0.8 above the road of the closed tube
+      const outward = Math.hypot(eye.x - ORIGIN, eye.y - RADIUS);
+      const held = Math.min(1, (RADIUS - 0.8) / outward);
+      eye.set(ORIGIN + (eye.x - ORIGIN) * held, RADIUS + (eye.y - RADIUS) * held, eye.z);
       fov = 56;
     } else if (name === "deep") {
       // High behind the last rider, close
