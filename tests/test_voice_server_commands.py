@@ -54,6 +54,17 @@ def test_the_server_gets_every_folder_from_the_settings(monkeypatch, command, py
     assert {name: received[name] for name in expected} == expected
 
 
+@pytest.mark.parametrize(("higgs_settings", "device"), [({}, "cuda"), ({"device": "mps"}, "mps")])
+def test_higgs_runs_on_the_chip_the_settings_name_defect(monkeypatch, higgs_settings, device):
+    # Defect: the Higgs server put the model on an NVIDIA card whatever the machine, so on a Mac it stopped while loading.
+    # Fix: the setting `narration.higgs.device` names the chip ("mps" on a Mac); left out, it stays the NVIDIA card.
+    narration = config.NarrationSettings.model_validate({
+        "higgs": {"python": "/higgs/python", "modelsDir": "/higgs/models", "voiceDir": "/voices/higgs", **higgs_settings}})
+    exit_code, started_list = _run_command(monkeypatch=monkeypatch, narration=narration, command_line=["serve-higgs"])
+    assert exit_code == 0
+    assert _read_as_the_server_does(started_list[0])["device"] == device
+
+
 @pytest.mark.parametrize(("command", "setting_list"), [
     ("serve-nano", ["python", "codeDir", "modelDir", "tokenizerDir", "voiceRecording"]),
     ("serve-higgs", ["python", "modelsDir", "voiceDir"])])

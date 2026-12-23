@@ -1,7 +1,8 @@
-"""The Higgs TTS 3 voice server: loads Higgs once on an NVIDIA card and speaks a request in the Arabic reference voice.
+"""The Higgs TTS 3 voice server: loads Higgs once, on an NVIDIA card or a Mac's chip, and speaks a request in the Arabic
+reference voice.
 
-`mvs-sp serve-higgs` starts it with the Python of the Higgs environment (it holds torch, torchaudio and transformers; the
-program's own environment does not) and the folders of the setting `narration.higgs`. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
+`mvs-sp serve-higgs` starts it with the Python of the Higgs environment (it holds torch, soundfile and transformers; the
+program's own environment does not) and the folders and the chip of the setting `narration.higgs`. It answers `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (the body
 `speech_wire_service` writes: `voice`, `input`) with a mono WAV at the model's own rate (24 kHz); the program that asked
 (`higgs_speech_service`) brings it to the 24 kHz the other voices speak at. Its weights come from the models folder only,
 never from the network: Higgs TTS 3 is published as `bosonai/higgs-tts-3-4b` and run through the transformers packaging
@@ -32,19 +33,23 @@ DEFAULT_PORT = 8794
 class HiggsVoice:
     """The loaded model and its one call; one request runs at a time."""
 
-    def __init__(self, models_dir: str, voice_dir: Path) -> None:
+    def __init__(self,
+                 models_dir: str,
+                 voice_dir: Path,
+                 device: str) -> None:
+        import soundfile
         import torch
-        import torchaudio
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL_REPOSITORY, cache_dir=models_dir, local_files_only=True)
         self.model = AutoModelForCausalLM.from_pretrained(MODEL_REPOSITORY, trust_remote_code=True, dtype=torch.bfloat16,
-                                                          cache_dir=models_dir,
-                                                          local_files_only=True).to("cuda").eval()
+                                                          cache_dir=models_dir, local_files_only=True,
+                                                          device_map={"": device}).eval()   # onto the device while it loads: no second copy in main memory first
         self.reference_dict = {}                              # voice -> (samples, rate, transcript)
         for name in VOICE_NAMES:
-            samples, rate = torchaudio.load(str(voice_dir / f"{name}.wav"))
+            samples_array, rate = soundfile.read(str(voice_dir / f"{name}.wav"), dtype="float32", always_2d=True)
+            samples = torch.from_numpy(samples_array.T.copy())                  # (channels, samples), as the model reads it
             transcript = (voice_dir / f"{name}.txt").read_text(encoding="utf-8").strip()
             self.reference_dict[name] = (samples, rate, transcript)
         self.lock = threading.Lock()
@@ -124,14 +129,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--models-dir", required=True, help="the folder that holds the model's files")
     parser.add_argument("--voice-dir", required=True, help="the folder of each voice's .wav and .txt")
+    parser.add_argument("--device", default="cuda", help="where the model runs: cuda (an NVIDIA card) or mps (a Mac's chip)")
 
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    print("loading Higgs TTS 3 ...", flush=True)
-    voice = HiggsVoice(models_dir=args.models_dir, voice_dir=Path(args.voice_dir))
+    print(f"loading Higgs TTS 3 on {args.device} ...", flush=True)
+    voice = HiggsVoice(models_dir=args.models_dir, voice_dir=Path(args.voice_dir), device=args.device)
     server = ThreadingHTTPServer((args.host, args.port), build_handler(voice))
     server.daemon_threads = True
     print(f"higgs voice server on http://{args.host}:{args.port}/v1 (voices: {', '.join(VOICE_NAMES)}); Ctrl-C stops it",

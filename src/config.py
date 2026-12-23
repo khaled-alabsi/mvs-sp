@@ -84,6 +84,7 @@ class HiggsSettings(_Overlayable):
     python: str = ""                                          # the Python of an environment that holds torch and transformers
     models_dir: str = ""                                      # the Hugging Face folder that holds the model's files
     voice_dir: str = ""                                       # `<voice>.wav` and `<voice>.txt` (its transcript) of each voice
+    device: str = "cuda"                                      # the chip it runs on: `cuda` (an NVIDIA card) or `mps` (a Mac's)
 
 
 class PocketEnglishSettings(_Overlayable):
