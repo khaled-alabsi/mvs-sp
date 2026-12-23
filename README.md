@@ -69,6 +69,23 @@ A new effect is one file in `song_visualizer/scenes/`, named in `visualizer_page
 It lists the models with their download size and installs the ones you name. The server never downloads a model by itself: a request for a
 missing model answers HTTP 503 and names this command.
 
+### The voice ZONOS3-Mini
+
+ZONOS3-Mini fetches its files the first time a line is asked for, 1.2 GB on a Mac with Apple silicon. Set `narration.zonos3.modelDir` and
+`narration.zonos3.sourceDir` in the settings to keep them on another disk. When it does not start, read `.cache/zonos3-server.log`.
+
+On a computer with an NVIDIA card it needs an environment of its own, about 3 GB, which you make once with Python 3.12:
+
+```bash
+python scripts/setup_zonos3_cuda.py
+```
+
+The first line then fetches 10.3 GB into `narration.zonos3.cudaModelDir`. Point it to a Hugging Face cache that already holds the model and
+nothing is downloaded.
+
+- **Memory:** about 3.1 GB of the card, and no second large voice model fits beside it on a 4 GB card.
+- **Speed on an RTX A2000:** about 48 s for the first line, then 0.66 to 0.9 s for each second of speech.
+
 ## Settings
 
 `settings/playbook.default.json` holds the defaults. Put this computer's own values (its models folder, its programs) into

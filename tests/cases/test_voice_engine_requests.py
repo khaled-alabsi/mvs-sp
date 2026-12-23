@@ -23,6 +23,8 @@ from services import pocket_speech_service
 from services import tiny_voca_speech_service
 from services import tts_service
 from services import velvet_speech_service
+from services import voice_personality_service
+from services import zonos3_speech_service
 
 RATE = 24000
 
@@ -158,6 +160,11 @@ def test_zonos3_is_asked_in_the_mood_and_the_personality_of_the_request(monkeypa
     monkeypatch.setitem(tts_service.ENGINES, "zonos3", speak_zonos3_stand_in)
     tts_service.synthesize_speech(request=_build_request(engine="zonos3", voice="Thaddeus", mood="happy", personality="sunny"))
     harness.check("the mood and the personality are the request's", told_list == [("happy", "sunny")], str(told_list))
+    anchor = voice_personality_service.load_personality(name="anchor")
+    harness.check("Anchor's happy is Anchor's own numbers",
+                  zonos3_speech_service.find_controls(mood="happy", personality="anchor") == anchor.zonos3["happy"])
+    harness.check("happy with no personality is the default numbers",
+                  zonos3_speech_service.find_controls(mood="happy") == config.settings.narration.zonos3.moods["happy"])
 
 
 def test_every_mood_reaches_the_turkish_voice_as_one_of_its_five_emotions():
