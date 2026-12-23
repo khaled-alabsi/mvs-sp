@@ -174,7 +174,8 @@ export function buildEvents(kit) {
   const towers = Array.from({length: 18}, (_, number) => {
     const side = number % 2 ? 1 : -1;
     const row = Math.floor(number / 2);
-    return {x: width / 2 + side * (width * (isTall ? 0.33 : 0.27) + (row % 3) * width * 0.055), y: height * (0.14 + row * 0.092), wide: 1.7 + chanceOf(number, 61) * 0.9, tall: 2.6 + chanceOf(number, 62) * 3.4,
+    // In a tall frame the street is wide enough that no tower stands before the two
+    return {x: width / 2 + side * (width * (isTall ? 0.42 : 0.27) + (row % 3) * width * 0.055), y: height * (0.14 + row * 0.092), wide: 1.7 + chanceOf(number, 61) * 0.9, tall: 2.6 + chanceOf(number, 62) * 3.4,
             colour: NEON[number % NEON.length], born: row * 0.018 + chanceOf(number, 63) * 0.04};
   });
   const cityStandees = towers.map(() => buildStandee(groups.spill, {pixels: [240, 640], size: [1, 1], foot: 0.985, rimWide: 4}));
@@ -466,18 +467,20 @@ export function buildEvents(kit) {
     for (const trail of trails) trail.mesh.geometry.setDrawRange(0, Math.floor((trail.count / 3) * smooth(trail.born, trail.born + 0.45, u)) * 3);
 
     // The two go along: over the edge, over the desk, up the wall to the window
-    const places = [[0, [-2.4, 0.05, 1.6], 0], [0.16, [-3, 0.05, h / 2 - 0.5], 0], [0.3, [-4, -0.55, h / 2 + 2], 0], [0.46, [leftX + 7, -0.55, -2.5], 0], [0.62, [-7, 0.2, backZ + 0.5], 0],
-                    [0.8, [windowAt[0] - 5.6, 3.2, backZ + 0.3], 0], [1, [windowAt[0] - 1.6, 2.6, backZ + 0.4], 0]];
+    // In a tall frame they keep to the right of the lamp, which would hide him
+    const places = [[0, [-2.4, 0.05, 1.6], 0], [0.16, [-3, 0.05, h / 2 - 0.5], 0], [0.3, [-4, -0.55, h / 2 + 2], 0], [0.46, [isTall ? -2.2 : leftX + 7, -0.55, -2.5], 0], [0.62, [isTall ? -1.8 : -7, 0.2, backZ + 0.5], 0],
+                    [0.8, [windowAt[0] - (isTall ? 3.4 : 5.6), 3.2, backZ + 0.3], 0], [1, [windowAt[0] - 1.6, 2.6, backZ + 0.4], 0]];
     const after = Math.max(1, places.findIndex((key) => key[0] >= u));
     const [one, two] = [places[after - 1], places[after]];
     const share = smooth(one[0], two[0], u);
+    const atWall = smooth(0.46, 0.62, u);                            // there they stand upright and turn less
     ["he", "she"].forEach((who, place) => {
       const standee = standing[place];
       standee.group.visible = true;
       const move = [MOVE.jump, MOVE.kick, MOVE.spin, MOVE.mill][Math.floor(beat / 4) % 4];
       paintLead(standee, {who, pose: readPose(beat + place * 0.5, move)}, place, "school", t);
       standee.group.position.set(mix(one[1][0], two[1][0], share) + place * 3.6, mix(one[1][1], two[1][1], share) + Math.sin((beat % 1) * Math.PI) * 0.6, mix(one[1][2], two[1][2], share) + place * 0.3);
-      standee.group.rotation.set(-0.18, 0, Math.sin(beat * Math.PI + place) * 0.08);
+      standee.group.rotation.set(mix(-0.18, 0, atWall), 0, Math.sin(beat * Math.PI + place) * 0.08);
       standee.group.scale.setScalar(0.85);
     });
 
@@ -495,7 +498,15 @@ export function buildEvents(kit) {
       fly(eye, look, 1.35);
     }
     // The cut-outs turn their faces to whoever looks
-    for (const standee of standing) standee.group.rotation.y = Math.atan2(camera.position.x - standee.group.position.x, camera.position.z - standee.group.position.z) * 0.8;
+    for (const {group} of standing) {
+      group.rotation.y = Math.atan2(camera.position.x - group.position.x, camera.position.z - group.position.z) * mix(0.8, 0.3, atWall);
+      // A cut-out that leans or turns beside the wall sinks into it and loses its head there: every corner stays in front of the wall, of
+      // the friends stuck on it and of the ink lines running up it
+      group.updateMatrixWorld();
+      const paper = group.children[0].geometry.attributes.position;
+      const deepest = Math.min(...Array.from({length: paper.count}, (_, corner) => new THREE.Vector3().fromBufferAttribute(paper, corner).applyMatrix4(group.matrixWorld).z));
+      group.position.z += Math.max(0, backZ + 0.45 - deepest);
+    }
 
     return {
       page(context) {
