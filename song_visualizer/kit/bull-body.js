@@ -32,22 +32,33 @@ const NOISE = `
 const GOLD = new THREE.Color(1.0, 0.63, 0.19);
 
 export function buildBullUniforms() {
-  return {uNow: {value: 0}, uFill: {value: 0}, uWet: {value: 0}, uNight: {value: 0}, uRim: {value: new THREE.Color(0x99bbff)}, uBeat: {value: 0},
+  return {uClose: {value: 0}, uNow: {value: 0}, uFill: {value: 0}, uWet: {value: 0}, uNight: {value: 0}, uRim: {value: new THREE.Color(0x99bbff)}, uBeat: {value: 0},
           uNeutral: {value: 0.7}, uHoles: {value: Array.from({length: HOLES}, () => new THREE.Vector4(0, 0, 0, 0))}};
 }
 
 // The glaze. Everything is painted in the place a point has when he stands, so cracks and ornament stay on him as he moves
 function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
-  const material = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, side: hasCracks || isLid ? THREE.DoubleSide : THREE.FrontSide});
-  material.defines = {...material.defines, ...(hasCracks ? {HAS_CRACKS: ""} : {}), ...(isLid ? {IS_LID: ""} : {})};
+  const isHorn = !hasCracks && !isLid;
+  const material = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.07, side: hasCracks || isLid ? THREE.DoubleSide : THREE.FrontSide});
+  material.defines = {...material.defines, ...(hasCracks ? {HAS_CRACKS: ""} : {}), ...(isLid ? {IS_LID: ""} : {}), ...(isHorn ? {IS_HORN: ""} : {})};
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aCrack, aThin, aOpen; varying vec3 vBind; varying float vCrack, vThin, vOpen;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position; vCrack = aCrack; vThin = aThin; vOpen = aOpen;");
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vBind = position; vCrack = aCrack; vThin = aThin; vOpen = aOpen;
+        #ifdef HAS_CRACKS
+          // on a beat the great muscles of hump, shoulder and thigh jump out
+          vec3 side_ = vec3(position.x, position.y, abs(position.z));
+          float jump = 0.0;
+          vec3 d1 = (side_ - vec3(3.1, 8.6, 2.6)) / vec3(1.2, 2.0, 1.2), d2 = (side_ - vec3(-5.6, 7.8, 2.1)) / vec3(1.3, 1.8, 1.2), d3 = (side_ - vec3(4.2, 12.4, 1.2)) / vec3(1.9, 1.4, 1.4);
+          jump = exp(-dot(d1, d1)) * 0.2 + exp(-dot(d2, d2)) * 0.17 + exp(-dot(d3, d3)) * 0.22;
+          transformed += objectNormal * jump * clamp(uBeat, 0.0, 1.0);
+        #endif`)
+      .replace("#include <common>", "#include <common>\nuniform float uBeat;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-        uniform float uNow, uFill, uWet, uNight, uBeat, uNeutral; uniform vec3 uRim; uniform vec4 uHoles[${HOLES}];
+        uniform float uNow, uFill, uWet, uNight, uBeat, uNeutral, uClose; uniform vec3 uRim; uniform vec4 uHoles[${HOLES}];
         varying vec3 vBind; varying float vCrack, vThin, vOpen; ${NOISE}
         float gGold = 0.0, gHot = 0.0, gHigh = 0.0, gPaint = 0.0, gChip = 0.0;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -66,7 +77,14 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           }
         #endif
         // warm ivory white, cooler where the glaze lies thick, with a faint craze of fine lines
-        vec3 glaze = mix(vec3(0.76, 0.75, 0.74), vec3(0.83, 0.79, 0.72), bSoft(p * 0.5)) * (0.95 + grain * 0.08);
+        // black glazed porcelain, deep as lacquer: the little colour it has lies far down, blue here and violet there
+        vec3 glaze = mix(vec3(0.0035, 0.004, 0.011), vec3(0.011, 0.005, 0.016), smoothstep(0.3, 0.7, bSoft(p * 0.5))) * (0.8 + grain * 0.4);
+        #ifdef IS_HORN
+          glaze = mix(vec3(0.62, 0.55, 0.42), vec3(0.8, 0.76, 0.66), bSoft(p * 2.3)) * (0.9 + bSoft(p * vec3(2.0, 14.0, 14.0)) * 0.2);       // the horns stay pale bone
+          // the black of the skull runs up into each root, so the horn grows out of it
+          float grown = smoothstep(0.75, 1.75, length(vec3(p.x, p.y, abs(p.z)) - vec3(8.35, 10.3, 2.05)) + (bSoft(p * 4.0) - 0.5) * 0.4);
+          glaze = mix(vec3(0.005, 0.004, 0.013), glaze, grown);
+        #endif
         // our own painted blue: curling stems and leaves on the saddle, rosettes on shoulder, haunch and brow
         float paint = 0.0;
         vec3 q = vec3(p.x, p.y, abs(p.z));
@@ -98,19 +116,24 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
         // a brush's touch: the colour lies in hairs along the stroke, pooled here and thin there
         float hairs = bSoft(p * vec3(5.0, 21.0, 9.0) + warp * 3.0);
         paint *= 0.62 + 0.38 * smoothstep(0.2, 0.62, hairs) + grain * 0.12;
-        vec3 cobalt = mix(vec3(0.07, 0.19, 0.5), vec3(0.006, 0.02, 0.14), smoothstep(0.25, 0.75, bSoft(p * 3.3) * 0.7 + hairs * 0.3));
-        glaze = mix(glaze, cobalt, min(paint * 1.15, 1.0));
+        vec3 cobalt = mix(vec3(0.015, 0.07, 0.42), vec3(0.004, 0.012, 0.13), smoothstep(0.25, 0.75, bSoft(p * 3.3) * 0.7 + hairs * 0.3));
+        #ifdef IS_HORN
+          paint = 0.0;
+        #endif
+        // a thin gold line runs round every stroke of the cobalt
+        float thread = smoothstep(0.08, 0.3, paint) * (1.0 - smoothstep(0.34, 0.62, paint));
+        glaze = mix(glaze, cobalt, smoothstep(0.3, 0.7, paint));
         #ifdef HAS_CRACKS
           // what a near lens finds on an old glaze: a crackle of hair lines, chips down to the biscuit, pin holes and dust
           float near_ = 1.0 - smoothstep(0.02, 0.07, wide);
           if (near_ > 0.0) {
             Plate crackle = bPlate(p * 3.6 + warp * 1.6 + fine);
             float hairLine = (1.0 - smoothstep(0.006, 0.006 + wide * 4.0, crackle.edge)) * step(crackle.seam, 0.62);
-            glaze *= 1.0 - hairLine * 0.2 * near_;
+            glaze += vec3(0.035, 0.032, 0.05) * hairLine * near_;
             float broke = bSoft(p * 2.0 + 31.0) * 0.66 + bSoft(p * 7.0) * 0.34;
             float spot = smoothstep(0.79, 0.805, broke) * near_;
             float ring = smoothstep(0.77, 0.788, broke) * (1.0 - spot) * near_;
-            vec3 biscuit = mix(vec3(0.42, 0.3, 0.2), vec3(0.62, 0.52, 0.4), bSoft(p * 26.0));
+            vec3 biscuit = mix(vec3(0.05, 0.035, 0.028), vec3(0.14, 0.11, 0.09), bSoft(p * 26.0));
             glaze = mix(glaze, biscuit, spot);
             glaze *= 1.0 - ring * 0.45;
             gChip = spot;
@@ -118,11 +141,18 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
             glaze *= 1.0 - smoothstep(0.87, 0.91, bSoft(p * 17.0)) * 0.35 * near_;       // pin holes
             float upward = smoothstep(10.2, 12.4, p.y) + smoothstep(9.6, 10.6, p.y) * step(7.5, p.x);
             float dust = smoothstep(0.62, 0.8, bSoft(p * 31.0) * 0.55 + bSoft(p * 2.4) * 0.45) * min(upward, 1.0) * near_;
-            glaze = mix(glaze, vec3(0.66, 0.54, 0.44), dust * 0.55);
-            gChip = max(gChip, dust * 0.7);
+            glaze = mix(glaze, vec3(0.16, 0.12, 0.1), dust * 0.4);
+            gChip = max(gChip, dust * 0.5);
           }
         #endif
-        float gold = 0.0, dark = 0.0, leaf = 0.5, vein = 0.0;
+        float gold = thread * 0.85, dark = 0.0, leaf = 0.5, vein = 0.0;
+        #ifdef HAS_CRACKS
+          // where the porcelain plates of the legs and flanks meet, a hair of old gold
+          if (p.y < 8.5 && abs(p.z) > 1.0) {
+            Plate join_ = bPlate(p * vec3(1.15, 0.62, 1.15) + warp * 0.5 + 17.0);
+            gold = max(gold, (1.0 - smoothstep(0.006, 0.006 + wide * 0.9, join_.edge)) * step(join_.seam, 0.5) * (1.0 - smoothstep(6.0, 8.5, p.y)) * 0.8);
+          }
+        #endif
         #ifdef HAS_CRACKS
           float since = uNow - vCrack;
           float open = smoothstep(0.0, 0.18, since);
@@ -137,7 +167,7 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
             // only in the last part it floods the plates, one after another, until he is gold all over
             float creep = (uFill - 0.95 - big.own * 0.55) * 1.7 + (grain - 0.5) * 0.18;
             float plate = smoothstep(-soft, soft, creep - big.edge) * step(0.97, uFill);
-            gold = max(seam, plate);
+            gold = max(gold, max(seam, plate));
             leaf = big.own;
             vein = bead;
             dark = open * step(big.seam, 0.86) * (1.0 - smoothstep(thick + 0.012, thick + 0.012 + soft, big.edge)) * (1.0 - seam) * (1.0 - plate) * 0.65;
@@ -147,7 +177,7 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           if (since > 0.5) {
             Plate small = bPlate(p * 2.1 + warp * 0.8 + fine * 0.3);
             float fineThick = 0.02;
-            float hair = step(small.seam, 0.42) * (1.0 - smoothstep(fineThick - soft, fineThick + soft * 2.0, small.edge)) * smoothstep(0.5, 1.6, since);
+            float hair = step(small.seam, 0.24) *(1.0 - smoothstep(fineThick - soft, fineThick + soft * 2.0, small.edge)) * smoothstep(0.5, 1.6, since);
             gold = max(gold, hair);
             gHigh = max(gHigh, hair * sqrt(max(0.0, 1.0 - pow(small.edge / fineThick, 2.0))) * 0.03);
           }
@@ -177,6 +207,10 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           glaze *= 1.0 - 0.18 * (1.0 - smoothstep(0.008, 0.035, craze.edge)) * step(craze.seam, 0.5);
           gold = smoothstep(0.0, 0.1, (uFill - 1.05) * 1.7 - bSoft(p * 3.0) * 0.7);        // the lids turn gold with the rest of him
           gold = max(gold, (1.0 - smoothstep(0.004, 0.014, bPlate(p * 4.0 + 2.0).edge)) * smoothstep(0.3, 0.8, uFill));
+          // two fine gold lines follow the lids round the eye
+          float ring = length(p.xy / vec2(0.74, p.y > 0.0 ? 0.64 : 0.52)) + (bSoft(p * 7.0) - 0.5) * 0.11;
+          gold = max(gold, (1.0 - smoothstep(0.004, 0.01, abs(ring - 0.64))) * step(0.42, bSoft(p * 3.3 + 2.0)) * 0.9);
+          gold = max(gold, (1.0 - smoothstep(0.003, 0.008, abs(ring - 0.87))) * step(0.55, bSoft(p * 4.1 + 7.0)) * 0.8);
         #endif
         gGold = gold;
         gPaint = min(paint, 1.0);
@@ -205,7 +239,7 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           vec3 goldGlow = vec3(1.0, 0.52, 0.1);
           totalEmissiveRadiance += goldGlow * (gHot * 2.2 + gGold * uNight * (0.1 + uBeat * 0.14));
           // light shines into the thin glaze at ears, fold and edges, and along the outline
-          totalEmissiveRadiance += (1.0 - gGold) * (vThin * vThin * vec3(0.12, 0.05, 0.025) + uRim * pow(1.0 - facing, 3.0) * 0.2);
+          totalEmissiveRadiance += (1.0 - gGold) * (vThin * vThin * vec3(0.012, 0.005, 0.01) + uRim * pow(1.0 - facing, 4.0) * 0.12);
           if (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.16, 0.05, 0.012) * (0.15 + uBeat) * smoothstep(4.0, 0.0, length(vBind - vec3(${HEART.x}, ${HEART.y}, 0.0)));
         }`)
       // His own neutral light: the coloured sky may tint the plain, but white porcelain stays white and gold stays gold
@@ -225,11 +259,30 @@ function buildPorcelain(uniforms, {hasCracks = true, isLid = false} = {}) {
           sky = mix(sky, 0.42, smoothstep(0.06, 0.5, up));
           sky = mix(sky, 1.0, smoothstep(0.65, 0.95, up));
           float lamps = pow(max(dot(back, normalize(vec3(-0.55, 0.6, 0.55))), 0.0), 40.0) * 3.0 + pow(max(dot(back, normalize(vec3(0.8, 0.2, 0.4))), 0.0), 14.0) * 0.9;
-          vec3 metal = diffuseColor.rgb * sky * 0.95 + mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.8), 0.5) * lamps;
+          // in the last light the sky itself is bright, so the gold holds back and keeps its own dark and light
+          vec3 metal = (diffuseColor.rgb * sky * 0.95 + mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.8), 0.5) * lamps) * (1.0 - smoothstep(1.3, 1.7, uFill) * 0.24);
           outgoingLight = mix(outgoingLight, metal + totalEmissiveRadiance, gGold * 0.8);
         }
         #ifdef HAS_CRACKS
           outgoingLight *= mix(vec3(0.26, 0.24, 0.3), vec3(1.0), smoothstep(0.05, 0.95, vOpen));      // shade in the hollows, a little cool
+        #endif
+        #ifndef IS_HORN
+        if (gl_FrontFacing && gGold < 1.0) {
+          // the sky in the lacquer: a blue and violet sheen where the form turns away, and a hard bright line along his back
+          // and every outline that looks up, so that he never melts into what is behind him
+          vec3 eyeWay = normalize(vViewPosition);
+          vec3 upWay = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float turned = 1.0 - clamp(abs(dot(eyeWay, normal)), 0.0, 1.0);
+          float up = dot(normal, upWay);
+          float mirrored = dot(reflect(-eyeWay, normal), upWay);
+          vec3 tint = mix(vec3(0.03, 0.11, 0.62), vec3(0.34, 0.06, 0.6), smoothstep(0.35, 0.65, bSoft(vBind * 0.42 + 3.0)));
+          tint = mix(tint, vec3(0.085, 0.075, 0.5), uClose);      // close up the lid and the skin round it are one glaze
+          vec3 sheen = tint * (pow(turned, 2.6) * 0.3 + smoothstep(0.3, 0.9, mirrored) * 0.028);
+          vec3 rim = (vec3(0.45, 0.55, 1.0) + uRim * 0.8) * pow(turned, 5.0) * (0.2 + smoothstep(-0.1, 0.6, up) * 1.9);
+          // close to the eye the lens sees only him: there the lacquer takes more of the sky, so the picture is never black
+          sheen += uClose * (tint * (0.035 + turned * 0.22) + vec3(0.35, 0.45, 0.9) * pow(max(up, 0.0), 3.0) * 0.09);
+          outgoingLight += (sheen + rim) * (1.0 - gGold) * (0.1 + 0.9 * smoothstep(0.15, 0.75, vOpen));      // none deep in a slit
+        }
         #endif
         #include <opaque_fragment>`);
   };
@@ -352,7 +405,8 @@ function buildEye(front, ground, {glass, lidPaint, margin, lash, flesh, plain}) 
       const crease = fold * (0.022 + up * 0.034) * Math.min(1, Math.max(0, (share - 0.2) * 6)) * (1 - share);
       // never under the skin while it is away from the rim, or the skin's cut edge would show through
       const made = rest + rim + swell + crease;
-      const least = ground(px, py) + 0.03 - Math.max(0, share - 0.72) * 0.25;
+      // it never dips under the skin: the edge one sees is then its own smooth outline, not where two surfaces cross
+      const least = ground(px, py) + 0.03 - Math.max(0, share - 0.72) * 0.07;
       placeList.push(px, py, v < 0 ? ballAt(px, py) - 0.02 - v * -0.2 : share < 0.2 ? made : Math.max(made, least));
     }
   }
@@ -562,6 +616,7 @@ export function buildBullBody(uniforms) {
     const count = shape.attributes.position.count;
     shape.setAttribute("aCrack", new THREE.BufferAttribute(new Float32Array(count).fill(1e5), 1));
     shape.setAttribute("aThin", new THREE.BufferAttribute(new Float32Array(count), 1));
+    shape.setAttribute("aOpen", new THREE.BufferAttribute(new Float32Array(count).fill(0.5), 1));      // as free as the skin round the eye
     return shape;
   };
 
@@ -571,21 +626,29 @@ export function buildBullBody(uniforms) {
   const darkSteel = new THREE.MeshStandardMaterial({color: 0x2a2f3a, metalness: 0.9, roughness: 0.35});
   const tipList = [];
   for (const z of [-1, 1]) {
-    const spotList = [[8.4, 10.0, z * 1.0], [8.25, 10.3, z * 2.1], [8.7, 10.45, z * 3.05], [9.85, 10.95, z * 3.3], [10.75, 12.0, z * 2.95], [10.95, 12.85, z * 2.55]];
-    const radius = (share) => 0.58 * (1 - share) ** 0.85 + 0.025;
+    // thick at the root, which lies inside the bone of the skull, then out, forward and up
+    const spotList = [[8.45, 9.75, z * 0.9], [8.35, 10.3, z * 2.05], [8.85, 10.5, z * 3.15], [10.2, 11.05, z * 3.55], [11.45, 12.25, z * 3.25], [12.05, 13.75, z * 2.7]];
+    const radius = (share) => 0.84 * (1 - share) ** 0.78 + 0.025;
     const shape = plain(buildTaper(spotList, radius, {steps: 56, around: 20}));
     carry("head", new THREE.Mesh(shape, horn));
     const curve = shape.userData.curve;
     const tip = buildTaper([0.74, 0.82, 0.9, 1].map((share) => curve.getPointAt(share).toArray()), (share) => radius(0.74 + share * 0.26) * 1.05, {steps: 20, around: 20});
     carry("head", new THREE.Mesh(tip, goldMetal));
     tipList.push(curve.getPointAt(1));
-    // the rings at the root; the one toward the camera's usual side carries the maker's mark
-    for (const [share, long, isMark] of [[0.14, 0.42, z > 0], [0.24, 0.1, false]]) {
-      const middle = curve.getPointAt(share);
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(radius(share) * 1.13, radius(share) * 1.19, long, 40, 1, true), isMark
-        ? new THREE.MeshStandardMaterial({map: paintMark(), metalness: 0.55, roughness: 0.3, emissive: 0x2a1c08}) : goldMetal);
-      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(share));
-      carry("head", ring, middle);
+    // one thick gold band with an edge at each end; the one toward the camera's usual side carries the maker's mark
+    const share = 0.3;
+    const long = 0.55;
+    const thick = radius(share) * 1.13;
+    const way = curve.getTangentAt(share);
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(thick * 0.97, thick * 1.04, long, 48, 1, true), z > 0
+      ? new THREE.MeshStandardMaterial({map: paintMark(), metalness: 0.55, roughness: 0.3, emissive: 0x2a1c08}) : goldMetal);
+    band.quaternion.copy(turn);
+    carry("head", band, curve.getPointAt(share));
+    for (const end of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.TorusGeometry(thick * (end < 0 ? 1.0 : 0.94), 0.1, 14, 56).rotateX(Math.PI / 2), goldMetal);
+      edge.quaternion.copy(turn);
+      carry("head", edge, curve.getPointAt(share).addScaledVector(way, (end * long) / 2));
     }
   }
 
@@ -600,7 +663,10 @@ export function buildBullBody(uniforms) {
     plain,
   };
   for (const z of [-1, 1]) {
-    const eye = buildEye(z, buildEyeGround(z, 0.02), eyeParts);
+    // smaller than a grazing animal's, under the brow
+    const [size, ground] = [0.8, buildEyeGround(z, 0.02)];
+    const eye = buildEye(z, (x, y) => ground(x * size, y * size) / size, eyeParts);
+    eye.scale.setScalar(size);
     const way = new THREE.Vector3(EYE_WAY.x, EYE_WAY.y, z * EYE_WAY.z);
     eye.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(way, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
     carry("head", eye, new THREE.Vector3(EYE.x, EYE.y, z * EYE.z).addScaledVector(way, -0.02));
@@ -608,11 +674,11 @@ export function buildBullBody(uniforms) {
     carry("head", nostril, new THREE.Vector3(NOSTRIL.x - 0.14, NOSTRIL.y, z * NOSTRIL.z));
   }
 
-  // the dark of the mouth with a glow deep in the throat, and a tongue that goes down with the jaw
+  // the dark of the mouth with a glow deep in the throat, and a tongue that goes down with the jaw: seen only as it opens
   const throat = new THREE.MeshStandardMaterial({color: 0x1a0406, roughness: 0.7, emissive: 0x5a0e02, side: THREE.DoubleSide});
-  carry("head", new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16).scale(0.62, 0.2, 0.46), throat), new THREE.Vector3(9.5, 7.05, 0));
+  const mouthList = [carry("head", new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16).scale(0.55, 0.18, 0.4), throat), new THREE.Vector3(9.35, 7.12, 0))];
   const tongue = new THREE.MeshStandardMaterial({color: 0x571416, roughness: 0.35});
-  carry("jaw", new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12).scale(0.55, 0.1, 0.34).rotateZ(-0.34), tongue), new THREE.Vector3(9.8, 6.66, 0));
+  mouthList.push(carry("jaw", new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12).scale(0.48, 0.09, 0.3).rotateZ(-0.3), tongue), new THREE.Vector3(9.6, 6.82, 0)));
 
   // 3. Cloven hooves of dark steel with a gold band
   for (const [name, x, z] of [["fHoofL", 3.98, 2.2], ["fHoofR", 3.98, -2.2], ["rHoofL", -6.17, 1.9], ["rHoofR", -6.17, -1.9]]) {
@@ -648,16 +714,16 @@ export function buildBullBody(uniforms) {
   const ribSteel = new THREE.MeshStandardMaterial({color: 0x333a47, metalness: 0.95, roughness: 0.42});
   for (const [number, x] of [-2.8, -1.7, -0.6, 3.5].entries()) {        // none before the heart
     const name = x < 0 ? "spine" : "chest";
-    const [high, wide] = [[1.75, 2.0, 2.2, 2.0][number], [1.35, 1.75, 2.1, 1.9][number]];
+    const [high, wide] = [[1.25, 1.55, 2.0, 1.9][number], [0.85, 1.15, 1.65, 1.6][number]];       // well inside the drawn-up flank
     for (const z of [-1, 1]) {
       const spotList = [0, 0.2, 0.4, 0.6, 0.8, 1].map((share) => {
         const turn = 0.12 + share * 2.6;
-        return [x - share * 0.55, 9.0 + Math.cos(turn) * high, z * Math.sin(turn) * wide];
+        return [x - share * 0.55, (x < 0 ? 9.5 : 9.1) + Math.cos(turn) * high, z * Math.sin(turn) * wide];
       });
       carry(name, new THREE.Mesh(buildTaper(spotList, (share) => 0.13 - share * 0.07, {steps: 26, around: 8}), ribSteel));
     }
     const knot = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.14, 8, 18).rotateY(Math.PI / 2), ribSteel);
-    carry(name, knot, new THREE.Vector3(x, 11.15, 0));
+    carry(name, knot, new THREE.Vector3(x, x < 0 ? 10.3 : 10.9, 0));
   }
   const heart = buildHeart();
   carry("chest", heart.group, HEART);
@@ -681,10 +747,14 @@ export function buildBullBody(uniforms) {
       for (const name of turnList) bone[name].rotation.set(0, 0, 0);
       group.position.set(x, y, z);
       group.rotation.set(roll, yaw, pitch, "YXZ");
-      bone.neck1.rotation.set(0, turn * 0.35, neck * 0.55);
-      bone.neck2.rotation.set(0, turn * 0.35, neck * 0.45);
-      bone.head.rotation.set(tilt, turn * 0.3, head);
-      bone.jaw.rotation.z = -jaw;
+      // he carries his head low and his horns forward, whatever else he does; the mouth opens only when he means it
+      const [low, face] = [neck - 0.24, head - 0.05];
+      bone.neck1.rotation.set(0, turn * 0.35, low * 0.55);
+      bone.neck2.rotation.set(0, turn * 0.35, low * 0.45);
+      bone.head.rotation.set(tilt, turn * 0.3, face);
+      const open = Math.max(0, jaw - 0.15) * 1.6;
+      bone.jaw.rotation.z = -open;
+      for (const part of mouthList) part.visible = open > 0.03;
       bone.tail1.rotation.set(tailSide * 0.5, 0, -tail * 0.7);
       bone.tail2.rotation.set(tailSide * 0.4, 0, -tail * 0.45);
       bone.tail3.rotation.set(tailSide * 0.45, 0, -tail * 0.2);

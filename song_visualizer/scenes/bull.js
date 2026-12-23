@@ -10,7 +10,7 @@ import {buildBullBody, buildBullUniforms, HEART, HOLES} from "../kit/bull-body.j
 import {EYE, EYE_WAY, NOSTRIL} from "../kit/bull-shape.js";
 import {buildTowers, buildWave} from "../kit/bull-events.js";
 import {buildCyclone} from "../kit/bull-cyclone.js";
-import {blendPose, chargePose, holdPose, hitPose, roarPose, stampPose, standPose} from "../kit/bull-poses.js";
+import {blendPose, chargePose, holdPose, hitPose, LEG_LONG, roarPose, stampPose, standPose, WALK_REACH, WALK_STANCE, walkPose} from "../kit/bull-poses.js";
 import {buildChasm, buildCracks, buildForeground, buildGuests, buildLeftovers, buildPlain, buildSaltTowers, buildSky, buildSlabs, mixMood, readMood} from "../kit/bull-world.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -22,9 +22,12 @@ const KEPT = 2;
 const STORM_S = 9;              // from its start to the peak's end; it begins on the next beat, so over 8 seconds are left
 const EVENT_S = 8.3;            // no event is shorter than this
 const GATHER_BEATS = 8;         // in the storm the seven come in one after another, and on this beat they break on him together
-const RUN = 13.5;               // units a second of the charge: as far as a standing hoof moves back under him, so none slips
+const RUN = 13.33;              // units a second of the charge: as far as a standing hoof moves back under him, so none slips
 const CALM = 0.6;               // a part quieter than this gets long views and a guest
 const NOSE = 11.4;
+const WALK_END = 12.6;          // the opening walk stops here, before the first blow
+const WALK_STRIDE = 3.6;        // seconds a stride
+const PAW_EVERY = 5.4;
 const HEAL_S = 3;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -36,10 +39,10 @@ const TARGETS = [[1.6, 9.5, 3.0, "chest"], [-1.0, 8.6, 2.4, "spine"], [3.4, 10.2
 const HOLE_SPOTS = [[1.6, 8.3, 3.0, 1.6], [0.0, 9.5, -2.7, 1.1], [3.0, 8.2, -2.9, 1.0], [-1.2, 8.8, 2.4, 1.0], [1.5, 7.0, -2.8, 0.9], [-5.0, 8.9, 1.9, 0.75]];
 
 // The points that must stay in a picture that shows all of him, and those of his head
-const BODY_POINTS = [["head", 11.4, 6.9, 0], ["head", 10.95, 12.9, 2.6], ["head", 10.95, 12.9, -2.6], ["chest", 2.8, 13.6, 0], ["hips", -8.7, 10.2, 0], ["tail4", -10, 3.6, 0],
+const BODY_POINTS = [["head", 11.0, 6.9, 0], ["head", 12.05, 13.8, 2.7], ["head", 12.05, 13.8, -2.7], ["chest", 2.8, 14.4, 0], ["hips", -8.7, 10.2, 0], ["tail4", -10, 3.6, 0],
                      ["fHoofL", 4.4, 0, 2.7], ["fHoofR", 4.4, 0, -2.7], ["rHoofL", -6.4, 0, 2.3], ["rHoofR", -6.4, 0, -2.3], ["chest", 3.8, 4.5, 0],
-                     ["head", 9.85, 10.95, 3.35], ["head", 9.85, 10.95, -3.35]];
-const HEAD_POINTS = [["head", 11.45, 6.9, 0], ["head", 10.95, 12.9, 2.6], ["head", 10.95, 12.9, -2.6], ["head", 9.85, 10.95, 3.35], ["head", 9.85, 10.95, -3.35], ["jaw", 8.6, 6.3, 0], ["neck2", 6.6, 11.7, 0]];
+                     ["head", 10.2, 11.05, 3.6], ["head", 10.2, 11.05, -3.6]];
+const HEAD_POINTS = [["head", 11.05, 6.9, 0], ["head", 12.05, 13.8, 2.7], ["head", 12.05, 13.8, -2.7], ["head", 10.2, 11.05, 3.6], ["head", 10.2, 11.05, -3.6], ["jaw", 8.6, 6.3, 0], ["neck2", 6.6, 12.0, 0]];
 
 function findPeaks(song) {
   const joined = [];
@@ -223,6 +226,28 @@ export function buildBull({renderer, song, random}) {
     pose.head -= nod * 0.07;
     pose.neck -= nod * 0.035;
     pose.y = -nod * 0.08;
+    // the opening: he comes on at a slow walk, and stops where the fight will be
+    if (t < WALK_END + 0.9) {
+      const phase = t / WALK_STRIDE;
+      const speed = (2 * LEG_LONG * Math.sin(WALK_REACH)) / (WALK_STANCE * WALK_STRIDE);
+      // over the last moment the pace runs out, and legs and body come to rest together
+      const rest = smooth(WALK_END - 0.3, WALK_END + 0.9, t);
+      const walked = Math.min(t, WALK_END - 0.3) + (clamp((t - WALK_END + 0.3) / 1.2) * (1 - clamp((t - WALK_END + 0.3) / 1.2) / 2)) * 1.2;
+      pose = blendPose({...walkPose(phase), x: speed * (walked - (WALK_END + 0.3))}, pose, rest);
+    } else {
+      // while nothing reaches him he paws the ground, one fore hoof and then the other, his head going down with it
+      const turn = (t - WALK_END) / PAW_EVERY;
+      const share = (t - WALK_END - Math.floor(turn) * PAW_EVERY) / 1.5;
+      const isFree = t > WALK_END + 1.5 && t < endAt - 1 && !eventAt(t) && !eventAt(t + 2) && !blowList.some((blow) => t > blow.t - 1.3 && t < blow.t + 1.8);
+      if (isFree && share < 1) {
+        const much = Math.sin(share * Math.PI) ** 0.5;
+        const stroke = (share * 2) % 1;
+        const side = Math.floor(turn) % 2;
+        pose.legs = [0, 1, 2, 3].map((number) => (number === side ? [(0.42 - 0.75 * stroke) * much, (0.5 + 0.7 * Math.sin(stroke * Math.PI)) * much * (stroke < 0.55 ? 0.6 : 1), 0, 0] : [0, 0, 0, 0]));
+        pose.head -= much * 0.12;
+        pose.neck -= much * 0.1;
+      }
+    }
     for (const blow of blowList) {
       const age = t - blow.t;
       if (age < -0.5 || age > 1.7 || blow.isStorm) continue;
@@ -243,7 +268,8 @@ export function buildBull({renderer, song, random}) {
     }
     if (split && t >= split.from - 0.3 && t < split.to) {
       const much = smooth(split.from - 0.3, split.from + 1.2, t) * smooth(split.to, split.to - 0.35, t);
-      const shake = Math.sin(t * 27) * 0.6 + beat.power * Math.exp(-beat.age * 6) * 2;
+      // he strains against it with his whole weight: a slow tremor and a heave on every beat, no rattling
+      const shake = Math.sin(t * 7.3) * 0.18 + beat.power * Math.exp(-beat.age * 5) * 0.8;
       pose = blendPose(pose, holdPose(1, shake), much);
     }
     if (storm && event === storm) {
@@ -269,18 +295,18 @@ export function buildBull({renderer, song, random}) {
   for (let number = 2; number < pulseList.length; number += 1) {
     const {t} = pulseList[number];
     const isHard = Boolean(eventAt(t));
-    if (number % (isHard ? 3 : 7) || eventAt(t)?.kind === "charge") continue;
+    if (number % (isHard ? 3 : 4) || eventAt(t)?.kind === "charge") continue;
     bull.pose(poseAt(t));
     for (const z of [-0.45, 0.45]) {
       bull.where("head", new THREE.Vector3(NOSTRIL.x + 0.1, NOSTRIL.y, z * 1.1), nose);
       const way = bull.where("head", new THREE.Vector3(NOSTRIL.x + 1.4, NOSTRIL.y - 1.2, z * 2.8), new THREE.Vector3()).sub(nose);
-      for (let puff = 0; puff < 4; puff += 1) {
-        steamList.push({t: t + puff * 0.07, x: nose.x + way.x * (0.25 + puff * 0.2), y: nose.y + way.y * (0.25 + puff * 0.2), z: nose.z + way.z * (0.25 + puff * 0.2), size: 0.13 + puff * 0.13, life: 0.6 + puff * 0.1, seed: random(), cold: 1,
+      for (let puff = 0; puff < 5; puff += 1) {
+        steamList.push({t: t + puff * 0.06, x: nose.x + way.x * (0.25 + puff * 0.25), y: nose.y + way.y * (0.25 + puff * 0.25), z: nose.z + way.z * (0.25 + puff * 0.25), size: 0.12 + puff * 0.17, life: 0.55 + puff * 0.1, seed: random(), cold: 1,
                         move: [way.x * 1.1, way.y * 0.8 + 0.4, way.z * 1.1]});
       }
     }
   }
-  const steam = buildFireballs(steamList, {most: 40, mist: [0.45, 0.45, 0.5], clear: 4});
+  const steam = buildFireballs(steamList, {most: 40, mist: [0.3, 0.3, 0.36], clear: 4});
   scene.add(steam);
 
   // 6. The light: one sun or moon with long shadows, the sky's own light, and the sky mirrored in the glaze
@@ -556,6 +582,8 @@ export function buildBull({renderer, song, random}) {
   const probePixels = new Uint8Array(96 * 96 * 4);
   let seenView = "";
   function probe(mode) {
+    // "hoof": where the soles of the four hooves stand now
+    if (mode === "hoof") return [["fHoofL", 3.98, 2.2], ["fHoofR", 3.98, -2.2], ["rHoofL", -6.17, 1.9], ["rHoofR", -6.17, -1.9]].map(([name, x, z]) => bull.where(name, away.set(x, 0, z), point).toArray());
     if (mode === "head") {
       if (["eye", "crack", "heart"].includes(seenView)) return null;
       const fov = camera.fov;
@@ -626,6 +654,7 @@ export function buildBull({renderer, song, random}) {
       const squeeze = clamp(Math.max(now.kick, thump));
       bull.setHeartLight(opened ? 9 + squeeze * 7 : 0);
       bull.squeeze(squeeze);
+      uniforms.uClose.value = shot.view === "eye" ? 1 : 0;
       bull.setEmber(clamp((now.loud - 0.25) * 1.4) * (1 - ending * 0.6));
       uniforms.uNeutral.value = mix(song.parts[partAt(t)].level < CALM || t < startAt ? 0.82 : 0.62, 0.2, ending);
 
@@ -672,8 +701,8 @@ export function buildBull({renderer, song, random}) {
         const half = far * Math.tan(((isTall ? Math.min(95, camera.fov * 1.45) : camera.fov) * Math.PI) / 360) * camera.aspect;
         return into.set(eye.x + forward.x * far - forward.z * off * half, 0, eye.z + forward.z * far + forward.x * off * half);
       };
-      guests.show(t, event ? null : isDistant && !shot.guest ? "birds" : shot.guest, {age: t - shot.t, beat: thump, before, eye, isDistant, opening: shot.opening,
-        backAt: (share, side, into) => bull.where(share < 0.3 ? "hips" : share < 0.55 ? "spine" : "chest", away.set(-6.5 + share * 11, share > 0.6 ? 14.0 - (share - 0.6) * 5 : 11.2 + share, side * 1.4), into)});
+      guests.show(t, event || aimed ? null :isDistant && !shot.guest ? "birds" : shot.guest, {age: t - shot.t, beat: thump, before, eye, isDistant, opening: shot.opening,
+        backAt: (share, side, into) => bull.where(share < 0.3 ? "hips" : share < 0.55 ? "spine" : "chest", away.set(-6.5 + share * 11, share > 0.6 ? 14.8 - (share - 0.6) * 5 : 11.1 + share * 0.9, side * 1.4), into)});
       foreground.show(isDistant && !event, before, shot.side);
       const shakeList = blowList.filter((blow) => t >= blow.t && t - blow.t < 0.8);
       let shake = shakeList.reduce((most, blow) => Math.max(most, Math.exp(-(t - blow.t) * 7) * 0.45), 0) + (event ? thump * 0.3 : thump * 0.05);

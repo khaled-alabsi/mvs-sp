@@ -1,6 +1,5 @@
-// The storm's funnel: everything that ever hit him, grown huge, wheeling round the bull until the roar throws it off - wrecking
-// balls, anvils, harpoons, the drums of pillars, burning meteors and torn blocks of the crust. A few of the greatest hang close
-// over him and shade him.
+// The storm's funnel: heavy things grown huge, wheeling round the bull until the roar throws them off - wrecking balls, anvils,
+// harpoons, anchors, bells and stone columns. A few of the greatest hang close over him and shade him.
 import * as THREE from "three";
 import {clamp, smooth} from "./song.js";
 
@@ -48,10 +47,30 @@ function buildShapes() {
     new THREE.TorusGeometry(0.28, 0.07, 8, 16).translate(0, -2.4, 0)]);
   const drum = join([new THREE.CylinderGeometry(0.95, 1.0, 2.6, 20), new THREE.CylinderGeometry(1.25, 1.25, 0.3, 20).translate(0, 1.45, 0), new THREE.CylinderGeometry(1.3, 1.3, 0.3, 20).translate(0, -1.45, 0),
     ...Array.from({length: 14}, (_, number) => new THREE.CylinderGeometry(0.1, 0.1, 2.6, 6).translate(Math.cos((number / 14) * Math.PI * 2) * 0.96, 0, Math.sin((number / 14) * Math.PI * 2) * 0.96))]);
-  const meteor = join([roughen(new THREE.IcosahedronGeometry(1.5, 4), 0.28)]);
-  const block = join([roughen(new THREE.BoxGeometry(2.6, 1.1, 2.1, 6, 3, 5), 0.11)]);
+  // a ship's anchor: ring, stock, shank, two curved arms with broad flukes
+  const anchor = join([new THREE.CylinderGeometry(0.17, 0.2, 3.6, 12), new THREE.TorusGeometry(0.42, 0.1, 10, 24).translate(0, 2.2, 0),
+    new THREE.CylinderGeometry(0.11, 0.11, 2.3, 10).rotateX(Math.PI / 2).translate(0, 1.45, 0),
+    new THREE.TorusGeometry(1.35, 0.17, 10, 36, Math.PI).rotateZ(Math.PI).translate(0, -0.45, 0),
+    ...[-1, 1].map((side) => new THREE.ConeGeometry(0.46, 0.85, 3).scale(1, 1, 0.3).rotateZ(side * 0.25).translate(side * 1.35, -0.2, 0))]);
+  // a great bell: the flared mouth, the waist, the crown with its loop, two raised bands and the clapper hanging in it
+  const wall = [[1.55, -1.5], [1.42, -1.28], [1.12, -0.9], [0.94, -0.2], [0.86, 0.55], [0.7, 0.98], [0.34, 1.18], [0.02, 1.22]].map(([x, y]) => new THREE.Vector2(x, y));
+  const inner = [[0.02, 1.0], [0.6, 0.8], [0.74, 0.0], [0.92, -0.85], [1.3, -1.42], [1.55, -1.5]].map(([x, y]) => new THREE.Vector2(x, y));
+  const bell = join([new THREE.LatheGeometry(wall, 40), new THREE.LatheGeometry(inner, 40),
+    new THREE.TorusGeometry(1.14, 0.06, 8, 48).rotateX(Math.PI / 2).translate(0, -0.88, 0), new THREE.TorusGeometry(0.87, 0.05, 8, 48).rotateX(Math.PI / 2).translate(0, 0.5, 0),
+    new THREE.TorusGeometry(0.34, 0.11, 10, 20).translate(0, 1.5, 0), new THREE.CylinderGeometry(0.07, 0.07, 2.2, 8).translate(0, -0.3, 0), new THREE.SphereGeometry(0.27, 16, 12).translate(0, -1.5, 0)]);
+  // a stone column: fluted shaft, square base and capital
+  const flutes = new THREE.CylinderGeometry(0.62, 0.72, 3.6, 40, 1);
+  const sides = flutes.attributes.position;
+  for (let index = 0; index < sides.count; index += 1) {
+    const [x, z] = [sides.getX(index), sides.getZ(index)];
+    const deep = 1 - 0.1 * Math.abs(Math.sin(Math.atan2(z, x) * 10));
+    sides.setXYZ(index, x * deep, sides.getY(index), z * deep);
+  }
+  flutes.computeVertexNormals();
+  const column = join([flutes, ...[-1, 1].flatMap((end) => [new THREE.BoxGeometry(1.85, 0.28, 1.85).translate(0, end * 2.2, 0),
+    new THREE.TorusGeometry(0.72, 0.14, 10, 40).rotateX(Math.PI / 2).translate(0, end * 1.92, 0)])]);
 
-  return {ball, anvil, harpoon, drum, meteor, block};
+  return {ball, anvil, harpoon, anchor, bell, column};
 }
 
 export function buildCyclone(random) {
@@ -60,9 +79,9 @@ export function buildCyclone(random) {
     ball: iron,
     anvil: new THREE.MeshStandardMaterial({color: 0x4b4f5c, metalness: 0.92, roughness: 0.36}),
     harpoon: new THREE.MeshStandardMaterial({color: 0x9a6a48, metalness: 0.85, roughness: 0.34}),
-    drum: new THREE.MeshStandardMaterial({color: 0xc4b6a8, roughness: 0.7, flatShading: true}),
-    meteor: new THREE.MeshStandardMaterial({color: 0x2a201c, roughness: 0.75, flatShading: true, emissive: 0x200600}),
-    block: new THREE.MeshStandardMaterial({color: 0x6c6864, roughness: 0.8, flatShading: true}),
+    anchor: new THREE.MeshStandardMaterial({color: 0x5a5e68, metalness: 0.9, roughness: 0.34, flatShading: true}),
+    bell: new THREE.MeshStandardMaterial({color: 0xb0813a, metalness: 0.95, roughness: 0.27, side: THREE.DoubleSide}),
+    column: new THREE.MeshStandardMaterial({color: 0xcfc4b4, roughness: 0.6, flatShading: true}),
   };
   const shapes = buildShapes();
   const kinds = Object.keys(shapes);
@@ -72,7 +91,7 @@ export function buildCyclone(random) {
     const far = random() ** 0.7;
 
     return {kind, radius: 21 + far * 52, start: random() * Math.PI * 2, speed: (1.15 - far * 0.65) * (0.8 + random() * 0.4), high: 0.5 + random() ** 1.3 * 40,
-            wait: random() * 1.6, size: (kind === "block" ? 0.6 : 0.9) + random() ** 2.5 * 3.4, tumble: axis(), spin: 0.4 + random() * 1.5};
+            wait: random() * 1.6, size: 0.9 + random() ** 2.5 * 3.4, tumble: axis(), spin: 0.4 + random() * 1.5};
   });
   // the great ones over him, one of each weapon
   kinds.forEach((kind, number) => {

@@ -4,7 +4,7 @@ import * as THREE from "three";
 
 export const CELL = 0.085;                      // of the grid the skin is found in: fine enough for tendons and plate seams
 const LOW = new THREE.Vector3(-10.9, -0.2, -4.4);
-const HIGH = new THREE.Vector3(12, 14.6, 4.4);
+const HIGH = new THREE.Vector3(12, 15.4, 4.4);
 
 // The ways the eyes look out of the head, for the left one; the right one is its mirror
 export const EYE_WAY = new THREE.Vector3(0.5, -0.04, 0.866).normalize();
@@ -29,81 +29,70 @@ function listParts() {
   const ball = (bone, middle, radii, lean = 0, k = 0.5) => partList.push({bone, c: new THREE.Vector3(...middle), r: new THREE.Vector3(...radii), lean, k});
 
   // a block with rounded edges, leaning about z: `half` its flat half sizes, `round_` how far the edges are rounded off
-  const box = (bone, middle, half, lean, round_, k) => partList.push({bone, c: new THREE.Vector3(...middle), half: new THREE.Vector3(...half), round: round_, r: new THREE.Vector3(...half).addScalar(round_), lean, k});
+  const box = (bone, middle, half, lean, round_, k) => partList.push({bone, c: new THREE.Vector3(...middle), half: new THREE.Vector3(...half), round: round_, lean, k});
 
-  // the trunk: a huge deep chest between the front legs, the hump above all, a belly that rises to narrow hips
-  ball("chest", [1.8, 8.2, 0], [3.8, 3.6, 2.9], 0, 0.8);
-  ball("chest", [4.0, 7.5, 0], [2.4, 2.9, 2.5], -0.2, 0.8);
-  ball("neck1", [5.0, 6.3, 0], [1.3, 1.8, 0.95], -0.5, 0.7);                 // brisket
-  ball("chest", [2.8, 11.35, 0], [3.4, 2.1, 1.85], 0.04, 1.2);               // the great muscle over the shoulders
-  ball("spine", [-1.3, 8.4, 0], [3.5, 2.45, 2.2], -0.14, 0.9);
-  cone("spine", [0.5, 6.9, 0], [-4.4, 8.4, 0], 1.5, 0.9, 1.0);              // the belly line, rising evenly to the groin
-  cone("spine", [-5.4, 9.6, 0], [1.0, 10.4, 0], 1.3, 1.85, 0.8);
-  ball("hips", [-5.4, 9.0, 0], [2.4, 1.75, 1.65], 0, 0.7);
-  cone("hips", [-5.2, 9.8, 0], [-7.9, 9.9, 0], 1.15, 0.65, 0.6);
-  cone("hips", [-7.9, 9.9, 0], [-8.45, 10.1, 0], 0.5, 0.38, 0.4);
-  // the neck, as thick as the chest is deep, with a high crest and a hanging fold of skin
-  cone("neck1", [3.2, 9.3, 0], [6.2, 9.7, 0], 2.95, 2.15, 0.8);
-  cone("neck2", [6.0, 9.7, 0], [8.2, 9.15, 0], 2.15, 1.45, 0.6);
-  ball("neck1", [5.0, 11.55, 0], [2.5, 1.35, 1.3], -0.28, 1.0);
-  ball("neck2", [6.8, 10.9, 0], [1.6, 0.9, 1.0], -0.3, 0.6);
-  cone("neck1", [4.9, 6.3, 0], [6.7, 7.3, 0], 0.62, 0.45, 0.55);
-  cone("neck2", [6.7, 7.3, 0], [8.3, 7.8, 0], 0.45, 0.34, 0.45);
-  // the head: short, broad and wedge-shaped, a wide flat forehead, carried low
-  ball("head", [8.75, 9.15, 0], [1.4, 1.35, 1.65], -0.5, 0.45);
-  cone("head", [9.05, 9.0, 0], [10.3, 7.3, 0], 1.18, 0.74, 0.3);
-  ball("head", [10.5, 7.2, 0], [0.72, 0.6, 0.98], -0.75, 0.25);
+  // the trunk of a fighting bull: a deep chest, the great hump of neck and shoulder above all, a belly drawn up hard to
+  // narrow hips, a lean rump
+  ball("chest", [2.0, 8.0, 0], [3.6, 3.75, 2.6], 0, 0.8);
+  ball("chest", [3.9, 7.7, 0], [2.3, 2.9, 2.3], -0.25, 0.8);
+  ball("chest", [3.6, 5.9, 0], [1.4, 1.25, 1.15], -0.35, 0.8);                // the breastbone, firm between the legs
+  ball("neck1", [3.6, 11.9, 0], [3.0, 2.35, 1.75], 0.12, 1.1);                // the hump
+  ball("chest", [1.6, 11.0, 0], [3.0, 1.9, 1.85], 0.14, 1.0);
+  ball("spine", [-1.5, 9.2, 0], [3.3, 1.85, 1.7], -0.16, 0.9);
+  cone("spine", [0.6, 6.5, 0], [-4.0, 8.9, 0], 1.3, 0.55, 0.7);               // the belly line, drawn up to the flank
+  cone("spine", [-5.4, 9.9, 0], [1.0, 10.6, 0], 0.95, 1.6, 0.8);              // the back, falling from the hump
+  ball("hips", [-5.6, 9.45, 0], [1.9, 1.45, 1.35], 0, 0.6);
+  cone("hips", [-5.2, 9.9, 0], [-7.9, 10.0, 0], 0.95, 0.5, 0.5);
+  cone("hips", [-7.9, 10.0, 0], [-8.45, 10.1, 0], 0.42, 0.34, 0.4);
+  // the neck: short and as thick as the hump is high, tight underneath
+  cone("neck1", [3.2, 9.5, 0], [6.2, 9.7, 0], 3.0, 2.3, 0.8);
+  cone("neck2", [6.0, 9.7, 0], [8.1, 9.25, 0], 2.3, 1.65, 0.6);
+  ball("neck1", [5.1, 11.6, 0], [2.4, 1.6, 1.35], -0.3, 1.0);
+  ball("neck2", [6.9, 10.85, 0], [1.6, 1.05, 1.15], -0.35, 0.6);
+  cone("neck1", [4.4, 6.7, 0], [7.9, 8.0, 0], 0.95, 0.5, 0.8);
+  // the head: short and broad, a wide flat forehead, a squared muzzle
+  ball("head", [8.7, 9.2, 0], [1.4, 1.35, 1.9], -0.5, 0.45);
+  cone("head", [9.05, 9.05, 0], [10.05, 7.55, 0], 1.25, 0.72, 0.3);
+  ball("head", [10.3, 7.3, 0], [0.58, 0.52, 0.82], -0.75, 0.2);
   for (const z of [-1, 1]) {
-    ball("head", [9.55, 9.35, z * 0.98], [0.66, 0.34, 0.58], -0.6, 0.2);      // the heavy brow
-    ball("head", [8.85, 7.95, z * 0.72], [1.05, 0.98, 0.58], -0.55, 0.35);    // jaw muscle
-    cone("head", [8.3, 9.55, z * 1.45], [7.95, 9.45, z * 2.3], 0.24, 0.38, 0.2);        // ear
-    cone("head", [7.95, 9.45, z * 2.3], [7.7, 9.25, z * 2.8], 0.38, 0.08, 0.15);
-    ball("head", [10.85, 7.05, z * 0.52], [0.34, 0.3, 0.32], 0, 0.12);        // rim of the nostril
+    ball("head", [9.55, 9.4, z * 1.02], [0.7, 0.34, 0.6], -0.6, 0.18);        // the heavy brow
+    ball("head", [8.8, 7.95, z * 0.78], [1.0, 0.95, 0.55], -0.55, 0.3);       // jaw muscle
+    cone("head", [8.5, 9.6, z * 0.9], [8.35, 10.25, z * 1.9], 0.8, 0.66, 0.4);          // the bone the horn grows from
+    cone("head", [8.15, 9.05, z * 1.5], [7.75, 8.85, z * 2.35], 0.22, 0.34, 0.2);       // ear, low and back
+    cone("head", [7.75, 8.85, z * 2.35], [7.45, 8.6, z * 2.8], 0.34, 0.07, 0.15);
+    ball("head", [10.6, 7.15, z * 0.48], [0.32, 0.28, 0.3], 0, 0.12);         // rim of the nostril
   }
-  cone("jaw", [8.5, 7.55, 0], [10.35, 6.2, 0], 0.66, 0.44, 0.22);
+  cone("jaw", [8.5, 7.6, 0], [10.1, 6.6, 0], 0.66, 0.42, 0.22);
 
   for (const [s, z] of [["L", 1], ["R", -1]]) {
-    // the great muscles of neck and shoulder, each standing out as a form of its own
-    ball("neck1", [5.3, 9.4, z * 2.05], [2.3, 0.95, 0.75], -0.3, 0.22);
-    ball(`fScap${s}`, [2.9, 8.7, z * 2.2], [1.45, 2.7, 0.95], 0.45, 0.3);
-    ball(`fUp${s}`, [3.2, 6.7, z * 2.4], [1.25, 1.55, 0.8], 0.2, 0.22);
-    // a front leg: the shoulder's muscles each a form of its own, the point of the elbow, a flat broad forearm, a square
-    // knee, a thin cannon bone with two tendons standing off behind it, the fetlock with its dewclaws, the pastern
-    cone(`fUp${s}`, [4.25, 7.0, z * 2.15], [3.3, 5.1, z * 2.3], 1.2, 0.86, 0.3);
-    ball(`fUp${s}`, [2.55, 6.35, z * 2.55], [0.95, 1.3, 0.55], -0.55, 0.1);
-    ball(`fUp${s}`, [4.45, 6.2, z * 2.5], [0.62, 1.15, 0.45], 0.5, 0.1);
-    box(`fFore${s}`, [2.62, 5.25, z * 2.35], [0.26, 0.46, 0.26], -0.6, 0.09, 0.05);
-    box(`fFore${s}`, [3.42, 4.05, z * 2.3], [0.52, 0.92, 0.16], 0.13, 0.2, 0.07);
-    ball(`fFore${s}`, [3.85, 4.4, z * 2.48], [0.4, 1.05, 0.4], 0.18, 0.04);
-    ball(`fFore${s}`, [3.0, 4.2, z * 2.5], [0.3, 0.95, 0.32], 0.02, 0.04);
-    cone(`fFore${s}`, [3.45, 3.4, z * 2.24], [3.64, 2.85, z * 2.2], 0.52, 0.4, 0.12);
-    box(`fCan${s}`, [3.73, 2.6, z * 2.2], [0.3, 0.22, 0.34], 0, 0.16, 0.09);
-    box(`fCan${s}`, [3.68, 1.85, z * 2.2], [0.22, 0.62, 0.27], 0, 0.11, 0.08);
-    for (const off of [-0.14, 0.14]) {
-      cone(`fCan${s}`, [3.42, 2.55, z * 2.2 + off], [3.1, 1.95, z * 2.2 + off], 0.17, 0.15, 0.04);
-      cone(`fCan${s}`, [3.1, 1.95, z * 2.2 + off], [3.3, 1.22, z * 2.2 + off], 0.15, 0.17, 0.04);
-    }
-    ball(`fHoof${s}`, [3.56, 1.17, z * 2.2], [0.47, 0.4, 0.46], 0, 0.07);
-    for (const off of [-0.24, 0.24]) cone(`fHoof${s}`, [3.2, 1.12, z * 2.2 + off], [2.92, 0.82, z * 2.2 + off * 1.2], 0.14, 0.05, 0.03);
-    cone(`fHoof${s}`, [3.65, 1.05, z * 2.2], [3.96, 0.6, z * 2.2], 0.29, 0.4, 0.07);
-    // a rear leg: a heavy thigh of separate muscles, the sharp hock that points back with the great tendon running to it
-    ball(`rThigh${s}`, [-5.5, 8.0, z * 1.45], [1.85, 2.25, 1.0], -0.15, 0.5);
-    ball(`rThigh${s}`, [-6.5, 7.5, z * 1.95], [0.85, 2.0, 0.66], -0.28, 0.09);
-    ball(`rThigh${s}`, [-4.75, 7.3, z * 2.02], [0.85, 1.75, 0.62], 0.32, 0.09);
-    cone(`rThigh${s}`, [-5.4, 8.5, z * 1.55], [-4.5, 6.1, z * 1.9], 1.3, 0.85, 0.35);
-    cone(`rShin${s}`, [-4.55, 6.1, z * 1.95], [-6.8, 3.8, z * 1.9], 0.88, 0.32, 0.18);
-    ball(`rShin${s}`, [-5.35, 5.6, z * 1.98], [0.62, 1.15, 0.6], -0.72, 0.1);
-    for (const off of [-0.13, 0.13]) cone(`rShin${s}`, [-5.95, 5.6, z * 1.85 + off], [-7.5, 4.15, z * 1.9 + off], 0.42, 0.18, 0.2);
-    box(`rCan${s}`, [-6.9, 3.5, z * 1.9], [0.3, 0.4, 0.22], 0.32, 0.07, 0.04);
-    cone(`rCan${s}`, [-7.0, 3.72, z * 1.9], [-7.9, 4.35, z * 1.9], 0.28, 0.05, 0.03);      // the point of the hock
-    box(`rCan${s}`, [-6.72, 2.2, z * 1.9], [0.22, 0.9, 0.25], 0.13, 0.11, 0.08);
-    for (const off of [-0.13, 0.13]) {
-      cone(`rCan${s}`, [-7.5, 3.95, z * 1.9 + off], [-7.22, 2.55, z * 1.9 + off], 0.17, 0.15, 0.05);
-      cone(`rCan${s}`, [-7.22, 2.55, z * 1.9 + off], [-6.82, 1.25, z * 1.9 + off], 0.15, 0.17, 0.05);
-    }
-    ball(`rHoof${s}`, [-6.57, 1.17, z * 1.9], [0.44, 0.38, 0.43], 0, 0.07);
-    for (const off of [-0.22, 0.22]) cone(`rHoof${s}`, [-6.92, 1.12, z * 1.9 + off], [-7.2, 0.82, z * 1.9 + off * 1.2], 0.13, 0.05, 0.03);
-    cone(`rHoof${s}`, [-6.55, 1.05, z * 1.9], [-6.22, 0.58, z * 1.9], 0.27, 0.38, 0.07);
+    // the great muscles of neck and shoulder
+    ball("neck1", [4.9, 9.6, z * 1.95], [2.4, 1.15, 0.75], -0.3, 0.45);
+    ball(`fScap${s}`, [2.9, 8.8, z * 2.0], [1.45, 2.8, 0.95], 0.42, 0.45);
+    // a front leg as one flowing form: thick with muscle from the shoulder, drawn in at the knee, a hard short cannon with
+    // its tendon behind, the fetlock and the pastern; everything melts into what is above it, so no step or collar is left
+    ball(`fUp${s}`, [3.25, 6.75, z * 2.25], [1.35, 1.75, 0.82], 0.25, 0.4);
+    cone(`fUp${s}`, [4.0, 7.0, z * 2.1], [3.35, 5.0, z * 2.25], 1.25, 0.95, 0.5);
+    cone(`fFore${s}`, [3.3, 5.2, z * 2.25], [3.66, 2.7, z * 2.2], 1.08, 0.48, 0.45);
+    ball(`fFore${s}`, [3.62, 4.25, z * 2.4], [0.78, 1.25, 0.6], 0.16, 0.35);
+    ball(`fFore${s}`, [3.0, 4.6, z * 2.3], [0.55, 1.0, 0.5], -0.3, 0.45);
+    box(`fCan${s}`, [3.66, 2.55, z * 2.2], [0.22, 0.24, 0.3], 0, 0.2, 0.3);           // the knee: flat and square, hardly wider
+    cone(`fCan${s}`, [3.64, 2.5, z * 2.2], [3.56, 1.2, z * 2.2], 0.43, 0.4, 0.3);
+    cone(`fCan${s}`, [3.25, 2.55, z * 2.2], [3.3, 1.25, z * 2.2], 0.2, 0.22, 0.3);
+    ball(`fHoof${s}`, [3.52, 1.2, z * 2.2], [0.54, 0.46, 0.5], 0, 0.25);
+    cone(`fHoof${s}`, [3.6, 1.1, z * 2.2], [3.96, 0.6, z * 2.2], 0.36, 0.46, 0.25);
+    // a rear leg: a lean hard thigh, the gaskin drawn down to a sharp hock that points back, the great tendon to it
+    ball(`rThigh${s}`, [-5.6, 8.05, z * 1.3], [1.75, 2.25, 0.95], -0.15, 0.5);
+    ball(`rThigh${s}`, [-6.35, 7.6, z * 1.7], [0.9, 1.9, 0.68], -0.28, 0.3);
+    ball(`rThigh${s}`, [-4.8, 7.35, z * 1.75], [0.85, 1.75, 0.64], 0.32, 0.3);
+    cone(`rThigh${s}`, [-5.4, 8.5, z * 1.45], [-4.55, 6.1, z * 1.85], 1.2, 0.82, 0.5);
+    cone(`rShin${s}`, [-4.55, 6.15, z * 1.9], [-6.8, 3.7, z * 1.9], 0.85, 0.42, 0.4);
+    cone(`rShin${s}`, [-5.9, 5.7, z * 1.88], [-7.4, 3.95, z * 1.9], 0.42, 0.26, 0.35);
+    ball(`rCan${s}`, [-6.95, 3.55, z * 1.9], [0.52, 0.62, 0.42], 0.35, 0.3);
+    cone(`rCan${s}`, [-7.05, 3.65, z * 1.9], [-7.62, 4.1, z * 1.9], 0.32, 0.16, 0.22);     // the point of the hock
+    cone(`rCan${s}`, [-6.9, 3.45, z * 1.9], [-6.6, 1.2, z * 1.9], 0.45, 0.36, 0.3);
+    cone(`rCan${s}`, [-7.4, 3.7, z * 1.9], [-6.95, 1.35, z * 1.9], 0.22, 0.2, 0.3);
+    ball(`rHoof${s}`, [-6.55, 1.2, z * 1.9], [0.5, 0.44, 0.47], 0, 0.25);
+    cone(`rHoof${s}`, [-6.52, 1.05, z * 1.9], [-6.22, 0.58, z * 1.9], 0.34, 0.43, 0.25);
   }
   cone("tail1", [-8.2, 10.1, 0], [-9.15, 9.1, 0], 0.38, 0.27, 0.3);
   cone("tail2", [-9.15, 9.1, 0], [-9.6, 7.2, 0], 0.27, 0.21, 0.12);
@@ -111,6 +100,7 @@ function listParts() {
   cone("tail4", [-9.75, 5.2, 0], [-9.7, 4.2, 0], 0.18, 0.14, 0.1);
 
   for (const part of partList) {
+    if (part.half) part.r = part.half.clone().addScalar(part.round);
     if (part.a) {
       const most = Math.max(part.ra, part.rb);
       part.low = part.a.clone().min(part.b).addScalar(-most);
@@ -196,9 +186,9 @@ export function buildEyeGround(side, sink) {
 }
 
 // What is cut out of the skin: deep eye sockets and the nostrils
-const CUTS = [-1, 1].flatMap((side) => [{x: EYE.x + EYE_WAY.x * 0.07, y: EYE.y, z: side * (EYE.z + EYE_WAY.z * 0.07), r: 0.4}, {x: NOSTRIL.x + 0.05, y: NOSTRIL.y, z: side * NOSTRIL.z, r: 0.22}]);
+const CUTS = [-1, 1].flatMap((side) => [{x: EYE.x + EYE_WAY.x * 0.07, y: EYE.y, z: side * (EYE.z + EYE_WAY.z * 0.07), r: 0.33}, {x: NOSTRIL.x + 0.05, y: NOSTRIL.y, z: side * NOSTRIL.z, r: 0.22}]);
 
-const MOUTH = {from: [9.15, 7.12], to: [11.6, 6.3]};
+const MOUTH = {from: [9.05, 7.15], to: [11.3, 6.55]};
 const clampTo = (value, low, high) => Math.min(high, Math.max(low, value));
 const mouthHigh = (x) => MOUTH.from[1] + ((MOUTH.to[1] - MOUTH.from[1]) * (clampTo(x, MOUTH.from[0], MOUTH.to[0]) - MOUTH.from[0])) / (MOUTH.to[0] - MOUTH.from[0]);
 
@@ -206,24 +196,15 @@ function measureSkin(partList, x, y, z) {
   let found = measureParts(partList, x, y, z);
   for (const cut of CUTS) found = Math.max(found, cut.r - Math.hypot(x - cut.x, y - cut.y, z - cut.z));
   // the mouth: a slit between muzzle and lower jaw, so that it can open
-  if (x > MOUTH.from[0] - 0.2 && y < 8 && Math.abs(z) < 1.2) found = Math.max(found, 0.085 - Math.hypot(x - clampTo(x, MOUTH.from[0], MOUTH.to[0]), y - mouthHigh(x)));
-  // the creases of the loose skin at the throat, and long furrows that part the muscles of shoulder and haunch
-  if (x > 4.4 && x < 8.0 && y < 8.4) found += 0.028 * Math.sin((x * 1.6 + y * 0.6) * 5.2) * Math.min(1, (8.4 - y) * 1.2);
+  if (x > MOUTH.from[0] - 0.2 && y < 8 && Math.abs(z) < 1.2) found = Math.max(found, 0.055 - Math.hypot(x - clampTo(x, MOUTH.from[0], MOUTH.to[0]), y - mouthHigh(x)));
+  // soft furrows that part the muscles of shoulder and haunch, open lines and never a ring, and the ribs under the glaze
   const furrow = (cx, cy, radius, deep) => {
     const away = Math.abs(Math.hypot(x - cx, (y - cy) * 0.8) - radius);
-    if (away < 0.34 && Math.abs(z) > 1.2 && y > 5.6) found += deep * (1 - away / 0.34) ** 2;
+    if (away < 0.45 && Math.abs(z) > 1.2 && y > 5.6) found += deep * (1 - away / 0.45) ** 2 * Math.max(0, Math.min(1, (x - cx) * (cx > 0 ? -0.9 : 0.9) + 0.7));
   };
-  furrow(3.0, 8.4, 2.1, 0.17);
-  furrow(-5.6, 7.9, 2.2, 0.14);
-  if (y < 10.4 && y > 7.0 && x > -1.6 && x < 0.9 && Math.abs(z) > 1.4) found += 0.035 * Math.max(0, Math.sin(x * 4.4 + y * 1.1)) ** 3;       // ribs under the glaze
-
-  // where porcelain plates meet on the legs: a narrow cut with a hard lip on each side
-  if (y < 6.0 && Math.abs(z) > 1.2 && ((x > 2.0 && x < 4.9) || x < -5.2)) {
-    for (const seam of [4.95 + x * 0.04, 3.25]) {
-      const away = Math.abs(y - seam);
-      if (away < 0.13) found += 0.065 * (1 - away / 0.13);
-    }
-  }
+  furrow(3.0, 8.4, 2.1, 0.11);
+  furrow(-5.6, 7.9, 2.2, 0.09);
+  if (y < 10.4 && y > 7.0 && x > -1.6 && x < 0.9 && Math.abs(z) > 1.4) found += 0.045 * Math.max(0, Math.sin(x * 4.4 + y * 1.1)) ** 3;
 
   return found;
 }

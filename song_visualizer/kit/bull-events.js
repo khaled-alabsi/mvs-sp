@@ -35,7 +35,8 @@ export function buildTowers(towerList, random) {
   const paints = {
     slab: new THREE.MeshStandardMaterial({color: 0xbdb4ac, roughness: 0.82, flatShading: true}),
     column: new THREE.MeshStandardMaterial({color: 0x555b68, metalness: 0.9, roughness: 0.32}),
-    glass: new THREE.MeshStandardMaterial({color: 0xffffff, map: pane, metalness: 0.85, roughness: 0.08, emissive: 0x141c30, side: THREE.DoubleSide}),
+    // the glass gives back light, so the black bull never stands against a dark wall
+    glass: new THREE.MeshStandardMaterial({color: 0xffffff, map: pane, emissiveMap: pane, metalness: 0.7, roughness: 0.08, emissive: 0x6a74a8, side: THREE.DoubleSide}),
     lit: new THREE.MeshBasicMaterial({color: new THREE.Color(1.9, 1.15, 0.5), map: pane, side: THREE.DoubleSide}),
   };
   const shapes = {slab: new THREE.BoxGeometry(1, 1, 1), column: new THREE.BoxGeometry(1, 1, 1), glass: new THREE.PlaneGeometry(1, 1), lit: new THREE.PlaneGeometry(1, 1)};
@@ -59,8 +60,8 @@ export function buildTowers(towerList, random) {
       addPiece("slab", tower, floor, [0, y + 0.14, 0], [w + 0.5, 0.28, d + 0.5]);
       for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, -1], [0, 1]]) addPiece("column", tower, floor, [(x * w) / 2, y + FLOOR / 2, (z * d) / 2], [0.24, FLOOR, 0.24]);
       for (const side of [-1, 1]) {
-        for (const half of [-1, 1]) addPiece(random() < 0.16 ? "lit" : "glass", tower, floor, [(half * w) / 4, y + FLOOR / 2 + 0.14, (side * d) / 2], [w / 2 - 0.2, FLOOR - 0.42, 1]);
-        addPiece(random() < 0.16 ? "lit" : "glass", tower, floor, [(side * w) / 2, y + FLOOR / 2 + 0.14, 0], [d - 0.25, FLOOR - 0.42, 1], Math.PI / 2);
+        for (const half of [-1, 1]) addPiece(random() < 0.34 ? "lit" : "glass", tower, floor, [(half * w) / 4, y + FLOOR / 2 + 0.14, (side * d) / 2], [w / 2 - 0.2, FLOOR - 0.42, 1]);
+        addPiece(random() < 0.34 ? "lit" : "glass", tower, floor, [(side * w) / 2, y + FLOOR / 2 + 0.14, 0], [d - 0.25, FLOOR - 0.42, 1], Math.PI / 2);
       }
     }
     // the crane or mast on top

@@ -23,7 +23,7 @@ export const stampPose = (lift, side = 0) => ({neck: -0.14 * lift, head: -0.16 *
 
 // Struck from the side `from` (1: from +z): he gives way, sinks into his legs, throws the head, and stands
 export const hitPose = (force, from = 1) => ({roll: -from * 0.022 * force, y: -0.14 * force, turn: from * 0.3 * force,        // his hooves stay where they stand
-                                              neck: 0.12 * force, head: 0.2 * force, tilt: from * 0.14 * force, jaw: 0.25 * force, tail: 0.6 * force,
+                                              neck: 0.12 * force, head: 0.2 * force, tilt: from * 0.14 * force, jaw: 0, tail: 0.6 * force,
                                               legs: [[0.02, 0.08, 0], [0.02, 0.08, 0], [-0.02, 0.08, 0], [-0.02, 0.08, 0]].map((leg) => leg.map((part) => part * force))});
 
 export const REACH = 0.42;          // how far a leg swings each way in the gallop, in radians
@@ -35,7 +35,7 @@ export function chargePose(phase) {
   const leg = (start) => {
     const at = (((phase - start) % 1) + 1) % 1;
     if (at < 0.5) {
-      const swing = REACH * (1 - 4 * at);
+      const swing = Math.asin(Math.sin(REACH) * (1 - 4 * at));
       return [swing, 0, 0, LEG_LONG * (1 - Math.cos(swing))];
     }
     const share = (at - 0.5) * 2;
@@ -46,6 +46,29 @@ export function chargePose(phase) {
 
   return {y: 0, pitch: Math.sin(turn * 2) * 0.018, neck: -0.2 - Math.sin(turn) * 0.05, head: -0.1, jaw: 0.14, tail: 1.0 + Math.sin(turn) * 0.25,
           legs: [leg(0), leg(0.09), leg(0.5), leg(0.59)]};
+}
+
+export const WALK_REACH = 0.2;      // how far a leg swings each way at a walk
+export const WALK_STANCE = 0.72;    // the share of a stride in which a hoof stands
+
+// One stride of a slow prowling walk for each whole step of `phase`: rear left, front left, rear right, front right. While a
+// hoof stands it moves back under him at one even speed, so it holds its place on the ground when he moves on at that speed.
+export function walkPose(phase) {
+  const leg = (start) => {
+    const at = (((phase - start) % 1) + 1) % 1;
+    let swing, bend = 0;
+    if (at < WALK_STANCE) swing = Math.asin(Math.sin(WALK_REACH) * (1 - (2 * at) / WALK_STANCE));
+    else {
+      const share = (at - WALK_STANCE) / (1 - WALK_STANCE);
+      swing = -WALK_REACH * Math.cos(share * Math.PI);
+      bend = Math.sqrt(Math.max(0, Math.sin(share * Math.PI))) * 0.75;       // the hoof leaves and meets the ground at once
+    }
+    return [swing, bend, 0, LEG_LONG * (1 - Math.cos(swing))];
+  };
+  const turn = phase * Math.PI * 4;
+
+  return {neck: -0.1 + Math.sin(turn) * 0.025, head: -0.04, turn: Math.sin(phase * Math.PI * 2) * 0.05, tail: 0.1, tailSide: Math.sin(phase * Math.PI * 2) * 0.35, breath: 0.5,
+          legs: [leg(0.25), leg(0.75), leg(0), leg(0.5)]};
 }
 
 // Head up and mouth wide

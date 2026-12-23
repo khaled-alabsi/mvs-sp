@@ -10,7 +10,8 @@ const ARMS = 11;
 export const MOODS = {
   dawn: {top: 0x2c4670, low: 0xd9a9a4, sun: 0xffe2c4, at: [-35, 13], power: 2.9, sky: 0x9db8e8, ground: 0x9a8a92, cloud: 0xf2c9c0, amount: 0.35, rim: 0xaecbff, night: 0.05, bolt: 0},
   violet: {top: 0x0d0822, low: 0x5b3784, sun: 0xd2c2ff, at: [40, 30], power: 2.6, sky: 0x7a62c0, ground: 0x2c1e48, cloud: 0x9a6fd0, amount: 0.8, rim: 0xc08cff, night: 0.45, bolt: 0.5},
-  night: {top: 0x030716, low: 0x16294e, sun: 0xa9c4ff, at: [-55, 38], power: 1.5, sky: 0x35508c, ground: 0x0e1426, cloud: 0x1d2c55, amount: 0.4, rim: 0x6f9cff, night: 1, bolt: 0},
+  // the night keeps a bright band along the earth, so the black bull always stands clear of what is behind him
+  night: {top: 0x071230, low: 0x4a72b8, sun: 0xbcd4ff, at: [-55, 38], power: 1.7, sky: 0x4a6cb0, ground: 0x141c34, cloud: 0x3a5294, amount: 0.45, rim: 0x8fb8ff, night: 1, bolt: 0},
   red: {top: 0x1c1030, low: 0xb04c2c, sun: 0xffb070, at: [30, 11], power: 2.4, sky: 0x5a6cb8, ground: 0x241c30, cloud: 0x7a2a1c, amount: 0.6, rim: 0x86a8ff, night: 0.2, bolt: 0},
   green: {top: 0x03101c, low: 0x17503f, sun: 0xd8f4e8, at: [-25, 34], power: 1.7, sky: 0x5a86a0, ground: 0x101c26, cloud: 0x2f7a62, amount: 0.75, rim: 0x6fffc4, night: 0.5, bolt: 1},
   blue: {top: 0x0b1c4c, low: 0x6f86c4, sun: 0xffb08a, at: [62, 8], power: 2.4, sky: 0x6f8fe0, ground: 0x2a3560, cloud: 0x9a8fc4, amount: 0.45, rim: 0x7fb0ff, night: 0.35, bolt: 0},
@@ -186,7 +187,7 @@ export function buildPlain() {
           float press = (1.0 - smoothstep(0.0, 0.03, abs(wCloud(p * vec2(0.045, 0.017) + wCloud(p * 0.06) * 1.4) - 0.5))) * (1.0 - gWater) * fade;
           float ripple = sin(dot(p, vec2(0.8, 0.6)) * 2.3 + wCloud(p * 0.22) * 11.0);
           // the tracks he left: two toes to a print, in two lines behind him
-          float behind = -p.y - 9.0;
+          float behind = -p.y - 22.0;
           float print_ = 0.0;
           if (behind > 0.0 && behind < 130.0) {
             float side = sign(-p.x);
@@ -777,25 +778,36 @@ export function buildForeground(random) {
 export function buildGuests(random) {
   const group = new THREE.Group();
   const white = new THREE.MeshStandardMaterial({color: 0xf4f2ee, roughness: 0.6, side: THREE.DoubleSide});
-  const bodyShape = new THREE.SphereGeometry(0.22, 12, 8).scale(1.7, 0.85, 0.8);
-  const headShape = new THREE.SphereGeometry(0.1, 10, 8).scale(1.5, 0.9, 0.9).translate(-0.05, -0.06, 0);      // set into the body, not a ball on it
-  const wingShape = new THREE.BufferGeometry();
-  wingShape.setAttribute("position", new THREE.Float32BufferAttribute([0.2, 0, 0, -0.22, 0, 0, -0.06, 0, 0.75, 0.2, 0, 0, -0.06, 0, 0.75, -0.55, 0, 1.55], 3));
-  wingShape.computeVertexNormals();
+  // one body from tail to beak, turned on the lathe; each wing in two parts, the outer one bending a little behind the inner
+  const bodyShape = new THREE.LatheGeometry([[0.001, -0.66], [0.05, -0.5], [0.11, -0.28], [0.17, -0.02], [0.16, 0.18], [0.1, 0.3], [0.085, 0.36], [0.1, 0.43], [0.085, 0.5], [0.03, 0.55], [0.001, 0.68]].map(([x, y]) => new THREE.Vector2(x, y)), 12).rotateZ(-Math.PI / 2);
+  const fanShape = new THREE.BufferGeometry();
+  fanShape.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, -0.95, 0, 0.2, -0.95, 0, -0.2], 3));
+  fanShape.computeVertexNormals();
+  const flat = (cornerList) => {
+    const shape = new THREE.BufferGeometry();
+    const placeList = [];
+    for (let number = 1; number < cornerList.length - 1; number += 1) for (const [x, z] of [cornerList[0], cornerList[number], cornerList[number + 1]]) placeList.push(x, 0, z);
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(placeList, 3));
+    shape.computeVertexNormals();
+    return shape;
+  };
+  const innerShape = flat([[0.24, 0], [0.26, 0.45], [0.14, 0.85], [-0.3, 0.8], [-0.34, 0.4], [-0.24, 0]]);
+  const outerShape = flat([[0.14, 0], [-0.04, 0.5], [-0.42, 1.05], [-0.34, 0.55], [-0.4, 0.4], [-0.3, 0.25], [-0.3, 0]]);
+  const feather = new THREE.MeshStandardMaterial({color: 0x8c8e96, roughness: 0.7, side: THREE.DoubleSide});
   const birdList = Array.from({length: 26}, () => {
     const bird = new THREE.Group();
     const body = new THREE.Mesh(bodyShape, white);
-    const head = new THREE.Mesh(headShape, white);
-    head.position.set(0.36, 0.14, 0);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 6).rotateZ(Math.PI / 2).scale(1, 0.4, 1), white);
-    tail.position.x = -0.5;
+    const tail = new THREE.Mesh(fanShape, white);
     const wings = [-1, 1].map((side) => {
-      const wing = new THREE.Mesh(wingShape, white);
+      const wing = new THREE.Group();
+      const outer = new THREE.Mesh(outerShape, feather);
+      outer.position.z = 0.83;
+      wing.add(new THREE.Mesh(innerShape, white), outer);
       wing.scale.z = side;
       return wing;
     });
     body.castShadow = true;
-    bird.add(body, head, tail, ...wings);
+    bird.add(body, tail, ...wings);
     group.add(bird);
     return {bird, wings, seed: random(), where: random(), side: random()};
   });
@@ -805,7 +817,7 @@ export function buildGuests(random) {
   const dataList = new Float32Array(devilCount * 3);
   for (let index = 0; index < devilCount; index += 1) dataList.set([random(), random(), random()], index * 3);
   devilShape.setAttribute("position", new THREE.BufferAttribute(dataList, 3));
-  const devilUniforms = {now: {value: 0}, shine: {value: 0}, tint: {value: new THREE.Color(0xd9c6b8)}, feet: {value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]}};
+  const devilUniforms = {now: {value: 0}, shine: {value: 0}, tint: {value: new THREE.Color(0x8c6f62)}, feet: {value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]}};
   const devils = new THREE.Points(devilShape, new THREE.ShaderMaterial({uniforms: devilUniforms, transparent: true, depthWrite: false,
     vertexShader: `uniform float now; uniform vec3 feet[3]; varying float soft;
       void main() {
@@ -815,7 +827,7 @@ export function buildGuests(random) {
         vec3 place = feet[which] + vec3(cos(turn) * wide + sin(now * 0.7 + float(which)) * 1.5 + high * 1.2, high * 10.0, sin(turn) * wide);
         vec4 seen = modelViewMatrix * vec4(place, 1.0);
         soft = (1.0 - high * 0.8) * smoothstep(0.0, 0.05, high);
-        gl_Position = projectionMatrix * seen; gl_PointSize = clamp((340.0 + position.y * 340.0) / -seen.z, 1.5, 40.0);
+        gl_Position = projectionMatrix * seen; gl_PointSize = clamp((150.0 + position.y * 200.0) / -seen.z, 1.0, 18.0);
       }`,
     fragmentShader: "uniform float shine; uniform vec3 tint; varying float soft; void main() { float away = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(tint, smoothstep(1.0, 0.1, away) * soft * 0.55 * shine); }"}));
   devils.frustumCulled = false;
@@ -881,8 +893,9 @@ export function buildGuests(random) {
       else bird.position.y += Math.sin(t * 2 + seed * 9) * 0.6;
       bird.rotation.y = flies ? (number >= 14 || guest === "tree" ? -seed * 30 - t * 0.35 - Math.PI / 2 : Math.atan2(10 + side * 9, -Math.sin(seed * 40) * 14)) : seed * 6;
       wings.forEach((wing, half) => {
-        const flap = flies ? Math.sin(t * 14 + seed * 20) * 0.7 : -1.2 + beat * 0.5;
+        const flap = flies ? Math.sin(t * 11 + seed * 20) * 0.75 + 0.1 : -1.2 + beat * 0.5;
         wing.rotation.x = (half ? -1 : 1) * flap;
+        wing.children[1].rotation.x = flies ? -Math.sin(t * 11 + seed * 20 - 1.2) * 0.65 : 0.1;
         wing.scale.z = (half ? 1 : -1) * (flies ? 1 : 0.55);
       });
       bird.scale.setScalar(0.85);
