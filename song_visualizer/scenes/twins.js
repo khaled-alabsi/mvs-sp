@@ -561,7 +561,8 @@ export function buildTwins({renderer, song, random}) {
     facing(own, ahead);
     sideways(own, across);
     if (nth > 0) {                                         // back again: from the floor at its side, up past its knees to the other
-      eye.copy(own.spot).addScaledVector(across, armSign * (13 - since)).addScaledVector(ahead, isTall ? -12 : -5);
+      // in the wide picture far enough back that its head stays in to the view's last second, and far enough aside that it never hides the other
+      eye.copy(own.spot).addScaledVector(across, armSign * (isTall ? 13 - since : 23 - since * 0.6)).addScaledVector(ahead, isTall ? -12 : -9);
       eye.y = 2.6 + since * 0.5;
       look.copy(stateList[1 - index].spot).lerp(own.spot, 0.45);
       look.y += isTall ? 17 : 14;
