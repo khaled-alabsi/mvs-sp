@@ -119,7 +119,7 @@ def test_a_song_video_is_drawn_while_a_model_runs():
 
 def test_a_wrong_request_is_refused_with_what_is_wrong_and_draws_nothing():
     drawer = _StandInDrawer()
-    case_list = [({"effect": "mountains"}, b"SONG", "there is no effect 'mountains'"),
+    case_list = [({"effect": "no-such-effect"}, b"SONG", "there is no effect 'no-such-effect'"),
                  ({}, b"SONG", "there is no effect ''"),
                  ({"effect": "city"}, None, "'audio'"),
                  ({"effect": "city", "size": "800x600"}, b"SONG", "1920x1080"),
