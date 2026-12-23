@@ -16,7 +16,7 @@ export function buildWave(shared) {
       side: THREE.DoubleSide,
       vertexShader: `${SKY}
         uniform float uRise, uDance, uSplit, uSide, uKickWave;
-        varying vec3 vSpot; varying vec2 vPlace;
+        varying vec3 vSpot; varying vec2 vPlace; varying float vComb;
         // Distance to the middle of the nearest cell of six neighbours, and to its edge
         vec2 cells(vec2 p, float step_) {
           vec2 span = vec2(1.0, 1.7320508) * step_;
@@ -46,13 +46,13 @@ export function buildWave(shared) {
           float wall = pow(smoothstep(0.6, 1.0, comb.y), 2.0) * 5.5 * smoothstep(0.38, 0.6, area);
           float grown = uDance * (0.6 + uKickWave * 0.65) * smoothstep(0.04, 0.2, v) * smoothstep(1.0, 0.86, v);
           z += (needle + wall) * grown + (noise3(vec3(face * 0.09, uNow * 1.2)) - 0.5) * 6.0 * uRise + sin(x * 0.11 + y * 0.05 + uNow * 2.0) * 2.0;
-          // Cut: the halves fall past left and right
+          // Cut: the halves part and crash forward past the lens, left and right of it, still standing high
+          vComb = wall * uDance;
           float fall = uSplit * uSplit;
-          float wide = x + 0.0;
-          y *= 1.0 - smoothstep(0.3, 1.0, uSplit) * 0.82;
-          y += sin(uSplit * 3.1416) * 10.0 * v;
-          z += fall * 175.0 + uSplit * v * 30.0;
-          wide += smoothstep(0.0, 0.5, uSplit) * (7.0 + v * 30.0) + fall * 52.0;
+          float wide = x + smoothstep(0.0, 0.35, uSplit) * (11.0 + v * 16.0) + fall * 10.0;
+          y *= 1.0 - smoothstep(0.45, 1.0, uSplit) * 0.55;
+          y += sin(uSplit * 3.1416) * 12.0 * v;
+          z += fall * 190.0 + uSplit * v * 22.0;
           vec4 spot = vec4(uSide * wide, y - 2.0, z, 1.0);
           vSpot = spot.xyz; vPlace = vec2(position.x, v);
           gl_Position = projectionMatrix * viewMatrix * spot;
@@ -60,7 +60,7 @@ export function buildWave(shared) {
       fragmentShader: `${SKY}
         ${LIQUID}
         uniform float uCut, uSplit;
-        varying vec3 vSpot; varying vec2 vPlace;
+        varying vec3 vSpot; varying vec2 vPlace; varying float vComb;
         void main() {
           vec3 normal_ = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
           if (dot(normal_, cameraPosition - vSpot) < 0.0) normal_ = -normal_;
@@ -68,19 +68,28 @@ export function buildWave(shared) {
           normal_ = normalize(normal_ + shiver * 0.16);
           vec3 colour = liquidColour(vSpot, normal_, cameraPosition, 0.3);
           float v = vPlace.y;
-          // Thin at the crest: the light behind comes through, and the lip is torn into foam
-          float thin = smoothstep(0.66, 0.97, v);
+          // A black mountain against the bright sky, cold where it shines at all
+          colour = mix(vec3(dot(colour, vec3(0.3, 0.55, 0.15))), colour, 0.3) * vec3(0.2, 0.27, 0.4);
+          // Thin at the crest: the light behind comes through it, clear green, and the lip is torn into white foam
+          float thin = smoothstep(0.6, 0.95, v);
           float torn = fbm3(vec3(vSpot.x * 0.09, vSpot.y * 0.13 - uNow * 3.0, uNow * 0.4));
-          colour += (uGlow * 0.55 + uOther * 0.25) * thin * (0.25 + torn * 0.8);
-          colour += (uHorizon + uKey * 0.3 + 0.1) * smoothstep(0.93, 1.0, v + (torn - 0.5) * 0.16) * 1.1;
-          float streak = smoothstep(0.62, 0.86, fbm3(vec3(vSpot.x * 0.17, vSpot.y * 0.02 - uNow * 0.6, 2.0)));
+          float veins = smoothstep(0.45, 0.75, fbm3(vec3(vSpot.x * 0.21, vSpot.y * 0.06 - uNow * 1.4, 5.0)));
+          colour += vec3(0.08, 0.72, 0.6) * thin * (0.25 + veins * 1.1 + torn * 0.4) * (0.8 + uBeat * 0.4);
+          float foam = smoothstep(0.9, 0.99, v + (torn - 0.5) * 0.22);
+          foam = max(foam, smoothstep(0.64, 0.78, noise3(vec3(vSpot.x * 0.5, vSpot.y * 0.5 - uNow * 9.0, uNow))) * smoothstep(0.7, 0.92, v));
+          colour = mix(colour, vec3(0.85, 0.93, 0.98), foam);
+          float streak = smoothstep(0.66, 0.86, fbm3(vec3(vSpot.x * 0.17, vSpot.y * 0.02 - uNow * 0.6, 2.0)));
           colour += (uOther + uGlow) * streak * 0.07 * smoothstep(0.1, 0.8, v);
+          // The honeycombs stand out in clear light
+          float alive = smoothstep(0.3, 0.75, noise3(vec3(vSpot.xy * 0.035, uNow * 1.6)));
+          colour += mix(vec3(0.15, 0.7, 0.9), vec3(0.75, 0.4, 1.0), alive) * smoothstep(1.6, 5.0, vComb) * (0.08 + alive * 0.55 + uBeat * 0.3);
           // The lamp and the side light pick out every spike and comb on the face
           colour += vec3(1.0, 0.62, 0.3) * pow(max(dot(normal_, normalize(uLamp - vSpot)), 0.0), 2.0) * pow(1.0 - clamp(dot(normal_, normalize(cameraPosition - vSpot)), 0.0, 1.0), 1.5) * 0.3;
           colour += uOther * pow(max(dot(normal_, uOtherWay), 0.0), 3.0) * 0.22;
           // The edges the beam has cut burn white
-          colour += vec3(1.0, 0.78, 0.45) * exp(-vPlace.x * ${(WAVE.half / 4).toFixed(1)}) * uCut * (1.6 + torn * 2.0);
-          colour += vec3(1.0, 0.7, 0.35) * exp(-vPlace.x * ${(WAVE.half / 30).toFixed(1)}) * uCut * 0.3;
+          float cooled = 1.0 - smoothstep(0.08, 0.5, uSplit);
+          colour += vec3(1.0, 0.72, 0.35) * exp(-vPlace.x * ${(WAVE.half / 2).toFixed(1)} + torn) * uCut * (0.5 + torn * 1.6) * (0.25 + cooled * 0.75);
+          colour += vec3(1.0, 0.6, 0.25) * exp(-vPlace.x * ${(WAVE.half / 14).toFixed(1)}) * uCut * cooled * 0.2;
           gl_FragColor = vec4(mist(colour, vSpot, cameraPosition), 1.0);
         }`,
     });
@@ -98,6 +107,56 @@ export function buildWave(shared) {
     own.uSplit.value = split;
     own.uCut.value = cut;
     own.uKickWave.value = kick;
+  }};
+}
+
+// In a storm a skirt of the liquid runs up the tower in tongues and tears at the gallery. It never reaches the lamp
+export function buildSurge(shared) {
+  const own = {uSurge: {value: 0}};
+  const material = new THREE.ShaderMaterial({
+    uniforms: {...shared, ...own},
+    side: THREE.DoubleSide,
+    vertexShader: `${SKY}
+      uniform float uSurge;
+      varying vec3 vSpot; varying float vShare, vTurn, vTop;
+      float wideAt(float high) { return 2.55 + 1.75 * pow(1.0 - clamp((high - 5.4) / 23.8, 0.0, 1.0), 1.6); }
+      void main() {
+        float turn = position.x * 6.2831853;
+        float v = position.y;
+        vec2 way = vec2(cos(turn), sin(turn));
+        // Great tongues that rise and fall, more where the storm comes from
+        float big = noise3(vec3(way * 1.9, uNow * 0.85));
+        float fine = noise3(vec3(way * 7.0, uNow * 2.1 + 9.0));
+        float top = min(31.0, uSurge * (4.0 + 38.0 * pow(big, 1.7) + 10.0 * fine * fine));
+        float high = v * top;
+        float out_ = wideAt(high) + 0.5 + 12.0 * pow(1.0 - v, 2.6) + (noise3(vec3(way * 5.0, high * 0.4 - uNow * 6.0)) - 0.35) * 2.2 * (0.4 + v);
+        vec3 spot = vec3(way.x * out_, high - 1.0 * (1.0 - v), way.y * out_);
+        vSpot = spot; vShare = v; vTurn = turn; vTop = top;
+        gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
+      }`,
+    fragmentShader: `${SKY}
+      ${LIQUID}
+      varying vec3 vSpot; varying float vShare, vTurn, vTop;
+      void main() {
+        vec2 way = vec2(cos(vTurn), sin(vTurn));
+        float torn = fbm3(vec3(way * 9.0, vSpot.y * 0.34 - uNow * 5.0));
+        if (torn < smoothstep(0.45, 1.0, vShare) * 0.72) discard;
+        vec3 normal_ = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+        if (dot(normal_, cameraPosition - vSpot) < 0.0) normal_ = -normal_;
+        normal_ = normalize(normal_ + (vec3(noise3(vSpot * 0.9 - uNow * 3.0), noise3(vSpot * 0.9 + 9.0), noise3(vSpot * 0.9 + 21.0)) - 0.5) * 0.45);
+        vec3 colour = liquidColour(vSpot, normal_, cameraPosition, 0.2);
+        // The torn edges of the tongues are white
+        float edge = smoothstep(0.45, 1.0, vShare) * smoothstep(0.12, 0.0, torn - smoothstep(0.45, 1.0, vShare) * 0.72);
+        colour += (uKey * 0.5 + 0.25) * edge * 0.8;
+        gl_FragColor = vec4(mist(colour, vSpot, cameraPosition), 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 220, 60).translate(0.5, 0.5, 0), material);
+  mesh.frustumCulled = false;
+
+  return {mesh, show(surge) {
+    mesh.visible = surge > 0.02;
+    own.uSurge.value = surge;
   }};
 }
 

@@ -1,7 +1,7 @@
 // The last lighthouse: a rock that goes down as a needle, a tower of fitted stones with deep windows, an iron gallery, a lantern of glass in
 // a lattice of slanted iron, a lens of stacked glass rings round the flame, a copper cap. The liquid climbs it in black veins and leaves scars.
 import * as THREE from "three";
-import {SKY} from "./lighthouse-glsl.js";
+import {LIQUID, SKY} from "./lighthouse-glsl.js";
 
 export const LAMP_HIGH = 33;
 const FOOT = 5.4;                 // where the tower stands on the rock
@@ -31,7 +31,7 @@ function buildSkin(shared, own, kind, tone, more = {}) {
         gl_Position = projectionMatrix * viewMatrix * spot;
       }`,
     fragmentShader: `${SKY}
-      uniform vec3 uTone; uniform float uScar, uClimb, uWet;
+      uniform vec3 uTone; uniform float uScar, uClimb, uShade;
       varying vec3 vSpot, vNormal_, vLocal;
       void main() {
         vec3 normal_ = normalize(vNormal_) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -111,6 +111,8 @@ function buildSkin(shared, own, kind, tone, more = {}) {
           wet += (0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.62) + rim * 1.4 + crawl * 3.0))) * rim * 0.22;
           colour = mix(colour, wet, black);
         }
+        // The shadow of the great wave falls over the tower from its top down
+        colour *= 1.0 - 0.7 * uShade * smoothstep(34.0 - uShade * 40.0, 40.0 - uShade * 34.0, vSpot.y);
         gl_FragColor = vec4(mist(colour, vSpot, cameraPosition), 1.0);
       }`.replaceAll("FOOT_HIGH", FOOT.toFixed(1)),
   });
@@ -159,7 +161,7 @@ function paintName() {
 }
 
 export function buildTower(shared, random) {
-  const own = {uScar: {value: 0}, uClimb: {value: 0}, uWet: {value: 0}, uDim: {value: 1}};
+  const own = {uScar: {value: 0}, uClimb: {value: 0}, uShade: {value: 0}, uDim: {value: 1}};
   const group = new THREE.Group();
   const stone = buildSkin(shared, own, 1, 0xc9c2b4);
   const dressed = buildSkin(shared, own, 4, 0x9d968a);
@@ -221,11 +223,13 @@ export function buildTower(shared, random) {
     shape.holes.push(new THREE.Path(arch(wide, high).getPoints(12)));
     return new THREE.ExtrudeGeometry(shape, {depth: 0.42, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1});
   };
-  const warm = new THREE.MeshBasicMaterial({color: new THREE.Color(1.7, 0.82, 0.25)});
+  const windows = [];
   const windowFrame = frameOf(0.3, 0.9, 0.22);
   const windowGlass = new THREE.ShapeGeometry(arch(0.3, 0.9), 12);
   [[0.5, 11], [2.6, 15.6], [-1.7, 18.6], [0.9, 23.4], [-2.9, 26], [3.6, 9.5], [-0.6, 25.6]].forEach(([turn, high]) => {
     onWall(new THREE.Mesh(windowFrame, dressed), turn, high, -0.2);
+    const warm = new THREE.MeshBasicMaterial({color: new THREE.Color(1.7, 0.82, 0.25)});
+    windows.push(warm);
     onWall(new THREE.Mesh(windowGlass, warm), turn, high, 0.03);
     onWall(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.42), dressed), turn, high - 0.08, 0.16);
   });
@@ -251,25 +255,22 @@ export function buildTower(shared, random) {
   lathe([[0, WALL_TOP], [WIDE_TOP + 1.15, WALL_TOP], [WIDE_TOP + 1.2, WALL_TOP + 0.32], [0, WALL_TOP + 0.34]], iron);
   const RAIL = WIDE_TOP + 1.05;
   const post = new THREE.CylinderGeometry(0.05, 0.065, 1.25, 6);
+  const gallery = new THREE.Group();
+  group.add(gallery);
   for (let number = 0; number < 40; number += 1) {
     const turn = (number / 40) * Math.PI * 2;
-    add(post, iron, Math.sin(turn) * RAIL, WALL_TOP + 0.95, Math.cos(turn) * RAIL);
+    gallery.add(add(post, iron, Math.sin(turn) * RAIL, WALL_TOP + 0.95, Math.cos(turn) * RAIL));
   }
-  for (const high of [WALL_TOP + 1.57, WALL_TOP + 1.0]) add(new THREE.TorusGeometry(RAIL, high > WALL_TOP + 1.2 ? 0.08 : 0.04, 6, 90).rotateX(Math.PI / 2), iron, 0, high, 0);
+  for (const high of [WALL_TOP + 1.57, WALL_TOP + 1.0]) gallery.add(add(new THREE.TorusGeometry(RAIL, high > WALL_TOP + 1.2 ? 0.08 : 0.04, 6, 90).rotateX(Math.PI / 2), iron, 0, high, 0));
 
-  // 4. The lantern: a low iron wall, glass in a lattice of slanted bars, and the cap
+  // 4. The lantern: a low iron wall, glass between straight upright bars, and the cap
   const GLASS = 2.15;
   const [sill, head] = [WALL_TOP + 1.35, WALL_TOP + 5.5];
   lathe([[GLASS + 0.12, WALL_TOP + 0.3], [GLASS + 0.14, sill - 0.12], [GLASS + 0.26, sill], [GLASS - 0.06, sill + 0.05]], iron, 64);
-  for (const half of [-1, 1]) {
-    for (let number = 0; number < 12; number += 1) {
-      const start = (number / 12) * Math.PI * 2;
-      const line = Array.from({length: 13}, (_, step) => {
-        const turn = start + half * (step / 12) * (Math.PI * 2 / 12) * 2.4;
-        return new THREE.Vector3(Math.sin(turn) * GLASS, sill + (head - sill) * (step / 12), Math.cos(turn) * GLASS);
-      });
-      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 24, 0.045, 5), iron);
-    }
+  const bar = new THREE.CylinderGeometry(0.05, 0.05, head - sill, 8);
+  for (let number = 0; number < 14; number += 1) {
+    const turn = (number / 14) * Math.PI * 2;
+    add(bar, iron, Math.sin(turn) * GLASS, (sill + head) / 2, Math.cos(turn) * GLASS);
   }
   add(new THREE.CylinderGeometry(GLASS - 0.02, GLASS - 0.02, head - sill, 64, 1, true), new THREE.ShaderMaterial({
     uniforms: {...shared}, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -289,53 +290,98 @@ export function buildTower(shared, random) {
   lathe([[GLASS + 0.55, head + 0.42], [GLASS + 0.1, head + 0.8], [1.75, head + 1.55], [1.05, head + 2.15], [0.42, head + 2.45], [0.36, head + 2.95], [0.5, head + 3.05], [0.14, head + 3.35], [0.001, head + 3.4]], copper, 64);
   add(new THREE.SphereGeometry(0.34, 20, 14), copper, 0, head + 3.6, 0);
 
-  // 5. The lens: rings of thick glass, fat at the middle, round the flame, on a brass foot
+  // 5. The lens of a lighthouse: a belt of smooth glass with rings of cut prisms above and below, in a brass frame that turns. What is seen
+  // through it stands upside down, split into its colours at every edge
   const lensGlass = new THREE.ShaderMaterial({
-    uniforms: {...shared, uDim: own.uDim}, transparent: true, side: THREE.DoubleSide,
-    vertexShader: "varying vec3 vSpot, vNormal_; void main() { vec4 spot = modelMatrix * vec4(position, 1.0); vSpot = spot.xyz; vNormal_ = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * spot; }",
-    fragmentShader: `uniform float uLampPower, uBeat, uBeamTurn, uDim;
-      varying vec3 vSpot, vNormal_;
+    uniforms: {...shared, uDim: own.uDim}, side: THREE.DoubleSide,
+    vertexShader: "varying vec3 vSpot; void main() { vec4 spot = modelMatrix * vec4(position, 1.0); vSpot = spot.xyz; gl_Position = projectionMatrix * viewMatrix * spot; }",
+    fragmentShader: `${SKY}
+      ${LIQUID}
+      uniform float uDim;
+      varying vec3 vSpot;
+      // The world behind the glass: sky above, the black sea with its mirrored light below
+      float through(vec3 way, int channel) {
+        way = normalize(way);
+        if (way.y > 0.0) return mirrorSky(way)[channel];
+        float wave = noise3(vec3(way.xz / (0.06 - way.y) * 0.9, uNow * 0.8));
+        return mirrorSky(vec3(way.x, -way.y * 0.6 + (wave - 0.5) * 0.22 + 0.02, way.z))[channel] * (0.12 + 0.55 * smoothstep(0.45, 0.8, wave)) * smoothstep(-0.6, -0.02, way.y)
+               + mirrorSky(vec3(way.x, 0.01, way.z))[channel] * 0.12;
+      }
       void main() {
         vec3 view = normalize(cameraPosition - vSpot);
-        vec3 normal_ = normalize(vNormal_);
-        float facing = abs(dot(view, normal_));
+        vec3 normal_ = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
+        if (dot(normal_, view) < 0.0) normal_ = -normal_;
+        float facing = clamp(dot(view, normal_), 0.0, 1.0);
+        vec3 ray = -view;
+        vec3 flip = vec3(ray.x, -ray.y, ray.z);
+        vec3 bend = normal_ - ray * dot(ray, normal_);
+        vec3 colour = vec3(through(flip + bend * 0.30, 0), through(flip + bend * 0.40, 1), through(flip + bend * 0.52, 2)) * 1.25;
+        colour *= vec3(0.82, 0.98, 0.95);
+        // Each cut edge is a little prism: a narrow band of the rainbow where the glass turns away
+        float edge = pow(1.0 - facing, 2.2);
+        vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + facing * 2.6 + vSpot.y * 0.8));
+        colour += rainbow * rainbow * edge * 0.16;
+        // Cut glass: each prism is a thin ring with a bright lip, a clear flank and a dark groove, and the lip splits the light
+        float prism = fract((vSpot.y - uLamp.y + 1.4) / 0.098);
+        float cutRing = step(0.42, abs(vSpot.y - uLamp.y));
+        colour *= 1.0 - cutRing * (smoothstep(0.62, 0.95, prism) * 0.72);
+        float lip = exp(-pow((prism - 0.24) * 9.0, 2.0)) * cutRing;
+        colour += mix(vec3(0.75, 0.9, 0.95), rainbow * 1.2, 0.65 * smoothstep(0.75, 0.25, facing)) * lip * (0.16 + 0.3 * pow(0.5 + 0.5 * sin(atan(vSpot.z, vSpot.x) * 3.0 - uNow * 1.5), 4.0));
+        float line = pow(max(dot(reflect(ray, normal_), vec3(-0.45, 0.7, 0.55)), 0.0), 60.0);
+        line += pow(max(dot(reflect(ray, normal_), vec3(0.6, 0.35, -0.72)), 0.0), 90.0);
+        colour += vec3(1.1) * line;
+        // The flame in the middle burns through the belt
+        vec3 toFlame = uLamp - cameraPosition;
+        float straight = max(dot(normalize(toFlame), -view), 0.0);
         float turn = atan(vSpot.z, vSpot.x) - uBeamTurn;
-        float bull = pow(abs(cos(turn)), 24.0);
-        float glint = pow(facing, 12.0);
-        // Thick glass: green in its depth, the flame burning in it, hard white lines where it turns
-        float edge = pow(1.0 - facing, 3.0);
-        float line = pow(max(dot(reflect(-view, normal_ * sign(dot(view, normal_))), vec3(-0.4, 0.75, 0.52)), 0.0), 40.0);
-        vec3 glow = mix(vec3(1.0, 0.45, 0.08), vec3(1.0, 0.82, 0.45), glint) * (0.16 + glint * 0.5 + bull * 0.9 + edge * 0.45);
-        vec3 colour = vec3(0.02, 0.09, 0.08) + glow * (0.15 + uLampPower * (0.85 + uBeat * 0.5)) * uDim + vec3(0.5, 0.8, 0.85) * edge * 0.3 + vec3(1.2) * line;
-        gl_FragColor = vec4(colour, clamp(0.5 + edge * 0.45 + line + bull * 0.2, 0.0, 1.0));
+        float bull = pow(abs(cos(turn)), 30.0) * smoothstep(0.55, 0.1, abs(vSpot.y - uLamp.y));
+        colour += vec3(1.0, 0.62, 0.22) * (pow(straight, 260.0) * 1.6 + pow(straight, 40.0) * 0.22 + bull * 0.55 + edge * 0.08) * uLampPower * uDim * (0.8 + uBeat * 0.4);
+        gl_FragColor = vec4(colour, 1.0);
       }`,
   });
   const lens = new THREE.Group();
-  for (let number = -6; number <= 6; number += 1) {
-    const wide = 0.95 * Math.cos((number / 6) * 1.05) + 0.12;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(wide, 0.11, 8, 48).rotateX(Math.PI / 2), lensGlass);
-    ring.position.y = number * 0.2;
-    lens.add(ring);
-    if (Math.abs(number) > 4) {
-      const hoop = new THREE.Mesh(new THREE.TorusGeometry(wide + 0.13, 0.03, 5, 48).rotateX(Math.PI / 2), iron);
-      hoop.position.y = number * 0.2 + Math.sign(number) * 0.1;
-      lens.add(hoop);
-    }
+  const bellyAt = (high) => 1.12 * Math.cos(high * 0.72);
+  const profile = [[0.55, -1.42]];
+  for (let high = -1.4; high < -0.45; high += 0.098) profile.push([bellyAt(high) - 0.035, high], [bellyAt(high) + 0.07, high + 0.022], [bellyAt(high) - 0.035, high + 0.092]);
+  profile.push([bellyAt(0.4) - 0.04, -0.4], [bellyAt(0) + 0.08, -0.15], [bellyAt(0) + 0.1, 0], [bellyAt(0) + 0.08, 0.15], [bellyAt(0.4) - 0.04, 0.4]);
+  for (let high = 0.45; high < 1.38; high += 0.098) profile.push([bellyAt(high) - 0.035, high], [bellyAt(high) + 0.07, high + 0.07], [bellyAt(high) - 0.035, high + 0.092]);
+  profile.push([0.55, 1.42]);
+  lens.add(new THREE.Mesh(new THREE.LatheGeometry(profile.map(([wide, high]) => new THREE.Vector2(wide, high)), 72), lensGlass));
+  const frame = new THREE.Group();
+  const brass = buildSkin(shared, own, 3, 0xd09a3c);
+  for (let number = 0; number < 3; number += 1) {
+    const turn = (number / 3) * Math.PI * 2;
+    const rib = Array.from({length: 17}, (_, step) => {
+      const high = -1.45 + step * (2.9 / 16);
+      return new THREE.Vector3(Math.sin(turn) * (bellyAt(high) + 0.17), high, Math.cos(turn) * (bellyAt(high) + 0.17));
+    });
+    frame.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rib), 32, 0.045, 7), brass));
   }
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshBasicMaterial({color: 0xffffff}));
-  flame.scale.set(1, 1.7, 1);
+  for (const high of [-1.47, -0.96, -0.43, 0.43, 0.96, 1.47]) {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(bellyAt(high) + 0.15, Math.abs(high) > 1.4 ? 0.09 : 0.038, 8, 64).rotateX(Math.PI / 2), brass);
+    hoop.position.y = high;
+    frame.add(hoop);
+  }
+  lens.add(frame);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshBasicMaterial({color: 0xffffff}));
+  flame.scale.set(1, 2.1, 1);
   lens.add(flame);
   lens.position.y = LAMP_HIGH;
   group.add(lens);
-  add(new THREE.CylinderGeometry(0.34, 0.6, LAMP_HIGH - 1.3 - WALL_TOP, 16), copper, 0, (WALL_TOP + LAMP_HIGH - 1.3) / 2, 0);
+  add(new THREE.CylinderGeometry(0.34, 0.6, LAMP_HIGH - 1.45 - WALL_TOP, 16), copper, 0, (WALL_TOP + LAMP_HIGH - 1.45) / 2, 0);
 
-  return {group, needle, lens, show({scar, climb, power, beat, isInside}) {
+  return {group, needle, lens, show({scar, climb, power, beat, isInside, turn, shade, lit}) {
     own.uScar.value = scar;
     own.uClimb.value = climb;
+    own.uShade.value = shade;
     // Seen from inside the lantern the lens would burn the picture white, so it is turned down there
-    own.uDim.value = isInside ? 0.9 : 1;
-    flame.scale.set(1, 1.7, 1).multiplyScalar(isInside ? 0.6 : 1);
-    flame.material.color.setRGB(5.5 * power + 0.05, 3.1 * power + 0.03, 1.2 * power + 0.02).multiplyScalar((1 + beat * 0.5) * (isInside ? 0.8 : 1));
-    warm.color.setRGB(1.5 * power + 0.15, 0.72 * power + 0.09, 0.22 * power + 0.1).multiplyScalar(0.9 + beat * 0.4);
+    own.uDim.value = isInside ? 0.55 : 1;
+    frame.rotation.y = turn * 0.25;
+    gallery.visible = !isInside;       // its posts and rails would cross the lantern's bars
+    flame.material.color.setRGB(5.5 * power + 0.05, 3.1 * power + 0.03, 1.2 * power + 0.02).multiplyScalar((1 + beat * 0.5) * (isInside ? 0.55 : 1));
+    windows.forEach((glass, number) => {
+      const on = power * lit(number);
+      glass.color.setRGB(1.6 * on + 0.015, 0.76 * on + 0.012, 0.23 * on + 0.018).multiplyScalar(0.9 + beat * 0.4);
+    });
   }};
 }

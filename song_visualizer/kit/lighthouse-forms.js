@@ -2,7 +2,7 @@
 // spikes of the intro, hands without a body, a forest of blades, a staircase, a horse herd of waves. Also the drowned town under the surface.
 import * as THREE from "three";
 import {BANDS, LIQUID, SKY} from "./lighthouse-glsl.js";
-import {throatHeight} from "./lighthouse-sea.js";
+import {EYE, throatHeight} from "./lighthouse-sea.js";
 
 // The liquid's skin on a shaped mesh. `aGlow`: a colour of light on its rim and tip, black for none
 export function buildOil(shared, more = {}) {
@@ -188,40 +188,42 @@ function buildHandShape() {
   return parts;
 }
 
-// Hands without a body rise round the rock, reach at the tower and close on each beat
+// Hands as large as houses rise out of the sea, grip the tower, and let go when the beam comes over them
 export function buildHands(shared, random) {
   const group = new THREE.Group();
   const material = buildOil(shared, {side: THREE.DoubleSide});
   const parts = buildHandShape();
-  const list = [[-0.95, 17, 1.35], [0.8, 19, 1.6], [-0.15, 27, 1.05], [2.2, 18, 1.2], [-2.3, 20, 1.45], [1.55, 29, 0.9], [-1.6, 30, 1.0]].map(([turn, away, size], number) => {
+  const list = [[-1.25, 2.7, 0], [1.2, 2.5, 0.5], [-2.55, 2.3, 0.9], [2.6, 2.6, 0.25]].map(([turn, size, late], number) => {
     const hand = new THREE.Group();
     for (const geometry of parts) hand.add(new THREE.Mesh(geometry, material));
-    hand.position.set(Math.sin(turn) * away, 0, Math.cos(turn) * away);
     hand.scale.set(size * (number % 2 ? -1 : 1), size, size);
     group.add(hand);
-    return {hand, turn, size, late: number * 0.23 + random() * 0.2};
+    return {hand, turn, size, late: late + random() * 0.15};
   });
 
-  return {group, show({t, since, left, beat}) {
+  return {group, show({t, since, left, beat, beamTurn}) {
     list.forEach(({hand, turn, size, late}) => {
-      const up = THREE.MathUtils.smoothstep(since, late, late + 2.2) * THREE.MathUtils.smoothstep(left, 0, 1.2);
-      hand.position.y = -14 * size * (1 - up) - 0.8 + Math.sin(t * 1.3 + late * 9) * 0.5 - beat * 0.6;
-      // Facing the rock, leaning in; the beat pulls it closer
-      hand.rotation.set(0.28 + beat * 0.3 + Math.sin(t * 0.9 + late * 7) * 0.1, turn + Math.PI, Math.sin(t * 0.7 + late * 5) * 0.14, "YXZ");
+      const up = THREE.MathUtils.smoothstep(since, late, late + 1.3) * THREE.MathUtils.smoothstep(left, 0, 0.9);
+      const over = beamTurn - Math.atan2(Math.cos(turn), Math.sin(turn));
+      const burnt = Math.exp(-(Math.atan2(Math.sin(over), Math.cos(over)) ** 2) * 5);
+      const away = 14 + burnt * 5 + (1 - up) * 6;
+      hand.position.set(Math.sin(turn) * away, -19 * size * 0.55 * (1 - up) - 3.5 - burnt * 5 + Math.sin(t * 1.3 + late * 9) * 0.4, Math.cos(turn) * away);
+      // Facing the tower and leaning into it; the beat tightens the grip, the beam throws it back
+      hand.rotation.set(0.3 + beat * 0.16 - burnt * 0.85, turn + Math.PI, Math.sin(t * 0.9 + late * 5) * 0.06, "YXZ");
     });
   }};
 }
 
-// Rows of curved blades that rise in a wave and sweep round the rock
+// Blades of the liquid that shoot up close round the rock, a third of them on each beat, and sink back
 export function buildBlades(shared, random) {
   const geometry = buildLimb([[-0.1, 0, 0], [-0.22, 0.38, 0], [-0.04, 0.72, 0], [0.55, 1, 0]], (share) => 0.3 * (1 - share) ** 0.7 + 0.012 + 0.2 * Math.max(0, 0.15 - share), {round: 12, long: 22})
     .scale(1, 1, 0.22);
   geometry.computeVertexNormals();
-  const COUNT = 190;
+  const COUNT = 96;
   const mesh = buildInstances(geometry, buildOil(shared), COUNT);
   const list = Array.from({length: COUNT}, (_, number) => {
-    const row = number % 4;
-    return {turn: (number / COUNT) * Math.PI * 2 + random() * 0.03, away: 17 + row * 4.5 + random() * 3, high: 1.8 + random() * 3.4 + row * 0.5, row};
+    const row = number % 2;
+    return {turn: (number / COUNT) * Math.PI * 2 + random() * 0.05, away: 14.5 + row * 6 + random() * 3, high: 5 + random() * 7 - row * 2, row, group: Math.floor(random() * 3)};
   });
   const matrix = new THREE.Matrix4();
   const place = new THREE.Vector3();
@@ -229,17 +231,18 @@ export function buildBlades(shared, random) {
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const turned = new THREE.Quaternion();
 
-  return {mesh, show({t, since, left, beat, beatNumber, eye}) {
-    const share = THREE.MathUtils.smoothstep(since, 0, 2) * THREE.MathUtils.smoothstep(left, 0, 1);
+  return {mesh, show({t, since, left, beatNumber, share: beatShare, eye}) {
+    const share = THREE.MathUtils.smoothstep(since, 0, 0.7) * THREE.MathUtils.smoothstep(left, 0, 0.8);
     mesh.visible = share > 0.01;
     list.forEach((one, index) => {
-      const turn = one.turn + t * 0.07 * (one.row % 2 ? 1 : -1);
-      place.set(Math.sin(turn) * one.away, -0.2, Math.cos(turn) * one.away);
-      const wave = 0.55 + 0.45 * Math.sin(turn * 5 - beatNumber * 1.6 + one.row);
-      const near = THREE.MathUtils.smoothstep(Math.hypot(place.x - eye.x, place.z - eye.z), 4, 12);
-      const high = Math.max(0.01, one.high * share * near * (0.35 + wave * 0.75 + beat * 0.45));
-      euler.set(-0.25 - beat * 0.15, turn + Math.PI / 2 * (one.row % 2 ? 1 : -1), 0);
-      matrix.compose(place, turned.setFromEuler(euler), size.set(high * 0.62, high, high * 0.5));
+      const turn = one.turn + t * 0.1 * (one.row % 2 ? 1 : -1);
+      place.set(Math.sin(turn) * one.away, -0.3, Math.cos(turn) * one.away);
+      const beats = ((beatNumber - one.group) % 3 + 3) % 3 + beatShare;
+      const shot = THREE.MathUtils.smoothstep(beats, 0, 0.22) * Math.exp(-Math.max(0, beats - 0.22) * 0.9);
+      const near = THREE.MathUtils.smoothstep(Math.hypot(place.x - eye.x, place.z - eye.z), 6, 16);
+      const high = Math.max(0.01, one.high * share * near * (0.18 + shot * 1.15));
+      euler.set(-0.2 - shot * 0.18, turn + Math.PI / 2 * (one.row % 2 ? 1 : -1), 0);
+      matrix.compose(place, turned.setFromEuler(euler), size.set(high * 0.34, high, high * 0.24));
       mesh.setMatrixAt(index, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -311,14 +314,28 @@ function buildHorseShape() {
   return [neck, head, ...ears, ...mane, ...legs];
 }
 
-// A herd of waves in the shape of horses gallops round the rock and breaks on it
+const HERD = 10;
+const SPRAY = 34;                 // drops of each horse that breaks
+const BREAK_AT = 0.8;             // of its run
+
+// A herd of waves in the shape of horses gallops in from all sides at the tower and breaks on the rock, run after run, four beats each
 export function buildHorses(shared, random) {
   const group = new THREE.Group();
   const material = buildOil(shared, {side: THREE.DoubleSide});
   const parts = buildHorseShape();
   const eyeSkin = new THREE.MeshBasicMaterial({color: new THREE.Color(1.6, 3.4, 3.6)});
   const eyeBall = new THREE.SphereGeometry(0.17, 8, 6);
-  const list = Array.from({length: 9}, (_, number) => {
+  const spray = buildInstances(new THREE.IcosahedronGeometry(1, 1), material, HERD * SPRAY);
+  group.add(spray);
+  const flights = Array.from({length: HERD * SPRAY}, () => {
+    const round = random() * Math.PI * 2;
+    return {x: Math.cos(round), z: Math.sin(round), out: 1 + random() * 9, up: 5 + random() * 19, size: 0.12 + random() ** 3 * 0.85};
+  });
+  const matrix = new THREE.Matrix4();
+  const place = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  const still = new THREE.Quaternion();
+  const list = Array.from({length: HERD}, (_, number) => {
     const horse = new THREE.Group();
     for (const geometry of parts) horse.add(new THREE.Mesh(geometry, material));
     for (const half of [-1, 1]) {
@@ -329,20 +346,143 @@ export function buildHorses(shared, random) {
       horse.add(eye);
     }
     group.add(horse);
-    return {horse, turn: (number / 9) * Math.PI * 2 + random() * 0.3, away: 20 + (number % 3) * 6, size: 1.45 + random() * 0.6, late: random()};
+    return {horse, turn: (number / HERD) * Math.PI * 2 + random() * 0.3, size: 1.9 + random() * 0.7, offset: (number % 2) * 2 + random() * 0.7};
   });
 
   return {group, show({t, since, left, beat, beatNumber, share}) {
-    const up = THREE.MathUtils.smoothstep(since, 0, 1.6) * THREE.MathUtils.smoothstep(left, 0, 1);
+    const up = THREE.MathUtils.smoothstep(since, 0, 0.8) * THREE.MathUtils.smoothstep(left, 0, 0.8);
     list.forEach((one, number) => {
-      const turn = one.turn + t * 0.34;
-      // Each leap takes two beats
-      const leap = ((beatNumber + share + number % 2) % 2) / 2;
-      const arc = Math.sin(leap * Math.PI);
-      one.horse.position.set(Math.sin(turn) * one.away, -9 * (1 - up) - 1.6 + arc * 3.2, Math.cos(turn) * one.away);
-      one.horse.rotation.set(0, turn, Math.cos(leap * Math.PI) * 0.34, "YXZ");
-      one.horse.scale.setScalar(one.size * (1 + beat * 0.05));
+      const run = ((beatNumber + share + one.offset) / 4) % 1;
+      const breaking = THREE.MathUtils.smoothstep(run, BREAK_AT, 1);
+      // Faster the nearer it comes; two leaps in a run
+      const away = 54 - 39 * Math.min(1, run / BREAK_AT) ** 1.25;
+      const arc = Math.abs(Math.sin(run / BREAK_AT * Math.PI * 2));
+      const born = THREE.MathUtils.smoothstep(run, 0, 0.1);
+      one.horse.position.set(Math.sin(one.turn) * away, -9 * (1 - up * born) - 1.8 + arc * 4.6 - breaking * 7, Math.cos(one.turn) * away);
+      // Head first at the tower: rising into the leap, pitching down out of it
+      one.horse.rotation.set(0, one.turn + Math.PI / 2, Math.cos(run / BREAK_AT * Math.PI * 2) * 0.3 * Math.sign(Math.sin(run / BREAK_AT * Math.PI * 2) || 1) - breaking * 1.1, "YXZ");
+      one.horse.scale.setScalar(one.size * (1 + beat * 0.06) * (1 - breaking * 0.5));
+      one.horse.visible = run < 0.97;
+      const age = (((run - BREAK_AT) % 1 + 1) % 1) * 1.86;
+      for (let drop = 0; drop < SPRAY; drop += 1) {
+        const flight = flights[number * SPRAY + drop];
+        const high = flight.up * age - 16 * age * age;
+        const wide = age < 1.2 && high > -2 ? flight.size * up * (1 - age / 1.2) : 0;
+        place.set(Math.sin(one.turn) * 13.5 + flight.x * flight.out * age, 1 + high, Math.cos(one.turn) * 13.5 + flight.z * flight.out * age);
+        spray.setMatrixAt(number * SPRAY + drop, matrix.compose(place, still, size.set(wide, wide * 1.6, wide)));
+      }
     });
+    spray.instanceMatrix.needsUpdate = true;
+  }};
+}
+
+// The drowned town as the whirl lays it bare: streets of roofs standing close, each street bent round the wall, stairs that run down, two
+// arched bridges, every window a light in its row. It turns with the water
+export function buildWhirlTown(shared, random) {
+  const material = (tone, kind) => new THREE.ShaderMaterial({
+    uniforms: {...shared, uTone: {value: new THREE.Color(tone)}},
+    defines: {KIND: kind},
+    side: THREE.DoubleSide,
+    vertexShader: `varying vec3 vSpot, vNormal_, vLocal; varying float vSeed;
+      void main() {
+        vLocal = position;
+        vec4 spot = instanceMatrix * vec4(position, 1.0); vec3 way = mat3(instanceMatrix) * normal; vSeed = float(gl_InstanceID);
+        spot = modelMatrix * spot; vSpot = spot.xyz; vNormal_ = normalize(mat3(modelMatrix) * way);
+        gl_Position = projectionMatrix * viewMatrix * spot;
+      }`,
+    fragmentShader: `${SKY}
+      uniform vec3 uTone; varying vec3 vSpot, vNormal_, vLocal; varying float vSeed;
+      void main() {
+        vec3 normal_ = normalize(vNormal_) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 colour = uTone * (0.14 + abs(dot(normal_, uKeyWay)) * 0.55 + max(normal_.y, 0.0) * 0.4) * (0.65 + noise3(vSpot * 1.1) * 0.7);
+        // The light of the floor of the whirl catches all that faces down
+        colour += vec3(0.05, 0.35, 0.42) * max(-normal_.y * 0.5 + 0.5, 0.0) * smoothstep(-20.0, -150.0, vSpot.y) * 0.45;
+        #if KIND == 0
+          vec2 pane = vec2((abs(vLocal.x) > 0.49 ? vLocal.z : vLocal.x) * 4.0, vLocal.y * 3.0);
+          vec2 part = abs(fract(pane) - 0.5);
+          float window_ = step(part.x, 0.24) * step(part.y, 0.2) * step(vLocal.y, 0.95) * step(0.06, vLocal.y);
+          float on = step(0.16, hash1(floor(pane) + vSeed * 7.3));
+          colour = mix(colour, vec3(2.6, 1.4, 0.45) * (0.75 + uBeat * 0.5), window_ * on);
+        #endif
+        #if KIND == 1
+          colour *= 0.7 + 0.45 * step(0.5, fract(vLocal.y * 7.0));
+        #endif
+        colour += vec3(0.04, 0.2, 0.24) * pow(1.0 - abs(dot(normal_, normalize(cameraPosition - vSpot))), 2.0);
+        gl_FragColor = vec4(mist(colour, vSpot, cameraPosition), 1.0);
+      }`,
+  });
+  const boxList = [];
+  const roofList = [];
+  const stoneList = [];
+  const holder = new THREE.Object3D();
+  holder.rotation.order = "YXZ";
+  const slopeAt = (away) => Math.atan((throatHeight(away + 2, 1) - throatHeight(away - 2, 1)) / 4);
+  const place = (list, turn, away, high, wide, tall, deep, tilt = 0) => {
+    holder.position.set(Math.sin(turn) * away, high, Math.cos(turn) * away);
+    holder.rotation.set(tilt, turn, 0);
+    holder.scale.set(wide, tall, deep);
+    holder.updateMatrix();
+    list.push(holder.matrix.clone());
+  };
+  // Streets: house against house along each ring, broken only where the stairs come down
+  for (const [street, away] of [42, 50, 59, 69, 80, 92, 105, 119].entries()) {
+    const count = Math.floor((Math.PI * 2 * away) / 3.7);
+    for (let number = 0; number < count; number += 1) {
+      const turn = (number / count) * Math.PI * 2;
+      const toStair = Math.abs((((turn * 7) / (Math.PI * 2) + street * 0.08) % 1) - 0.5) * (Math.PI * 2 / 7) * away;
+      if (toStair < 2.6 || random() < 0.06) continue;
+      const wide = 2.9 + random() * 0.9;
+      const tall = 2.4 + random() * 2.6 + (random() < 0.07 ? 4 : 0);
+      const tilt = -slopeAt(away) * 0.62;
+      const high = throatHeight(away, 1) - 0.4;
+      place(boxList, turn, away, high, wide, tall, 3 + random(), tilt);
+      // The roof sits on the house along its own leaning upright
+      const lean = Math.sin(tilt) * tall;
+      place(roofList, turn, away + lean, high + Math.cos(tilt) * tall, wide, 1.4 + random() * 1.6, 3.4 + random(), tilt);
+    }
+    // The paving of the street below its doors
+    for (let number = 0; number < count; number += 1) {
+      const turn = (number / count) * Math.PI * 2;
+      place(stoneList, turn, away - 3.3, throatHeight(away - 3.3, 1) + 0.2, 4.2, 0.5, 2.2, -slopeAt(away - 3.3));
+    }
+  }
+  // Stairs that run down the wall between the houses
+  for (let flight = 0; flight < 7; flight += 1) {
+    const turn = ((flight + 0.5) / 7) * Math.PI * 2;
+    for (let away = 38; away < 122; away += 1.25) place(stoneList, turn, away, throatHeight(away, 1) + 0.35, 2.8, 0.55, 1.15);
+  }
+  // Two bridges over the gap between two points of a street, on arched piers
+  for (const [turn, away, half] of [[0.9, 76, 0.34], [3.9, 62, 0.4]]) {
+    const high = throatHeight(away, 1) + 2.5;
+    const steps = 34;
+    const along = Math.sin(half) * away;
+    const near = Math.cos(half) * away;
+    for (let step = 0; step <= steps; step += 1) {
+      const x = -along + (step / steps) * along * 2;
+      const bent = Math.atan2(x, near);
+      const far = Math.hypot(x, near);
+      const rise = Math.cos((x / along) * Math.PI / 2) * 2.5;
+      place(stoneList, turn + bent, far, high + rise, (2 * along) / steps + 0.25, 0.8, 2.6);
+      for (const side of [-1.25, 1.25]) place(stoneList, turn + bent, far + side, high + rise + 0.8, 0.45, 1, 0.3);
+      if (step % 6 === 3) {
+        const foot = throatHeight(far, 1) - 1;
+        place(stoneList, turn + bent, far, foot, 1.3, Math.max(0.1, high + rise - foot), 1.8);
+      }
+    }
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const roofShape = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.58, 0], [0.58, 0], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))), {depth: 1, bevelEnabled: false}).translate(0, 0, -0.5);
+  const group = new THREE.Group();
+  for (const [geometry, skin, list] of [[box, material(0x6a8890, 0), boxList], [roofShape, material(0x8a5040, 1), roofList], [box, material(0x66787a, 2), stoneList]]) {
+    const mesh = buildInstances(geometry, skin, list.length);
+    list.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    group.add(mesh);
+  }
+
+  return {group, show({throat, spin}) {
+    group.visible = throat > 0.3;
+    group.scale.set(1, throat, 1);
+    group.rotation.y = -spin * 0.3;
   }};
 }
 
@@ -435,32 +575,24 @@ export function buildTown(shared, random) {
   const turned = new THREE.Quaternion();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
 
-  return {group, show({t, throat, spin, seen, eye}) {
+  // The ring of roofs under the surface by the rock
+  houses.forEach((house, index) => {
+    const away = 17 + Math.sqrt(house.share) * 45;
+    const ground = -13 + 3 * Math.sin(house.turn * 3 + away * 0.2);
+    const x = Math.cos(house.turn) * away;
+    const z = Math.sin(house.turn) * away;
+    euler.set(house.lean, Math.atan2(x, z) + house.own * 0.2, 0);
+    turned.setFromEuler(euler);
+    matrix.compose(place.set(x, ground, z), turned, size.set(house.wide, house.high, house.deep));
+    boxes.setMatrixAt(index, matrix);
+    place.add(size.set(0, house.high, 0).applyQuaternion(turned));
+    matrix.compose(place, turned, size.set(house.wide, house.roof, house.deep));
+    roofs.setMatrixAt(index, matrix);
+  });
+  lit.value = 1.45;
+
+  return {group, show({t, seen}) {
     group.visible = seen;
-    if (!seen) return;
-    const isWhirl = throat > 0.5;
-    lit.value = isWhirl ? 2 : 1.45;
-    sights.visible = !isWhirl;
-    houses.forEach((house, index) => {
-      // By the rock: a ring of roofs under the surface. In the whirl: stuck on its wall, turning with it
-      const away = isWhirl ? 42 + house.share * 74 : 17 + Math.sqrt(house.share) * 45;
-      const turn = house.turn + (isWhirl ? spin * 0.6 + 90 / (away + 40) : 0);
-      const ground = isWhirl ? throatHeight(away, throat) + 1.5 : -13 + 3 * Math.sin(house.turn * 3 + away * 0.2);
-      const x = Math.cos(turn) * away;
-      const z = Math.sin(turn) * away;
-      const tilt = isWhirl ? Math.atan((throatHeight(away + 2, throat) - throatHeight(away - 2, throat)) / 4) * 0.55 : 0;
-      euler.set(house.lean, Math.atan2(x, z) + (isWhirl ? 0 : house.own * 0.2), 0);
-      euler.x = -tilt + house.lean;
-      turned.setFromEuler(euler);
-      // No house stands before the lens as a wall
-      const grown = isWhirl ? 1.7 * THREE.MathUtils.smoothstep(Math.hypot(x - eye.x, ground - eye.y, z - eye.z), 14, 24) : 1;
-      matrix.compose(place.set(x, ground, z), turned, size.set(house.wide, house.high, house.deep).multiplyScalar(grown));
-      boxes.setMatrixAt(index, matrix);
-      place.add(size.set(0, house.high * grown, 0).applyQuaternion(turned));
-      matrix.compose(place, turned, size.set(house.wide, house.roof, house.deep).multiplyScalar(grown));
-      roofs.setMatrixAt(index, matrix);
-    });
-    boxes.instanceMatrix.needsUpdate = roofs.instanceMatrix.needsUpdate = true;
     carousel.rotation.y = t * 0.25;
   }};
 }
