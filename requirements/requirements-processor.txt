@@ -1,0 +1,30 @@
+# What the server needs on a computer with no screen, no Mac chip and no NVIDIA card (the container image installs this file
+# alone, in place of requirements.txt and requirements-host.txt): transcription, cut-outs, photo enlarging and the
+# processor's voice server, all on the processor. Versions are the ones requirements.txt and requirements-host.txt pin.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+certifi==2026.10.23
+librosa==1.0.0
+numpy==2.5.4
+onnxruntime==1.31.1
+# opencv-python needs a screen's libraries (libGL) that a server does not have; this build of the same version does not
+opencv-python-headless==5.0.0.93
+pillow==13.0.0
+pydantic==2.13.4
+pydantic-settings==2.15.0
+scipy==1.18.1
+soundfile==0.14.0
+
+# transcription (Whisper small)
+faster-whisper==1.2.1
+# the cut-out BEN3 and the photo enlarger 4xNomos8kDAT; `+cpu` is PyTorch without NVIDIA's libraries
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+timm==1.0.31
+einops==0.8.2
+kornia==0.9.0
+safetensors==0.8.0
+huggingface_hub==2.4.0
+httpx2==2.16.0
+transformers==5.22.2
+spandrel==0.4.2
