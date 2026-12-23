@@ -403,7 +403,7 @@ export function buildMirrorheart({renderer, song, random}) {
           } else {
             // The eye looks past the heart, near enough to it that all of it stays in the picture
             round(angle, 14.2, -1.6 + beat * 0.3);         // between the swans' ring and the moons'
-            look.set(Math.sin(angle + 1.25) * 4.5, -3, Math.cos(angle + 1.25) * 4.5);
+            look.set(Math.sin(angle + 1.25) * 4.5, -0.9, Math.cos(angle + 1.25) * 4.5);
             sceneFov = 68;
           }
         } else {
