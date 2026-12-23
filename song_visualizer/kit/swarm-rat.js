@@ -4,7 +4,7 @@ import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildRandom as randomOf} from "./song.js";
 
-export const FUR = 0, TAIL = 5, EYE = 7, SKIN = 8, HARD = 9;        // parts 1 to 4 are the legs
+export const FUR = 0, TAIL = 5, EYE = 7, SKIN = 8, HARD = 9, CLAW = 10;        // parts 1 to 4 are the legs, 11 to 14 the claws of each leg
 
 const spline = (one, two, three, four, share) => {
   const square = share * share;
@@ -142,7 +142,7 @@ export function buildRatGeometry(level, {isLeader = false} = {}) {
         const [x, y, z] = [line[4][0], 0.014, line[4][2] + 0.02];
         pieceList.push(paint(loft([[x + toe * 0.01, y, z, 0.01, 0.009], [x + toe * 0.028, y, z + 0.04, 0.007, 0.007], [x + toe * 0.038, 0.004, z + 0.062, 0.002, 0.002]], {sides: 5, steps: 2}), SKIN_PINK, part, pivot));
         const sharp = isLeader ? 1.7 : 1;        // the claw, hooked into the ground
-        pieceList.push(paint(loft([[x + toe * 0.037, 0.01, z + 0.058, 0.0055 * sharp, 0.0055 * sharp], [x + toe * 0.044, 0.016, z + 0.058 + 0.022 * sharp, 0.003 * sharp, 0.003 * sharp], [x + toe * 0.048, -0.002, z + 0.058 + 0.038 * sharp, 0.0004, 0.0004]], {sides: 4, steps: 3}), [0.55, 0.45, 0.33], HARD, pivot));
+        pieceList.push(paint(loft([[x + toe * 0.037, 0.01, z + 0.058, 0.0055 * sharp, 0.0055 * sharp], [x + toe * 0.044, 0.016, z + 0.058 + 0.022 * sharp, 0.003 * sharp, 0.003 * sharp], [x + toe * 0.048, -0.002, z + 0.058 + 0.038 * sharp, 0.0004, 0.0004]], {sides: 4, steps: 3}), [0.55, 0.45, 0.33], CLAW + part, pivot));
       }
     }
     // Ears and eyes
@@ -193,20 +193,18 @@ export function buildRatMaterial(look, {isLeader = false} = {}) {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
         attribute float aPart; attribute vec3 aPivot; attribute vec3 aAnim; varying float vPart, vSeed; varying vec3 vAt;
-        float legAngle() {
-          float late = aPart < 2.5 ? (aPart - 1.0) * 0.9 : 3.3 + (aPart - 3.0) * 0.9;
-          return sin(aAnim.x + late) * 0.72 * aAnim.y;
-        }`)
+        float limb() { return aPart > ${CLAW}.5 ? aPart - ${CLAW}.0 : aPart; }        // a claw moves with its leg
+        float legLate() { float leg = limb(); return leg < 2.5 ? (leg - 1.0) * 0.9 : 3.3 + (leg - 3.0) * 0.9; }
+        float legAngle() { return sin(aAnim.x + legLate()) * 0.72 * aAnim.y; }`)
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
-        if (aPart > 0.5 && aPart < 4.5) { float a = legAngle(); objectNormal.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * objectNormal.yz; }`)
+        if (limb() > 0.5 && limb() < 4.5) { float a = legAngle(); objectNormal.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * objectNormal.yz; }`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-        vAt = position; vPart = aPart; vSeed = aAnim.z;
+        vAt = position; vPart = aPart > ${CLAW}.5 ? ${HARD}.0 : aPart; vSeed = aAnim.z;
         float bend = sin(aAnim.x + 1.6) * aAnim.y;
-        if (aPart > 0.5 && aPart < 4.5) {
+        if (limb() > 0.5 && limb() < 4.5) {
           float a = legAngle(); vec2 rel = transformed.yz - aPivot.yz;
           transformed.yz = aPivot.yz + mat2(cos(a), sin(a), -sin(a), cos(a)) * rel;
-          float late = aPart < 2.5 ? (aPart - 1.0) * 0.9 : 3.3 + (aPart - 3.0) * 0.9;
-          transformed.y += max(0.0, cos(aAnim.x + late)) * 0.07 * aAnim.y * clamp((aPivot.y - position.y) * 5.0, 0.0, 1.0);
+          transformed.y += max(0.0, cos(aAnim.x + legLate())) * 0.07 * aAnim.y * clamp((aPivot.y - position.y) * 5.0, 0.0, 1.0);
         } else if (aPart > 4.5 && aPart < 5.5) {
           float d = clamp((-0.42 - position.z) / 1.05, 0.0, 1.0);
           transformed.x += sin(aAnim.x * 0.55 - d * 4.6 + aAnim.z * 6.28) * 0.24 * d;
