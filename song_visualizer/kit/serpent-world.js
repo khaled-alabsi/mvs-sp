@@ -13,7 +13,7 @@ export const MOODS = {
   green: {zenith: 0x040a1a, horizon: 0x52807c, fog: 0x283840, thick: 0.0055, key: 0xfff0e0, keyPower: 3.6, fill: 0x9a2880, rim: 0xb0ffd0, one: 0x5cff18, two: 0xff30b0, moon: 0xe8ffe0},
   deep: {zenith: 0x01030f, horizon: 0x2a4c90, fog: 0x10182e, thick: 0.007, key: 0xd8e4ff, keyPower: 2.9, fill: 0xb02080, rim: 0x3ae0d0, one: 0x40ff60, two: 0xc040ff, moon: 0xd8e0ff},
   storm: {zenith: 0x060416, horizon: 0x6854b0, fog: 0x1e1a38, thick: 0.0048, key: 0xfff6ea, keyPower: 4.0, fill: 0x00a0a8, rim: 0x70b8ff, one: 0x80ff10, two: 0xff20c0, moon: 0xe8d8ff},
-  dusk: {zenith: 0x06102e, horizon: 0xd86a40, fog: 0x3c2c48, thick: 0.0045, key: 0xfff0e0, keyPower: 3.4, fill: 0x1850ff, rim: 0xff8a40, one: 0x8cff20, two: 0xff2878, moon: 0xffe0b0},
+  dusk: {zenith: 0x071a48, horizon: 0xb8583c, fog: 0x283058, thick: 0.0045, key: 0xfff0e0, keyPower: 3.4, fill: 0x1870ff, rim: 0x50b0ff, one: 0x8cff20, two: 0xff2878, moon: 0xffe0b0},          // orange low in the sky, cold everywhere else
 };
 
 export function buildSky() {
@@ -79,6 +79,7 @@ export function buildWater(width, height) {
     vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
       void main() { vUv = textureMatrix * vec4(position, 1.0); vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
     fragmentShader: `uniform sampler2D tDiffuse; uniform float time, reach, beats, glow_, thick, rough; uniform vec3 one, two, deep, fogColour; uniform vec4 drops[6];
+      uniform vec4 lamp; uniform vec3 posts[20];
       varying vec4 vUv; varying vec3 vWorld;
       ${NOISE}
       float wave(vec2 p) {
@@ -103,17 +104,46 @@ export function buildWater(width, height) {
         vec4 uv = vUv;
         uv.xy += slope * 0.028 * uv.w / (1.0 + far * 0.012);
         vec3 mirrored = texture2DProj(tDiffuse, uv).rgb;
-        vec3 colour = mix(deep, mirrored, clamp(fresnel * 1.5, 0.0, 0.92));
-        // the veins of the venom in the bed of the pool
+        // looked down on, the pool still mirrors the sky, with the light of its own waves on it
+        float down = smoothstep(0.55, 0.95, view.y);
+        vec3 colour = mix(deep, mirrored, clamp(max(fresnel * 1.5, down * 0.6), 0.0, 0.92));
+        colour += fogColour * down * (0.12 + 0.5 * pow(noise3(vec3(p * 0.07 + slope * 2.0, time * 0.1)), 2.0) + max(slope.x + slope.y, 0.0) * 0.5);
+        // the venom under the surface: soft clouds of light, and in them fine branches like the roots of a plant
         float middle = length(p);
         float taken = smoothstep(reach, reach - 6.0, middle + (noise3(vec3(p * 0.12, 0.0)) - 0.5) * 12.0) * step(0.5, reach);
         vec2 warp = p + vec2(noise3(vec3(p * 0.22, 1.0)), noise3(vec3(p * 0.22, 5.0))) * 7.0 + slope * 0.6;
-        float line_ = abs(noise3(vec3(warp * 0.14, 2.0)) - 0.5);
-        float twig = abs(noise3(vec3(warp * 0.42, 9.0)) - 0.5);
-        float veins = (1.0 - smoothstep(0.006, 0.028 + fwidth(line_), line_)) + (1.0 - smoothstep(0.004, 0.02 + fwidth(twig), twig)) * 0.4 * smoothstep(0.12, 0.0, line_);
+        float line_ = abs(noise3(vec3(warp * 0.13, 2.0)) - 0.5);
+        float twig = abs(noise3(vec3(warp * 0.46, 9.0)) - 0.5);
+        float hair = abs(noise3(vec3(warp * 1.3, 4.0)) - 0.5);
+        float cloud = pow(max(0.0, 1.0 - line_ * 6.0), 3.0) * (0.4 + noise3(vec3(p * 0.3, time * 0.15)));
+        float branch = (1.0 - smoothstep(0.0, 0.009 + fwidth(line_), line_)) * 0.8 + (1.0 - smoothstep(0.0, 0.01 + fwidth(twig), twig)) * 0.45 * smoothstep(0.14, 0.02, line_)
+          + (1.0 - smoothstep(0.0, 0.02 + fwidth(hair), hair)) * 0.2 * smoothstep(0.09, 0.01, twig) * smoothstep(0.14, 0.02, line_);
         float surge = exp(-4.0 * fract(beats - middle / 30.0));
         float front = exp(-abs(reach - 3.0 - middle) * 0.25) * step(0.5, reach);
-        colour += mix(one, two, smoothstep(0.35, 0.65, noise3(vec3(p * 0.05, 4.0)))) * veins * taken * glow_ * (0.3 + surge * 0.9 + front * 1.5) * (1.0 - fresnel * 0.6);
+        vec3 poison = mix(one, two, smoothstep(0.35, 0.65, noise3(vec3(p * 0.05, 4.0))));
+        colour += poison * (cloud * 0.16 + branch * (0.3 + surge * 0.8 + front * 1.2)) * taken * glow_ * (1.0 - fresnel * 0.6);
+        // and from where each drop fell it spreads again
+        for (int i = 0; i < 6; i++) {
+          float age = time - drops[i].z;
+          if (age < 0.0 || age > 3.0) continue;
+          vec2 from = p - drops[i].xy;
+          float away = length(from), grown = 1.0 + age * 3.0;
+          float root = abs(noise3(vec3(normalize(from) * 3.5, away * 0.45 + float(i))) - 0.5);
+          float fine = (1.0 - smoothstep(0.0, 0.05, root)) + (1.0 - smoothstep(0.0, 0.3, away / grown)) * 0.7;
+          colour += one * fine * (1.0 - smoothstep(grown * 0.6, grown, away)) * exp(-age * 1.1) * 0.55 * drops[i].w;
+        }
+        // one lamp of warm light above the water, and the long shadows the columns throw from it
+        if (lamp.w > 0.0) {
+          vec2 to = lamp.xz - p;
+          float away = max(length(to), 0.001), open_ = 1.0;
+          for (int i = 0; i < 20; i++) {
+            vec2 post = posts[i].xy - p;
+            float share = dot(post, to) / (away * away);
+            if (share > 0.0 && share < 1.0) open_ *= smoothstep(posts[i].z * 0.75, posts[i].z * 1.25, length(post - to * share));
+          }
+          float fall = 1.0 / (1.0 + away * away / 1400.0);
+          colour += vec3(1.0, 0.72, 0.4) * lamp.w * open_ * fall * (0.3 + max(slope.x * to.x + slope.y * to.y, 0.0) / away * 1.4);
+        }
         colour = mix(colour, fogColour, 1.0 - exp(-pow(far * thick * 0.8, 2.0)));
         gl_FragColor = vec4(colour, 1.0);
       }`,
@@ -122,7 +152,8 @@ export function buildWater(width, height) {
   water.rotation.x = -Math.PI / 2;
   const own = water.material.uniforms;
   Object.assign(own, {time: {value: 0}, thick: {value: 0.006}, rough: {value: 1}, deep: {value: new THREE.Color(0x020708)}, fogColour: {value: new THREE.Color()},
-                      drops: {value: drops}, reach: venom.reach, beats: venom.beats, glow_: venom.glow, one: venom.one, two: venom.two});
+                      drops: {value: drops}, lamp: {value: new THREE.Vector4()}, posts: {value: Array.from({length: 20}, () => new THREE.Vector3(0, 0, 0))},
+                      reach: venom.reach, beats: venom.beats, glow_: venom.glow, one: venom.one, two: venom.two});
   water.uniforms = own;
 
   return water;
@@ -151,9 +182,9 @@ function buildShaft(radius, high, broken, random) {
   return geometry;
 }
 
-const lathe = (rows, sides = 48) => new THREE.LatheGeometry(rows.map(([wide, high]) => new THREE.Vector2(wide, high)), sides);
+export const lathe = (rows, sides = 48) => new THREE.LatheGeometry(rows.map(([wide, high]) => new THREE.Vector2(wide, high)), sides);
 
-function buildColumn(radius, high, broken, random) {
+export function buildColumn(radius, high, broken, random) {
   const partList = [
     lathe([[0, 0], [radius * 1.5, 0], [radius * 1.55, 0.5], [radius * 1.3, 0.75], [radius * 1.38, 1.05], [radius * 1.18, 1.35], [radius * 1.05, 1.6]]),
     buildShaft(radius, high, broken, random).translate(0, 1.5, 0),
@@ -172,7 +203,7 @@ function buildColumn(radius, high, broken, random) {
 }
 
 // A round arch of single stones between two columns; `whole` less than 1 leaves it broken off
-function buildArch(span, whole, random) {
+export function buildArch(span, whole, random) {
   const stoneList = [];
   const count = 17;
   for (let number = 0; number < Math.round(count * whole); number += 1) {
@@ -188,7 +219,7 @@ function buildArch(span, whole, random) {
   return mergeGeometries(stoneList);
 }
 
-export function buildGarden(random) {
+export function buildGarden(random, keptFree = []) {
   const group = new THREE.Group();
   const marble = buildMarble();
   const solidList = [];                        // [x, z, radius, top] of what the lens must stay out of
@@ -228,6 +259,7 @@ export function buildGarden(random) {
     const broken = random() < 0.65;
     const thick = 1.6 + random() * 2;
     if (far < 110 && Math.abs(angle - Math.PI / 2) < 0.45) continue;          // the lens's place before the garden stays free
+    if (keptFree.some(([atX, atZ]) => Math.hypot(x - atX, z - atZ) < 55)) continue;          // and so do the garden's own places
     add(buildColumn(thick, high, broken, random), marble, x, -1, z, random() * 6);
     solidList.push([x, z, thick * 1.8, high + 6]);
     if (number % 5 === 0) add(buildArch(16 + random() * 10, random() < 0.5 ? 1 : 0.55, random), marble, x + 9, high - 4, z, -angle + Math.PI / 2);
@@ -253,7 +285,7 @@ export function buildGarden(random) {
 }
 
 // Dead trees at the water's edge; leaves of light open on them where the venom has come
-export function buildTrees(random) {
+export function buildTrees(random, keptFree = []) {
   const group = new THREE.Group();
   const bark = buildMarble({colour: 0x2c2a2e, roughness: 0.8, lines: 1.4});
   const limbList = [], leafList = [];
@@ -285,7 +317,8 @@ export function buildTrees(random) {
       grow(curve.getPointAt(0.55 + child * 0.22), next, long * (0.6 + random() * 0.18), thick * 0.5, depth - 1);
     }
   };
-  const spotList = [[-28, 16, 8], [29, 12, 9], [-47, -10, 11], [46, -18, 10], [-20, -33, 6], [23, -34, 7], [-55, 32, 12], [58, 26, 13], [-70, -60, 14], [68, -55, 15]];
+  const spotList = [[-28, 16, 8], [29, 12, 9], [-47, -10, 11], [46, -18, 10], [-20, -33, 6], [23, -34, 7], [-55, 32, 12], [58, 26, 13], [-70, -60, 14], [68, -55, 15]]
+    .filter(([x, z]) => !keptFree.some(([atX, atZ]) => Math.hypot(x - atX, z - atZ) < 48));
   for (const [x, z, tall] of spotList) {
     grow(new THREE.Vector3(x, -0.5, z), new THREE.Vector3((random() - 0.5) * 0.3, 1, (random() - 0.5) * 0.3).normalize(), tall, tall * 0.085, 3);
   }
@@ -336,14 +369,23 @@ export const VINES = 14;
 const FLOWERS = 6, PETALS = 7;
 export function buildFlowerWall(random) {
   const group = new THREE.Group();
-  const petal = new THREE.PlaneGeometry(1.1, 2.1, 6, 10).translate(0, 1.05, 0);
-  const spots = petal.attributes.position;
-  for (let number = 0; number < spots.count; number += 1) {
-    const x = spots.getX(number), y = spots.getY(number);
-    const share = y / 2.1;
-    spots.setXYZ(number, x * Math.sin(Math.PI * Math.min(0.97, share * 0.86 + 0.08)) * 1.15, y, share * share * 0.55 + x * x * 0.8);
-  }
-  petal.computeVertexNormals();
+  // a petal of thick glass: a face and a back that meet at its rim, cupped and curled at the tip
+  const petal = mergeGeometries([1, -1].map((face) => {
+    const sheet = new THREE.PlaneGeometry(1.1, 2.1, 8, 12).translate(0, 1.05, 0);
+    if (face < 0) {
+      const index = sheet.index.array;
+      for (let number = 0; number < index.length; number += 3) [index[number], index[number + 1]] = [index[number + 1], index[number]];
+    }
+    const spots = sheet.attributes.position;
+    for (let number = 0; number < spots.count; number += 1) {
+      const x = spots.getX(number), y = spots.getY(number);
+      const share = y / 2.1;
+      const thick = 0.17 * Math.sqrt(Math.max(0, 1 - (x / 0.55) ** 2)) * Math.sin(Math.PI * Math.min(1, share * 0.9 + 0.05));
+      spots.setXYZ(number, x * Math.sin(Math.PI * Math.min(0.97, share * 0.86 + 0.08)) * 1.15, y, share * share * 0.55 + x * x * 0.8 + share ** 6 * 0.3 + face * thick);
+    }
+    sheet.computeVertexNormals();
+    return sheet;
+  }));
   const glass = new THREE.ShaderMaterial({
     uniforms: {beats: venom.beats},
     side: THREE.DoubleSide, transparent: true, depthWrite: false,
@@ -379,13 +421,28 @@ export function buildFlowerWall(random) {
   });
   const stem = buildMarble({colour: 0x1c3830, roughness: 0.4, lines: 1.6});
   for (const vine of vineList) {
-    const path = [new THREE.Vector3(vine.spot.x, -1, vine.spot.z), ...vine.flowerList.map((at) => at.clone().setY(at.y - 0.4))];
+    // the vine stands a little behind its flowers, and each flower hangs out from it on a stalk of its own
+    const behind = new THREE.Vector3(Math.cos(vine.angle), 0, Math.sin(vine.angle)).multiplyScalar(1.3);
+    const path = [new THREE.Vector3(vine.spot.x, -1, vine.spot.z).add(behind), ...vine.flowerList.map((at) => at.clone().setY(at.y - 1.6).add(behind))];
     group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 40, 0.22, 6), stem));
+    for (const at of vine.flowerList) {
+      const stalk = new THREE.QuadraticBezierCurve3(at.clone().setY(at.y - 1.6).add(behind), at.clone().setY(at.y - 1.3).addScaledVector(behind, 0.2), at.clone().addScaledVector(behind, 0.15));
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(stalk, 10, 0.12, 6), stem));
+    }
   }
+  // the light inside each flower: a tuft of glowing threads
+  const tuft = mergeGeometries(Array.from({length: 7}, (_, number) => {
+    const thread = mergeGeometries([new THREE.CylinderGeometry(0.02, 0.035, 0.9, 5).translate(0, 0.45, 0).toNonIndexed(), new THREE.IcosahedronGeometry(0.09, 1).translate(0, 0.95, 0)]
+      .map((shape) => { shape.deleteAttribute("uv"); return shape; }));
+    return thread.rotateZ(number ? 0.45 : 0).rotateY(number);
+  }));
+  const tufts = new THREE.InstancedMesh(tuft, new THREE.MeshBasicMaterial({color: 0xffffff}), VINES * FLOWERS);
+  tufts.frustumCulled = false;
+  group.add(tufts);
 
   const part = new THREE.Object3D(), turned = new THREE.Object3D(), matrix = new THREE.Matrix4();
   const colour = new THREE.Color();
-  group.show = (levelOf, {shine = 1} = {}) => {
+  group.show = (levelOf, {shine = 1, share: beatShare = 1} = {}) => {
     vineList.forEach((vine, column) => {
       const level = levelOf(column / (VINES - 1));
       vine.flowerList.forEach((at, flower) => {
@@ -401,13 +458,17 @@ export function buildFlowerWall(random) {
         part.updateMatrix();
         for (let one = 0; one < PETALS; one += 1) {
           turned.rotation.set(0, (one / PETALS) * Math.PI * 2 + vine.turn, 0);
-          turned.rotateX(mix(0.18, 1.3, open));
+          // on every beat the petals unfold one after another, round the flower
+          const unfolded = open * (0.6 + 0.4 * smooth(one / PETALS * 0.65, one / PETALS * 0.65 + 0.3, beatShare));
+          turned.rotateX(mix(0.18, 1.3, unfolded));
           turned.updateMatrix();
           matrix.multiplyMatrices(part.matrix, turned.matrix);
           petals.setMatrixAt(number * PETALS + one, matrix);
           tintList.setXYZ(number * PETALS + one, colour.r, colour.g, colour.b);
-          litList.setX(number * PETALS + one, open * shine);
+          litList.setX(number * PETALS + one, unfolded * shine);
         }
+        tufts.setMatrixAt(number, part.matrix);
+        tufts.setColorAt(number, colour.clone().lerp(new THREE.Color(0xfff0c0), 0.5).multiplyScalar(0.08 + open * 1.3 * shine));
         part.scale.setScalar(0.45 + open * 0.75);
         part.updateMatrix();
         hearts.setMatrixAt(number, part.matrix);
@@ -417,6 +478,7 @@ export function buildFlowerWall(random) {
     petals.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = true;
     tintList.needsUpdate = litList.needsUpdate = true;
     hearts.instanceColor.needsUpdate = true;
+    tufts.instanceMatrix.needsUpdate = tufts.instanceColor.needsUpdate = true;
   };
   group.solidList = vineList.map(({spot}) => [spot.x, spot.z, 2.6, 23]);
 

@@ -31,7 +31,7 @@ export const venom = {
 // Black glass scales. The geometry gives `aCoord` (units along the body from the snout, share round it: 0.25 is the back, 0.75 the belly)
 // and `aTone` (belly, lip, hood). `scale` is a scale's length in units and `round` how many of them go round
 export function buildSkin({scale = 0.62, round = 34, side = THREE.FrontSide} = {}) {
-  const material = new THREE.MeshPhysicalMaterial({color: 0x07090c, metalness: 0.3, roughness: 0.26, clearcoat: 0.6, clearcoatRoughness: 0.2, side});
+  const material = new THREE.MeshPhysicalMaterial({color: 0x07090c, metalness: 0.3, roughness: 0.26, clearcoat: 0.25, clearcoatRoughness: 0.34, side});
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {venomOne: venom.one, venomTwo: venom.two, beats: venom.beats, glow_: venom.glow, rimColour: venom.rim, shed: venom.shed,
                                     scaleLong: {value: scale}, scaleRound: {value: round}});
@@ -81,7 +81,9 @@ export function buildSkin({scale = 0.62, round = 34, side = THREE.FrontSide} = {
         lightShare = shed > -50.0 ? 1.0 - smoothstep(shed - 2.0, shed, vCoord.x) : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02), lightShare);`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(0.27 + scaleChance * 0.18 + scaleEdge * 0.45 + belly * 0.12 + lip * 0.2, 0.08, 0.9);`)
+        // each scale is satin in its middle and glossy only on a thin band before its rim, so the light draws thin lines, never spots
+        float glossy = smoothstep(0.02, 0.3, scaleEdge) * (1.0 - smoothstep(0.34, 0.7, scaleEdge));
+        roughnessFactor = clamp(0.55 + scaleChance * 0.14 - glossy * 0.34 + belly * 0.05 + lip * 0.05, 0.16, 0.9);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         // every scale leans a little its own way, so they flash one by one
         normal = bumpBy(-vViewPosition, normal, scaleHigh * scaleLong * 0.2);
@@ -109,9 +111,16 @@ export function buildSkin({scale = 0.62, round = 34, side = THREE.FrontSide} = {
           totalEmissiveRadiance += vec3(0.16, 0.105, 0.03) * diamondNow * (1.0 - scaleEdge) * (1.0 - lip) * (1.0 - lightShare) * step(0.0, vCoord.x);
           // the light round its outline
           totalEmissiveRadiance += rimColour * pow(1.0 - facing, 2.4) * (0.35 + (1.0 - scaleEdge) * 0.65) * (1.0 - lightShare);
-          // the body of pure light under the burst glass: white in the middle, the venom's colours at the edge, the scales still drawn in it
-          vec3 pure = mix(vec3(1.0, 0.86, 0.62), venomTwo, smoothstep(0.85, 0.25, facing)) * (0.22 + pow(facing, 2.0) * 0.62) * (1.0 - scaleEdge * 0.85) * (0.7 + scaleChance * 0.6);
-          pure += venomOne * (trunk + branch) * (0.5 + surge * 1.2) + vec3(1.0, 0.9, 0.7) * surge * 0.18;
+          // the body of pure light under the burst glass: one sees into it, to the spine and the ribs, dark in the glow, and the light
+          // leaves it between the scales
+          float off = abs(fract(vCoord.y + 0.25) - 0.5);          // round the body from the middle of the back
+          float spine = (1.0 - smoothstep(0.022, 0.042, off)) * (0.55 + 0.45 * step(0.3, fract(vCoord.x / 1.25)));
+          float ribAt = abs(fract((vCoord.x - off * off * 26.0) / 2.1) - 0.5);
+          float rib = (1.0 - smoothstep(0.05, 0.15, ribAt)) * smoothstep(0.03, 0.07, off) * (1.0 - smoothstep(0.3, 0.42, off));
+          float bone = max(spine, rib) * step(2.0, vCoord.x);
+          vec3 pure = mix(venomTwo * 0.75, vec3(1.0, 0.62, 0.16), smoothstep(0.2, 0.9, facing)) * (0.16 + pow(facing, 1.5) * 0.62) * (0.75 + scaleChance * 0.5) * (1.0 - bone * 0.93);
+          pure += vec3(1.0, 0.92, 0.66) * scaleEdge * (0.25 + surge * 0.9) * (1.0 - bone * 0.9);
+          pure += venomOne * (trunk + branch) * (0.2 + surge * 0.9) * (1.0 - bone);
           totalEmissiveRadiance += pure * lightShare;
           totalEmissiveRadiance += vec3(1.0) * lightShare * exp(-max(shed - vCoord.x, 0.0) * 0.25) * 1.6;
         }`);

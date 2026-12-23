@@ -3,17 +3,19 @@
 import * as THREE from "three";
 import {clamp, mix, smooth} from "./song.js";
 import {buildSkin, venom} from "./serpent-glsl.js";
+import {buildMouth} from "./serpent-mouth.js";
 
 export const HEAD_LONG = 8;              // from the neck to the snout, in units of the head's own shape
 export const HEAD_SIZE = 1.3;            // how much larger than its own shape the head is shown
 const HINGE = new THREE.Vector3(1.1, -0.42, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+const FORWARD_AXIS = new THREE.Vector3(0, 0, 1);          // the axis the jaws turn round
 
 // The head's outline along its length: share of the length, half width, height of the crown, height of the mouth's line, depth of the lower jaw
 const OUTLINE = [
   [0, 1.32, 1.12, -0.33, -1.02], [0.1, 2.05, 1.28, -0.42, -1.45], [0.22, 2.75, 1.36, -0.46, -1.75], [0.35, 2.62, 1.34, -0.4, -1.6],
-  [0.5, 1.95, 1.22, -0.32, -1.25], [0.62, 1.66, 1.22, -0.3, -1.08], [0.74, 1.34, 1.0, -0.26, -0.94], [0.86, 1.1, 0.86, -0.2, -0.8],
-  [0.94, 0.9, 0.74, -0.13, -0.62], [0.985, 0.6, 0.52, -0.06, -0.4], [1, 0.04, 0.14, 0.02, -0.12],
+  [0.5, 1.95, 1.22, -0.32, -1.55], [0.62, 1.66, 1.22, -0.3, -1.42], [0.74, 1.34, 1.0, -0.26, -1.25], [0.86, 1.1, 0.86, -0.2, -1.08],
+  [0.94, 0.9, 0.74, -0.13, -0.86], [0.985, 0.6, 0.52, -0.06, -0.55], [1, 0.04, 0.14, 0.02, -0.12],
 ];
 
 // The outline at `u`, smoothed through its neighbours
@@ -131,7 +133,7 @@ function buildEyeMaterial() {
         float wide = 0.13 * sqrt(max(0.0, 1.0 - vAt.y * vAt.y / 0.62));
         float slit = 1.0 - smoothstep(wide * 0.7, wide + 0.015, abs(vAt.x));
         iris *= 1.0 - slit * 0.97 * step(0.0, vAt.z);
-        vec3 colour = iris * (0.45 + 0.75 * fire) * smoothstep(-0.1, 0.5, vAt.z);
+        vec3 colour = iris * (0.7 + 1.05 * fire) * smoothstep(-0.1, 0.5, vAt.z);
         // what is mirrored in its wet skin: the moon, the pale columns, the water's line
         vec3 bounce = reflect(-view, n);
         colour += vec3(1.3, 1.4, 1.5) * smoothstep(0.962, 0.985, dot(bounce, normalize(vec3(0.35, 0.6, 0.72))));
@@ -170,71 +172,7 @@ export function buildHead() {
     return [-u * HEAD_LONG, 1 - column * 0.5, angle > 0.9 && angle < Math.PI - 0.9 ? 1 : 0, lipTone(u, angle)];
   }), skin);
 
-  // the inside of the mouth: a ribbed, wet, violet flesh that glows from the throat
-  const flesh = new THREE.ShaderMaterial({
-    uniforms: {one: venom.one, two: venom.two, fire: {value: 0.6}},
-    side: THREE.DoubleSide,
-    vertexShader: "attribute vec2 aCoord; varying vec2 vCoord; varying vec3 vN, vV; void main() { vCoord = aCoord; vN = normalMatrix * normal; vec4 seen = modelViewMatrix * vec4(position, 1.0); vV = -seen.xyz; gl_Position = projectionMatrix * seen; }",
-    fragmentShader: `uniform vec3 one, two; uniform float fire; varying vec2 vCoord; varying vec3 vN, vV;
-      void main() {
-        float along = -vCoord.x / ${HEAD_LONG.toFixed(1)};
-        float across = vCoord.y;
-        float ridge = 0.5 + 0.5 * sin(along * 46.0 + sin(across * 18.0) * 1.5);
-        float middle = exp(-pow((across - 0.5) * 5.0, 2.0));
-        vec3 colour = mix(vec3(0.07, 0.0, 0.035), vec3(0.42, 0.06, 0.14), smoothstep(0.1, 0.9, along)) * (0.55 + ridge * 0.45);
-        colour *= (0.4 + 0.6 * abs(dot(normalize(vN), normalize(vV)))) * (0.4 + 0.6 * smoothstep(0.06, 0.45, along + abs(across - 0.5) * 0.3));
-        // the gullet: a round dark way down, ringed by the venom's light
-        float gullet = length(vec2((along - 0.16) / 0.13, (across - 0.5) / 0.2));
-        colour *= 0.42 + 0.58 * smoothstep(0.3, 1.5, gullet);
-        colour += vec3(0.07, 0.008, 0.06) * (0.6 + ridge * 0.6);          // never black, seen from inside
-        colour += one * middle * smoothstep(0.96, 1.0, sin(across * 60.0)) * 0.12 * fire * smoothstep(0.7, 0.3, along);
-        gl_FragColor = vec4(colour, 1.0);
-      }`,
-  });
-  const inside = (u, column, top) => {
-    const {width, lip} = readOutline(u);
-    const c = Math.cos(column * Math.PI), s = Math.sin(column * Math.PI);
-    const deep = smooth(0.2, 1.7, width);                 // shallow where the head is narrow, so it never breaks through the snout
-    const y = top ? lip + 0.34 * s * deep + 0.01 : lip - 0.06 - 0.36 * s * deep;
-    return new THREE.Vector3(u * HEAD_LONG * (top ? 1 : 0.965), y, width * (top ? 0.975 : 0.9) * Math.sign(c) * Math.abs(c) ** 0.8);
-  };
-  const mouthData = (row, column) => [-ease(row) * HEAD_LONG, column];
-  const roof = add(upper, buildSheet(40, 24, (row, column) => inside(ease(row), column, true), mouthData), flesh);
-  const floor = add(lower, buildSheet(40, 24, (row, column) => inside(ease(row), column, false), mouthData, {flip: true}), flesh);
-
-  // teeth and fangs
-  const ivory = new THREE.MeshPhysicalMaterial({color: 0xe8e4d0, roughness: 0.18, clearcoat: 1, emissive: 0x20300c});
-  const tooth = buildSpike([[0, 0, 0], [0, 0.22, 0], [-0.1, 0.45, 0]], 0.07, 7, 8);
-  const mouthList = [];                 // teeth and flesh, which are inside a shut mouth and are hidden then
-  for (const half of [-1, 1]) {
-    for (let number = 0; number < 11; number += 1) {
-      const u = 0.34 + number * 0.055;
-      const {width, lip} = readOutline(u);
-      const low = add(lower, tooth, ivory);
-      low.position.add(new THREE.Vector3(u * HEAD_LONG * 0.965, lip - 0.12, half * width * 0.93 * 0.84));
-      low.scale.setScalar(0.8 + (number % 3) * 0.2);
-      const high = add(upper, tooth, ivory);
-      high.position.add(new THREE.Vector3(u * HEAD_LONG, lip + 0.08, half * width * 0.6));
-      high.scale.set(0.9, -0.9, 0.9);
-      mouthList.push(low, high);
-    }
-  }
-  const fangShape = buildSpike([[0, 0, 0], [0.28, -0.75, 0], [0.2, -1.65, 0], [-0.18, -2.45, 0]], 0.24, 14, 30);
-  const tipMaterial = new THREE.MeshBasicMaterial({color: 0xffffff});
-  const fangList = [-1, 1].map((half) => {
-    const fang = new THREE.Group();
-    const {lip} = readOutline(0.84);
-    fang.position.set(0.84 * HEAD_LONG, lip + 0.16, half * 0.62).sub(HINGE);
-    const bone = new THREE.Mesh(fangShape, ivory);
-    const sheath = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 10), flesh);
-    sheath.scale.set(1, 0.9, 0.8);
-    sheath.geometry.setAttribute("aCoord", new THREE.Float32BufferAttribute(new Float32Array(sheath.geometry.attributes.position.count * 2).fill(0.5), 2));
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), tipMaterial);
-    bead.position.set(-0.18, -2.45, 0);
-    fang.add(bone, sheath, bead);
-    upper.add(fang);
-    return {fang, bead};
-  });
+  const mouth = buildMouth({outline: readOutline, long: HEAD_LONG, hinge: HINGE, group, upper, lower, add});
 
   // eyes with lids, heat pits, nostrils
   const eyeMaterial = buildEyeMaterial();
@@ -289,35 +227,12 @@ export function buildHead() {
     tongue.add(tine);
   }
   group.add(tongue);
-
-  // the skin that stretches at the corners of the open mouth
-  const webMaterial = new THREE.MeshPhysicalMaterial({color: 0x4a0a22, roughness: 0.3, clearcoat: 1, emissive: 0x200414, side: THREE.DoubleSide});
-  const webList = [-1, 1].map((half) => {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(10 * 2 * 3), 3));
-    const index = [];
-    for (let n = 0; n < 9; n += 1) index.push(n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 2, n * 2 + 1, n * 2 + 3);
-    geometry.setIndex(index);
-    const mesh = new THREE.Mesh(geometry, webMaterial);
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    return {geometry, half, mesh};
-  });
-
   group.traverse((part) => { part.frustumCulled = false; });
-  const at = new THREE.Vector3();
-  const axis = new THREE.Vector3(0, 0, 1);
 
   group.pose = ({open = 0, shut = 0, tongue: flick = 0, fire = 1, time = 0} = {}) => {
     upper.rotation.z = open * 0.5;
     lower.rotation.z = -open * 0.92;
-    for (const part of [roof, floor, ...mouthList, ...webList.map((web) => web.mesh)]) part.visible = open > 0.04;
-    flesh.uniforms.fire.value = (0.35 + open * 0.75) * fire;
-    for (const {fang, bead} of fangList) {
-      fang.rotation.z = mix(-1.5, 0.12, smooth(0.08, 0.75, open));
-      fang.visible = open > 0.06;
-      bead.material.color.copy(venom.one.value).multiplyScalar(1.6 * fire);
-    }
+    mouth.pose(open, fire);
     eyeMaterial.uniforms.fire.value = fire;
     for (const {lidList} of eyeList) {
       for (const {lid, end} of lidList) lid.rotation.x = end > 0 ? mix(-0.5, 1.05, shut) : mix(Math.PI + 0.5, Math.PI - 1.05, shut);
@@ -325,23 +240,17 @@ export function buildHead() {
     tongue.visible = flick > 0.02 && open < 0.15;
     tongue.position.set(HEAD_LONG * 0.93 - 2.2 * (1 - flick), -0.14, 0);
     tongue.rotation.z = Math.sin(time * 23) * 0.22 * flick;
-    for (const {geometry, half} of webList) {
-      const spots = geometry.attributes.position;
-      for (let n = 0; n < 10; n += 1) {
-        const u = 0.05 + n * 0.017;
-        const {width, lip} = readOutline(u);
-        at.set(u * HEAD_LONG, lip + 0.04, half * width * 0.95).sub(HINGE).applyAxisAngle(axis, upper.rotation.z).add(HINGE);
-        spots.setXYZ(n * 2, at.x, at.y, at.z);
-        at.set(u * HEAD_LONG * 0.965, lip - 0.08, half * width * 0.9).sub(HINGE).applyAxisAngle(axis, lower.rotation.z).add(HINGE);
-        spots.setXYZ(n * 2 + 1, at.x, at.y, at.z);
-      }
-      spots.needsUpdate = true;
-      geometry.computeVertexNormals();
+    // when the mouth gapes the tongue lies out of its sheath on the floor
+    if (open >= 0.15) {
+      tongue.visible = true;
+      tongue.position.set(HEAD_LONG * 0.67, -0.55, 0).sub(HINGE).applyAxisAngle(FORWARD_AXIS, lower.rotation.z).add(HINGE);
+      tongue.rotation.z = lower.rotation.z + 0.05 + Math.sin(time * 11) * 0.06;
     }
+    tongue.scale.setScalar(open >= 0.15 ? 0.6 : 1);
   };
   group.pose();
   // where a fang's tip is in the world, for the drop that falls from it
-  group.readFang = (into) => fangList[1].bead.getWorldPosition(into);
+  group.readFang = (into) => mouth.bead.getWorldPosition(into);
   group.readEye = (half, into) => eyeList[half > 0 ? 1 : 0].socket.getWorldPosition(into);
 
   return group;

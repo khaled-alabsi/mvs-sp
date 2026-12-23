@@ -7,9 +7,10 @@
 // Where the snake is and what it does are worked out from the time, so any moment can be drawn alone.
 import * as THREE from "three";
 import {buildBody, buildHead, buildHood, HEAD_LONG, HEAD_SIZE, radiusAt} from "../kit/serpent-body.js";
-import {buildMountain, buildShards, buildVeinWorld, MOUNTAIN_HIGH, mountainWide, VEIN_LONG, veinSpot} from "../kit/serpent-events.js";
+import {buildBolts, buildCrest, buildDust, buildMountain, buildRays, buildShards, buildSpray, buildVeinWorld, MOUNTAIN_HIGH, mountainWide, VEIN_LONG, veinSpot} from "../kit/serpent-events.js";
 import {venom} from "../kit/serpent-glsl.js";
 import {buildGuests, GUESTS} from "../kit/serpent-guests.js";
+import {buildPlaces, PLACE_AT} from "../kit/serpent-places.js";
 import {buildEnvironments, buildFlowerWall, buildGarden, buildMist, buildNameStone, buildSky, buildTrees, buildWater, MOODS} from "../kit/serpent-world.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 import {clamp, mix, smooth} from "../kit/song.js";
@@ -22,8 +23,13 @@ const LIE_GROW = 0.034;                // and as it lies round the garden at the
 const EXTRA_ANGLES = [-0.34, 0.34, -0.66, 0.66, -0.98, 0.98, -1.3, 1.3];          // of the heads that split off
 const SPLITS = [[3, 2], [5, 4], [7, 6], [9, 8]];          // on this beat of the event, so many extra heads stand
 const UP = new THREE.Vector3(0, 1, 0);
-const CALM_VIEWS = ["front", "low", "eye", "three", "scales", "spiral", "side", "water", "far", "jaw", "flowers"];
+// where the eight that split off stand (across, high, deep) and how large each is: no two at one height
+const EXTRA_SPOTS = [[-14, 29, 1, 1.45], [15, 24, 3, 1.3], [-27, 17, 6, 1.7], [28, 37, -5, 1.25], [-36, 33, -3, 1.15], [35, 13, 5, 1.75], [-25, 6, 11, 1.2], [19, 5, 12, 1.05]];
+const CALM_VIEWS = ["front", "eye", "spiral", "scales", "jaw", "far", "flowers", "low", "water", "three", "side"];          // of the coils in the middle
+const PLACE_ORDER = ["rest", "tower", "glide", "bridge", "arches", "swim", "column", "mist"];          // and of the snake elsewhere, turn and turn about
 const GUEST_VIEWS = ["front", "low", "three", "side", "far"];
+const STRIKE_WAYS = ["front", "below", "above", "past", "side"];          // each strike comes another way, from "front" on
+const STRIKE_GROW = 1.25;               // the head that comes at the lens is larger than at rest
 
 export function buildSerpent({renderer, song, random}) {
   renderer.shadowMap.enabled = true;
@@ -74,12 +80,13 @@ export function buildSerpent({renderer, song, random}) {
   const strikeList = song.parts
     .map((part, number) => ({t: onBeat(part.t), level: part.level, before: song.parts[number - 1]?.level ?? 0}))
     .filter((part) => part.t > 8 && part.t < endFrom - 3 && part.level > 0.4 && !eventList.some((event) => part.t >= event.from - 2.5 && part.t < event.to + 1))
-    .map(({t}, number) => ({t, side: [0.55, -0.7, 0.15, -0.3, 0.8, -0.1][number % 6]}));
+    .map(({t}, number) => ({t, way: STRIKE_WAYS[number % STRIKE_WAYS.length]}));
 
   // 4. The views between the events, another every eight beats
+  const hydraEnd = eventList.find((event) => event.kind === "hydra").to;
   const shotList = [];
   {
-    let bag = [], guestBag = [];
+    let bag = [], guestBag = [], placeNumber = 0;
     const takenList = [...eventList.map(({from, to}) => [from, to]), [endFrom, song.seconds + 1],
                        ...strikeList.map(({t}) => [beatAfter(t - 4 * beatLength, 0), beatAfter(t, 4)]), ...(slow ? [[slow.from, beatAfter(slow.to, 3)]] : [])].sort((one, two) => one[0] - two[0]);
     let from = 0;
@@ -88,20 +95,33 @@ export function buildSerpent({renderer, song, random}) {
         let to = from < 1 ? beatAfter(0, 9) : beatAfter(from, SHOT_BEATS);
         if (start - to < 2) to = start;
         if (!bag.length) bag = CALM_VIEWS.map((name) => [random(), name]).sort().map(([, name]) => name);
-        const name = from < 1 ? "open" : shotList.length === 2 ? "name" : bag.shift();          // the third view shows the name
+        // every other view is one of the garden's places, so no two views in a row show the same coils
+        const isPlace = shotList.length % 2 === 1 || shotList.length === 0;
+        let name = shotList.length === 2 ? "name" : "place";
+        let place = null;
+        if (name === "place") {
+          if (isPlace) place = shotList.length ? PLACE_ORDER[placeNumber++ % PLACE_ORDER.length] : "mist";          // it comes out of the mist first
+          else name = bag.shift();
+          if (place) name = "place";
+        }
         let guest = null;
         if (GUEST_VIEWS.includes(name)) {
           if (!guestBag.length) guestBag = [...Object.keys(GUESTS), null].map((one) => [random(), one]).sort((one, two) => one[0] - two[0]).map(([, one]) => one);
           guest = guestBag.shift();
         }
-        shotList.push({from, to, name, side: random() < 0.5 ? -1 : 1, guest});
+        shotList.push({from, to, name, place, side: random() < 0.5 ? -1 : 1, guest});
         from = to;
       }
       from = Math.max(from, end);
     }
-    for (const strike of strikeList) shotList.push({from: beatAfter(strike.t - 4 * beatLength, 0), to: beatAfter(strike.t, 4), name: "strike", strike, side: Math.sign(strike.side) || 1});
+    strikeList.forEach((strike, number) => shotList.push({from: beatAfter(strike.t - 4 * beatLength, 0), to: beatAfter(strike.t, 4), name: "strike", strike, side: number % 2 ? -1 : 1}));
     if (slow) shotList.push({from: slow.from, to: beatAfter(slow.to, 3), name: "slow", side: 1});
     shotList.sort((one, two) => one.from - two.from);
+    // the gate's chains burst where the song sings of breaking chains: in the second chorus, after the peak
+    const gate = shotList.filter((shot) => (shot.name === "place" || CALM_VIEWS.includes(shot.name)) && shot.to - shot.from > 2.5)
+      .reduce((best, shot) => (Math.abs(shot.from - hydraEnd - 8) < Math.abs(best.from - hydraEnd - 8) ? shot : best));
+    Object.assign(gate, {name: "place", place: "gate", guest: null});
+    gate.burst = beatAfter(gate.from, 2);
   }
   const shotAt = (t) => shotList.findLast((shot) => shot.from <= t) ?? shotList[0];
 
@@ -109,8 +129,12 @@ export function buildSerpent({renderer, song, random}) {
   const sky = buildSky();
   const environmentDict = buildEnvironments(renderer);
   const water = buildWater(size.x, size.y);
-  const garden = buildGarden(random);
-  const trees = buildTrees(random);
+  const garden = buildGarden(random, Object.values(PLACE_AT));
+  const places = buildPlaces(random);
+  scene.add(places.group);
+  const spray = buildSpray(random);
+  scene.add(spray);
+  const trees = buildTrees(random, Object.values(PLACE_AT));
   const flowers = buildFlowerWall(random);
   const mist = buildMist(random);
   const nameStone = buildNameStone(random);
@@ -155,25 +179,32 @@ export function buildSerpent({renderer, song, random}) {
   const body = buildBody();
   const hood = buildHood(random);
   scene.add(head, body.mesh, hood);
-  const extraList = EXTRA_ANGLES.map((angle) => {
+  const bolts = buildBolts(random);
+  scene.add(bolts);
+  const extraList = EXTRA_ANGLES.map((angle, number) => {
     const own = buildHead();
+    const crest = buildCrest(number);
+    own.add(crest);
     const neck = buildBody({long: 60, rings: 90, sides: 28, skin: body.skin, thick: (s) => Math.min(radiusAt(s) * 1.25, 2.7) * (1 - smooth(45, 60, s) * 0.6)});
     scene.add(own, neck.mesh);
-    return {angle, head: own, neck};
+    return {angle, head: own, neck, crest};
   });
 
   // The neck: a curve from the head back and down to where the coils begin, swung out to the side so its S is seen from the front
   const bezier = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
   const lengthList = new Float32Array(65), spotList = Array.from({length: 65}, () => new THREE.Vector3());
-  function layNeck(pos, dir, base, swing) {
+  function layNeck(pos, dir, base, swing, handle) {
     // it starts a little inside the head and leaves it straight backwards, so no gap ever opens between them
     bezier.v0.copy(pos).addScaledVector(dir, 0.8);
     bezier.v1.copy(pos).addScaledVector(dir, -8);
     bezier.v1.x -= swing * 2.5;
     bezier.v1.y -= 1;
     bezier.v2.copy(base);
-    bezier.v2.x += 12 + swing * 3;
-    bezier.v2.y += 8 * Math.abs(swing) + 3;
+    if (handle) bezier.v2.add(handle);
+    else {
+      bezier.v2.x += 12 + swing * 3;
+      bezier.v2.y += 8 * Math.abs(swing) + 3;
+    }
     bezier.v3.copy(base);
     for (let number = 0; number <= 64; number += 1) {
       bezier.getPoint(number / 64, spotList[number]);
@@ -238,6 +269,88 @@ export function buildSerpent({renderer, song, random}) {
     return {pos, dir, open: Math.max(smooth(-0.8, -0.2, u) * 0.3, out * 0.85) * (1 - smooth(0.6, 1.3, u)), shut: 0, tongue: 0};
   }
 
+  // Where each way of striking is seen from, where the head draws back to, and what the body does behind it. Places are in the garden's measure.
+  // `eye` the lens, `look` what it looks at, `ready` the drawn back head, `place` whose way the body follows (none: the coils in the middle)
+  function readStrikeStage(way, mirror) {
+    const flip = (x) => x * mirror;
+    const at = (place, x, y, z) => new THREE.Vector3((place ? PLACE_AT[place][0] : 0) + x, y, (place ? PLACE_AT[place][1] : 0) + z);
+    const stages = {
+      front: {eye: [0, 7, 47], look: [0, 13.5, 0], ready: [0, 19, 1], fov: 46},
+      side: {eye: [flip(33), 9, 37], look: [0, 13.5, 6], ready: [flip(-7), 18, 4], fov: 46},
+      past: {eye: [flip(15), 8.5, 42], look: [flip(1), 13, 0], ready: [flip(-11), 18, 2], fov: 50},
+      below: {place: "swim", eye: [flip(4), 11, 27], look: [0, 1.5, 0], ready: [0, -11, -6], fov: 50, handle: new THREE.Vector3(0, 2, 0)},
+      above: {place: "arches", eye: [flip(9), 3.5, 36], look: [0, 20, 2], ready: [flip(-3), 28, 9], fov: 52, handle: new THREE.Vector3(0, 16, 0)},
+    };
+    const stage_ = stages[way];
+
+    return {...stage_, way, eye: at(stage_.place, ...stage_.eye), look: at(stage_.place, ...stage_.look), ready: at(stage_.place, ...stage_.ready)};
+  }
+
+  // A strike at `at`: the head draws back and holds dead still, shoots at the lens within three frames, holds there with the mouth gaping, and
+  // goes back. `rest` is the head as it was, `stage_` the way it comes. Gives the pose and how far the body follows
+  function strikePose(rest, stage_, t, at, mirror) {
+    const u = t - at;
+    const drawn = smooth(-1.5, -0.8, u);
+    const out = smooth(-0.09, 0.0, u) * (1 - smooth(0.55, 1.5, u));
+    const toward = stage_.eye.clone().sub(stage_.ready).normalize();
+    // where it ends: close before the lens, turned a little so the fangs stand apart; "past" goes by the lens at something behind it
+    let reached, turned;
+    if (stage_.way === "past") {
+      const side = new THREE.Vector3().crossVectors(toward, UP).normalize().multiplyScalar(mirror);
+      turned = toward.clone().multiplyScalar(30).addScaledVector(side, 9).normalize();
+      // beside the lens first, then on behind it
+      reached = stage_.eye.clone().addScaledVector(side, 6.5).addScaledVector(toward, -19 + 17 * smooth(0.12, 0.6, u)).add(new THREE.Vector3(0, -0.5, 0));
+    } else {
+      turned = toward.clone().applyAxisAngle(UP, mirror * 0.2);
+      reached = stage_.eye.clone().addScaledVector(turned, -(HEAD_LONG * HEAD_SIZE * STRIKE_GROW + 3.6));
+      reached.y += 1.9;
+    }
+    const pos = rest.pos.clone().lerp(stage_.ready, drawn).lerp(reached, out);
+    const dir = rest.dir.clone().lerp(toward, drawn).normalize().lerp(turned, out).normalize();
+    const open = Math.max(drawn * 0.22 * (1 - smooth(0.4, 0.9, u)), smooth(-0.12, -0.01, u) * (1 - smooth(0.6, 1.25, u)));
+
+    return {pos, dir, open, shut: 0, tongue: 0, drawn, out, grow: mix(1, STRIKE_GROW, stage_.way === "past" ? 0 : out)};
+  }
+
+  // A body on a place's way `pointAt`: a neck curves from the head into the way, `from` units along it, and the rest follows the way.
+  // `handle` bends the neck where the head stands far from the way
+  function along(pos, dir, pointAt, from, handle) {
+    const base = pointAt(from, new THREE.Vector3());
+    layNeck(pos, dir, base, 0, handle ?? pointAt(from - 5, new THREE.Vector3()).sub(base).multiplyScalar(1.5));
+    const neckLong = lengthList[64];
+    return (s, into) => (s <= neckLong ? readNeck(s, into) : pointAt(from + s - neckLong, into));
+  }
+
+  // Lays the lens for a strike: it looks to the head as it comes, and the blow throws it back. Gives the field of view
+  function aimStrike(stage_, pose, t, at, result) {
+    const thrown = smooth(0.0, 0.13, t - at) * (1 - smooth(0.45, 1.6, t - at));
+    const toward = stage_.eye.clone().sub(stage_.ready).normalize();
+    eye.copy(stage_.eye).addScaledVector(toward, stage_.way === "past" ? 0 : thrown * 4);
+    look.copy(stage_.look).lerp(pose.pos.clone().addScaledVector(pose.dir, 6), stage_.way === "past" ? pose.out * 0.35 : Math.max(pose.out * 0.8, isTall ? 0.6 : 0));
+    if (t >= at) result.shake += Math.exp(-(t - at) * 3.5) * 1.8;
+    result.strikeAt = at;
+    result.mouth = stage_.eye.clone().addScaledVector(toward, -9);
+    result.aim = stage_.eye;
+    result.way = stage_.way;
+    return stage_.fov;
+  }
+
+  // How far a head of the nine is into its lunge at `at`: drawn back first, then out at the lens within three frames. With `hold` it stays
+  const lunge = (t, at, hold = false) => ({
+    drawn: smooth(at - 0.55, at - 0.2, t) * (1 - smooth(at - 0.09, at, t)),
+    out: smooth(at - 0.09, at, t) * (hold ? 1 : 1 - smooth(at + 0.13, at + 0.42, t)),
+    open: smooth(at - 0.13, at - 0.02, t) * (hold ? 1 : 1 - smooth(at + 0.22, at + 0.48, t)),
+  });
+  // Moves a head of the size `scale` by its lunge `go` towards the lens at `aim`, its snout stopping `short` before it
+  function lungeHead(pose, aim, go, scale, short) {
+    const toward = aim.clone().sub(pose.pos).normalize();
+    pose.pos.addScaledVector(toward, -5 * go.drawn);
+    const reached = aim.clone().addScaledVector(toward, -(HEAD_LONG * scale + short));
+    reached.y += 2.2 * clamp(short / 3);
+    pose.pos.lerp(reached, go.out);
+    pose.dir.lerp(toward, go.out).normalize();
+  }
+
   function lieHead(t) {
     const since = t - endFrom;
     const open = song.seconds - 1.8 - endFrom;
@@ -264,9 +377,10 @@ export function buildSerpent({renderer, song, random}) {
     const place = clamp(s, 0, 250);
     const turn = mix(turnList[Math.floor(place)], turnList[Math.floor(place) + 1], place % 1);
     const y = Math.max(radiusAt(s) * 0.8, MOUNTAIN_HIGH - 6 - s * 0.27);
-    const radius = (mountainWide(y) + radiusAt(s) * 1.3) * (1 - squeeze * 0.42 * smooth(6, 30, s));
+    const radius = (mountainWide(y) + radiusAt(s) * 1.3) * (1 - squeeze * 0.24 * smooth(6, 30, s));
     const angle = Math.PI / 2 - turn + 0.9 - wayAt(t) * 0.02;
-    into.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    // the rock's ledges stand out further than its plain slope
+    into.set(Math.cos(angle) * radius * 1.04, y, Math.sin(angle) * radius * 1.04);
     if (s < 26) {                                           // the neck stands up out of the top coil
       const share = smooth(0, 26, s);
       into.lerp(new THREE.Vector3(pos.x - s * 0.1, pos.y - s * 0.3, pos.z - s * 0.55), 1 - share);
@@ -283,7 +397,12 @@ export function buildSerpent({renderer, song, random}) {
   const vein = buildVeinWorld(random);
   const mountain = buildMountain(random);
   const shards = buildShards(random);
-  scene.add(vein, mountain, shards);
+  const rays = buildRays();
+  const dust = buildDust(random);
+  scene.add(vein, mountain, shards, rays, dust);
+  // the columns nearest the middle, whose shadows the lamp of the light body throws over the pool
+  [...garden.solidList].sort((one, two) => Math.hypot(one[0], one[1]) - Math.hypot(two[0], two[1])).slice(0, 20)
+    .forEach(([x, z, radius], number) => water.uniforms.posts.value[number].set(x, z, radius / 1.8));
   const shed = eventList.find((event) => event.kind === "shed");
   const SHED_LONG = 3.8;                       // the wave of light runs from the snout to the tail in so many seconds
   const shedAt = (u) => -10 + 262 * clamp((u - 0.5) / SHED_LONG) ** 1.35;
@@ -308,7 +427,7 @@ export function buildSerpent({renderer, song, random}) {
   for (let number = 8; number < pulseList.length; number += 4) {
     const {t} = pulseList[number];
     // none while it is away from its resting place
-    if (eventAt(t) || eventAt(t + 0.8) || t > endFrom - 1 || ["slow", "strike", "open"].includes(shotAt(t).name) || ["slow", "strike"].includes(shotAt(t + 1).name)) continue;
+    if (eventAt(t) || eventAt(t + 0.8) || t > endFrom - 1 || ["slow", "strike", "place"].includes(shotAt(t).name) || ["slow", "strike", "place"].includes(shotAt(t + 1).name)) continue;
     const rest = restHead(t);
     const from = rest.pos.clone().addScaledVector(rest.dir, 6.6 * HEAD_SIZE);
     from.y -= 1.9;
@@ -318,7 +437,9 @@ export function buildSerpent({renderer, song, random}) {
   }
   const hydra = eventList.find((event) => event.kind === "hydra");
   const splitList = SPLITS.map(([count, heads]) => ({t: beatAfter(hydra.from, count), heads}));
-  const hydraHit = beatAfter(hydra.to - 4 * beatLength, 0);
+  // each head lunges at the lens on its own beat, the middle one last, and it keeps the lens
+  const lungeList = Array.from({length: 9}, (_, number) => beatAfter(hydra.from, 11 + number));
+  const hydraHit = lungeList[8];
   for (let beat = 1; beat < 14; beat += 2) {                 // the coils tear out of the water
     const t = beatAfter(hydra.from, beat);
     for (let number = 0; number < 9; number += 1) {
@@ -337,6 +458,16 @@ export function buildSerpent({renderer, song, random}) {
   for (let t = endFrom + 0.3; t < song.seconds; t += beatLength * 2) {          // it breathes out mist
     for (let puff = 0; puff < 5; puff += 1) sparkList.push({x: -13.6 - puff * 0.9, y: 2.8, z: 24.6, t: t + puff * 0.09, colour: 0x123428, count: 9, speed: 2.2, life: 2.2, size: 3.4, lift: 0.5});
   }
+  // the water bursts where it breaks through, the chains where they break, and dust where a strike stops
+  strikeList.forEach((strike) => {
+    if (strike.way !== "below") return;
+    const [x, z] = PLACE_AT.swim;
+    for (let number = 0; number < 7; number += 1) {
+      sparkList.push({x: x + (random() - 0.5) * 9, y: 0.3, z: z + 4 + (random() - 0.5) * 8, t: strike.t - 0.08 + number * 0.03, colour: number % 2 ? 0xbfe4ff : 0x88b8e0, count: 130, speed: 26, life: 1.4, size: 0.6, lift: 2.4});
+    }
+  });
+  const gate = shotList.find((shot) => shot.place === "gate");
+  for (const x of [-7, 0, 7]) sparkList.push({x: PLACE_AT.gate[0] + x, y: 8, z: PLACE_AT.gate[1], t: gate.burst, colour: 0xd8e4ff, count: 160, speed: 30, life: 1.1, size: 0.8});
   sparkList.sort((one, two) => one.t - two.t);
   const sparks = buildSparks(sparkList, random, {drag: 1.6, fall: 9});
   const drop = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), new THREE.MeshBasicMaterial({color: 0xffffff}));
@@ -400,7 +531,7 @@ export function buildSerpent({renderer, song, random}) {
     hemisphere.color.copy(sky.uniforms.horizon.value).lerp(colour.set(0xb0b8c8), 0.55);
     hemisphere.groundColor.copy(sky.uniforms.zenith.value);
     hemisphere.intensity = 0.55 + bolt;
-    venom.rim.value.copy(back.color).multiplyScalar(0.24 + kick * 0.22);
+    venom.rim.value.copy(back.color).multiplyScalar(0.16 + kick * 0.14);
     blend(one.one, two.one, share, venom.one.value);
     blend(one.two, two.two, share, venom.two.value);
     water.uniforms.fogColour.value.copy(scene.fog.color);
@@ -414,11 +545,11 @@ export function buildSerpent({renderer, song, random}) {
   // 9. The views. Each gives where the lens is and what it looks at, `since` its start; `rest` is the head when it does not strike
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
   const VIEWS = {
-    open: ({since, rest}) => {                       // out of the dark, from close by its head, drawing back over the garden
-      const out = smooth(0.5, 4.6, since);
-      eye.set(mix(17, 7, out), mix(14.5, 10, out), mix(18, 44, out));
-      look.copy(rest.pos).add(new THREE.Vector3(0, mix(0, -3, out), mix(4, -3, out)));
-      return 44;
+    place: ({shot, since, side, rest}) => {          // the snake elsewhere in the garden
+      const view = places.readView(shot.place, since, side, rest, isTall);
+      eye.copy(view.eye);
+      look.copy(view.look);
+      return view.fov;
     },
     front: ({since, side, rest}) => {
       eye.set(side * (9 - since), 11 + since * 0.4, 43 - since * 1.6);
@@ -495,13 +626,6 @@ export function buildSerpent({renderer, song, random}) {
       look.set(0, mix(11.5, 14, gone), 4);
       return mix(44, 37, gone);
     },
-    strike: ({shot, since, rest}) => {
-      const angle = shot.strike.side * (isTall ? 0.6 : 1);
-      eye.set(Math.sin(angle) * 46, 14, Math.cos(angle) * 46);
-      look.set(Math.sin(angle) * 6, 13, Math.cos(angle) * 6 - 1);
-      if (isTall) look.set(rest.pos.x * 0.9, 13.5, rest.pos.z);
-      return 46 - since;
-    },
   };
 
   // 10. One frame: the snake's pose, the lens, and what is seen
@@ -533,27 +657,43 @@ export function buildSerpent({renderer, song, random}) {
     if (!event) {
       const shot = shotAt(t);
       const since = t - shot.from;
-      const rest = restHead(t);
+      let rest = restHead(t);
+      // away from the coils the snake follows the place's own way
+      if (shot.name === "place") rest = {...rest, ...places.readWay(shot.place, since, t, {kick, beats: beatsAt(t)})};
       let pose = rest;
-      const basePoint = () => throne(pose.pos, pose.dir, t);
-      // the lens first, since a strike aims at it; the views that follow the body read the pose it has at rest
+      let point = null;
+      // the lens first; the views that follow the body read the pose it has at rest
       if (shot.name === "scales") body.lay(throne(rest.pos, rest.dir, t), {time: t});
       if (shot.name === "eye" || shot.name === "jaw") {
         if (shot.name === "jaw") pose = {...rest, open: 1, tongue: 0};
         placeHead(head, pose, t);
       }
-      result.fov = VIEWS[shot.name]({since, side: shot.side, rest, shot});
-      if (shot.name === "strike") pose = strikeHead(rest, t, shot.strike.t, eye, shot.side);
-      if (shot.name === "slow") {
+      if (shot.name === "place") {
+        result.fov = VIEWS.place({shot, since, side: shot.side, rest});
+        point = along(pose.pos, pose.dir, rest.pointAt, 12);
+        result.place = shot.place;
+        if (shot.place === "gate") result.burst = t - shot.burst;
+      } else if (shot.name === "strike") {
+        const at = shot.strike.t;
+        const stage_ = readStrikeStage(shot.strike.way, shot.side);
+        const way = stage_.place && places.readWay(stage_.place, since * 0.1, t, {beats: beatsAt(t)});
+        pose = strikePose(way ? {...rest, ...way} : rest, stage_, t, at, shot.side);
+        point = way ? along(pose.pos, pose.dir, way.pointAt, 18, stage_.handle) : null;
+        result.fov = aimStrike(stage_, pose, t, at, result);
+        result.place = stage_.place ?? null;
+      } else if (shot.name === "slow") {
         const long = shot.to - shot.from;
         const come = smooth(0, long - 3, since);
         const slowRest = {...rest, pos: new THREE.Vector3(Math.sin(since * 0.75) * 6 * (1 - come * 0.75), mix(12.5, 15.5, come), mix(2, 13, come)),
                           dir: new THREE.Vector3(Math.sin(since * 0.75 + 1) * 0.35 * (1 - come), -0.1, 1).normalize(), tongue: Math.max(0, Math.sin(since * 2.2)) ** 6 * (since < long - 2.5 ? 1 : 0)};
-        pose = strikeHead(slowRest, t, dropStrike.t, eye);
+        const stage_ = {way: "front", eye: new THREE.Vector3(3, 13, 46), look: new THREE.Vector3(0, mix(11.5, 14, clamp(since / long)), 4),
+                        ready: new THREE.Vector3(0, 21, 8), fov: mix(44, 37, clamp(since / long))};
+        pose = strikePose(slowRest, stage_, t, dropStrike.t, 1);
         result.shake = 0;
-      }
+        result.fov = aimStrike(stage_, pose, t, dropStrike.t, result);
+      } else result.fov = VIEWS[shot.name]({since, side: shot.side, rest, shot});
       result.pose = pose;
-      result.point = basePoint();
+      result.point = point ?? throne(pose.pos, pose.dir, t);
       result.guest = shot.guest;
       result.name = shot.name;
       result.shot = shot;
@@ -590,8 +730,10 @@ export function buildSerpent({renderer, song, random}) {
         const turn = veinSpot(d + 30, new THREE.Vector3()).x - veinSpot(d + 4, new THREE.Vector3()).x;
         result.roll = clamp(-turn * 0.035, -0.6, 0.6) * (1 - smooth(0.85, 1, share));
         result.fov = 74 - smooth(heartAt - 1, heartAt, u) * 14 - kick * 8;
-        result.inVein = {d: Math.max(2, d), light: smooth(heartAt + 1.3, out, u), pump: kick};
-        result.flash = Math.max((1 - smooth(dive, dive + 0.4, u)) * 0.65, smooth(out - 0.12, out, u) * 0.4);
+        // the heart beats twice on each beat of the song, hard and then softer
+        const lubdub = Math.max(Math.exp(-((beat.age - 0.04) ** 2) / 0.0022), 0.65 * Math.exp(-((beat.age - 0.23) ** 2) / 0.0022));
+        result.inVein = {d: Math.max(2, d), light: smooth(heartAt + 1.3, out, u), pump: lubdub};
+        result.flash = Math.max((1 - smooth(dive, dive + 0.4, u)) * 0.5, smooth(out - 0.12, out, u) * 0.4);
         result.shake = kick * 0.3;
         result.pose = restHead(t);
         result.point = throne(result.pose.pos, result.pose.dir, t);
@@ -615,27 +757,30 @@ export function buildSerpent({renderer, song, random}) {
       const rise = smooth(0, 1.6, u) * (1 - smooth(long - 0.8, long, u));
       const count = splitList.filter((split) => split.t <= t).at(-1)?.heads ?? 0;
       const up = smooth(0.2, 2.2, u);
-      const strike = smooth(hydraHit - 0.12, hydraHit + 0.02, t) * (1 - smooth(hydraHit + 0.8, hydraHit + 1.5, t));
-      const drawn = smooth(hydraHit - 1.1, hydraHit - 0.3, t) * (1 - smooth(hydraHit - 0.12, hydraHit, t));
-      eye.set(Math.sin(u * 0.23 - 0.9) * 26 * (1 - smooth(1, 7, u)), mix(3, 4, up), mix(46, isTall ? 62 : 54, smooth(0.3, 3.5, u)));
-      look.set(0, mix(13, isTall ? 27 : 23, smooth(0.3, 2.6, u)), 0);
+      const last = lunge(t, hydraHit, true);
+      eye.set(Math.sin(u * 0.23 - 0.9) * 26 * (1 - smooth(1, 7, u)), mix(3, 4, up), mix(46, isTall ? 70 : 62, smooth(0.3, 3.5, u)));
+      look.set(0, mix(13, isTall ? 27 : 22, smooth(0.3, 2.6, u)), 0);
       const pose = restHead(t);
-      pose.pos.lerp(new THREE.Vector3(Math.sin(beatsAt(t) * Math.PI / 8) * 2, isTall ? 40 : 33, 7), up * (1 - smooth(long - 1.2, long, u)));
-      pose.pos.z += strike * 11 - drawn * 5;
-      pose.pos.y -= strike * 9 - drawn * 2;
-      pose.dir.lerp(eye.clone().sub(pose.pos).normalize(), 0.65 + strike * 0.35).normalize();
-      pose.open = Math.max(kick * 0.55, strike, drawn * 0.5) * up;
+      pose.pos.lerp(new THREE.Vector3(Math.sin(beatsAt(t) * Math.PI / 8) * 2, isTall ? 43 : 34, 7), up);
+      pose.dir.lerp(eye.clone().sub(pose.pos).normalize(), 0.65).normalize();
+      // the last lunge ends with the lens in its throat
+      const swallow = smooth(hydraHit + 0.35, hydraHit + 1.5, t);
+      lungeHead(pose, eye, last, HEAD_SIZE * 1.9, mix(3.2, -7.5, swallow));
+      pose.open = Math.max(kick * 0.4 * (1 - last.drawn), last.drawn * 0.4, last.open) * up;
       pose.tongue = 0;
+      pose.grow = mix(1.4, 1.9, last.out);
+      look.lerp(pose.pos.clone().addScaledVector(pose.dir, 9), last.out);
+      for (const at of lungeList) if (t >= at) result.shake += Math.exp(-(t - at) * 5) * 0.9;
       result.pose = pose;
       result.rise = rise;
       result.hydra = count;
-      result.strike = strike;
-      result.drawn = drawn;
+      result.swallow = last.out;
       result.point = throne(pose.pos, pose.dir, t, {swing: 0.35, rise});
       result.fov = isTall ? 57 : 54;
       result.mood = "storm";
-      result.shake = kick * 0.45 + strike * 0.5;
+      result.shake += kick * 0.3;
       result.roll = Math.sin(u * 0.9) * 0.03;
+      result.flash = Math.max(u < 0.25 ? (1 - smooth(0, 0.25, u)) * 0.4 : 0, smooth(long - 0.22, long, u) * 0.75);
       return result;
     }
     // the shed: the glass bursts off, the body of light takes a mountain and breaks it
@@ -644,7 +789,7 @@ export function buildSerpent({renderer, song, random}) {
     result.shedTo = t < event.from + 0.5 ? -100 : shedAt(u);
     if (t < lightFrom) {
       const rest = restHead(event.from);
-      rest.open = smooth(0.2, 0.7, u) * (0.75 + kick * 0.2);
+      rest.open = smooth(0.2, 0.7, u) * (0.75 + kick * 0.2) * (1 - smooth(1.6, 3.0, u) * 0.75);
       rest.pos.y += smooth(0, 2, u) * 2;
       rest.tongue = 0;
       result.pose = rest;
@@ -656,11 +801,12 @@ export function buildSerpent({renderer, song, random}) {
       result.shake = 0.12 + kick * 0.4;
     } else {
       const age = t - lightFrom;
+      result.broke = t - breakAt;
       const squeeze = smooth(1.2, breakAt - lightFrom, age) * 0.55 + smooth(breakAt - lightFrom, breakAt - lightFrom + 0.7, age) * 0.45 + kick * 0.06;
       const pose = mountainHead(t);
       const broke = t - breakAt;
       pose.pos.y -= smooth(0, 1.6, broke) * 16;
-      if (broke > 0) pose.open = 1;
+      pose.open = broke > 0 ? 1 : 0.12 + kick * 0.3;
       result.pose = pose;
       result.point = mountainAt(pose.pos, squeeze, t);
       result.mountain = Math.max(0, broke);
@@ -713,11 +859,58 @@ export function buildSerpent({renderer, song, random}) {
     const high = Math.tan((fov * Math.PI) / 360) * guest.far;
     guestPlace.spot.copy(eye).addScaledVector(forward, guest.far).addScaledVector(right, guest.across * high * camera.aspect * shot.side).addScaledVector(upward, guest.up * high);
     if (shot.guest === "heron") guestPlace.spot.y = Math.max(0, guestPlace.spot.y - 4);
-    if (shot.guest === "frog" || shot.guest === "lotus") guestPlace.spot.y = Math.max(0.15, guestPlace.spot.y - 1);
+    if (shot.guest === "lotus") guestPlace.spot.y = Math.max(0.15, guestPlace.spot.y - 1);
     guestPlace.right.copy(right);
-    guestPlace.turn = Math.atan2(right.x, right.z) - Math.PI / 2 + (shot.guest === "heron" || shot.guest === "frog" ? (shot.side > 0 ? Math.PI * 0.9 : 0.1) : 0);
+    guestPlace.turn = Math.atan2(right.x, right.z) - Math.PI / 2 + (shot.guest === "heron" ? (shot.side > 0 ? Math.PI * 0.9 : 0.1) : 0);
     eye.copy(keptEye);
     look.copy(keptLook);
+  }
+
+  // What the body of light does to the place: shafts leave it between the scales, its lamp circles over the pool and the shadows of the
+  // columns turn with it; when the mountain breaks, light and ash burst out of it
+  function showLight(t, state) {
+    const lit = state.shedTo > 0;
+    // the heart cracks and light pours out of it
+    const cracked = state.inVein?.light ?? 0;
+    if (cracked > 0.02) {
+      const heart = veinSpot(VEIN_LONG + 18, new THREE.Vector3());
+      rays.visible = true;
+      rays.lay((number, from, way) => {
+        const angle = number * 2.4, up = 1 - 2 * ((number * 0.618) % 1);
+        way.set(Math.cos(angle) * Math.sqrt(1 - up * up), up, Math.sin(angle) * Math.sqrt(1 - up * up) * 0.6 + 0.4).normalize();
+        from.copy(heart).addScaledVector(way, 8);
+        return [14 + 40 * ((number * 0.37) % 1) * cracked, 0.5 + 1.6 * ((number * 0.73) % 1), cracked * (0.1 + 0.14 * state.inVein.pump)];
+      });
+      water.uniforms.lamp.value.set(0, 0, 0, 0);
+      dust.visible = false;
+      return;
+    }
+    const broke = state.broke ?? -1;
+    rays.visible = lit;
+    water.uniforms.lamp.value.set(0, 0, 0, 0);
+    dust.visible = false;
+    if (!lit) return;
+    const age = t - shed.from;
+    const reached = Math.min(235, state.shedTo);
+    const centre = new THREE.Vector3(0, MOUNTAIN_HIGH * 0.45, 0);
+    rays.lay((number, from, way) => {
+      const share = (number * 0.618) % 1;
+      const turn = number * 2.4 + age * 0.5;
+      if (broke > 0 && number % 2) {
+        from.copy(centre);
+        way.set(Math.cos(turn) * (1 - share * 0.5), Math.sin(number * 1.7) * 0.8 + 0.3, Math.sin(turn) * (1 - share * 0.5));
+        return [30 + share * 110, 1.4 + share * 4, Math.exp(-broke * 1.1) * 0.55];
+      }
+      const s = 2 + share * Math.max(1, reached - 4);
+      const ring = body.ringAt(s);
+      way.copy(body.acrossList[ring]).multiplyScalar(Math.cos(turn)).addScaledVector(body.ups[ring], Math.sin(turn));
+      from.copy(body.centres[ring]).addScaledVector(way, body.radiusList[ring] * 0.9);
+      const flicker = Math.max(0, Math.sin(number * 7.3 + beatsAt(t) * Math.PI));
+      return [(5 + 11 * ((number * 0.37) % 1)) * (1 + kickAt(t) * 0.6) * (state.mountain >= 0 ? 1.8 : 1), 0.3 + 0.5 * ((number * 0.73) % 1), share * reached < reached - 3 ? 0.12 + flicker * 0.2 : 0];
+    });
+    const swing = age * 1.3;
+    water.uniforms.lamp.value.set(Math.cos(swing) * 24, 14, Math.sin(swing) * 24, smooth(0.6, 2.2, age) * (0.62 + kickAt(t) * 0.3) * (broke > 0 ? 1 + Math.exp(-broke * 2) * 1.5 : 1));
+    if (broke > 0) dust.show(broke);
   }
 
   function draw(t, now, {isDry = false} = {}) {
@@ -730,7 +923,7 @@ export function buildSerpent({renderer, song, random}) {
     shown.dir.copy(pose.dir);
     const stormy = name === "hydra" || (!state.mood && moodList[Math.max(0, song.parts.findLastIndex((part) => part.t <= t))] === "storm");
     const boltAge = t - (pulseList[Math.max(0, beat.number - (beat.number % 4))]?.t ?? 0);
-    const bolt = stormy && boltAge < 0.3 ? Math.exp(-boltAge * 9) * (boltAge > 0.09 && boltAge < 0.14 ? 0.2 : 1) : 0;
+    const bolt = stormy && boltAge < 0.3 ? Math.exp(-boltAge * 9) * (boltAge > 0.09 && boltAge < 0.14 ? 0.2 : 1) * (name === "hydra" ? 0.35 : 1) : 0;
     venom.beats.value = beatsAt(t);
     venom.reach.value = readKeys(REACH_KEYS, t);
     venom.glow.value = readKeys(GLOW_KEYS, t) * (0.9 + kick * 0.3);
@@ -752,11 +945,11 @@ export function buildSerpent({renderer, song, random}) {
     body.lay(state.point, {time: t, breath: 1, girth: state.girth});
     placeHead(head, pose, t);
     head.visible = !inVein;
-    head.scale.setScalar(state.girth * HEAD_SIZE * (name === "hydra" ? 1.4 : 1));
+    head.scale.setScalar(state.girth * HEAD_SIZE * (pose.grow ?? 1));
     head.pose({open: pose.open, shut: pose.shut, tongue: pose.tongue, fire: 1 + kick * 0.6, time: t});
     const bandOf = levelAt(t);
     hood.show(body, bandOf, {rise: name === "end" ? 0.2 : 1, girth: state.girth});
-    flowers.show(bandOf, {shine: clamp(venom.glow.value, 0.45, 0.95)});
+    flowers.show(bandOf, {shine: clamp(venom.glow.value, 0.45, 0.95), share: beat.share});
 
     extraList.forEach((extra, number) => {
       const born = state.hydra > number ? splitList.find((split) => split.heads > number).t : null;
@@ -765,18 +958,19 @@ export function buildSerpent({renderer, song, random}) {
       const grow = smooth(born, born + 0.4, t) * (1 - smooth(hydra.to - 0.8, hydra.to - 0.1, t));
       const a = extra.angle;
       const wave = beatsAt(t) * Math.PI / 4 + number * 1.7;
-      const high = isTall ? 1.3 : 1, wide = isTall ? 0.6 : 1;
-      const spot = new THREE.Vector3(Math.sin(a) * 31 * wide + Math.sin(wave) * 1.6, (9 + Math.cos(a) * 24 - (number % 2) * 3 + Math.cos(wave) * 1.4) * high - (isTall ? (number % 4 < 2 ? 0 : 9) : 0), 4 - Math.abs(a) * 3);
+      const [across, up, deep, size] = EXTRA_SPOTS[number];
+      const spot = new THREE.Vector3(across * (isTall ? 0.52 : 1) + Math.sin(wave) * 1.6, up * (isTall ? 1.45 : 1) + Math.cos(wave) * 1.4, deep);
       spot.lerp(shown.pos, 1 - grow);
-      spot.z += state.strike * (13 - Math.abs(a) * 3) - state.drawn * 5;
-      spot.x *= 1 - state.strike * 0.3;
-      spot.y -= state.strike * 7;
-      const dir = eye.clone().sub(spot).normalize().lerp(new THREE.Vector3(Math.sin(a) * 0.5, -0.1, 1).normalize(), 0.35 * (1 - state.strike)).normalize();
+      const dir = eye.clone().sub(spot).normalize().lerp(new THREE.Vector3(Math.sign(across) * 0.45, -0.1, 1).normalize(), 0.3).normalize();
       const own = {pos: spot, dir};
+      const go = lunge(t, lungeList[number]);
+      lungeHead(own, eye, go, Math.max(size, 1.75), 3.0);
+      const scale = mix(size, Math.max(size, 1.75), go.out);
       placeHead(extra.head, own, t);
-      extra.head.scale.setScalar(Math.max(0.01, grow) * 1.55);
-      extra.head.pose({open: Math.max(kick * 0.5 * ((beat.number + number) % 2), state.strike, state.drawn * 0.45), fire: 1 + kick * 0.5, time: t});
-      const curve = new THREE.CubicBezierCurve3(spot, spot.clone().addScaledVector(dir, -13), new THREE.Vector3(Math.sin(a) * 13 * wide, 12, -9), new THREE.Vector3(Math.sin(a) * 3, -1, -5));
+      extra.head.scale.setScalar(Math.max(0.01, grow) * scale);
+      extra.head.pose({open: Math.max(kick * 0.4 * ((beat.number + number) % 2), go.drawn * 0.4, go.open), fire: 1 + kick * 0.5, time: t});
+      extra.crest.tip.color.copy(venom.two.value).multiplyScalar(1.4 + kick);
+      const curve = new THREE.CubicBezierCurve3(own.pos, own.pos.clone().addScaledVector(own.dir, -13), new THREE.Vector3(across * 0.55, 10, -9), new THREE.Vector3(across * 0.14, -1, -5));
       const pointList = curve.getSpacedPoints(48);
       const long = curve.getLength();
       extra.neck.lay((s, into) => {
@@ -798,7 +992,7 @@ export function buildSerpent({renderer, song, random}) {
     camera.lookAt(look);
     camera.rotateZ(state.roll);
     camera.fov = state.fov * (1 - kick * (name === "slow" ? 0 : 0.035));
-    camera.near = name === "eye" || name === "jaw" || name === "vein" || name === "end" ? 0.15 : 0.6;
+    camera.near = name === "eye" || name === "jaw" || name === "vein" || name === "end" || state.swallow > 0 ? 0.15 : 0.6;
     camera.far = 1500;
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
@@ -807,14 +1001,21 @@ export function buildSerpent({renderer, song, random}) {
     sky.position.copy(camera.position);
     underside.visible = camera.position.y < 0 && !inVein;
     water.visible = water.visible && camera.position.y > 0;
-    key.position.set(name === "end" ? -30 : -55, 62, 48);
-    key.target.position.set(0, 6, 0);
+    // the light that throws shadows goes where the snake is
+    const centre = state.place ? PLACE_AT[state.place] : [0, 0];
+    key.position.set(centre[0] + (name === "end" ? -30 : -55), 62, centre[1] + 48);
+    key.target.position.set(centre[0], 6, centre[1]);
+    if (state.place === "mist") scene.fog.density *= 1.7;
+    water.uniforms.thick.value = scene.fog.density;
+    places.showChains(state.burst ?? -1);
+    spray.visible = false;
+    if (state.strikeAt !== undefined && state.way !== "past") spray.show(t, state.strikeAt, state.mouth, state.aim);
     fill.position.set(60, 14, 20);
-    back.position.set(20, 30, -60);
+    back.position.set(20, state.place ? 75 : 30, -60);          // high over a place, or it glares off the flat stone there
     blaze.color.copy(venom.one.value);
     blaze.position.copy(shown.pos);
     blaze.position.y -= 7;
-    blaze.intensity = (8 + kick * 55) * venom.glow.value * (state.shedTo > 100 ? 3 : 1) * (1 - pose.open * 0.7) * (name === "hydra" ? 0.6 : 1) * (name === "water" ? 0 : 1);
+    blaze.intensity = (8 + kick * 55) * venom.glow.value * (state.shedTo > 100 ? 3 : 1) * (1 - pose.open * 0.7) * (name === "hydra" ? 0.6 : 1) * (name === "water" ? 0 : 1) * (name === "place" ? 0.08 : name === "strike" ? 0.4 : 1);          // on stone it would glare
     if (name === "scales") back.intensity *= 0.5;          // close over the scales it would wash them out
     // inside the open jaws the neck's first rings lie round the lens and are never seen: they are left out
     body.mesh.geometry.setDrawRange(name === "jaw" ? body.ringAt(7) * 44 * 6 : 0, Infinity);
@@ -822,13 +1023,17 @@ export function buildSerpent({renderer, song, random}) {
     for (const part of garden.children) {
       const far = Math.hypot(part.position.x, part.position.z);
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(part.position.x, part.position.z) - Math.atan2(eye.x, eye.z)), Math.cos(Math.atan2(part.position.x, part.position.z) - Math.atan2(eye.x, eye.z))));
-      part.visible = !atMountain || far < 12 || off > 0.38;
+      // and for the nine heads, the pool's front columns, which would stand before a lunging mouth
+      part.visible = (!atMountain || far < 12 || off > 0.38) && !(name === "hydra" && part.position.z > 20 && far < 48);
     }
 
     if (inVein) vein.show(t, {light: state.inVein.light, pump: state.inVein.pump, reached: state.inVein.d});
     if (atMountain) mountain.show(state.mountain);
     shards.visible = name === "shed" && !atMountain;
     if (shards.visible) shards.show(t);
+    showLight(t, state);
+    bolts.visible = name === "hydra";
+    if (bolts.visible) bolts.show(t, pulseList.filter((pulse, number) => number % 2 === 0 && pulse.t >= hydra.from && pulse.t < hydra.to).map((pulse) => pulse.t));
 
     // the drop from the fang, and the rings it leaves
     const falling = dropList.find((item) => t >= item.t && t < item.land);
@@ -845,6 +1050,13 @@ export function buildSerpent({renderer, song, random}) {
       const item = landed[number];
       ring.set(item?.from.x ?? 0, item?.from.z ?? 0, item?.land ?? -100, item ? 1 : 0);
     });
+    // while the head waits under the water, rings show where it is
+    if (state.way === "below" && t < state.strikeAt) {
+      water.uniforms.drops.value.forEach((ring, number) => {
+        const born = state.strikeAt - 1.1 + number * 0.19;
+        ring.set(PLACE_AT.swim[0] + Math.sin(number * 2.4) * 1.6, PLACE_AT.swim[1] + 2 + Math.cos(number * 1.7) * 2, born, 1);
+      });
+    }
     water.uniforms.time.value = t;
     water.uniforms.rough.value = 0.5 + now.intensity * 0.8 + (name === "hydra" ? 2 : 0);
     sparks.visible = !inVein;
@@ -859,6 +1071,7 @@ export function buildSerpent({renderer, song, random}) {
 
     flashPlane.material.uniforms.power.value = state.flash;
     flashPlane.material.uniforms.colour.value.copy(venom.one.value).lerp(colour.set(0xffffff), 0.6);
+    if (name === "vein") flashPlane.material.uniforms.colour.value.copy(venom.one.value).multiplyScalar(0.5);          // no pale frame inside the body
     flashPlane.visible = state.flash > 0.004;
     stage.bloom.strength = inVein ? 0.22 + kick * 0.15 : 0.4 + kick * 0.2 + (state.shedTo > 0 ? 0.08 : 0);
     stage.bloom.threshold = inVein ? 0.9 : 0.92;
@@ -870,6 +1083,9 @@ export function buildSerpent({renderer, song, random}) {
   // Whether the head is outside the picture in a view that follows it
   function probe() {
     if (["scales", "jaw", "eye", "vein"].includes(current.name)) return null;
+    if (current.swallow > 0) return null;
+    // a strike may come from under the water, and one goes past the lens
+    if (current.strikeAt !== undefined && (shown.pos.y < 0 || current.way === "past")) return null;
     const sceneFov = camera.fov;
     if (isTall) camera.fov = Math.min(95, sceneFov * 1.45);
     camera.updateProjectionMatrix();
@@ -895,7 +1111,7 @@ export function buildSerpent({renderer, song, random}) {
       part.centres.forEach((centre, ring) => { if (ring >= drawn && !hit.includes(label) && centre.distanceTo(at) < part.radiusList[ring] * 1.14 + 0.5) hit.push(label); });
     }
     for (const part of [head, ...extraList.map((extra) => extra.head)]) {
-      if (!part.visible || current.name === "jaw") continue;
+      if (!part.visible || current.name === "jaw" || (current.swallow > 0 && part === head)) continue;          // the last one swallows the lens
       part.updateMatrixWorld();
       const local = part.worldToLocal(at.clone());          // in the head's own units, so its scale is already taken out
       if (local.x > -0.4 && local.x < HEAD_LONG + 0.3 && Math.abs(local.y) < 1.8 && Math.abs(local.z) < 3) hit.push("head");
@@ -903,7 +1119,7 @@ export function buildSerpent({renderer, song, random}) {
     if (current.mountain >= 0) {
       if (at.y < MOUNTAIN_HIGH + 3 && Math.hypot(at.x, at.z) < mountainWide(at.y) + 3) hit.push("mountain");
     } else {
-      for (const [x, z, radius, top] of [...garden.solidList, ...trees.solidList, ...flowers.solidList]) {
+      for (const [x, z, radius, top] of [...garden.solidList, ...places.solidList, ...trees.solidList, ...flowers.solidList]) {
         if (at.y < top && Math.hypot(at.x - x, at.z - z) < radius) hit.push("column");
       }
     }
@@ -914,5 +1130,5 @@ export function buildSerpent({renderer, song, random}) {
   return {draw, probe, room,
           plan: {events: eventList.map(({kind, from, to}) => ({kind, from: +from.toFixed(2), to: +to.toFixed(2)})),
                  strikes: [...strikeList, ...(dropStrike ? [dropStrike] : [])].map(({t}) => +t.toFixed(2)), slow: slow && [+slow.from.toFixed(2), +slow.to.toFixed(2)],
-                 shots: shotList.map(({from, name, guest}) => `${from.toFixed(1)} ${name}${guest ? `+${guest}` : ""}`), hydraHit: +hydraHit.toFixed(2), breaks: +breakAt.toFixed(2)}};
+                 shots: shotList.map(({from, name, place, strike, guest}) => `${from.toFixed(1)} ${name}${place ? `:${place}` : ""}${strike ? `:${strike.way}` : ""}${guest ? `+${guest}` : ""}`), hydraHit: +hydraHit.toFixed(2), breaks: +breakAt.toFixed(2)}};
 }

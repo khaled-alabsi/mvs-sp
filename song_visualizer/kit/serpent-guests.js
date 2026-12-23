@@ -1,4 +1,4 @@
-// The one guest of a calm view of `serpent`: moths of glass, a small glowing frog, a paper thin shed skin that drifts by, lotus buds, a white
+// The one guest of a calm view of `serpent`: moths of glass, a paper thin shed skin that drifts by, lotus buds, a white
 // heron that stands very still. Each is built around its own middle and `show(t, {beat, share})` moves it.
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
@@ -13,21 +13,34 @@ function buildMoths(random) {
   wing.bezierCurveTo(1.5, 0.15, 0.9, 0.05, 0.6, -0.1);
   wing.bezierCurveTo(1.0, -0.4, 0.9, -0.95, 0.45, -0.8);
   wing.bezierCurveTo(0.15, -0.6, 0.05, -0.3, 0, 0);
-  const shape = new THREE.ShapeGeometry(wing, 10).rotateX(-Math.PI / 2);
-  const material = new THREE.MeshBasicMaterial({color: 0xbfe8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending});
-  const rim = new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.8});
-  const outline = new THREE.BufferGeometry().setFromPoints(wing.getPoints(10).map((point) => new THREE.Vector3(point.x, 0, -point.y)));
+  // wings of thick glass with a rounded rim, and veins of light that fan from the root
+  const shape = new THREE.ExtrudeGeometry(wing, {depth: 0.02, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 3, curveSegments: 14}).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshPhysicalMaterial({color: 0x6fb8d8, emissive: 0x14384c, metalness: 0.2, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.62, depthWrite: false});
+  const light = new THREE.MeshBasicMaterial({color: 0xe8fbff});
+  const veins = mergeGeometries([[1.4, 0.75], [1.45, 0.45], [1.0, 0.95], [0.9, 0.2], [0.7, -0.65], [0.4, -0.7], [0.55, 0.6]].map(([x, y], number) => {
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.02, 0.09, 0), new THREE.Vector3(x * 0.5, 0.1, -y * 0.3 - (number % 2) * 0.12), new THREE.Vector3(x, 0.08, -y));
+    return new THREE.TubeGeometry(curve, 12, 0.014, 5);
+  }));
   const mothList = Array.from({length: MOTHS}, () => {
     const moth = new THREE.Group();
     const wingList = [1, -1].map((half) => {
       const side = new THREE.Group();
-      side.add(new THREE.Mesh(shape, material), new THREE.Line(outline, rim));
+      side.add(new THREE.Mesh(shape, material), new THREE.Mesh(veins, light));
       side.scale.x = half;
       moth.add(side);
       return {side, half};
     });
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.8, 4, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x9aff70}));
     moth.add(body);
+    for (let ring = 0; ring < 4; ring += 1) {
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.13 - ring * 0.018, 12, 10), body.material);
+      belly.position.z = 0.22 + ring * 0.17;
+      moth.add(belly);
+    }
+    for (const half of [-1, 1]) {
+      const feeler = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.05, -0.42), new THREE.Vector3(half * 0.1, 0.4, -0.75), new THREE.Vector3(half * 0.45, 0.35, -0.95));
+      moth.add(new THREE.Mesh(new THREE.TubeGeometry(feeler, 10, 0.02, 5), light));
+    }
     group.add(moth);
     return {moth, wingList, seed: [random(), random(), random()]};
   });
@@ -39,41 +52,6 @@ function buildMoths(random) {
       const lift = Math.cos(share * Math.PI * 2 * 2 + a) * 0.9;
       for (const {side, half} of wingList) side.rotation.z = lift * half;
     }
-  };
-
-  return group;
-}
-
-function buildFrog() {
-  const group = new THREE.Group();
-  const skin = new THREE.MeshPhysicalMaterial({color: 0x0f8a46, roughness: 0.2, clearcoat: 1, emissive: 0x0a5a28});
-  const pale = new THREE.MeshPhysicalMaterial({color: 0xbfe070, roughness: 0.3, clearcoat: 1, emissive: 0x3a5a10});
-  const ball = (material, x, y, z, wide, high, deep, turn = 0) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(wide, high, deep);
-    mesh.rotation.z = turn;
-    group.add(mesh);
-    return mesh;
-  };
-  ball(skin, 0, 0.75, 0, 1.15, 0.75, 0.85, 0.35);
-  ball(skin, 0.85, 1.25, 0, 0.72, 0.5, 0.7, 0.1);
-  const throat = ball(pale, 0.95, 0.9, 0, 0.55, 0.4, 0.55);
-  for (const half of [-1, 1]) {
-    ball(skin, 1.0, 1.65, half * 0.45, 0.3, 0.3, 0.3);
-    ball(new THREE.MeshBasicMaterial({color: 0xffc830}), 1.13, 1.7, half * 0.55, 0.19, 0.19, 0.19);
-    ball(new THREE.MeshBasicMaterial({color: 0x050505}), 1.29, 1.71, half * 0.6, 0.05, 0.12, 0.08);
-    ball(skin, -0.35, 0.5, half * 0.85, 0.85, 0.38, 0.32, 0.5);
-    ball(skin, 0.15, 0.18, half * 1.02, 0.8, 0.14, 0.18, -0.1);
-    ball(skin, 0.95, 0.5, half * 0.68, 0.16, 0.6, 0.16, 0.25);
-    for (let toe = -1; toe <= 1; toe += 1) ball(pale, 1.15 - Math.abs(toe) * 0.1, 0.06, half * 0.75 + toe * 0.24, 0.24, 0.07, 0.07);
-  }
-  const leaf = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({color: 0x10382a, roughness: 0.35, clearcoat: 1, side: THREE.DoubleSide, emissive: 0x031a10}));
-  group.add(leaf);
-  group.show = (t, {beat, share}) => {
-    throat.scale.setScalar(0.45 + Math.sin(share * Math.PI) * 0.18);
-    throat.scale.y *= 0.8;
-    skin.emissiveIntensity = 0.5 + beat * 1.4;
   };
 
   return group;
@@ -178,7 +156,6 @@ function buildHeron() {
 // Each guest with how far before the lens it stands, how large, and where in the picture (-1 to 1 across and up)
 export const GUESTS = {
   moths: {build: buildMoths, far: 13, size: 0.75, across: 0.55, up: 0.3},
-  frog: {build: buildFrog, far: 13, size: 1.0, across: -0.55, up: -0.5},
   skin: {build: buildOldSkin, far: 22, size: 0.75, across: -0.2, up: 0.55},
   lotus: {build: buildLotus, far: 20, size: 0.75, across: 0.45, up: -0.55},
   heron: {build: buildHeron, far: 20, size: 0.8, across: -0.62, up: -0.25},
