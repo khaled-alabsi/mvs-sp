@@ -35,7 +35,10 @@ const STORM_VIEWS = ["storm", "stormClose"];
 const CITY_VIEWS = ["city", "cityLow", "cityOver", "cityBeside"];
 const WHALE_VIEWS = ["whaleFar", "eye", "whaleUnder"];
 // How far under him the head of the column stands in each view of the eruption
-const HEAD_GAP = {split: 9, under: 14, ride: 11, afar: 6, blast: 12, below: 10};
+const HEAD_GAP = {split: 9, up: 15, spread: 12, afar: 13, down: 13, blast: 15, fist: 11, racing: 9, below: 10};
+const ERUPT_FAR = ["split", "up", "afar", "down", "blast"];          // the views where he is small against the column
+const ERUPT_CLOSE = ["spread", "fist", "racing"];                    // the views where he rides the blast close to the lens
+const HIGH_IN_PICTURE = 0.135;                                      // of the picture's height he is given in a far view; asked: a twelfth at least
 
 // A line through [t, value] points that never stops at them and never overshoots
 function buildCurve(pointList) {
@@ -157,7 +160,7 @@ export function buildAbyss({renderer, song, random}) {
   const storm = buildStorm(random);
   const city = buildCity(random);
   const whale = buildGreatWhale(random);
-  const eruption = buildEruption(random, FLOOR);
+  const eruption = buildEruption(random, FLOOR, renderer.getSize(new THREE.Vector2()));
   scene.add(world.group, dawn.group, storm.group, city.group, whale.group, eruption.group);
   scene.fog = new THREE.FogExp2(0x10303c, 0.015);
   const diver = buildDiver(random);
@@ -283,9 +286,6 @@ export function buildAbyss({renderer, song, random}) {
   burstAt(rise.from + 1.4, 36, 22, 22, 1.6);
   burstAt(peak, 80, 18, 34, 2);
   steam(rise.from, 0, FLOOR + 1, 0, 18, 6, 30, [0.62, 0.2, 0.07], 0.35);
-  for (const [from, power] of [[rise.from, 1.6], [peak, 1.5]]) {
-    for (const [late, size, much] of [[0, 70, 1], [0.35, 45, 0.6], [0.9, 90, 0.55]]) shockList.push({t: from + late, x: 0, y: from === peak ? depth(peak) - 14 : FLOOR + 3, z: 0, size, life: 1.5, power: power * much, colour: 0xffa858, tilt: 0.1});
-  }
   for (let t = rise.from + 0.8; t < rise.breaks - 2.5; t += 0.16) {
     const under = diverAt(t);
     const [round, far] = [random() * 6.28, 13 + random() * 14];
@@ -300,7 +300,7 @@ export function buildAbyss({renderer, song, random}) {
   for (const pulse of pulseList) {
     if (pulse.t < rise.from + 2 || pulse.t > rise.breaks - 2 || pulseAt(pulse.t).number % 4) continue;
     const spot = diverAt(pulse.t);
-    shockList.push({t: pulse.t, x: spot.x, y: spot.y - 8, z: spot.z, size: 17, life: 0.9, power: 0.55, colour: spot.y > -110 ? 0x9feaff : 0xff9040, tilt: (random() - 0.5) * 0.5});
+    shockList.push({t: pulse.t, x: spot.x, y: spot.y - 8, z: spot.z, size: 17, life: 0.9, power: 0.3, colour: spot.y > -110 ? 0x9feaff : 0xb8c8ff, tilt: (random() - 0.5) * 0.5});
   }
   // He goes through the surface
   const out = diverAt(rise.breaks);
@@ -343,6 +343,7 @@ export function buildAbyss({renderer, song, random}) {
   const puffs = buildPuffs(puffList);
   const shocks = buildShocks(shockList);
   scene.add(bubbles.group, sparks, pillows.group, puffs.group, shocks.group);
+  for (const root of [world.group, city.group, diver.group, hose.group, pillows.group, eruption.solid]) eruption.hidesClouds(root);
 
   // 5. The views. Another one on the beat, never two in a row at the same distance. The turns of the story have a view of their own
   const VIEW_RANGE = {below: "far", wide: "far", behindWreck: "far", glass: "near", visor: "near", hose: "mid", above: "mid", beside: "mid", low: "mid", turn: "mid"};
@@ -361,8 +362,8 @@ export function buildAbyss({renderer, song, random}) {
   const scripted = [[0, "storm"], [share(2.6), "stormClose"], [plunge, "below"], [tearAt - 2.2, "tear"],
                     [share(75), "city"], [share(79), "cityLow"], [share(83), "cityOver"], [share(87), "cityBeside"],
                     [share(91.5), "whaleFar"], [share(96), "eye"], [share(101), "whaleUnder"], [share(105), "eye"], [fight.from - 4.2, hunter ? "over" : "above"],
-                    [rise.from, "split"], [rise.from + 3.8, "under"], [rise.from + 7.6, "ride"], [rise.from + 11.4, "afar"], [peak - 0.5, "blast"], [peak + 3, "ride"], [rise.breaks - 2.8, "afar"],
-                    [rise.breaks - 0.9, "below"]].map(([t, name]) => [t ? findBeat(t) : 0, name]);
+                    [rise.from, "split"], [rise.from + 3.8, "up"], [rise.from + 7.4, "spread"], [rise.from + 10.4, "afar"], [rise.from + 13.8, "down"], [peak - 0.5, "blast"], [peak + 2.2, "fist"],
+                    [rise.breaks - 2.8, "racing"], [rise.breaks - 0.9, "below"]].map(([t, name]) => [t ? findBeat(t) : 0, name]);
   const quietCuts = [[0, plunge + 1.5], [tearAt - 2.2, tearAt + 2.6], [findBeat(share(75)), fight.from - 0.5], [rise.from, rise.breaks]];
   const shotList = [];
   {
@@ -377,6 +378,7 @@ export function buildAbyss({renderer, song, random}) {
       if (pulse.t > 0.5 && (isForced || (count >= every && !nearForced))) { startList.push(pulse.t); count = 0; }
     });
     let calmCount = 0;
+    let riseCount = 0;
     for (const t of startList) {
       const previous = shotList.at(-1);
       const recent = shotList.slice(-3).map((shot) => shot.name);
@@ -398,7 +400,10 @@ export function buildAbyss({renderer, song, random}) {
         ring = !hasOwn && calmCount % 2 === 0;
         calmCount = hasOwn ? calmCount : calmCount + 1;
       }
-      shotList.push({t, name, side: random() < 0.5 ? -1 : 1, roll: random(), guest: null, ring, isCalm, isSet: Boolean(set)});
+      // The eruption takes two numbers from `random` for its first eight views only, as the accepted version did, so the views after it stay
+      if (set && at >= rise.from && at < rise.breaks) riseCount += 1;
+      const isExtra = riseCount > 8 && at < rise.breaks;
+      shotList.push({t, name, side: isExtra || random() >= 0.5 ? 1 : -1, roll: isExtra ? 0.5 : random(), guest: null, ring, isCalm, isSet: Boolean(set)});
     }
     shotList.forEach((shot, number) => {
       shot.to = shotList[number + 1]?.t ?? song.seconds;
@@ -506,22 +511,34 @@ export function buildAbyss({renderer, song, random}) {
       eye.copy(flat(eruptAngle - 0.4 + p * 0.25, 66 - p * 8, FLOOR + 25));
       look.set(0, FLOOR + 15, 0).lerp(middle, 0.45);
       fov = 52;
-    } else if (shot.name === "under") {                         // from far below it
-      from(eruptAngle + 0.6 + p * 0.2, 46, -30);
-      aim(-14);
-      fov = 54;
-    } else if (shot.name === "ride") {                          // close to him as it throws him up
-      from(eruptAngle + 0.6 * s + p * 0.5, 9.5 - p * 1.5, 3.4 - p * 2);
-      aim(-1.6);
-      fov = 56;
-    } else if (shot.name === "afar") {                          // from far away: the whole height of it
-      from(eruptAngle * 0.25 - 0.05 + p * 0.12, 108 - p * 8, -26);     // close to the open side, or a wall hides half
-      aim(-30);
-      fov = 46;
-    } else if (shot.name === "blast") {
-      from(eruptAngle + 0.15 + p * 0.4, 62 - p * 8, -20 + p * 3);
+    } else if (shot.name === "up") {                            // straight up from the floor
+      eye.copy(flat(eruptAngle * 0.25 + 0.05 + p * 0.1, 44 - p * 4, FLOOR + 7));
+      look.copy(middle).add(spot.set(0, -13, 0));
+      fov = 58;
+    } else if (shot.name === "spread") {                        // riding the blast, arms spread, the fire below him
+      from(yawAt(t) + 0.35 - p * 0.3, 9.6 - p * 1.2, 2.6);
+      aim(-0.5);
+      fov = 50;
+    } else if (shot.name === "afar") {                          // from far away: the city he sank through, lit by the blast
+      from(eruptAngle * 0.25 - 0.1 + p * 0.12, 58 - p * 5, 17);
       aim(-15);
-      fov = 62;
+      fov = 56;
+    } else if (shot.name === "down") {                          // straight down on him, the fire opening like a flower below
+      from(eruptAngle * 0.25 + p * 0.5, 6, 25 - p * 3);
+      aim(-3);
+      fov = 60;
+    } else if (shot.name === "blast") {                         // the peak, from the side
+      from(eruptAngle + 0.15 + p * 0.3, 90 - p * 7, -30);
+      aim(-29);
+      fov = 56;
+    } else if (shot.name === "fist") {                          // fist up, from under it
+      from(yawAt(t) - 0.55 + p * 0.35, 10.4 - p, -1.8);
+      aim(0.8);
+      fov = 52;
+    } else if (shot.name === "racing") {                        // beside him at speed
+      from(eruptAngle + 1.3 + p * 0.25, 15 - p * 2, -1);
+      aim(-1.5);
+      fov = 58;
     } else if (shot.name === "wide") {
       from(yaw + s * (0.8 - p * 0.35), 21 - p * 4, 0.5 + s * 1.5);
       aim(1);
@@ -703,7 +720,7 @@ export function buildAbyss({renderer, song, random}) {
     }
 
     const isShoal = (middle.y > -96 && t > share(13) && t < share(75)) || (t > rise.from + 12 && middle.y > -105 && t < rise.breaks);
-    shoal.group.visible = isShoal && !["glass", "visor", "tear", "split", "afar", "blast"].includes(shot.name);
+    shoal.group.visible = isShoal && !["glass", "visor", "tear", ...ERUPT_FAR, ...ERUPT_CLOSE].includes(shot.name);
     if (shoal.group.visible) {
       const coming = t < rise.from ? smooth(share(13), share(19), t) * smooth(-96, -80, middle.y) : 1;
       shoal.show(t, {middle: spot.copy(middle).setY(Math.min(middle.y + 1, -8)), inner: 6.5 + (1 - coming) * 26, wide: 9, high: 6, burst: beat + now.drop, way: openSide, scale: 0.9, eye, keep: head.copy(middle).setY(middle.y + 1)});
@@ -760,7 +777,7 @@ export function buildAbyss({renderer, song, random}) {
     const sinking = smooth(-1, -8, diver.group.position.y) * (1 - smooth(fight.to, fight.to + 3, t)) * (1 - fighting * 0.7);
     diver.group.rotation.set(-0.2 * sinking + Math.sin(t * 0.31) * 0.14 * sinking + shooting * 0.16, yawAt(t), Math.sin(t * 0.23 + 1) * 0.16 * sinking + whirlAt(t) * 0.5 * Math.sin(t * 1.9) + (t < plunge ? Math.sin(t * 2.1) * 0.13 : 0), "YXZ");
     diver.group.position.y += beat * 0.16 * (1 - smooth(fight.to, fight.to + 4, t) * smooth(rise.from + 1, rise.from, t));
-    diver.pose(poseAt(t), t, beat);
+    diver.pose(erupting && ["spread", "down"].includes(shot.name) ? {burst: 1} : erupting && shot.name === "fist" ? {shoot: 1} : poseAt(t), t, beat);
 
     const quiet = 1 - smooth(share(14), share(17), t) + between(t, share(89), share(99), 1.5) * 0.8;
     const flicker = noise(t * 13) > 0.62 - quiet * 0.25 ? 1 : 0.25;
@@ -769,9 +786,15 @@ export function buildAbyss({renderer, song, random}) {
     const fire = clamp(grown * (0.72 + beat * 0.55) + now.drop * 0.3 + lungeList.reduce((most, hit) => Math.max(most, t >= hit - 0.1 ? Math.exp(-Math.abs(t - hit) * 4) : 0), 0));
     const heartShine = t > rise.breaks ? 0.1 : clamp(quiet) * (0.2 + beat * 1.1) + between(t, fight.to + 3, rise.from, 1) * (0.2 + beat) + fire * 0.25;
     const closeUp = ["glass", "visor", "dawnClose", "breathe", "stormClose"].includes(shot.name);       // near the lens the lamp is turned down
-    diver.light({lamp: lamp * (closeUp ? 0.45 : 1), heartShine: heartShine * (closeUp ? 0.6 : 1), fire: fire * (closeUp ? 0.75 : 1), open: smooth(breathe - 0.1, breathe + 0.7, t), beamShare: 1 - smooth(rise.breaks - 0.6, rise.breaks, t)});
+    const isFar = erupting && ERUPT_FAR.includes(shot.name);             // there he is a dark shape with a bright lamp
+    const isRiding = erupting && ERUPT_CLOSE.includes(shot.name);
+    diver.light({lamp: lamp * (closeUp || isRiding ? 0.45 : 1), heartShine: heartShine * (closeUp || isFar ? 0.6 : 1), fire: fire * (isFar ? 0.25 : closeUp || isRiding ? 0.5 : 1), open: smooth(breathe - 0.1, breathe + 0.7, t), beamShare: 1 - smooth(rise.breaks - 0.6, rise.breaks, t)});
 
     let fov = placeCamera(t, shot);
+    // In a far view of the eruption he is drawn larger, so he is found at once
+    const seenFov = isTall ? Math.min(95, fov * 1.42) : fov;
+    const diverScale = isFar ? clamp(HIGH_IN_PICTURE * 2 * eye.distanceTo(middle) * Math.tan(THREE.MathUtils.degToRad(seenFov / 2)) / 5.6, 1, 2.45) : 1;
+    diver.group.scale.setScalar(diverScale);
     const punch = beat * (between(t, fight.from, fight.to, 0.5) + between(t, rise.from, rise.breaks, 0.5));
     fov *= 1 - beat * 0.028 - punch * 0.035;
     const atPeak = t >= peak ? Math.exp(-(t - peak) * 1.6) : 0;
@@ -794,10 +817,14 @@ export function buildAbyss({renderer, song, random}) {
 
     const tear = smooth(rise.from - 6, rise.from - 0.2, t) * (0.55 + beat * 0.45) * (1 - smooth(rise.from + 6, rise.from + 12, t)) + smooth(rise.from, rise.from + 0.3, t) * (1 - smooth(rise.from + 4, rise.from + 10, t)) * 0.45;
     camera.position.copy(eye);
+    const nearSurface = smooth(rise.from + 8, rise.breaks - 0.5, t);     // the turquoise light from above grows with it
+    const eruptTint = (deep, shallow) => new THREE.Color(deep).lerp(other.set(shallow), nearSurface);
     world.show(t, {eye, flash, storm: 1 - smooth(share(10), share(22), t), boltTurn: boltSeed * 7.3, boltShift: [middle.x + Math.sin(boltSeed * 5) * 14, middle.z + Math.cos(boltSeed * 3) * 14],
-                  heatNow: clamp(now.bass * 1.2 + beat * 0.6), tearNow: clamp(tear), height, rayShine: t > rise.from ? 0.55 + beat * 0.3 : 0.85 + beat * 0.5,
-                  glow: between(t, rise.from + 0.3, rise.from + 14, 1.5) * (0.3 + beat * 0.2) + atPeak * 0.15,
-                  tints: [{share: between(t, share(74.5), share(91.2), 1.2), ...CITY_TINT}, {share: between(t, share(91.6), share(109), 0.8), ...WHALE_TINT}]});
+                  heatNow: clamp(now.bass * 1.2 + beat * 0.6), tearNow: clamp(tear) * (1 - 0.85 * smooth(rise.from + 2, rise.from + 6, t)), height, rayShine: t > rise.from ? 0.55 + beat * 0.3 + nearSurface * 0.6 : 0.85 + beat * 0.5,
+                  glow: between(t, rise.from + 0.3, rise.from + 14, 1.5) * (0.08 + beat * 0.08) + atPeak * 0.05,
+                  tints: [{share: between(t, share(74.5), share(91.2), 1.2), ...CITY_TINT}, {share: between(t, share(91.6), share(109), 0.8), ...WHALE_TINT},
+                          {share: smooth(rise.from, rise.from + 1.5, t) * (1 - smooth(rise.breaks - 0.3, rise.breaks, t)), top: eruptTint(0x3426a0, 0x3ed8c4), mid: eruptTint(0x120a44, 0x0b3c68),
+                           bottom: eruptTint(0x05031a, 0x08163c), light: eruptTint(0x8a7cff, 0x8cfff0), rim: eruptTint(0x7a58ff, 0x58ffe0)}]});
     const zone = world.zone;
     world.group.visible = !above && !stormy;
     dawn.group.visible = above;
@@ -848,6 +875,28 @@ export function buildAbyss({renderer, song, random}) {
     below.position.copy(middle).add(spot.set(3, -12, 2));
     lavaLight.intensity = between(t, rise.from - 0.1, rise.breaks - 4, 0.3) * (70 + beat * 90 + atPeak * 60);
     lavaLight.position.set(middle.x, Math.max(FLOOR + 2, middle.y - 9), middle.z);
+    lavaLight.distance = 70;
+    lavaLight.color.set(0xff5a14);
+    if (erupting) {
+      // Blue from above, orange from below; far off he stays dark against the glow
+      fill.color.set(0x5a70ff);
+      fill.intensity = isFar ? 0.8 : 1.5;
+      key.color.set(0x66b0ff);
+      key.intensity = isRiding ? 3 : isFar ? 0.7 : key.intensity;
+      rim.intensity = isFar ? 1.6 : rim.intensity;
+      // The orange on him comes from a short light under his feet, which reaches no wall: a light from below everywhere turns them red
+      below.intensity = 0.25;
+      lavaLight.distance = 17;
+      lavaLight.intensity = isRiding ? 110 + beat * 90 : 40;
+      lavaLight.color.set(0xff8a2a);
+      lavaLight.position.set(middle.x + 1, middle.y - 5, middle.z + 1.5);
+      if (shot.name === "afar") {                                       // the blast lights the city and the wrecks
+        lavaLight.color.set(0xff5a14);
+        lavaLight.distance = 190;
+        lavaLight.intensity = 480 + beat * 220;
+        lavaLight.position.set(0, CITY + 22, 6);
+      }
+    }
     sight.copy(middle).sub(eye).setY(0).normalize();
     searchLight.intensity = inCity ? 420 + beat * 160 : shot.name === "eye" ? 30 + beat * 20 : inWhale ? 200 + beat * 90 : 0;
     searchLight.position.copy(middle).add(spot.set(0, 0.6, 0)).addScaledVector(sight, 1);
@@ -864,8 +913,8 @@ export function buildAbyss({renderer, song, random}) {
     behind.material.opacity = (0.26 + beat * 0.1) * (["glass", "visor"].includes(shot.name) ? 0.4 : 1) * mix(0.4, 1, smooth(-30, -130, middle.y)) * (1 + inFight * 0.5);
     behind.scale.setScalar(16 - inFight * 5);
 
-    city.group.visible = inCity;
-    if (inCity) city.show(t, (at) => song.bandAt(t, at), beat);
+    city.group.visible = inCity || (erupting && shot.name === "afar");
+    if (city.group.visible) city.show(t, (at) => song.bandAt(t, at), beat);
     whale.group.visible = inWhale;
     if (inWhale) {
       const watched = whaleEye(t, shot, middle);
@@ -875,10 +924,13 @@ export function buildAbyss({renderer, song, random}) {
       whale.group.position.copy(watched).sub(whale.eyeAt(facing).applyQuaternion(whale.group.quaternion));
       whale.show(t, {levelAt: (at) => song.bandAt(t, at), beat, look: middle});
     }
-    eruption.show(t, {from: rise.from, head: depth(t) - (HEAD_GAP[shot.name] ?? 10), heat: smooth(rise.from, rise.from + 0.3, t) * (1 - smooth(rise.breaks - 3, rise.breaks - 0.5, t)),
+    diver.group.updateMatrixWorld(true);
+    eruption.show(t, {from: rise.from, head: depth(t) - (HEAD_GAP[shot.name] ?? 10), heat: smooth(rise.from, rise.from + 0.3, t) * (1 - smooth(rise.breaks - 1, rise.breaks + 0.2, t)),
                       wide: 10 + 5 * smooth(rise.from, peak, t) + 9 * smooth(peak - 0.8, peak + 0.2, t) * Math.exp(-Math.max(0, t - peak) * 0.2), eye, keep: head.copy(middle).add(spot.set(0, 0.8, 0)),
-                      blasts: [{t: rise.from, y: FLOOR + 4}, {t: rise.from + 0.4, y: FLOOR + 10}, {t: peak, y: depth(peak) - 14}, {t: peak + 0.3, y: depth(peak) - 8}],
-                      murk: zone.mid, thick: zone.density * 0.4, climbing: between(t, rise.from + 1, rise.breaks - 2, 1)});
+                      blasts: [{t: rise.from, y: FLOOR + 4, power: 1.5}, {t: rise.from + 0.4, y: FLOOR + 10, power: 0.8}, {t: rise.from + 3.8, y: FLOOR + 4, power: 1.1},
+                               {t: rise.from + 10.4, y: depth(rise.from + 10.4) - 22, power: 0.9}, {t: peak, y: depth(peak) - 14, power: 1.6}, {t: peak + 0.45, y: depth(peak) - 24, power: 1.1}],
+                      murk: zone.mid, thick: zone.density * 0.4, climbing: between(t, rise.from + 1, rise.breaks, 0.6), surface: nearSurface, hero: middle, trailAt: diverAt,
+                      lampAt: diver.group.localToWorld(new THREE.Vector3(0, 0.72, 0.75)), beacon: isFar ? 1 : 0});
 
     drawLife(t, beat, now, shot, zone);
     drawGuest(t, shot);
@@ -938,6 +990,18 @@ export function buildAbyss({renderer, song, random}) {
     camera.updateProjectionMatrix();
 
     const split = between(t, rise.from, rise.from + 1.2, 0.1) * 0.6 + atPeak * 0.35 + lungeList.reduce((most, hit) => Math.max(most, t >= hit ? Math.exp(-(t - hit) * 6) : 0), 0) + punch * 0.25;
+    // See-through things are blended in the order of their middles, and three.js keeps the middle of a moving shape from the first
+    // frame it was drawn in: forgotten here, so that a moment looks the same whatever was drawn before it
+    scene.traverse((one) => {
+      if (one.isInstancedMesh) one.boundingSphere = null;
+      else if (one.geometry?.attributes.position?.version > 0) one.geometry.boundingSphere = null;
+    });
+    if (eruption.group.visible) {                                      // the depth the clouds stand behind, through the lens of the picture
+      camera.fov = isTall ? Math.min(95, fov * 1.42) : fov;
+      camera.updateProjectionMatrix();
+      eruption.readDepth(renderer, scene, camera);
+      camera.fov = fov;
+    }
     stage.render(t, split);
 
     // Only when a check asks for it: where he and the hunter stand in the picture, through the lens a tall picture is drawn with
@@ -946,7 +1010,12 @@ export function buildAbyss({renderer, song, random}) {
       camera.updateProjectionMatrix();
       const seen = head.copy(middle).add(spot.set(0, HEAD_HIGH + 0.1, 0)).project(camera);
       const beast = hunter?.group.visible ? hunter.group.position.clone().project(camera) : null;
-      window.abyssCheck = {shot: shot.name, guest: shot.guest, ring: shot.ring, calm: shot.isCalm, fight: between(t, fight.from, fight.to, 0.1) > 0.5, x: seen.x, y: seen.y, z: seen.z,
+      // How much of the picture he fills, and how far out the top of his helmet stands
+      const endList = [[0, -2.6, 0], [0, HEAD_HIGH + 0.75, 0], [-2.7, 1.4, 0], [2.7, 1.4, 0]].map((end) => new THREE.Vector3(...end).applyMatrix4(diver.group.matrixWorld).project(camera));
+      const crown = endList[1];
+      const tallness = Math.max(...endList.flatMap((one) => endList.map((two) => Math.hypot(one.y - two.y, (one.x - two.x) * camera.aspect)))) / 2;
+      window.abyssCheck = {tallness, crown: Math.max(Math.abs(crown.x), Math.abs(crown.y)),
+                           shot: shot.name, guest: shot.guest, ring: shot.ring, calm: shot.isCalm, fight: between(t, fight.from, fight.to, 0.1) > 0.5, x: seen.x, y: seen.y, z: seen.z,
                            beastEdge: beast ? Math.max(Math.abs(beast.x), Math.abs(beast.y)) : null, views: shotList.map((one) => [Number(one.t.toFixed(1)), one.name, one.ring, one.isCalm])};
       camera.fov = fov;
     }
