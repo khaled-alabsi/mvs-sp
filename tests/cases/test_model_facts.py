@@ -17,6 +17,7 @@ from services import model_facts_service
 from services import server_model_service
 from services import speech_engine_facts
 from services import tts_service
+from services import voice_catalogue_service
 
 CARD_FIELD_LIST = ("kind", "name", "maker", "repository", "huggingface_url", "licence", "does")
 
@@ -67,6 +68,17 @@ def test_the_velvet_engine_takes_its_facts_from_velvetvoice_and_velvetvoice_is_n
     harness.check("its record tells the name the setup lists it under", facts["install_name"] == "velvetvoice", str(facts))
     harness.check("`velvetvoice` is no model id", model_facts_service.describe_model(model_id="velvetvoice") is None)
     harness.check("an unknown id has no facts", model_facts_service.describe_model(model_id="no-such-model") is None)
+
+
+def test_the_model_server_lists_higgs_with_its_licence_conditions_and_its_credit():
+    facts = model_facts_service.describe_model(model_id="higgs")
+    details = facts["details"]
+    harness.check("its licence is the research and non-commercial one", "Non-Commercial" in facts["licence"], facts["licence"])
+    harness.check("its credit and its conditions are carried",
+                  "Higgs Audio" in details["credit_line"] and "consent" in details["conditions"], str(details))
+    arabic_voice_list = [voice for voice in voice_catalogue_service.list_voices()
+                         if (voice["engine"], voice["id"], voice["language"]) == ("higgs", "arabic-thaddeus", "ar")]
+    harness.check("the voice catalogue offers the Arabic voice", len(arabic_voice_list) == 1, str(arabic_voice_list))
 
 
 def test_no_music_model_has_weights_for_non_commercial_use_and_each_says_its_licence_conditions_and_credit():
