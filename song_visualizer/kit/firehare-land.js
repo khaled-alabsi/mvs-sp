@@ -7,13 +7,13 @@ const GRID = 230, REACH = 300;
 
 // The colours and the shape of each land. `wide`: how far the hills stand from the bridge, `high`: how high they rise, `water`: how deep the river lies
 export const LANDS = {
-  heath: {wide: 16, high: 26, water: -7, low: 0x3d4423, top: 0x6a4a52, rock: 0x57504a, ahead: 0x9fb6c4, behind: 0x4a1d10, zenith: 0x35506e, night: 0x0d0a17, sun: 0xffdcae, key: 1.0, rough: 1, snow: 0},
-  gorge: {wide: 11, high: 74, water: -46, low: 0x4c4a2c, top: 0x7b5a3c, rock: 0x7c5c46, ahead: 0xd9b48c, behind: 0x501a0c, zenith: 0x4d6a86, night: 0x120a14, sun: 0xffc98a, key: 1.15, rough: 1.7, snow: 0},
-  works: {wide: 34, high: 20, water: -17, low: 0x32392e, top: 0x4c4c42, rock: 0x4a4640, ahead: 0x8fa3ad, behind: 0x3a1410, zenith: 0x3a4a58, night: 0x090a12, sun: 0xf2e6d0, key: 0.85, rough: 0.7, snow: 0},
-  town: {wide: 30, high: 22, water: -10, low: 0x3f4a26, top: 0x5a5a30, rock: 0x5b5144, ahead: 0xb9a9b4, behind: 0x54200e, zenith: 0x4b5277, night: 0x100b1c, sun: 0xffcfa8, key: 0.9, rough: 0.9, snow: 0},
-  ice: {wide: 20, high: 62, water: -20, low: 0x5c6d78, top: 0xc8d6e2, rock: 0x4b5561, ahead: 0xc3dbe8, behind: 0x3a1a1c, zenith: 0x3d6c94, night: 0x0a0e1e, sun: 0xfff0dc, key: 1.1, rough: 1.5, snow: 1},
+  heath: {wide: 34, high: 30, water: -11, low: 0x55602e, top: 0x8a5f6c, rock: 0x57504a, ahead: 0x9fb6c4, behind: 0x4a1d10, zenith: 0x35506e, night: 0x0d0a17, sun: 0xffdcae, key: 1.0, rough: 1, snow: 0},
+  gorge: {wide: 27, high: 84, water: -46, low: 0x4c4a2c, top: 0x7b5a3c, rock: 0x7c5c46, ahead: 0xd9b48c, behind: 0x501a0c, zenith: 0x4d6a86, night: 0x120a14, sun: 0xffc98a, key: 1.15, rough: 1.7, snow: 0},
+  works: {wide: 52, high: 26, water: -17, low: 0x4a5442, top: 0x6c6c5c, rock: 0x4a4640, ahead: 0x8fa3ad, behind: 0x3a1410, zenith: 0x3a4a58, night: 0x090a12, sun: 0xf2e6d0, key: 0.85, rough: 0.7, snow: 0},
+  town: {wide: 42, high: 28, water: -10, low: 0x55652f, top: 0x7c7a40, rock: 0x5b5144, ahead: 0xb9a9b4, behind: 0x54200e, zenith: 0x4b5277, night: 0x100b1c, sun: 0xffcfa8, key: 0.9, rough: 0.9, snow: 0},
+  ice: {wide: 38, high: 74, water: -20, low: 0x5c6d78, top: 0xc8d6e2, rock: 0x4b5561, ahead: 0xc3dbe8, behind: 0x3a1a1c, zenith: 0x3d6c94, night: 0x0a0e1e, sun: 0xfff0dc, key: 1.1, rough: 1.5, snow: 1},
   coast: {wide: 90, high: 16, water: -9, low: 0x50642d, top: 0x6f7f3a, rock: 0x8a7f6c, ahead: 0xc6dbe2, behind: 0x4f1f12, zenith: 0x4f87ad, night: 0x0f0f20, sun: 0xffe6bd, key: 1.2, rough: 0.8, snow: 0},
-  green: {wide: 9, high: 17, water: -4, low: 0x3f6a22, top: 0x5f8f2f, rock: 0x646a55, ahead: 0xd5e6da, behind: 0x56453a, zenith: 0x5f9cc0, night: 0x1c2438, sun: 0xfff0c4, key: 1.3, rough: 0.6, snow: 0},
+  green: {wide: 26, high: 24, water: -5, low: 0x3f6a22, top: 0x5f8f2f, rock: 0x646a55, ahead: 0xd5e6da, behind: 0x56453a, zenith: 0x5f9cc0, night: 0x1c2438, sun: 0xfff0c4, key: 1.3, rough: 0.6, snow: 0},
 };
 
 const GLSL_SKY = `
@@ -41,7 +41,7 @@ export function buildLand(light) {
   const colour = (value) => ({value: new THREE.Color(value)});
   const own = {uAhead: colour(0), uBehind: colour(0), uZenith: colour(0), uNight: colour(0), uSunCol: colour(0), uSunDir: light.uKeyDir, uStars: {value: 1}, uCloud: {value: 0.5},
     uLow: colour(0), uTop: colour(0), uRock: colour(0), uWide: {value: 16}, uHigh: {value: 26}, uWater: {value: -7}, uRough: {value: 1}, uSnow: {value: 0}, uPlace: {value: new THREE.Vector2()},
-    uFront: {value: -1e5}, uBurning: {value: 0}, uGreen: {value: -1e5}, uFireAt: {value: 1}, uMeadow: {value: -1e5}, uRain: {value: 0}, uSeed: {value: 0}};
+    uFront: {value: -1e5}, uBurning: {value: 0}, uGreen: {value: -1e5}, uFireAt: {value: 1}, uMeadow: {value: 1e5}, uRain: {value: 0}, uSeed: {value: 0}};
   const uniforms = {...light, ...own};
   const group = new THREE.Group();
 
@@ -91,13 +91,13 @@ export function buildLand(light) {
         float layer = noise(vec3(vAt.x * 0.05, vAt.y * 1.3 + noise(vAt * 0.12) * 2.4, vAt.z * 0.05));
         vec3 rock = uRock * (0.42 + layer * 0.85) * (0.8 + fine * 0.35);
         vec3 albedo = mix(grass, rock, steep);
-        albedo = mix(albedo, vec3(0.72, 0.78, 0.85), uSnow * smoothstep(0.5, 0.8, n.y + patch_ * 0.3) * smoothstep(0.1, 0.35, share));
+        albedo = mix(albedo, vec3(0.4, 0.46, 0.54), uSnow * smoothstep(0.5, 0.8, n.y + patch_ * 0.3) * smoothstep(0.1, 0.35, share));
         // rain has passed: the land behind its edge is green
         float green = smoothstep(0.0, 14.0, uGreen - vAt.x + (patch_ - 0.5) * 16.0);
         albedo = mix(albedo, mix(vec3(0.07, 0.2, 0.035), vec3(0.2, 0.36, 0.07), patch_) * (0.6 + fine * 0.7), green * (1.0 - steep * 0.65));
         float key = max(dot(normalize(n + (crown - 0.5) * wood * 0.7), uKeyDir), 0.0);
         vec3 toFire = vec3(uFront - 5.0, 2.0, 0.0) - vAt; float fireFar = dot(toFire, toFire);
-        vec3 light = uKeyCol * key * 1.7 + mix(uLandCol, uSkyCol, n.y * 0.5 + 0.5) * 1.4 + uFireCol * uFireAt * max(dot(n, normalize(toFire)) * 0.6 + 0.4, 0.0) * 46.0 / (60.0 + fireFar);
+        vec3 light = uKeyCol * key * 1.7 + mix(uLandCol, uSkyCol, n.y * 0.5 + 0.5) * 1.4 + uFireCol * uFireAt * max(dot(n, normalize(toFire)) * 0.6 + 0.4, 0.0) * 60.0 / (160.0 + fireFar);
         gl_FragColor = vec4(hazed(albedo * light, vAt), 1.0);
       }`}));
   hills.frustumCulled = false;

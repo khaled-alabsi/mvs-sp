@@ -1,6 +1,7 @@
 // The fire that runs after the hare: flames on the boards, embers that rise, the wall of smoke, the prints of its paws. Everything stands on
 // fixed spots of the world and lives by how long ago the fire passed them, so any moment can be drawn alone.
 import * as THREE from "three";
+import {GLSL_AGE} from "./firehare-bridge.js";
 import {GLSL_LIGHT, GLSL_NOISE} from "./firehare-coat.js";
 
 // quads that face the eye, `count` of them, their numbers in `aSeed`
@@ -16,14 +17,14 @@ function buildCards(count, attributes, random) {
   return geometry;
 }
 const addMesh = (group, geometry, material, order) => {
-  const mesh = geometry.isPoints ? geometry : new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = order;
   group.add(mesh);
   return mesh;
 };
 
-const FLAMES = 300, FLAME_STEP = 0.115, SMOKES = 54, SMOKE_STEP = 1.7, EMBERS = 5200;
+const FLAMES = 210, FLAME_STEP = 0.16, SMOKES = 54, SMOKE_STEP = 1.7, EMBERS = 5200;
 
 export function buildFire(light, shared, random) {
   const group = new THREE.Group();
@@ -33,10 +34,10 @@ export function buildFire(light, shared, random) {
   // 1. flames: each a tongue of its own on its own spot, as high as its band of the song
   const flames = addMesh(group, buildCards(FLAMES, {aSpot: 1}, random), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 aSeed; attribute float aSpot; uniform float uFront, uPace, uHeight, uWide, uDeck, uTime, uKick, uGrow; uniform float uBands[64];
+    vertexShader: `${GLSL_AGE} attribute vec4 aSeed; attribute float aSpot; uniform float uHeight, uWide, uDeck, uKick, uGrow; uniform float uBands[64];
       varying vec2 vUv; varying float vLife, vSeed, vFar; varying vec3 vAt;
       void main() {
-        float age = (uFront - aSpot) / uPace + aSeed.y * 0.25;
+        float age = ageAt(aSpot) + aSeed.y * 0.25;
         vLife = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(1.4 + aSeed.z * 2.6, 3.4 + aSeed.z * 2.6, age));
         int band = int(mod(floor(aSpot * 1.7), 64.0));
         float high = (0.35 + 0.95 * aSeed.x * aSeed.x + uBands[band] * 1.5) * uHeight * vLife * (0.85 + 0.3 * uKick), wide = (0.42 + 0.5 * aSeed.w) * (0.55 + 0.45 * uHeight) * uGrow;
@@ -64,15 +65,15 @@ export function buildFire(light, shared, random) {
         float foot = smoothstep(0.2, 0.0, y) * smoothstep(0.0, 0.05, y) * body;
         colour = mix(colour, vec3(0.08, 0.2, 1.0) * body * 0.7, foot * 0.75);
         colour *= smoothstep(0.0, 0.06, y) * smoothstep(1.0, 0.82, abs(vUv.x)) * smoothstep(0.25, 1.4, vFar);
-        gl_FragColor = vec4(colour * vLife * uFire * exp(-vFar * 0.006), 1.0);
+        gl_FragColor = vec4(colour * vLife * uFire * 0.4 * exp(-vFar * 0.008), 1.0);
       }`}), 6);
 
   // 2. smoke: large soft bodies lit from below by the fire, one behind the other to a wall
   const smoke = addMesh(group, buildCards(SMOKES, {aSpot: 1}, random), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
-    vertexShader: `attribute vec4 aSeed; attribute float aSpot; uniform float uFront, uPace, uTime, uDeck, uSmoke, uGrow; varying vec2 vUv; varying float vAge, vSeed, vShow; varying vec3 vAt, vAcross;
+    vertexShader: `${GLSL_AGE} attribute vec4 aSeed; attribute float aSpot; uniform float uDeck, uSmoke, uGrow; varying vec2 vUv; varying float vAge, vSeed, vShow; varying vec3 vAt, vAcross;
       void main() {
-        vAge = (uFront - aSpot) / uPace - 0.5 - aSeed.x * 0.5;
+        vAge = ageAt(aSpot) - 0.5 - aSeed.x * 0.5;
         float size = (1.6 + sqrt(max(vAge, 0.0)) * 3.6 * (0.7 + aSeed.y * 0.6)) * uGrow;
         vec3 middle = vec3(aSpot - vAge * 0.3, uDeck + 0.4 + vAge * (1.3 + aSeed.z * 1.1) * uGrow, (aSeed.w * 2.0 - 1.0) * (0.7 + vAge * 0.75));
         vec3 toEye = normalize(cameraPosition - middle); vec3 across = normalize(vec3(toEye.z, 0.0, -toEye.x) + 1e-5), up = cross(toEye, across);
@@ -103,10 +104,10 @@ export function buildFire(light, shared, random) {
   points.setAttribute("aSeed", new THREE.BufferAttribute(more, 4));
   const embers = new THREE.Points(points, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 aSeed; uniform float uFront, uPace, uTime, uDeck, uWide, uEmbers, uSize, uKick, uGrow; varying vec3 vColour;
+    vertexShader: `${GLSL_AGE} attribute vec4 aSeed; uniform float uFront, uDeck, uWide, uEmbers, uSize, uKick, uGrow; varying vec3 vColour;
       void main() {
         float reach = 46.0, spot = uFront - mod(uFront - position.x * reach, reach);        // a fixed spot of the world, used again once it lies far behind
-        float age = (uFront - spot) / uPace, life = 1.1 + aSeed.x * 2.4, wait = aSeed.y * 2.0, now = age - wait;
+        float age = ageAt(spot), life = 1.1 + aSeed.x * 2.4, wait = aSeed.y * 2.0, now = age - wait;
         float share = now / life;
         vec3 at = vec3(spot, uDeck, (position.y * 2.0 - 1.0) * uWide);
         float turn = aSeed.z * 6.28 + now * (2.0 + aSeed.w * 4.0);
@@ -119,9 +120,6 @@ export function buildFire(light, shared, random) {
         gl_PointSize = clamp((0.012 + aSeed.w * 0.022) * uGrow * uSize / -seen.z, 1.2, uSize * 0.012);
       }`,
     fragmentShader: `varying vec3 vColour; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vColour * (smoothstep(1.0, 0.0, r) + smoothstep(0.45, 0.0, r) * 1.6), 1.0); }`}));
-  addMesh(group, Object.assign(embers, {}), null, 7);
-  // `addMesh` made a mesh of the points' holder: points are already a thing to draw
-  group.remove(group.children.at(-1));
   embers.frustumCulled = false;
   embers.renderOrder = 7;
   group.add(embers);

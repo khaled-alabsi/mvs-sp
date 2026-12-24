@@ -225,8 +225,16 @@ const BUILDERS = {
   },
 };
 
-const VERTEX = `attribute vec3 aMiddle, aGrain; attribute vec4 aLook; attribute float aHold, aShift;
-  uniform float uFront, uPace, uFalls, uFrom, uTo; uniform float uBands[64]; uniform vec3 uOffset;
+// How many seconds ago the fire reached the place `x`: read from a row of times, one for each half unit of the way
+export const GLSL_AGE = `
+  uniform highp sampler2D uArrive; uniform float uTime, uLate;
+  float ageAt(float x) {
+    float at = clamp(x * 2.0, 0.0, float(textureSize(uArrive, 0).x) - 2.0); int one = int(at);
+    return uTime - uLate - mix(texelFetch(uArrive, ivec2(one, 0), 0).r, texelFetch(uArrive, ivec2(one + 1, 0), 0).r, fract(at)) - min(x, 0.0) * 0.2;
+  }`;
+
+const VERTEX = `${GLSL_AGE} attribute vec3 aMiddle, aGrain; attribute vec4 aLook; attribute float aHold, aShift;
+  uniform float uFalls, uFrom, uTo; uniform float uBands[64]; uniform vec3 uOffset;
   varying vec3 vAt, vNormal_, vGrain, vRest; varying float vAge, vKind, vSeed, vBand;
   float chance(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
   mat3 around(vec3 axis, float angle) {
@@ -248,7 +256,7 @@ const VERTEX = `attribute vec3 aMiddle, aGrain; attribute vec4 aLook; attribute 
       float lifted = isLamp > 0.5 ? (middle.y - 0.08 - aLook.w) * grow + aLook.w + (at.y - middle.y + 0.08) : aLook.w + (at.y - aLook.w) * grow;
       middle.y += lifted - at.y; at.y = lifted;
     }
-    vAge = (uFront - middle.x) / uPace - seed * 0.35;
+    vAge = ageAt(middle.x) - seed * 0.35;
     float fallen = max(0.0, vAge - 0.7 - aHold * 1.1 - seed * 1.6) * uFalls;
     vec3 off = at - middle, n = normal;
     if (fallen > 0.0) {
@@ -324,7 +332,7 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
     }
     float key = max(dot(n, uKeyDir), 0.0), fire = smoothstep(-0.35, 1.0, dot(n, uFireDir));
     float closeToFire = exp(vAge * 0.5) * step(vAge, 0.0) + step(0.0, vAge);
-    vec3 light = uKeyCol * key * 1.8 + uFireCol * fire * (0.12 + 0.9 * closeToFire) + mix(uLandCol, uSkyCol, n.y * 0.5 + 0.5) * 1.25;
+    vec3 light = uKeyCol * key * 1.8 + uFireCol * fire * (0.05 + 0.4 * closeToFire) + mix(uLandCol, uSkyCol, n.y * 0.5 + 0.5) * 1.25;
     // the hare's own embers light what it runs on, and its body keeps the sky from the boards under it
     vec3 toHare = uHareAt - vAt; float far2 = dot(toHare, toHare);
     light += vec3(1.0, 0.33, 0.07) * uHareGlow * max(dot(n, normalize(toHare)), 0.0) / (0.35 + far2 * 1.7);
@@ -335,7 +343,10 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
     vec3 mirror = reflect(-view, n); float glance = pow(1.0 - max(dot(n, view), 0.0), 4.0);
     colour += (uKeyCol * pow(max(dot(mirror, uKeyDir), 0.0), sharp) + uFireCol * pow(max(dot(mirror, uFireDir), 0.0), sharp) * closeToFire) * gloss;
     colour += mix(uHazeBehind, uHazeAhead, smoothstep(-0.6, 0.6, mirror.x)) * smoothstep(-0.2, 0.3, mirror.y) * (0.04 + glance) * gloss * 0.7;
-    if (kind == 9) colour = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.75, 0.4), vBand) * (0.25 + vBand * vBand * 3.6) * uLampGlow;
+    if (kind == 9) {                                                             // a small glass with a flame in it, as bright as its band
+      float inside = pow(max(dot(n, view), 0.0), 2.5);
+      colour = vec3(0.02, 0.03, 0.035) + uHazeAhead * glance * 0.6 + mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.72, 0.36), inside) * (0.12 + inside) * (0.1 + vBand * vBand * 4.2) * uLampGlow;
+    }
 
     // fire: a bright seam that eats its way over the piece, behind it black char with cracks that glow and slowly go out
     if (vAge > -0.4) {
@@ -354,7 +365,7 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
 
 /** All bridges, one shown at a time: `show(name, {x, front, pace})` puts its lengths round the place `x`. */
 export function buildBridges(light, {only = null} = {}) {
-  const shared = {uFront: {value: -1e4}, uPace: {value: 8}, uFalls: {value: 1}, uFrom: {value: -1e5}, uTo: {value: 1e5}, uBands: {value: new Float32Array(64)},
+  const shared = {uFront: {value: -1e4}, uArrive: {value: null}, uLate: {value: 0.3}, uFalls: {value: 1}, uFrom: {value: -1e5}, uTo: {value: 1e5}, uBands: {value: new Float32Array(64)},
     uHareAt: {value: new THREE.Vector3()}, uHareGlow: {value: 1}, uWet: {value: 0}, uLampGlow: {value: 1}};
   const group = new THREE.Group(), byName = {};
   Object.entries(BUILDERS).forEach(([name, build], number) => {

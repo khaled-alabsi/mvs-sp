@@ -1,37 +1,135 @@
-// "Brennt die Brücke": a hare made of embers runs over one endless bridge, and behind it everything burns away.
+// "Brennt die Brücke": a hare made of embers runs over one endless bridge that is all bridges, and behind it everything burns away.
 import * as THREE from "three";
+import {buildBridges} from "../kit/firehare-bridge.js";
+import {buildHare, buildLight} from "../kit/firehare-coat.js";
+import {buildFire, buildPrints} from "../kit/firehare-fire.js";
+import {buildLand, LANDS} from "../kit/firehare-land.js";
+import {bound, leap, sit, upright} from "../kit/firehare-moves.js";
+import {buildWay} from "../kit/firehare-way.js";
+import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
-import {buildHare, buildLight, GLSL_LIGHT, GLSL_NOISE} from "../kit/firehare-coat.js";
-import {bound, leap, mixPose, sit, strideOf, upright} from "../kit/firehare-moves.js";
 
-export function buildFirehare({renderer, study = ""}) {
-  const stage = buildStage(renderer, {fov: 34, glow: 0.5, glowRadius: 0.55, glowFrom: 0.8, background: 0x5b6670, contrast: 0.25});
-  const {scene, camera} = stage;
-  const light = buildLight();
-  const hare = buildHare(light);
-  scene.add(hare);
-  const matrix = new THREE.Matrix4();
-  const [, kind = "run", from = "side"] = study.split(":");
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({uniforms: {...light, uWay: {value: 0}},
-    vertexShader: "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform float uWay; varying vec3 vAt; void main() { float line = smoothstep(0.03, 0.01, abs(fract(vAt.x + uWay) - 0.5));
-      gl_FragColor = vec4(vec3(0.16, 0.15, 0.14) * (0.7 + 0.5 * noise(vec3((vAt.x + uWay) * 3.0, vAt.z * 3.0, 0.0))) + line * 0.12, 1.0); }`}));
-  scene.add(ground);
-  const views = {side: [[0.1, 0.75, 3.4], [0.05, 0.62, 0]], front: [[3.2, 0.9, 0.5], [0, 0.66, 0]], three: [[2.3, 1.0, 2.3], [0.05, 0.66, 0]], head: [[1.35, 1.0, 0.95], [0.6, 0.93, 0]], back: [[-2.4, 1.1, 1.7], [0, 0.6, 0]]};
+// Where each part of the way leads: its bridge, its land and the light
+const ZONES = [
+  {bridge: "rope", land: "heath"}, {bridge: "stone", land: "town"}, {bridge: "iron", land: "works"}, {bridge: "houses", land: "town"}, {bridge: "glass", land: "ice"},
+  {bridge: "marble", land: "coast"}, {bridge: "rope", land: "gorge"}, {bridge: "stone", land: "heath"}, {bridge: "marble", land: "ice"}, {bridge: "iron", land: "gorge"}, {bridge: "glass", land: "coast"},
+];
+
+// Every view is a function of its own share `u`, of the hare's place `x` and of the picture's shape; it returns where the eye is and what it looks at
+const VIEWS = {
+  beside: (u, x, tall) => ({eye: V(x + mix(1.1, -0.3, u), 1.15, tall ? 3.7 : 3.2), aim: V(x + (tall ? 0 : -0.15), tall ? 0.5 : 0.62, 0), fov: 36}),
+  low: (u, x, tall) => ({eye: V(x + mix(2.3, 1.7, u), 0.2, tall ? 1.5 : 1.35), aim: V(x - 0.1, tall ? 0.75 : 0.62, 0), fov: 40}),
+  ahead: (u, x, tall) => ({eye: V(x + mix(4.0, 2.9, u), mix(0.75, 1.0, u), mix(0.75, -0.55, u)), aim: V(x - 1.2, tall ? 0.95 : 0.85, 0), fov: 38}),
+  ears: (u, x, tall) => ({eye: V(x - mix(2.3, 1.7, u), mix(1.55, 1.3, u), 0.28), aim: V(x + 3.2, tall ? 0.15 : 0.45, -0.05), fov: 46}),
+  above: (u, x, tall) => ({eye: V(x - 0.2, mix(4.6, 3.8, u), 0.5), aim: V(x - (tall ? 0.4 : 0.9), 0, 0), fov: tall ? 40 : 44, up: V(tall ? 1 : 0.35, 0, tall ? 0 : -1)}),
+  under: (u, x, tall) => ({eye: V(x + mix(2.6, 1.6, u), mix(-0.75, -0.5, u), tall ? 2.5 : 2.3), aim: V(x - 0.1, tall ? 0.75 : 0.5, 0), fov: 42}),
+  far: (u, x, tall) => ({eye: V(x + mix(8, 4.5, u), mix(1.6, 2.6, u), tall ? 9 : 10), aim: V(x - (tall ? 1.6 : 3.4), tall ? 0.2 : 0.6, 0), fov: tall ? 40 : 38}),
+  print: (u, x, tall) => ({eye: V(x + mix(0.6, -1.7, u), 0.42, 0.95), aim: V(x + mix(-0.3, -2.4, u), 0.06, 0), fov: 44}),
+  behind: (u, x, tall) => ({eye: V(x - mix(5.2, 6.4, u), mix(2.6, 3.4, u), tall ? 1.3 : 2.1), aim: V(x + 0.6, tall ? 0.2 : 0.5, 0), fov: 38}),
+};
+// which views each bridge lets the eye have: walls and houses hide the hare from the side
+const SIGHTS = {
+  rope: ["beside", "ahead", "under", "far", "ears", "print", "above"], stone: ["ahead", "above", "far", "ears", "print"], iron: ["ahead", "beside", "above", "far", "ears"],
+  houses: ["ahead", "ears", "above", "print", "ahead"], glass: ["under", "beside", "ahead", "far", "above"], marble: ["ahead", "beside", "far", "ears", "print"],
+};
+
+export function buildFirehare({renderer, song, random, study = ""}) {
+  const stage = buildStage(renderer, {fov: 38, glow: 0.42, glowRadius: 0.6, glowFrom: 0.85, tallWider: 1.5, contrast: 0.3});
+  const {scene, camera, isTall} = stage;
+  const high = renderer.getSize(new THREE.Vector2()).y;
+  const pulse = song.buildPulse();
+
+  // 1. the song's parts: the first loud one, the breath after the middle, the last one
+  const quiet = song.parts.findIndex((part, n) => n > 1 && part.t > song.seconds * 0.4 && part.level < 0.35);
+  const back = song.parts.findIndex((part, n) => n > quiet && part.level > 0.5);
+  const start = song.parts[1].t - 1.5, rest = {from: song.parts[quiet].t, to: song.parts[back].t}, home = song.seconds - 10.5;
+  const snap = (t) => pulse.reduce((best, one) => (Math.abs(one.t - t) < Math.abs(best - t) ? one.t : best), 0);
+  const way = buildWay(song, pulse, {start, rest, home});
+
+  // 2. the bridges, the land, the fire, the hare
+  const light = buildLight(), bridges = buildBridges(light), {shared} = bridges;
+  shared.uArrive.value = way.texture;
+  const land = buildLand(light), fire = buildFire(light, shared, random), prints = buildPrints(light, shared, way.stepList, random), hare = buildHare(light);
+  fire.own.uSize.value = high;
+  prints.uniforms.uSize.value = high;
+  scene.add(land, bridges, fire, prints, hare);
+
+  // 3. the zones between the breath and the ends, and in each the cuts, all on the beat
+  const zoneList = [];
+  const lay = (from, to, zones) => zones.forEach((zone, n) => zoneList.push({...zone, from: n ? snap(mix(from, to, n / zones.length)) : from, to: n === zones.length - 1 ? to : snap(mix(from, to, (n + 1) / zones.length)), seed: zoneList.length * 3.7}));
+  lay(0, rest.from, ZONES.slice(0, 8));
+  lay(rest.from, rest.to, [ZONES[8]]);
+  lay(rest.to, home, ZONES.slice(9));
+  zoneList.push({bridge: "rope", land: "green", from: home, to: song.seconds + 1, seed: 40});
+  const cutList = [];
+  zoneList.forEach((zone, number) => {
+    const long = zone.to - zone.from, count = Math.max(1, Math.round(long / 4.6)), sights = SIGHTS[zone.bridge], first = Math.floor(random() * sights.length);
+    let last = zone.from;
+    for (let n = 0; n < count; n += 1) {
+      const to = n === count - 1 ? zone.to : snap(mix(zone.from, zone.to, (n + 1) / count));
+      cutList.push({from: last, to, view: sights[(first + n) % sights.length], zone: number, side: random() < 0.5 ? -1 : 1});
+      last = to;
+    }
+  });
+
+  const matrix = new THREE.Matrix4(), aim = V(0, 0, 0);
+  const [mode, kind = "run", viewName = "beside", zoneName = ""] = study.split(":");
+
+  function place(t) {
+    const cut = cutList.findLast((one) => one.from <= t) ?? cutList[0];
+    const zone = mode === "bridge" ? {...ZONES.find((one) => one.bridge === kind), seed: 2} : zoneList[cut.zone];
+    return {cut, zone, view: mode === "bridge" ? viewName : cut.view, u: smooth(cut.from, cut.to, t) * 0.5 + 0.5 * clamp((t - cut.from) / (cut.to - cut.from))};
+  }
 
   return {
-    draw(t) {
-      const poses = {run: () => bound(t / 12, 1), lope: () => bound(t / 12, 0.35), hop: () => bound(t / 12, 0), sit, up: upright, leap: () => leap(t / 12), stand: () => mixPose(sit(), upright(), (t % 12) / 12)};
+    draw(t, now) {
+      const {cut, zone, view, u} = place(t), x = way.x(t), running = way.run(t);
       light.uTime.value = t;
-      ground.material.uniforms.uWay.value = (t / 12) * strideOf(kind === "run" ? 1 : kind === "lope" ? 0.35 : 0);
-      hare.own.uWind.value = kind === "run" ? 1 : 0.2;
-      hare.show(poses[kind](), matrix.identity());
-      camera.position.set(...views[from][0]);
-      camera.lookAt(...views[from][1]);
-      stage.render(t);
+      light.uKick.value = now.kick;
+      shared.uBands.value.set(now.bands.slice(0, 64));
+      const front = x - 0.4;
+      shared.uFront.value = front;
+
+      bridges.show(zone.bridge, x);
+      shared.uLampGlow.value = 1;
+      land.set(zone.land, {x, front, seed: zone.seed});
+      light.uFireCol.value.setRGB(2.3, 0.85, 0.23).multiplyScalar(0.8 + 0.5 * now.kick);
+      fire.own.uHeight.value = 0.75 + now.loud * 0.7;
+      fire.own.uWide.value = zone.bridge === "rope" ? 0.85 : 1.15;
+      fire.own.uSmoke.value = 1;
+      fire.own.uEmbers.value = 0.35 + 0.65 * now.loud;
+      fire.put(front);
+
+      const pose = way.pose(t);
+      const sideways = running * Math.sin(way.phase(t) * 0.7) * 0.16;            // it hooks a little from side to side
+      const lean = running * Math.cos(way.phase(t) * 0.7) * -0.05;
+      hare.show(pose, matrix.makeRotationY(lean).setPosition(x, 0, sideways));
+      hare.own.uWind.value = way.pace(t) * running;
+      hare.own.uGlow.value = 0.65 + 0.5 * now.loud + 0.5 * now.kick;
+      hare.own.uWork.value.set(0.55 + 0.6 * now.snare, 0.6 + 0.6 * now.kick, 0.5 + 0.5 * now.mid);
+      shared.uHareAt.value.set(x, 0.55 + pose.y, sideways);
+      shared.uHareGlow.value = 0.5 + 0.7 * now.kick;
+
+      const shot = VIEWS[view](u, x, isTall), shake = now.kick * 0.012;
+      if (cut.side < 0 && mode !== "bridge") { shot.eye.z *= -1; shot.aim.z *= -1; }
+      camera.up.copy(shot.up ?? V(0, 1, 0));
+      camera.position.copy(shot.eye).add(V(Math.sin(t * 31) * shake, Math.sin(t * 27 + 1) * shake, 0));
+      camera.fov = shot.fov - now.kick * 0.8;
+      camera.lookAt(aim.copy(shot.aim));
+      // looked at along the bridge, all flames stand behind each other and would melt into one white spot
+      const along = Math.abs(shot.aim.x - shot.eye.x) / shot.aim.distanceTo(shot.eye);
+      fire.own.uFire.value = mix(1, 0.3, along ** 3);
+      stage.render(t, now.snare * 0.25);
     },
-    facts: () => ({}),
-    check: (t) => ({t}),
+    facts: () => ({start, rest, home, cuts: cutList.map((cut) => `${cut.from.toFixed(1)} ${zoneList[cut.zone].bridge}/${zoneList[cut.zone].land} ${cut.view}`), way: way.x(song.seconds)}),
+    check(t) {
+      this.draw(t, song.at(t));
+      camera.updateMatrixWorld();
+      const headAt = V(0.6, 0.85, 0).applyMatrix4(hare.bones[4]).applyMatrix4(hare.body.matrix), lens = headAt.distanceTo(camera.position), seen = headAt.clone().project(camera);
+      const pose = way.pose(t);
+      return {t, lens, head: Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && seen.z < 1 ? 1 : 0, paw: Math.min(...pose.paws.map((paw) => paw.y - 0.026))};
+    },
   };
 }
