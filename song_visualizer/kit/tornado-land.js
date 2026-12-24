@@ -30,7 +30,7 @@ const GLSL_BLOW = `
 
 function buildGround(uniforms) {
   const place = [], index = [], RINGS = 90, ROUND = 96;
-  for (let b = 0; b <= RINGS; b += 1) for (let a = 0; a <= ROUND; a += 1) { const r = 1.5 + 1100 * (b / RINGS) ** 2.6, w = (a / ROUND) * Math.PI * 2; place.push(Math.cos(w) * r, 0, Math.sin(w) * r); if (a < ROUND && b < RINGS) { const n = b * (ROUND + 1) + a; index.push(n, n + 1, n + ROUND + 1, n + 1, n + ROUND + 2, n + ROUND + 1); } }
+  for (let b = 0; b <= RINGS; b += 1) for (let a = 0; a <= ROUND; a += 1) { const r = 1100 * (b / RINGS) ** 2.6, w = (a / ROUND) * Math.PI * 2; place.push(Math.cos(w) * r, 0, Math.sin(w) * r); if (a < ROUND && b < RINGS) { const n = b * (ROUND + 1) + a; index.push(n, n + 1, n + ROUND + 1, n + 1, n + ROUND + 2, n + ROUND + 1); } }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(place, 3));
   geometry.setIndex(index);
