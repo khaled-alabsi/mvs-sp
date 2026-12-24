@@ -544,6 +544,10 @@ export function buildGlassfish({renderer, song, random}) {
       const fish = middle(t - 0.5).sub(guests.cat.position);
       // its head turns after the shoals as they go by
       guests.catHead.rotation.y = clamp(Math.atan2(-fish.z, fish.x) - guests.cat.rotation.y, -1.9, 1.9);
+      // the tail swings along the wall, to one side on a beat and to the other on the next
+      const count = beatList.findLastIndex((beat) => beat <= t);
+      const [last, next] = [beatList[count] ?? 0, beatList[count + 1] ?? seconds];
+      guests.catTail.rotation.z = 0.3 * cos(PI * (count + clamp((t - last) / (next - last))));
     }
     if (guests.lantern.visible) {
       const x = way(mix(shot.from, shot.from + 5, 0.5)) + 1;

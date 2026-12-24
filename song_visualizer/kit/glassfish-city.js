@@ -427,6 +427,7 @@ export function buildCity(shared, route, random, {fog, haze, clearX = -1e5, rain
     const z = side * (halfWidth(x) + 0.9);
     if (!isSideCanal(x, z)) {
       put(x, "post", {x, y: 1.3, z, turn: 0, size: 1, tone: 1});
+      put(x, "glass", {x, y: 1.3, z, turn: 0, size: 1, tone: 1});
       lampList.push({x, y: 4.45, z, wake: timeAt(x)});
     }
     if (number % 3 !== 1) put(x + 4, "stairs", {x: x + 4, y: 0, z: -side * (halfWidth(x + 4) - 0.02), turn: side > 0 ? PI : 0, size: 1, tone: 1});
@@ -683,6 +684,9 @@ export function buildCity(shared, route, random, {fog, haze, clearX = -1e5, rain
   const dummy = new THREE.Object3D();
   const colour = new THREE.Color();
   const geometryDict = {stairs: stepGeometry, boat: boatGeometry, post: postGeometry, weed: weedGeometry, rock};
+  // the lit glass of each lantern, between its collar and its roof
+  geometryDict.glass = new THREE.CylinderGeometry(0.19, 0.13, 0.31, 8).translate(0, 3.06, 0);
+  const lanternGlass = new THREE.MeshBasicMaterial({color: 0xffb860});
   const weedMaterial = lightUp(new THREE.MeshStandardMaterial({vertexColors: true, side: THREE.DoubleSide, emissive: 0x06201a}), shared);
   const ribbonMaterial = {ground: groundMaterial, cap: capMaterial, wall: wallMaterial, side: wallMaterial, moss: mossMaterial};
   const instanced = (geometry, material, itemList) => {
@@ -709,7 +713,7 @@ export function buildCity(shared, route, random, {fog, haze, clearX = -1e5, rain
         panes.setAttribute("aColumn", new THREE.InstancedBufferAttribute(new Float32Array(list.map((item) => item.column)), 1));
         chunk.group.add(instanced(panes, paneMaterial, list));
       } else if (geometryDict[name]) {
-        chunk.group.add(instanced(geometryDict[name], name === "weed" ? weedMaterial : houseMaterial, list));
+        chunk.group.add(instanced(geometryDict[name], name === "weed" ? weedMaterial : name === "glass" ? lanternGlass : houseMaterial, list));
       } else {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.Float32BufferAttribute(list.flat(2), 3));

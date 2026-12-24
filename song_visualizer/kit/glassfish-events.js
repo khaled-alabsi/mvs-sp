@@ -366,15 +366,15 @@ export function buildNameBoat(shared, random) {
   return group;
 }
 
-// A tube that goes from `from` thick at its first point to `to` thick at its last
-function taper(points, from, to, colour, segments = 36) {
+// A tube that goes from `from` thick at its first point to `to` thick at its last, or as thick as `radius(share)` says along it
+function taper(points, from, to, colour, segments = 36, radius = null) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const geometry = new THREE.TubeGeometry(curve, segments, from, 8);
   const place = geometry.attributes.position;
   const point = new THREE.Vector3();
   for (let ring = 0; ring <= segments; ring += 1) {
     const middle = curve.getPointAt(ring / segments);
-    const share = 1 + (to / from - 1) * (ring / segments);
+    const share = radius ? radius(ring / segments) / from : 1 + (to / from - 1) * (ring / segments);
     for (let around = 0; around <= 8; around += 1) {
       const index = ring * 9 + around;
       point.fromBufferAttribute(place, index).sub(middle).multiplyScalar(share).add(middle);
@@ -387,7 +387,7 @@ function taper(points, from, to, colour, segments = 36) {
 // A heron on a post, a cat on a wall that turns its head after the fish, a paper lantern, a swan on the water
 export function buildGuests(shared) {
   // each animal stands in lamp light: its own colour lifted, and a warm line along its edge
-  const skin = (striped = false) => {
+  const skin = () => {
     const material = lightUp(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.8}), shared);
     const lit = material.onBeforeCompile;
     material.onBeforeCompile = (shader) => {
@@ -396,16 +396,8 @@ export function buildGuests(shared) {
         float edgeG = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 1.8);
         outgoingLight += diffuseColor.rgb * vec3(1.0, 0.82, 0.6) * 0.3 + vec3(1.0, 0.58, 0.22) * edgeG * 0.7;
         #include <opaque_fragment>`);
-      if (!striped) return;
-      // dark stripes on the back and the haunch, above the line that runs from the haunch up to the shoulders
-      shader.vertexShader = `varying vec3 vOwnG;\n${shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vOwnG = position;")}`;
-      shader.fragmentShader = `varying vec3 vOwnG;\n${shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-        float backG = smoothstep(-0.05, 0.03, vOwnG.y - (0.33 + (vOwnG.x + 0.08) * 0.55)) * (1.0 - smoothstep(0.04, 0.12, vOwnG.x)) * step(-0.56, vOwnG.x);
-        float stripeG = smoothstep(0.1, 0.5, sin(vOwnG.x * 46.0 + vOwnG.y * 14.0));
-        float ringG = step(vOwnG.x, -0.56) * smoothstep(0.1, 0.5, sin((vOwnG.y - vOwnG.x) * 44.0));       // and rings round the tail
-        diffuseColor.rgb *= 1.0 - 0.82 * max(backG * stripeG, ringG);`)}`;
     };
-    material.customProgramCacheKey = () => `glassfish-guest-${striped}`;
+    material.customProgramCacheKey = () => "glassfish-guest";
     return material;
   };
   const heron = new THREE.Group();
@@ -423,25 +415,56 @@ export function buildGuests(shared) {
     tube([[0.02, 1.35, 0.09], [0.16, 0.95, 0.09], [0.04, 0.02, 0.09]], 0.025, 0xb08a40, 12), tube([[-0.05, 1.35, -0.09], [0.1, 0.92, -0.09], [-0.1, 0.02, -0.09]], 0.025, 0xb08a40, 12),
     painted(new THREE.CylinderGeometry(0.2, 0.24, 2.6, 10).translate(0, -1.3, 0), 0x4a3828)]), skin()));
 
+  // A black cat, a dark shape before the lit windows: one flat near black on every part, so no part shows against another,
+  // and a thin line of warm light where a copy of the back, set a little higher, looks out from behind it
+  const black = new THREE.MeshBasicMaterial({color: 0x05040a});
+  const rim = new THREE.MeshBasicMaterial({color: 0xffc888, side: THREE.BackSide});
+  const rimmed = (group, geometry, x, y) => {
+    const line = new THREE.Mesh(geometry, rim);
+    line.position.set(x, y, 0);
+    group.add(new THREE.Mesh(geometry, black), line);
+  };
+  const shape = (partList) => mergeGeometries(partList);
   const cat = new THREE.Group();
-  const fur = 0x6a5c68;
-  // a full chest, a narrow waist and a round haunch, dark stripes down the back, and a slim tail that thins to its end
-  const catBody = new THREE.Mesh(mergeGeometries([
-    ball(0.38, 0.16, 0.14, -0.08, 0.37, 0, fur, 0.5), ball(0.23, 0.2, 0.18, -0.31, 0.21, 0, fur, 0.3),
-    ...[-1, 1].map((side) => ball(0.13, 0.045, 0.06, -0.14, 0.04, side * 0.14, fur)), ball(0.16, 0.27, 0.15, 0.17, 0.52, 0, 0x8a7a80, -0.2),
-    tube([[0.24, 0.45, 0.09], [0.3, 0.2, 0.1], [0.33, 0.02, 0.1]], 0.05, fur, 8), tube([[0.24, 0.45, -0.09], [0.3, 0.2, -0.1], [0.33, 0.02, -0.1]], 0.05, fur, 8),
-    taper([[-0.46, 0.18, 0.06], [-0.74, 0.2, 0.22], [-0.96, 0.46, 0.26], [-0.9, 0.82, 0.24], [-1.02, 1.08, 0.2]], 0.023, 0.012, fur)]), skin(true));
+  // shoulders, waist and hips are one tube that swells and narrows
+  const girth = [[0, 0.11], [0.18, 0.2], [0.45, 0.135], [0.66, 0.165], [0.84, 0.115], [1, 0.1]];
+  const radius = (share) => {
+    const next = girth.findIndex(([at]) => at >= share);
+    if (next <= 0) return girth[0][1];
+    const [[a, low], [b, high]] = [girth[next - 1], girth[next]];
+    return low + (high - low) * (share - a) / (b - a);
+  };
+  rimmed(cat, shape([taper([[-0.46, 0.18, 0], [-0.33, 0.24, 0], [-0.12, 0.36, 0], [0.08, 0.49, 0], [0.18, 0.65, 0], [0.23, 0.82, 0]], 0.1, 0.1, 0x000000, 36, radius),
+                    ball(0.115, 0.115, 0.11, -0.46, 0.18, 0, 0x000000)]), -0.012, 0.022);
+  cat.add(new THREE.Mesh(shape([
+    ...[-1, 1].flatMap((side) => [
+      ball(0.17, 0.15, 0.1, -0.31, 0.19, side * 0.09, 0x000000), ball(0.13, 0.04, 0.055, -0.15, 0.035, side * 0.14, 0x000000),
+      tube([[0.16, 0.5, side * 0.075], [0.22, 0.24, side * 0.085], [0.25, 0.04, side * 0.085]], 0.052, 0x000000, 10),
+      ball(0.085, 0.042, 0.058, 0.28, 0.037, side * 0.085, 0x000000)])]), black));
+  // the tail hangs from the rump over the edge of the wall and swings about its root
+  const tail = new THREE.Group();
+  tail.position.set(-0.52, 0.14, 0);
+  rimmed(tail, taper([[0, 0, 0], [-0.14, -0.01, 0.08], [-0.21, -0.1, 0.16], [-0.22, -0.24, 0.18], [-0.19, -0.4, 0.18], [-0.11, -0.5, 0.18]], 0.034, 0.018, 0x000000), -0.012, 0.004);
   const head = new THREE.Group();
-  head.position.set(0.24, 0.84, 0);
-  head.add(new THREE.Mesh(mergeGeometries([
-    ball(0.19, 0.17, 0.19, 0, 0, 0, fur), ball(0.08, 0.06, 0.09, 0.15, -0.05, 0, 0x4a4652),
-    ...[-1, 1].map((side) => painted(new THREE.ConeGeometry(0.085, 0.23, 4).rotateX(side * 0.3).translate(-0.01, 0.21, side * 0.12), fur))]), skin()));
+  head.position.set(0.24, 0.86, 0);
+  rimmed(head, shape([ball(0.17, 0.155, 0.17, 0, 0, 0, 0x000000),
+    ...[-1, 1].map((side) => painted(new THREE.ConeGeometry(0.072, 0.2, 4).rotateX(side * 0.3).translate(-0.01, 0.19, side * 0.098), 0x000000))]), -0.008, 0.012);
+  const glint = new THREE.MeshBasicMaterial({color: 0xbcff38});
+  const nose = new THREE.MeshBasicMaterial({color: 0x3a2630});
+  const whisker = new THREE.MeshBasicMaterial({color: 0x8a7868});
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.033, 10, 8), new THREE.MeshBasicMaterial({color: 0xd8c030}));
-    eye.position.set(0.168, 0.025, side * 0.075);
+    // narrow eyes, a little higher at their outer ends
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10).scale(0.014, 0.017, 0.044).rotateX(-side * 0.32), glint);
+    eye.position.set(0.16, 0.022, side * 0.068);
     head.add(eye);
+    for (const [lift, drop] of [[0.012, 0.015], [-0.008, -0.022], [-0.028, -0.06]]) {
+      head.add(new THREE.Mesh(tube([[0.165, -0.055 + lift * 0.4, side * 0.03], [0.18, -0.06 + lift, side * 0.16], [0.16, -0.06 + drop, side * 0.3]], 0.0032, 0xffffff, 8), whisker));
+    }
   }
-  cat.add(catBody, head);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8).scale(0.012, 0.016, 0.027), nose);
+  tip.position.set(0.168, -0.05, 0);
+  head.add(tip);
+  cat.add(head, tail);
 
   const lantern = new THREE.Group();
   const paperShape = Array.from({length: 17}, (_, index) => {
@@ -482,5 +505,5 @@ export function buildGuests(shared) {
     painted(new THREE.ConeGeometry(0.052, 0.27, 8).rotateZ(-PI / 2 - 0.3).translate(1.14, 1.43, 0), 0xe87014),
     ...[-1, 1].map((side) => ball(0.018, 0.018, 0.012, 0.96, 1.52, side * 0.082, 0x08080a))]), skin()));
 
-  return {heron, cat, catHead: head, lantern, swan};
+  return {heron, cat, catHead: head, catTail: tail, lantern, swan};
 }
