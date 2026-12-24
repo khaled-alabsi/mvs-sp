@@ -32,7 +32,8 @@ const VIEWS = {
   print: (u, x, tall) => ({eye: V(x + mix(0.6, -1.7, u), 0.42, 0.95), aim: V(x + mix(-0.3, -2.4, u), 0.06, 0), fov: 44}),
   // the places where it stands: at the bridge's head, in the breath, in the meadow
   face: (u, x, tall) => ({eye: V(x + mix(2.5, 1.9, u), mix(0.75, 0.95, u), mix(0.55, 0.35, u)), aim: V(x + 0.15, tall ? 0.78 : 0.82, 0), fov: 38}),
-  stone: (u, x, tall) => ({eye: V(x + mix(2.7, 2.2, u), 0.75, tall ? 1.9 : 1.7), aim: V(x + 0.3, tall ? 0.55 : 0.55, -0.3), fov: 40}),
+  tall: (u, x, tall) => ({eye: V(x + mix(3.3, 2.8, u), mix(0.95, 1.15, u), mix(0.55, 0.4, u)), aim: V(x + 0.1, tall ? 1.0 : 1.08, 0), fov: 40}),          // while it stands upright, its ears in the picture
+  stone: (u, x, tall) => ({eye: V(x + mix(3.0, 2.8, u), mix(1.15, 1.55, u), tall ? 2.0 : 1.9), aim: V(x + 0.3, mix(0.6, 0.98, smooth(0.15, 0.6, u)), -0.3), fov: mix(38, 44, u)}),
   alone: (u, x, tall) => ({eye: V(x + mix(4.2, 5.6, u), mix(1.0, 1.5, u), tall ? 2.4 : 2.7), aim: V(x - mix(0.4, 1.4, u), tall ? 0.95 : 0.95, 0), fov: 42}),
   back: (u, x, tall) => ({eye: V(x - mix(2.4, 3.0, u), mix(1.0, 1.4, u), 0.75), aim: V(x + 2.4, tall ? 0.75 : 0.85, -0.2), fov: 44}),
   home: (u, x, tall) => ({eye: V(x + mix(2.6, 2.0, u), mix(0.45, 0.6, u), tall ? 2.0 : 1.7), aim: V(x + 0.05, tall ? 0.6 : 0.58, 0), fov: 42}),
@@ -79,9 +80,9 @@ export function buildFirehare({renderer, song, random, study = ""}) {
   const cutList = [];
   const addCuts = (number, list) => list.forEach(([from, view, side], n) => cutList.push({from, to: list[n + 1]?.[0] ?? zoneList[number].to, view, side, zone: number}));
   zoneList.forEach((zone, number) => {
-    if (zone.from === rest.from) return addCuts(number, [[rest.from, "alone", 1], [rest.from + 4.6, "face", -1], [rest.from + 9.2, "back", 1]]);
+    if (zone.from === rest.from) return addCuts(number, [[rest.from, "alone", 1], [rest.from + 4.6, "tall", -1], [rest.from + 9.2, "back", 1]]);
     if (zone.from === home) return addCuts(number, [[home, "home", 1], [home + 3.4, "beside", -1], [home + 6.9, "face", 1]]);
-    if (!number) addCuts(0, [[0, "stone", 1], [start - 1.9, "face", 1]]);
+    if (!number) addCuts(0, [[0, "stone", 1], [start - 1.9, "tall", 1]]);
     const begin = number ? zone.from : snap(start + 1.4), long = zone.to - begin, count = Math.max(1, Math.round(long / 4.6)), sights = SIGHTS[zone.bridge], first = Math.floor(random() * sights.length);
     let last = begin;
     for (let n = 0; n < count; n += 1) {
@@ -179,8 +180,10 @@ export function buildFirehare({renderer, song, random, study = ""}) {
       this.draw(t, song.at(t));
       camera.updateMatrixWorld();
       const headAt = V(0.6, 0.85, 0).applyMatrix4(hare.bones[4]).applyMatrix4(hare.body.matrix), lens = headAt.distanceTo(camera.position), seen = headAt.clone().project(camera);
-      const pose = way.pose(t);
-      return {t, lens, head: Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && seen.z < 1 ? 1 : 0, paw: Math.min(...pose.paws.map((paw) => paw.y - 0.026))};
+      const pose = way.pose(t), still = way.run(t) < 0.05;
+      // while it stands, the tips of its ears belong to the picture too
+      const tips = [-1, 1].map((side) => V(0.42, 1.3, side * 0.06).applyMatrix4(hare.bones[side < 0 ? 6 : 8]).applyMatrix4(hare.body?.matrix ?? hare.matrix).project(camera));
+      return {t, lens, head: [seen, ...(still ? tips : [])].every((one) => Math.abs(one.x) < 1 && Math.abs(one.y) < 0.98 && one.z < 1) ? 1 : 0, paw: Math.min(...pose.paws.map((paw) => paw.y - 0.026))};
     },
   };
 }

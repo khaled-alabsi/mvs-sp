@@ -346,7 +346,7 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
     if (kind == 9 && dist < 1.5) discard;                                        // no glass stands right before the eye
     if (kind == 9) {                                                          // a small glass with a flame in it, as bright as its band
       float inside = pow(max(dot(n, view), 0.0), 2.5);
-      colour = vec3(0.02, 0.03, 0.035) + uHazeAhead * glance * 0.6 + mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.72, 0.36), inside) * (0.12 + inside) * (0.1 + vBand * vBand * 4.2) * uLampGlow;
+      colour = vec3(0.02, 0.03, 0.035) + uHazeAhead * glance * 0.6 * smoothstep(2.6, 5.0, dist) + mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.72, 0.36), inside) * (0.12 + inside) * (0.1 + vBand * vBand * 4.2) * uLampGlow;
     }
 
     // fire: a bright seam that eats its way over the piece, behind it black char with cracks that glow and slowly go out
