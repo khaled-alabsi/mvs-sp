@@ -84,7 +84,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("runtown", "a sleeping town stands up on iron legs and runs away over fields, water and snow; in loud parts it leaps over a "
                            "gorge, runs with a castle, a harbour and a fair or climbs up into a tower and rolls off as a wheel"),
                ("silentfilm", "a silent film in black and white on a painted stage that every shout turns into colour; in loud parts the stage falls "
-                              "like dominoes, horns as large as towers blow it away or the film burns through to a storm sea"))
+                              "like dominoes, horns as large as towers blow it away or the film burns through to a storm sea"),
+               ("concrete", "a wild garden breaks through a grey city of raw concrete on the beat; in loud parts a wave of wet concrete turns to stone "
+                            "and bursts into a forest, roots pull a tower out of the ground or the street rolls itself up over a field of flowers"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
