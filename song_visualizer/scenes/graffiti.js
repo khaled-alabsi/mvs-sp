@@ -117,7 +117,7 @@ export function buildGraffiti({renderer, song, random, study = ""}) {
   const viewOf = (view, one, t, u) => {
     const s = t - one.from, m = one.mirror;
     switch (view) {
-      case "chase": { if (one.room === "curtain") return [V(0.5 * tip.at.x + 1.1 * m, max(1.0, 0.62 * tip.at.y), 6.4), V(tip.at.x, max(2.2, 0.9 * tip.at.y), 0.2), 52]; const isFloor = tip.out.y > 0.6, back = isFloor ? 2.7 : 1.1, off = isFloor ? 1.35 : 2.7; const eye = tip.at.clone().addScaledVector(tip.out, off).addScaledVector(tip.way, -back); eye.y = max(eye.y + (isFloor ? 0 : -0.35), 0.45); return [eye, tip.at.clone().addScaledVector(tip.way, isFloor ? 2.4 : -0.15).add(V(0, isFloor ? 0.5 : 0, 0)), 52]; }
+      case "chase": { if (one.room === "curtain") return [V(0.5 * tip.at.x + 1.1 * m, max(1.0, 0.62 * tip.at.y), 6.4), V(tip.at.x, max(2.2, 0.9 * tip.at.y), 0.2), 52]; const isFloor = tip.out.y > 0.6, back = isFloor ? 2.7 : 1.1, off = isFloor ? 1.35 : one.room === "court" ? 3.7 : 2.7; const eye = tip.at.clone().addScaledVector(tip.out, off).addScaledVector(tip.way, -back); eye.y = max(eye.y + (isFloor ? 0 : -0.35), 0.45, one.room === "stairs" ? clamp((-eye.z / 0.52) * 0.3 + 0.3, 0, 4.8) + 1.0 : 0); return [eye, tip.at.clone().addScaledVector(tip.way, isFloor ? 2.4 : -0.15).add(V(0, isFloor ? 0.5 : 0, 0)), 52]; }
       case "hair": { const at = onWay(one, 1.0); return [V(at.x + mix(0.9, 1.8, u), at.y + mix(0.5, 0.9, u), mix(1.25, 2.4, u)), V(at.x + mix(0.25, 1.5, u), at.y + mix(0.3, 1.1, u), 0), 42]; }
       case "name": return [V(mix(-0.7, 0.5, u), 3.7, isTall ? 8.6 : mix(7.4, 6.6, u)), V(0, 4.35, 0), 48];
       case "harpNear": return [V(mix(1.5, 0.5, u), 1.9, 7.2), V(-0.1, 2.5, 3.2), 46];
