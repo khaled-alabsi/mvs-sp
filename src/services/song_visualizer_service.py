@@ -92,7 +92,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("beetle", "a shining beetle walks through a machine of gears, coins and price tags that wants to sell it; in loud parts a swarm of "
                           "beetles covers the hall, a mountain of coins bursts out or a storm of tags spins into a ball of thread"),
                ("lipstick", "a black lipstick writes on the walls of a pastel palace on the beat; in loud parts a bubble of chewing gum bursts through the "
-                            "room, the books turn into a great paper bird or the lipstick draws the streets of a city and a ring round the moon"))
+                            "room, the books turn into a great paper bird or the lipstick draws the streets of a city and a ring round the moon"),
+               ("glassfish", "a red and a blue shoal of glass fish race through the canals of a sleeping city and wake it on the beat; in loud parts a wall "
+                             "of water carries them over the roofs, they whirl in the round basin or they fly between the towers"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
