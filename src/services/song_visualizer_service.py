@@ -96,7 +96,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("glassfish", "a red and a blue shoal of glass fish race through the canals of a sleeping city and wake it on the beat; in loud parts a wall "
                              "of water carries them over the roofs, they whirl in the round basin or they fly between the towers"),
                ("feast", "the night is served as a meal on an endless table, with cities as cake, and somebody unseen bites into it on the beat; in loud "
-                         "parts the sky breaks like a sugar shell, a spoon cracks the moon open or a fork twirls the whole table up"))
+                         "parts the sky breaks like a sugar shell, a spoon cracks the moon open or a fork twirls the whole table up"),
+               ("glassjaw", "a crocodile of coloured glass grows from the broken windows of a flooded palace and bites on the beat; in loud parts it leaps "
+                            "through the falling glass dome, rolls the whole hall over or shuts its jaw round an endless kaleidoscope"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
