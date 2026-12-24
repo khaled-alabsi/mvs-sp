@@ -294,7 +294,7 @@ export function buildMaterials(lamps) {
     tiles: make({roughness: 0.22, map: paintTiles(8, false)}, 70),
     checks: make({roughness: 0.4, map: paintTiles(6, true)}, 40),
     leaf: make({roughness: 0.65, side: THREE.DoubleSide}, 20),
-    glass: make({roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.6}, 160),
+    glass: make({roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 0.7}, 160),
     shade: make({roughness: 0.9, map: cloth, side: THREE.DoubleSide, emissive: 0xffa24a, emissiveIntensity: 0.55, emissiveMap: cloth}, 4),
     glow: new THREE.MeshBasicMaterial({vertexColors: true, toneMapped: false}),
   };

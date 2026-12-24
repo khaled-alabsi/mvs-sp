@@ -100,7 +100,21 @@ export function buildKitchen(room) {
 
   // ---------- the window, the sink and the tap ----------
   const wall = buildPiece(materials);
-  addWindow(wall, [0.43, 1.86, -3], 0.76, 0.92, 0xd8a64a);
+  addWindow(wall, [0.43, 1.86, -3], 0.76, 0.92, null);
+  wall.add("brass", cylinder(0.014, 0.014, 1.26, 10), 0xc9a24e, [0.43, 2.45, -2.86], [0, 0, Math.PI / 2]);
+  // the two curtains, hung apart so they can breathe in the draught
+  const curtains = [-1, 1].map((side) => {
+    const one = buildPiece(materials);
+    one.add("cloth", drape(0.33, 1.3, 4, 0.04, 0.45), 0xd8a64a);
+    one.add("cloth", ring(0.057, 0.018), 0xd8b45a, [0, -0.81, 0], [Math.PI / 2, 0, 0]);
+    const group = one.build(index);
+    group.position.set(0.43 + side * 0.4, 2.44, -2.86);
+    return room.piece(group);
+  });
+  room.move((m) => curtains.forEach((one, n) => {
+    one.rotation.x = -Math.max(0, Math.sin(m.clock * 1.6 + n)) * 0.07;
+    one.scale.z = 1 + Math.sin(m.clock * 1.6 + n) * 0.35;
+  }));
   wall.add("enamel", lathe([[0.001, 0], [0.24, 0.006], [0.31, 0.13], [0.335, 0.14], [0.3, 0.135], [0.23, 0.03], [0.001, 0.025]], 28), 0xf4f1e8, [0.45, 0.78, -2.72], [0, 0, 0], [1.1, 1, 0.8]);
   for (const sx of [-1, 1]) wall.add("metal", tube([[0, 0, 0], [0, 0, 0.2], [0, -0.12, 0.02]], 0.014), 0x55555c, [0.45 + sx * 0.24, 0.78, -2.98]);
   wall.add("brass", tube([[0, 0, 0], [0, 0.1, 0.1], [0, 0.09, 0.22], [0, 0.03, 0.23]], 0.02), 0xc9a24e, [0.45, 1.05, -2.98]);
@@ -128,8 +142,10 @@ export function buildKitchen(room) {
   const dropGroup = drop.build(index);
   room.piece(dropGroup);
   room.move((m) => {
-    const fall = m.phase;
+    // in a whisper it is the one loud thing: it swells, hangs and falls slowly
+    const fall = m.whisper !== null ? (m.whisper * 0.55) % 1 : m.phase;
     dropGroup.position.set(0.45, 1.06 - fall * fall * 0.23, -2.75);
+    dropGroup.scale.setScalar(m.whisper !== null ? 0.6 + Math.min(1, fall * 2) * 1.2 : 1);
   });
   const pans = [0, 1, 2].map((n) => {
     const pan = buildPiece(materials);
@@ -149,7 +165,7 @@ export function buildKitchen(room) {
 
   // ---------- the table ----------
   const table = buildPiece(materials), TX = 0.75, TZ = -1.05;
-  addTable(table, [TX, 0, TZ], 0.95, 0.8);
+  addTable(table, [TX, 0, TZ], 0.78, 0.66);
   table.add("cloth", tableCloth(0.6, 0.36), 0xf0e2c0, [TX, 0.795, TZ], [0, 0, 0], [1, 1, 0.9]);
   table.add("cloth", ring(0.56, 0.009), 0xb0402e, [TX, 0.799, TZ], [Math.PI / 2, 0, 0], [1, 0.9, 1]);
   addPlate(table, [TX - 0.22, 0.8, TZ + 0.1], 0xf4efe2, 0.14);
@@ -166,6 +182,11 @@ export function buildKitchen(room) {
   room.move((m) => {
     tableCup.position.y = 0.82 + m.on * Math.max(0, Math.sin(Math.PI * Math.min(1, m.phase * 1.8))) * 0.09;
     tableCup.rotation.y = m.beats * Math.PI * 0.5 * m.on;
+    tableCup.rotation.z = 0;
+    // it holds its saucer still and does not dare to clink
+    if (m.whisper !== null) tableCup.position.y = 0.822 + Math.sin(m.whisper * 23) * 0.0025;
+    // the last word of the night: it taps twice
+    if (m.tap > 0) { tableCup.position.y = 0.82 + m.tap * 0.07; tableCup.rotation.z = m.tap * 0.12; }
   });
 
   // ---------- the broom ----------
@@ -198,6 +219,15 @@ export function buildKitchen(room) {
     broomGroup.rotation.z = 0.09 * (1 - up) * m.on + 0.05 * Math.sin(m.beats * Math.PI) * m.on;
     broomGroup.rotation.x = m.on ? 0 : -0.1;
     broomGroup.scale.set(1 + (1 - up) * m.kick * 0.1, 1 - m.on * Math.max(0, m.phase - 0.5) * (1 - up) * 0.12, 1);
+    broomGroup.position.x = -0.05;
+    if (m.whisper !== null) {
+      // it looks round: it leans out slowly, waits, and leans back
+      // (its own view begins 2.4 s into the second whisper)
+      const look = Math.sin(Math.min(1, Math.max(0, m.whisper - 2.4) / 3.3) * Math.PI);
+      broomGroup.position.y = 0.02;
+      broomGroup.position.x = -0.05 - look * 0.3;
+      broomGroup.rotation.z = look * 0.42 + Math.sin(m.whisper * 2.2) * 0.04;
+    }
     const fall = m.phase;
     dustGroup.position.set(-0.05, 2.97 - fall * fall * 1.1, -1.55);
     dustGroup.scale.setScalar(m.on * (fall < 0.55 ? 0.5 + fall * 1.4 : Math.max(0.001, (0.8 - fall) * 5)));

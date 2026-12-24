@@ -3,7 +3,18 @@
 import * as THREE from "three";
 import {box, buildPiece} from "./houseparty-shapes.js";
 import {buildKitchen} from "./houseparty-kitchen.js";
+import {buildBikes, buildEntrance, buildJars, buildPlants, buildSewing, buildShoes, buildWasher, buildWorkshop} from "./houseparty-lower.js";
+import {buildBalcony, buildBath, buildDining, buildParlour, buildPiano, buildPigeons, buildSpeakers, buildStairHall, buildTrunks, buildWashing} from "./houseparty-upper.js";
 import {buildRandom} from "./song.js";
+
+// from the cellar up to the attic, each floor from left to right
+const PLAN = [
+  buildBikes, buildJars, buildWasher, buildWorkshop,
+  buildSewing, buildEntrance, buildPlants, buildShoes,
+  buildKitchen, buildStairHall, buildParlour, buildBath,
+  buildSpeakers, buildStairHall, buildDining, buildBalcony,
+  buildWashing, buildTrunks, buildPiano, buildPigeons,
+];
 
 export const COLS = 4, ROWS = 5, PITCH_X = 4.25, PITCH_Y = 3.25, LOW = -3.25;
 export const roomIndex = (col, row) => row * COLS + col;
@@ -31,7 +42,6 @@ function buildShell(materials, random, index, look) {
 
 export function buildHouse(materials, lamps, seed) {
   const group = new THREE.Group();
-  const plan = new Array(COLS * ROWS).fill(buildKitchen);
   const rooms = [];
   for (let row = 0; row < ROWS; row += 1) {
     for (let col = 0; col < COLS; col += 1) {
@@ -40,7 +50,7 @@ export function buildHouse(materials, lamps, seed) {
       const room = {materials, index, col, row, random: buildRandom(seed + index * 131),
         piece(one) { pieces.push(one); own.add(one); return one; },
         move(fn) { movers.push(fn); }};
-      const look = plan[index](room);
+      const look = PLAN[index](room);
       own.add(buildShell(materials, room.random, index, look));
       for (const one of pieces) { one.userData.home = one.position.clone(); one.userData.turnHome = one.rotation.clone(); one.userData.drift = [room.random(), room.random(), room.random()]; }
       own.position.copy(roomHome(col, row));
@@ -52,6 +62,10 @@ export function buildHouse(materials, lamps, seed) {
 
   const spot = new THREE.Vector3();
   return {group, rooms,
+    // only the named guest of a view is there
+    guest(name) {
+      for (const room of rooms) for (const one of room.pieces) if (one.userData.guest) one.visible = one.userData.guest === name;
+    },
     // `of(room)` gives each room its moment: the song's hits, how awake it is, and how high its things float
     move(of) {
       for (const room of rooms) {

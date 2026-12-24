@@ -42,9 +42,11 @@ export function buildDog(materials, room, random) {
   const group = body.build(room);
   const skull = buildPiece(materials);
   addFurry(skull, random, [0, 0.1, -0.01], [0.135, 0.125, 0.135], [0, 0, 0], fur, {tufts: 520, long: 0.04, flow: [0, -0.3, 1]});
-  addFurry(skull, random, [0, 0.085, -0.15], [0.07, 0.058, 0.11], [0, 0, 0], cream, {tufts: 200, long: 0.018, flow: [0, -0.2, 1]});
-  skull.add("enamel", ball(0.033, 12, 8), 0x1c1614, [0, 0.105, -0.262], [0, 0, 0], [1.2, 0.85, 0.9]);
-  skull.add("matte", box(0.07, 0.012, 0.12, 0.005), 0x5a2a28, [0, 0.04, -0.17]);
+  addFurry(skull, random, [0, 0.105, -0.17], [0.06, 0.05, 0.13], [0, 0, 0], cream, {tufts: 220, long: 0.016, flow: [0, -0.2, 1]});
+  skull.add("enamel", ball(0.036, 12, 8), 0x1c1614, [0, 0.125, -0.305], [0, 0, 0], [1.2, 0.85, 0.9]);
+  // the mouth is open: it sings
+  addFurry(skull, random, [0, 0.03, -0.14], [0.045, 0.025, 0.11], [0.3, 0, 0], cream, {tufts: 120, long: 0.014, flow: [0, -0.2, 1]});
+  skull.add("matte", box(0.055, 0.012, 0.13, 0.005), 0x5a2a28, [0, 0.055, -0.165], [0.15, 0, 0]);
   for (const side of [-1, 1]) {
     // long ears that hang, seen well from behind
     addFurry(skull, random, [side * 0.135, 0.04, 0.02], [0.045, 0.13, 0.075], [0.15, 0, side * 0.3], dark, {tufts: 260, long: 0.045});
