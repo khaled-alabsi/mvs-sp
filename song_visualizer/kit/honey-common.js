@@ -83,7 +83,7 @@ vec3 moonEdge(vec3 n, vec3 view) {
 // stands behind it. A gold rim and gold swirls deep in it are always there, so it is never oil, tar or blood. With `uNight` 0 it is the
 // clear gold of a single drop or of one full cell.
 export const HONEY = `
-uniform sampler2D uBack; uniform vec2 uResolution; uniform float uTime, uKick, uBend, uClear, uNight, uBump, uGloss;
+uniform sampler2D uBack; uniform vec2 uResolution; uniform float uTime, uKick, uBend, uClear, uNight, uBump, uGloss, uGraze;
 vec3 honeyColour(vec3 at, vec3 n, float thick, float wrinkle) {
   vec3 view = normalize(cameraPosition - at);
   vec3 q = at * wrinkle + vec3(0.0, uTime * 0.21, 0.0);
@@ -118,8 +118,8 @@ vec3 honeyColour(vec3 at, vec3 n, float thick, float wrinkle) {
   through = mix(through, darkThrough, uNight);
   inner = mix(inner, darkInner * (1.0 - uClear), uNight);
   vec3 way = reflect(-view, n);
-  float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
-  vec3 colour = behind * through + inner + skyAt(way) * fresnel * mix(0.75, 0.6, uNight) * uGloss + moonEdge(n, view) * uNight * (0.4 + 0.6 * uGloss);
+  float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0) * uGraze;
+  vec3 colour = behind * through + inner + skyAt(way) * fresnel * mix(0.75, 0.6, uNight) * uGloss + moonEdge(n, view) * uNight * (0.4 + 0.6 * uGloss) * uGraze;
   colour += uSunCol * pow(max(dot(way, uSunDir), 0.0), 220.0) * 3.5 * uGloss;
   colour += uMoonCol * pow(max(dot(way, uMoonDir), 0.0), 120.0) * 2.5 * uGloss;
   colour += vec3(1.0, 0.86, 0.6) * pow(max(dot(way, normalize(view + vec3(-0.45, 0.75, 0.1))), 0.0), 160.0) * 1.6;
@@ -128,11 +128,12 @@ vec3 honeyColour(vec3 at, vec3 n, float thick, float wrinkle) {
 }
 `;
 
-// The honey material. `aThick` says how deep it is at a point; an instanced mesh is as much deeper as it is wider
-export function buildHoneyMaterial(shared, {wrinkle = 1.4, thickness = 1, holes = false, shine = 0, bend = 1, clear = 0, drop = 0, night = 1, bump = 0.22, gloss = 1} = {}) {
+// The honey material. `aThick` says how deep it is at a point; an instanced mesh is as much deeper as it is wider. `graze` is how much of
+// the pale sky it mirrors where the eye runs along it: a rope seen from its end is all such sides, and with the whole sky on them it looks like skin
+export function buildHoneyMaterial(shared, {wrinkle = 1.4, thickness = 1, holes = false, shine = 0, bend = 1, clear = 0, drop = 0, night = 1, bump = 0.22, gloss = 1, graze = 1} = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {...shared, uWrinkle: {value: wrinkle}, uThickness: {value: thickness}, uHoles: {value: holes ? 1 : 0}, uShine: {value: shine}, uBend: {value: bend},
-      uClear: {value: clear}, uDrop: {value: drop}, uNight: {value: night}, uBump: {value: bump}, uGloss: {value: gloss}},
+      uClear: {value: clear}, uDrop: {value: drop}, uNight: {value: night}, uBump: {value: bump}, uGloss: {value: gloss}, uGraze: {value: graze}},
     side: THREE.DoubleSide,
     vertexShader: `attribute float aThick; uniform float uThickness; varying vec3 vAt, vNormal_; varying float vThick;
       void main() {

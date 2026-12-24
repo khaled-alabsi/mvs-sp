@@ -539,7 +539,7 @@ export function buildHoney({renderer, song, random, study}) {
       lamp(1, 4, 1.5, -5, 0xffa028, 1.4 + ctx.now.bass * 3);
       return look([mix(2.6, -1.4, share), mix(3.4, 4.6, share), mix(6.6, 5.6, share)], [0, mix(1.5, 0.9, share), 0], 36);
     },
-    // straight down on the coil as it lies down
+    // steeply down on the coil as it lies down, never along the rope: from its end the rope looks like a finger
     coilTop(ctx) {
       const one = place("coil");
       const share = ctx.age / ctx.long;
@@ -548,7 +548,7 @@ export function buildHoney({renderer, song, random, study}) {
       lamp(0, -4, 3, -2, 0x5a80e8, 4.5);
       lamp(1, 3, 1.2, 3, 0xffc040, 1.2 + ctx.now.bass * 3);
       const turn = share * 1.1 - 0.4;
-      return look([Math.sin(turn) * 1.7, mix(7.2, 4.6, share), Math.cos(turn) * 1.7], [0, 0.4, 0], 36, {roll: share * 0.5});
+      return look([Math.sin(turn) * 4.3, mix(5.6, 4.2, share), Math.cos(turn) * 4.3], [0, 0.4, 0], 36, {roll: share * 0.5});
     },
     first(ctx) {
       const one = place("first");

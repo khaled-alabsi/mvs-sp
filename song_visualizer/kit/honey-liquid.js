@@ -11,7 +11,7 @@ import {buildRandom, smooth} from "./song.js";
  */
 export function buildCoil(shared, {high = 12, radius = 0.17, turn = 0.75, period = 1.5, pool = 2.1, wrinkle = 1.6, seed = 2} = {}) {
   const group = new THREE.Group();
-  const material = buildHoneyMaterial(shared, {wrinkle, thickness: 4.5, bump: 0.14});
+  const material = buildHoneyMaterial(shared, {wrinkle, thickness: 4.5, bump: 0.14, graze: 0.12});
   const rope = buildTube(material, 620, 26);
   group.add(rope);
   const surface = buildPool(shared, {radius: pool, height: radius * 1.5, wrinkle: wrinkle * 0.7, seed});
@@ -33,8 +33,8 @@ export function buildCoil(shared, {high = 12, radius = 0.17, turn = 0.75, period
       if (s < LAID) return laid((1 - s / LAID) * LOOPS * period, out);
       const u = (s - LAID) / (1 - LAID);
       const y = start.y + (source - start.y) * u ** 1.8;
-      // the whip of the landing dies out on the way up
-      const angle = OMEGA * (t - u * 0.9) + Math.sin(t * 0.9) * 0.5;
+      // the whip of the landing dies out on the way up; it begins exactly where the coil ends, or a square notch shows there
+      const angle = Math.atan2(start.z, start.x) - OMEGA * u * 0.9;
       const away = Math.exp(-(((y - start.y) / (turn * 1.7)) ** 1.3)) * Math.hypot(start.x, start.z);
       const bend = (1 - Math.exp(-u * 9));
       return out.set(Math.cos(angle) * away + Math.sin(y * 0.5 - t * 1.3) * radius * 0.7 * bend, y, Math.sin(angle) * away + Math.cos(y * 0.37 - t) * radius * 0.6 * bend);
@@ -137,7 +137,7 @@ export function buildDrop(shared, {wrinkle = 2} = {}) {
 // Sheets and ropes of honey that fall from a height, thick where the honey bulges as it runs
 export function buildFalls(shared, placeList, {wrinkle = 0.45} = {}) {
   const group = new THREE.Group();
-  const material = buildHoneyMaterial(shared, {wrinkle, thickness: 1.4, bump: 0.1});
+  const material = buildHoneyMaterial(shared, {wrinkle, thickness: 1.4, bump: 0.1, graze: 0.2});
   const list = placeList.map((place) => {
     const tube = buildTube(material, 90, 18);
     group.add(tube);
