@@ -44,6 +44,10 @@ export function buildUnder({stone, random}) {
   layer(soil, -6.3, TUNNEL.floor + TUNNEL.high + 0.5, -3);
   layer(soil, TUNNEL.floor - 0.6, -27, -2.4);
   layer(rock, -26.6, -40, -2.8);
+  // Earth behind every gap of the section, and in the dark at both its ends too, so no sky shows under the street
+  add(new THREE.BoxGeometry(84, 39, 0.6).translate(0, -20.1, -12.6), soil, false);
+  for (const side of [-1, 1]) add(new THREE.BoxGeometry(1, TUNNEL.high + 2, 12).translate(side * 41.4, TUNNEL.floor + TUNNEL.high / 2, -6.4), soil, false);
+  const endList = [-1, 1].map((side) => add(new THREE.BoxGeometry(1, 40, 44).translate(side * 34, -20.6, 9), soil, false));
   // The paving above, seen at its broken edge
   add(new THREE.BoxGeometry(84, 0.6, 12).translate(0, -0.3, -6), asphalt);
   add(new THREE.BoxGeometry(84, 0.5, 0.4).translate(0, -0.85, 0.1), concrete);
@@ -162,8 +166,9 @@ export function buildUnder({stone, random}) {
     trainLight.position.set(train.position.x + 16, TUNNEL.floor + 3.5, 0.6);
     trainLight.intensity = dark ? 0 : 90;
     train.visible = !dark;
+    for (const end of endList) end.visible = dark;
     sapLight.position.set(Math.sin(t * 0.4) * 14, -10, 3);
-    sapLight.intensity = dark ? 30 + beat * 70 : 12 + beat * 26;
+    sapLight.intensity = dark ? 80 + beat * 120 : 12 + beat * 26;
   };
   group.tunnel = TUNNEL;
   return group;

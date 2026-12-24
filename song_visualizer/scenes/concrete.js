@@ -469,8 +469,8 @@ export function buildConcrete({renderer, song, random}) {
       under.show(t, {song, beat, shine: isDark ? 1.8 : 0.2, dark: isDark});
       if (isDark) {
         sun.intensity = 0.12;
-        hemi.intensity = 0.16;
-        scene.environmentIntensity = 0.1;
+        hemi.intensity = 0.4;
+        scene.environmentIntensity = 0.25;
       }
     }
     fill.intensity = shot.kind === "dark" ? 0.15 : 1.1;
