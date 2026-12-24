@@ -111,7 +111,8 @@ A Linux computer with an x86 processor speaks the 8-bit build of Higgs TTS 3 wit
 4. Run `.venv/bin/mvs-sp setup-model-server --models higgs` to download the model, 5.1 GB.
 
 The voice takes 6.9 GB of memory while it speaks, and the server frees its other models first. An AMD Ryzen 9 6900HX needs about 4.7 s for
-each second of speech. When it does not start, read `.cache/higgs-server.log`. Its licence allows videos with a credit line and asks for a
+each second of speech. When it does not start, read `.cache/higgs-server.log`. When a container limited to 9 GB answers a line with 500
+or 502 after hours of other requests, the system stopped the voice for lack of memory, at 8.7 GB: restart the container and ask again. Its licence allows videos with a credit line and asks for a
 commercial licence when you offer the voice as a service, as `GET /v1/models/higgs` says.
 
 ## Run it in a container
