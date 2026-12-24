@@ -13,6 +13,7 @@ from typing import Callable
 from model_server import endpoint_replies
 from model_server import idle_unloader
 from model_server import memory_check
+from model_server import model_residency
 from model_server.host_handles import HostHandles
 from model_server.route_reply import RouteReply
 from model_server.route_request import RouteRequest
@@ -80,6 +81,28 @@ class ModelRequestHandler(BaseHTTPRequestHandler):
                                                 residency_dict=handles.residency_dict, models_prefix=MODELS_PREFIX,
                                                 reading=handles.memory_reading)
 
+    def _run_route(self,
+                   route: RouteFunction,
+                   request: RouteRequest,
+                   method: str,
+                   find_used: Callable[[], list[str]]) -> RouteReply:
+        """Give me the route's answer. On a machine with a model that needs the room of the others, runs and loads come one after
+        the other, and before a run the models that cannot stay beside its own are freed."""
+
+        residency_dict = self.server.handles.residency_dict
+        is_room_kept = any(residency.needs_room for residency in residency_dict.values())
+        is_run = method == "POST" and request.path in PATH_KIND_DICT
+        if not is_room_kept or not (is_run or method == "PATCH"):
+            return route(request)
+        with self.server.room_lock:                           # no other run loads a model between the freeing and this run
+            if is_run:                                        # a load (PATCH) frees the others itself
+                with self.server.model_lock:
+                    freed_list = model_residency.free_for_room(residency_dict=residency_dict, used_id_list=find_used())
+                if freed_list:
+                    self.server.log(f"freed {', '.join(freed_list)} from memory: no room beside the next model")
+
+            return route(request)
+
     def _answer(self,
                 method: str) -> None:
         path, _, query = self.path.partition("?")
@@ -102,8 +125,10 @@ class ModelRequestHandler(BaseHTTPRequestHandler):
             use_clock.start_run(model_id_list=running_list)
             try:
                 refusal = self._find_memory_refusal(request=request, method=method)
-                reply = route(request) if refusal is None else endpoint_replies.build_error_reply(
-                    status=503, error_type="not_enough_memory", message=refusal)
+                if refusal is None:
+                    reply = self._run_route(route=route, request=request, method=method, find_used=find_used)
+                else:
+                    reply = endpoint_replies.build_error_reply(status=503, error_type="not_enough_memory", message=refusal)
                 for model_id in find_used():
                     use_clock.mark_used(model_id=model_id, at=time.time())
             except Exception as failure:  # noqa: BLE001
@@ -151,6 +176,7 @@ class ModelServer(ThreadingHTTPServer):
         super().__init__(server_address=address, RequestHandlerClass=ModelRequestHandler)
         self.route_dict = route_dict
         self.model_lock = model_lock                          # held while a model runs: one model at a time
+        self.room_lock = threading.Lock()                     # held from freeing the others to a run's end, where a model needs room
         self.handles = handles                                # what this machine serves, and when each model was last used
         # where a request's line and a failure's trace go, written at once: a log sent to a file waited in a buffer, so a
         # request's line was not there to read while the server ran

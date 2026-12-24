@@ -22,6 +22,7 @@ from support import model_server_fakes
 
 import config
 from model_server import zonos3_cuda_server
+from models.child_server import ChildServer
 from models.host_device import HostDeviceSpec
 from models.model_endpoint_errors import ModelEndpointError
 from models.server_launch_settings import ServerLaunchSettings
@@ -159,7 +160,7 @@ def _speak_with_answers(answer_list: list) -> tuple[list[str], list[bool], str]:
 
     def _start_stand_in():
         process_list.append(_StandInProcess())
-        return zonos3_speech_service._RunningServer(process=process_list[-1], port=len(process_list), ready_line="", is_ready=True)
+        return ChildServer(process=process_list[-1], port=len(process_list), ready_line="", is_ready=True)
 
     def _answer(endpoint, path, body):
         port_list.append(endpoint.base_url.rsplit(":", 1)[1])

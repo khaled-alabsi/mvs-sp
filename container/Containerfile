@@ -20,6 +20,13 @@ ADD --checksum=sha256:919569945b991605dd33465ed0fad4223017cf2f2eed53d2ee2895b97a
   https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1288-addada6/sd-master-addada6-bin-Linux-Ubuntu-24.04-x86_64.zip /sd.zip
 RUN python -m zipfile -e /sd.zip /drawing && rm -f /drawing/sd-server && chmod +x /drawing/sd-cli
 
+# audio.cpp's server program, which speaks the 8-bit Higgs TTS 3 on the processor. The portable build picks its code for the processor it
+# runs on; the plain build stops with an illegal instruction on one without AVX-512
+FROM docker.io/library/python:3.12-slim-trixie AS arabic
+ADD --checksum=sha256:a5bd44b4b24f59fd2ad04f9ae9910c53ed6212cfda90ccdf045bad4fc2ad388f \
+  https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-ubuntu-x64-cpu-portable.tar.gz /audio.tar.gz
+RUN mkdir /audiocpp && tar -xzf /audio.tar.gz -C /audiocpp && rm -f /audiocpp/audiocpp_cli /audiocpp/audiocpp_gguf
+
 FROM docker.io/library/python:3.12-slim-trixie
 WORKDIR /app
 
@@ -35,6 +42,7 @@ RUN pip install --no-cache-dir -r requirements/requirements-processor.txt \
 # the voice server and the drawing program share their work between the processor's threads with this library
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY --from=drawing /drawing /opt/drawing
+COPY --from=arabic /audiocpp /opt/audiocpp
 COPY --from=voice /voice/zonos3-server /opt/zonos3/zonos3-server
 COPY --from=voice /voice/source/model /opt/zonos3/source/model
 COPY --from=voice /voice/source/assets /opt/zonos3/source/assets
@@ -47,7 +55,7 @@ COPY src src
 COPY container/settings.json /etc/mvs-sp/settings.json
 
 # nothing is downloaded while it serves: a missing model answers HTTP 503. What libraries want to keep goes to /tmp, so the
-# container also runs with a read-only system and as any user; /app/.cache holds the voice server's log
+# container also runs with a read-only system and as any user; /app/.cache holds the voice servers' logs
 ENV MVS_LOCAL_SETTINGS_FILE=/etc/mvs-sp/settings.json \
     MVS_MODELS_DIR=/models \
     HF_HUB_OFFLINE=1 HF_HOME=/tmp/huggingface NUMBA_CACHE_DIR=/tmp/numba HOME=/tmp \

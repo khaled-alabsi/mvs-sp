@@ -88,7 +88,8 @@ ENGINE_FACT_DICT = {
                    "and monetise videos with it for free, and embedding it in a product or serving it as a service "
                    "needs a commercial licence from Boson AI",
         "does": "Speaks Arabic and more than 100 other languages in the voice of a reference recording; it runs in a "
-                "separate server program on an NVIDIA card that this server only calls",
+                "separate server program on an NVIDIA card or a Mac's chip that this server only calls, or in its 8-bit "
+                "build (5.1 GB) on the processor, which this server starts itself",
         "conditions": "Credit \"Boson AI's Higgs Audio\" in the video's audio or description; no voice copying without "
                       "the speaker's consent; AI-made audio is disclosed where the law asks",
         "credit_line": "Powered by Higgs Audio (Boson AI)",

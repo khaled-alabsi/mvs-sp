@@ -1,7 +1,9 @@
 {
   "image": {"processorProgram": "/opt/drawing/sd-cli"},
   "music": {"stableAudio": {"directory": "/opt/stable-audio", "python": "/opt/stable-audio/bin/python"}},
+  "modelServer": {"idleMinutesByModel": {"higgs": 5}},
   "narration": {
+    "higgs": {"serverProgram": "/opt/audiocpp/audiocpp_server", "voiceDir": "/models/higgs-voices"},
     "zonos3": {
       "modelDir": "/models/zonos3-mini/gguf",
       "sourceDir": "/opt/zonos3/source",

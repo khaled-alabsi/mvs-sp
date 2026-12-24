@@ -13,9 +13,9 @@
   "presenter": {"flashheadDir": "", "flashheadPython": ""},
   "videoModels": {"wan2gpDir": "", "wan2gpPython": ""},
   "voiceSplit": {"python": ""},
-  "_comment_voiceServers": "The voices with a server of their own. `mvs-sp serve-nano` needs all five of nano: the Python with torch and transformers, Nano's repository, its model and tokenizer folders, and a WAV of the voice it copies. `mvs-sp serve-higgs` needs all three of higgs: its Python, the Hugging Face folder with its model, and the folder with each voice's .wav and .txt; its `device` is the chip it runs on, `cuda` for an NVIDIA card or `mps` for a Mac's.",
+  "_comment_voiceServers": "The voices with a server of their own. `mvs-sp serve-nano` needs all five of nano: the Python with torch and transformers, Nano's repository, its model and tokenizer folders, and a WAV of the voice it copies. `mvs-sp serve-higgs` needs all three of higgs: its Python, the Hugging Face folder with its model, and the folder with each voice's .wav and .txt; its `device` is the chip it runs on, `cuda` for an NVIDIA card or `mps` for a Mac's. On a computer with neither, set only voiceDir and serverProgram, the path of audio.cpp's `audiocpp_server`: `mvs-sp serve-models` then speaks the 8-bit Higgs on the processor itself.",
   "narration": {
     "nano": {"python": "", "codeDir": "", "modelDir": "", "tokenizerDir": "", "voiceRecording": ""},
-    "higgs": {"python": "", "modelsDir": "", "voiceDir": "", "device": "cuda"}
+    "higgs": {"python": "", "modelsDir": "", "voiceDir": "", "device": "cuda", "serverProgram": ""}
   }
 }

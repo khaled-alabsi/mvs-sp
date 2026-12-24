@@ -21,3 +21,23 @@ class ModelResidencySpec:
     load_note: str = ""                                       # why `load` is None, or what a load does not do
     # keeps the model in memory when a request loads another model of its kind (only a model that frees itself then needs it)
     keep: Callable[[], None] | None = None
+    # the model takes most of the machine's main memory: no other model the server holds stays in memory beside it, of any kind
+    needs_room: bool = False
+
+
+def free_for_room(residency_dict: dict[str, ModelResidencySpec],
+                  used_id_list: list[str]) -> list[str]:
+    """Free what cannot stay in memory beside the models of `used_id_list`, and give me the freed ids: every other model when one
+    of them needs the room, and every model that needs the room itself. The caller holds the model lock."""
+
+    is_room_needed = any(residency_dict[model_id].needs_room for model_id in used_id_list)
+    freed_list = []
+    for residency in residency_dict.values():
+        if residency.model_id in used_id_list or not (is_room_needed or residency.needs_room):
+            continue
+        if residency.memory_control != SERVER_CONTROL or residency.unload is None or residency.is_loaded() is not True:
+            continue
+        residency.unload()
+        freed_list.append(residency.model_id)
+
+    return freed_list

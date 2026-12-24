@@ -79,12 +79,15 @@ class NanoSettings(_Overlayable):
 
 
 class HiggsSettings(_Overlayable):
-    """Where Higgs TTS 3 is on this machine, for `mvs-sp serve-higgs`; every path belongs in playbook.local.json."""
+    """Where Higgs TTS 3 is on this machine; every path belongs in playbook.local.json. `mvs-sp serve-higgs` runs the whole model on
+    an NVIDIA card or a Mac's chip; with `server_program` set, the model server speaks its 8-bit build on the processor itself."""
 
     python: str = ""                                          # the Python of an environment that holds torch and transformers
     models_dir: str = ""                                      # the Hugging Face folder that holds the model's files
     voice_dir: str = ""                                       # `<voice>.wav` and `<voice>.txt` (its transcript) of each voice
-    device: str = "cuda"                                      # the chip it runs on: `cuda` (an NVIDIA card) or `mps` (a Mac's)
+    device: str = "cuda"                                      # the chip `serve-higgs` runs on: `cuda` (an NVIDIA card) or `mps` (a Mac's)
+    # audio.cpp's `audiocpp_server` (its portable build runs on every x86 processor); empty: this server starts no Higgs itself
+    server_program: str = ""
 
 
 class PocketEnglishSettings(_Overlayable):

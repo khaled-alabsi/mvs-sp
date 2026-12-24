@@ -98,10 +98,26 @@ scripts/build_zonos3_processor.sh ~/zonos3
 
 It reads the same 1.2 GB of files as on a Mac. An AMD Ryzen 9 6900HX spoke 7.6 s of speech in 4.3 s, and took 11 s for the first line.
 
+### The Arabic voice Higgs TTS 3 on a processor
+
+A Linux computer with an x86 processor speaks the 8-bit build of Higgs TTS 3 without a graphics card.
+
+1. Unpack the portable processor build of [audio.cpp 0.9.9](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.9), named
+   `audio-v0.9.9-bin-ubuntu-x64-cpu-portable.tar.gz`. The build without "portable" in its name stops on many processors.
+2. Put a recording of the voice, `arabic-thaddeus.wav`, and the words it says, `arabic-thaddeus.txt`, into a folder of your own. About
+   5 seconds of speech are enough. Copy a person's voice only with their consent.
+3. In `settings/playbook.local.json`, set `narration.higgs.serverProgram` to the path of `audiocpp_server` and `narration.higgs.voiceDir` to
+   that folder.
+4. Run `.venv/bin/mvs-sp setup-model-server --models higgs` to download the model, 5.1 GB.
+
+The voice takes 6.9 GB of memory while it speaks, and the server frees its other models first. An AMD Ryzen 9 6900HX needs about 4.7 s for
+each second of speech. When it does not start, read `.cache/higgs-server.log`. Its licence allows videos with a credit line and asks for a
+commercial licence when you offer the voice as a service, as `GET /v1/models/higgs` says.
+
 ## Run it in a container
 
-The image is for a Linux computer with an x86 processor and no NVIDIA card. It holds the program and the packages of six models: ZONOS3-Mini,
-Whisper small, Stable Audio 3 small-music, 4xNomos8kDAT, BEN3 and FLUX.2 klein. The models themselves come from a folder you mount:
+The image is for a Linux computer with an x86 processor and no NVIDIA card. It holds the program and the packages of seven models: ZONOS3-Mini,
+Higgs TTS 3, Whisper small, Stable Audio 3 small-music, 4xNomos8kDAT, BEN3 and FLUX.2 klein. The models themselves come from a folder you mount:
 
 ```bash
 docker run -d -p 127.0.0.1:8791:8791 -v ~/mvs-models:/models:ro ghcr.io/khaled-alabsi/mvs-sp:processor
@@ -111,6 +127,8 @@ docker run -d -p 127.0.0.1:8791:8791 -v ~/mvs-models:/models:ro ghcr.io/khaled-a
 | --- | --- |
 | `zonos3-mini/gguf/` | ZONOS3-Mini's `backbone-ptq.gguf`, `zac-keep2.gguf`, `spk-encoder.gguf` and `steer.gguf` |
 | `flux2-klein-4b-gguf/` | FLUX.2 klein's `flux-2-klein-4b-Q4_0.gguf` (from `leejet/FLUX.2-klein-4B-GGUF`), `Qwen3-4B-Q4_K_M.gguf` (from `unsloth/Qwen3-4B-GGUF`) and `flux2-vae.safetensors` (from `Comfy-Org/flux2-klein-4B`, in `split_files/vae/`), 5.3 GB from Hugging Face |
+| `higgs-tts-3-gguf/` | Higgs TTS 3's `higgs-audio-v3-tts-4b-q8_0.gguf` (from `audio-cpp/audio.cpp-gguf`, in `Higgs-Audio-v3-TTS-4B-GGUF/`), 5.1 GB from Hugging Face |
+| `higgs-voices/` | the recording Higgs copies, `arabic-thaddeus.wav`, and its words, `arabic-thaddeus.txt` |
 | the rest | what `mvs-sp setup-model-server` puts into its models folder |
 
 **Drawing takes minutes on a processor.** FLUX.2 klein draws there with stable-diffusion.cpp, at 512 pixels on the longer side at most, and the

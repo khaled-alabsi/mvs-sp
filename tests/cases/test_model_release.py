@@ -10,6 +10,7 @@ import sys
 
 from support import harness
 
+from models.child_server import ChildServer
 from services import background_removal_service
 from services import chatterbox_speech_service
 from services import image_generation_service
@@ -220,7 +221,7 @@ class _StandInProcess:
 def test_the_zonos3_server_counts_as_in_memory_while_its_process_runs_and_a_release_ends_it():
     saved = zonos3_speech_service._running_server
     process = _StandInProcess()
-    zonos3_speech_service._running_server = zonos3_speech_service._RunningServer(process=process, port=1, ready_line="")
+    zonos3_speech_service._running_server = ChildServer(process=process, port=1, ready_line="")
     counter = _MemoryCounter()
     try:
         harness.check("a running server is in memory", zonos3_speech_service.is_zonos3_loaded() is True)

@@ -14,22 +14,21 @@ import atexit
 import base64
 import io
 import os
-import socket
-import subprocess
 import sys
 import threading
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import soundfile
 
 import config
+from models.child_server import ChildServer
 from models.model_endpoint import ModelEndpointSpec
 from models.model_endpoint_errors import ModelEndpointError
 from models.server_launch_settings import ServerLaunchSettings
 from models.speech_request import SpeechRequest
 from services import chatterbox_speech_service
+from services import child_server_service
 from services import device_service
 from services import memory_release_service
 from services import model_endpoint_client
@@ -66,7 +65,6 @@ CUDA_LM_FOLDER = "lm/zonos3_mini"
 SERVER_LOG_PATH = config.PLAYBOOK_ROOT / ".cache" / "zonos3-server.log"   # what the child server printed
 SERVER_START_LIMIT_S = 300                                    # loading the model took 10 s; the limit covers a slow disk
 REQUEST_TIMEOUT_S = 600
-SERVER_STOP_LIMIT_S = 60
 CARD_ERROR_WORD = "CUDA"                                      # in every error PyTorch gives for the card ("CUDA error: out of memory")
 MODEL_FILE_LIST = ("gguf/backbone-ptq.gguf", "gguf/zac-keep2.gguf", "gguf/spk-encoder.gguf", "gguf/steer.gguf")
 REFERENCE_FILE_LIST = ("gguf/zac-encoder.gguf", "gguf/ssl-teacher.gguf")   # copying a voice by `reference` needs these too
@@ -80,18 +78,7 @@ class Zonos3Unavailable(RuntimeError):
     """ZONOS3-Mini cannot speak this line: the message says why in plain words."""
 
 
-@dataclass
-class _RunningServer:
-    """Zyphra's server as this process started it: its process, its address and what its output said."""
-
-    process: subprocess.Popen
-    port: int
-    ready_line: str                                           # the words of its output that say it is up
-    is_ready: bool = False
-    settled_event: threading.Event | None = None              # set when the ready line came, or the output ended
-
-
-_running_server: _RunningServer | None = None
+_running_server: ChildServer | None = None
 _start_lock = threading.Lock()
 
 
@@ -306,50 +293,18 @@ def build_processor_launch(port: int) -> ServerLaunchSettings:
                                 ready_line=PROCESSOR_READY_LINE)
 
 
-def _find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-
-        return probe.getsockname()[1]
-
-
-def _copy_server_output(server: _RunningServer,
-                        log_path: Path) -> None:
-    """Copy the server's output into `log_path` line by line, and settle the server's start at its ready line or its end."""
-
-    try:
-        with log_path.open(mode="w", encoding="utf-8") as log_file:
-            for line in server.process.stdout:
-                try:
-                    log_file.write(line)
-                    log_file.flush()
-                except OSError:
-                    pass                      # keep draining the pipe: a full pipe would freeze the server
-                if server.ready_line in line:
-                    server.is_ready = True
-                    server.settled_event.set()
-    finally:
-        server.settled_event.set()           # a log file that cannot be written must not leave the start waiting
-
-
 def stop_server() -> None:
     """End the child server this process started, if one runs."""
 
     global _running_server
     server, _running_server = _running_server, None
-    if server is None or server.process.poll() is not None:
-        return
-    server.process.terminate()
-    try:
-        server.process.wait(timeout=SERVER_STOP_LIMIT_S)
-    except subprocess.TimeoutExpired:
-        server.process.kill()
+    child_server_service.stop_child_server(server=server)
 
 
 def is_zonos3_loaded() -> bool:
     """Is the ZONOS3-Mini server this process started running?"""
 
-    return _running_server is not None and _running_server.process.poll() is None
+    return child_server_service.is_child_server_running(server=_running_server)
 
 
 def _are_files_fetched() -> bool:
@@ -376,12 +331,12 @@ def release_zonos3() -> None:
     memory_release_service.release_unused_memory()
 
 
-def _start_server() -> _RunningServer:
+def _start_server() -> ChildServer:
     """Start the ZONOS3-Mini server this computer can run (Zyphra's on a Mac, the program's on an NVIDIA card) on the model's
     files and wait until it says it is ready."""
 
     backend = find_backend()
-    port = _find_free_port()
+    port = child_server_service.find_free_port()
     if backend == CUDA_BACKEND:
         launch = build_cuda_launch(port=port)             # first: a missing Python is said before 10.3 GB are fetched
         fetch_cuda_files_if_missing()
@@ -394,16 +349,10 @@ def _start_server() -> _RunningServer:
         fetch_files_if_missing()
         launch = build_mlx_launch(port=port)
         needs_hint = "it needs the model's packages: `pip install -e \".[host]\"`"
-    process = subprocess.Popen(args=launch.command, env=launch.environment, cwd=launch.working_dir, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    server = _RunningServer(process=process, port=port, ready_line=launch.ready_line, settled_event=threading.Event())
-    log_path = SERVER_LOG_PATH
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    threading.Thread(target=_copy_server_output, kwargs={"server": server, "log_path": log_path}, daemon=True).start()
-    server.settled_event.wait(timeout=SERVER_START_LIMIT_S)
-    if not server.is_ready:
-        process.kill()
-        raise Zonos3Unavailable(f"the ZONOS3-Mini server did not come up (see {log_path}); {needs_hint}")
+    server = child_server_service.start_child_server(launch=launch, port=port, log_path=SERVER_LOG_PATH,
+                                                     start_limit_s=SERVER_START_LIMIT_S)
+    if server is None:
+        raise Zonos3Unavailable(f"the ZONOS3-Mini server did not come up (see {SERVER_LOG_PATH}); {needs_hint}")
     atexit.register(stop_server)
 
     return server
@@ -414,7 +363,7 @@ def find_server_url() -> str:
 
     global _running_server
     with _start_lock:
-        if _running_server is None or _running_server.process.poll() is not None:
+        if not is_zonos3_loaded():
             _running_server = _start_server()
 
         return f"http://127.0.0.1:{_running_server.port}"

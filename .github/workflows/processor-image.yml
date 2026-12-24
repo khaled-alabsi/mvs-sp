@@ -88,6 +88,13 @@ jobs:
           import sys; sys.path.insert(0, 'src')
           from services import zonos3_speech_service
           zonos3_speech_service.fetch_files_if_missing()"
+      # it reads its libraries and its processor code from its own folder; with no model file it stops at the missing file
+      - name: The Arabic voice's program runs on this processor
+        run: |
+          said=$(docker exec provider /opt/audiocpp/audiocpp_server --no-ui --backend cpu --family higgs_audio_tts \
+            --model /none.gguf --model-id higgs --task clon 2>&1 || true)
+          echo "$said"
+          echo "$said" | grep -q "/none.gguf"
       - name: The drawing program runs on this processor
         run: |
           docker exec -e LD_LIBRARY_PATH=/opt/drawing provider /opt/drawing/sd-cli --help > help.txt 2>&1 || true

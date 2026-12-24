@@ -301,7 +301,7 @@ def build_model_change_reply(request: RouteRequest,
                              device: HostDeviceSpec,
                              model_lock: threading.Lock) -> RouteReply:
     """Give me the answer of `PATCH /v1/models/{id}`: with `{"loaded": true}` the model is loaded after the other loaded
-    models of its kind are freed (not with `"keep_others": true`), with `{"loaded": false}` it is freed, all while no other
+    models of its kind, and any that has no room beside it, are freed (not with `"keep_others": true`), with `{"loaded": false}` it is freed, all while no other
     request holds a model; the answer is the model's record with `"unloaded"`, the ids that were freed. HTTP 404 for an id
     the server does not serve, 400 for a wrong body, 503 for a model this machine lacks or cannot run (to load it), 409 for
     a model whose memory the server does not control."""
@@ -329,7 +329,8 @@ def build_model_change_reply(request: RouteRequest,
     with model_lock:
         if is_loaded_wanted:
             other_list = [other for other in handles.residency_dict.values()
-                          if other.kind == residency.kind and other.model_id != model_id
+                          if (other.kind == residency.kind or other.needs_room or residency.needs_room)
+                          and other.model_id != model_id
                           and other.memory_control == SERVER_CONTROL and other.is_loaded()]
             to_free_list = [] if is_keeping_others else other_list
             to_keep_list = [residency, *other_list] if is_keeping_others else []

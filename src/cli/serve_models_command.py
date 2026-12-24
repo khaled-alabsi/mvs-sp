@@ -29,6 +29,7 @@ from services import image_generation_service
 from services import ming_speech_service
 from services import model_facts_service
 from services import music_generation_service
+from services import higgs_program_service
 from services import higgs_speech_service
 from services import nano_speech_service
 from services import photo_upscale_service
@@ -148,6 +149,23 @@ def _build_image_residency(spec: ImageModelSpec,
                               keep=functools.partial(image_generation_service.keep_image_model, name=spec.name))
 
 
+def _build_higgs_residency() -> ModelResidencySpec:
+    """Give me the residency of Higgs TTS 3: its 8-bit build on the processor is this server's to start and end, and it takes most
+    of such a computer's memory; anywhere else a person starts its server."""
+
+    if higgs_speech_service.is_spoken_by_this_server():
+        return ModelResidencySpec(model_id="higgs", kind="speech", memory_control=model_residency.SERVER_CONTROL,
+                                  is_loaded=higgs_program_service.is_higgs_loaded, load=higgs_program_service.load_higgs,
+                                  unload=higgs_program_service.release_higgs, needs_room=True,
+                                  load_note="Higgs runs as a server program of its own that this server starts and ends; every "
+                                            "other model is freed first")
+
+    return ModelResidencySpec(model_id="higgs", kind="speech", memory_control=model_residency.OTHER_PROGRAM_CONTROL,
+                              is_loaded=lambda: None,
+                              load_note="Higgs runs in a separate server program (`mvs-sp serve-higgs`) that this server cannot "
+                                        "load or free")
+
+
 def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec]:
     """Give me what the server does about each model's place in memory, by the model's id: the models it holds itself can
     be loaded and freed, the ones that run as a program of their own cannot, and Nano is another program's."""
@@ -192,10 +210,7 @@ def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec
                            is_loaded=lambda: None,
                            load_note="Nano runs in a separate server program (`mvs-sp serve-nano`) that this server cannot "
                                      "load or free"),
-        ModelResidencySpec(model_id="higgs", kind="speech", memory_control=model_residency.OTHER_PROGRAM_CONTROL,
-                           is_loaded=lambda: None,
-                           load_note="Higgs runs in a separate server program (`mvs-sp serve-higgs`) that this server cannot "
-                                     "load or free"),
+        _build_higgs_residency(),
         ModelResidencySpec(model_id=transcription_service.TRANSCRIPTION_MODEL, kind="transcription",
                            memory_control=server_control, is_loaded=transcription_service.is_whisper_loaded,
                            load=transcription_service.load_whisper, unload=transcription_service.release_whisper),

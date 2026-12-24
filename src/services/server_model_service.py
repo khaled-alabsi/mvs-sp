@@ -26,6 +26,7 @@ from models.server_model_spec import ServerModelSpec
 from services import asset_fetch_service
 from services import background_removal_service
 from services import chatterbox_speech_service
+from services import higgs_program_service
 from services import image_generation_service
 from services import music_generation_service
 from services import photo_upscale_service
@@ -60,7 +61,8 @@ def list_server_models(platform_name: str = sys.platform) -> list[ServerModelSpe
     """Give me every model the model server can install on this system: the allowed image models (an mflux one only on
     macOS, where Apple's MLX runs), BEN3, 4xNomos8kDAT, on macOS Molmo 3 and Unlimited SVG, which run on MLX too, Chatterbox's
     voice, VelvetVoice's voice, which runs on the processor, the six music models, Vidu S3 Avatar, the two video models and Demucs, each of which the
-    server lists as unavailable on a machine that cannot run it, and the small voices Kokoro and Piper, which run everywhere."""
+    server lists as unavailable on a machine that cannot run it, the small voices Kokoro and Piper, which run everywhere, and the
+    8-bit Higgs TTS 3 where the settings name the program that speaks it."""
 
     is_mac = platform_name == "darwin"
     image_spec_list = [spec for spec in image_generation_service.MODEL_LIST if spec.runner != "mflux" or is_mac]
@@ -71,11 +73,12 @@ def list_server_models(platform_name: str = sys.platform) -> list[ServerModelSpe
                                         is_gated=spec.is_gated)
                         for spec in image_spec_list]
     mlx_model_list = [pointing_service.MOLMO3_MODEL, svg_drawing_service.UNLIMITED_SVG_MODEL] if is_mac else []
+    higgs_model_list = [higgs_program_service.HIGGS_MODEL] if higgs_program_service.is_set_up() else []
 
     return [*image_model_list, background_removal_service.BEN3_MODEL, photo_upscale_service.NOMOS_MODEL, *mlx_model_list,
             chatterbox_speech_service.CHATTERBOX_MODEL, velvet_speech_service.VELVETVOICE_MODEL, *music_generation_service.MUSIC_MODEL_LIST,
             vidu_avatar_service.VIDU_AVATAR_MODEL, *video_generation_service.VIDEO_MODEL_LIST,
-            voice_split_service.DEMUCS_MODEL, *small_voice_service.SETUP_MODEL_LIST]
+            voice_split_service.DEMUCS_MODEL, *small_voice_service.SETUP_MODEL_LIST, *higgs_model_list]
 
 
 def _list_repositories(model: ServerModelSpec) -> list[tuple[str, tuple[str, ...]]]:

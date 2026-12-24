@@ -12,6 +12,7 @@ from pathlib import Path
 import config
 from models.image_model_spec import ImageModelSpec
 from models.server_model_spec import ServerModelSpec
+from services import higgs_program_service
 from services import image_generation_service
 from services import models_folder_service
 from services import music_generation_service
@@ -76,8 +77,8 @@ def find_files_size_bytes(path_list: list[Path]) -> int | None:
 
 
 def _list_local_files(model_id: str) -> list[Path] | None:
-    """Give me the files of the models that sit outside the Hugging Face cache (Kokoro, Piper and ZONOS3-Mini keep their
-    files in folders of their own), or None for a model that sits in it."""
+    """Give me the files of the models that sit outside the Hugging Face cache (Kokoro, Piper, ZONOS3-Mini and the 8-bit Higgs keep
+    their files in folders of their own), or None for a model that sits in it."""
 
     if model_id == "kokoro":
         return [tts_service.KOKORO_MODEL, tts_service.KOKORO_VOICES]
@@ -85,6 +86,8 @@ def _list_local_files(model_id: str) -> list[Path] | None:
         return sorted(tts_service.PIPER_DIR.glob("*.onnx*"))
     if model_id == zonos3_speech_service.ZONOS3_ENGINE:
         return [zonos3_speech_service.find_model_dir() / Path(name).name for name in zonos3_speech_service.MODEL_FILE_LIST]
+    if model_id == higgs_program_service.HIGGS_NAME and higgs_program_service.is_set_up():
+        return [higgs_program_service.find_model_path()]
 
     return None
 
@@ -139,9 +142,12 @@ def _build_engine_facts(model_id: str) -> dict:
     details = {}
     if "conditions" in engine_facts or "credit_line" in engine_facts:    # a voice whose weights come with conditions or a credit
         details = {"conditions": engine_facts.get("conditions"), "credit_line": engine_facts.get("credit_line")}
+    memory_gb = engine_facts.get("memory_gb")
+    if model_id == higgs_program_service.HIGGS_NAME and higgs_program_service.is_set_up():   # measured for its 8-bit build only
+        memory_gb = higgs_program_service.MEMORY_GB
 
     return {"name": engine_facts["full_name"], "maker": engine_facts["maker"], "licence": engine_facts["licence"],
-            "memory_gb": engine_facts.get("memory_gb"), "seconds_per_item": None, "details": details}
+            "memory_gb": memory_gb, "seconds_per_item": None, "details": details}
 
 
 def list_model_id_list() -> list[str]:
