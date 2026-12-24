@@ -128,10 +128,30 @@ export function buildBeetle({renderer, song, random, study = ""}) {
     return high;
   };
 
+  // what a foot stands on: the wheel with its true steep wall, and the heap with the coins that lie on it
+  const WALL = CLIMB.radius * 1.1 + 0.2;
+  const footing = (x, z) => {
+    let high = 0;
+    for (const at of climbs) if (Math.hypot(x - at.x, z - at.z) < WALL) high = CLIMB.high + 0.14;
+    for (const at of heaps) { const heap = heapHeight(x - at.x, z - at.z); high = Math.max(high, heap + Math.min(0.3, heap)); }
+    return high;
+  };
+  // no foot stands on the wheel's edge or right beside its wall
+  const settle = (spot) => {
+    for (const at of climbs) {
+      const far = Math.hypot(spot.x - at.x, spot.z - at.z), inner = WALL - 1.6, outer = WALL + 2;
+      if (far > inner && far < outer) {
+        const to = (far < (inner + outer) / 2 ? inner : outer) / far;
+        spot.set(at.x + (spot.x - at.x) * to, spot.y, at.z + (spot.z - at.z) * to);
+      }
+    }
+    return spot;
+  };
+
   // ---------- the beetle ----------
   const beetle = buildBody();
   scene.add(beetle.group);
-  const gait = buildGait(beetle, pathAt);
+  const gait = buildGait(beetle, pathAt, {settle, heightAt: footing});
   const tagUnder = meshOf(new THREE.PlaneGeometry(13, 19.5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({map: tagPicture(5), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.75}));
   scene.add(tagUnder);
 
@@ -431,9 +451,10 @@ export function buildBeetle({renderer, song, random, study = ""}) {
   halls.roof.props.add(lastTag, grass);
 
   // ---------- the two equalizers: stacks of coins along both sides, and the price drums ----------
-  const STACK = 18;
-  const stacks = [0, 1].map((kind) => new THREE.InstancedMesh(coinShape(1.05, 0.34, 24), kind ? leafTops : coinTops, 32 * STACK));
-  const cups = new THREE.InstancedMesh(turned([[0, 0], [1.45, 0], [1.45, 0.3], [1.2, 0.5], [0, 0.5]], 24), metals.brass, 64);
+  // each stack has its own spot on the floor, one every SPOT units of the way; the ROW spots of each side around the beetle are drawn
+  const STACK = 18, SPOT = 1.85, ROW = 48, ROW_BACK = 34;
+  const stacks = [0, 1].map((kind) => new THREE.InstancedMesh(coinShape(1.05, 0.34, 24), kind ? leafTops : coinTops, ROW * STACK));
+  const cups = new THREE.InstancedMesh(turned([[0, 0], [1.45, 0], [1.45, 0.3], [1.2, 0.5], [0, 0.5]], 24), metals.brass, ROW * 2);
   for (const mesh of [...stacks, cups]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh); }
   const drums = buildDrums(16, metals);
   scene.add(drums.group);
@@ -669,12 +690,22 @@ export function buildBeetle({renderer, song, random, study = ""}) {
     beetle.group.updateMatrixWorld();
     beetle.body.position.y = -at.bass * 0.34 * beat - crouch - (paceAt(t) > 0 ? Math.abs(Math.sin(way / 3.2 * Math.PI * 2)) * 0.12 : 0);
     beetle.body.rotation.set(pitch + Math.sin(t * 1.3) * 0.02 - (name === "swarm" ? 0.14 * open : 0), 0, roll);
+    // the great tag it rides on over the flood
+    tagUnder.visible = name === "jackpot" && share > 0.04 && share < 0.95;
+    if (tagUnder.visible) {
+      tagUnder.position.set(here.x, lift + 0.05, here.z);
+      tagUnder.rotation.set(Math.sin(t * 3.1) * 0.08 - 0.06, here.yaw + Math.sin(t * 1.7) * 0.12, Math.sin(t * 2.3) * 0.1);
+    }
+    const tagUp = V(0, 1, 0).applyEuler(tagUnder.rotation);
+    // how high the thing under a foot is: the riding tag, which rocks, or the floor, the wheel and the heap
+    const floorUnder = (world) => (tagUnder.visible
+      ? tagUnder.position.y - (tagUp.x * (world.x - tagUnder.position.x) + tagUp.z * (world.z - tagUnder.position.z)) / tagUp.y : footing(world.x, world.z));
     const rest = beetle.restFeet();
     const stands = paceAt(t) === 0 || lift - under > 0.6 || way < 0.2;
     const air = lift - Math.max(under, (front + back) / 2);
     const feet = stands ? rest.map((foot, n) => {
       // in the air the legs hang and paddle
-      if (air > 1.5 && !sitting && weighing < 0) return foot.add(V(0, 0.6 + Math.sin(t * 9 + n * 2) * 0.5, Math.sin(t * 11 + n) * 0.4));
+      if (air > 1.5 && !sitting && weighing < 0 && !tagUnder.visible) return foot.add(V(0, 0.6 + Math.sin(t * 9 + n * 2) * 0.5, Math.sin(t * 11 + n) * 0.4));
       // turning round, its feet step by threes
       if (turn > 0 && turn < 1) foot.y += Math.max(0, Math.sin(turn * Math.PI * 6 + (n % 2) * Math.PI)) * 0.9;
       // at the last tag a front foot hooks its edge
@@ -688,27 +719,27 @@ export function buildBeetle({renderer, song, random, study = ""}) {
       if (n === 0 && !kind) foot.y += Math.max(0, Math.sin(beatShare * Math.PI * 2)) * 0.8 * at.intensity;
       return foot;
     }) : gait(way).map((foot, n) => {
-      const world = foot.world.clone();
-      world.y += ground(world.x, world.z);
-      const local = beetle.group.worldToLocal(world);
+      const local = beetle.group.worldToLocal(foot.world.clone());
       if (kind === "push" && (n === 2 || n === 5)) local.z -= 1.4;
       return local;
+    });
+    // a standing foot stands on what is under it, and no foot goes below it
+    if (!sitting && !(weighing >= 0 && raised > 0)) feet.forEach((foot) => {
+      const world = beetle.group.localToWorld(foot.clone()), floorAt = floorUnder(world);
+      if (stands && (air < 0.6 || tagUnder.visible)) world.y = floorAt + foot.y;
+      else world.y = Math.max(world.y, floorAt + 0.08);
+      foot.copy(beetle.group.worldToLocal(world));
     });
     // the caught leg is pulled up to where the jaws can reach the thread
     const caught = kind === "thread" ? during(age, 0.8, 1.4, 3.6, 4.1) : 0;
     if (caught > 0) feet[3].lerp(V(3.6 + Math.sin(t * 17) * 0.25, 3.3, 7), caught);
-    beetle.setLegs(feet);
+    beetle.setLegs(feet, sitting || weighing >= 0 ? null : (point) => { const world = beetle.group.localToWorld(point.clone()); return world.y - floorUnder(world); });
     const reach = kind === "thread" ? during(age, 2.4, 3.2, 3.9, 4.6) : 0;
     beetle.head.rotation.set(-0.22 * reach + (kind === "dig" ? 0.25 * during(age, 0.2, 0.7, 3.4, 3.9) : 0), 0.62 * reach + Math.sin(t * 40) * 0.05 * during(age, 3.2, 3.3, 3.55, 3.65), 0);
     beetle.head.position.set(0, 2.25, 3.35 + reach * 0.5);
     beetle.setShell(open, Math.max(flying, name === "swarm" ? open * 0.25 : 0), t);
     beetle.setFeelers(t, at.intensity * 0.6, beat);
     beetle.setSkin(at.intensity * 0.06 + (name === "tags" ? smooth(0.68, 0.8, share) * (t - event.from) * 0.7 : 0), name === "tags" ? smooth(0.68, 0.75, share) * smooth(0.95, 0.8, share) * 0.5 : 0);
-    tagUnder.visible = name === "jackpot" && share > 0.04 && share < 0.95;
-    if (tagUnder.visible) {
-      tagUnder.position.set(here.x, lift + 0.05, here.z);
-      tagUnder.rotation.set(Math.sin(t * 3.1) * 0.08 - 0.06, here.yaw + Math.sin(t * 1.7) * 0.12, Math.sin(t * 2.3) * 0.1);
-    }
 
     // ---------- the look of the moment: each hall its own light ----------
     const day = hall === "roof" ? 1 : 0;
@@ -968,7 +999,7 @@ export function buildBeetle({renderer, song, random, study = ""}) {
       good.group.visible = act?.tube === tube || !(Math.hypot(tube.x - eye.x, tube.z - eye.z) < 18 || hides(tube.x, 6, tube.z, 6) ||(freed && hides(tube.x - Math.sign(tube.x) * 8, 19, tube.z, 14)));
     }
     // the broken wheel and the burst bin stay where they fell, but never across a later view
-    brokenWheel.group.visible = kind === "wheel" || !hides(brokenWheel.group.position.x, 9, brokenWheel.group.position.z, 9);
+    brokenWheel.group.visible = kind === "wheel" || !hides(brokenWheel.group.position.x, 9, brokenWheel.group.position.z, 16);
     hopper.group.visible = kind === "pour" || !hides(hopper.group.position.x, 8, hopper.group.position.z, 8);
     // the hanging rail stays where it fell, but never across a later view
     brokenRail.group.visible = kind === "rail" || !hides(brokenRail.group.position.x, 9, brokenRail.group.position.z, 9);
@@ -978,8 +1009,9 @@ export function buildBeetle({renderer, song, random, study = ""}) {
       for (let k = 0; k <= 12 && !bars; k += 1) { const p = item.bend(mix(eye.z, B.z, k / 14)); bars = hides(p[0], p[1] + 1, p[2], 1.2); }
       item.group.visible = !bars && !name;
     }
-    // the drums stand in the first hall and the press, and go when they are in the way
-    drums.group.position.set(here.x - 27, 13, here.z + 12);
+    // the drums stand in the first hall and the press, on one spot for a whole view, and go when they are in the way
+    const drumsBy = whereAt((cut.at + until) / 2);
+    drums.group.position.set(drumsBy.x - 27, 13, drumsBy.z + 12);
     drums.group.rotation.y = Math.PI / 2 - 0.25;
     drums.group.updateMatrixWorld();
     drums.group.visible = (hall === "rails" || hall === "press") && !name && t < endFrom && eye.x - here.x > -18 && !Array.from({length: 16}, (_, n) => drums.group.localToWorld(V((n - 7.5) * 4.1, 0, 0))).some((p) => hides(p.x, p.y, p.z, 3));
@@ -992,25 +1024,30 @@ export function buildBeetle({renderer, song, random, study = ""}) {
     const showEq = name !== "jackpot" && name !== "swarm" && !away;
     for (const mesh of [...stacks, cups]) mesh.visible = showEq;
     const counts = [0, 0];
-    for (let n = 0; n < 64 && showEq; n += 1) {
-      const side_ = n < 32 ? -1 : 1, k = n % 32;
+    // the two rows stand farther out in a fight; that is settled for a whole view, so no stack ever slides
+    const rowOut = (!eventAt(cut.at + 0.05) && actAt(cut.at + 0.05)) || cut.at >= endFrom - 0.05 ? 15 : 11.5, rowFrom = Math.ceil((here.z - ROW_BACK) / SPOT);
+    for (let n = 0; n < ROW * 2 && showEq; n += 1) {
+      const side_ = n < ROW ? -1 : 1, spotAt = rowFrom + (n % ROW), k = ((spotAt % 32) + 32) % 32, own = spotAt * 2 + (n < ROW ? 0 : 1);
       // they stand lower while the machine attacks, so the fight is seen over them
       const level = clamp(song.bandAt(t, k / 31) * (1 + beat * 0.3)) * (hall === "auction" ? 0.45 : name === "tags" ? 0.6 : t >= endFrom ? 0.25 : kind ? 0.38 : 1);
-      const x = here.x + side_ * ((kind || t >= endFrom ? 15 : 11.5) + (k % 2) * 2.6), z = here.z - 22 + k * 1.85;
+      const z = spotAt * SPOT, x = pathAt(z).x + side_ * (rowOut + (k % 2) * 2.6);
       const jump = beat * level * 1.1;
-      let many = Math.max(1, Math.round(level ** 1.3 * STACK));
+      // far before and behind, a stack grows out of its cup or sinks into it, so none comes or goes at once
+      const grown = smooth(0, 5, Math.min(z - here.z + ROW_BACK, here.z - ROW_BACK + (ROW - 1) * SPOT - z));
+      let many = Math.max(1, Math.round(level ** 1.3 * STACK * grown));
       const clear = !hides(x, 1.5, z, 1.8) && !also.some((p, i) => i % 4 === 3 && Math.hypot(p.x - x, p.z - z) < 7);
       while (many > 0 && (!clear || hides(x, 0.7 + many * 0.37, z, 1.6))) many -= 1;
       one.rotation.set(0, 0, 0);
-      one.scale.setScalar(clear ? 1 : 0);
-      one.position.set(x, jump * 0.4, z);
+      one.scale.setScalar(clear ? grown : 0);
+      one.position.set(x, 0, z);
       one.updateMatrix();
       cups.setMatrixAt(n, one.matrix);
-      one.scale.setScalar(1);
+      one.scale.setScalar(Math.max(grown, 0.001));
       const which = k % 8 < 4 ? 0 : 1;
       for (let c = 0; c < many; c += 1) {
-        one.position.set(x + (hash(n * 40 + c) - 0.5) * 0.16, 0.7 + c * 0.37 + jump * (0.4 + c / many), z + (hash(n * 41 + c) - 0.5) * 0.16);
-        one.rotation.set(0, hash(c) * 6, 0);
+        // the lowest coin lies still in its cup; on a beat the ones over it hop, the higher the more
+        one.position.set(x + (hash(own * 40 + c) - 0.5) * 0.16, 0.7 * grown + c * 0.37 + jump * c / many, z + (hash(own * 41 + c) - 0.5) * 0.16);
+        one.rotation.set(0, hash(own + c) * 6, 0);
         one.updateMatrix();
         stacks[which].setMatrixAt(counts[which], one.matrix);
         colour.setHSL(0.11 - (k / 31) * 0.16 + (k / 31 > 0.69 ? 1 : 0), 0.85, c === many - 1 ? 0.62 + level * 0.3 : 0.6);
@@ -1095,7 +1132,22 @@ export function buildBeetle({renderer, song, random, study = ""}) {
       const a = gait(wayAt(t)), b = gait(wayAt(t + 0.02));
       a.forEach((foot, n) => { if (foot.stands && b[n].stands && wayAt(t + 0.02) - wayAt(t) < 1) slide = Math.max(slide, foot.world.distanceTo(b[n].world)); });
     }
-    return {slide};
+    // how far the lowest point of any foot is over the floor, the wheel, the heap or the riding tag: below 0 it is in it
+    draw(t);
+    let low = 9;
+    const at = V(), plane = V(0, 1, 0).applyEuler(tagUnder.rotation), onSeat = (t >= auction.from && t < auction.to) || actAt(t)?.kind === "weigh";
+    if (!onSeat) for (const leg of beetle.legs) {
+      leg.foot.updateWorldMatrix(true, true);
+      leg.foot.traverse((part) => {
+        const points = part.geometry?.attributes.position;
+        for (let n = 0; points && n < points.count; n += 3) {
+          at.fromBufferAttribute(points, n).applyMatrix4(part.matrixWorld);
+          const floorAt = tagUnder.visible ? tagUnder.position.y - (plane.x * (at.x - tagUnder.position.x) + plane.z * (at.z - tagUnder.position.z)) / plane.y : footing(at.x, at.z);
+          low = Math.min(low, at.y - floorAt);
+        }
+      });
+    }
+    return {slide, low};
   };
   return {draw, facts, check};
 }

@@ -322,15 +322,33 @@ export function buildBody() {
     const z = x.clone().cross(way).normalize();
     mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, way, z));
   };
-  // `feet`: where each foot's tip stands, in the group's own measure; the body's matrix says where the hips are
-  const setLegs = (feet) => {
+  // a foot lies along its way with its sole and its two hooks down, both hooks beside each other: one under the other goes into the floor
+  const layFoot = (mesh, from, to) => {
+    const way = to.clone().sub(from).normalize();
+    mesh.position.copy(from);
+    const x = way.clone().cross(V(0, 1, 0));
+    if (x.lengthSq() < 1e-6) x.set(1, 0, 0);
+    x.normalize();
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, way, x.clone().cross(way).normalize()));
+  };
+  const SOLE = 0.34;                      // how far the middle of a foot's end stands over the ground: the hooks and hairs under it need that room
+  // `feet`: where each foot stands on the ground, in the group's own measure; the body's matrix says where the hips are.
+  // `roomOver(point)`: how far a point is over what lies under it, so that a heel is never laid into an edge or a heap
+  const setLegs = (feet, roomOver = null) => {
     body.updateMatrix();
     legs.forEach((leg, n) => {
-      const hip = leg.hip.clone().applyMatrix4(body.matrix), tip = feet[n];
+      const hip = leg.hip.clone().applyMatrix4(body.matrix), tip = feet[n].clone().add(V(0, SOLE, 0));
       const out = V(tip.x - hip.x, 0, tip.z - hip.z).normalize();
-      // the ankle stands a toe's length back from the tip, a little over the ground
-      const rise = Math.max(0, 0.42 - tip.y * 0.1);
-      const ankle = tip.clone().addScaledVector(out, -leg.plan.toe * 0.82).add(V(0, rise, 0));
+      // the ankle stands exactly a foot's length back from the tip, a little higher: a foot longer than its room runs into the floor
+      let rise = Math.max(0.12, 0.36 - tip.y * 0.1);
+      const heelAt = () => tip.clone().addScaledVector(out, -Math.sqrt(leg.plan.toe ** 2 - rise ** 2)).add(V(0, rise, 0));
+      let ankle = heelAt();
+      for (let step = 0; roomOver && step < 4; step += 1) {
+        const room = roomOver(ankle);
+        if (room > 0.24) break;
+        rise = Math.min(leg.plan.toe * 0.97, rise + 0.28 - room);
+        ankle = heelAt();
+      }
       const reach = ankle.clone().sub(hip);
       const a = leg.plan.thigh, b = leg.plan.shin, far = clamp(reach.length(), Math.abs(a - b) + 0.05, a + b - 0.02);
       reach.normalize();
@@ -341,7 +359,7 @@ export function buildBody() {
       const end = hip.clone().addScaledVector(reach, far);
       point(leg.thigh, hip, knee, leg.side);
       point(leg.shin, knee, end, leg.side);
-      point(leg.foot, end, tip, leg.side);
+      layFoot(leg.foot, end, tip);
     });
   };
   // the feet at rest under a standing body
@@ -379,11 +397,13 @@ export function buildBody() {
 
 // ---------- the walk ----------
 // Three feet stand while three move. `pathAt(d)` gives {x, z, yaw} after `d` units of way; a standing foot keeps its spot on
-// the floor, so it cannot slide
-export const buildGait = (beetle, pathAt, stride = 3.2) => {
+// the floor, so it cannot slide. `settle(spot)` moves a spot a foot cannot stand on, such as an edge; `heightAt(x, z)`: how high the ground is
+export const buildGait = (beetle, pathAt, {settle = (spot) => spot, heightAt = () => 0, stride = 3.2} = {}) => {
   const spot = V(), place = (d, leg) => {
     const at = pathAt(d), cos = Math.cos(at.yaw), sin = Math.sin(at.yaw);
-    return V(at.x + leg.home.x * cos + leg.home.z * sin, 0.08, at.z - leg.home.x * sin + leg.home.z * cos);
+    const one = settle(V(at.x + leg.home.x * cos + leg.home.z * sin, 0, at.z - leg.home.x * sin + leg.home.z * cos));
+    one.y = heightAt(one.x, one.z) + 0.08;
+    return one;
   };
   return (d) => beetle.legs.map((leg) => {
     const turns = d / stride + leg.group * 0.5, phase = turns - Math.floor(turns);
@@ -391,7 +411,8 @@ export const buildGait = (beetle, pathAt, stride = 3.2) => {
     if (phase < 0.5) return {world: place(middle, leg), lift: 0, stands: true};
     const u = (phase - 0.5) * 2, from = place(middle, leg), to = place(middle + stride, leg);
     const world = spot.copy(from).lerp(to, smooth(0, 1, u)).clone();
-    world.y += Math.sin(u * Math.PI) * 0.95;
+    // going up it is lifted before it goes forward, going down it goes forward first
+    world.y = mix(from.y, to.y, to.y > from.y ? smooth(0, 0.42, u) : smooth(0.58, 1, u)) + Math.sin(u * Math.PI) * 0.95;
     return {world, lift: Math.sin(u * Math.PI), stands: false};
   });
 };
