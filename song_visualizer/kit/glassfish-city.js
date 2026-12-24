@@ -718,9 +718,20 @@ export function buildCity(shared, route, random, {fog, haze, clearX = -1e5, rain
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.Float32BufferAttribute(list.flat(2), 3));
         geometry.computeVertexNormals();
-        if (name === "ground" || name === "cap") {      // every quad of these looks up
-          const normal = geometry.attributes.normal;
-          for (let index = 0; index < normal.count; index += 1) if (name === "ground" || abs(normal.getY(index)) > 0.5) normal.setXYZ(index, 0, 1, 0);
+        if (name === "ground" || name === "cap") {
+          // Every quad of these looks up. One bank's triangles are wound the other way round, and a two-sided material
+          // turns the normal of a back face over, so those are wound again, or that bank is lit from below and black.
+          const {position, normal} = geometry.attributes;
+          for (let index = 0; index < normal.count; index += 3) {
+            const up = normal.getY(index);
+            if (name === "cap" && abs(up) <= 0.5) continue;
+            if (up < 0) {
+              const [x, y, z] = [position.getX(index + 1), position.getY(index + 1), position.getZ(index + 1)];
+              position.setXYZ(index + 1, position.getX(index + 2), position.getY(index + 2), position.getZ(index + 2));
+              position.setXYZ(index + 2, x, y, z);
+            }
+            for (let corner = index; corner < index + 3; corner += 1) normal.setXYZ(corner, 0, 1, 0);
+          }
         }
         mapByPlace(geometry, name === "ground" ? 9 : 6);
         chunk.group.add(new THREE.Mesh(geometry, ribbonMaterial[name]));

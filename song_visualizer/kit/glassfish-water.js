@@ -37,6 +37,11 @@ export function buildWater(shared, size, weirX) {
         s += (vec2(grain(p * 2.3 + now * 1.3), grain(p * 2.3 - now * 1.1 + 31.0)) - 0.5) * 0.9 * near_;
         return s * 0.13 * calm * (1.0 + kick * 1.6);
       }
+      // the colour one stretch of a canal keeps on one bank: red, blue or the warm light of the lamps
+      vec3 hueOf(float cell, float side) {
+        float which = fract(chance(vec2(cell, side)) * 7.0);
+        return which < 0.38 ? vec3(1.0, 0.1, 0.18) : which < 0.76 ? vec3(0.12, 0.38, 1.0) : vec3(1.0, 0.58, 0.16);
+      }
       // the rings a fallen drop sends out over the still face: [slope along the way out, how much of a crest is here]
       vec2 ripple(float r) {
         float sum = 0.0, crest = 0.0;
@@ -93,11 +98,18 @@ export function buildWater(shared, size, weirX) {
         if (vein || high_ > 0.0 && abs(vAt.z) <= half_ && half_ < 30.0) {
           float out2 = max(0.0, abs(vAt.z) - half_);
           float woken = smoothstep(0.0, 16.0, (headX - vAt.x) * 3.0 + 26.0 - out2);
-          float which = fract(chance(vec2(floor((vAt.x - abs(vAt.z) * 0.3) / 23.0), step(0.0, vAt.z))) * 7.0);
-          vec3 hue = which < 0.38 ? vec3(1.0, 0.1, 0.18) : which < 0.76 ? vec3(0.12, 0.38, 1.0) : vec3(1.0, 0.58, 0.16);
+          // one colour flows into the next along the canal and from bank to bank, with a border the current keeps moving
+          float drift_ = grain(vAt.xz * 0.13 + vec2(-now * 0.12, 0.0)) - 0.5;
+          float along = (vAt.x - abs(vAt.z) * 0.3) / 23.0 + drift_ * 1.3;
+          float bank = smoothstep(-0.7, 0.7, vAt.z / max(half_, 1.0) + drift_ * 1.6);
+          float cell = floor(along), over = smoothstep(0.1, 0.9, fract(along));
+          vec3 hue = mix(mix(hueOf(cell, 0.0), hueOf(cell + 1.0, 0.0), over), mix(hueOf(cell, 1.0), hueOf(cell + 1.0, 1.0), over), bank);
           hue = mix(hue, vec3(0.55, 0.18, 1.0), violet);
-          float run = 0.6 + 0.4 * sin(out2 * 0.5 + vAt.x * 0.3 - now * 6.0);
-          colour += hue * woken * (0.2 + 0.2 * run * run + kick * 0.14) * (vein ? 1.0 + high_ * 0.6 : high_ * 0.7);
+          float run = 0.6 + 0.4 * sin(out2 * 0.5 + vAt.x * 0.3 - now * 6.0 + drift_ * 9.0);
+          // the light lies on moving water: long streaks and small glints, never an even coat
+          float streak = grain(vec2(vAt.x * 0.22 - now * 1.5, vAt.z * 0.9) + slope * 3.0) * 0.65 + grain(vAt.xz * vec2(0.8, 2.6) + vec2(-now * 2.2, slope.y * 6.0)) * 0.35;
+          float lies = vein ? 0.7 + 0.6 * streak : 0.12 + 1.5 * streak * streak;
+          colour += hue * lies * woken * (0.2 + 0.2 * run * run + kick * 0.14) * (vein ? 1.0 + high_ * 0.6 : high_ * 0.7);
           // from high up the veins show even before they wake
           if (vein) colour += vec3(0.035, 0.19, 0.29) * high_ * (1.0 - woken * 0.6);
         }

@@ -319,7 +319,7 @@ export function buildGlassfish({renderer, song, random}) {
         const [back, now] = [route.red(t - 1.0), route.red(t - 0.3)];
         look(centre + (back[0] - centre) * 1.25, back[1] + 8, back[2] * 1.25, mix(centre, now[0], 0.55), now[1], now[2] * 0.55, 62, 0.14);
       } else if (u < 0.78) look(centre + 12 - (u - 0.5) * 30, 62, 32, centre, 12, 2, 57, (u - 0.5) * 0.8);
-      else look(centre - 42 + (u - 0.78) * 20, 11, 30, centre, 24, 0, 62);
+      else look(centre - 42 + (u - 0.78) * 20, 19, 30, centre, 24, 0, 62);      // above the roof gardens, whose beams stood before the lens
     },
     heart: (t, u) => {
       if (u < 0.25) look(heartX - 36 + u * 20, 22 - u * 12, 20, heartX, -3, 0, 56);
