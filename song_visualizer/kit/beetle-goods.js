@@ -129,10 +129,12 @@ const makers = {
         sprite.scale.setScalar(0.06 + hash(n + 91) * 0.2 * smooth(0, 0.2, s));
       });
       floodMesh.visible = spray.visible = free > 0.05;
-      floodMesh.position.set(place.x, mix(-0.5, 1.5, smooth(0.1, 1, free)), place.z);
+      floodMesh.position.set(place.x, mix(-0.5, 0.5, smooth(0.1, 1, free)), place.z);
       for (let n = 0; n < floodSpot.count; n += 1) {
         const x = floodRest[n * 3], z = floodRest[n * 3 + 2], far = Math.hypot(x, z);
-        floodSpot.setY(n, (Math.sin(far * 0.55 - t * 5) * 0.55 * Math.exp(-far / 40) + Math.sin(x * 0.5 + t * 2) * Math.sin(z * 0.4 - t * 2.6) * 0.3) - smooth(32, 45, far) * 2.4);
+        // shallow where the beetle walks: deeper water hides its shins, and its feet then seem to lie loose beside it
+        const high = mix(1, 0.45, smooth(1, 6, far));
+        floodSpot.setY(n, (Math.sin(far * 0.55 - t * 5) * 0.55 * Math.exp(-far / 40) + Math.sin(x * 0.5 + t * 2) * Math.sin(z * 0.4 - t * 2.6) * 0.3) * high - smooth(36, 45, far) * 2.4);
       }
       floodSpot.needsUpdate = true;
       flood.computeVertexNormals();
