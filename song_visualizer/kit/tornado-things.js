@@ -40,23 +40,29 @@ export function buildThings(light, line, random) {
 // Fish of light that climb in the spire of water, and the drops it lets go when it breaks
 export function buildLakeLife(light, line, random) {
   const group = new THREE.Group(), own = {uLine: line.uLine, uSide: line.uSide, uTurn: line.uTurn, uShow: {value: 0}, uFall: {value: -1}, uSize: {value: 1080}}, uniforms = {...light, ...own};
-  const COUNT = 90, card = new THREE.InstancedBufferGeometry(), seed = new Float32Array(COUNT * 4).map(() => random()), bend = [], index = [];
+  const COUNT = 46, card = new THREE.InstancedBufferGeometry(), seed = new Float32Array(COUNT * 4).map(() => random()), bend = [], index = [];
   for (let n = 0; n <= 8; n += 1) { bend.push(n / 4 - 1, -1, 0, n / 4 - 1, 1, 0); if (n < 8) index.push(n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2); }
   card.setAttribute("position", new THREE.Float32BufferAttribute(bend, 3));
   card.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seed, 4));
   card.setIndex(index);
   card.instanceCount = COUNT;
-  const fish = new THREE.Mesh(card, new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  const fish = new THREE.Mesh(card, new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `${GLSL_LINE} attribute vec4 aSeed; uniform float uTurn, uShow, uTime; varying vec2 vUv; varying float vSeed, vS;
       vec3 placeOf(float s, float turn, float far) { vec3 at, across, other; float wide; lineAt(s, at, wide, across, other); return at + (across * cos(turn) + other * sin(turn)) * wide * far; }
       void main() { float s = fract(aSeed.x + uTurn * (0.02 + 0.02 * aSeed.y)), turn = aSeed.z * 6.283 + uTurn * (0.8 + 0.5 * aSeed.y), far = 0.35 + 0.6 * aSeed.w; vS = s; vSeed = aSeed.y; vUv = position.xy;
-        vec3 at = placeOf(s, turn, far), ahead = normalize(placeOf(min(s + 0.01, 1.0), turn + 0.12, far) - at), toEye = normalize(cameraPosition - at), up = normalize(cross(toEye, ahead)); float size = 0.8 + 1.5 * aSeed.w;
-        at += ahead * position.x * size + up * (position.y * size * 0.42 + sin(position.x * 2.4 - uTime * 9.0 + aSeed.x * 40.0) * 0.14 * size * (1.0 - position.x));
+        vec3 at = placeOf(s, turn, far), ahead = normalize(placeOf(min(s + 0.01, 1.0), turn + 0.12, far) - at), toEye = normalize(cameraPosition - at), up = normalize(cross(toEye, ahead)); float size = 2.0 + 2.6 * aSeed.w * aSeed.w;
+        at += ahead * position.x * size + up * (position.y * size * 0.62 + sin(position.x * 2.4 - uTime * 9.0 + aSeed.x * 40.0) * 0.11 * size * (1.0 - position.x));
         gl_Position = uShow < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
     fragmentShader: `uniform vec3 uGlow; uniform float uShow, uKick; varying vec2 vUv; varying float vSeed, vS;
-      void main() { float x = vUv.x, y = abs(vUv.y), body = smoothstep(0.06, -0.06, y - 0.72 * sqrt(max(0.0, 1.0 - pow((x - 0.25) / 0.75, 2.0)))), tail = smoothstep(0.05, -0.05, y - (-x - 0.35) * 1.15) * step(x, -0.35) * smoothstep(-1.0, -0.85, x);
-        float shape = max(body, tail); vec3 colour = mix(uGlow, mix(vec3(1.0, 0.72, 0.4), vec3(1.0, 0.95, 0.85), vSeed), 0.6); float eye = smoothstep(0.1, 0.05, length(vec2(x - 0.68, vUv.y - 0.12)));
-        gl_FragColor = vec4(colour * shape * (0.35 + 0.65 * smoothstep(0.7, 0.1, y)) * (1.0 - eye) * uShow * (0.7 + 0.5 * uKick) * smoothstep(0.0, 0.08, vS) * smoothstep(1.0, 0.85, vS), 1.0); }`}));
+      void main() { float x = vUv.x, v = vUv.y, y = abs(v), inside = 0.5 * pow(max(0.0, 1.0 - pow((x - 0.2) / 0.76, 2.0)), 0.8) - y, body = smoothstep(-0.03, 0.03, inside);
+        // a forked tail, a long fin on her back and a small one below, all with rays
+        float fork = (-x - 0.42) * 1.5, tail = smoothstep(0.04, -0.04, y - fork) * smoothstep(-0.03, 0.03, y - (fork - 0.52)) * step(x, -0.42), back = smoothstep(0.04, -0.04, v - 0.86 + 0.75 * abs(x - 0.02)) * step(0.0, v) * smoothstep(-0.42, -0.3, x) * smoothstep(0.52, 0.4, x), below = smoothstep(0.04, -0.04, -v - 0.72 + 1.2 * abs(x + 0.02)) * step(v, 0.0);
+        float fin = max(tail, max(back, below)) * (0.45 + 0.25 * sin((x * 14.0 + v * 30.0)) ), shape = max(body, fin);
+        vec3 warm = mix(vec3(1.0, 0.36, 0.1), vec3(1.0, 0.74, 0.28), vSeed), colour = mix(warm, vec3(1.0, 0.95, 0.84), smoothstep(0.05, -0.35, v) * body);
+        // scales, a pale band behind the head, a dark eye with a spark
+        colour *= 0.78 + 0.3 * sin(x * 34.0 + sin(v * 30.0) * 1.6) * smoothstep(0.42, 0.2, x) * body; colour = mix(colour, vec3(1.0), smoothstep(0.05, 0.02, abs(x - 0.42 - v * v * 0.4)) * body * 0.7);
+        float eye = smoothstep(0.1, 0.075, length(vec2(x - 0.68, (v - 0.09) * 0.8))), spark = smoothstep(0.035, 0.02, length(vec2(x - 0.71, (v - 0.13) * 0.8))); colour = mix(colour, vec3(0.02), eye) + spark;
+        gl_FragColor = vec4(colour * (0.62 + 0.4 * smoothstep(0.0, 0.25, inside) + 0.3 * uKick) + uGlow * 0.06, shape * uShow * smoothstep(0.0, 0.08, vS) * smoothstep(1.0, 0.85, vS)); }`}));
   fish.frustumCulled = false;
   fish.renderOrder = 11.2;
 

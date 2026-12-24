@@ -68,7 +68,7 @@ export function buildTornado({renderer, song, random, study = ""}) {
   sceneList.forEach((one, number) => {
     if (one.event) return cutList.push({from: one.from, to: one.to, scene: number, view: "event", side: 1});
     const own = {birth: [["far", 1], ["low", -1]], hush: [["side", 1], ["drop", 1]], rise: [["crane", 1]], end: [["flower", 1]]}[one.kind];
-    const views = own ?? Array.from({length: Math.max(1, Math.round((one.to - one.from) / 3.9))}, () => { viewAt += 1; const name = ORDER[viewAt % ORDER.length]; return [(name === "foot" && PLACES[one.place].corn) ? "down" : (name === "low" || name === "foot") && one.place === "village" ? "crane" : name, random() < 0.5 ? -1 : 1]; });
+    const views = own ?? Array.from({length: Math.max(1, Math.round((one.to - one.from) / 3.9))}, () => { viewAt += 1; const name = ORDER[viewAt % ORDER.length]; return [(name === "foot" && PLACES[one.place].corn) ? "down" : ((name === "low" || name === "foot") && one.place === "village") || (name === "low" && one.place === "mill") ? "crane" : name, random() < 0.5 ? -1 : 1]; });
     views.forEach(([view, side], n) => cutList.push({from: n ? snap(mix(one.from, one.to, n / views.length)) : one.from, to: n === views.length - 1 ? one.to : snap(mix(one.from, one.to, (n + 1) / views.length)), scene: number, view, side}));
   });
 
@@ -101,7 +101,7 @@ export function buildTornado({renderer, song, random, study = ""}) {
   const stampList = stepList.filter((step) => FIGURES[step.name].stamps).flatMap((step) => { const first = Math.round(beatAt(step.from)); return Array.from({length: 4}, (_, n) => ({t: timeAt(first + n * 2), x: step.start.x, z: step.start.z})).filter((one) => one.t < step.to); });
   const ringList = [...strikes.map((one) => ({t: one.t, x: one.x, z: one.z, w: 0.75})), ...stampList.map((one) => ({...one, w: 1.25})), {t: hush.to, x: 6, z: 40, w: 1.5}].sort((a, b) => a.t - b.t);
 
-  const midAt = (line, s) => line.line[Math.round(s * (SAMPLES - 1))], from = V(0, 0, 0), to = V(0, 0, 0), lookAt = V(0, 0, 0), boltColour = new THREE.Color();
+  const midAt = (line, s) => line.line[Math.round(s * (SAMPLES - 1))], from = V(0, 0, 0), to = V(0, 0, 0), lookAt = V(0, 0, 0), boltColour = new THREE.Color(), ray = new THREE.Raycaster();
   const eyes = {side: [V(0, 9, 150), V(0, 47, 0)], near: [V(20, 12, 46), V(0, 26, 0)]};
 
   return {
@@ -145,7 +145,11 @@ export function buildTornado({renderer, song, random, study = ""}) {
       const world = events.set(t, now, {event, line: wind.line, things, sky, land, isStrong: strong});
       light.uFoot.value.set(wind.line.line[0].x, 0, wind.line.line[0].z);
       light.uTop.value.copy(wind.line.line[SAMPLES - 1]).setY(100);
-      things.own.uShow.value = isHush || grown < 0.9 ? 0.001 : 1;
+      // nothing is carried round while she is small or holds still
+      const carried = (1 - hushed) * (isStudy ? 1 : smooth(0.6, 0.95, grown));
+      things.own.uShow.value = carried;
+      things.visible = things.visible && carried > 0.02;
+      wind.visible = wind.visible && own.uAmount.value > 0.002;
 
       // lightning: the newest strike lives a third of a second and flickers twice
       lightning.clear();
@@ -158,6 +162,12 @@ export function buildTornado({renderer, song, random, study = ""}) {
       else if (cut.view === "drop") { const fall = clamp((t - (cut.to - 2.4)) / 2.4), y = mix(24, 0.3, fall * fall), hangs = 1 + 0.5 * smooth(0.5, 0, Math.abs(fall - 0.02)) * (fall < 0.02 ? 1 : 0); seen = {eye: V(6 + mix(1.5, 0.5, u), y + mix(-0.25, 0.75, fall), 41.6 + mix(1.9, 1.3, u)), aim: V(6 - 0.35, y + 0.1, 40), fov: 42}; drop.position.set(6, y, 40); drop.scale.set(0.34, 0.34 * (hangs * 0.75 + 0.25 + 0.12 * Math.sin(t * 21) * (1 - fall)), 0.34); }
       else if (cut.view === "flower") seen = {eye: V(Math.sin(u * 0.5) * 20, mix(70, 215, smooth(0, 0.9, u)), mix(60, 26, u)), aim: V(0, 0, 0), fov: 46, up: V(0, mix(1, 0, smooth(0, 0.5, u)), -1)};
       else seen ??= VIEWS[cut.view](u, foot, isTall, cut.side);
+      if (!isStudy && cut.view === "foot") {
+        // it follows her foot also when she leaps; on the road it looks from the field side, where no trees stand
+        const low = midAt(wind.line, 0.14);
+        seen.aim.set(low.x, low.y + 1, low.z);
+        if (part.place === "road") seen.eye.z = 2 * foot.z - seen.eye.z;
+      }
       drop.visible = !isStudy && cut.view === "drop";
       if (!isStudy && !event && PLACES[part.place].corn && part.kind !== "end" && seen.eye.z < 40 && cut.view !== "drop") seen.eye.y = Math.max(seen.eye.y, 14);
       if (!event && part.kind === "end") light.uFoot.value.set(0, 0, 0);
@@ -167,16 +177,19 @@ export function buildTornado({renderer, song, random, study = ""}) {
         const age = t - one.t;
         if (age < 0 || age > 0.42 || one.t < part.from) continue;
         const shine = Math.exp(-age * 9) * (0.65 + 0.35 * Math.cos(age * 75)) * (0.6 + 0.6 * one.s);
-        if (world.above) { flash = Math.max(flash, shine); continue; }
         const mid = midAt(wind.line, one.high);
         light.uFlashAt.value.set(mid.x, mid.y, mid.z);
         flash = Math.max(flash, shine);
+        // from within or from above the clouds only its light is seen
+        if (world.above || world.inside) continue;
         from.set(mid.x + (one.x - mid.x) * 0.25, 101, mid.z + (one.z - mid.z) * 0.4); to.set(one.x, 0, one.z);
         lightning.bolt(from, to, {seed: one.seed, wild: 0.085, wide: 0.75, colour: boltColour.copy(light.uGlow.value).lerp(new THREE.Color(1, 1, 1), 0.4).multiplyScalar(shine * 1.5), eye, steps: 64, branch: 0.8, taper: 0.5});
         // a second one runs through her own body
         const parts = 10; for (let n = 0; n < parts; n += 1) { const a = midAt(wind.line, 0.05 + 0.8 * (n / parts)), b = midAt(wind.line, 0.05 + 0.8 * ((n + 1) / parts)); from.set(a.x + Math.sin(one.seed + n * 2.4) * a.w * 0.5, a.y, a.z + Math.cos(one.seed + n * 2.4) * a.w * 0.5); to.set(b.x + Math.sin(one.seed + (n + 1) * 2.4) * b.w * 0.5, b.y, b.z + Math.cos(one.seed + (n + 1) * 2.4) * b.w * 0.5); lightning.bolt(from, to, {seed: one.seed + n, wild: 0.2, wide: 0.7, colour: boltColour.copy(light.uGlow.value).multiplyScalar(shine), eye, steps: 7, taper: 0.1}); }
       }
       lightning.finish();
+      // in the eye a glow on the beat lights what floats there
+      if (world.inside) { light.uFlashAt.value.copy(eye); flash = Math.max(flash, 0.3 + 0.35 * now.kick); }
       light.uFlash.value = flash;
       const low = Math.max(0, now.bass);
       sky.own.uRumble.value.set((Math.floor(beat / 4) * 2.1) % 6.28 - 3.14, low * low * 1.1 * (1 - hushed), (Math.floor(beat / 4 + 0.5) * 3.7) % 6.28 - 3.14, now.kick * 0.7 * (1 - hushed));
@@ -190,6 +203,19 @@ export function buildTornado({renderer, song, random, study = ""}) {
       stage.render(t, now.snare * 0.2);
     },
     facts: () => ({hush, rise, last, events: events.list, scenes: sceneList.map((one) => `${one.from.toFixed(1)} ${one.place}/${one.hour} ${one.event?.kind ?? one.kind}`), cuts: cutList.map((one) => `${one.from.toFixed(1)} ${one.view}`), steps: stepList.map((one) => `${one.from.toFixed(1)} ${one.name}`), strikes: strikes.length}),
-    check(t) { this.draw(t, song.at(t)); return {t, lens: camera.position.y, head: 1, paw: 0}; },
+    // `lens`: under 0.6 the eye is in the ground, or a house stands closer than 6 before it, or a tree closer than 3; `head`: 1 when a third of her is seen
+    check(t) {
+      this.draw(t, song.at(t));
+      camera.updateMatrixWorld();
+      const cut = cutList.findLast((one) => one.from <= t) ?? cutList[0], part = sceneList[cut.scene], eye = camera.position;
+      let lens = eye.y;
+      const site = land.visible ? land.sites[PLACES[part.place].built] : null;
+      if (site?.visible) for (const x of [-0.9, -0.45, 0, 0.45, 0.9]) for (const y of [-0.8, 0, 0.8]) { ray.setFromCamera(new THREE.Vector2(x, y), camera); const hit = ray.intersectObject(site, false)[0]; if (hit) lens = Math.min(lens, hit.distance / 10); }
+      const {aAt} = land.trees.geometry.attributes;
+      if (land.visible) for (let n = 0; n < land.trees.geometry.instanceCount; n += 1) if (eye.y < aAt.getW(n)) lens = Math.min(lens, (Math.hypot(eye.x - aAt.getX(n), eye.z - aAt.getY(n)) - aAt.getW(n) * 0.13) / 5);
+      const inside = cut.view === "drop" || part.kind === "end" || part.kind === "birth" || part.kind === "rise" || (part.event?.kind === "eye" && (t - part.from) / (part.to - part.from) > 0.17);
+      const seen = wind.line.line.filter((one) => { const at = V(one.x, one.y, one.z).project(camera); return Math.abs(at.x) < 0.96 && Math.abs(at.y) < 1 && at.z < 1; }).length / SAMPLES;
+      return {t, lens, head: inside || seen > 0.33 ? 1 : seen, paw: 0};
+    },
   };
 }

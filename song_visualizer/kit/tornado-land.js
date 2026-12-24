@@ -74,7 +74,7 @@ function buildGround(uniforms) {
         float gap = smoothstep(0.42, 0.7, fbm(vec3(p * 0.008 + uTime * 0.02, 7.0)));
         vec3 colour = lit(albedo, n, vAt, 0.35 + gap * 1.1);
         // shine of the wet ground
-        vec3 view = normalize(vAt - cameraPosition); if (uWet > 0.0) { float pool = smoothstep(0.62, 0.72, fbm(vec3(p * 0.13, 9.0))) * near; colour = mix(colour, airOf(reflect(view, vec3(0.0, 1.0, 0.0))) * 0.7, pool * uWet * (0.25 + 0.75 * pow(1.0 - abs(view.y), 4.0))); }
+        vec3 view = normalize(vAt - cameraPosition); if (uWet > 0.0) { float pool = smoothstep(0.62, 0.72, fbm(vec3(p * 0.13, 9.0))) * near; colour = mix(colour, airOf(reflect(view, vec3(0.0, 1.0, 0.0))) * 0.7, pool * uWet * (1.0 - uFlower) * (0.25 + 0.75 * pow(1.0 - abs(view.y), 4.0))); }
         // lightning that struck glows on in the ground, as a tree of thin light
         for (int k = 0; k < 4; k++) { float age = uStamps[k].z; if (age < 0.0 || age > 3.0) continue; vec2 w = p - uStamps[k].xy; float r = length(w); if (r > 34.0) continue;
           float a = atan(w.y, w.x), branch = abs(noise(vec3(cos(a) * 3.0 + float(k) * 5.0, sin(a) * 3.0, r * 0.13)) - 0.5) + abs(noise(vec3(w * 0.42, float(k) * 7.0)) - 0.5) * 0.55;
@@ -233,7 +233,7 @@ function buildSites(uniforms, random) {
   site("roadside", (builder) => { addHouse(builder, 58, -30, -0.5, {long: 12, deep: 8, high: 5, up: 4.2, number: 0}); fence(builder, -44, 8, -0.05, 14); fence(builder, 20, -12, 0.2, 10); for (let n = 0; n < 14; n += 1) builder.add(new THREE.CylinderGeometry(1.25, 1.25, 2.1, 14), {at: [-60 + random() * 40, 1.25, -20 - random() * 60], rotate: [Math.PI / 2, 0, random() * 3], colour: 0xc9a85e, made: "straw"}); });
   site("boats", (builder) => {
     for (let k = 0; k < 9; k += 1) builder.box([-64 + k * 2.4, 0.75, 38], [2.2, 0.16, 2.6], {colour: 0x8d7a62, made: "wood", rotate: [0, 0, (random() - 0.5) * 0.05]}); for (let k = 0; k < 5; k += 1) for (const s of [-1, 1]) builder.box([-63 + k * 4.6, 0.3, 38 + s * 1.2], [0.24, 1.8, 0.24], {colour: 0x5f5140, made: "wood"});
-    addHouse(builder, -84, 34, 0.9, {long: 9, deep: 6, high: 3.4, up: 3, wall: 0x7d6a55, number: 1});
+    addHouse(builder, -112, 30, 0.9, {long: 9, deep: 6, high: 3.4, up: 3, wall: 0x7d6a55, number: 1});
   });
   return sites;
 }

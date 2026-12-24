@@ -70,7 +70,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         float broad = fbm(vec3(vRound * 1.15, climb * 0.17 + vSkin * 7.0)), band = noise(vec3(vRound * 1.7 + 4.0, climb * 0.62 + vSkin * 3.0)), hair = noise(vec3(vRound * 2.4 + 9.0, climb * 2.7 + vSkin * 11.0));
         float torn = broad * 0.62 + band * 0.3 + hair * 0.2;
         float thick = smoothstep(0.4 + vSkin * 0.2, 0.72 + vSkin * 0.12, torn);
-        float facing = abs(dot(n, view)), rim = pow(1.0 - facing, 2.0);
+        float facing = abs(dot(n, view)), rim = pow(max(1.0 - facing, 0.0), 2.0);
         float edge = smoothstep(0.02, mix(0.3, 0.62, vSkin), facing);                                        // seen along itself a skin has no end, it thins away
         float alpha = thick * edge * mix(0.78, 0.42, vSkin) * min(uAmount, 1.0);
         alpha *= smoothstep(1.0, 0.86, vS) * smoothstep(0.0, 0.03, vS);
@@ -89,12 +89,13 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         }
         // seen from within: torn walls with the night between them, violet and gold light that runs round in them
         if (uEye > 0.0) {
-          float gap = smoothstep(0.34, 0.66, torn), run = pow(0.5 + 0.5 * sin(atan(vRound.y, vRound.x) * 1.0 + vS * 26.0 - uTurn * 1.6), 6.0);
-          vec3 wall = body * (uKeyCol * (0.1 + 0.75 * pow(hair * 0.5 + band * 0.6, 2.2)) + uAbove * 0.35) + (mix(uGlow, vec3(0.75, 0.42, 1.0), 0.55) * run * (0.12 + 1.1 * hair * band) + vec3(1.0, 0.6, 0.25) * smoothstep(0.42, 0.0, vS) * (0.06 + 0.5 * band * hair)) + uGlow * uFlash * (0.3 + hair);
-          colour = mix(colour, wall, uEye); alpha = mix(alpha, gap * edge * 0.6 * smoothstep(1.0, 0.9, vS), uEye);
+          float gap = smoothstep(0.52, 0.76, torn) * smoothstep(0.55, 0.7, vSkin), run = pow(0.5 + 0.5 * sin(atan(vRound.y, vRound.x) * 1.0 + vS * 26.0 - uTurn * 1.6), 6.0);
+          vec3 wall = body * (uKeyCol * (0.1 + 0.75 * pow(hair * 0.5 + band * 0.6, 2.2)) + uAbove * 0.35) + (mix(uGlow, vec3(0.75, 0.42, 1.0), 0.55) * run * (0.2 + 2.2 * hair * band) + vec3(1.0, 0.55, 0.2) * smoothstep(0.5, 0.05, vS) * (0.12 + 1.1 * band * hair)) + uGlow * uFlash * (0.3 + hair);
+          colour = mix(colour, wall, uEye); alpha = mix(alpha, gap * edge * 0.8 * smoothstep(1.0, 0.9, vS), uEye);
         }
         alpha *= smoothstep(1.5, 9.0, distance(cameraPosition, vAt));
-        if (alpha < 0.004) discard;
+        // where her line has no length a sum has no number: such a point is left out
+        if (!(alpha >= 0.004) || !(dot(colour, vec3(1.0)) < 1000.0)) discard;
         gl_FragColor = vec4(hazed(colour, vAt), alpha);
       }`});
   add(new THREE.Mesh(skin, makeSkin(true)), 10);
@@ -133,7 +134,9 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         #endif
         float dusty = smoothstep(0.62, 0.1, vS + (vSeed.x - 0.5) * 0.3);
         vec3 colour = mix(mix(vec3(0.62, 0.72, 0.85), uGlow, 0.35), uLow * 1.1, dusty * (1.0 - uClear)) * (uKeyCol * 0.8 + uAbove * 0.5 + uStrip * 0.3) + uGlow * uFlash * 0.7;
-        float alpha = sin(vShare * 3.1416) * pow(1.0 - abs(vAcross), 1.5) * (0.05 + 0.2 * vSeed.y * vSeed.y) * uAmount * smoothstep(0.98, 0.8, vS) * smoothstep(2.0, 12.0, distance(cameraPosition, vAt));
+        // at a strip's edge vAcross can pass 1 by a hair, and a power of a number below zero has no value: black pixels
+        float alpha = max(sin(vShare * 3.1416), 0.0) * pow(max(1.0 - abs(vAcross), 0.0), 1.5) * (0.05 + 0.2 * vSeed.y * vSeed.y) * uAmount * smoothstep(0.98, 0.8, vS) * smoothstep(2.0, 12.0, distance(cameraPosition, vAt));
+        if (!(alpha > 0.001)) discard;
         gl_FragColor = vec4(hazed(colour, vAt), alpha);
       }`};
   add(new THREE.Mesh(strip, new THREE.ShaderMaterial({...threadLook, defines: {BACK: 1}})), 10.5);
@@ -170,6 +173,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         vec3 body = mix(uLow, uHigh, uClear * 0.8 + 0.15) * (0.4 + puff * 0.75);
         vec3 colour = body * (uKeyCol * clamp(0.5 + dot(vOut, uKeyDir) * 0.4 - lit_ * 3.6, 0.05, 1.5) + uAbove * 0.6 + uStrip * 0.12) + uGlow * uFlash * 0.35 * puff;
         float alpha = thick * smoothstep(0.0, 0.12, vLife) * (1.0 - smoothstep(0.3, 1.0, vLife)) * 0.36 * uAmount * smoothstep(0.0, 0.5, uSkirt) * smoothstep(3.0, 16.0, distance(cameraPosition, vAt)) * smoothstep(0.0, 1.4, vAt.y);
+        if (!(alpha > 0.002) || !(dot(colour, vec3(1.0)) < 1000.0)) discard;
         gl_FragColor = vec4(hazed(colour, vAt), alpha);
       }`})), 12);
 
@@ -192,7 +196,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
       }`,
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform vec3 uLow; uniform float uClear; varying float vShow, vSeed; varying vec3 vAt;
       void main() { vec2 p = gl_PointCoord - 0.5; float a = uTime * (4.0 + vSeed * 9.0) + vSeed * 40.0; p = vec2(p.x * cos(a) - p.y * sin(a), (p.x * sin(a) + p.y * cos(a)) * 2.2);
-        if (length(p) > 0.5) discard;
+        if (length(p) > 0.5 || !(vShow > 0.004)) discard;
         vec3 earth = mix(mix(vec3(0.05, 0.035, 0.025), uLow * 0.5, vSeed), vec3(0.6, 0.8, 1.0), uClear);
         gl_FragColor = vec4(hazed(earth * (uKeyCol * 0.9 + uAbove * 0.5) + uGlow * uFlash * 0.2, vAt), vShow * 0.85); }`})), 12.5);
 
