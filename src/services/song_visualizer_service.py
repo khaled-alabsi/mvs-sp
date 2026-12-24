@@ -128,7 +128,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("houseparty", "a house is so loud that everything in it dances: cups, plants, a dog, the washing machine, the name on the bell; in loud parts "
                               "its rooms form a wheel, a tower and a ship, rings of colour light the town or the whole house jumps"),
                ("streetlamps", "two old street lamps miss the last tram and walk home through the city, dancing; in loud parts the road rises over the roofs "
-                               "through rings of green light, a thousand lamps turn as a galaxy or the houses float among the stars"))
+                               "through rings of green light, a thousand lamps turn as a galaxy or the houses float among the stars"),
+               ("oldshoes", "two worn canvas shoes walk round the world in stop motion, over hills of cloth and a sea of foil; in loud parts a fan blows "
+                            "a storm, a bridge of laces hangs from cloud to cloud or they run round a patchwork globe"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
