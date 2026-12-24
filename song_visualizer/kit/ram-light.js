@@ -12,15 +12,15 @@ export const GLSL_NOISE = `
 // `hills`: how high the land rises beside the way; `haze`: how soon the far fades
 export const LANDS = {
   meadow: {top: 0x3f8fd8, band: 0xffe6bc, low: 0x4a5a2c, high: 0x98964e, air: 0xa9c4dc, kind: 0, hills: 1.0, haze: 0.9},
-  snow: {top: 0x2f78d0, band: 0xd6ecff, low: 0xb8d0ea, high: 0xf6fbff, air: 0xb4d0f0, kind: 1, hills: 1.3, haze: 0.8},
+  snow: {top: 0x2468c4, band: 0xa8cff4, low: 0x8eacd4, high: 0xc8d8ea, air: 0x98b8e4, kind: 1, hills: 1.3, haze: 0.45},
   sunflower: {top: 0x2a8ce0, band: 0xfff0b0, low: 0x6a4a22, high: 0xa67a38, air: 0xb8c8d0, kind: 2, hills: 0.5, haze: 0.7},
-  library: {top: 0x6a2f3c, band: 0xf0a85c, low: 0x6e3a1c, high: 0xb06a34, air: 0xc09a84, kind: 3, hills: 0, haze: 0.8},
+  library: {top: 0x6a2f3c, band: 0xf0a85c, low: 0x6e3a1c, high: 0xb06a34, air: 0xdcb8a0, kind: 3, hills: 0, haze: 0.8},
   harbour: {top: 0x182a6a, band: 0xf07a5a, low: 0x39404f, high: 0x6a7080, air: 0x7a86c0, kind: 4, hills: 0, haze: 0.9},
   sea: {top: 0x0a5a9a, band: 0x4fe0d0, low: 0xb09a6a, high: 0xf0e0a8, air: 0x5ab4c8, kind: 5, hills: 0.8, haze: 1.5},
   stage: {top: 0x3a1266, band: 0xff4f8a, low: 0x3c2050, high: 0x7a3a78, air: 0x9a70c8, kind: 6, hills: 0, haze: 0.9},
   desert: {top: 0x2f7fc0, band: 0xffc98a, low: 0xc0702c, high: 0xf4b060, air: 0xc8b0a0, kind: 7, hills: 1.4, haze: 0.8},
   autumn: {top: 0x5a8ab8, band: 0xffd49a, low: 0x8a3a10, high: 0xe08a24, air: 0xc0a890, kind: 8, hills: 0.8, haze: 0.9},
-  candy: {top: 0xff8ac0, band: 0xfff0d8, low: 0xf4b8cc, high: 0xfff0f4, air: 0xe8c0d8, kind: 9, hills: 1.1, haze: 0.8},
+  candy: {top: 0xf070b4, band: 0xffd2c4, low: 0xe094b4, high: 0xe8c8d8, air: 0xd8a8cc, kind: 9, hills: 1.1, haze: 0.6},
   plain: {top: 0x5a7ac8, band: 0xffb27a, low: 0x8a7a34, high: 0xd8b860, air: 0xb8a8b8, kind: 0, hills: 0.12, haze: 0.6},
 };
 
@@ -31,7 +31,7 @@ const two = () => ({value: [new THREE.Color(), new THREE.Color()]}), pair = () =
 export const buildLight = () => ({uTime: {value: 0}, uPass: {value: 0}, uSunWay: {value: new THREE.Vector3(0.55, 0.55, -0.62).normalize()}, uSunCol: {value: new THREE.Color(0xffe2b8)}, uSunPower: {value: 1.5},
   uTop: two(), uBand: two(), uLow: two(), uHigh: two(), uAir: two(), uKind: pair(), uHills: pair(), uHazeOf: pair(),
   // how high the wall stands: over it the land behind is not seen; far below nothing when no wall parts the lands
-  uWallTop: {value: 1e4}, uParted: {value: 1}, uShadow: {value: null}, uShadowAt: {value: new THREE.Matrix4()}});
+  uWallTop: {value: 1e4}, uParted: {value: 1}, uValley: {value: 0}, uEyes: {value: [new THREE.Vector3(), new THREE.Vector3()]}, uStars: {value: [new THREE.Vector3(), new THREE.Vector3()]}, uShadow: {value: null}, uShadowAt: {value: new THREE.Matrix4()}});
 
 export function setLands(light, before, behind) {
   [LANDS[before], LANDS[behind]].forEach((land, n) => {
@@ -41,7 +41,7 @@ export function setLands(light, before, behind) {
 }
 
 export const GLSL_LIGHT = `
-  uniform float uTime, uPass, uSunPower, uWallTop, uParted, uKind[2], uHills[2], uHazeOf[2]; uniform vec3 uSunWay, uSunCol, uTop[2], uBand[2], uLow[2], uHigh[2], uAir[2]; uniform sampler2D uShadow; uniform mat4 uShadowAt;
+  uniform float uTime, uPass, uSunPower, uWallTop, uParted, uValley, uKind[2], uHills[2], uHazeOf[2]; uniform vec3 uSunWay, uSunCol, uTop[2], uBand[2], uLow[2], uHigh[2], uAir[2]; uniform sampler2D uShadow; uniform mat4 uShadowAt;
   int sideOf(float z) { return uParted > 0.5 && z > 0.0 ? 1 : 0; }
   // which land the eye sees when it looks from its place along d
   int landSeen(vec3 d) { int mine = sideOf(cameraPosition.z); if (uParted < 0.5 || d.z * cameraPosition.z >= 0.0) return mine; float y = cameraPosition.y - d.y * cameraPosition.z / d.z; return y < uWallTop ? 1 - mine : mine; }
@@ -53,7 +53,7 @@ export const GLSL_LIGHT = `
       vec2 p = d.xz / (up + 0.18);
       if (uKind[k] < 4.5 || uKind[k] > 6.5) { float puff = fbm(vec3(p * 1.1 + uTime * 0.012, 2.0)), lit_ = fbm(vec3(p * 1.1 + uTime * 0.012 + uSunWay.xz * 0.25, 2.0)); c = mix(c, mix(uAir[k] * 0.85, vec3(1.0, 0.97, 0.92), clamp(0.75 + (puff - lit_) * 3.0, 0.0, 1.0)), smoothstep(0.52, 0.72, puff) * smoothstep(0.02, 0.2, d.y) * 0.85); }
       else if (uKind[k] < 5.5) { float ray = noise(vec3(p * 1.6, uTime * 0.3)) * noise(vec3(p * 4.0 + 5.0, uTime * 0.4)); c += vec3(0.5, 1.0, 0.9) * ray * 0.5 * up; }
-      else { float beam = 0.0; for (int n = 0; n < 7; n++) { float a = float(n) * 0.9 - 2.7 + 0.5 * sin(uTime * 0.7 + float(n) * 2.0), x = atan(d.x, abs(d.z)) - a * 0.4 - (0.7 - d.y) * 0.5 * sin(float(n) * 3.0); beam += exp(-x * x * 160.0) * smoothstep(0.0, 0.2, d.y); } c += vec3(1.0, 0.7, 0.9) * beam * 0.35; }
+      else { float beam = 0.0; for (int n = 0; n < 7; n++) { float a = float(n) * 0.9 - 2.7 + 0.5 * sin(uTime * 0.7 + float(n) * 2.0), x = atan(d.x, abs(d.z)) - a * 0.4 - (0.7 - d.y) * 0.5 * sin(float(n) * 3.0); beam += exp(-x * x * 160.0) * smoothstep(0.0, 0.07, d.y); } c += vec3(1.0, 0.75, 0.6) * beam * 0.6; }
     }
     return c;
   }

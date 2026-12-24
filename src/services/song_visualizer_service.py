@@ -130,7 +130,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("streetlamps", "two old street lamps miss the last tram and walk home through the city, dancing; in loud parts the road rises over the roofs "
                                "through rings of green light, a thousand lamps turn as a galaxy or the houses float among the stars"),
                ("oldshoes", "two worn canvas shoes walk round the world in stop motion, over hills of cloth and a sea of foil; in loud parts a fan blows "
-                            "a storm, a bridge of laces hangs from cloud to cloud or they run round a patchwork globe"))
+                            "a storm, a bridge of laces hangs from cloud to cloud or they run round a patchwork globe"),
+               ("ram", "a mountain ram goes with his horns through every wall there is, stone, ice, books, clocks, and behind each lies another land; in "
+                       "loud parts he meets a wall as high as the clouds, a hundred walls in a row or runs with his whole herd"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

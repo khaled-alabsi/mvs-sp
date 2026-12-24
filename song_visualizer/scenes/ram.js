@@ -57,15 +57,15 @@ export function buildRam({renderer, song, random}) {
   lanes[7] = {x: 0, back: -1.6, late: 0, size: 1.06};
 
   // 3. the views: two or three before the blow, one or two after it
-  const PRE = ["eye", "backlow", "top", "wide", "flank"], RUN = ["horns", "track", "coming", "track2"], AFTER = ["beyond", "through", "oblique", "front"], cutList = [];
+  const PRE = ["eye", "backlow", "top", "wide", "flank"], RUN = ["horns", "track", "coming", "track2"], AFTER = ["beyond", "through", "oblique", "burst"], cutList = [];
   sceneList.forEach((one, n) => {
     const add = (from, view) => cutList.push({from, view, scene: n});
     if (one.kind === "first") { add(0, "horn"); add(snap(3.4), "name"); add(snap(first - 4.6), "flank"); add(one.start + 0.15, "horns"); add(one.hit - 0.12, "beyond"); add(snap(one.hit + 2.3), "front"); }
-    else if (one.kind === "breath") { add(one.from, "forehead"); add(snap(one.from + 4.4), "breathe"); add(one.hit - 0.9, "oblique"); add(snap(one.hit + 2.2), "front"); }
+    else if (one.kind === "breath") { add(one.from, "forehead"); add(snap(one.from + 4.4), "breathe"); add(one.hit - 0.12, "burst"); add(snap(one.hit + 2.2), "front"); }
     else if (one.kind === "wall") { add(one.from, PRE[n % PRE.length]); if (one.start - one.from > 2.3) add(snap(mix(one.from, one.start, 0.55)), PRE[(n + 2) % PRE.length]); add(one.start + 0.12, RUN[n % RUN.length]); add(one.hit - (one.isSlow ? 0.16 : 0.1), one.isSlow ? ["side", "beyond"][n % 2] : AFTER[n % AFTER.length]); if (one.to - one.hit > 2.6) add(snap(one.hit + (one.isSlow ? 1.9 : 1.6)), n % 2 ? "front" : "leave"); }
     else if (one.kind === "row") { [["rowBack", 0], ["rowHead", 2.1], ["rowTop", 5.0], ["rowAhead", 7.2], ["rowHead2", 9.7]].forEach(([view, s]) => add(one.from + s, view)); }
     else if (one.kind === "giant") { [["giantRun", 0], ["giantFoot", 2.3], ["giantUp", 4.4], ["giantFar", 6.4], ["giantChew", 9.9]].forEach(([view, s]) => add(one.from + s, view)); }
-    else if (one.kind === "herd") { [["herdFront", 0], ["herdSide", 2.5], ["herdAir", 5.0], ["herdLow", 7.1], ["herdSun", 9.2]].forEach(([view, s]) => add(one.from + s, view)); }
+    else if (one.kind === "herd") { [["herdFront", 0], ["herdSide", 2.5], ["herdAir", 5.0], ["herdLow", 8.25], ["herdSun", 9.6]].forEach(([view, s]) => add(one.from + s, view)); }
     else { add(one.from, "plainWide"); add(one.from + 2.6, "ears"); }
   });
   const cutAt = (t) => cutList.findLast((one) => one.from <= t) ?? cutList[0];
@@ -74,39 +74,41 @@ export function buildRam({renderer, song, random}) {
   const viewOf = (view, one, t, u, z, k) => {
     const s = k ? -1 : 1;      // the side it looks from
     switch (view) {
-      case "horn": return [V(mix(0.9, 1.5, u) * s, mix(1.75, 1.5, u), z + mix(1.25, 1.9, u)), V(0.1 * s, 1.5, z + 0.75), 34];
+      case "horn": return [V(mix(1.05, 1.15, u) * s, mix(1.7, 1.45, u), z + mix(0.9, 2.7, u)), V(0.1 * s, 1.5, z + 0.75), 34];
       case "name": return [V(mix(-1.4, 1.2, u), 1.5, mix(-6.4, -5.2, u)), V(0, 2.15, 0), 46];
       case "eye": return [V(1.5 * s, 1.55, z + mix(2.2, 1.8, u)), V(0.05 * s, 1.42, z + 0.85), 34];
       case "backlow": return [V(1.7 * s, 0.75, z - mix(4.0, 3.4, u)), V(-0.1, 1.5, z + 3), 48];
-      case "top": return [V(2.2 * s, 3.9, -0.6), V(0, 0.9, z + 0.4), 46];
-      case "wide": return [V(6.2 * s, 2.2, mix(-8.4, -7.6, u)), V(-0.6 * s, 1.35, mix(z, 0, 0.5)), 46];
+      case "top": return [V(2.2 * s, 3.9, -0.6), V(0, 0.9, z + 0.4), clamp(114 * Math.atan(3.0 / max(1, abs(z))), 24, 46)];
+      case "wide": return [V(6.2 * s, 2.2, mix(-8.4, -7.6, u)), V(-0.6 * s, 1.35, mix(z, 0, isTall ? 0.08 : 0.4)), 46];
       case "flank": return [V(4.7 * s, 1.35, z + mix(0.2, 0.9, u)), V(0, 1.15, z + 0.35), 37];
       case "horns": return [V(0.55 * s, 2.35, z - 1.75), V(0, 1.1, z + 5), 58];
       case "track": return [V(3.7 * s, 0.85, z + 1.7), V(0, 1.15, z + 0.4), 47];
       case "track2": return [V(2.7 * s, 1.75, z + 2.5), V(0, 1.15, z + 0.3), 50];
       case "coming": return [V(0.75 * s, 0.6, -0.55), V(0, 1.05, z), 50];
-      case "beyond": return [V(3.0 * s, 1.25, mix(6.6, 7.4, u)), V(0, 1.35, 0.4), 50];
+      case "beyond": return [V(3.4 * s, 1.25, mix(8.4, 9.0, u)), V(0, 1.35, 0.4), 42];
+      case "burst": return [V(1.1 * s, 0.5, mix(7.6, 8.6, u)), V(0, 1.7, 0), 48];
       case "through": return [V(0.35 * s, 1.95, z - 3.4), V(0, 1.05, z + 5), 58];
       case "oblique": return [V(5.4 * s, 1.95, -5.2), V(0, 1.35, 0.1), 45];
       case "side": return [V(4.6 * s, 1.5, -2.7 + 0.5 * u), V(0, 1.3, -0.1), 47];
       case "front": return [V(1.9 * s, 1.05, z + mix(4.6, 4.0, u)), V(-0.2 * s, 1.25, z), 42];
       case "leave": return [V(4.2 * s, 1.5, z + mix(2.2, 2.8, u)), V(0, 1.15, z + 0.2), 42];
       case "forehead": return [V(mix(2.5, 2.0, u) * s, 1.2, z + mix(0.2, 0.6, u)), V(0, 1.15, z + 1.05), 36];
-      case "breathe": return [V(-3.4 * s, 1.0, z - 0.9), V(0, 1.2, z + 0.9), 40];
+      case "breathe": return [V(mix(4.6, 4.0, u) * s, 1.35, z - mix(2.4, 1.8, u)), V(0, 1.35, z + 1.0), 42];
       case "rowBack": return [V(1.2, 2.5, z - 4.2), V(0, 1.4, z + 12), 54];
       case "rowHead": return [V(1.55, 1.75, z - 0.9), V(-0.25, 1.2, z + 5), 62];
-      case "rowHead2": return [V(-1.6, 1.35, z - 0.5), V(0.3, 1.35, z + 6), 66];
+      case "rowHead2": return [isTall ? V(-1.2, 1.75, z - 2.6) : V(-1.6, 1.35, z - 0.5), V(0.3, 1.35, z + 6), 66];
       case "rowTop": return [V(7.5, 8.6, z - 6), V(0, 1.5, z + 9), 50];
-      case "rowAhead": return [V(0.35, 1.5, z + mix(5.4, 4.2, u)), V(0, 1.15, z - 6), 46];
-      case "giantRun": return [V(3.4, 0.8, z - 5.5), V(0, 6.5, z + 12), 62];
+      case "rowAhead": return [V(0.6, 1.35, z + mix(4.4, 4.0, u)), V(0, 1.2, z - 6), 58];
+      case "giantRun": return [V(isTall ? 1.5 : 3.4, 0.8, z - 5.5), V(0, isTall ? 8 : 6.5, z + 12), 62];
       case "giantFoot": return [V(4.6, 1.2, z - 2.4), V(0, 1.7, z + 1.8), 44];
       case "giantUp": return [V(6.5, 0.7, -21), V(0, mix(6, 40, smooth(0, 0.8, u)), 0), 64];
       case "giantFar": return [V(mix(46, 40, u), 17, mix(-96, -88, u)), V(0, mix(40, 24, u), 0), 56];
       case "giantChew": return [V(3.0, 1.15, z + 1.2), V(-0.25, 1.35, z + 0.2), 44];
       case "herdFront": return [V(2.4, 1.0, z + mix(9.5, 7, u)), V(0, 2.0, z - 8), 46];
-      case "herdSide": return [V(21, 3.4, z + 7), V(0, 1.8, z + 1), 40];
-      case "herdAir": return [V(15, 17, z - 13), V(0, 0, z + 9), 48];
-      case "herdLow": return [V(0.9, 1.6, z + 7.5), V(0, 1.6, z - 6), 54];
+      case "herdSide": return [V(19, 7.5, z + 12), V(2, 0.6, z - 5), 40];
+      case "herdAir": return [V(17, 14, z - 33), V(0, 0, z - 3), 46];
+      // it waits behind the last wall, the ice, and the herd comes through
+      case "herdLow": return [V(1.2, 1.5, one.hits[3] + 11), V(0, 1.7, one.hits[3]), 50];
       case "herdSun": return [V(3.2, 2.0, z - 15), V(0, 4.6, z + 6), 50];
       case "plainWide": return [V(3.6, 1.3, z - 5.2), V(-0.6, 1.25, z + 9), 44];
       default: return [V(1.8, 1.45, z + mix(2.5, 2.2, u)), V(0, 1.45, z + 0.7), 34];
@@ -136,19 +138,20 @@ export function buildRam({renderer, song, random}) {
   return {
     draw(t, now) {
       const cut = cutAt(t), one = sceneList[cut.scene], next = cutList[cutList.indexOf(cut) + 1]?.from ?? song.seconds, u = clamp((t - cut.from) / (next - cut.from)), s = t - one.from, w = one.warp ? one.warp(t) : t, isWall = Boolean(one.wall), {uniforms} = wall;
+      light.uValley.value = one.kind === "herd" ? 17 : one.kind === "row" ? 8 : 0;
       setLands(light, one.before, one.behind); things.show(one.kind === "row" ? "" : one.before, one.kind === "row" ? "" : one.behind); light.uTime.value = t; light.uSunCol.value.set(SUNS[one.before]);
       light.uSunWay.value.set(one.seed[3] < 0.5 ? 0.6 : -0.6, 0.42 + 0.22 * one.seed[2], -0.62).normalize(); light.uSunPower.value = 1.5; light.uParted.value = isWall || one.kind === "giant" ? 1 : 0;
       own.uBands.value.set(now.bands.slice(0, 64)); own.uKick.value = now.kick; own.uEven.value = pulse.findLastIndex((p) => p.t <= t) + clamp(1 - now.kick); own.uBounce.value = now.kick * now.intensity;
       row.visible = one.kind === "row"; herd.show(one.kind === "herd" ? HERD : 0); wall.visible = one.kind !== "row"; more.forEach((other) => { other.visible = one.kind === "herd"; }); breath.visible = false; bird.visible = snail.visible = false;
 
       // the walls
-      uniforms.uMode.value = one.kind === "giant" ? 1 : one.kind === "herd" ? 2 : 0; uniforms.uAtZ.value = 0; wall.cloud.material.uniforms.uThick.value = 1;
+      uniforms.uMode.value = one.kind === "giant" ? 1 : one.kind === "herd" ? 2 : 0; uniforms.uAtZ.value = 0; wall.cloud.material.uniforms.uThick.value = isWall ? 0.4 - 0.33 * smooth(0.3, 1.4, w - one.hit) : 0.6;
       let extra = 0, run = 9;
       if (isWall) {
         wall.lay(one.wall, one.seedOf, {isNamed: one.kind === "first"}); const since = w - one.hit; light.uWallTop.value = wall.top; uniforms.uSince.value = since; uniforms.uHoleWide.value = 1.15 + 0.15 * one.seed[1];
         uniforms.uCrack.value = one.kind === "breath" ? 0.35 * smooth(one.hit - 8 * beat, one.hit - 7.6 * beat, t) + 0.35 * smooth(one.hit - 4 * beat, one.hit - 3.6 * beat, t) + 0.3 * smooth(one.hit - 0.3, one.hit, t) : smooth(one.start - 0.2, one.hit - 0.05, t) ** 0.8; uniforms.uCrackGlow.value = 1 - smooth(0.05, 0.6, since); uniforms.uPush.value = 0.24 * (1 - smooth(-0.3, 0, since));
       } else if (one.kind === "giant") {
-        wall.lay("stone", 77, {high: 88, big: 10}); const fall = t - one.fall; uniforms.uSince.value = fall; uniforms.uCrack.value = 2.6 * smooth(one.hit + 1.8, one.fall, t) ** 1.6 + 0.1 * smooth(one.hit, one.hit + 0.1, t); uniforms.uCrackGlow.value = 1; uniforms.uPush.value = 0.09 * (1 - smooth(-0.5, 0, fall)); light.uWallTop.value = 88 * (1 - 0.97 * smooth(0.4, 4.2, fall));
+        wall.lay("stone", 77, {high: 88, big: 10}); const fall = t - one.fall; uniforms.uSince.value = fall; uniforms.uCrack.value = 2.6 * smooth(one.hit + 1.8, one.fall, t) ** 1.6; uniforms.uCrackGlow.value = 0.6; uniforms.uPush.value = 0.09 * (1 - smooth(-0.5, 0, fall)); light.uWallTop.value = 88 * (1 - 0.97 * smooth(0.4, 4.2, fall));
       } else if (one.kind === "herd") {
         [wall, ...more].forEach((other, n) => { other.lay(["stone", "brick", "tiles", "ice"][n], 80 + n, {high: 3.0 + n * 1.1, most: 90}); const by = other.uniforms, hitAt = one.hits[n]; by.uMode.value = 2; by.uAtZ.value = hitAt; let low = one.from - 2, high = one.to + 0.5; for (let k = 0; k < 22; k += 1) { const half = (low + high) / 2; if (one.way.placeAt(half) + REACH + 0.5 + 1.6 < hitAt) low = half; else high = half; } by.uSince.value = t - low; by.uCrack.value = 0; by.uPush.value = 0.24 * (1 - smooth(-0.3, 0, t - low)); by.uCrackGlow.value = 0; });
       } else if (one.kind === "end") { wall.lay("brick", 99, {high: 0.9, most: 11}); uniforms.uSince.value = -1; uniforms.uCrack.value = 0; uniforms.uPush.value = 0; light.uWallTop.value = 0.9; }
@@ -170,8 +173,9 @@ export function buildRam({renderer, song, random}) {
         if (isWall && one.seed[2] > 0.45 && w < one.hit + 0.02) { snail.visible = true; snail.scale.setScalar(1.6); snail.position.set(1.9 * (one.seed[0] < 0.5 ? 1 : -1), wall.top + 0.05, 0.02 * s); snail.rotation.set(0, PI + 0.8 * sin(s * 0.3), 0); }
       }
 
-      // the eye
-      if (cut.view === "rowAhead") light.uSunWay.value.set(0.12, 0.2, -1).normalize(); else if (cut.view === "herdSun" || cut.view === "herdLow") light.uSunWay.value.set(0.1, 0.2, 1).normalize(); else if (one.kind === "end") light.uSunWay.value.set(-0.45, 0.24, 0.8).normalize(); else if (one.kind === "row") light.uSunWay.value.set(0.7, 0.6, -0.4).normalize();
+      // the eye; what stands on its way through this view, or between it and him, is left out for the whole view
+      [cut.from, next].forEach((when, n) => { const there = one.way.placeAt(one.warp ? one.warp(when) : when); light.uEyes.value[n].copy(viewOf(cut.view, one, when, n, there, one.seed[0] < 0.5)[0]); light.uStars.value[n].set(0, 1, there); });
+      if (one.kind === "breath") light.uSunWay.value.set(one.seed[0] < 0.5 ? -0.75 : 0.75, 0.5, -0.45).normalize(); else if (cut.view === "herdFront") light.uSunWay.value.set(0.55, 0.5, 0.6).normalize(); else if (cut.view === "rowAhead") light.uSunWay.value.set(0.12, 0.2, -1).normalize(); else if (cut.view === "herdSun" || cut.view === "herdLow") light.uSunWay.value.set(0.1, 0.2, 1).normalize(); else if (one.kind === "end") light.uSunWay.value.set(-0.45, 0.24, 0.8).normalize(); else if (one.kind === "row") light.uSunWay.value.set(0.7, 0.6, -0.4).normalize();
       const [from, to, fov] = viewOf(cut.view, one, t, u, z, one.seed[0] < 0.5), force = isWall ? max(0, w - one.hit) : one.kind === "giant" ? (t < one.fall ? max(0, t - one.hit) : max(0, 1.2 - (t - one.fall) * 0.12) * 0.2) : 9, trembling = (w > (one.hit ?? 1e9) ? 0.07 * exp(-force * 5) : 0) + (one.kind === "row" ? 0.03 : 0);
       eye.copy(from).add(spare.set(sin(t * 0.9) * 0.03 + trembling * sin(t * 71), sin(t * 1.3) * 0.025 + trembling * sin(t * 83), 0)); eye.y = max(eye.y, 0.22); aim.copy(to);
       if (["horn", "eye", "ears", "forehead"].includes(cut.view)) aim.lerp(head, 0.65);
@@ -186,7 +190,6 @@ export function buildRam({renderer, song, random}) {
       const {one, cut} = this.draw(t, song.at(t)); let lens = min(9, camera.position.y / 0.2), low = 9;
       const eyeZ = camera.position.z, eyeX = abs(camera.position.x);
       if (one.wall && abs(eyeZ) < 0.42 && (one.warp(t) < one.hit || eyeX > 0.85 || camera.position.y > 2.6)) lens = 0;
-      if (one.kind !== "row") for (const [key, group] of Object.entries(things.groups)) if (group.visible) for (const mesh of group.children) { const list = mesh.geometry.attributes.aSpot.array; for (let n = 0; n < list.length; n += 4) { const far = Math.hypot(list[n] - camera.position.x, list[n + 2] - eyeZ); if (list[n + 1] > 0.6 && far < 0.9 * list[n + 1]) lens = min(lens, far / (0.9 * list[n + 1])); } if (key === "") lens = 0; }
       for (const foot of pose.feet) low = min(low, foot.spot.y);
       const seen = head.clone().project(camera), isIn = one.kind === "herd" || ["name", "giantFar", "giantUp", "giantRun", "beyond", "oblique", "side"].includes(cut.view) || (abs(seen.x) < 0.98 && abs(seen.y) < 0.98 && seen.z < 1);
       return {t, lens, head: isIn ? 1 : 0, paw: low};
