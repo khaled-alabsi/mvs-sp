@@ -34,11 +34,11 @@ export function buildFire(light, shared, random) {
   // 1. flames: each a tongue of its own on its own spot, as high as its band of the song
   const flames = addMesh(group, buildCards(FLAMES, {aSpot: 1}, random), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `${GLSL_AGE} attribute vec4 aSeed; attribute float aSpot; uniform float uHeight, uWide, uDeck, uKick, uGrow; uniform float uBands[64];
+    vertexShader: `${GLSL_AGE} attribute vec4 aSeed; attribute float aSpot; uniform float uHeight, uWide, uDeck, uKick, uGrow, uTo; uniform float uBands[64];
       varying vec2 vUv; varying float vLife, vSeed, vFar; varying vec3 vAt;
       void main() {
         float age = ageAt(aSpot) + aSeed.y * 0.25;
-        vLife = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(1.4 + aSeed.z * 2.6, 3.4 + aSeed.z * 2.6, age));
+        vLife = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(1.4 + aSeed.z * 2.6, 3.4 + aSeed.z * 2.6, age)) * step(aSpot, uTo);
         int band = int(mod(floor(aSpot * 1.7), 64.0));
         float high = (0.35 + 0.95 * aSeed.x * aSeed.x + uBands[band] * 1.5) * uHeight * vLife * (0.85 + 0.3 * uKick), wide = (0.42 + 0.5 * aSeed.w) * (0.55 + 0.45 * uHeight) * uGrow;
         float side = (aSeed.z * 2.0 - 1.0) * uWide;

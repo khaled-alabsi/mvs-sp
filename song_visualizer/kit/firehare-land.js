@@ -7,13 +7,13 @@ const GRID = 230, REACH = 300;
 
 // The colours and the shape of each land. `wide`: how far the hills stand from the bridge, `high`: how high they rise, `water`: how deep the river lies
 export const LANDS = {
-  heath: {wide: 34, high: 30, water: -11, low: 0x55602e, top: 0x8a5f6c, rock: 0x57504a, ahead: 0x9fb6c4, behind: 0x4a1d10, zenith: 0x35506e, night: 0x0d0a17, sun: 0xffdcae, key: 1.0, rough: 1, snow: 0},
-  gorge: {wide: 27, high: 84, water: -46, low: 0x4c4a2c, top: 0x7b5a3c, rock: 0x7c5c46, ahead: 0xd9b48c, behind: 0x501a0c, zenith: 0x4d6a86, night: 0x120a14, sun: 0xffc98a, key: 1.15, rough: 1.7, snow: 0},
+  heath: {wide: 34, high: 30, water: -11, low: 0x55602e, top: 0x8a5f6c, rock: 0x57504a, ahead: 0x9fb6c4, behind: 0x3c2030, zenith: 0x35506e, night: 0x0d0a17, sun: 0xffdcae, key: 1.0, rough: 1, snow: 0},
+  gorge: {wide: 27, high: 84, water: -46, low: 0x4a5a38, top: 0x6d7358, rock: 0x74787e, ahead: 0xc9c4c4, behind: 0x3c1820, zenith: 0x4a74a0, night: 0x0c1024, sun: 0xffc98a, key: 1.15, rough: 1.7, snow: 0},
   works: {wide: 52, high: 26, water: -17, low: 0x4a5442, top: 0x6c6c5c, rock: 0x4a4640, ahead: 0x8fa3ad, behind: 0x3a1410, zenith: 0x3a4a58, night: 0x090a12, sun: 0xf2e6d0, key: 0.85, rough: 0.7, snow: 0},
-  town: {wide: 42, high: 28, water: -10, low: 0x55652f, top: 0x7c7a40, rock: 0x5b5144, ahead: 0xb9a9b4, behind: 0x54200e, zenith: 0x4b5277, night: 0x100b1c, sun: 0xffcfa8, key: 0.9, rough: 0.9, snow: 0},
+  town: {wide: 42, high: 28, water: -10, low: 0x55652f, top: 0x7c7a40, rock: 0x5b5144, ahead: 0xb9a9b4, behind: 0x4a2430, zenith: 0x4b5277, night: 0x100b1c, sun: 0xffcfa8, key: 0.9, rough: 0.9, snow: 0},
   ice: {wide: 38, high: 74, water: -20, low: 0x5c6d78, top: 0xc8d6e2, rock: 0x4b5561, ahead: 0xc3dbe8, behind: 0x3a1a1c, zenith: 0x3d6c94, night: 0x0a0e1e, sun: 0xfff0dc, key: 1.1, rough: 1.5, snow: 1},
   coast: {wide: 90, high: 16, water: -9, low: 0x50642d, top: 0x6f7f3a, rock: 0x8a7f6c, ahead: 0xc6dbe2, behind: 0x4f1f12, zenith: 0x4f87ad, night: 0x0f0f20, sun: 0xffe6bd, key: 1.2, rough: 0.8, snow: 0},
-  green: {wide: 26, high: 24, water: -5, low: 0x3f6a22, top: 0x5f8f2f, rock: 0x646a55, ahead: 0xd5e6da, behind: 0x56453a, zenith: 0x5f9cc0, night: 0x1c2438, sun: 0xfff0c4, key: 1.3, rough: 0.6, snow: 0},
+  green: {wide: 26, high: 24, water: -5, low: 0x4c6130, top: 0x74834a, rock: 0x646a55, ahead: 0xd5e6da, behind: 0x56453a, zenith: 0x5f9cc0, night: 0x1c2438, sun: 0xfff0c4, key: 1.3, rough: 0.6, snow: 0},
 };
 
 const GLSL_SKY = `
@@ -21,7 +21,7 @@ const GLSL_SKY = `
   vec3 skyOf(vec3 d, float detail) {
     float morning = smoothstep(-0.75, 0.55, d.x + d.y * 0.12), up = clamp(d.y, 0.0, 1.0);
     vec3 low = mix(uBehind, uAhead, morning), high = mix(uNight, uZenith, morning);
-    vec3 colour = mix(low, high, 1.0 - pow(1.0 - up, 3.2));
+    vec3 colour = mix(low, high, 1.0 - pow(1.0 - up, mix(6.5, 3.2, morning)));
     float s = max(dot(d, uSunDir), 0.0);
     colour += uSunCol * (pow(s, 900.0) * 6.0 + pow(s, 40.0) * 0.45 + pow(s, 6.0) * 0.22) * smoothstep(-0.05, 0.1, d.y + 0.05);
     if (detail > 0.0) {
@@ -46,9 +46,10 @@ export function buildLand(light) {
   const group = new THREE.Group();
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 32), new THREE.ShaderMaterial({uniforms, side: THREE.BackSide, depthWrite: false,
-    vertexShader: "varying vec3 vWay; void main() { vWay = position; vec4 at = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = at.xyww; }",
+    vertexShader: "varying vec3 vWay; void main() { vWay = position; vec4 at = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = vec4(at.xy, at.w * 0.99999, at.w); }",
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_SKY} varying vec3 vWay; void main() { gl_FragColor = vec4(skyOf(normalize(vWay), 1.0), 1.0); }`}));
   sky.renderOrder = -10;
+  sky.frustumCulled = false;                           // it goes with the eye, its own place stays at the start of the way
 
   // the hills, finer near the way than far off
   const place = [], index = [];
@@ -88,8 +89,11 @@ export function buildLand(light) {
         // woods on the soft slopes: dark crowns with light on their tops
         float wood = smoothstep(0.5, 0.58, patch_) * (1.0 - steep) * (1.0 - uSnow * 0.5), crown = noise(vec3(vAt.xz * 0.62, 2.0));
         grass = mix(grass, uLow * vec3(0.36, 0.42, 0.34) * (0.5 + crown * 1.2), wood);
-        float layer = noise(vec3(vAt.x * 0.05, vAt.y * 1.3 + noise(vAt * 0.12) * 2.4, vAt.z * 0.05));
-        vec3 rock = uRock * (0.42 + layer * 0.85) * (0.8 + fine * 0.35);
+        // rock: faint beds that dip one way, broken by upright cracks and dark wet streaks
+        float bed = noise(vec3(vAt.x * 0.04, (vAt.y + vAt.x * 0.12) * 0.55 + noise(vAt * 0.2) * 0.9, vAt.z * 0.04)), rough_ = fbm(vAt * 0.42);
+        float cleft = smoothstep(0.07, 0.0, abs(noise(vec3(vAt.x * 0.34, vAt.y * 0.055, vAt.z * 0.34)) - 0.5)) * smoothstep(0.35, 0.65, rough_);
+        float wet = smoothstep(0.55, 0.8, noise(vec3(vAt.x * 0.22, vAt.y * 0.02, vAt.z * 0.22 + 6.0)));
+        vec3 rock = uRock * (0.38 + bed * 0.3 + rough_ * 0.75) * (1.0 - cleft * 0.6) * (1.0 - wet * 0.4) * (0.75 + fine * 0.5);
         vec3 albedo = mix(grass, rock, steep);
         albedo = mix(albedo, vec3(0.4, 0.46, 0.54), uSnow * smoothstep(0.5, 0.8, n.y + patch_ * 0.3) * smoothstep(0.1, 0.35, share));
         // rain has passed: the land behind its edge is green
@@ -142,7 +146,7 @@ export function buildLand(light) {
 
   group.add(sky, hills, river);
   const from = new THREE.Color(), to = new THREE.Color();
-  return Object.assign(group, {own, sky, hills, river, set(name, {x, front, seed = 0}) {
+  return Object.assign(group, {own, sky, hills, river, set(name, {x, front, seed = 0, dawn = 0}) {          // `dawn` 0 to 1: the morning takes the whole sky
     const land = LANDS[name];
     for (const [key, value] of [["uAhead", land.ahead], ["uBehind", land.behind], ["uZenith", land.zenith], ["uNight", land.night], ["uSunCol", land.sun], ["uLow", land.low], ["uTop", land.top], ["uRock", land.rock]]) own[key].value.set(value);
     own.uWide.value = land.wide; own.uHigh.value = land.high; own.uWater.value = land.water; own.uRough.value = land.rough; own.uSnow.value = land.snow;
@@ -151,7 +155,10 @@ export function buildLand(light) {
     // the hills are measured on a grid that follows the hare in whole steps, so no edge of it is ever seen to move
     own.uPlace.value.set(Math.round(x / 8) * 8, 0);
     light.uHazeAhead.value.set(land.ahead);
-    light.uHazeBehind.value.set(land.behind);
+    own.uNight.value.lerp(own.uZenith.value, dawn * 0.9);
+    own.uBehind.value.lerp(from.set(0xe6b9a0), dawn * 0.85);
+    own.uStars.value = 1 - dawn;
+    light.uHazeBehind.value.copy(own.uBehind.value);
     light.uKeyCol.value.set(land.sun).multiplyScalar(land.key);
     light.uSkyCol.value.copy(from.set(land.zenith)).lerp(to.set(land.ahead), 0.45).multiplyScalar(0.62);
     light.uLandCol.value.set(land.low).multiplyScalar(0.45);

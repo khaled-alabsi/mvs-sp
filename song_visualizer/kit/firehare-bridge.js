@@ -314,7 +314,7 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
       albedo = vec3(0.05, 0.11, 0.12); gloss = 1.6; sharp = 260.0; through = 0.75;
     } else if (kind == 7) {
       float vein = smoothstep(0.05, 0.0, abs(fbm(vRest * 1.9 + fbm(vRest * 3.0) * 1.2) - 0.5));
-      albedo = mix(vec3(0.62, 0.61, 0.59), vec3(0.3, 0.31, 0.34), vein * 0.75) * (0.85 + broad * 0.2); gloss = 0.35; sharp = 50.0;
+      albedo = mix(vec3(0.33, 0.325, 0.32), vec3(0.13, 0.135, 0.155), vein * 0.75) * (0.85 + broad * 0.2); gloss = 0.35; sharp = 50.0;
     } else if (kind == 8) {
       float bark = noise(vec3(g.x * 2.4, g.y * 15.0, g.z * 15.0) + noise(g * 4.0) * 1.7);
       albedo = mix(vec3(0.05, 0.036, 0.026), vec3(0.23, 0.17, 0.12), bark); height = bark * 2.0;
@@ -343,7 +343,8 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
     vec3 mirror = reflect(-view, n); float glance = pow(1.0 - max(dot(n, view), 0.0), 4.0);
     colour += (uKeyCol * pow(max(dot(mirror, uKeyDir), 0.0), sharp) + uFireCol * pow(max(dot(mirror, uFireDir), 0.0), sharp) * closeToFire) * gloss;
     colour += mix(uHazeBehind, uHazeAhead, smoothstep(-0.6, 0.6, mirror.x)) * smoothstep(-0.2, 0.3, mirror.y) * (0.04 + glance) * gloss * 0.7;
-    if (kind == 9) {                                                             // a small glass with a flame in it, as bright as its band
+    if (kind == 9 && dist < 1.5) discard;                                        // no glass stands right before the eye
+    if (kind == 9) {                                                          // a small glass with a flame in it, as bright as its band
       float inside = pow(max(dot(n, view), 0.0), 2.5);
       colour = vec3(0.02, 0.03, 0.035) + uHazeAhead * glance * 0.6 + mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.72, 0.36), inside) * (0.12 + inside) * (0.1 + vBand * vBand * 4.2) * uLampGlow;
     }
@@ -354,7 +355,8 @@ const FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT}
       float seam = exp(-pow((eaten + 0.05) * 5.0, 2.0)), burnt = smoothstep(-0.05, 0.18, eaten);
       vec3 cell = g * vec3(3.2, 7.0, 7.0);
       float crack = smoothstep(0.11, 0.0, abs(noise(cell) - 0.5)) * 0.7 + smoothstep(0.075, 0.0, abs(noise(cell * 2.7 + 3.0) - 0.5)) * 0.6;
-      float live = exp(-max(vAge - 0.6, 0.0) * 0.42) * (0.65 + 0.35 * noise(vec3(vRest.xz * 3.0, uTime * 3.0))) * (0.8 + 0.5 * uKick);
+      crack = mix(0.16, crack, smoothstep(34.0, 9.0, dist));                     // from afar the cracks run into one dull glow
+      float live = exp(-max(vAge - 0.6, 0.0) * 0.55) * (0.65 + 0.35 * noise(vec3(vRest.xz * 3.0, uTime * 3.0))) * (0.8 + 0.5 * uKick);
       vec3 charred = vec3(0.013, 0.011, 0.011) * light * 1.3 + vec3(1.0, 0.24, 0.035) * crack * live * 1.9 + vec3(1.0, 0.13, 0.02) * live * 0.09;
       colour = mix(colour, charred, burnt * (kind == 9 ? 0.0 : 1.0));
       colour += mix(vec3(1.0, 0.3, 0.04), vec3(1.0, 0.72, 0.3), seam) * seam * 2.6;

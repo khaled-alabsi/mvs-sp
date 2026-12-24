@@ -33,13 +33,14 @@ export const GLSL_LIGHT = `
   }`;
 
 let sharedGeometry;
+export const readHareGeometry = () => { sharedGeometry ??= buildHareGeometry(); return sharedGeometry; };
 
 /**
  * One hare. `show(pose, matrix)` places it. `own` holds what may differ from hare to hare: `uGlow` how hot its embers are,
  * `uLife` 0 to 1 how far the living brown coat has risen from the paws, `uWet`.
  */
 export function buildHare(light, {layers = LAYERS} = {}) {
-  sharedGeometry ??= buildHareGeometry();
+  readHareGeometry();
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = sharedGeometry.index;
   for (const [name, attribute] of Object.entries(sharedGeometry.attributes)) geometry.setAttribute(name, attribute);
@@ -84,8 +85,8 @@ export function buildHare(light, {layers = LAYERS} = {}) {
         float broad = fbm(r * 7.0), belly = smoothstep(0.5, 0.42, r.y - r.x * 0.03) * smoothstep(0.3, 0.42, r.y) * smoothstep(0.12, 0.02, abs(r.z));
         float tick = smoothstep(0.4, 0.62, high) * (1.0 - smoothstep(0.74, 0.95, high));
         vec3 ash = mix(vec3(0.012, 0.0115, 0.013), vec3(0.082, 0.074, 0.072), tick * (0.25 + broad)) * (0.75 + tuft * 0.5);
-        vec3 brown = mix(vec3(0.06, 0.034, 0.018), vec3(0.42, 0.25, 0.12), 0.3 + tick * 0.7) * (0.6 + broad * 0.8);
-        brown = mix(brown, vec3(0.62, 0.55, 0.46), belly);
+        vec3 brown = mix(vec3(0.035, 0.022, 0.014), vec3(0.2, 0.125, 0.07), 0.15 + tick * 0.85) * (0.6 + broad * 0.8) * (0.8 + tuft * 0.4);
+        brown = mix(brown, vec3(0.3, 0.27, 0.23), belly);
         ash = mix(ash, vec3(0.13, 0.12, 0.116), belly * 0.6);
         float rising = smoothstep(-0.08, 0.08, uLife * 1.62 - 0.06 - r.y + (broad - 0.5) * 0.16);
         vec3 albedo = mix(ash, brown, rising);
@@ -100,7 +101,7 @@ export function buildHare(light, {layers = LAYERS} = {}) {
 
         float open = mix(0.3, 1.0, high) * (0.35 + 0.65 * vCoat.y);
         float key = dot(n, uKeyDir), fire = dot(n, uFireDir);
-        vec3 lit = uKeyCol * smoothstep(-0.25, 1.0, key) * 1.5 + uFireCol * smoothstep(-0.3, 1.0, fire) * 0.9 + mix(uLandCol, uSkyCol, n.y * 0.5 + 0.5) * 1.1;
+        vec3 lit = uKeyCol * smoothstep(-0.25, 1.0, key) * 2.7 + uFireCol * smoothstep(-0.3, 1.0, fire) * 0.9 + mix(uLandCol, uSkyCol, n.y * 0.5 + 0.5) * 1.1;
         vec3 colour = albedo * lit * open;
         float hk = dot(t, normalize(uKeyDir + view)), hf = dot(t, normalize(uFireDir + view));
         float gloss = mix(12.0, 60.0, uWet);
