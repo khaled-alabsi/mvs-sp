@@ -40,7 +40,7 @@ function join(partList) {
 }
 
 // a broken stone: a ball cut by planes, so it has faces and edges
-function buildStone(random, detail = 5, cuts = 16) {
+export function buildStone(random, detail = 5, cuts = 16) {
   const geometry = new THREE.IcosahedronGeometry(1, detail), at = geometry.attributes.position, spot = V(0, 0, 0), planes = Array.from({length: cuts}, () => ({way: V(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), far: 0.62 + random() * 0.26}));
   for (let n = 0; n < at.count; n += 1) {
     spot.fromBufferAttribute(at, n);
@@ -66,6 +66,8 @@ function buildSolids(random) {
     ball: [[new THREE.SphereGeometry(1, 48, 32), 2], [rod(0.3, 0.42, 0.4), 2, {at: [0, 1.1, 0]}], ...chain(1.5, 26, 0.42).map(([g, m, look]) => [g, m, {...look, size: [0.24, 0.4, 0.33]}])],
     trunk: [[bark, 1, {rotate: [0, 0, Math.PI / 2], at: [8.5, 0, 0]}], [new THREE.CylinderGeometry(0.98, 0.98, 0.1, 26), 3, {rotate: [0, 0, Math.PI / 2], at: [0, 0, 0]}], ...[3.4, 13.6].flatMap((x) => [[new THREE.TorusGeometry(1.2, 0.13, 8, 28), 3, {at: [x, 0, 0], rotate: [0, Math.PI / 2, 0]}], [rod(0.1, 0.1, 34, 8), 3, {at: [x, 18.2, 0]}]]), ...Array.from({length: 7}, (_, n) => [rod(0.1, 0.24, 1.7, 7), 1, {at: [4 + n * 1.7, Math.sin(n * 2.4) * 1.5, Math.cos(n * 2.4) * 1.5], rotate: [n * 2.4 + 0.3, 0, -0.5]}])],
     anchor: [[rod(0.42, 0.55, 8.2), 2, {at: [0, 1.2, 0]}], [arc, 2, {at: [0, 0.7, 0], rotate: [0, 0, Math.PI * 1.07]}], [fluke, 2, {at: [3.15, -0.5, 0], rotate: [0, 0, -0.45], size: [1, 1, 0.4]}], [fluke, 2, {at: [-3.15, -0.5, 0], rotate: [0, 0, 0.45], size: [1, 1, 0.4]}], [rod(0.28, 0.28, 5.6), 1, {at: [0, 4.4, 0], rotate: [Math.PI / 2, 0, 0]}], [new THREE.SphereGeometry(0.5, 14, 10), 2, {at: [0, 4.4, 2.8]}], [new THREE.SphereGeometry(0.5, 14, 10), 2, {at: [0, 4.4, -2.8]}], [new THREE.TorusGeometry(0.85, 0.2, 10, 22), 2, {at: [0, 6, 0]}], ...chain(7.6, 20)],
+    // what is left of the ball and the anchor when they have burst: the chain, that whips back
+    chain: chain(0, 24, 1.43).map(([g, m, look]) => [g, m, {...look, at: [0, look.at[1] + 5, 0], size: [0.85, 1.4, 1.15]}]),
     hammer: [[rod(0.22, 0.22, 0.95), 2, {rotate: [0, 0, Math.PI / 2], at: [0.45, 0, 0]}], [rod(0.07, 0.1, 3.4, 10), 3, {at: [0.45, 1.7, 0]}]],
   };
 }
@@ -133,11 +135,19 @@ export function buildBlows(light, random, hitOf) {
         own.uHit.value.copy(at); own.uOut.value.copy(out);
         own.uBig.value = one.kind === "trunk" ? 3 : one.kind === "anchor" ? 2.6 : kind.size; own.uPower.value = kind.power; own.uMade.value = kind.made;
       });
-      const next = list.find((one) => t < one.t && t > one.t - KINDS[one.kind].come && one.t - KINDS[one.kind].come >= since - 1) ?? list.findLast((one) => t >= one.t && t < one.t + 1.6 && one.t >= since && ["ball", "anchor", "hammer"].includes(one.kind));
-      if (!next) return null;
-      const {at, out} = hitOf(next), kind = KINDS[next.kind], mesh = solids[next.kind], left = next.t - t, share = clamp(left / kind.come), turn = Math.atan2(-out.z, out.x);
+      // one thing of each kind may be on its way
+      const seen = new Set();
+      for (const one of list) {
+        const left = one.t - t, hangs = ["ball", "anchor", "hammer"].includes(one.kind), name = left <= 0 && one.kind !== "hammer" ? "chain" : one.kind;
+        if (one.t < since || left > KINDS[one.kind].come || left <= (hangs ? -1.5 : 0) || seen.has(name)) continue;
+        seen.add(name);
+        this.place(one, left, solids[name]);
+      }
+    },
+    place(next, left, mesh) {
+      const {at, out} = hitOf(next), kind = KINDS[next.kind], share = clamp(left / kind.come), turn = Math.atan2(-out.z, out.x), isChain = mesh === solids.chain;
       mesh.visible = true;
-      mesh.scale.setScalar(["trunk"].includes(next.kind) ? 1.55 : ["pebble", "stone", "ball", "rock"].includes(next.kind) ? kind.size : next.kind === "hammer" ? 1.1 : 1.5);
+      mesh.scale.setScalar(isChain ? 1 : next.kind === "trunk" ? 1.55 : ["pebble", "stone", "ball", "rock"].includes(next.kind) ? kind.size : next.kind === "hammer" ? 1.1 : 1.5);
       mesh.rotation.set(0, turn, 0);
       if (["pebble", "stone", "rock"].includes(next.kind)) {
         // thrown: it flies in a bow and turns over
@@ -148,12 +158,11 @@ export function buildBlows(light, random, hitOf) {
         const back = 26 * Math.sin(share * Math.PI * 0.5) ** 1.3; mesh.position.copy(at).addScaledVector(out, back).add(V(0, back * back * 0.012, 0));
       } else {
         // it hangs on a chain: it swings in on a wide bow, stops for a moment at the steel, and falls back
-        const long = next.kind === "hammer" ? 3.4 : 30, reach = next.kind === "hammer" ? 0.6 : 0.85, wait = 0.09, a = left > 0 ? reach * Math.sin(share * Math.PI * 0.5) ** 1.35 : 0.3 * Math.sin(Math.max(0, -left - wait) * 2.6) * Math.exp(Math.min(0, left + wait) * 0.9);
+        const long = next.kind === "hammer" ? 3.4 : 30, reach = next.kind === "hammer" ? 0.6 : 0.85, wait = 0.09, a = left > 0 ? reach * Math.sin(share * Math.PI * 0.5) ** 1.35 : (isChain ? 1.25 : 0.3) * Math.sin(Math.min(1.5, Math.max(0, -left - wait) * (isChain ? 1.5 : 2.6))) * Math.exp(Math.min(0, left + wait) * (isChain ? 0.1 : 0.9));
         const grip = next.kind === "ball" ? kind.size : next.kind === "anchor" ? 4.6 : 0;
         mesh.position.copy(at).addScaledVector(out, grip + Math.sin(a) * long).add(V(0, (1 - Math.cos(a)) * long, 0));
-        spin.set(0, turn, -a, "YXZ"); mesh.rotation.copy(spin);
+        spin.set(0, turn, a, "YXZ"); mesh.rotation.copy(spin);
       }
-      return {kind: next.kind, at: mesh.position, out, left};
     }, solids});
 }
 

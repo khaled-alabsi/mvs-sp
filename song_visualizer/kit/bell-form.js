@@ -96,7 +96,7 @@ export const GLSL_STEEL = `
   }`;
 
 export function buildForm(light) {
-  const own = {uOrnament: {value: paintOrnament()}, uSoot: {value: 0.6}, uShake: {value: 0}, uBeatRing: {value: 0}, uGlow: {value: 0}, uClear: {value: 0}, uHeat: {value: new THREE.Color(1, 0.45, 0.2)},
+  const own = {uOrnament: {value: paintOrnament()}, uSoot: {value: 0.6}, uShake: {value: 0}, uBeatRing: {value: 0}, uGlow: {value: 0}, uClear: {value: 0}, uDome: {value: 0}, uClimbs: {value: [-1, -1, -1, -1]}, uHeat: {value: new THREE.Color(1, 0.45, 0.2)},
     // each mark: its turn, its height, its age, its strength
     uMarks: {value: Array.from({length: MOST_MARKS}, () => new THREE.Vector4(0, 0, -1, 0))}};
   const uniforms = {...light, ...own};
@@ -108,7 +108,7 @@ export function buildForm(light) {
         float bends = uShake * cos(a * 4.0) * sin(uTime * 95.0) * smoothstep(0.75, 0.0, aShare.y); vec3 p = position; p.xz *= 1.0 + bends * 0.02;
         vec4 at = modelMatrix * vec4(p, 1.0); vAt = at.xyz; vNormal_ = mat3(modelMatrix) * normal; vAlong = mat3(modelMatrix) * vec3(-sin(a), 0.0, cos(a)); gl_Position = projectionMatrix * viewMatrix * at;
       }`,
-    fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_STEEL} uniform sampler2D uOrnament; uniform float uSoot, uShake, uGlow, uBeatRing, uClear; uniform vec3 uHeat; uniform vec4 uMarks[${MOST_MARKS}]; varying vec3 vAt, vNormal_, vAlong, vRest, vShare;
+    fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_STEEL} uniform sampler2D uOrnament; uniform float uSoot, uShake, uGlow, uBeatRing, uClear, uDome, uClimbs[4]; uniform vec3 uHeat; uniform vec4 uMarks[${MOST_MARKS}]; varying vec3 vAt, vNormal_, vAlong, vRest, vShare;
       float high(vec2 p) { return texture2D(uOrnament, vec2(1.0 - p.x, p.y)).r; }   // seen from outside it runs the other way round
       // the colours steel keeps from heat, from the cold rim inwards
       vec3 temper(float k) { vec3 c = mix(vec3(0.6, 0.6, 0.62), vec3(0.95, 0.78, 0.42), smoothstep(0.05, 0.3, k)); c = mix(c, vec3(0.93, 0.5, 0.42), smoothstep(0.3, 0.5, k)); c = mix(c, vec3(0.62, 0.36, 0.72), smoothstep(0.5, 0.72, k)); return mix(c, vec3(0.38, 0.55, 0.88), smoothstep(0.72, 0.95, k)); }
@@ -139,18 +139,26 @@ export function buildForm(light) {
         if (inside) {
           // the hollow sees little of the sky: only what comes in at the lip, warm from wall to wall
           float deep = smoothstep(0.0, 0.8, vShare.y); base = mix(vec3(0.62, 0.45, 0.3), vec3(0.5, 0.34, 0.22), deep); c = steel(base, n, view, vAt, 0.5, 0.75 - 0.6 * deep) + base * uGroundCol * (0.35 - 0.25 * deep) + base * vec3(1.0, 0.55, 0.25) * 0.1;
+          // while the eye is in here: rings of light climb from the lip to the crown, one after each blow, and light the wall round them
+          if (uDome > 0.0) { c += base * vec3(1.0, 0.7, 0.42) * (0.35 + 0.35 * n.y * n.y + 0.5 * deep) * uDome; for (int k = 0; k < 4; k++) { if (uClimbs[k] < 0.0) continue; float at = uClimbs[k] * 0.95, d = (vShare.y - at) * 21.0 + 0.35 * sin(vShare.x * 6.2832 * 24.0 + uTime * 9.0) * (0.3 + uClimbs[k]), dim = exp(-uClimbs[k] * 0.7) * uDome; c += (vec3(1.0, 0.66, 0.28) * exp(-d * d * 0.35) * 0.55 + vec3(1.0, 0.9, 0.7) * exp(-d * d * 9.0) * 1.7) * dim * (0.65 + 0.7 * fine); } }
         } else c = steel(base, n, view, vAt, clamp(rough, 0.12, 0.9), open_) + base * airOf(n) * 0.12;
         // the sound in the wall: thin bright rings that climb from the lip, brightest on the ornament
         float climb = abs(fract(vShare.y * 1.0 - uBeatRing) - 0.5) * 2.0; c += uRing * uShake * smoothstep(0.93, 1.0, climb) * (0.25 + relief) * 0.9;
         c += uHeat * uGlow * (0.35 + 0.65 * relief + 0.3 * cloudy) * (0.5 + 0.8 * pow(1.0 - max(dot(n, view), 0.0), 2.0)) + glow;
-        gl_FragColor = vec4(hazed(c, vAt), 1.0);
+        // full of sound the wall grows clear as glass, and its ribs stay
+        float ribs = smoothstep(0.86, 1.0, abs(sin(vShare.x * 6.2832 * 12.0))) + smoothstep(0.9, 1.0, abs(sin(vShare.y * 26.0)));
+        gl_FragColor = vec4(hazed(c, vAt), inside ? 1.0 - uClear * mix(0.86, 0.3, clamp(ribs + pow(1.0 - abs(dot(n, view)), 3.0), 0.0, 1.0)) : 1.0);
       }`});
   const group = new THREE.Group(), body = new THREE.Group();
-  const outer = new THREE.Mesh(buildWall(OUTSIDE, 150, 256, false), material), inner = new THREE.Mesh(buildWall(INSIDE, 60, 160, true), material);
+  const outer = new THREE.Mesh(buildWall(OUTSIDE, 150, 256, false), material), inner = new THREE.Mesh(buildWall(INSIDE, 60, 160, true), material), clear = new THREE.Mesh(inner.geometry, material.clone());
+  Object.assign(clear.material, {uniforms, transparent: true, depthWrite: false});
+  clear.renderOrder = 12;
+  clear.visible = false;
+  body.add(clear);
   body.add(outer, inner);
   body.position.y = -HANG;
   group.add(body);
-  return Object.assign(group, {own, body, outer, inner, material});
+  return Object.assign(group, {own, body, outer, inner, material, setClear(share) { own.uClear.value = share; clear.visible = share > 0; outer.visible = inner.visible = share <= 0; }});
 }
 
 /** Beams, straps, the axle and the clapper: solid things of iron and old oak. `kind` 0 iron, 1 oak, 2 rope. */
