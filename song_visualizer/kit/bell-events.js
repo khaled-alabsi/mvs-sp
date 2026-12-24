@@ -9,7 +9,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 export const KINDS_OF_EVENT = ["meteor", "inside", "land"];
 export const LAND_OF = {meteor: "lake", inside: "meadow", land: "meadow"}, HOUR_OF_EVENT = {meteor: "night", inside: "gold", land: "storm"};
 const STRUCK = 0.5, STILL = 0.55;                                    // the share of the moment when the rock is struck, and how long all stands still
-const HIT = V(0, 1, -31), FROM = V(-210, 330, -640), BIG = 12;
+const HIT = V(0, 1, -31), FROM = V(-70, 620, -600), BIG = 12;
 
 // points that shine: each vertex shader gives `at`, `size` in the world's measure, and `shine`
 const pointMaterial = (uniforms, body, colour) => new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -90,7 +90,7 @@ export function buildEvents({scene, swing, light, random, spans, beatAt, high}) 
       if (!isMeteor) return out;
       const at = path(u), hold = clamp(past / STILL);
       meteor.position.copy(at);
-      meteor.scale.setScalar(BIG * (past > 0 ? 1 - 0.1 * Math.sin(hold * Math.PI) : 1));
+      meteor.scale.setScalar(BIG * (past > 0 ? 1 - 0.1 * Math.sin(hold * Math.PI) : 1 + 1.7 * (1 - clamp(u / STRUCK) ** 1.7)));
       stone.rotation.set(Math.min(u, STRUCK) * 7, Math.min(u, STRUCK) * 4, 0);
       fire.scale.set(1, past > 0 ? mix(1, 0.35, hold) : 1, 1);
       rockOwn.uHot.value = 0.9 + 0.25 * now.kick + (past > 0 ? hold * 1.6 : 0);
@@ -107,12 +107,12 @@ export function buildEvents({scene, swing, light, random, spans, beatAt, high}) 
     view(event, t, isTall, side) {
       const long = event.to - event.from, u = (t - event.from) / long, past = t - event.from - STRUCK * long, part = (a, b) => clamp((u - a) / (b - a));
       if (event.kind === "meteor") {
-        if (u < 0.33) { const k = part(0, 0.33); return {eye: V(20 - 6 * k, -22 + 3 * k, 66 - 8 * k), aim: V(-10 + 6 * k, 30 - 4 * k, -30), fov: isTall ? 52 : 58}; }
-        if (past < STILL + 0.9) { const k = part(0.33, STRUCK + 0.1); return {eye: V(24 - 5 * k, 37 - 3 * k, -94 + 8 * k), aim: V(-4, 1 + 2 * k, -14), fov: 50}; }
+        if (u < 0.41) { const k = part(0, 0.41); return {eye: V(20 - 6 * k, -22 + 3 * k, 74 - 8 * k), aim: V(-8 + 6 * k, 42 - 5 * k, -30), fov: isTall ? 56 : 64}; }
+        if (past < STILL + 0.9) { const k = part(0.41, STRUCK + 0.1); return {eye: V(24 - 5 * k, 37 - 3 * k, -94 + 8 * k), aim: V(-4, 1 + 2 * k, -14), fov: 50}; }
         const k = clamp((past - STILL - 0.9) / (long * (1 - STRUCK) - STILL - 0.9)); return {eye: V(side * mix(34, 62, k), mix(-10, 6, k), mix(96, 190, smooth(0, 1, k))), aim: V(0, mix(12, 30, k), -10), fov: 50};
       }
       if (event.kind === "inside") {
-        if (u < 0.2) { const k = smooth(0, 1, part(0, 0.2)); return {eye: V(mix(16, 6.4, k), mix(-27, -7, k), mix(16, 1.5, k)), aim: V(0, mix(6, 14, k), 0), fov: 60}; }
+        if (u < 0.2) { const k = smooth(0, 1, part(0, 0.2)); return {eye: V(mix(4, 6.4, k), mix(-27, -7, k), mix(21, 1.5, k)), aim: V(0, mix(6, 14, k), 0), fov: 60}; }
         if (u > 0.86) { const k = part(0.86, 1); return {eye: V(side * mix(14, 18, k), mix(4, 7, k), mix(62, 78, k)), aim: V(0, 6, 0), fov: 46}; }
         const k = part(0.2, 0.86), a = side * (0.15 + k * 1.5); return {ride: true, eye: V(Math.cos(a) * 7.2, mix(-3.5, 1.5, smooth(0, 0.7, k)) - 25, Math.sin(a) * 7.2), aim: V(-Math.cos(a) * 3.4, mix(9, 5, k) - 25, -Math.sin(a) * 3.4), fov: isTall ? 62 : 74};
       }

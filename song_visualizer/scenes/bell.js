@@ -18,7 +18,7 @@ const SCENES = [["lake", "gold"], ["snow", "snow"], ["desert", "desert"], ["wood
 const VIEWS = {
   whole: (u, s) => ({eye: V(s * mix(17, 11, u), mix(4, 8, u), mix(78, 70, u)), aim: V(0, 6, 0), fov: 44}),
   under: (u, s) => ({eye: V(s * mix(18, 13, u), mix(-27, -24, u), mix(33, 29, u)), aim: V(0, 7, 0), fov: 58}),
-  strings: (u, s) => ({eye: V(-s * mix(19, 13, u), mix(36.5, 35, u), mix(12, 14, u)), aim: V(s * 13, mix(26, 22, u), -3), fov: 52}),
+  strings: (u, s) => ({eye: V(-s * mix(22, 16, u), mix(33.6, 34.6, u), mix(6.5, 8.5, u)), aim: V(s * 14, mix(29, 27, u), -1.5), fov: 50}),
   above: (u, s) => ({eye: V(s * mix(10, 26, u), mix(82, 90, u), mix(40, 34, u)), aim: V(0, -14, 0), fov: 52}),
   close: (u, s) => ({eye: V(s * mix(21, 16, u), mix(4, 7, u), mix(37, 34, u)), aim: V(-s * 2.5, mix(8, 10, u), 6), fov: 44}),
   far: (u, s) => ({eye: V(s * mix(52, 34, u), mix(-2, 4, u), mix(200, 186, u)), aim: V(0, -2, 0), fov: 36}),
@@ -134,7 +134,7 @@ export function buildBell({renderer, song, random, study = ""}) {
       const one = blowList.find((blow) => blow.t > cut.from + 0.9 && blow.t < cut.to - 0.4 && isGreat(blow.kind)) ?? blowList.find((blow) => blow.t > cut.from + 0.7 && blow.t < cut.to);
       if (!one) return VIEWS.whole(u, cut.side);
       const left = one.t - t, away = left > 0 ? 24 + 30 * Math.min(left, 2.6) ** 1.15 : 24 + 9 * (1 - Math.exp(left * 1.4));
-      return {eye: one.at.clone().addScaledVector(one.out, away).add(V(cut.side * 4, 5 + Math.max(0, left) * 3, 0)), aim: one.at.clone().lerp(V(0, 9, 0), 0.4), fov: 48};
+      return {eye: one.at.clone().addScaledVector(one.out, away).add(V(cut.side * (one.kind === "trunk" ? 15 : one.kind === "anchor" ? 9 : 5), 6 + Math.max(0, left) * 3, one.kind === "trunk" ? 10 : 3)), aim: one.at.clone().lerp(V(0, 9, 0), 0.4), fov: 48};
     }
     return VIEWS[cut.view](u, cut.side);
   };
@@ -173,7 +173,7 @@ export function buildBell({renderer, song, random, study = ""}) {
       land.own.uSandLift.value = part.kind === "end" ? 1 - smooth(0, 0.7, share) : 1;
 
       // the strings: each its share of the guitar's sound; in the first seconds they are all there is
-      for (let n = 0; n < 6; n += 1) { let sum = 0; for (let k = 0; k < 8; k += 1) sum += now.bands[4 + n * 8 + k] ?? 0; plucks[n] = clamp((sum / 8) * (part.kind === "riff" ? 1.7 : 1)); }
+      for (let n = 0; n < 6; n += 1) { let sum = 0; for (let k = 0; k < 8; k += 1) sum += now.bands[4 + n * 8 + k] ?? 0; plucks[n] = clamp((sum / 8) * (part.kind === "riff" ? 2.6 : 1.3), 0, 1.6); }
       land.strings.own.uPluck.value.set(plucks);
       const stroke = strokes.findLast((one) => one.t <= t);
       events.dewOwn.uSince.value = stroke ? t - stroke.t : 9;
@@ -212,7 +212,7 @@ export function buildBell({renderer, song, random, study = ""}) {
       if (h > 0 && h < 1) lens = Math.min(lens, isIn ? (wallAt(h) * 0.82 - r) / 1.2 : (r - wallAt(h)) / 4);
       let count = 0;
       for (const y of [0, 0.3, 0.6, 0.95]) for (const a of [0, 1.57, 3.14]) { const at = swing.localToWorld(V(Math.cos(a) * wallAt(y), y * HIGH - HANG, Math.sin(a) * wallAt(y))).project(camera); if (Math.abs(at.x) < 0.98 && Math.abs(at.y) < 1 && at.z < 1) count += 1; }
-      return {t, lens, head: isIn || part.kind === "end" || cut.view === "strings" || count >= 4 ? 1 : count / 12, paw: 0};
+      return {t, lens, head: isIn || part.kind === "end" || cut.view === "strings" || cut.view === "drop" || count >= 4 ? 1 : count / 12, paw: 0};
     },
   };
 }

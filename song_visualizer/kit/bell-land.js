@@ -31,9 +31,9 @@ const GLSL_LAND = `
   }
   // what the sound does to the ground: the running rings, and standing rings as high as the bands of the song
   float soundAt(vec2 p) {
-    float r = length(p), wet = smoothstep(-0.05, 0.1, waterAt(p)), soft = max(wet, uLand == 3 ? 0.9 : uLand == 2 ? 0.5 : 0.22);
+    float r = length(p), wet = smoothstep(-0.05, 0.1, waterAt(p)), soft = max(wet, uLand == 3 ? 0.45 : uLand == 2 ? 0.4 : 0.22); if (uLand == 3) r += 5.0 * cos(atan(p.y, p.x) * 8.0) * smoothstep(20.0, 70.0, r);   // the sand lies in figures, not in plain rings
     float stand = bandAt(r) * pow(0.5 + 0.5 * cos((r - 14.0) / 2.1 * 6.2832 * 0.5), 3.0) * smoothstep(12.0, 18.0, r) * smoothstep(150.0, 100.0, r) * 3.4 * uSandLift;
-    return (ringLift(p) * 1.5 + stand) * soft + uDance * (ringLift(p) * 7.0 + 5.0 * sin(r * 0.11 - uTime * 7.0) * smoothstep(15.0, 60.0, r) * smoothstep(420.0, 160.0, r) * (0.5 + 0.5 * cos(atan(p.y, p.x) * 12.0 + r * 0.02)));
+    return (ringLift(p) * 1.5 + stand) * soft + uDance * (ringLift(p) * 6.0 * smoothstep(8.0, 60.0, r) + 5.0 * sin(r * 0.11 - uTime * 7.0) * smoothstep(15.0, 60.0, r) * smoothstep(420.0, 160.0, r) * (0.5 + 0.5 * cos(atan(p.y, p.x) * 12.0 + r * 0.02)));
   }`;
 
 function buildGround(uniforms) {
@@ -106,7 +106,7 @@ function buildTrees(uniforms, random) {
       void main() { vec2 p = aAt.xy; vDeep = aFrom.y; vSeed = aAt.z; vec3 q = mix(position, aFir, uFir); vUp = q.y;
         vec2 out_ = normalize(p); float push = ringLift(p) * 0.55 + uDance * 0.25 * sin(length(p) * 0.11 - uTime * 7.0) + (noise(vec3(p * 0.05 + uTime * 0.5, 1.0)) - 0.5) * 0.12, bend = push * q.y;
         q.xz += vec2(noise(position * 40.0 + uTime * 3.0), noise(position * 40.0 + 9.0 + uTime * 3.0)) * 0.012 * step(0.0, aFrom.y);
-        vec3 grown = vec3(q.x, q.y * cos(bend), q.z) * aAt.w; grown.xz += out_ * sin(bend) * q.y * aAt.w; float dry = step(waterAt(p), -0.12) * step(24.0, abs(abs(p.x) - ${ROCK_AT.toFixed(1)}) + abs(p.y));
+        vec3 grown = vec3(q.x, q.y * cos(bend), q.z) * aAt.w; grown.xz += out_ * sin(bend) * q.y * aAt.w; float dry = step(waterAt(p), -0.12) * step(24.0, abs(abs(p.x) - ${ROCK_AT.toFixed(1)}) + abs(p.y)) * smoothstep(20.0, 34.0, distance(p, cameraPosition.xz));   // none stands right before the lens
         vAt = vec3(p.x, ${FLOOR.toFixed(1)} + hillAt(p) + soundAt(p) - 0.3, p.y) + grown * dry; vNormal_ = normalize(vec3(aFrom.x, 0.45, aFrom.z)); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }`,
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform float uFir, uSnowy; uniform int uLand; varying vec3 vAt, vNormal_; varying float vDeep, vSeed, vUp;
       void main() { vec3 leaf = uLand == 4 ? mix(mix(vec3(0.62, 0.16, 0.04), vec3(0.86, 0.46, 0.06), fract(vSeed * 5.3)), vec3(0.8, 0.62, 0.14), step(0.72, fract(vSeed * 9.1))) : mix(vec3(0.1, 0.17, 0.05), vec3(0.24, 0.27, 0.08), fract(vSeed * 3.7)); leaf = mix(leaf, vec3(0.045, 0.1, 0.06) * (0.8 + 0.6 * vSeed), uFir);
@@ -132,7 +132,7 @@ function buildRocks(uniforms) {
         // blocks and ledges: whole layers stand out or lie back
         // each land has rocks of its own: layers, tall columns, or smooth bellies the wind has cut
         float own_ = float(uLand) * 7.3, layer = p.y * (uLand == 3 ? 0.34 : 0.17) + noise(p * 0.06 + own_) * 1.6, ledge = (hash(vec3(floor(layer), side, own_)) - 0.5) * (uLand == 3 ? 2.0 : 3.6) * smoothstep(0.0, 0.18, fract(layer)) * smoothstep(1.0, 0.82, fract(layer)), block = (fbm(vec3(p.x * 0.16, floor(layer) * 3.0 + own_, p.z * 0.16)) - 0.5) * 7.0;
-        if (uLand == 0 || uLand == 5) { float a = atan(out_.z, out_.x * side) * 9.0, col = floor(a), f = abs(fract(a) - 0.5); ledge = (hash(vec3(col, side, own_)) - 0.5) * 4.6 + smoothstep(0.3, 0.5, f) * -1.5; block = (hash(vec3(col, floor(p.y * 0.09 + hash(vec3(col, side, 3.0)) * 4.0), own_)) - 0.5) * 3.0; }
+        if (uLand == 0 || uLand == 5) { float a = atan(out_.z, out_.x * side) * 7.0 + (noise(vec3(p.y * 0.07, side, own_)) - 0.5) * 2.4 + (hash(vec3(floor(p.y * 0.11), side, own_)) - 0.5) * 0.9, col = floor(a), f = abs(fract(a) - 0.5); ledge = (hash(vec3(col, side, own_)) - 0.5) * 2.4 + smoothstep(0.38, 0.5, f) * -0.8; block = (hash(vec3(col, floor(p.y * 0.09 + hash(vec3(col, side, 3.0)) * 4.0), own_)) - 0.5) * 3.0; }
         p += normalize(out_ + 1e-4) * (ledge + block + (fbm(p * 0.45) - 0.5) * 2.6 + (fbm(p * 0.12 + own_) - 0.5) * 9.0 * smoothstep(22.0, 6.0, p.y)) * edge; vAt = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform float uCover; uniform int uLand; varying vec3 vAt, vRest;
       void main() { vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))), view = normalize(cameraPosition - vAt); if (dot(n, view) < 0.0) n = -n; vec3 q = vAt * 1.9; vec3 soft = vec3(fbm(q), fbm(q + 5.0), fbm(q + 9.0)) - 0.5; n = normalize(n + soft * 0.9);
@@ -147,7 +147,7 @@ function buildRocks(uniforms) {
 
 // 64 small bells on iron arms, in four rows round the front of the rocks; each swings and lights up with its band
 function buildSmallBells(uniforms) {
-  const profile = [[0.0, 1.0], [0.24, 0.97], [0.44, 0.86], [0.5, 0.68], [0.55, 0.42], [0.66, 0.2], [0.92, 0.04], [0.98, 0.0], [0.8, 0.02], [0.0, 0.1]].map(([r, y]) => new THREE.Vector2(r, y - 1.15)), bell = new THREE.LatheGeometry(profile, 28).toNonIndexed(), tongue = new THREE.SphereGeometry(0.16, 10, 8).translate(0, -1.16, 0).toNonIndexed();
+  const profile = [[0.0, 1.16], [0.1, 1.16], [0.12, 1.02], [0.24, 0.97], [0.34, 0.86], [0.38, 0.68], [0.42, 0.42], [0.5, 0.2], [0.64, 0.04], [0.66, 0.0], [0.6, 0.02], [0.46, 0.2], [0.37, 0.45], [0.32, 0.7], [0.0, 0.84]].map(([r, y]) => new THREE.Vector2(r, y - 1.15)), bell = new THREE.LatheGeometry(profile, 28).toNonIndexed(), tongue = new THREE.SphereGeometry(0.16, 10, 8).translate(0, -1.16, 0).toNonIndexed();
   const place = [...bell.attributes.position.array, ...tongue.attributes.position.array], normal = [...bell.attributes.normal.array, ...tongue.attributes.normal.array], geometry = new THREE.InstancedBufferGeometry(), at = [], arms = [];
   for (let n = 0; n < 64; n += 1) { const side = n < 32 ? -1 : 1, k = n % 32, row = Math.floor(k / 8), one = (k % 8) / 7, turn = side < 0 ? mix(2.5, 0.35, one) : mix(2.79, 0.64, one), high = 17.5 - row * 5.2, r = 15.4 + row * 0.35, x = side * ROCK_AT + Math.cos(turn) * r, z = Math.sin(turn) * r;
     at.push(x, high, z, n); arms.push([new THREE.CylinderGeometry(0.12, 0.16, 6.5, 8), {at: [side * ROCK_AT + Math.cos(turn) * (r - 3), high + 0.1, Math.sin(turn) * (r - 3)], rotate: [Math.PI / 2, 0, Math.PI / 2 - turn].map((v, i) => (i === 2 ? v - 0 : v))}]); }
@@ -156,7 +156,7 @@ function buildSmallBells(uniforms) {
   geometry.setAttribute("aAt", new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
   geometry.instanceCount = 64;
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms, side: THREE.DoubleSide,
-    vertexShader: `uniform float uBands[64], uTime; attribute vec4 aAt; varying vec3 vAt, vNormal_; varying float vLevel, vLow; void main() { float level = uBands[int(aAt.w)]; vLevel = level; vLow = -position.y; float a = sin(uTime * 11.0 + aAt.w * 0.7) * level * 0.75, c = cos(a), s = sin(a); vec3 p = position * (1.35 + 0.25 * level), n = normal; p.yz = vec2(c * p.y - s * p.z, s * p.y + c * p.z); n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z); vAt = aAt.xyz + p; vNormal_ = n; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }`,
+    vertexShader: `uniform float uBands[64], uTime; attribute vec4 aAt; varying vec3 vAt, vNormal_; varying float vLevel, vLow; void main() { float level = uBands[int(aAt.w)]; vLevel = level; vLow = -position.y; float a = sin(uTime * 11.0 + aAt.w * 0.7) * level * 0.75, c = cos(a), s = sin(a); vec3 p = position * (1.75 + 0.35 * level), n = normal; p.yz = vec2(c * p.y - s * p.z, s * p.y + c * p.z); n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z); vAt = aAt.xyz + p; vNormal_ = n; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }`,
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} varying vec3 vAt, vNormal_; varying float vLevel, vLow; void main() { vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vAt); bool back = dot(n, view) < 0.0; if (back) n = -n; vec3 base = vec3(0.86, 0.62, 0.3), c = base * (aroundOf(reflect(-view, n), 0.3) + uKey * pow(max(dot(n, normalize(uFrom + view)), 0.0), 60.0) * 1.2);
         c *= 0.75; c += mix(vec3(1.0, 0.55, 0.16), uRing, 0.2) * vLevel * vLevel * (back ? 1.3 : 0.32 * smoothstep(0.55, 1.15, vLow)); gl_FragColor = vec4(hazed(c, vAt), 1.0); }`}));
   mesh.frustumCulled = false;

@@ -122,7 +122,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("sheep", "the sheep people count at night jump one fence after another, a small black one first; in loud parts they climb onto each other "
                          "to a tower of wool, fly up to the moon or charge at a wall of signs that opens before them"),
                ("tornado", "a storm dances over a wide plain and lightning strikes beside her foot; in loud parts twelve storms dance a round, the flight goes "
-                           "into her eye and out above the clouds or she draws a whole lake up into a spire of water"))
+                           "into her eye and out above the clouds or she draws a whole lake up into a spire of water"),
+               ("bell", "a colossal steel bell hangs between two rocks and all that strikes it breaks, from a pebble to the top of a mountain; in loud parts "
+                        "it strikes a burning rock into rings of stars, the flight goes inside it or the whole land jumps with each blow"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
