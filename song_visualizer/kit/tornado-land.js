@@ -12,6 +12,7 @@ export const PLACES = {
   village: {corn: null, lake: null, trees: "village", built: "village"},
   lake: {corn: null, lake: [0, -10, 105, 62], trees: "shore", built: "boats"},
   mill: {corn: {x: 0, z: 30, deep: 60}, lake: null, trees: "road", built: "mill"},
+  open: {corn: null, lake: [130, -170, 80, 44], trees: "far", built: "farmFar"},
   road: {corn: null, lake: [-150, -190, 90, 40], trees: "road", built: "roadside"},
 };
 const SWATHES = 64, WIDE = 2.35;
@@ -61,7 +62,7 @@ function buildGround(uniforms) {
           for (int n = 0; n < 12; n++) { float t = float(n) * 0.5236; vec2 c = vec2(cos(t), sin(t)) * 27.0; float far2 = distance(w, c); ring = max(ring, smoothstep(1.5, 0.9, abs(far2 - 27.0))); }
           ring = max(ring, smoothstep(1.8, 1.2, abs(r - 56.0))); ring = max(ring, smoothstep(5.4, 4.6, r)); ring = max(ring, smoothstep(1.2, 0.7, abs(r - 61.0)));
           for (int n = 0; n < 24; n++) { float t = float(n) * 0.2618; ring = max(ring, smoothstep(2.4, 1.9, distance(w, vec2(cos(t), sin(t)) * 67.0))); }
-          float field = smoothstep(82.0, 78.0, r); vec3 stand = vec3(0.5, 0.37, 0.13) * (0.6 + fine * 0.5 + broad * 0.3), laid = vec3(0.74, 0.6, 0.29) * (0.72 + 0.28 * sin((a * 30.0 + r * 1.6)));
+          float field = smoothstep(82.0, 78.0, r); vec3 stand = vec3(0.21, 0.145, 0.04) * (0.55 + fine * 0.6 + broad * 0.3), laid = vec3(0.6, 0.47, 0.2) * (0.72 + 0.28 * sin((a * 30.0 + r * 1.6)));
           albedo = mix(albedo, mix(stand, laid, ring), field * uFlower); lift = ring * field * uFlower;
         }
         // earth is dark where the corn stands and under her
@@ -105,7 +106,7 @@ function buildCorn(uniforms, random) {
   for (let leaf = 0; leaf < LEAVES; leaf += 1) {
     const turn = (leaf / LEAVES) * Math.PI * 2 + random() * 0.7, bend = leaf < 2 ? 0.04 : 0.2 + random() * 0.32, up = leaf < 2 ? 1 : 0.5 + random() * 0.35, first = place.length / 3, base = leaf < 2 ? 0 : random() * 0.3;
     for (let n = 0; n <= LONG; n += 1) {
-      const s = n / LONG, wide = leaf < 2 ? 0.035 + 0.05 * (s > 0.7 ? 1 : 0) : 0.055 * Math.sin(Math.min(1, s * 0.85 + 0.16) * Math.PI);
+      const s = n / LONG, wide = leaf < 2 ? [0.014, 0.014, 0.03, 0.04, 0][n] : 0.042 * Math.sin(Math.min(1, s * 0.85 + 0.15) * Math.PI);
       for (const side of [-1, 1]) { place.push(Math.cos(turn) * bend * s * s - Math.sin(turn) * wide * side, base + up * s - bend * s * s * 0.7 * (leaf < 2 ? 0 : 1), Math.sin(turn) * bend * s * s + Math.cos(turn) * wide * side); uv.push(leaf < 2 ? 1 : 0, s); }
       if (n < LONG) { const k = first + n * 2; index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
@@ -131,10 +132,10 @@ function buildCorn(uniforms, random) {
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} varying vec3 vAt; varying vec2 vUv; varying float vSeed, vLevel, vLies;
       void main() {
         vec3 leaf = mix(vec3(0.17, 0.2, 0.06), vec3(0.46, 0.35, 0.12), clamp(vUv.y * 0.55 + vSeed * 0.55, 0.0, 1.0)), ear = mix(vec3(0.42, 0.3, 0.1), vec3(0.78, 0.6, 0.26), smoothstep(0.6, 0.95, vUv.y));
-        vec3 albedo = mix(leaf, ear, vUv.x) * (0.25 + 0.95 * smoothstep(0.0, 0.75, vUv.y)) * (0.75 + vSeed * 0.5);
+        vec3 albedo = mix(leaf, ear, vUv.x) * (0.18 + 0.72 * smoothstep(0.0, 0.85, vUv.y)) * (0.45 + vSeed * 0.55);
         vec3 n = normalize(vec3(sin(vSeed * 40.0) * 0.6, 0.8, cos(vSeed * 40.0) * 0.6)), view = normalize(vAt - cameraPosition);
         float through = pow(max(dot(view, uKeyDir), 0.0), 3.0) * vUv.y;
-        vec3 colour = lit(albedo, n, vAt, 0.9) + albedo * uKeyCol * (through * 1.6 + 0.25 * vUv.y) + mix(uGlow, uStrip, 0.45) * vLevel * smoothstep(0.55, 1.0, vUv.y) * (0.25 + 0.55 * vUv.x);
+        vec3 colour = lit(albedo, n, vAt, 0.9) + albedo * uKeyCol * (through * 1.1 + 0.12 * vUv.y) + mix(uGlow, uStrip, 0.45) * vLevel * vLevel * smoothstep(0.7, 1.0, vUv.y) * (0.08 + 0.3 * vUv.x);
         gl_FragColor = vec4(hazed(colour, vAt), 1.0);
       }`}));
   mesh.frustumCulled = false;
@@ -248,6 +249,17 @@ export function buildLand(light, line, random) {
     village: row(30, (n) => [(n - 15) * 11 + random() * 6, n % 2 ? -78 - random() * 20 : 54 + random() * 5].map((v, k) => (k && v > 0 && Math.abs((n - 15) * 11) < 60 ? -95 : v))),
     shore: row(38, (n) => { const a = (n / 38) * Math.PI * 1.25 + Math.PI * 0.88; return [Math.cos(a) * 128 + random() * 8, -10 + Math.sin(a) * 84 + random() * 8]; }), road: row(28, (n) => { const x = (n - 14) * 11; return [x + random() * 2, (24 - x * 0.25) / 0.97 + (n % 2 ? 9 : -9)]; }),
   };
+  // the barn carries the name in old white paint, worn off where the boards meet
+  const pen = Object.assign(document.createElement("canvas"), {width: 1024, height: 320}).getContext("2d");
+  pen.font = "700 235px Georgia, serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillStyle = "#fff"; pen.fillText("PJ ABSI", 512, 170, 960);
+  const paint = new THREE.CanvasTexture(pen.canvas), sign = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 1.97), new THREE.ShaderMaterial({uniforms: {...uniforms, uPaint: {value: paint}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+    vertexShader: "varying vec3 vAt, vNormal_; varying vec2 vUv; void main() { vUv = uv; vec4 at = modelMatrix * vec4(position, 1.0); vAt = at.xyz; vNormal_ = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * at; }",
+    fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform sampler2D uPaint; varying vec3 vAt, vNormal_; varying vec2 vUv;
+      void main() { float ink = texture2D(uPaint, vUv).a, board = fract(vUv.x * 16.4), worn = smoothstep(0.24, 0.5, fbm(vec3(vUv * vec2(26.0, 5.0), 3.0))) * smoothstep(0.0, 0.07, board) * smoothstep(1.0, 0.93, board);
+        gl_FragColor = vec4(hazed(lit(vec3(0.72, 0.69, 0.6), normalize(vNormal_), vAt, 1.0), vAt), ink * worn * 0.92); }`}));
+  sign.applyMatrix4(turned(-14 + 30, 14 - 5, -0.16).multiply(new THREE.Matrix4().makeTranslation(0, 5.4, 6.56)));
+  sign.renderOrder = 1;
+  sites.farm.add(sign);
   let shown = "";
   return Object.assign(group, {own, set(name) {
     if (shown === name) return;

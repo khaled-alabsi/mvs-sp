@@ -13,13 +13,13 @@ export const GLSL_NOISE = `
 // The hours of the storm. `strip`: the bright band at the horizon, `cloud`: the storm's ceiling from below, `dust` and `mist`: the dancer's own
 // colours at her foot and at her crown, `glow`: the light inside, `key`: the low light from the side
 export const HOURS = {
-  calm: {strip: 0xffc66a, above: 0x8d8a7c, cloud: 0x4a4b52, dust: 0xc98f4e, mist: 0xb9ae9c, glow: 0xd8a6ff, key: 0xffd08a, power: 1.25, ground: 1, cover: 0.55, from: [-0.8, 0.22, -0.55]},
-  front: {strip: 0xe88a4e, above: 0x3f4757, cloud: 0x23262f, dust: 0xb5714a, mist: 0x8c93a8, glow: 0xa88cff, key: 0xffb070, power: 1.1, ground: 0.8, cover: 0.9, from: [0.85, 0.2, -0.5]},
-  hail: {strip: 0x9fe0d2, above: 0x2e4a52, cloud: 0x1e2c33, dust: 0x9a8f86, mist: 0xa9cbd0, glow: 0x6ff0e0, key: 0xbdf5e4, power: 0.95, ground: 0.75, cover: 1, from: [-0.7, 0.3, 0.6]},
-  rose: {strip: 0xff8f86, above: 0x54415f, cloud: 0x2b2338, dust: 0xd07a6c, mist: 0xb59ac4, glow: 0xff9ad8, key: 0xffa58e, power: 1.2, ground: 0.85, cover: 0.8, from: [0.75, 0.16, 0.6]},
-  night: {strip: 0x4f8fd8, above: 0x16233f, cloud: 0x10162a, dust: 0x8d7f92, mist: 0x7f9fd6, glow: 0x7ab8ff, key: 0x9cc4ff, power: 0.9, ground: 0.6, cover: 0.85, from: [-0.6, 0.42, -0.65]},
-  red: {strip: 0xff5a2c, above: 0x4a2230, cloud: 0x24141e, dust: 0xd3603a, mist: 0xc58a86, glow: 0xffb060, key: 0xff8a52, power: 1.3, ground: 0.8, cover: 0.85, from: [0.8, 0.14, -0.6]},
-  morning: {strip: 0xffe9b8, above: 0x86b9d8, cloud: 0xd9cfc6, dust: 0xe0b98a, mist: 0xe8eef0, glow: 0xffffff, key: 0xffe2a8, power: 1.5, ground: 1.15, cover: 0.25, from: [-0.7, 0.35, -0.6]},
+  calm: {strip: 0xffd58c, above: 0x7d95a0, cloud: 0x4b5560, dust: 0xc99a5c, mist: 0xd8d4c8, glow: 0xd8a6ff, key: 0xffdca4, power: 1.15, ground: 0.95, cover: 0.55, from: [-0.8, 0.26, 0.45]},
+  front: {strip: 0xe9a368, above: 0x3c5064, cloud: 0x222c38, dust: 0xb98556, mist: 0xb9c0c8, glow: 0x9d9cff, key: 0xffcf9c, power: 1.25, ground: 0.8, cover: 0.9, from: [0.85, 0.24, 0.45]},
+  hail: {strip: 0xe4ecc0, above: 0x2f5560, cloud: 0x1c3038, dust: 0xa8865e, mist: 0xd3dcd8, glow: 0x7af5e2, key: 0xf4f2d0, power: 1.15, ground: 0.78, cover: 1, from: [-0.7, 0.34, 0.6]},
+  rose: {strip: 0xffa98c, above: 0x46506e, cloud: 0x2b2f48, dust: 0xc98a62, mist: 0xe0cfd2, glow: 0xff9ad8, key: 0xffc4a0, power: 1.3, ground: 0.85, cover: 0.8, from: [0.75, 0.2, 0.6]},
+  night: {strip: 0x86a9c9, above: 0x1a2742, cloud: 0x141b2e, dust: 0x9a7d5e, mist: 0xbcc8dc, glow: 0x86c4ff, key: 0xdbe6ff, power: 1.05, ground: 0.62, cover: 0.85, from: [-0.6, 0.45, 0.6]},
+  red: {strip: 0xff7038, above: 0x2c3350, cloud: 0x1b1c30, dust: 0xb5744a, mist: 0xd9c3b4, glow: 0xffc070, key: 0xffb27a, power: 1.35, ground: 0.8, cover: 0.85, from: [0.8, 0.18, 0.5]},
+  morning: {strip: 0xffe9b8, above: 0x86b9d8, cloud: 0xd9cfc6, dust: 0xe0b98a, mist: 0xe8eef0, glow: 0xffffff, key: 0xffe2a8, power: 1.35, ground: 0.85, cover: 0.25, from: [-0.7, 0.35, -0.6]},
 };
 
 const colour = () => ({value: new THREE.Color()});
@@ -48,7 +48,7 @@ export const GLSL_LIGHT = `
   uniform float uTime, uKick, uGround, uCover, uHaze, uFlash, uWind; uniform vec3 uStrip, uAbove, uCloud, uDust, uMist, uGlow, uKeyCol, uKeyDir, uFoot, uTop, uFlashAt;
   // the air towards the horizon: the bright band, stronger on the side of the low sun
   vec3 airOf(vec3 d) { float sun = max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(uKeyDir.x, 0.0, uKeyDir.z))), 0.0); return mix(mix(uAbove, uStrip, 0.32), uStrip, 0.2 + 0.8 * pow(sun, 2.0)); }
-  vec3 hazed(vec3 colour, vec3 at) { vec3 d = at - cameraPosition; float far = length(d); return mix(colour, airOf(d) * 0.8, (1.0 - exp(-pow(max(far - 40.0, 0.0) * 0.0021, 1.25))) * uHaze); }
+  vec3 hazed(vec3 colour, vec3 at) { vec3 d = at - cameraPosition; float far = length(d); return mix(colour, mix(airOf(d), uAbove, 0.35) * 0.72, (1.0 - exp(-pow(max(far - 60.0, 0.0) * 0.0014, 1.3))) * uHaze); }
   // what lies on the ground is lit by the low sun, the sky and the lightning in the storm
   vec3 lit(vec3 albedo, vec3 n, vec3 at, float shadow) {
     vec3 toFlash = uFlashAt - at; float far = dot(toFlash, toFlash);

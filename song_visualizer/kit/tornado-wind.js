@@ -4,7 +4,6 @@ import * as THREE from "three";
 import {SAMPLES, buildLine} from "./tornado-dance.js";
 import {GLSL_LIGHT, GLSL_NOISE} from "./tornado-light.js";
 
-const SKINS = 9, ROUND = 88, UP = 150;
 
 export const GLSL_LINE = `
   uniform vec4 uLine[${SAMPLES}]; uniform vec3 uSide[${SAMPLES}];
@@ -18,7 +17,7 @@ export const GLSL_LINE = `
     across = mix(uSide[n], uSide[n + 1], k); across = normalize(across - along * dot(across, along)); other = cross(along, across);
   }`;
 
-function buildSkin() {
+function buildSkin(SKINS, ROUND, UP) {
   const place = [], index = [];
   for (let b = 0; b <= UP; b += 1) for (let a = 0; a <= ROUND; a += 1) {
     place.push(a / ROUND, b / UP, 0);
@@ -32,7 +31,7 @@ function buildSkin() {
 }
 
 /** One storm. `own` holds what differs from storm to storm: its colours, how clear it is (`uClear` 0 dust to 1 water), how much of it there is. */
-export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5200} = {}) {
+export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5200, skins: SKINS = 9, round = 88, up = 150} = {}) {
   const line = buildLine(), group = new THREE.Group();
   const own = {uLine: {value: line.line}, uSide: {value: line.side}, uTurn: {value: 0}, uAmount: {value: 1}, uClear: {value: 0}, uSkirt: {value: 1}, uSize: {value: 1080}, uLow: {value: new THREE.Color()}, uHigh: {value: new THREE.Color()},
     uBeat: {value: new THREE.Vector4()}, uEye: {value: 0}, uScale: {value: 1}};
@@ -40,7 +39,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
   const add = (mesh, order) => { mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh); return mesh; };
 
   // 1. the skins: their far sides from outside in, then their near sides from inside out, so the light lies right through them
-  const skin = buildSkin();
+  const skin = buildSkin(SKINS, round, up);
   const makeSkin = (isBack) => new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: isBack ? THREE.BackSide : THREE.FrontSide, defines: isBack ? {BACK: 1} : {},
     vertexShader: `${GLSL_NOISE} ${GLSL_LINE} uniform float uTurn; varying vec3 vAt, vNormal_; varying vec2 vRound; varying float vS, vSkin, vWide, vLean;
       void main() {
@@ -60,7 +59,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         vAt = at + out_ * r; vNormal_ = normalize(out_ - vec3(0.0, 1.0, 0.0) * smoothstep(0.7, 1.0, vS) * 0.8); vWide = wide;
         gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
       }`,
-    fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform float uTurn, uAmount, uClear; uniform vec3 uLow, uHigh; uniform vec4 uBeat; varying vec3 vAt, vNormal_; varying vec2 vRound; varying float vS, vSkin, vWide, vLean;
+    fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform float uTurn, uAmount, uClear, uEye; uniform vec3 uLow, uHigh; uniform vec4 uBeat; varying vec3 vAt, vNormal_; varying vec2 vRound; varying float vS, vSkin, vWide, vLean;
       void main() {
         vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vAt);
         #ifdef BACK
@@ -73,7 +72,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         float thick = smoothstep(0.4 + vSkin * 0.2, 0.72 + vSkin * 0.12, torn);
         float facing = abs(dot(n, view)), rim = pow(1.0 - facing, 2.0);
         float edge = smoothstep(0.02, mix(0.3, 0.62, vSkin), facing);                                        // seen along itself a skin has no end, it thins away
-        float alpha = thick * edge * mix(0.62, 0.3, vSkin) * uAmount;
+        float alpha = thick * edge * mix(0.78, 0.42, vSkin) * min(uAmount, 1.0);
         alpha *= smoothstep(1.0, 0.86, vS) * smoothstep(0.0, 0.03, vS);
         float dusty = smoothstep(0.55, 0.02, vS + (broad - 0.5) * 0.35);
         vec3 body = mix(uHigh, uLow, dusty) * (0.35 + band * 0.55 + hair * 0.35);
@@ -81,11 +80,18 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         vec3 colour = body * (uKeyCol * (key * 1.05 + through * 0.9 * (1.0 - thick * 0.5)) + uAbove * 0.7 + uStrip * 0.16);
         // the light she carries: it wanders up in her on the beat, and lightning fills her from inside
         float inner = pow(1.0 - vSkin, 1.5), heart = exp(-pow((vS - uBeat.x) * 7.0, 2.0)) * uBeat.y + exp(-pow((vS - uBeat.z) * 7.0, 2.0)) * uBeat.w;
-        colour += uGlow * (heart * (0.05 + 0.75 * inner) * (0.25 + hair * hair * 1.6) + uFlash * (0.2 + inner * 1.5) * (0.25 + torn) * exp(-pow(distance(vAt.y, uFlashAt.y) / 34.0, 2.0)));
+        colour += uGlow * (heart * (0.02 + 0.42 * inner) * (0.1 + hair * hair * 1.8) + uFlash * (0.2 + inner * 1.5) * (0.25 + torn) * exp(-pow(distance(vAt.y, uFlashAt.y) / 34.0, 2.0)));
         // as water she is glass: only her edges and her stripes of light are seen
         if (uClear > 0.0) {
-          vec3 glass = mix(uHigh * 0.22, uKeyCol, smoothstep(0.62, 0.86, hair * 0.6 + band * 0.5)) + uGlow * (0.12 + rim * 0.85 + uFlash * 0.8 * inner) + uStrip * pow(rim, 3.0) * 1.2;
-          colour = mix(colour, glass, uClear); alpha = mix(alpha, clamp((0.05 + rim * 0.55 + smoothstep(0.6, 0.85, band) * 0.35) * uAmount * smoothstep(1.0, 0.9, vS), 0.0, 0.8), uClear);
+          float stripe = smoothstep(0.62, 0.86, hair * 0.6 + band * 0.5);
+          vec3 glass = mix(mix(uAbove * 0.5, uGlow * 0.16, broad), uKeyCol * 0.85, stripe * 0.75) + uGlow * (rim * 0.22 + heart * 0.25 * hair + uFlash * 0.45 * inner) + uStrip * pow(rim, 4.0) * 0.45;
+          colour = mix(colour, glass, uClear); alpha = mix(alpha, clamp((0.03 + rim * 0.2 + stripe * 0.3 + smoothstep(0.55, 0.8, broad) * 0.12) * uAmount * smoothstep(1.0, 0.9, vS), 0.0, 0.6), uClear);
+        }
+        // seen from within: torn walls with the night between them, violet and gold light that runs round in them
+        if (uEye > 0.0) {
+          float gap = smoothstep(0.34, 0.66, torn), run = pow(0.5 + 0.5 * sin(atan(vRound.y, vRound.x) * 1.0 + vS * 26.0 - uTurn * 1.6), 6.0);
+          vec3 wall = body * (uKeyCol * (0.1 + 0.75 * pow(hair * 0.5 + band * 0.6, 2.2)) + uAbove * 0.35) + (mix(uGlow, vec3(0.75, 0.42, 1.0), 0.55) * run * (0.12 + 1.1 * hair * band) + vec3(1.0, 0.6, 0.25) * smoothstep(0.42, 0.0, vS) * (0.06 + 0.5 * band * hair)) + uGlow * uFlash * (0.3 + hair);
+          colour = mix(colour, wall, uEye); alpha = mix(alpha, gap * edge * 0.6 * smoothstep(1.0, 0.9, vS), uEye);
         }
         alpha *= smoothstep(1.5, 9.0, distance(cameraPosition, vAt));
         if (alpha < 0.004) discard;
@@ -127,7 +133,7 @@ export function buildWind(light, random, {threads = 420, puffs = 230, grains = 5
         #endif
         float dusty = smoothstep(0.62, 0.1, vS + (vSeed.x - 0.5) * 0.3);
         vec3 colour = mix(mix(vec3(0.62, 0.72, 0.85), uGlow, 0.35), uLow * 1.1, dusty * (1.0 - uClear)) * (uKeyCol * 0.8 + uAbove * 0.5 + uStrip * 0.3) + uGlow * uFlash * 0.7;
-        float alpha = sin(vShare * 3.1416) * pow(1.0 - abs(vAcross), 1.5) * (0.12 + 0.3 * vSeed.y) * uAmount * smoothstep(0.98, 0.8, vS) * smoothstep(2.0, 12.0, distance(cameraPosition, vAt));
+        float alpha = sin(vShare * 3.1416) * pow(1.0 - abs(vAcross), 1.5) * (0.05 + 0.2 * vSeed.y * vSeed.y) * uAmount * smoothstep(0.98, 0.8, vS) * smoothstep(2.0, 12.0, distance(cameraPosition, vAt));
         gl_FragColor = vec4(hazed(colour, vAt), alpha);
       }`};
   add(new THREE.Mesh(strip, new THREE.ShaderMaterial({...threadLook, defines: {BACK: 1}})), 10.5);

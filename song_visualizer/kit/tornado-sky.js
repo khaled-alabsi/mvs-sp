@@ -69,7 +69,8 @@ export function buildSky(light) {
           float a = fbm(r + fbm(r * 2.1) * 0.9) + 0.25 * fbm(r * 5.0), b = fbm(r2 + fbm(r2 * 2.1) * 0.9) + 0.25 * fbm(r2 * 5.0);
           float open_ = smoothstep(26.0, 12.0, far + (a - 0.6) * 20.0);
           vec3 sea = mix(uCloud * 0.9, uMist * 0.8, smoothstep(0.35, 0.85, a)) * (0.35 + uKeyCol * clamp(0.45 + (a - b) * 4.5, 0.0, 1.7)) + uGlow * (open_ * 0.9 + uFlash * exp(-far * far / 9000.0) * a * 1.3);
-          sea = mix(sea, uCloud * 0.3 + uGlow * (0.25 + 0.5 * uFlash), open_ * 0.8);
+          // down in the hole her own wind turns, lit from below
+          float deep = noise(vec3(w * 0.12, uTime * 0.4)) * 0.6 + noise(vec3(w * 0.31, uTime * 0.7)) * 0.4; sea = mix(sea, uCloud * 0.4 + uGlow * (0.08 + 0.5 * deep * deep + 0.7 * uFlash) * smoothstep(0.0, 22.0, far), open_ * 0.9);
           colour = mix(colour, mix(sea, air, 1.0 - exp(-away * 0.0012)), smoothstep(0.0, -0.03, up) * uHole);
         }
         else if (up < 0.0) colour = mix(colour, air * 0.8, smoothstep(0.0, -0.03, up));
