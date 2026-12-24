@@ -86,7 +86,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("silentfilm", "a silent film in black and white on a painted stage that every shout turns into colour; in loud parts the stage falls "
                               "like dominoes, horns as large as towers blow it away or the film burns through to a storm sea"),
                ("concrete", "a wild garden breaks through a grey city of raw concrete on the beat; in loud parts a wave of wet concrete turns to stone "
-                            "and bursts into a forest, roots pull a tower out of the ground or the street rolls itself up over a field of flowers"))
+                            "and bursts into a forest, roots pull a tower out of the ground or the street rolls itself up over a field of flowers"),
+               ("neonwire", "a panther of neon tubes hunts a spark through a valley of old signs that light up as it passes; in loud parts it climbs "
+                            "from sign to sign into the storm, every sign bursts into light or it bites the wire and the pictures run beside it"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
