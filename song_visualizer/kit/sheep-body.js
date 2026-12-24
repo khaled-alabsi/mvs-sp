@@ -91,6 +91,9 @@ function findSkin(form, middle, way) {
 const normalOf = (form, [x, y, z], out) => out.set(form([x + 2e-3, y, z]) - form([x - 2e-3, y, z]), form([x, y + 2e-3, z]) - form([x, y - 2e-3, z]),
   form([x, y, z + 2e-3]) - form([x, y, z - 2e-3])).normalize();
 
+// the ram of `ram` is made with the same tools
+export {join, ellipsoid, cone, findSkin, normalOf, buildBag, buildSurface, buildLimb, buildEar};
+
 // Collects the points of many parts into one shape
 function buildBag() {
   const bag = {position: [], normal: [], bone: [], part: [], shade: [], flat: [], index: []};
