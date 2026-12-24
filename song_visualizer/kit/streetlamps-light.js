@@ -47,7 +47,7 @@ export const GLSL_LIGHT = `
   // how much of a lamp's light a place gets: a bright round pool under it with a soft edge, a little all round
   float poolOf(int k, vec3 at) { vec3 d = at - uLamp[k].xyz; float far = length(d), aim = dot(d / max(far, 0.01), uDown[k]); return uLamp[k].w * (smoothstep(0.5, 0.68, aim) + 0.13) * 34.0 / (9.0 + far * far); }
   vec3 lit(vec3 albedo, vec3 n, vec3 at, vec3 view, float rough, float shine) {
-    vec3 air = skyOf(normalize(n + vec3(0.0, 0.5, 0.0)), 0.0); air = mix(vec3(dot(air, vec3(0.3, 0.5, 0.2))), air, 0.5); vec3 sum = air * (0.62 + 0.3 * uDay) + uCity * 0.16 * (1.0 - n.y * 0.6) + uMoon * max(dot(n, normalize(vec3(0.35, 0.8, 0.5))), 0.0) * 0.34 + vec3(1.0, 0.62, 0.4) * uDay * max(dot(n, uSunAt), 0.0) * 0.9, spark = vec3(0.0); float both[2];
+    vec3 air = skyOf(normalize(n + vec3(0.0, 0.5, 0.0)), 0.0); air = mix(vec3(0.92, 0.98, 1.1) * dot(air, vec3(0.3, 0.5, 0.2)), air, 0.28); vec3 sum = air * (0.62 + 0.3 * uDay) + uCity * 0.16 * (1.0 - n.y * 0.6) + uMoon * max(dot(n, normalize(vec3(0.35, 0.8, 0.5))), 0.0) * 0.34 + vec3(1.0, 0.62, 0.4) * uDay * max(dot(n, uSunAt), 0.0) * 0.9, spark = vec3(0.0); float both[2];
     for (int k = 0; k < 2; k++) { vec3 way = normalize(uLamp[k].xyz - at); both[k] = poolOf(k, at); sum += uLampCol[k] * both[k] * (max(dot(n, way), 0.0) * 0.85 + 0.15); spark += uLampCol[k] * both[k] * pow(max(dot(n, normalize(way + view)), 0.0), mix(160.0, 8.0, rough)); }
     // where both pools lie over each other all is gold
     sum += vec3(1.0, 0.7, 0.24) * min(both[0], both[1]) * 0.55;

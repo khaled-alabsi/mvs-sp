@@ -1,7 +1,7 @@
 // "Letzte Bahn": two old street lamps miss the last tram, pull their feet out of the pavement and walk home through the city.
 import * as THREE from "three";
 import {buildCity} from "../kit/streetlamps-city.js";
-import {HOUR_OF, PLACE_OF, buildEvents} from "../kit/streetlamps-events.js";
+import {HOUR_OF, PLACE_OF, buildEvents, roadAt} from "../kit/streetlamps-events.js";
 import {buildLamp} from "../kit/streetlamps-lamp.js";
 import {MORE_LIGHTS, buildLight, setHour} from "../kit/streetlamps-light.js";
 import {CALM, GAY, MOVES, buildWalk} from "../kit/streetlamps-moves.js";
@@ -15,9 +15,9 @@ const WAY = [["shops", "blue"], ["chips", "violet"], ["bridge", "late"], ["park"
 // Views: `x` the middle of the two, `u` the share of the view, `s` the side it looks from
 const VIEWS = {
   side: (x, u) => ({eye: V(x + mix(-1.6, 1.8, u), 2.7, 10.2), aim: V(x + 0.3, 3.0, 0), fov: 42}),
-  low: (x, u) => ({eye: V(x + mix(7.4, 6.2, u), 0.55, 3.3), aim: V(x + 0.6, 3.3, 0), fov: 58}),
+  low: (x, u) => ({eye: V(x + mix(7.4, 6.2, u), 0.55, -1.1), aim: V(x + 0.6, 3.3, 0), fov: 58}),
   behind: (x, u) => ({eye: V(x - mix(8.6, 7.4, u), 3.5, 2.6), aim: V(x + 6, 1.9, 0), fov: 48}),
-  front: (x, u) => ({eye: V(x + mix(12.5, 10.5, u), 1.8, 1.7), aim: V(x, 3.1, 0), fov: 36}),
+  front: (x, u) => ({eye: V(x + mix(12.5, 10.5, u), 1.8, -1.2), aim: V(x, 3.1, 0), fov: 36}),
   above: (x, u) => ({eye: V(x - mix(4, 1, u), 14.5, 9.5), aim: V(x + 0.8, 0.8, 0), fov: 42}),
   wide: (x, u) => ({eye: V(x - mix(11, 8, u), 4.4, 13.4), aim: V(x + 3, 4.6, -3), fov: 54}),
   puddle: (x, u) => ({eye: V(x + mix(4.2, 3.0, u), 0.24, 3.4), aim: V(x + 0.2, 3.0, 0), fov: 66}),
@@ -80,12 +80,12 @@ export function buildStreetlamps({renderer, song, random}) {
     }
     // in the first part they stand until the tram is gone, then set off; on the hill and in the morning they stay where they are
     const go = beatAt(mix(0, start, 0.62)), long = last - first, speed = one.kind === "walk" ? 1.12 : one.kind === "missed" ? 1 : 0;
-    const way = one.kind === "missed" ? (d) => { const k = Math.max(0, d + first - go); return {x: 1.6 + 1.0 * (k * k) / (k + 1.2), z: 0, y: 0, turn: 0}; } : one.kind === "hill" ? () => ({x: 2, z: 1.2, y: 0, turn: 0.0}) : one.kind === "morning" ? () => ({x: 3, z: -0.4, y: 0, turn: 0}) : (d) => ({x: d - (long * speed) / 2, z: one.place === "roofs" ? 0.1 : 0, y: 0, turn: 0});
-    one.walk = buildWalk({beatAt, timeAt, first, list, way, speed, apart: {roofs: 0.62, hill: 0.8, morning: 0.62}[one.place === "roofs" ? "roofs" : one.kind] ?? 0.95});
+    const way = one.kind === "missed" ? (d) => { const k = Math.max(0, d + first - go); return {x: 1.6 + 1.0 * (k * k) / (k + 1.2), z: 0, y: 0, turn: 0}; } : one.kind === "hill" ? () => ({x: 2, z: 1.2, y: 0, turn: 0.95}) : one.kind === "morning" ? () => ({x: 3, z: -0.4, y: 0, turn: -2.29}) : (d) => ({x: d - (long * speed) / 2, z: one.place === "roofs" ? 0.1 : 0, y: 0, turn: 0});
+    one.walk = buildWalk({beatAt, timeAt, first, list, way, speed, ahead: one.kind === "walk" ? 0.62 : one.kind === "missed" ? 0.5 : 0, apart: {roofs: 0.62, hill: 0.95, morning: 0.85}[one.place === "roofs" ? "roofs" : one.kind] ?? 0.95});
     one.list = list;
   }
 
-  const lookAt = V(0, 0, 0), signals = Array.from({length: 24}, (_, n) => ({x: -66 + n * 6, z: n % 2 ? -4.6 : 5.2}));
+  const lookAt = V(0, 0, 0), signals = Array.from({length: 24}, (_, n) => ({x: -66 + n * 6, z: n % 2 ? -4.6 : 5.2})).filter((_, n) => n % 4);
   const viewOf = (cut, part, t, u, x, state) => {
     if (cut.view === "event") return events.view(part.event, t, state, isTall);
     if (cut.view === "tram") return {eye: V(-8.5, 2.5, 12.6), aim: V(mix(1, 5, u), 2.7, 1.5), fov: 48};
@@ -93,8 +93,8 @@ export function buildStreetlamps({renderer, song, random}) {
     if (cut.view === "off") return {eye: V(x + 6.4, 0.7, 5.2), aim: V(x + 0.4, 2.9, 0), fov: 56};
     if (cut.view === "over") return {eye: V(mix(-7, -5, u), 5.4, 11), aim: V(8, -1, -14), fov: 54};
     if (cut.view === "rest") return {eye: V(mix(3.4, 2.6, u), 3.4, 9.6), aim: V(2, 3.1, 0), fov: 44};
-    if (cut.view === "arrive") return {eye: V(mix(3.1, 3.5, u), 2.1, -9.6), aim: V(3, 2.9, 2), fov: 54};
-    if (cut.view === "stay") return {eye: V(3.6 + 0.6 * u, 2.9, -7.6), aim: V(3, 3.4, 1), fov: 46};
+    if (cut.view === "arrive") return {eye: V(mix(1.0, 1.5, u), 2.1, -9.2), aim: V(2.4, 2.9, 2), fov: 54};
+    if (cut.view === "stay") return {eye: V(2.0 + 0.4 * u, 2.9, -7.2), aim: V(2.8, 3.4, 1), fov: 46};
     if (cut.view === "sun") return {eye: V(mix(-6.4, -9.5, smooth(0, 1, u)), mix(2.2, 3.4, u), mix(4.2, 5.4, u)), aim: V(9, 3.6, -1.2), fov: 48};
     return VIEWS[cut.view](x, u);
   };
@@ -124,9 +124,9 @@ export function buildStreetlamps({renderer, song, random}) {
 
       // the lights of the place
       const lights = [...(LIGHTS[part.place] ?? [])];
-      if (part.place === "shops") signals.map((one) => [Math.abs(one.x - x - 5), one]).sort((p, q) => p[0] - q[0]).slice(0, 6).forEach(([, one]) => lights.push([one.x, 2.95, one.z + (one.z > 0 ? -0.4 : 0.4), 0.5 + 0.25 * now.snare, 0x30ff90]));
+      if (part.place === "shops") signals.map((one) => [Math.abs(one.x - x - 5), one]).sort((p, q) => p[0] - q[0]).slice(0, 6).forEach(([, one]) => lights.push([one.x, 2.95, one.z + (one.z > 0 ? -0.4 : 0.4), 0.24 + 0.16 * now.snare, 0x30ff90]));
       if (city.tram.visible) lights.push([city.tram.position.x - 7.9, 1.0, 5.6, 0.9, 0xff3018], [city.tram.position.x + 8, 1.1, 5.6, 0.8, 0xfff0c4], [city.tram.position.x, 2.4, 4.0, 1.1, 0xffb868]);
-      if (event?.kind === "green") for (let n = 0; n < 4; n += 1) { const d = Math.floor((state.ride - 6) / 20 + n) * 20 + 6; if (d >= 6) { const at = V(d, 6 + 13 * Math.sin(d * 0.026 + 0.6) + 5 * Math.sin(d * 0.061), 24 * Math.sin(d * 0.0165) + 7 * Math.sin(d * 0.047 + 1)); lights.push([at.x, at.y + 5, at.z, 1.5, 0x22ff88]); } }
+      if (event?.kind === "green") for (let n = 0; n < 4; n += 1) { const d = Math.floor((state.ride - 6) / 20 + n) * 20 + 6; if (d >= 6) { const at = roadAt(d, V(0, 0, 0)); lights.push([at.x, at.y + 5, at.z, 1.5, 0x22ff88]); } }
       for (let n = 0; n < MORE_LIGHTS; n += 1) { const one = lights[n]; if (one) { light.uMore.value[n].set(one[0], one[1], one[2], one[3]); light.uMoreCol.value[n].set(one[4]); } else light.uMore.value[n].set(0, -99, 0, 0); }
 
       const seen = viewOf(cut, part, t, u, part.kind === "walk" ? middle : x, state), shake = event || part.kind !== "walk" ? 0 : now.kick * 0.012;

@@ -34,12 +34,13 @@ export const CALM = ["stroll", "talk", "shoulder", "tiptoe", "bow"], GAY = ["ski
  * The walk of both through one part of the song. `beatAt` and `timeAt` turn seconds into beats and back; `way(d)` gives {x, z, y, turn} of the road after `d` metres;
  * `list` holds {from, to, name} in beats; `speed` is metres a beat; `apart` how far each stands from the middle of the road.
  */
-export function buildWalk({beatAt, timeAt, first, list, way, speed, apart = 0.95, begin = 0}) {
+export function buildWalk({beatAt, timeAt, first, list, way, speed, apart = 0.95, ahead = 0, begin = 0}) {
   const middleAt = (b) => begin + (b - first) * speed;
   const moveAt = (b) => list.findLast((one) => one.from <= b) ?? list[0];
   const bodyAt = (who, b) => {
     const move = moveAt(b), u = clamp((b - move.from) / (move.to - move.from)), one = {...STILL, ...(MOVES[move.name].at(u, b - move.from, move.to - move.from)[who] ?? {})}, road = way(middleAt(b)), turn = road.turn;
-    const x = one.x, z = one.z + (who === "tall" ? -apart : apart), at = V(road.x + cos(turn) * x + sin(turn) * z, 0, road.z - sin(turn) * x + cos(turn) * z);
+    // the small one runs a little ahead, so that from the side neither hides the other
+    const x = one.x + (who === "tall" ? -ahead : ahead), z = one.z + (who === "tall" ? -apart : apart), at = V(road.x + cos(turn) * x + sin(turn) * z, 0, road.z - sin(turn) * x + cos(turn) * z);
     return {...one, at, ground: road.y, turn: turn + one.turn};
   };
   // the tall one takes a step a beat, the small one two; a foot stands from its beat until shortly before the same foot's next one
@@ -61,7 +62,7 @@ export function buildWalk({beatAt, timeAt, first, list, way, speed, apart = 0.95
         const body = bodyAt(who, b), feet = [footAt(who, 0, b), footAt(who, 1, b)], look = LOOKS[who], phase = who === "tall" ? b : b * 2;
         for (const foot of feet) foot.at.y += body.y;
         // the body sinks as a foot comes down and rises over it
-        const sink = 0.055 * look.hip * (1 + cos(phase * TAU)) + body.drop, spread = max(...feet.map((foot) => Math.hypot(foot.at.x - body.at.x, foot.at.z - body.at.z)));
+        const sink = 0.02 * look.hip * (1 + cos(phase * TAU)) + body.drop, spread = max(...feet.map((foot) => Math.hypot(foot.at.x - body.at.x, foot.at.z - body.at.z)));
         const reach = look.hip - Math.sqrt(max(0.1, look.hip ** 2 - min(spread, look.hip * 0.8) ** 2));
         out[who] = {root: body.at.clone().setY(body.ground + body.y), turn: body.turn, feet, drop: max(sink, reach + 0.01), fwd: body.fwd, side: body.side + 0.05 * sin(phase * PI), bow: body.bow, tilt: body.tilt, nod: body.nod + 0.04 * cos(phase * TAU), spin: body.spin, glow: body.glow};
       }

@@ -22,13 +22,13 @@ function buildCrowd(light, own, random) {
   group.add(new THREE.Mesh(lamps, new THREE.ShaderMaterial({uniforms, side: THREE.DoubleSide,
     vertexShader: `${GLSL_PLACE} attribute float aPart; varying vec3 vAt, vNormal_; varying float vPart, vSeed; void main() { vec4 one = placeOf(); vSeed = aSeed.w; vPart = aPart; vec3 p = position; float step_ = uBeat * 3.14159 + aSeed.w * 0.6, hop = abs(sin(step_)) * 0.32;
       if (aPart > 1.5) { float s = aPart > 2.5 ? -1.0 : 1.0, up = 1.6 - p.y; p.x += sin(step_) * s * up * 0.32; p.y += max(0.0, cos(step_) * s) * up * 0.12; } else p.z += sin(step_) * 0.07 * (p.y - 1.6);
-      p *= aSeed.z; float c = cos(one.z), s2 = sin(one.z); p.xz = mat2(c, s2, -s2, c) * p.xz; vNormal_ = normal; vNormal_.xz = mat2(c, s2, -s2, c) * normal.xz; vAt = p + vec3(one.x, hop * aSeed.z, one.y); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }`,
+      p *= aSeed.z; float c = cos(one.z), s2 = sin(one.z); p.xz = mat2(c, s2, -s2, c) * p.xz; vNormal_ = normal; vNormal_.xz = mat2(c, s2, -s2, c) * normal.xz; if (cameraPosition.y < 12.0) p *= smoothstep(6.0, 9.0, distance(one.xy, cameraPosition.xz)); vAt = p + vec3(one.x, hop * aSeed.z, one.y); gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }`,
     fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} varying vec3 vAt, vNormal_; varying float vPart, vSeed; void main() { vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vAt); if (dot(n, view) < 0.0) n = -n; vec3 warm = ${warm}, c = vPart > 0.5 && vPart < 1.5 ? warm * 1.25 : lit(vec3(0.04, 0.2, 0.14), n, vAt, view, 0.35, 0.8) + vec3(0.03, 0.1, 0.07) * warm * 1.4; gl_FragColor = vec4(hazed(c, vAt), 1.0); }`})));
   for (const kind of ["pool", "halo"]) {
     const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); quad.setAttribute("aSeed", lamps.attributes.aSeed); quad.instanceCount = MOST;
     const mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: `${GLSL_PLACE} varying vec2 vUv; varying float vSeed; void main() { vec4 one = placeOf(); vUv = position.xy; vSeed = aSeed.w; float hop = abs(sin(uBeat * 3.14159 + aSeed.w * 0.6)) * 0.32; ${kind === "pool" ? "gl_Position = projectionMatrix * viewMatrix * vec4(one.x + position.x * 3.4 * aSeed.z, 0.05 + 0.02 * aSeed.w, one.y + position.y * 3.4 * aSeed.z, 1.0);" : "vec4 seen = viewMatrix * vec4(one.x, (5.0 + hop) * aSeed.z, one.y, 1.0); seen.xy += position.xy * (1.5 + 0.4 * uGlow); seen.z += 0.4; gl_Position = projectionMatrix * seen;"} }`.replace("uniform float uCome", "uniform float uGlow, uCome"),
-      fragmentShader: `varying vec2 vUv; varying float vSeed; uniform float uGlow; void main() { float r = length(vUv); if (r > 1.0) discard; gl_FragColor = vec4(${warm} * ${kind === "pool" ? "smoothstep(1.0, 0.62, r) * 0.17 * (0.8 + 0.5 * uGlow)" : "(0.42 * pow(1.0 - r, 3.0) + 0.7 * exp(-r * r * 40.0)) * (0.75 + 0.6 * uGlow)"}, 1.0); }`}));
+      vertexShader: `${GLSL_PLACE} varying vec2 vUv; varying float vSeed, vArm; void main() { vec4 one = placeOf(); vUv = position.xy; float out_ = length(one.xy); vArm = mix(1.0, 0.16 + 1.25 * smoothstep(-0.25, 0.95, cos(2.0 * atan(one.y, one.x) - out_ * 0.105 + uTurn * 0.8)), one.w * smoothstep(8.0, 20.0, out_)) * (0.55 + 0.75 * exp(-out_ * 0.03)); if (cameraPosition.y < 12.0) vArm *= smoothstep(6.0, 9.0, distance(one.xy, cameraPosition.xz)); vSeed = aSeed.w; float hop = abs(sin(uBeat * 3.14159 + aSeed.w * 0.6)) * 0.32; ${kind === "pool" ? "gl_Position = projectionMatrix * viewMatrix * vec4(one.x + position.x * 2.5 * aSeed.z, 0.05 + 0.02 * aSeed.w, one.y + position.y * 2.5 * aSeed.z, 1.0);" : "vec4 seen = viewMatrix * vec4(one.x, (5.0 + hop) * aSeed.z, one.y, 1.0); seen.xy += position.xy * (1.5 + 0.4 * uGlow); seen.z += 0.4; gl_Position = projectionMatrix * seen;"} }`.replace("uniform float uCome", "uniform float uGlow, uCome"),
+      fragmentShader: `varying vec2 vUv; varying float vSeed, vArm; uniform float uGlow; void main() { float r = length(vUv); if (r > 1.0) discard; gl_FragColor = vec4(mix(vec3(1.0, 0.36, 0.22), ${warm}, clamp(vArm, 0.0, 1.0)) * vec3(1.0, 0.76, 0.5) * vArm * ${kind === "pool" ? "smoothstep(1.0, 0.62, r) * 0.13 * (0.8 + 0.5 * uGlow)" : "(0.26 * pow(1.0 - r, 3.0) + 0.6 * exp(-r * r * 60.0)) * (0.75 + 0.5 * uGlow)"}, 1.0); }`}));
     mesh.renderOrder = kind === "pool" ? 3 : 9;
     group.add(mesh);
   }
@@ -37,7 +37,7 @@ function buildCrowd(light, own, random) {
 }
 
 // 2. the road that leaves the ground: a ribbon over the roofs, with a signal's green rings round it
-const roadAt = (d, out) => out.set(d, 6 + 13 * sin(d * 0.026 + 0.6) + 5 * sin(d * 0.061), 24 * sin(d * 0.0165) + 7 * sin(d * 0.047 + 1));
+export const roadAt = (d, out) => out.set(d, 9 + 13* sin(d * 0.026 + 0.6) + 5 * sin(d * 0.061), 24 * sin(d * 0.0165) + 7 * sin(d * 0.047 + 1));
 const LONG = 520;
 function buildRibbon(light, own) {
   const place = [], face = [], index = [], ALONG = 900, ACROSS = 12, a = V(0, 0, 0), b = V(0, 0, 0), way = V(0, 0, 0), side = V(0, 0, 0), up = V(0, 0, 0);
@@ -52,7 +52,7 @@ function buildRibbon(light, own) {
   const hoops = new THREE.Group(), COUNT = 22;
   for (let n = 0; n < COUNT; n += 1) { const d = n * 20 + 6, hoop = new THREE.Group(); roadAt(d, a); frameAt(d, way, side, up, b); const mine = {uAt: {value: d}};
     for (const [geometry2, kind] of [[new THREE.TorusGeometry(7.2, 0.36, 14, 72), 1], [new THREE.CylinderGeometry(7.75, 7.75, 1.5, 72, 1, true).rotateX(Math.PI / 2), 0]]) hoop.add(new THREE.Mesh(geometry2, new THREE.ShaderMaterial({uniforms: {...light, ...own, ...mine, uKind: {value: kind}}, side: THREE.DoubleSide, vertexShader: "varying vec3 vAt, vNormal_; void main() { vec4 at = modelMatrix * vec4(position, 1.0); vAt = at.xyz; vNormal_ = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * at; }", fragmentShader: `${GLSL_NOISE} ${GLSL_LIGHT} uniform float uKind, uAt, uRide, uGlow; varying vec3 vAt, vNormal_; void main() { vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vAt); if (dot(n, view) < 0.0) n = -n; float on = smoothstep(75.0, 55.0, uAt - uRide), gone = smoothstep(0.0, 10.0, uRide - uAt); vec3 c; if (uKind > 0.5) c = mix(vec3(0.5, 0.05, 0.03), vec3(0.1, 1.0, 0.5) * (0.8 + 0.5 * uGlow), on) * (0.6 + 0.5 * max(dot(n, view), 0.0)); else c = lit(vec3(0.045, 0.05, 0.055), n, vAt, view, 0.35, 0.7) + vec3(0.03, 0.3, 0.15) * on * 0.5; gl_FragColor = vec4(hazed(c, vAt), 1.0); }`})));
-    hoop.position.copy(a).addScaledVector(up, 2.6); hoop.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, way.clone())); hoops.add(hoop); }
+    hoop.position.copy(a).addScaledVector(up, 2.6); hoop.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, way.clone().negate())); hoops.add(hoop); }
   const group = new THREE.Group();
   group.add(road, hoops);
   return group;
@@ -61,12 +61,12 @@ function frameAt(d, way, side, up, spare) { roadAt(d + 0.5, way); roadAt(d - 0.5
 
 // 3. the sky: a tram made of stars, and more stars near by
 function buildStarTram(light, own, tram, random) {
-  const from = tram.geometry.attributes.position, COUNT = 5200, place = new Float32Array(COUNT * 3), seed = new Float32Array(COUNT * 4), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), areas = [];
+  const from = tram.geometry.attributes.position, COUNT = 11000, place = new Float32Array(COUNT * 3), seed = new Float32Array(COUNT * 4), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), areas = [];
   let sum = 0;
   for (let n = 0; n < from.count; n += 3) { a.fromBufferAttribute(from, n); b.fromBufferAttribute(from, n + 1).sub(a); c.fromBufferAttribute(from, n + 2).sub(a); sum += b.cross(c).length() ** 0.62; areas.push(sum); }
   for (let n = 0; n < COUNT; n += 1) { const pick = random() * sum, k = areas.findIndex((one) => one >= pick) * 3; let u = random(), v = random(); if (u + v > 1) { u = 1 - u; v = 1 - v; } a.fromBufferAttribute(from, k); b.fromBufferAttribute(from, k + 1).sub(a).multiplyScalar(u); c.fromBufferAttribute(from, k + 2).sub(a).multiplyScalar(v); a.add(b).add(c); place.set(a.toArray(), n * 3); seed.set([random(), random(), random(), random()], n * 4); }
   const make = (body, colour, points, seeds) => { const geometry = new THREE.BufferGeometry(); geometry.setAttribute("position", new THREE.BufferAttribute(points, 3)); geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4)); const mesh = new THREE.Points(geometry, new THREE.ShaderMaterial({uniforms: {...light, ...own}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `${GLSL_NOISE} attribute vec4 aSeed; uniform float uTime, uHigh, uGlow; varying float vShine, vSeed; void main() { vec3 p = position; float size = 0.1; vSeed = aSeed.w; ${body} vShine = 0.6 + 0.4 * sin(uTime * (3.0 + 5.0 * aSeed.x) + aSeed.y * 40.0) + 0.4 * uGlow; vec4 seen = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * seen; gl_PointSize = clamp(size * uHigh / max(-seen.z, 0.5), 1.5, 40.0); }`, fragmentShader: `varying float vShine, vSeed; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard; gl_FragColor = vec4(${colour} * (pow(1.0 - r, 2.6) + smoothstep(0.25, 0.0, r)) * vShine, 1.0); }`})); mesh.frustumCulled = false; mesh.renderOrder = 10; return mesh; };
-  const tail = "p.x -= aSeed.z > 0.8 ? pow(aSeed.x, 2.0) * 16.0 : 0.0; p += (vec3(noise(p * 2.0 + uTime), noise(p * 2.0 + 5.0 + uTime), noise(p * 2.0 + 9.0 + uTime)) - 0.5) * 0.14; size = 0.13 + 0.2 * pow(aSeed.y, 4.0);";
+  const tail = "p.x -= aSeed.z > 0.8 ? pow(aSeed.x, 2.0) * 16.0 : 0.0; p += (vec3(noise(p * 2.0 + uTime), noise(p * 2.0 + 5.0 + uTime), noise(p * 2.0 + 9.0 + uTime)) - 0.5) * 0.05; size = 0.115 + 0.2 * pow(aSeed.y, 6.0);";
   const near = new Float32Array(900 * 3).map((_, n) => (random() - 0.5) * [70, 50, 60][n % 3]);
   return [make(tail, "mix(vec3(1.0, 0.82, 0.5), vec3(0.6, 0.8, 1.0), step(0.6, vSeed))", place, seed), make("size = 0.12 + 0.25 * pow(aSeed.x, 5.0); p.y += sin(uTime * 0.4 + aSeed.z * 20.0) * 0.6;", "mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.6), step(0.5, vSeed)) * 0.8", near, new Float32Array(900 * 4).map(() => random()))];
 }
@@ -76,6 +76,9 @@ export function buildEvents({scene, light, city, random, spans, beatAt, high}) {
   for (let n = 2; n > 0; n -= 1) { const k = Math.floor(random() * (n + 1)); [order[n], order[k]] = [order[k], order[n]]; }
   const list = spans.map((span, n) => ({...span, kind: order[n]})), own = {uCome: {value: 1}, uTurn: {value: 0}, uBeat: {value: 0}, uGlow: {value: 0}, uRide: {value: 0}, uHigh: {value: high}};
   const crowd = buildCrowd(light, own, random), ribbon = buildRibbon(light, own), [starTram, nearStars] = buildStarTram(light, own, city.tram, random);
+  // no house stands in the way of the road over the roofs
+  const {spots, sizes} = city;
+  for (let n = 0; n < spots.length / 4; n += 1) { const spot = roadAt(spots[n * 4], V(0, 0, 0)); if (Math.abs(spot.z - spots[n * 4 + 2]) < 24) sizes[n * 4 + 1] = Math.min(sizes[n * 4 + 1], Math.max(7, 38 + spot.y - 11)); }
   scene.add(crowd, ribbon, starTram, nearStars);
   const way = V(0, 0, 0), side = V(0, 0, 0), up = V(0, 0, 0), spare = V(0, 0, 0), at = V(0, 0, 0), SPEED = 27;
   const feetOf = (root, turn, wide, tiptoe = 0, swing = [0, 0], over = V(0, 1, 0)) => [1, -1].map((s, n) => ({at: V(root.x + sin(turn) * s * wide + cos(turn) * swing[n], root.y - tiptoe, root.z + cos(turn) * s * wide - sin(turn) * swing[n]).addScaledVector(over, 0), turn, pitch: 0}));
@@ -90,7 +93,7 @@ export function buildEvents({scene, light, city, random, spans, beatAt, high}) {
       if (!event) return null;
       own.uBeat.value = b; own.uGlow.value = now.kick;
       if (kind === "lights") {
-        own.uCome.value = smooth(0.0, 0.5, u); own.uTurn.value = since * 0.42 + 0.02 * sin(b * Math.PI);
+        own.uCome.value = smooth(-0.22, 0.36, u); own.uTurn.value = since * 0.42 + 0.02 * sin(b * Math.PI);
         // the two turn round each other beside the fountain
         const a = b * 0.42, hop = (x) => 0.22 * Math.abs(sin(x * Math.PI)), one = V(cos(a) * 4.9, 0, sin(a) * 4.9), two = V(cos(a + 0.42) * 5.1, 0, sin(a + 0.42) * 5.1), step = b * Math.PI;
         const pose = (root, facing, wide, x) => { const s = [0.34 * sin(x), -0.34 * sin(x)], feet = feetOf(root, facing, wide, 0, s); feet[0].at.y += Math.max(0, cos(x)) * 0.25; feet[1].at.y += Math.max(0, -cos(x)) * 0.25; return feet; };
@@ -105,7 +108,9 @@ export function buildEvents({scene, light, city, random, spans, beatAt, high}) {
       }
       city.own.uFloat.value = 1; city.own.uSink.value = 0; city.own.uHole.value = 26; city.ground.visible = false; city.own.uAllLit.value = 0.8;
       const s = smooth(0.05, 0.9, u), a = since * 0.55, pass = clamp((u - 0.36) / 0.4);
-      starTram.position.set(mix(-60, 70, pass), 2 + 5 * sin(pass * Math.PI), -15 + 8 * pass); starTram.rotation.set(0, -0.12, 0.16 * cos(pass * Math.PI)); starTram.scale.setScalar(1.3);
+      // the tram of stars crosses behind them, always with its side to the eye
+      const eyeAt = 0.5 + smooth(0, 1, u) * 1.3, over = mix(-46, 50, pass);
+      starTram.position.set(cos(eyeAt) * over - sin(eyeAt) * 7, 1.5 + 3.6 * sin(pass * Math.PI), -sin(eyeAt) * over - cos(eyeAt) * 7); starTram.rotation.set(0, eyeAt, 0.16 * cos(pass * Math.PI)); starTram.scale.setScalar(1.35);
       const drift = (sign, r, wide, tiptoe) => { const root = V(cos(a) * r * sign, 1.2 * sin(since * 0.8 + sign) + 1.5 * sin(s * Math.PI) - 2, sin(a) * r * sign), turn = -a * 0.7 + (sign > 0 ? 0 : 0.6); return {root, turn, feet: feetOf(root, turn, wide, tiptoe, [0.5 * sin(since * 1.7 + sign), 0.5 * sin(since * 1.7 + sign + 2.2)])}; };
       return {tall: {...drift(1, 1.5, 0.2, 0.0), drop: 0.12 + 0.08 * sin(since * 1.7), side: 0.8 * sin(since * 0.9), fwd: 0.5 * sin(since * 0.7 + 1), tilt: 0.4 * sin(since * 0.8), nod: 0.2 * sin(since * 0.6), glow: 0.4}, small: {...drift(-1, 1.7, 0.18, -1.3), drop: 0.06 + 0.05 * sin(since * 2.1), side: 0.5 * sin(since * 1.1 + 2), fwd: 0.35 * sin(since * 0.9), tilt: 0.5 * sin(since * 1.0 + 1), nod: -0.3, glow: 0.8}};
     },
@@ -118,12 +123,12 @@ export function buildEvents({scene, light, city, random, spans, beatAt, high}) {
       }
       if (event.kind === "green") {
         const d = state.ride, eye = V(0, 0, 0), aim = V(0, 0, 0); roadAt(d, spare.clone());
-        if (u < 0.34) { const k = part(0, 0.34); roadAt(d - mix(10, 8, k), eye); eye.y += 4.6; roadAt(d + 9, aim); aim.y += 2.2; return {eye, aim, fov: 62}; }
-        if (u < 0.6) { const k = part(0.34, 0.6); roadAt(d + mix(11, 8, k), eye); eye.y += 2.0; roadAt(d, aim); aim.y += 3; eye.z += 1.2; return {eye, aim, fov: 56}; }
-        if (u < 0.8) { const k = part(0.6, 0.8); roadAt(d + 6, eye); eye.add(V(0, mix(16, 13, k), 30)); roadAt(d + 5, aim); return {eye, aim, fov: 48}; }
-        roadAt(d - 7, eye); eye.y += 2.6; eye.z += 1.5; roadAt(d + 10, aim); aim.y += 3; return {eye, aim, fov: 68};
+        if (u < 0.34) { const k = part(0, 0.34); roadAt(d - mix(8.5, 6.4, k), eye); eye.y += 3.6; roadAt(d + 6, aim); aim.y += 2.6; return {eye, aim, fov: 58}; }
+        if (u < 0.6) { const k = part(0.34, 0.6); roadAt(d + mix(8.6, 6.6, k), eye); eye.y += 1.7; roadAt(d, aim); aim.y += 3.1; eye.z += 0.8; return {eye, aim, fov: 56}; }
+        if (u < 0.8) { const k = part(0.6, 0.8); roadAt(d + 3, eye); eye.add(V(0, mix(13, 10, k), 26)); roadAt(d + 1.8, aim); aim.y += 2.2; return {eye, aim, fov: 27}; }
+        roadAt(d - 5.6, eye); eye.y += 1.8; eye.z += 1.2; roadAt(d + 7, aim); aim.y += 3.4; return {eye, aim, fov: 66};
       }
-      const k = smooth(0, 1, u), a = 0.5 + k * 1.3; return {eye: V(sin(a) * mix(14, 25, sin(k * Math.PI)), mix(-3, 5, k), cos(a) * mix(13, 22, sin(k * Math.PI))), aim: V(0, 1.6, 0), fov: isTall ? 48 : 52};
+      const k = smooth(0, 1, u), a = 0.5 + k * 1.3; return {eye: V(sin(a) * mix(9.5, 15, sin(k * Math.PI)), mix(-2, 4, k), cos(a) * mix(9, 14, sin(k * Math.PI))), aim: V(0, 1.6, 0), fov: isTall ? 48 : 52};
     },
   };
 }
