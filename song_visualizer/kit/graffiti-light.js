@@ -25,7 +25,10 @@ export const buildLight = () => ({uT: {value: 0}, uPass: {value: 0}, uSunWay: {v
   uPaintSeed: {value: 0}, uShadow: {value: null}, uShadowAt: {value: new THREE.Matrix4()}});
 export function setHour(light, number, seed) {
   const hour = HOURS[number % HOURS.length];
-  hour.paint.forEach((hex, n) => light.uPaint.value[n].set(hex)); light.uSunCol.value.set(hour.sun); light.uAirTop.value.set(hour.top); light.uAirLow.value.set(hour.low); light.uSkyTop.value.set(hour.sky); light.uSkyBand.value.set(hour.band); light.uPaintSeed.value = seed;
+  hour.paint.forEach((hex, n) => light.uPaint.value[n].set(hex)); light.uSunCol.value.set(hour.sun);
+  // the shade is richer in colour than the hour's own tones
+  for (const [to, hex, strong] of [[light.uAirTop.value, hour.top, 1.3], [light.uAirLow.value, hour.low, 1.9]]) { to.set(hex); to.multiply(colour(hex)).multiplyScalar(strong).lerp(colour(hour.sky), 0.28); }
+ light.uSkyTop.value.set(hour.sky); light.uSkyBand.value.set(hour.band); light.uPaintSeed.value = seed;
 }
 
 export const GLSL_LIGHT = `
@@ -39,12 +42,12 @@ export const GLSL_LIGHT = `
     return sum / 10.0;
   }
   // the paint that is already bare throws its colour back into the room: \`uFill\` from \`uFillAt\`
-  vec3 airAt(vec3 n, vec3 at) { vec3 way = uFillAt - at; float far = length(way); return mix(uAirLow, uAirTop, n.y * 0.5 + 0.5) * 0.56 + uFill * (0.55 + 0.45 * dot(n, way / max(far, 0.01))) / (1.0 + 0.012 * far * far); }
+  vec3 airAt(vec3 n, vec3 at) { vec3 way = uFillAt - at; float far = length(way); return mix(uAirLow * 0.7, uAirTop, n.y * 0.5 + 0.5) * 0.56 + uFill * (0.55 + 0.45 * dot(n, way / max(far, 0.01))) / (1.0 + 0.012 * far * far); }
   vec3 lit(vec3 albedo, vec3 n, vec3 at, vec3 view, float rough, float shine) {
     float sun = max(dot(n, uSunWay), 0.0); if (sun > 0.0) sun *= sunAt(at, n); vec3 half_ = normalize(uSunWay + view);
     return albedo * (airAt(n, at) + uSunCol * uSunPower * sun) + uSunCol * uSunPower * sun * shine * pow(max(dot(n, half_), 0.0), mix(160.0, 8.0, rough)) + skyIn(reflect(-view, n)) * shine * (1.0 - rough) * (0.05 + 0.6 * pow(1.0 - max(dot(n, view), 0.0), 4.0));
   }
-  vec3 hazed(vec3 c, vec3 at) { vec3 d = at - cameraPosition; float far = length(d); return mix(c, skyIn(vec3(d.x, max(d.y, 0.05 * far), d.z) / far), 1.0 - exp(-max(far - 6.0, 0.0) * uHaze)); }`;
+  vec3 hazed(vec3 c, vec3 at) { vec3 d = at - cameraPosition; float far = length(d); return mix(c, skyIn(vec3(d.x, max(d.y, 0.05 * far), d.z) / far), 1.0 - exp(-max(far - 12.0, 0.0) * uHaze)); }`;
 
 // The paint: bands that wind like letters nobody can read, stars, drops, rings, rows of dots, runs and splashes; black round each colour
 export const GLSL_PAINT = `
@@ -87,8 +90,18 @@ export function buildLens(renderer, {fov = 45, tallWider = 1.35} = {}) {
     fragmentShader: `uniform sampler2D tPicture, tShade; varying vec2 vUv; void main() { vec2 px = 1.0 / vec2(textureSize(tShade, 0)); vec2 mid = texture2D(tShade, vUv).rg; float sum = 0.0, all = 0.0; for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) { vec2 one = texture2D(tShade, vUv + vec2(x, y) * px).rg; float w = exp(-abs(one.g - mid.g) * 6.0 / (0.3 + 0.1 * mid.g)); sum += one.r * w; all += w; } float open_ = sum / all; vec3 c = texture2D(tPicture, vUv).rgb; float shine = smoothstep(0.9, 1.5, max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c * mix(mix(vec3(0.2, 0.19, 0.24), vec3(1.0), pow(open_, 1.35)), vec3(1.0), shine), 1.0); }`});
   const film = new ShaderPass({uniforms: {tDiffuse: {value: null}, split: {value: 0}, seed: {value: 0}}, vertexShader: QUAD, fragmentShader: "uniform sampler2D tDiffuse; uniform float split, seed; varying vec2 vUv; void main() { vec2 away = vUv - 0.5, shift = away * split * 0.012; vec3 c = vec3(texture2D(tDiffuse, vUv + shift).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - shift).b), deep = clamp(c, 0.0, 1.0); deep = deep * deep * (3.0 - 2.0 * deep); c = mix(c, deep, 0.3); c *= 1.0 - 0.6 * dot(away, away); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016, 1.0); }"});
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType})), bloom = new UnrealBloomPass(size, 0.3, 0.6, 1.0), quad = new FullScreenQuad(measure);
-  composer.addPass(join); composer.addPass(new ShaderPass(REPAIR)); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(film);
-  return {scene, camera, isTall, render(t, split = 0) {
+  // a pass copies its uniforms and drops a render target's texture, so both are set on the copy
+  join.uniforms.tPicture.value = picture.texture; join.uniforms.tShade.value = shade.texture;
+  composer.addPass(join);
+  // the glow reads its neighbours, so bad pixels are mended before it
+  composer.addPass(new ShaderPass(REPAIR));
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  composer.addPass(film);
+  const row = new Uint16Array(size.x * size.y * 4);
+  // the share of the last picture that is nearer to the eye than `far` metres
+  const shareNearer = (far) => { renderer.readRenderTargetPixels(shade, 0, 0, size.x, size.y, row); let count = 0, all = 0; for (let k = 1; k < row.length; k += 52) { all += 1; if (THREE.DataUtils.fromHalfFloat(row[k]) < far) count += 1; } return count / all; };
+  return {scene, camera, isTall, shareNearer, render(t, split = 0) {
     const plain = camera.fov; if (isTall) camera.fov = Math.min(92, plain * tallWider); camera.updateProjectionMatrix();
     renderer.setRenderTarget(picture); renderer.clear(); renderer.render(scene, camera);
     measure.uniforms.uTo.value.copy(camera.projectionMatrix); measure.uniforms.uBack.value.copy(camera.projectionMatrixInverse); renderer.setRenderTarget(shade); quad.render(renderer); renderer.setRenderTarget(null);

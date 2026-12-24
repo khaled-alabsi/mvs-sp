@@ -23,7 +23,7 @@ function cutFlakes([u0, u1], [v0, v1], cell, seed) {
       shape = next;
     }
     const points = [];
-    for (let k = 0; k < shape.length; k += 1) { const p = shape[k], q = shape[(k + 1) % shape.length], parts = max(1, Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / (0.38 * cell))); if (hypot(q[0] - p[0], q[1] - p[1]) < 1e-4) continue; for (let m = 0; m < parts; m += 1) points.push([...bent(p[0] + ((q[0] - p[0]) * m) / parts, p[1] + ((q[1] - p[1]) * m) / parts), p[2]]); }
+    for (let k = 0; k < shape.length; k += 1) { const p = shape[k], q = shape[(k + 1) % shape.length], parts = max(1, Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / (0.24 * cell))); if (hypot(q[0] - p[0], q[1] - p[1]) < 1e-4) continue; for (let m = 0; m < parts; m += 1) points.push([...bent(p[0] + ((q[0] - p[0]) * m) / parts, p[1] + ((q[1] - p[1]) * m) / parts), p[2]]); }
     const middle = bent(...me); let near = 1e9; for (const p of points) near = min(near, hypot(p[0] - middle[0], p[1] - middle[1]));
     return {middle, points, near};
   });
@@ -59,19 +59,23 @@ const FLAKE_VERTEX = `${GLSL_NOISE} uniform float uT, uMode; attribute vec4 aPla
         at.y = max(at.y, 0.012 + 0.02 * seed);
       } else {
         // one endless peel: it goes off round the house, wider and higher, and keeps its place in the row
-        float a = 0.5 * s + 0.06 * s * s, wide = 1.0 + 0.05 * s + 0.045 * s * s; float c = cos(a), d = sin(a); mat3 m = mat3(c, 0.0, -d, 0.0, 1.0, 0.0, d, 0.0, c); at = m * (pivot * vec3(wide, 1.0, wide)) + vec3(0.0, 0.25 * s * s, 0.0) + m * (p * (1.0 + 0.04 * s)); n = m * n;
+        float a = 0.5 * s + 0.06 * s * s, wide = 1.0 + 0.035 * s + 0.06 * s * s; float c = cos(a), d = sin(a); mat3 m = mat3(c, 0.0, -d, 0.0, 1.0, 0.0, d, 0.0, c); at = m * (pivot * vec3(wide, 1.0, wide)) + vec3(0.0, 0.55 * s * s, 0.0) + m * (p * (1.0 + 0.04 * s)); n = m * n;
       }
     }
+    // a loose flake that comes too near to the eye grows small, so that it never covers the picture
+    if (s > 0.0) { vec3 middle = at - p; at = middle + p * smoothstep(0.7, 3.2, distance(cameraPosition, middle)); }
     vAt = at; vNormal_ = n; vPlace = aPlace; vKind = aKind; vSeed = seed; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }`;
 const FLAKE_FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_PAINT} ${GLSL_STUCCO} uniform float uGlow; varying vec3 vAt, vNormal_; varying vec4 vPlace; varying float vKind, vSince, vSeed;
   void main() { SHADOW_PASS vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vAt); int kind = int(vKind + 0.5); vec2 p = vPlace.xy; float edge = vPlace.z, old = uT - vPlace.w; vec3 c;
-    if (edge < -0.5) { if (dot(n, view) < 0.0) n = -n; float layer = noise(vec3(p * 14.0, 3.0)); vec3 tone = edge < -1.5 ? mix(vec3(0.62, 0.55, 0.47), vec3(0.78, 0.73, 0.66), layer) * (0.75 + 0.4 * noise(vec3(p * 50.0, 1.0))) : mix(vec3(0.72, 0.67, 0.6), vec3(0.95, 0.94, 0.92), layer); c = lit(tone, n, vAt, view, 0.95, 0.0); }
+    if (edge < -0.5) { if (dot(n, view) < 0.0) n = -n; float layer = noise(vec3(p * 14.0, 3.0)); vec3 tone = edge < -1.5 ? mix(mix(vec3(0.74, 0.69, 0.62), vec3(0.9, 0.87, 0.82), layer) * (0.85 + 0.2 * noise(vec3(p * 50.0, 1.0))), mix(vec3(0.015), tint(floor(vSeed * 17.0) + uPaintSeed), step(0.52, noise(vec3(p * 3.1, vSeed * 40.0)))), smoothstep(0.46, 0.5, noise(vec3(p * 3.1, vSeed * 40.0)))) : mix(vec3(0.72, 0.67, 0.6), vec3(0.95, 0.94, 0.92), layer); c = lit(tone, n, vAt, view, 0.95, 0.0); }
     else {
       bool isFloor = kind == 5; n = bumped(n, vAt, p, kind); float grain = noise(vec3(p * 90.0, 4.0)), broad = fbm(vec3(p * 0.7, 6.0)); vec3 tone = vec3(0.93, 0.925, 0.91) * (0.955 + 0.03 * grain + 0.04 * broad); float rough = 0.9, shine = 0.04;
       if (isFloor) { float vein = abs(fbm(vec3(p * 0.8, 3.0)) - 0.5); tone = mix(vec3(0.72, 0.72, 0.75), vec3(0.93, 0.92, 0.91), smoothstep(0.0, 0.05, vein)); rough = 0.12; shine = 0.55; vec2 q = abs(fract(p / 1.6) - 0.5); tone *= mix(0.62, 1.0, smoothstep(0.499, 0.494, max(q.x, q.y))); }
       // the crack: a dark line with the light of the paint in it, wider with time
-      float ragged = 0.55 + 0.9 * noise(vec3(p * 23.0, 8.0)), wide = (0.004 + 0.012 * smoothstep(0.0, 1.6, old)) * ragged * smoothstep(-0.02, 0.05, old), near = smoothstep(wide, wide * 0.35, edge) * step(0.0, old); vec3 glow = tint(floor(p.x * 0.5) + floor(p.y * 0.4) + uPaintSeed);
-      tone *= 1.0 - 0.28 * smoothstep(0.05, 0.0, edge) * smoothstep(0.0, 0.8, old); c = lit(tone, n, vAt, view, rough, shine); float fresh = exp(-max(old, 0.0) * 1.5) * step(0.0, old); c = mix(c, glow * (0.5 + 2.4 * fresh * uGlow + 0.5 * uKick * uGlow) * 0.9 + 0.02, near); c += glow * fresh * uGlow * exp(-edge * 26.0) * 0.55;
+      float ragged = 0.55 + 0.9 * noise(vec3(p * 23.0, 8.0)), wide = (0.003 + 0.009 * smoothstep(0.0, 2.2, old)) * ragged * smoothstep(-0.02, 0.05, old), near = smoothstep(wide, wide * 0.35, edge) * step(0.0, old); vec3 glow = tint(floor(fbm(vec3(p * 0.42, uPaintSeed)) * 13.0) + uPaintSeed);
+      // hairs that branch off it into the flake
+      float hair = abs(noise(vec3(p * 7.0, 12.0)) + 0.4 * noise(vec3(p * 19.0, 13.0)) - 0.7), branch = smoothstep(0.028, 0.006, hair) * smoothstep(0.17, 0.02, edge) * smoothstep(0.1, 0.7, old);
+      tone *= (1.0 - 0.28 * smoothstep(0.05, 0.0, edge) * smoothstep(0.0, 0.8, old)) * (1.0 - 0.6 * branch); c = lit(tone, n, vAt, view, rough, shine); float fresh = exp(-max(old, 0.0) * 1.5) * step(0.0, old); c = mix(c, glow * (0.5 + 2.4 * fresh * uGlow + 0.5 * uKick * uGlow) * 0.9 + 0.02, near); c += glow * fresh * uGlow * exp(-max(edge, 0.0) * 26.0) * 0.55;
     }
     gl_FragColor = vec4(hazed(c, vAt), 1.0); }`;
 const CORE_VERTEX = "attribute vec4 aPlace; attribute vec3 aTimes; varying vec3 vAt, vNormal_, vTimes; varying vec4 vPlace; void main() { vAt = position; vNormal_ = normal; vPlace = aPlace; vTimes = aTimes; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }";
@@ -96,10 +100,10 @@ export function buildRoom(light, shared, clock, seed) {
     for (const one of list) { const {P, n} = frameAt(...one.middle); one.at = P; one.n = n; one.seed = chance(one.middle[0] * 3.1, one.middle[1] * 5.3, seed); one.arrive = clock.arrive(P); one.fall = still ? NEVER : clock.fall(P, one.arrive, one.seed); }
     for (const one of list) {
       const ring = one.points.map(([x, y, beside]) => { const at = frameAt(x, y); return {...at, x, y, beside, arrive: clock.arrive(at.P)}; }), first = count, size = ring.length, [mx, my] = one.middle;
-      const push = (P, n, x, y, edge, when) => { flake.place.push(P.x, P.y, P.z); flake.normal.push(n.x, n.y, n.z); flake.more.push(x + u, y, edge, when); flake.pivot.push(one.at.x, one.at.y, one.at.z, one.fall); flake.out.push(one.n.x, one.n.y, one.n.z, one.seed); flake.kind.push(kind); count += 1; }, sunk = (p, n) => p.clone().addScaledVector(n, -thick);
+      const push = (P, n, x, y, edge, when) => { flake.place.push(P.x, P.y, P.z); flake.normal.push(n.x, n.y, n.z); flake.more.push(x + u, y, edge, when); flake.pivot.push(one.at.x, one.at.y, one.at.z, one.fall); flake.out.push(one.n.x, one.n.y, one.n.z, one.seed); flake.kind.push(kind); count += 1; }, sunk = (p, n, x = mx, y = my) => { const rim = min(x - us[0], us[1] - x, y - vs[0], vs[1] - y) < 0.002, to = p.clone().addScaledVector(n, -thick); return rim ? to.addScaledVector(one.at.clone().sub(p).normalize(), thick * 0.9) : to; };
       push(one.at, one.n, mx, my, one.near, one.arrive); for (const p of ring) push(p.P, p.n, p.x, p.y, 0, p.arrive);
-      for (const p of ring) { const out = p.P.clone().sub(one.at); out.addScaledVector(p.n, -out.dot(p.n)).normalize(); push(p.P, out, p.x, p.y, -1, 0); push(sunk(p.P, p.n), out, p.x, p.y, -1, 0); }
-      const back = count, away = one.n.clone().negate(); push(sunk(one.at, one.n), away, mx, my, -2, 0); for (const p of ring) push(sunk(p.P, p.n), away, p.x, p.y, -2, 0);
+      for (const p of ring) { const out = p.P.clone().sub(one.at); out.addScaledVector(p.n, -out.dot(p.n)).normalize(); push(p.P, out, p.x, p.y, -1, 0); push(sunk(p.P, p.n, p.x, p.y), out, p.x, p.y, -1, 0); }
+      const back = count, away = one.n.clone().negate(); push(sunk(one.at, one.n), away, mx, my, -2, 0); for (const p of ring) push(sunk(p.P, p.n, p.x, p.y), away, p.x, p.y, -2, 0);
       for (let k = 0; k < size; k += 1) {
         const m = (k + 1) % size, s = first + 1 + size + k * 2, r = first + 1 + size + m * 2; flake.index.push(first, first + 1 + k, first + 1 + m, s, s + 1, r, r, s + 1, r + 1, back, back + 1 + m, back + 1 + k);
         const beside = ring[k].beside, other = beside < 0 ? -NEVER : list[beside].fall;
@@ -139,4 +143,4 @@ function buildPuffs(light, list) {
   mesh.frustumCulled = false; mesh.renderOrder = 8;
   return mesh;
 }
-export {PI, abs, cos, floor, hypot, max, min, sin};
+export {PI, V, abs, cos, floor, hypot, max, min, sin};
