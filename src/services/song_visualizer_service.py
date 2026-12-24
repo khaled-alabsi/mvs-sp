@@ -102,7 +102,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("chess", "a chess queen of scrap fights a whole white marble army on a board as large as a land; in loud parts the board stands up and "
                          "throws the army off, she grows into a giant or she swings on a crane into a tower"),
                ("waterstairs", "endless stairs whose steps are slabs of water carry each kick up a palace as a ring and its echo; in loud parts all the "
-                               "water falls into one great ball, the stairs fold open like a flower or the stone melts"))
+                               "water falls into one great ball, the stairs fold open like a flower or the stone melts"),
+               ("magiceye", "the green tuning eye of an old radio shuts on the beat and opens onto strange small worlds, one for each station; in loud parts "
+                            "the sky fills with green eyes, the radio swells to a balloon over a night city or all worlds slide into each other"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
