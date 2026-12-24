@@ -104,7 +104,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("waterstairs", "endless stairs whose steps are slabs of water carry each kick up a palace as a ring and its echo; in loud parts all the "
                                "water falls into one great ball, the stairs fold open like a flower or the stone melts"),
                ("magiceye", "the green tuning eye of an old radio shuts on the beat and opens onto strange small worlds, one for each station; in loud parts "
-                            "the sky fills with green eyes, the radio swells to a balloon over a night city or all worlds slide into each other"))
+                            "the sky fills with green eyes, the radio swells to a balloon over a night city or all worlds slide into each other"),
+               ("wallpaper", "the silk wallpaper of an old bedroom breathes to the kick and lets its printed birds and leaves out into the room; in loud "
+                             "parts the whole room breathes in, the paper grows into a jungle or the house folds up like a sheet of paper"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
