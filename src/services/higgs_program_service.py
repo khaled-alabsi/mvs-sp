@@ -30,7 +30,7 @@ MEMORY_GB = 6.9                                               # its peak while i
 SEED = 42                                                     # the numbers `model_server/higgs_voice_server.py` speaks with too
 TEMPERATURE = 0.7
 TOP_P = 0.95
-READY_LINE = "audiocpp_server listening on"
+HEALTH_PATH = "/health"                                       # it answers once the model is in memory; its printed line stays in a buffer
 SERVER_LOG_PATH = config.PLAYBOOK_ROOT / ".cache" / "higgs-server.log"
 VOICE_COPY_DIR = config.PLAYBOOK_ROOT / ".cache" / "higgs-voices"   # the recordings with the list of their words, as the program reads them
 VOICE_LIST_FILE = "prompt_text"                               # one line for each recording: `<voice>|<its words>`
@@ -116,7 +116,7 @@ def build_launch(port: int,
                "--task", "clon", "--voice-dir", str(voice_dir), "--busy-timeout-ms", "0",
                "--seed", str(SEED), "--temperature", str(TEMPERATURE), "--top-p", str(TOP_P)]
 
-    return ServerLaunchSettings(command=command, environment=dict(os.environ), working_dir=program.parent, ready_line=READY_LINE)
+    return ServerLaunchSettings(command=command, environment=dict(os.environ), working_dir=program.parent, health_path=HEALTH_PATH)
 
 
 def stop_server() -> None:

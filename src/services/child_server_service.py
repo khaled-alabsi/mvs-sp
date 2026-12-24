@@ -6,12 +6,16 @@ from __future__ import annotations
 import socket
 import subprocess
 import threading
+import time
+import urllib.request
 from pathlib import Path
 
 from models.child_server import ChildServer
 from models.server_launch_settings import ServerLaunchSettings
 
 STOP_LIMIT_S = 60
+HEALTH_ANSWER_LIMIT_S = 5
+HEALTH_PAUSE_S = 0.2
 
 
 def find_free_port() -> int:
@@ -35,26 +39,53 @@ def _copy_server_output(server: ChildServer,
                     log_file.flush()
                 except OSError:
                     pass                      # keep draining the pipe: a full pipe would freeze the server
-                if server.ready_line in line:
+                if server.ready_line is not None and server.ready_line in line:
                     server.is_ready = True
                     server.settled_event.set()
     finally:
         server.settled_event.set()           # a log file that cannot be written must not leave the start waiting
 
 
+def _is_answering(url: str) -> bool:
+    """Does the server answer 200 at `url` now?"""
+
+    try:
+        with urllib.request.urlopen(url=url, timeout=HEALTH_ANSWER_LIMIT_S) as response:
+            return response.status == 200
+    except OSError:                           # no open port yet, no answer in time, or an answer that says "not yet"
+        return False
+
+
+def _wait_for_health(server: ChildServer,
+                     url: str,
+                     start_limit_s: float) -> None:
+    """Ask `url` again and again until the server answers there, its output ends, or `start_limit_s` is over."""
+
+    end_time = time.monotonic() + start_limit_s
+    while time.monotonic() < end_time:
+        if _is_answering(url=url):
+            server.is_ready = True
+            return
+        if server.settled_event.wait(timeout=HEALTH_PAUSE_S):
+            return                            # the program ended
+
+
 def start_child_server(launch: ServerLaunchSettings,
                        port: int,
                        log_path: Path,
                        start_limit_s: float) -> ChildServer | None:
-    """Give me the server `launch` starts once it says it is up, or None when it ended or said nothing for `start_limit_s`;
-    what it printed is in `log_path`."""
+    """Give me the server `launch` starts once it is up, or None when it ended or was not up after `start_limit_s`; what it
+    printed is in `log_path`. A program that keeps its output in a buffer is known by its health address, never by a line."""
 
     process = subprocess.Popen(args=launch.command, env=launch.environment, cwd=launch.working_dir, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     server = ChildServer(process=process, port=port, ready_line=launch.ready_line, settled_event=threading.Event())
     log_path.parent.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=_copy_server_output, kwargs={"server": server, "log_path": log_path}, daemon=True).start()
-    server.settled_event.wait(timeout=start_limit_s)
+    if launch.health_path is not None:
+        _wait_for_health(server=server, url=f"http://127.0.0.1:{port}{launch.health_path}", start_limit_s=start_limit_s)
+    else:
+        server.settled_event.wait(timeout=start_limit_s)
     if not server.is_ready:
         process.kill()
         return None

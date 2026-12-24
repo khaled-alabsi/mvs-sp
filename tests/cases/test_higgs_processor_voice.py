@@ -32,6 +32,11 @@ with wave.open(buffer, "wb") as sound:
     sound.setnchannels(1), sound.setsampwidth(2), sound.setframerate(24000), sound.writeframes(bytes(24000))
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200 if self.path == "/health" else 404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         (note_dir / "request.json").write_bytes(body)
@@ -45,7 +50,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 port = int(sys.argv[sys.argv.index("--port") + 1])
 server = http.server.HTTPServer(("127.0.0.1", port), Handler)
-print(f"audiocpp_server listening on http://127.0.0.1:{{port}}", flush=True)
+print(f"audiocpp_server listening on http://127.0.0.1:{{port}}")          # kept in its output buffer, as the real program keeps it
 server.serve_forever()
 """
 
@@ -102,6 +107,16 @@ def test_the_first_line_starts_the_program_on_the_model_and_the_voice_and_freein
     harness.check("the model is in memory until it is freed", residency.is_loaded() is True and residency.memory_control == "server")
     residency.unload()
     harness.check("freeing it ends the program", residency.is_loaded() is False)
+
+
+def test_a_program_whose_output_stays_in_its_buffer_still_speaks_the_first_line_defect(higgs_computer, monkeypatch):
+    # The defect: in the container the first Arabic line got no answer for 5 minutes and then a refusal, though the program was up.
+    # The fix: the start asks the program's own health address, and no longer waits for a printed line that sits in its buffer.
+    monkeypatch.setattr(higgs_program_service, "SERVER_START_LIMIT_S", 5)
+    samples, _ = _speak()
+    harness.check("the line is spoken", len(samples) == 12000, str(len(samples)))
+    harness.check("though the program's log holds no word of being up",
+                  "listening" not in higgs_program_service.SERVER_LOG_PATH.read_text(encoding="utf-8"))
 
 
 def test_the_model_is_listed_as_ready_with_its_size_and_memory(higgs_computer):
