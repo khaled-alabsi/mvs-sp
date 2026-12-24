@@ -2,7 +2,7 @@
 // thousand masks in rank and file in the empty air. `crack`: the greatest white mask breaks open, a storm of gold leaf,
 // paper birds and moths comes out, and every piece flies back. Each is drawn from `u`, how far it has run (0 to 1).
 import * as THREE from "three";
-import {buildFlock, buildMotes, buildShafts} from "./masks-hang.js";
+import {buildFlock, buildMask, buildMotes, buildShafts} from "./masks-hang.js";
 import {mothBodyGeometry, mothWingGeometry, mothWingMaterial, paperBirdGeometry} from "./masks-guests.js";
 import {addShell, distanceOf, FORMS, hash, Parts, triangulate} from "./masks-shape.js";
 import {clamp, mix, smooth} from "./song.js";
@@ -96,6 +96,24 @@ export function buildArmy({looks}) {
     ring += 1;
   }
 
+  // the greatest one, which stands behind all of them and is seen when they part
+  const greatest = buildMask(looks, "oval", "lacquer", "hi");
+  greatest.scale.setScalar(9);
+  greatest.castShadow = false;
+  group.add(greatest);
+
+  // a tall picture looks down on the ranks, so they fill it to its foot; in the rings it stands in a bowl of masks
+  function tallCamera(u, t) {
+    if (u < 0.2) return {eye: V(-8 + u * 30, 17 - u * 36, 6), aim: V(0, -2, -14), fov: 50};
+    if (u < 0.44) return {eye: V(-6 + (u - 0.2) * 22, 3.6, 2.5), aim: V(0.5, -1.6, -6), fov: 46};
+    if (u < 0.62) return {eye: V(-13 + (u - 0.44) * 24, 7.5, 2), aim: V(-3, -2, -10), fov: 48};
+    if (u < 0.82) {
+      const a = (u - 0.62) * 9 + 3.14;
+      return {eye: V(centre.x, 2.4, centre.z), aim: V(centre.x + Math.sin(a) * 9, 5.2, centre.z + Math.cos(a) * 9), fov: 58};
+    }
+    return {eye: V(0, 8 - (u - 0.82) * 18, 5 - smooth(0.88, 1, u) * 24), aim: V(0, -1.6 + smooth(0.86, 0.96, u) * 6.5, -24), fov: 52 - smooth(0.88, 1, u) * 20, roll: Math.sin(t * 0.9) * 0.02};
+  }
+
   function camera(u, t) {
     if (u < 0.2) return {eye: V(-8 + u * 30, 17 - u * 36, 17), aim: V(0, 3 - u * 8, -26), fov: 50};
     if (u < 0.44) return {eye: V(-6 + (u - 0.2) * 22, 0.55, 5.4), aim: V(0.5, -0.1, -10), fov: 46};
@@ -104,15 +122,20 @@ export function buildArmy({looks}) {
       const a = (u - 0.62) * 9 + 3.14;
       return {eye: V(centre.x, 0.8 + (u - 0.62) * 16, centre.z), aim: V(centre.x + Math.sin(a) * 9, 0.4, centre.z + Math.cos(a) * 9), fov: 64};
     }
-    return {eye: V(0, 7 - (u - 0.82) * 22, 11 - smooth(0.88, 1, u) * 30), aim: V(0, -0.6, -24), fov: 52, roll: Math.sin(t * 0.9) * 0.02};
+    return {eye: V(0, 7 - (u - 0.82) * 22, 11 - smooth(0.88, 1, u) * 30), aim: V(0, -0.6 + smooth(0.88, 0.97, u) * 4, -24), fov: 52 - smooth(0.88, 1, u) * 20, roll: Math.sin(t * 0.9) * 0.02};
   }
 
   return {
     group,
     look: {sky: [0x161030, 0x6a4a80, 0x9a6a78], fog: 0x584070, density: 0.014, hemi: [0xb0a0f0, 0xb0405a, 0.85], key: [0xfff2e0, 2.9, [-10, 8, 9]], rim: [0x40ffc4, 2.2, [12, -3, -8]]},
     draw(u, ctx) {
-      const shot = camera(u, ctx.t);
+      const shot = ctx.isTall ? tallCamera(u, ctx.t) : camera(u, ctx.t);
       const t = ctx.t;
+      // it comes up out of the depth, its edge first, and turns its face to the eye
+      const risen = smooth(0.85, 0.95, u);
+      greatest.visible = risen > 0;
+      greatest.position.set(0, -16 + risen * 22, -62);
+      greatest.rotation.set(0, (1 - smooth(0.88, 0.98, u)) * 1.5, 0);
       const ringed = smooth(0.62, 0.67, u) * (1 - smooth(0.82, 0.87, u));
       const front = (u - 0.46) / 0.16 * 70 - 8;
       const eye = shot.eye;
@@ -141,14 +164,14 @@ export function buildArmy({looks}) {
           const [rx, rz, a, k] = ringOf[n];
           x = mix(x, rx, ringed);
           z = mix(z, rz, ringed);
-          y += ringed * (k * 0.34 - 0.2 + Math.sin(a * 6 - t * 5) * 0.22);
+          y += ringed * (k * (ctx.isTall ? 1.6 : 0.34) - 0.2+ Math.sin(a * 6 - t * 5) * 0.22);
           yaw += Math.atan2(Math.sin(a + Math.PI - yaw), Math.cos(a + Math.PI - yaw)) * ringed;
         }
         // they part like a curtain, in folds
         const part = smooth(0.855, 0.99, u);
         if (part > 0) {
           const sign = i < 50 ? -1 : 1, inner = Math.abs(i - 49.5);
-          x += sign * part * (13 - Math.min(10, inner * 0.16)) * (ctx.isTall ? 0.4 : 1);
+          x += sign * part * (13 - Math.min(10, inner * 0.16)) * (ctx.isTall ? 0.6 : 1);
           z += part * Math.sin(inner * 0.55) * 1.5;
           yaw += sign * part * Math.cos(inner * 0.55) * 0.8;
         }
