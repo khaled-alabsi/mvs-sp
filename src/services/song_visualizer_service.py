@@ -80,7 +80,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("downhill", "a small old car with too much luggage races down an endless hill and loses its parts one by one; in loud parts the land "
                             "tips on its side, everything lost rolls after it as a wave or it flies over a train, a sail and a haystack"),
                ("boots", "a pair of red boots walks alone through places full of rules and changes each one it steps on; in loud parts the boots "
-                         "grow into giants over a city, an army of boots falls into step or a storm of signs bursts into confetti"))
+                         "grow into giants over a city, an army of boots falls into step or a storm of signs bursts into confetti"),
+               ("runtown", "a sleeping town stands up on iron legs and runs away over fields, water and snow; in loud parts it leaps over a "
+                           "gorge, runs with a castle, a harbour and a fair or climbs up into a tower and rolls off as a wheel"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
