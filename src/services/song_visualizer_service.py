@@ -124,7 +124,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("tornado", "a storm dances over a wide plain and lightning strikes beside her foot; in loud parts twelve storms dance a round, the flight goes "
                            "into her eye and out above the clouds or she draws a whole lake up into a spire of water"),
                ("bell", "a colossal steel bell hangs between two rocks and all that strikes it breaks, from a pebble to the top of a mountain; in loud parts "
-                        "it strikes a burning rock into rings of stars, the flight goes inside it or the whole land jumps with each blow"))
+                        "it strikes a burning rock into rings of stars, the flight goes inside it or the whole land jumps with each blow"),
+               ("houseparty", "a house is so loud that everything in it dances: cups, plants, a dog, the washing machine, the name on the bell; in loud parts "
+                              "its rooms form a wheel, a tower and a ship, rings of colour light the town or the whole house jumps"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
