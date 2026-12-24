@@ -80,6 +80,8 @@ function buildGiant(light) {
         vec3 p = vRest * 6.0 + vec3(uTime * 0.4, -uTime * 0.25, 0.0);
         float puff = fbm(p + fbm(p * 1.7) * 1.1), billow = fbm(p + uKeyDir * 0.35 + fbm(p * 1.7) * 1.1) - puff;
         float thick = smoothstep(0.24, 0.62, puff + (1.0 - vHigh) * 0.5 - vHigh * 0.12 - uBreak * 0.8);
+        // seen along its skin, each layer would show as a line of its own: there it fades out, and the smoke gets a soft edge
+        thick *= mix(1.0, smoothstep(0.05, 0.6, abs(dot(n, view))), smoothstep(0.0, 0.2, vHigh));
         if (thick * (1.0 - uBreak) < 0.05) discard;
         float edge = pow(1.0 - abs(dot(n, view)), 1.6);
         vec3 grey = mix(vec3(0.02, 0.024, 0.036), vec3(0.17, 0.18, 0.22), smoothstep(0.2, 0.8, puff));
@@ -88,7 +90,7 @@ function buildGiant(light) {
         colour += uKeyCol * edge * 0.16 * smoothstep(-0.4, 0.6, dot(n, uKeyDir));
         // lightning runs through it on the snares, along lines that change with every flash
         vec3 q = vRest * 5.0 + floor(uTime * 7.0) * 1.7;
-        float bolt = smoothstep(0.022, 0.0, abs(noise(q + fbm(q * 2.6) * 1.5) - 0.5));
+        float bolt = smoothstep(0.03, 0.0, abs(noise(q + fbm(q * 2.6) * 1.5) - 0.5)) * step(vHigh, 0.05);           // on its innermost layer only, seen through the others
         colour += vec3(0.62, 0.78, 1.0) * (bolt * 3.4 + 0.22 * puff) * uFlash;
         colour = mix(colour, vec3(1.0, 0.55, 0.16) * 2.2, vEye);
         gl_FragColor = vec4(hazed(colour, vAt - (vAt - cameraPosition) * 0.75), clamp(thick * mix(0.97, 0.34, sqrt(vHigh)) + vEye, 0.0, 1.0) * uShow * smoothstep(uLow - 4.0, uLow + 14.0, vAt.y) * (1.0 - uBreak));
@@ -141,14 +143,14 @@ export function buildEvents({scene, light, bridges, stepList, random, spans, way
     gap: [
       [0, (u, x, tall) => ({eye: V(x + mix(4.6, 3.4, u), mix(0.4, 1.1, u), tall ? 1.4 : 2.0), aim: V(x - 0.4, 0.5, 0), fov: 42})],
       [0.24, (u, x, tall) => ({eye: V(x + mix(3.0, 1.2, u), -2.3, tall ? 1.5 : 1.8), aim: V(x + 0.1, 0.55, 0), fov: 46})],
-      [0.48, (u, x, tall) => ({eye: V(x + mix(4.5, -2.5, u), mix(1.8, 3.0, u), tall ? 6.4 : 6.8), aim: V(x - 0.2, tall ? -0.6 : -0.5, 0), fov: 48})],
+      [0.48, (u, x, tall) => ({eye: V(x + mix(4.5, -2.5, u), mix(1.3, 2.1, u), tall ? 4.8 : 4.4), aim: V(x - 0.2, tall ? 0.0 : 0.1, 0), fov: 46})],
       [0.74, (u, x, tall) => ({eye: V(x - 1.4, mix(5.4, 3.6, u), 0.9), aim: V(x + 0.7, 0, 0), fov: 46, up: V(1, 0.3, 0)})],
     ],
     sea: [
       [0, (u, x, tall) => ({eye: V(x + mix(9, 6, u), mix(3, 6, u), tall ? 11 : 12), aim: V(x - 3, 0.2, -6), fov: 48})],
       [0.22, (u, x, tall) => ({eye: V(x + mix(4.2, 3.0, u), 1.5, -0.8), aim: V(x - 2, 1.0, -0.6), fov: 46})],
       [0.42, (u, x, tall) => ({eye: V(x + mix(26, 16, u), mix(13, 20, u), tall ? 24 : 30), aim: V(x - 10, 0, -16), fov: 50})],
-      [0.68, (u, x, tall) => ({eye: V(x + mix(1.6, -0.4, u), 2.1, 2.9), aim: V(x - 0.2, tall ? 0.5 : 0.6, -0.4), fov: 50})],
+      [0.68, (u, x, tall) => ({eye: V(x + mix(2.6, 1.9, u), mix(1.0, 1.35, u), 1.0), aim: V(x - 0.5, tall ? 0.75 : 0.85, -0.6), fov: 52})],
       [0.84, (u, x, tall) => ({eye: V(x - 3.4, mix(3.2, 5.0, u), 1.8), aim: V(x + 4, 0, -4), fov: 54})],
     ],
     phoenix: [
@@ -172,7 +174,7 @@ export function buildEvents({scene, light, bridges, stepList, random, spans, way
       land.own.uBurning.value = kind === "sea" ? smooth(0, 0.3, u) : 0;
       land.own.uFireAt.value = kind === "sea" ? 3.4 : 0.8;
       if (kind === "sea") light.uFireDir.value.set(-0.45, -0.75, 0.35).normalize(); else light.uFireDir.value.set(-0.92, 0.25, 0.2).normalize();
-      fire.own.uGrow.value = kind === "sea" ? 1.7 : 1;
+      fire.own.uGrow.value = kind === "sea" ? 1.35 : 1;
       giant.visible = kind === "phoenix" && u < 0.93;
       const wet = kind === "phoenix" ? smooth(0.74, 0.84, u) : 0;
       rain.visible = wet > 0;

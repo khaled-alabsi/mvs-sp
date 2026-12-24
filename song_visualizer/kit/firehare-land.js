@@ -91,7 +91,7 @@ export function buildLand(light) {
         grass = mix(grass, uLow * vec3(0.36, 0.42, 0.34) * (0.5 + crown * 1.2), wood);
         // rock: faint beds that dip one way, broken by upright cracks and dark wet streaks
         float bed = noise(vec3(vAt.x * 0.04, (vAt.y + vAt.x * 0.12) * 0.55 + noise(vAt * 0.2) * 0.9, vAt.z * 0.04)), rough_ = fbm(vAt * 0.42);
-        float cleft = smoothstep(0.07, 0.0, abs(noise(vec3(vAt.x * 0.34, vAt.y * 0.055, vAt.z * 0.34)) - 0.5)) * smoothstep(0.35, 0.65, rough_);
+        float cleft = smoothstep(0.5, 0.2, fbm(vec3(vAt.x * 0.5 + rough_ * 2.0, vAt.y * 0.11, vAt.z * 0.5)));
         float wet = smoothstep(0.55, 0.8, noise(vec3(vAt.x * 0.22, vAt.y * 0.02, vAt.z * 0.22 + 6.0)));
         vec3 rock = uRock * (0.38 + bed * 0.3 + rough_ * 0.75) * (1.0 - cleft * 0.6) * (1.0 - wet * 0.4) * (0.75 + fine * 0.5);
         vec3 albedo = mix(grass, rock, steep);

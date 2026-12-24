@@ -4,6 +4,7 @@ import {buildBridges} from "../kit/firehare-bridge.js";
 import {buildHare, buildLight} from "../kit/firehare-coat.js";
 import {buildEvents} from "../kit/firehare-events.js";
 import {buildFire, buildPrints} from "../kit/firehare-fire.js";
+import {buildCrow, buildLetters} from "../kit/firehare-guests.js";
 import {buildLand} from "../kit/firehare-land.js";
 import {buildMeadow, buildMilestone} from "../kit/firehare-meadow.js";
 import {buildWay} from "../kit/firehare-way.js";
@@ -15,13 +16,13 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Where each part of the way leads: its bridge, its land and the light
 const ZONES = [
   {bridge: "rope", land: "heath"}, {bridge: "stone", land: "town"}, {bridge: "iron", land: "works"}, {bridge: "houses", land: "town"}, {bridge: "glass", land: "ice"},
-  {bridge: "marble", land: "coast"}, {bridge: "rope", land: "gorge"}, {bridge: "stone", land: "heath"}, {bridge: "marble", land: "ice"}, {bridge: "iron", land: "gorge"}, {bridge: "glass", land: "coast"},
+  {bridge: "marble", land: "coast"}, {bridge: "rope", land: "gorge"}, {bridge: "stone", land: "heath"}, {bridge: "rope", land: "ice"}, {bridge: "iron", land: "gorge"}, {bridge: "glass", land: "coast"},
 ];
 
 // Every view is a function of its own share `u`, of the hare's place `x` and of the picture's shape; it returns where the eye is and what it looks at
 const VIEWS = {
   beside: (u, x, tall) => ({eye: V(x + mix(1.1, -0.3, u), 1.15, tall ? 3.7 : 3.2), aim: V(x + (tall ? 0 : -0.15), tall ? 0.5 : 0.62, 0), fov: 36}),
-  low: (u, x, tall) => ({eye: V(x + mix(2.7, 2.1, u), 0.24, 0.98), aim: V(x - 0.1, tall ? 0.75 : 0.62, 0), fov: 40}),
+  low: (u, x, tall) => ({eye: V(x + mix(2.7, 2.1, u), 0.24, 0.98), aim: V(x - 0.1, tall ? 0.75 : 0.74, 0), fov: tall ? 40 : 46}),
   ahead: (u, x, tall) => ({eye: V(x + mix(4.0, 2.9, u), mix(0.75, 1.0, u), mix(0.75, -0.55, u)), aim: V(x - 1.2, tall ? 0.95 : 0.85, 0), fov: 38}),
   ears: (u, x, tall) => ({eye: V(x - mix(2.3, 1.7, u), mix(1.55, 1.3, u), 0.28), aim: V(x + 3.2, tall ? 0.15 : 0.45, -0.05), fov: 46}),
   above: (u, x, tall) => ({eye: V(x - 0.2, mix(4.6, 3.8, u), 0.5), aim: V(x - (tall ? 0.4 : 0.9), 0, 0), fov: tall ? 40 : 44, up: V(tall ? 1 : 0.35, 0, tall ? 0 : -1)}),
@@ -30,7 +31,7 @@ const VIEWS = {
   over: (u, x, tall) => ({eye: V(x + mix(2.4, 0.6, u), mix(2.5, 2.2, u), tall ? 2.5 : 2.3), aim: V(x - (tall ? 0.1 : 0.4), tall ? 0.35 : 0.4, 0), fov: 44}),
   print: (u, x, tall) => ({eye: V(x + mix(0.6, -1.7, u), 0.42, 0.95), aim: V(x + mix(-0.3, -2.4, u), 0.06, 0), fov: 44}),
   // the places where it stands: at the bridge's head, in the breath, in the meadow
-  face: (u, x, tall) => ({eye: V(x + mix(2.5, 1.9, u), mix(0.75, 0.95, u), mix(0.9, 0.5, u)), aim: V(x + 0.15, tall ? 0.78 : 0.82, 0), fov: 38}),
+  face: (u, x, tall) => ({eye: V(x + mix(2.5, 1.9, u), mix(0.75, 0.95, u), mix(0.55, 0.35, u)), aim: V(x + 0.15, tall ? 0.78 : 0.82, 0), fov: 38}),
   stone: (u, x, tall) => ({eye: V(x + mix(2.7, 2.2, u), 0.75, tall ? 1.9 : 1.7), aim: V(x + 0.3, tall ? 0.55 : 0.55, -0.3), fov: 40}),
   alone: (u, x, tall) => ({eye: V(x + mix(4.2, 5.6, u), mix(1.0, 1.5, u), tall ? 2.4 : 2.7), aim: V(x - mix(0.4, 1.4, u), tall ? 0.95 : 0.95, 0), fov: 42}),
   back: (u, x, tall) => ({eye: V(x - mix(2.4, 3.0, u), mix(1.0, 1.4, u), 0.75), aim: V(x + 2.4, tall ? 0.75 : 0.85, -0.2), fov: 44}),
@@ -90,7 +91,14 @@ export function buildFirehare({renderer, song, random, study = ""}) {
     }
   });
 
-  const matrix = new THREE.Matrix4(), aim = V(0, 0, 0);
+  // 4. the guests: letters all along the way, and a crow in up to four views where nothing stands beside the bridge
+  const letters = buildLetters(light, shared, {from: way.x(start) + 14, until: headOfMeadow - 12, random}), crow = buildCrow(light);
+  const free = cutList.filter((cut) => ["beside", "ahead", "far"].includes(cut.view) && ["rope", "glass", "stone", "marble"].includes(zoneList[cut.zone].bridge) && cut.from > start + 5 && cut.to <= home && cut.to - cut.from > 2.5
+    && !events.list.some((one) => cut.from < one.to && cut.to > one.from));
+  const flights = [0.1, 0.4, 0.65, 0.95].map((share) => free[Math.round(share * (free.length - 1))]).filter((cut, n, all) => cut && all.indexOf(cut) === n);
+  scene.add(letters, crow);
+
+  const matrix = new THREE.Matrix4(), aim = V(0, 0, 0), crowMatrix = new THREE.Matrix4();
   const [mode, kind = "run", viewName = "beside", zoneName = ""] = study.split(":");
 
   function place(t) {
@@ -130,6 +138,14 @@ export function buildFirehare({renderer, song, random, study = ""}) {
       shared.uHareGlow.value = 0.5 + 0.7 * now.kick;
       events.set(t, now, {x, pose, land, fire, event});
 
+      const flight = mode === "bridge" ? undefined : flights.find((one) => t >= one.from && t < one.to);
+      crow.visible = Boolean(flight);
+      if (flight) {
+        const share = (t - flight.from) / (flight.to - flight.from), isAhead = flight.view === "ahead";
+        crow.show(crowMatrix.makeRotationFromEuler(new THREE.Euler(Math.sin(t * 1.3) * 0.18, Math.sin(t * 0.8) * 0.08, 0.1)).scale(V(1.35, 1.35, 1.35))
+          .setPosition(x + (isAhead ? mix(-4.5, -1.0, smooth(0, 1, share)) : mix(-1.9, 1.3, smooth(0, 1, share))), 1.5 + Math.sin(t * 1.1) * 0.14 + share * share * 0.2, -cut.side * (isAhead ? 1.25 : 1.75)), way.phase(t));
+      }
+
       // the bridge ends in the meadow: the fire stays on it, and life climbs up the hare from its paws
       const life = smooth(home + 1.2, home + 7.6, t);
       meadow.visible = isHome;
@@ -154,11 +170,11 @@ export function buildFirehare({renderer, song, random, study = ""}) {
       camera.fov = shot.fov - now.kick * 0.8;
       camera.lookAt(aim.copy(shot.aim));
       // looked at along the bridge, all flames stand behind each other and would melt into one white spot
-      const along = Math.abs(shot.aim.x - shot.eye.x) / shot.aim.distanceTo(shot.eye);
-      fire.own.uFire.value = mix(1, 0.3, along ** 3);
+      const along = Math.hypot(shot.aim.x - shot.eye.x, shot.aim.y - shot.eye.y) / shot.aim.distanceTo(shot.eye);
+      fire.own.uFire.value = mix(1, 0.3, along ** 3) * (event?.kind === "sea" ? 0.6 : 1);
       stage.render(t, now.snare * 0.25);
     },
-    facts: () => ({start, rest, home, events: events.list, cuts: cutList.map((cut) => `${cut.from.toFixed(1)} ${zoneList[cut.zone].bridge}/${zoneList[cut.zone].land} ${cut.view}`), way: way.x(song.seconds)}),
+    facts: () => ({start, rest, home, events: events.list, crow: flights.map((cut) => `${cut.from.toFixed(1)} to ${cut.to.toFixed(1)} ${cut.view}`), cuts: cutList.map((cut) => `${cut.from.toFixed(1)} ${zoneList[cut.zone].bridge}/${zoneList[cut.zone].land} ${cut.view}`), way: way.x(song.seconds)}),
     check(t) {
       this.draw(t, song.at(t));
       camera.updateMatrixWorld();

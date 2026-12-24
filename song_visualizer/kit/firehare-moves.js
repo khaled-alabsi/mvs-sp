@@ -87,8 +87,10 @@ export function bound(phase, speed) {
   const lead = [-0.05, 0.05, -0.03, 0.04];
   pose.paws = starts.map((start, leg) => {
     const fore = leg < 2;
-    const at = swing(frac(p - start), fore ? mix(0.4, 0.16, speed) : mix(0.42, 0.19, speed), long, (fore ? 0.37 : mix(-0.1, -0.24, speed)) + lead[leg], mix(0.09, fore ? 0.2 : 0.17, speed), fore);
-    if (!at.down) at.y += pose.y * 0.75;
+    const lift = mix(0.09, fore ? 0.2 : 0.17, speed);
+    const at = swing(frac(p - start), fore ? mix(0.4, 0.16, speed) : mix(0.42, 0.19, speed), long, (fore ? 0.37 : mix(-0.1, -0.24, speed)) + lead[leg], lift, fore);
+    // a paw in the air rises with the body, but never sinks with it into the ground; the higher it is, the more it goes along
+    if (!at.down) at.y = Math.max(0.026, at.y + Math.max(0, pose.y) * 0.75 * smooth(0, 0.6, (at.y - 0.026) / lift));
     return at;
   });
   return pose;

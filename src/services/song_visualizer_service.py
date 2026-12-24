@@ -116,7 +116,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("twoskies", "a herd of horses runs on the ground while a second land with its own herd hangs overhead as the sky; in loud parts both "
                             "lands let go of all they carry, close to a ball the herd runs round inside or come down on each other"),
                ("masks", "a theatre without end full of masks with nobody behind them, turned by a great machine; in loud parts the flight goes through "
-                         "eye after eye, ten thousand masks stand in rank and file or the greatest one breaks into gold leaf and paper birds"))
+                         "eye after eye, ten thousand masks stand in rank and file or the greatest one breaks into gold leaf and paper birds"),
+               ("firehare", "a hare of embers runs over one endless bridge that burns away behind it; in loud parts the bridge is gone and sparks become "
+                            "a board under each paw, the smoke rises as a hare as large as the sky or the river itself burns"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
