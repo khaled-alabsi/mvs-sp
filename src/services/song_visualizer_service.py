@@ -90,7 +90,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("neonwire", "a panther of neon tubes hunts a spark through a valley of old signs that light up as it passes; in loud parts it climbs "
                             "from sign to sign into the storm, every sign bursts into light or it bites the wire and the pictures run beside it"),
                ("beetle", "a shining beetle walks through a machine of gears, coins and price tags that wants to sell it; in loud parts a swarm of "
-                          "beetles covers the hall, a mountain of coins bursts out or a storm of tags spins into a ball of thread"))
+                          "beetles covers the hall, a mountain of coins bursts out or a storm of tags spins into a ball of thread"),
+               ("lipstick", "a black lipstick writes on the walls of a pastel palace on the beat; in loud parts a bubble of chewing gum bursts through the "
+                            "room, the books turn into a great paper bird or the lipstick draws the streets of a city and a ring round the moon"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
