@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), 
 export const SIZE = 1.55;                                   // his back stands at 1.45 m, his horns' tops at about 1.75
 
 export const buildBones = () => Array.from({length: BONE_COUNT}, () => new THREE.Matrix4());
-export const buildPose = () => ({at: V(), heading: 0, size: SIZE, y: 0, pitch: 0, roll: 0, yaw: 0, neck: 0, neckYaw: 0, head: 0, headYaw: 0, headRoll: 0, ears: 0, tail: 0, jaw: 0, feet: Array.from({length: 4}, () => ({spot: V(), tip: 0}))});
+export const buildPose = () => ({at: V(), heading: 0, size: SIZE, y: 0, pitch: 0, roll: 0, yaw: 0, neck: 0, neckYaw: 0, head: 0, headYaw: 0, headRoll: 0, ears: 0, earsUp: 0, tail: 0, jaw: 0, feet: Array.from({length: 4}, () => ({spot: V(), tip: 0}))});
 
 const one = new THREE.Matrix4(), euler = new THREE.Euler(), rootTurn = new THREE.Quaternion(), scale = V(), hip = V(), knee = V(), ankle = V(), way = V(), forward = V(), side = V(), up = V(), xAxis = V(), yAxis = V(), zAxis = V();
 const child = (parent, [x, y, z], rx, ry, rz, out) => out.multiplyMatrices(parent, one.makeRotationFromEuler(euler.set(rx, ry, rz, "YXZ")).setPosition(x, y, z));
@@ -24,9 +24,9 @@ export function solve(pose, bones) {
   forward.set(0, 0, 1).applyQuaternion(rootTurn); side.set(1, 0, 0).applyQuaternion(rootTurn);
   const rise = REST.neckPitch + pose.neck;
   child(body, REST.neck, rise, pose.neckYaw, 0, bones[BONE.neck]);
-  child(bones[BONE.neck], [0, 0, REST.neckLong], REST.headPitch + pose.head - rise, pose.headYaw, pose.headRoll, bones[BONE.head]);
+  child(bones[BONE.neck], [0, 0, REST.neckLong], REST.headPitch + pose.head - rise, pose.headYaw, pose.headRoll, bones[BONE.head]).scale(scale.setScalar(1.3));
   child(bones[BONE.head], REST.jaw, pose.jaw, 0, 0, bones[BONE.jaw]);
-  for (const [bone, hand, at] of [[BONE.earL, 1, REST.ears[0]], [BONE.earR, -1, REST.ears[1]]]) child(bones[BONE.head], at, 0, hand * (0.5 + pose.ears * 0.5), hand * (-0.1 - pose.ears * 0.5), bones[bone]);
+  for (const [bone, hand, at] of [[BONE.earL, 1, REST.ears[0]], [BONE.earR, -1, REST.ears[1]]]) child(bones[BONE.head], at, 0, hand * (0.35 + pose.ears * 0.6), hand * (-0.38 - pose.ears * 0.4 + pose.earsUp), bones[bone]).scale(scale.setScalar(0.72));
   child(body, REST.tail, pose.tail, 0, 0, bones[BONE.tail]);
   for (let n = 0; n < 4; n += 1) {
     const foot = pose.feet[n], first = BONE.legs + n * 3;
@@ -75,7 +75,7 @@ export function poseOnWay(pose, along, t, {low = 0} = {}) {
   pose.at.set(along.x, up, along.placeAt(t)); pose.heading = 0; pose.roll = 0.03 * sin(c * TAU) * moving * (1 - g); pose.yaw = 0.03 * sin(c * TAU + 1) * moving * (1 - g);
   pose.y = mix(0.012 * sin(c * TAU * 2) * moving, 0.045 * sin(c * TAU + 2.1), g) - 0.02 * low; pose.pitch = mix(0.012 * sin(c * TAU * 2 + 1) * moving, 0.13 * sin(c * TAU + 0.4), g);
   pose.neck = mix(0.05 * sin(c * TAU * 2) * moving, -0.16 * sin(c * TAU + 0.2) + 0.3, g) + 0.95 * low; pose.head = mix(-0.04 * sin(c * TAU * 2 + 0.6) * moving, 0.12 * sin(c * TAU), g) + 0.75 * low;
-  pose.neckYaw = pose.headYaw = pose.headRoll = 0; pose.jaw = 0; pose.ears = 0.25 * g + 0.75 * low; pose.tail = -0.2 - 0.9 * g + 0.1 * sin(c * TAU * 2);
+  pose.neckYaw = pose.headYaw = pose.headRoll = 0; pose.jaw = 0; pose.earsUp = 0; pose.ears = 0.25 * g + 0.75 * low; pose.tail = -0.2 - 0.9 * g + 0.1 * sin(c * TAU * 2);
   for (let leg = 0; leg < 4; leg += 1) { const {spot, tip} = along.footAt(leg, t); pose.feet[leg].spot.copy(spot); pose.feet[leg].tip = tip; }
   return pose;
 }

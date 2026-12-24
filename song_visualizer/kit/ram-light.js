@@ -11,7 +11,7 @@ export const GLSL_NOISE = `
 // `top`, `band`: the sky; `low`, `high`: the ground's two colours; `air`: the light from all round; `kind`: the ground's pattern (see `GLSL_GROUND`);
 // `hills`: how high the land rises beside the way; `haze`: how soon the far fades
 export const LANDS = {
-  meadow: {top: 0x3f8fd8, band: 0xffe6bc, low: 0x4f7a26, high: 0x9db04a, air: 0xa9c4dc, kind: 0, hills: 1.0, haze: 0.7},
+  meadow: {top: 0x3f8fd8, band: 0xffe6bc, low: 0x4a5a2c, high: 0x98964e, air: 0xa9c4dc, kind: 0, hills: 1.0, haze: 0.9},
   snow: {top: 0x2f78d0, band: 0xd6ecff, low: 0xb8d0ea, high: 0xf6fbff, air: 0xb4d0f0, kind: 1, hills: 1.3, haze: 0.8},
   sunflower: {top: 0x2a8ce0, band: 0xfff0b0, low: 0x6a4a22, high: 0xa67a38, air: 0xb8c8d0, kind: 2, hills: 0.5, haze: 0.7},
   library: {top: 0x6a2f3c, band: 0xf0a85c, low: 0x6e3a1c, high: 0xb06a34, air: 0xc09a84, kind: 3, hills: 0, haze: 0.8},
@@ -24,8 +24,11 @@ export const LANDS = {
   plain: {top: 0x5a7ac8, band: 0xffb27a, low: 0x8a7a34, high: 0xd8b860, air: 0xb8a8b8, kind: 0, hills: 0.12, haze: 0.6},
 };
 
+// the sun's own colour in each land
+export const SUNS = {meadow: 0xffe2b0, snow: 0xfff0dc, sunflower: 0xffe0a0, library: 0xffc890, harbour: 0xffa878, sea: 0xc8fff0, stage: 0xffb8e0, desert: 0xffd8a0, autumn: 0xffd090, candy: 0xffe4d8, plain: 0xffb880};
+
 const two = () => ({value: [new THREE.Color(), new THREE.Color()]}), pair = () => ({value: [0, 0]});
-export const buildLight = () => ({uTime: {value: 0}, uPass: {value: 0}, uSunWay: {value: new THREE.Vector3(0.55, 0.55, -0.62).normalize()}, uSunCol: {value: new THREE.Color(0xffe2b8)}, uSunPower: {value: 2.4},
+export const buildLight = () => ({uTime: {value: 0}, uPass: {value: 0}, uSunWay: {value: new THREE.Vector3(0.55, 0.55, -0.62).normalize()}, uSunCol: {value: new THREE.Color(0xffe2b8)}, uSunPower: {value: 1.5},
   uTop: two(), uBand: two(), uLow: two(), uHigh: two(), uAir: two(), uKind: pair(), uHills: pair(), uHazeOf: pair(),
   // how high the wall stands: over it the land behind is not seen; far below nothing when no wall parts the lands
   uWallTop: {value: 1e4}, uParted: {value: 1}, uShadow: {value: null}, uShadowAt: {value: new THREE.Matrix4()}});
@@ -43,7 +46,7 @@ export const GLSL_LIGHT = `
   // which land the eye sees when it looks from its place along d
   int landSeen(vec3 d) { int mine = sideOf(cameraPosition.z); if (uParted < 0.5 || d.z * cameraPosition.z >= 0.0) return mine; float y = cameraPosition.y - d.y * cameraPosition.z / d.z; return y < uWallTop ? 1 - mine : mine; }
   // what stands behind the wall and would show over its top is not there
-  bool isHidden(vec3 at) { if (uParted < 0.5 || at.z * cameraPosition.z >= 0.0) return false; float u = -cameraPosition.z / (at.z - cameraPosition.z); return cameraPosition.y + (at.y - cameraPosition.y) * u > uWallTop && abs(at.z) > 0.9; }
+  bool isHidden(vec3 at) { if (uParted < 0.5 || at.z * cameraPosition.z >= 0.0) return false; float u = -cameraPosition.z / (at.z - cameraPosition.z); return cameraPosition.y + (at.y - cameraPosition.y) * u > uWallTop && abs(at.z) > 0.02; }
   vec3 skyIn(int k, vec3 d, float sharp) {
     float up = clamp(d.y, 0.0, 1.0), sun = max(dot(d, uSunWay), 0.0); vec3 c = mix(uBand[k], uTop[k], pow(up, 0.55)); c += uSunCol * (pow(sun, 6.0) * 0.16 + (sharp > 0.5 ? pow(sun, 900.0) * 6.0 : 0.0));
     if (sharp > 0.5 && d.y > 0.0) {

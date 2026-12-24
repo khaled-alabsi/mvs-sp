@@ -72,8 +72,8 @@ export function buildRamShape(detail = 1) {
     const look = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(side, 0.02, 0.5).normalize());
     bag.add(new THREE.SphereGeometry(0.0225, fine(32), fine(24)), BONE.head, PART.eye, {uv: true, matrix: new THREE.Matrix4().compose(new THREE.Vector3(side * 0.077, 0.02, 0.078), look, new THREE.Vector3(1, 1, 1))});
     // a heavy upper lid that gives him his stubborn look, and a lower one
-    bag.add(new THREE.SphereGeometry(0.0258, fine(26), fine(12), 0, Math.PI * 2, 0, 1.12), BONE.head, PART.face, {shade: 0.7, matrix: new THREE.Matrix4().compose(new THREE.Vector3(side * 0.0765, 0.0215, 0.077), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.34, 0, side * -0.24)), new THREE.Vector3(1, 1, 1))});
-    bag.add(new THREE.SphereGeometry(0.0252, fine(26), fine(10), 0, Math.PI * 2, 0, 0.85), BONE.head, PART.face, {shade: 0.8, matrix: new THREE.Matrix4().compose(new THREE.Vector3(side * 0.0765, 0.019, 0.077), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, side * 0.2)), new THREE.Vector3(1, 1, 1))});
+    bag.add(new THREE.SphereGeometry(0.0254, fine(26), fine(12), 0, Math.PI * 2, 0, 0.98), BONE.head, PART.face, {shade: 0.7, matrix: new THREE.Matrix4().compose(new THREE.Vector3(side * 0.0775, 0.021, 0.0785), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 0, side * -0.1)), new THREE.Vector3(1, 1, 1))});
+    bag.add(new THREE.SphereGeometry(0.0248, fine(26), fine(10), 0, Math.PI * 2, 0, 0.62), BONE.head, PART.face, {shade: 0.8, matrix: new THREE.Matrix4().compose(new THREE.Vector3(side * 0.077, 0.018, 0.0775), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, side * 0.2)), new THREE.Vector3(1, 1, 1))});
     for (const inner of [false, true]) bag.add(buildEar(side, inner), side > 0 ? BONE.earL : BONE.earR, PART.ear, {uv: true, shade: inner ? 0.45 : 1});
   }
   const sides = fine(16);
@@ -93,10 +93,10 @@ export function buildLocks(count, {seed = 5, segments = 5, wide = 1} = {}) {
   const random = buildRandom(seed), root = [], out = [], look = [], along = [], index = [], way = new THREE.Vector3(), normal = new THREE.Vector3(), comb = new THREE.Vector3();
   const addOne = (bone, at, dir, long, width, tone) => { const first = root.length / 3, phase = random(); for (let k = 0; k <= segments; k += 1) for (const side of [-1, 1]) { root.push(...at); out.push(dir.x, dir.y, dir.z, long); look.push(bone, tone, phase, width); along.push(k / segments, side); } for (let k = 0; k < segments; k += 1) { const a = first + k * 2; index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } };
   const places = [
-    {form: bodyForm, middle: [0, 0, 0], bone: BONE.body, share: 0.6, stretch: [1, 1, 1.5], comb: [0, -0.35, -0.75], long: ([, y, z]) => 0.05 + 0.1 * Math.max(0, Math.min(1, (0.12 - y) / 0.26)) + 0.05 * Math.max(0, z - 0.15) / 0.25, tone: ([, y, z]) => 0.5 + y * 1.9 - z * 0.25},
-    {form: neckForm, middle: [0, -0.02, 0.08], bone: BONE.neck, share: 0.25, stretch: [1, 1, 1.4], comb: [0, -0.55, -0.6], long: ([, y]) => 0.07 + 0.15 * Math.max(0, Math.min(1, (0.05 - y) / 0.2)), tone: ([, y]) => 0.26 + y * 2.2},
+    {form: bodyForm, middle: [0, 0, 0], bone: BONE.body, share: 0.6, stretch: [1, 1, 1.5], comb: [0, -0.35, -0.75], long: ([, y, z]) => 0.036 + 0.075 * Math.max(0, Math.min(1, (0.04 - y) / 0.24)) + 0.03 * Math.max(0, z - 0.15) / 0.25, tone: ([, y, z]) => 0.5 + y * 1.9 - z * 0.25},
+    {form: neckForm, middle: [0, -0.02, 0.08], bone: BONE.neck, share: 0.25, stretch: [1, 1, 1.4], comb: [0, -0.55, -0.6], long: ([, y, z]) => (0.04 + 0.13 * Math.max(0, Math.min(1, (0.0 - y) / 0.17))) * (z > 0.16 ? 0.5 : 1), tone: ([, y]) => 0.26 + y * 2.2},
     {form: tailForm, middle: [0, -0.04, -0.015], bone: BONE.tail, share: 0.02, stretch: [1, 1, 1], comb: [0, -1, -0.2], long: () => 0.06, tone: () => 0.2},
-    {form: headForm, middle: [0, -0.015, 0.07], bone: BONE.head, share: 0.05, stretch: [1, 1, 1.6], comb: [0, -0.1, -0.9], long: ([, y, z]) => (y < -0.05 ? 0.075 : 0.034) * (z > 0.12 ? 0.7 : 1), tone: ([, y]) => (y < -0.04 ? 0.05 : 0.6)},
+    {form: headForm, middle: [0, -0.015, 0.07], bone: BONE.head, share: 0.05, stretch: [1, 1, 1.6], comb: [0, -0.1, -0.9], long: ([, y, z]) => (y < -0.05 ? 0.06 : 0.026) * (z > 0.12 ? 0.6 : 1), tone: ([, y]) => (y < -0.04 ? 0.05 : 0.6)},
   ];
   for (const place of places) for (let made = 0, tries = 0; made < Math.round(count * place.share) && tries < count * 9; tries += 1) {
     way.set(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1); if (way.lengthSq() > 1 || way.lengthSq() < 0.05) continue;
@@ -135,9 +135,9 @@ export function buildRams(light, most, {detail = 1, locks = 9000, wide = 1, segm
       else if (part == 3.0) { tone = vec3(0.1, 0.075, 0.06) * (0.7 + 0.8 * noise(vec3(q.xz * 60.0, q.y * 260.0))); rough = 0.4; shine = 0.5; }
       else if (part == 4.0) { vec2 p = (vFlat - vec2(0.75, 0.5)) * vec2(6.2832, 3.1416); float r = length(p * vec2(0.9, 1.0)), slit = smoothstep(0.17, 0.1, abs(p.y) + 0.12 * p.x * p.x) * smoothstep(0.52, 0.44, abs(p.x)); tone = mix(vec3(0.95, 0.58, 0.12) * (0.55 + 0.6 * noise(vec3(atan(p.y, p.x) * 9.0, r * 6.0, 1.0))), vec3(0.01), max(slit, smoothstep(0.68, 0.78, r))); rough = 0.06; shine = 1.6; }
       else if (part == 5.0) tone = mix(vec3(0.6, 0.35, 0.28), coatOf(0.7, vWho), vShade) * (0.7 + 0.5 * noise(q * 160.0));
-      else { float u = vFlat.x, ring = abs(fract(u * 30.0) * 2.0 - 1.0), fine_ = noise(vec3(u * 700.0, vFlat.y * 14.0, 2.0)); tone = mix(vec3(0.56, 0.38, 0.2), vec3(0.24, 0.14, 0.08), smoothstep(0.45, 1.0, ring) * 0.85 * (1.0 - u * 0.6)); tone = mix(tone, vec3(0.16, 0.1, 0.065), smoothstep(0.7, 1.0, u) * 0.7); tone *= 0.68 + 0.5 * fine_ + 0.25 * noise(vec3(u * 40.0, vFlat.y * 5.0, 7.0));
+      else { float u = vFlat.x, ring = abs(fract(u * 30.0) * 2.0 - 1.0), fine_ = noise(vec3(u * 700.0, vFlat.y * 14.0, 2.0)); tone = mix(vec3(0.42, 0.27, 0.13), vec3(0.13, 0.075, 0.045), smoothstep(0.45, 1.0, ring) * 0.85 * (1.0 - u * 0.6)); tone = mix(tone, vec3(0.16, 0.1, 0.065), smoothstep(0.7, 1.0, u) * 0.7); tone *= 0.68 + 0.5 * fine_ + 0.25 * noise(vec3(u * 40.0, vFlat.y * 5.0, 7.0));
         // chips and scars of the many walls
-        float chip = smoothstep(0.68, 0.74, noise(vec3(u * 34.0, vFlat.y * 9.0, 3.0 + floor(vWho)))); tone = mix(tone, vec3(0.74, 0.6, 0.42), chip * 0.75); n = normalize(n + (vec3(noise(q * 120.0), noise(q * 120.0 + 5.0), noise(q * 120.0 + 9.0)) - 0.5) * (0.35 + 0.8 * chip)); rough = 0.38; shine = 0.5; }
+        float chip = smoothstep(0.7, 0.78, fbm(q * 34.0 + vWho * 5.0)); tone = mix(tone, vec3(0.62, 0.48, 0.32), chip * 0.7); n = normalize(n + (vec3(noise(q * 120.0), noise(q * 120.0 + 5.0), noise(q * 120.0 + 9.0)) - 0.5) * (0.35 + 0.8 * chip)); rough = 0.38; shine = 0.5; }
       if (part != 4.0) tone = mix(tone, vec3(0.72, 0.62, 0.5), vOwn.x * smoothstep(0.35, 0.75, noise(q * 28.0) * 0.6 + n.y * 0.5));
       gl_FragColor = vec4(hazed(lit(tone, n, vAt, view, rough, shine), vAt), 1.0); }`}));
   const hair = new THREE.Mesh(coat, new THREE.ShaderMaterial({uniforms, side: THREE.DoubleSide,
