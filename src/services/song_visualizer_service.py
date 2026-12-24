@@ -112,7 +112,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("mirrormoon", "a night desert full of mirrors that each hold another moon; in loud parts the moon comes down and turns into a ball of "
                               "mirrors, all glass bursts and gathers into a new moon or the flight goes through one mirror after another"),
                ("honey", "a hive as large as a mountain full of honey nearly as dark as night, with bees like jewels; in loud parts the great cell bursts, "
-                         "the honey rises as one giant bee or the whole hive melts"))
+                         "the honey rises as one giant bee or the whole hive melts"),
+               ("twoskies", "a herd of horses runs on the ground while a second land with its own herd hangs overhead as the sky; in loud parts both "
+                            "lands let go of all they carry, close to a ball the herd runs round inside or come down on each other"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
