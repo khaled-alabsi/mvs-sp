@@ -81,13 +81,13 @@ float flower(vec3 p, float turned, float pixel) {
   if (one * 0.3 < d) d = one * 0.3; else { kindOf = 0.0; along = kept.x; across = kept.y; stepOf = kept.z; rimOf = kept.w; }
 
   // The 64 fins of the equalizer, in a ring below
-  float ring = max(abs(q.z + 0.13) - 0.035, max(0.25 - r, r - 0.74));
+  float ring = max(abs(q.z + 0.13) - 0.035, max(0.25 - r, r - 0.93));
   if (ring > 0.03) d = min(d, ring);
   else {
     float wide = 6.2831853 / ${FINS}.0;
     float number = floor((a + 3.1415927) / wide);
     float off = (fract((a + 3.1415927) / wide) - 0.5) * wide * r;
-    float tall = 0.03 + 0.42 * bands[int(clamp(number, 0.0, ${FINS - 1}.0))];
+    float tall = 0.05 + 0.58 * bands[int(clamp(number, 0.0, ${FINS - 1}.0))];
     vec3 w = vec3(abs(r - 0.27 - tall * 0.5) - tall * 0.5, abs(off) - 0.0055, abs(q.z + 0.13) - 0.028);
     float fin = length(max(w, 0.0)) + min(max(w.x, max(w.y, w.z)), 0.0) - 0.002;
     if (fin < d) { d = fin; kindOf = 2.0; along = (r - 0.27) / 0.45; across = number; stepOf = 0.0; rimOf = clamp((tall + 0.27 - r) * 9.0, 0.0, 1.0); }

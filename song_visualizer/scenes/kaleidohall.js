@@ -12,10 +12,10 @@ const STEPS = 30;                 // of the way's table, in a second
 const EVENT_S = 11;
 const VIEW_BEATS = 16;
 const MOTH_AHEAD = 0.3;           // halls between the eye and the moth
-const MOTH_WIDE = 0.055;          // of one wing, as a share of the hall it is in
-// aim: what the eye looks at: the jewel ahead, along the walls, at the flower from the side, up into the copies above
-const VIEW_ORDER = ["ahead", "flower", "along", "above", "ahead", "along", "flower"];
-const LENSES = {ahead: 0.78, flower: 0.6, along: 0.82, above: 0.85};
+const MOTH_WIDE = 0.085;         // of one wing, as a share of the hall it is in
+// What the eye looks at: the jewel ahead, along the walls, the flower from the side, its far blades from close by
+const VIEW_ORDER = ["ahead", "flower", "along", "ahead", "low", "flower", "along"];
+const LENSES = {ahead: 0.78, flower: 0.6, along: 0.82, low: 0.5};
 const EVENT_ORDERS = [["shatter", "other", "angle"], ["angle", "shatter", "other"], ["other", "angle", "shatter"], ["shatter", "angle", "other"], ["other", "shatter", "angle"], ["angle", "other", "shatter"]];
 const WALL_ORDER = [5, 3, 7, 5, 9, 6, 3, 7];
 // haze, lamp, great blades dark and light, small blades dark and light
@@ -157,8 +157,8 @@ export function buildKaleidohall({renderer, song, random, study = ""}) {
     const target = ahead.clone();
     const [dx, dy] = turned(1, 0, t * 0.06 * view.half + u * 2.3 + 2.2 + world);
     if (view.name === "flower") target.set(0, 0, 0.04);
-    if (view.name === "along") target.set(eye.x + dx, eye.y + dy, eye.z - 0.42 - 0.1 * smooth(0, 6, since));
-    if (view.name === "above") target.set(eye.x * 0.2 + dx * 0.55, eye.y * 0.2 + dy * 0.55, HALL_HIGH + 0.35);
+    if (view.name === "along") target.set(eye.x + dx, eye.y + dy, eye.z - 0.66 - 0.12 * smooth(0, 6, since));
+    if (view.name === "low") target.set(-eye.x * 0.7, -eye.y * 0.7, 0.12);              // close over the blades
     // The turn from one aim to the other goes over the side, never through the eye itself
     const one = ahead.clone().sub(eye).normalize();
     const two = target.clone().sub(eye).normalize();
@@ -195,7 +195,7 @@ export function buildKaleidohall({renderer, song, random, study = ""}) {
     set("hall0", Math.floor(wayAt(endFrom)));
     eye.set(mix(0.42, 0.62, share), mix(0.2, 0.05, share), mix(-0.72, -1.02, share));
     point(eye, new THREE.Vector3(1, -0.01, mix(-1.05, -1.15, share)), new THREE.Vector3(0, 0, 1));
-    set("lens", isTall ? 0.95 : 0.55);
+    set("lens", isTall ? 0.7 : 0.36);
     const rest = smooth(endFrom + 1, endFrom + 3.6, t);
     const place = new THREE.Vector3(mix(0.72, 0.985, rest), mix(-0.3, -0.005, rest) + 0.03 * Math.sin(t * 2) * (1 - rest), mix(-0.8, -1.13, rest));
     setMoth(place, new THREE.Vector3(0.1 * (1 - rest), 0.5 * (1 - rest) + 0.12, 1), new THREE.Vector3(-1, 0, 0.1), 0.062, 0);
@@ -241,7 +241,7 @@ export function buildKaleidohall({renderer, song, random, study = ""}) {
     const spin = t * 0.09 + beatNumber * 0.045 + 0.045 * (1 - Math.exp(-age * 9));
     let count = wallsAt(t);
     let taper = 0.05 * Math.sin(t * 0.21);
-    let own = 1, copyTurn = 0;
+    let own = 1, copyTurn = 0, shift = 0;
     set("broken", 0);
     set("brokenRow", 0);
     if (event?.kind === "shatter") {
@@ -250,9 +250,12 @@ export function buildKaleidohall({renderer, song, random, study = ""}) {
       set("broken", smooth(1, 0.95, share));
       set("brokenRow", clamp((beatNumber - first + smooth(0, 0.12, age)) / 8, 0, 1) * 1.1);
     } else if (event?.kind === "other") {
-      copyTurn = 5.2 * smooth(0.02, 0.98, share) + 0.25 * Math.sin((t - event.from) * 3) * smooth(0, 0.1, share) * smooth(1, 0.9, share);
+      // The copies whirl the other way, and on every second beat all of them put on another season; the flower itself is gone for a while. It has
+      // seven folds, so after so many sevenths of a turn all copies stand again as it does
+      copyTurn = ((Math.PI * 2) / 7) * 20 * smooth(0, 1, share);
       own = 1 - smooth(0.36, 0.42, share) * smooth(0.86, 0.8, share);
-      copyTurn = mix(copyTurn, (Math.PI * 2 * 6) / 7, smooth(0.9, 1, share));          // the flower has seven folds, so there all copies stand as it does
+      const first = pulseList.findIndex((pulse) => pulse.t >= event.from - 0.02);
+      if (share < 0.94) shift = 1 + (Math.floor((beatNumber - first) / 2) % 4);
     } else if (event?.kind === "angle") {
       const steps = [3, 5, 6, 7, 9, 10, 12];
       const place = clamp(share / 0.62) * (steps.length - 1);
@@ -265,6 +268,7 @@ export function buildKaleidohall({renderer, song, random, study = ""}) {
     set("spin", spin);
     set("spinCopy", spin - copyTurn);
     set("own", own);
+    set("copyShift", shift);
     set("plain", 0);
     set("flap", 0.35 + 0.8 * Math.sin(t * 15) * (0.55 + 0.45 * Math.sin(t * 0.8)));
 

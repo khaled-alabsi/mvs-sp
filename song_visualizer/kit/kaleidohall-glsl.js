@@ -10,7 +10,7 @@ export const FRAGMENT = `${FORMS}
 uniform vec3 eye;
 uniform mat3 turn;
 uniform float lens, hall0, spin, spinCopy, own, blaze, wake;
-uniform float broken, brokenRow, plain;
+uniform float broken, brokenRow, plain, copyShift;
 uniform float season, seasonShare;
 uniform vec3 colours[30];                 // five seasons of six: haze, lamp, great blades dark and light, small blades dark and light
 uniform vec3 mothAt;
@@ -56,7 +56,7 @@ vec3 brass(vec3 q, vec3 d, vec3 n, float edge, float number, int met, float shar
   colour += mix(pick(number, 1), pick(number, 5), 0.5) * line * (0.1 + 2.6 * lit * lit + beat * 0.5) * wake;
   // The name, scratched into the lower rod of one wall
   if (met == 0 && H_ + q.z < ${FRAME} && plain > 0.0) {
-    vec2 at = vec2(dot(q.xy, vec2(-walls[0].y, walls[0].x)) / 0.2 + 0.5, (H_ + q.z) / ${FRAME});
+    vec2 at = vec2(0.5 - dot(q.xy, vec2(-walls[0].y, walls[0].x)) / 0.2, (H_ + q.z) / ${FRAME});
     if (at.x > 0.0 && at.x < 1.0) colour = mix(colour, vec3(1.0, 0.86, 0.6) * 0.95, texture2D(named, at).r * plain);
   }
   return colour;
@@ -84,7 +84,7 @@ float moth(vec3 p, vec3 d, float number, out vec3 colour) {
     n.y *= half_;
     float facing = dot(n, l);
     best = t;
-    colour = cloth.rgb * (pick(number, 1) * (0.35 + 0.75 * abs(facing) * (facing * dot(n, w) < 0.0 ? 1.0 : 0.6)) + pick(number, 0) * 0.5 + 0.12);
+    colour = cloth.rgb * (mix(vec3(1.0), pick(number, 1), 0.45) * (0.55 + 0.75 * abs(facing) * (facing * dot(n, w) < 0.0 ? 1.0 : 0.6)) + pick(number, 0) * 0.5 + 0.12);
   }
   for (int part = 0; part < 3; part++) {
     vec3 mid_ = part == 0 ? vec3(0.13, 0.0, 0.02) : part == 1 ? vec3(-0.16, 0.0, 0.0) : vec3(0.3, 0.0, 0.03);
@@ -114,11 +114,11 @@ vec3 glass(vec3 p, vec3 d, float turned, float number, float pixel, bool isNear)
   l /= far;
   float lit = 1.0;
   if (isNear) {
-    float go = 0.02;
+    float go = 0.035;
     for (int i = 0; i < 14; i++) {
-      float h = flower(p + n * 0.004 + l * go, turned, 0.004);
-      lit = min(lit, 10.0 * h / go);
-      if (lit < 0.05 || go > 0.8) break;
+      float h = flower(p + n * 0.012 + l * go, turned, 0.004);
+      lit = min(lit, 0.12 + 7.0 * h / go);
+      if (lit < 0.15 || go > 0.8) break;
       go += clamp(h, 0.012, 0.12);
     }
     lit = clamp(lit, 0.0, 1.0);
@@ -137,7 +137,7 @@ vec3 glass(vec3 p, vec3 d, float turned, float number, float pixel, bool isNear)
   float facing = abs(dot(n, d)), fresnel = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
   colour += around(reflect(d, n), number) * fresnel * 0.9;
   vec3 halfway = normalize(l - d);
-  colour += pick(number, 1) * pow(max(dot(n, halfway), 0.0), 160.0) * 3.5 * lit;
+  colour += pick(number, 1) * pow(max(dot(n, halfway), 0.0), 160.0) * 1.8 * lit;
   float edge = smoothstep(0.22, 0.0, rim);
   colour += light * edge * (0.3 + 0.9 * (kind < 0.5 ? bass : high) + beat * 0.35) * wake;
   if (kind > 1.5) {
@@ -213,7 +213,7 @@ void main() {
     float wide = (bounced == 0 ? own : 1.0);
     float hit = 1e3;
     if (wide > 0.02) {
-      float reach = 0.86;
+      float reach = 1.0;
       float b = dot(p, d), c = dot(p, p) - reach * reach, h = b * b - c;
       if (h > 0.0) {
         float go = max(-b - sqrt(h), 0.0), stop = min(min(-b + sqrt(h), end), seen);
@@ -231,10 +231,14 @@ void main() {
 
     // 5. The haze between
     vec3 haze = pick(number + extra, 0);
-    float clear = exp(-gone * (0.085 + 0.05 * bass));
+    float clear = exp(-gone * (0.1 + 0.03 * float(min(bounced, 4)) + 0.04 * bass));
     colour += gain * haze * (1.0 - clear) * (1.0 + 0.6 * blaze + 0.3 * beat);
     gain *= clear;
     foot += gone * pixel;
+    // What is smaller than a pixel goes over into one calm colour, so nothing far off speckles
+    float calm = smoothstep(0.02, 0.1, foot);
+    colour += gain * calm * mix(mix(pick(number + extra, 2), pick(number + extra, 3), 0.45), pick(number + extra, 4), 0.35) * 0.55;
+    gain *= 1.0 - calm;
 
     if (seen <= hit && seen <= end) { colour += gain * skin; gain = vec3(0.0); break; }
     if (hit < end) {
@@ -287,14 +291,16 @@ void main() {
     if (plain > 0.0) {
       // At the end the mirrors go blind: grey silver that holds no picture
       float blind = clamp(plain * 1.5 - (bounced == 0 ? 0.5 : 0.0), 0.0, 1.0);
-      float sheen = 0.35 + 0.3 * soft(wallAt * 1.7 + 3.0) + 0.25 * smoothstep(0.7, 0.0, abs(wallAt.x + wallAt.y * 0.5 - 0.1));
-      vec3 l = LAMP - p;
-      colour += gain * blind * (mix(vec3(0.5, 0.56, 0.62), pick(number, 1), 0.35) * sheen * (0.5 + dust * 0.35) + haze * 0.5);
+      float sweep = wallAt.x + wallAt.y * 0.6 + 0.62 - 0.05 * time * 0.4 + 2.6;
+      float sheen = 0.16 + 0.75 * exp(-pow((fract(sweep * 0.5) - 0.5) * 3.4, 2.0)) + 0.1 * exp(-pow((fract(sweep * 0.5 + 0.23) - 0.5) * 22.0, 2.0));
+      float hair = smoothstep(0.985, 1.0, soft(vec2(wallAt.x * 260.0 + wallAt.y * 90.0, wallAt.y * 7.0 - wallAt.x * 5.0)) * 0.5 + 0.5);
+      colour += gain * blind * (mix(mix(pick(number, 2), pick(number, 4), clamp(wallAt.x * 1.6 + 0.5, 0.0, 1.0)) * 0.8, vec3(0.8, 0.9, 1.0), sheen * 0.55) * (0.25 + 0.7 * sheen) + hair * 0.1);
       gain *= 1.0 - blind;
     }
     gain *= vec3(0.9, 0.915, 0.905);
     d = reflect(d, r);
     p += n * 1e-4;
+    if (bounced == 0) extra += copyShift;
     bounced++;
     if (max(gain.r, max(gain.g, gain.b)) < 0.025) break;
   }

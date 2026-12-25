@@ -7,7 +7,7 @@ import {FRAGMENT, VERTEX} from "./kaleidohall-glsl.js";
 
 const STRIP_PIXELS = 1920 * 180;          // one draw call marches no more than this
 const NUMBER_NAMES = ["time", "bass", "mid", "high", "beat", "fold", "curl", "grow", "tiltOut", "tiltIn", "bladeWide", "lens", "hall0", "spin", "spinCopy", "own", "blaze",
-                      "wake", "broken", "brokenRow", "plain", "season", "seasonShare", "mothHall", "mothWide", "flap"];
+                      "wake", "broken", "brokenRow", "plain", "copyShift", "season", "seasonShare", "mothHall", "mothWide", "flap"];
 
 function paintName() {
   const canvas = Object.assign(document.createElement("canvas"), {width: 768, height: 128});
@@ -97,7 +97,7 @@ export function buildMirrors(renderer, random) {
   marcher.add(quad);
   const flat = new THREE.Camera();
 
-  const stage = buildStage(renderer, {glow: 0.35, glowRadius: 0.55, glowFrom: 0.9, contrast: 0.3});
+  const stage = buildStage(renderer, {glow: 0.35, glowRadius: 0.55, glowFrom: 0.9, contrast: 0.5});
   const shown = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: {map: {value: target.texture}}, depthTest: false, depthWrite: false,
     vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
