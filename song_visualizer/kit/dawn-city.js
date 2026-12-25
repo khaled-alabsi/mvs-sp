@@ -116,15 +116,17 @@ export function buildCity(stuff, scene, random) {
   // its ripples: a few waves that meet themselves at the edges, so that the picture can be laid side by side
   const ripples = paint((pen, rand, w, h) => {
     const image = pen.createImageData(w, h);
-    const waves = [[3, 7, 0.5], [-5, 4, 0.35], [9, 13, 0.22], [-11, 6, 0.18], [2, 17, 0.2]];
+    // many waves of unlike lengths and ways, each bent by another, so that no weave shows
+    const waves = Array.from({length: 14}, (_, n) => [Math.round((rand() - 0.5) * (6 + n * 1.6)), 1 + Math.round(rand() * (4 + n * 1.3)), 2.6 / (6 + n), rand() * 6.3]);
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
       let dx = 0, dy = 0;
-      for (const [a, b, size] of waves) { const slope = Math.cos(6.2832 * ((a * x) / w + (b * y) / h)) * size; dx += slope * Math.sign(a); dy += slope; }
-      image.data.set([128 + dx * 60, 128 + dy * 60, 255, 255], (y * w + x) * 4);
+      const bent = Math.sin(6.2832 * ((2 * x) / w + (3 * y) / h)) * 1.3;
+      for (const [a, b, size, phase] of waves) { const slope = Math.cos(6.2832 * ((a * x) / w + (b * y) / h) + phase + bent) * size; dx += slope * Math.sign(a); dy += slope; }
+      image.data.set([128 + dx * 55, 128 + dy * 55, 255, 255], (y * w + x) * 4);
     }
     pen.putImageData(image, 0, 0);
-  }, {width: 256, height: 256, repeat: [80, 3], data: true});
-  const water = new THREE.MeshStandardMaterial({color: 0x1c4a78, roughness: 0.1, metalness: 0.82, envMapIntensity: 2.0, normalMap: ripples, normalScale: new THREE.Vector2(0.55, 0.55)});
+  }, {width: 256, height: 256, repeat: [46, 1.6], data: true});
+  const water = new THREE.MeshStandardMaterial({color: 0x1c4a78, roughness: 0.22, metalness: 0.72, envMapIntensity: 2.0, normalMap: ripples, normalScale: new THREE.Vector2(0.34, 0.34)});
   stuff.part(group, surface(220, 1, (u, v) => { const x = mix(-280, 280, u); return V(x, GROUND + 0.12, riverZ(x) + mix(-RIVER, RIVER, v)); }), water, 0).material.side = THREE.DoubleSide;
   for (const side of [-1, 1]) part(tube(Array.from({length: 120}, (_, n) => { const x = -280 + n * 4.7; return V(x, GROUND + 0.4, riverZ(x) + side * (RIVER + 0.5)); }), 0.55, 6, 300), 0x8a7478, [0, 0, 0]);
   const lamps = [], soft = spot();
@@ -141,18 +143,32 @@ export function buildCity(stuff, scene, random) {
     const z = riverZ(x) + side * (RIVER + 0.3);
     part(new THREE.CylinderGeometry(0.06, 0.1, 2.2, 6), 0x2a2430, [x, GROUND + 1.5, z]);
     lamps.push(V(x, GROUND + 2.7, z));
-    streaks.push({x, z: z - side * 4.2, long: 7.6, wide: 0.75});
+    streaks.push({x, z: z - side * 0.8, long: 7.6, wide: 0.75});
   }
-  for (const x of [-64, -14, 33, 78]) for (const side of [-2.6, 2.6]) for (let n = -3; n <= 3; n += 2) streaks.push({x: x + side, z: riverZ(x) + n * 2.2, long: 3, wide: 0.55});
+  for (const x of [-64, -14, 33, 78]) for (const side of [-2.6, 2.6]) for (let n = -3; n <= 3; n += 2) streaks.push({x: x + side, z: riverZ(x) + n * 2.2, long: 3.6, wide: 0.55});
   const shine = {time: {value: 0}, power: {value: 1}};
   const glints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({uniforms: shine, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: "varying vec2 at; varying float own; void main() { at = uv; own = float(gl_InstanceID); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float time, power; varying vec2 at; varying float own;
+    // a mirrored lamp runs from under the lamp toward whoever looks, so the streak is laid toward the eye
+    vertexShader: `varying vec2 at; varying float own; varying vec3 where;
       void main() {
-        float side = at.x - 0.5 + sin(at.y * 31.0 + time * 2.6 + own) * 0.16;
-        float broken = smoothstep(-0.2, 0.7, sin(at.y * 47.0 - time * 3.4 + own * 2.3) + sin(at.y * 19.0 + time * 1.7 + own));
-        float body = smoothstep(0.34, 0.04, abs(side)) * smoothstep(0.0, 0.2, at.y) * smoothstep(1.0, 0.7, at.y);
-        gl_FragColor = vec4(vec3(1.0, 0.72, 0.34) * body * broken * power, 1.0);
+        at = uv;
+        own = float(gl_InstanceID);
+        vec3 foot = instanceMatrix[3].xyz;
+        vec2 to = normalize(cameraPosition.xz - foot.xz);
+        float along = (0.5 - position.z) * instanceMatrix[2].z, aside = position.x * instanceMatrix[0].x;
+        where = foot + vec3(to.x * along - to.y * aside, 0.0, to.y * along + to.x * aside);
+        at = vec2(position.x + 0.5, 0.5 - position.z);
+        gl_Position = projectionMatrix * viewMatrix * vec4(where, 1.0);
+      }`,
+    fragmentShader: `uniform float time, power; varying vec2 at; varying float own; varying vec3 where;
+      void main() {
+        // only on the water: the river's middle runs by the same rule as in the town's plan
+        float off = abs(where.z - (-58.0 + sin(where.x * 0.028) * 13.0 + sin(where.x * 0.071) * 4.0));
+        float wet = 1.0 - smoothstep(${(RIVER - 0.6).toFixed(1)}, ${RIVER.toFixed(1)}, off);
+        float side = at.x - 0.5 + sin(at.y * 37.0 + time * 2.6 + own) * 0.17 + sin(at.y * 83.0 - time * 4.0) * 0.07;
+        float broken = 0.25 + 0.75 * smoothstep(-0.9, 1.3, sin(at.y * 61.0 - time * 3.4 + own * 2.3) + sin(at.y * 23.0 + time * 1.7 + own));
+        float body = smoothstep(0.3, 0.0, abs(side)) * smoothstep(0.0, 0.08, at.y) * smoothstep(1.0, 0.35, at.y);
+        gl_FragColor = vec4(vec3(1.0, 0.68, 0.3) * body * broken * wet * power * 0.8, 1.0);
       }`}), streaks.length);
   streaks.forEach((one, n) => glints.setMatrixAt(n, new THREE.Matrix4().makeScale(one.wide, 1, one.long).setPosition(one.x, GROUND + 0.17 + (n % 5) * 0.004, one.z)));
   glints.frustumCulled = false;
@@ -286,7 +302,7 @@ export function buildCity(stuff, scene, random) {
     for (const end of [-1, 1]) {
       for (const z of [-0.5, 0.5]) stuff.part(tram, new THREE.BoxGeometry(0.06, 0.9, 0.82), lit, 0, [end * 5.21, 1.75, z]);
       stuff.part(tram, new THREE.BoxGeometry(0.08, 0.26, 1.2), lit, 0, [end * 5.22, 2.43, 0]);
-      stuff.part(tram, new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(0xfff4d8).multiplyScalar(1.7)}), 0, [end * 5.22, 0.88, 0]);
+      stuff.part(tram, new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(0xfff4d8).multiplyScalar(1.15)}), 0, [end * 5.22, 0.88, 0]);
       stuff.part(tram, new THREE.TorusGeometry(0.23, 0.04, 8, 24), "chrome", 0xd8b060, [end * 5.24, 0.88, 0], [0, Math.PI / 2, 0]);
       stuff.part(tram, new THREE.BoxGeometry(0.2, 0.16, 2.2), "chrome", 0xc8c8d0, [end * 5.3, 0.45, 0]);
     }
@@ -339,6 +355,8 @@ export function buildCity(stuff, scene, random) {
       glows.material.color.setScalar(1.4 * (1 - morning * 0.7) + beat * 0.35);
       twinkle.opacity = 1 - morning * 0.85;
       water.color.copy(hour.mid).multiplyScalar(0.7);
+      // under the low sun the ripples would glare white
+      water.roughness = mix(0.22, 0.62, morning);
       ripples.offset.set((t * 0.011) % 1, (t * 0.037) % 1);
       shine.time.value = t;
       shine.power.value = (0.95 + beat * 0.35) * (1 - morning * 0.65);

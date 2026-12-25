@@ -4,6 +4,9 @@ import * as THREE from "three";
 import {V, lump, mottle, paint, surface, tube} from "./campervan-stuff.js";
 import {clamp, mix, smooth} from "./song.js";
 
+// how far each cup stands from the table's middle: the saucers (radius 0.2) then leave the plate (0.13 each way) free
+const CUP = 0.44;
+
 const lathe = (points, sides = 36) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
 
 // a porcelain cup painted round with waves and dots in one colour
@@ -264,13 +267,13 @@ export function buildTerrace(stuff, random) {
   for (const z of [0.115, 0.2]) add(new THREE.TorusGeometry(0.02, 0.004, 5, 12, Math.PI), "matte", 0x3a1c08, [0.38, 0.29, z], [0, Math.PI / 2, Math.PI], [1, 1, 1], cat);
   const tail = add(tube([V(-0.27, 0.24, -0.05), V(-0.27, 0.16, 0.24), V(-0.02, 0.15, 0.33), V(0.22, 0.14, 0.3)], 0.048, 10, 30), "cloth", 0xc87430, [0, 0, 0], [0, 0, 0], [1, 1, 1], cat);
   // the washing on its line behind the chairs
-  const line = (x) => 1.72 - Math.sin(Math.PI * clamp((x - 0.9) / 2.4)) * 0.14;
+  const sag = (x) => 1.72 - Math.sin(Math.PI * clamp((x - 0.9) / 2.4)) * 0.14;
   for (const x of [0.9, 3.3]) add(new THREE.CylinderGeometry(0.03, 0.04, 1.75, 8), "wood", 0x7a5838, [x, 0.87, -2.0]);
-  iron(Array.from({length: 9}, (_, n) => V(0.9 + n * 0.3, line(0.9 + n * 0.3), -2.0)), 0.008);
+  iron(Array.from({length: 9}, (_, n) => V(0.9 + n * 0.3, sag(0.9 + n * 0.3), -2.0)), 0.008);
   const washing = [[1.3, 0.42, 0.62, 0xe8b0a0], [1.85, 0.34, 0.5, 0x3a7a90], [2.35, 0.5, 0.74, 0xe0c070], [2.95, 0.3, 0.56, 0x8a4a80]].map(([x, w, h, tint]) => {
-    const mesh = add(new THREE.PlaneGeometry(w, h, 10, 10).translate(0, -h / 2, 0), "cloth", tint, [x, line(x), -2.0]);
+    const mesh = add(new THREE.PlaneGeometry(w, h, 10, 10).translate(0, -h / 2, 0), "cloth", tint, [x, sag(x), -2.0]);
     mesh.userData = {flat: mesh.geometry.attributes.position.array.slice(), x};
-    for (const side of [-1, 1]) add(box(0.04, 0.09, 0.04), "wood", 0xc89860, [x + side * w * 0.36, line(x + side * w * 0.36) - 0.01, -2.0]);
+    for (const side of [-1, 1]) add(box(0.04, 0.09, 0.04), "wood", 0xc89860, [x + side * w * 0.36, sag(x + side * w * 0.36) - 0.01, -2.0]);
     return mesh;
   });
 
@@ -310,6 +313,17 @@ export function buildTerrace(stuff, random) {
       // the coat sways, and in the quiet of the night it nearly slides from its hook
       coat.rotation.set(Math.sin(t * 1.1) * 0.03 + beat * 0.02, 0, -slip * 0.42 + Math.sin(t * 0.7) * 0.015);
       coat.position.set(hook.x + 0.14 + slip * 0.05, hook.y - slip * 0.3, hook.z + slip * 0.06);
+      // the wind fills it: still at the collar, more the lower, every piece by the same rule
+      for (const {mesh, flat} of pieces) {
+        const position = mesh.geometry.attributes.position;
+        for (let n = 0; n < position.count; n += 1) {
+          const x = flat[n * 3], y = flat[n * 3 + 1], z = flat[n * 3 + 2], low = clamp(-y / 1.45) ** 2;
+          position.setXYZ(n, x + low * (0.09 + Math.sin(t * 2.3 - y * 3 + z * 2) * 0.08 + beat * 0.05), y, z + low * Math.sin(t * 1.7 - y * 2.4) * 0.06);
+        }
+        position.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
+        mesh.geometry.computeBoundingSphere();
+      }
       for (const mesh of washing) {
         const position = mesh.geometry.attributes.position, {flat, x} = mesh.userData;
         for (let n = 0; n < position.count; n += 1) {

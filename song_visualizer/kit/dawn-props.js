@@ -191,13 +191,13 @@ export function buildRoof(stuff, random, ground) {
     add(box(0.12, 0.1, 0.86), "rock", 0xe0d0b8, [side * (half * 0.9 + 0.03), y - 0.52, z]);
   }
   // the pigeons: along the ridge and on the gutter, grey with a green neck and rose feet
-  const pigeons = [[0, 0.17, 2.3, 0.5], [0.02, 0.17, 1.25, -2.4], [-0.01, 0.17, 0.2, 2.8], [0, 0.17, -1.5, 0.9], [2.4, -1.44, 1.4, -1.2], [2.4, -1.45, 0.4, 1.9], [-2.4, -1.44, 2.0, 0.3], [-1.1, 1.0, -2.2, -0.4]].map(([x, y, z, facing]) => {
+  const pigeons = [[0, 0.17, 2.1, 0.25], [0.02, 0.17, 1.1, -2.85], [-0.01, 0.17, 0.2, 2.9], [0, 0.17, -1.5, 0.3], [2.4, -1.44, 1.4, -1.2], [2.4, -1.45, 0.4, 1.9], [-2.4, -1.44, 2.0, 0.3], [-1.1, 1.0, -2.2, -0.4]].map(([x, y, z, facing]) => {
     const bird = new THREE.Group();
     bird.position.set(x, y, z);
     bird.rotation.y = facing;
     group.add(bird);
     const part = (geometry, kind, tint, spot, spin, size, parent = bird) => stuff.part(parent, geometry, kind, tint, spot, spin, size);
-    const grey = [0x8c90a8, 0xa89ca4, 0x747c9c, 0xc8c0bc][Math.floor(random() * 4)];
+    const grey = [0xb0b4c8, 0xd0bcc0, 0x98a0c0, 0xece4dc][Math.floor(random() * 4)];
     part(lump(0.15, 0.008, random, 4), "cloth", grey, [0, 0.06, 0], [0, 0, 0.28], [1.45, 0.95, 0.95]);
     for (const side of [-1, 1]) {
       part(lump(0.12, 0.006, random, 3), "cloth", 0x586080, [-0.05, 0.08, side * 0.095], [0, 0, 0.22], [1.6, 0.62, 0.35]);

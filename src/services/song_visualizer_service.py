@@ -136,7 +136,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("campervan", "an old camper van full of guitars and amplifiers drives through one long summer, from the desert to the sea; in loud parts it "
                              "plays on a stage far too large for it, the land melts to wet paint or the road leads into the sun"),
                ("graffiti", "a crack runs on the beat through a flawless white palace and all that falls bares walls full of wild paint; in loud parts a ring "
-                            "of gold rolls through the hall, the palace is peeled like an orange or a golden cage opens like a flower"))
+                            "of gold rolls through the hall, the palace is peeled like an orange or a golden cage opens like a flower"),
+               ("dawn", "a roof terrace with two cups of tea floats over an old city from the deep of night to the first sun; in loud parts its string "
+                        "of lamps pulls the night off the sky, thousands of birds fly past or the sun rises over the roofs"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

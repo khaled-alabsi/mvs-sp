@@ -168,10 +168,10 @@ export function buildSunrise(scene, random) {
         vec3 core = mix(vec3(1.08, 1.0, 0.84), vec3(1.02, 0.74, 0.28), smoothstep(0.0, 0.7, r));
         core = mix(core, vec3(1.0, 0.42, 0.14), smoothstep(0.62, 1.02, r));
         float out_ = max(0.0, r - 0.96);
-        float halo = exp(-out_ * 3.2) * 0.55 + exp(-out_ * 1.1) * 0.16;
-        float beam = pow(0.5 + 0.5 * sin(round * 13.0 + sin(round * 5.0 + time * 0.4) * 1.7), 3.0) * 0.6 + pow(0.5 + 0.5 * sin(round * 29.0 - time * 0.7), 6.0) * 0.4;
-        beam *= exp(-out_ * 0.85) * (1.0 - smoothstep(2.4, 3.0, r)) * smoothstep(0.9, 1.25, r);
-        vec3 glow = vec3(1.0, 0.6, 0.24) * (halo * (1.0 - body) + beam * (0.42 + beat * 0.14));
+        float halo = exp(-out_ * 3.6) * 0.45 + exp(-out_ * 1.3) * 0.1;
+        float beam = pow(0.5 + 0.5 * sin(round * 13.0 + sin(round * 5.0 + time * 0.4) * 1.7), 5.0) * 0.65 + pow(0.5 + 0.5 * sin(round * 29.0 - time * 0.7), 9.0) * 0.45;
+        beam *= exp(-out_ * 0.6) * (1.0 - smoothstep(2.4, 3.0, r)) * smoothstep(0.9, 1.2, r);
+        vec3 glow = vec3(1.0, 0.56, 0.2) * (halo * (1.0 - body) + beam * (1.7 + beat * 0.4));
         gl_FragColor = vec4((core * body + glow * (1.0 - smoothstep(2.5, 3.0, r))) * shown, body * shown);
       }`}));
   ball.renderOrder = -7;
