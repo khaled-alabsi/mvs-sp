@@ -118,6 +118,17 @@ vec3 matter(Spot s);
 vec3 sky(vec3 rd);
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t);
 
+// Forms smaller than a point of the picture (s.fine 0) melt into dull grain. There light runs in glowing veins over dark ground, and swells along them: heat their colour,
+// bright their hearts, many how fine the net is, about 9
+vec3 veined(Spot s, vec3 colour, vec3 heat, vec3 bright, float many) {
+  float dust = 1.0 - s.fine;
+  if (dust < 0.01) return colour;
+  float bend = soft(s.rd * many * 0.55 + vec3(0.0, -time * 0.05, 0.0)), ridge = 1.0 - abs(2.0 * soft(s.rd * many + 1.6 * bend + vec3(time * 0.03, 0.0, 0.0)) - 1.0);
+  float vein = pow(ridge, 7.0), swell = 0.5 + 0.5 * sin(bend * 20.0 - time * 1.7);
+  vec3 light = heat * (0.05 * bend + vein * (0.25 + 0.75 * swell + 0.7 * s.wave + 0.4 * beat)) + bright * pow(vein, 3.0) * 0.45 * swell;
+  return mix(colour, colour * 0.18 + light * (0.45 + 0.55 * s.open_), dust);
+}
+
 void main() {
   // Each of the moments laid over each other for one picture looks through another part of the pixel, which softens the edges
   vec2 off = fract(time * vec2(1331.7, 977.3)) - 0.5, at = (2.0 * (gl_FragCoord.xy + off * 0.9) - size) / size.y;

@@ -84,7 +84,18 @@ vec3 matter(Spot s) {
   colour += stilled * mix(tints[1], vec3(1.0), 0.4) * (starsAt(r) * 1.4 + 0.16 * still_ * (0.4 + 0.6 * beat)) * calm;
 
   colour += mix(life, tints[1], 0.5) * pow(away, 3.0) * (0.08 + 0.28 * beat) * s.open_ * calm;
-  return colour * 1.3 + tints[1] * 0.10 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_;
+  colour = colour * 1.3 + tints[1] * 0.10 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_;
+
+  // Rings smaller than a point of the picture would melt into dull grain: there lies deep water with the net of light the sun draws on its ground
+  float dust = 1.0 - s.fine;
+  if (dust > 0.01) {
+    vec3 drift = s.rd * 7.0 + 0.9 * vec3(soft(s.rd * 4.0 + time * 0.12), soft(s.rd * 4.0 + 7.0 - time * 0.10), 0.0);
+    float web = pow(1.0 - 2.0 * abs(soft(drift + vec3(0.0, 0.0, time * 0.16)) - 0.5), 8.0) + 0.7 * pow(1.0 - 2.0 * abs(soft(drift * 1.9 + 4.0 - vec3(0.0, 0.0, time * 0.20)) - 0.5), 9.0);
+    float slow = soft(s.rd * 2.4 - vec3(0.0, time * 0.07, 0.0));
+    vec3 deep = tints[2] * (0.16 + 0.35 * slow) + (life * 0.55 + tints[2] * 1.1) * web * (0.25 + 0.9 * slow + 0.35 * beat + 0.8 * s.wave);
+    colour = mix(colour, colour * 0.14 + deep * (0.45 + 0.55 * s.open_) * calm, dust);
+  }
+  return colour;
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {

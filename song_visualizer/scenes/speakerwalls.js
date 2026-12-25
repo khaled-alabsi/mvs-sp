@@ -83,9 +83,17 @@ vec3 matter(Spot s) {
   float hit = exp(-pow((far - 1.10 * (1.0 - beat)) * 9.0, 2.0)) * beat;
   colour += acid * hit * (0.12 + 0.85 * thumping) * calm * step(far, 0.89);
   colour += mix(first, tints[1], 0.5) * pow(away, 3.0) * (0.10 + 0.28 * beat) * open_ * calm;
-  // What is too far to be told apart takes the paint's colour, or it stands there as grey dust
-  colour = mix(first * dot(colour, vec3(0.4)) * 1.6, colour, mix(0.35, 1.0, s.fine));
-  return colour * 1.3 + tints[1] * 0.10 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * open_;
+  colour = colour * 1.3 + tints[1] * 0.10 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * open_;
+
+  // Speakers smaller than a point of the picture would stand there as grey dust: the sound itself runs over them, rings out of the far light in patches of both paints
+  float dust = 1.0 - s.fine;
+  if (dust > 0.01) {
+    float from = acos(clamp(dot(s.rd, normalize(-eye)), -1.0, 1.0)), patch_ = soft(s.rd * 4.0 + 3.0), ring = pow(0.5 + 0.5 * cos(from * 58.0 + 5.0 * patch_ - time * 6.0), 5.0);
+    float loud = bands[int(clamp(from * 70.0, 0.0, 62.0))];
+    vec3 sound = mix(tints[2], tints[3], smoothstep(0.47, 0.53, soft(s.rd * 6.0 + 0.8 * patch_))) * (0.05 + ring * (0.22 + 0.9 * loud * loud + 0.5 * beat + 0.5 * s.wave + 0.4 * blacklight));
+    colour = mix(colour, colour * 0.12 + sound * (0.45 + 0.55 * open_) * calm, dust);
+  }
+  return colour;
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {

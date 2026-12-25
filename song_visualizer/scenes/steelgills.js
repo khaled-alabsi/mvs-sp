@@ -90,7 +90,10 @@ vec3 matter(Spot s) {
   float lane = floor(f.z * 90.0), fast = fract(time * (0.9 + 0.8 * chance(lane)) + chance(lane + f.y * 0.0 + number * 9.0) - (f.y + f.x) / FINS * 6.0);
   float spark = pow(1.0 - fast, 14.0) * step(0.55, chance(lane * 3.0 + floor(time * 1.7) + number)) * smoothstep(0.5, 0.2, abs(fract(f.z * 90.0) - 0.5));
   colour += sparking * mix(tints[3], tints[1], 0.55) * spark * 2.6 * mix(0.35, 1.0, s.fine) * calm;
-  return colour + tints[1] * (0.03 + 0.35 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour += tints[1] * (0.03 + 0.35 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+
+  // Far off, heat runs in glowing veins over dark steel
+  return veined(s, colour, tints[3] * calm, tints[1] * calm, 9.0);
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {

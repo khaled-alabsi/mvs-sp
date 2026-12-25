@@ -89,7 +89,17 @@ vec3 matter(Spot s) {
     vec3 body = filmOf(slab.y * 0.20 + 0.15 * number - time * 0.07 + 0.35 * soft(on * 1.3)) * (0.5 + 0.8 * fract(slab.y * 3.7)) * mix(0.7, smoothstep(0.02, 0.10, slab.x), s.fine) * (0.22 + 0.55 * soft(on * 2.0 - vec3(0.0, time * 0.5, number)) + 0.5 * beat) + tints[1] * pow(away, 3.0) * 0.5;
     colour = mix(colour, body * calm, molten * (1.0 - inside) * 0.92);
   }
-  return colour + tints[1] * (0.04 + 0.45 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour += tints[1] * (0.04 + 0.45 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+
+  // Where the arches are smaller than a point of the picture they would melt into dull grain: there stands one far wall of coloured glass, each piece lit by its own band
+  float dust = 1.0 - s.fine;
+  if (dust > 0.01) {
+    vec2 far_ = pieceAt(vec2(s.rd.x + 0.6 * s.rd.z, s.rd.y - 0.5 * s.rd.z) * 13.0 + vec2(0.0, time * 0.03), 5.0);
+    float call = bands[int(floor(far_.y * 63.0))], lit = 0.16 + 0.9 * call * call + 0.5 * s.wave + 0.35 * held * (0.5 + 0.5 * sin(far_.y * 40.0 - time * 1.9));
+    vec3 wall = mix(filmOf(far_.y * 0.55 + 0.08 * time * 0.2), tints[3], 0.35 * step(0.8, fract(far_.y * 7.3))) * (0.4 + 0.8 * fract(far_.y * 3.7)) * smoothstep(0.03, 0.12, far_.x) * lit;
+    colour = mix(colour, colour * 0.16 + wall * (0.45 + 0.55 * s.open_) * calm, dust);
+  }
+  return colour;
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
