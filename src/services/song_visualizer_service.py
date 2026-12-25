@@ -232,7 +232,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("coronarings", "a dive without end between bodies as black as ink with a crown of light at every edge, threads and fire that rise with their notes; "
                                "in loud parts rings of fire burn round all bodies, the threads lash out or the first point of sun breaks over the ground"),
                ("lanternhunt", "a dive without end between spotted, furry bodies in deep night, lit by one living light that flies ahead, pairs of eyes that open with their notes; "
-                               "in loud parts the light splits into many, it goes out and only eyes and spots glow or it races round everything with a tail of fire"))
+                               "in loud parts the light splits into many, it goes out and only eyes and spots glow or it races round everything with a tail of fire"),
+               ("honeybone", "a dive without end between shells of smoked bone full of cells, smaller cells in each, light deep inside that plays the song; "
+                             "in loud parts light runs through the cells in waves, crowns of points stand up or the bone turns to opal"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
