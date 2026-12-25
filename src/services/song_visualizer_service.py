@@ -230,7 +230,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("goldcracks", "a dive without end down a spiral of black and ivory porcelain that was broken and mended with gold, shards that glow with their notes; "
                               "in loud parts the shards come apart, the gold runs hot or a second painting burns below the glaze"),
                ("coronarings", "a dive without end between bodies as black as ink with a crown of light at every edge, threads and fire that rise with their notes; "
-                               "in loud parts rings of fire burn round all bodies, the threads lash out or the first point of sun breaks over the ground"))
+                               "in loud parts rings of fire burn round all bodies, the threads lash out or the first point of sun breaks over the ground"),
+               ("lanternhunt", "a dive without end between spotted, furry bodies in deep night, lit by one living light that flies ahead, pairs of eyes that open with their notes; "
+                               "in loud parts the light splits into many, it goes out and only eyes and spots glow or it races round everything with a tail of fire"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
