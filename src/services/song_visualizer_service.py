@@ -148,7 +148,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("icefern", "a flight over a frozen lake through a wood of snow crystals whose branches carry branches, with blue and orange fire that climbs in "
                            "them; in loud parts one crystal grows as wide as the sky, the wood burns or the eye falls into one branch without end"),
                ("velvetrose", "a flight without end into a rose of velvet with another rose in its heart, rings of 64 golden threads that play the song and a "
-                              "perfume bottle that blows mist; in loud parts the petals turn to gold, come loose or the rose becomes a mountain"))
+                              "perfume bottle that blows mist; in loud parts the petals turn to gold, come loose or the rose becomes a mountain"),
+               ("juliastar", "a flight past dead stars, each a cut through a fractal of four dimensions that flows through itself, with a brass lens and rings of "
+                             "64 rays; in loud parts a star bursts, one runs through all its cuts or a hundred small ones light up in a spiral"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

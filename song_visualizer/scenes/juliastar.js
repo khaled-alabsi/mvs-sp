@@ -181,7 +181,7 @@ export function buildJuliastar({renderer, song, random, study = ""}) {
         set("soloTurn", t * 0.3);
         set("raysOn", smooth(0, 0.05, share) * smooth(1, 0.96, share));
         set("soloWide", 1.15 * (1 + 0.03 * beat));
-        const far = isTall ? 7.2 : 5.4;
+        const far = isTall ? 5.6 : 5.2;
         eye.set(Math.sin(round) * far, 1.6 - 1.4 * share, hall.z - Math.cos(round) * far);
         lens = 0.66;
       } else if (hall.kind === "turn") {
@@ -205,7 +205,7 @@ export function buildJuliastar({renderer, song, random, study = ""}) {
         const barList = pulseList.filter((pulse) => pulse.t >= burstAt - 0.02).filter((_, number) => number % 4 === 0).filter((pulse) => pulse.t <= t).slice(-SHELLS);
         barList.forEach((pulse, place) => { uniforms.shells.value[(pulseList.indexOf(pulse) / 4 | 0) % SHELLS] = 0.6 + 3.4 * Math.pow(t - pulse.t, 0.85); });
         const shake = age > 0 ? 0.12 * Math.exp(-age * 2.5) : 0.02 * smooth(hall.from, burstAt, t);
-        const far = (isTall ? 7.6 : 6.4) + (age > 0 ? -1.6 * smooth(0, 7, age) : 0);
+        const far = (isTall ? 5.6 : 6.0) + (age > 0 ? -1.6 * smooth(0, 7, age) : 0);
         eye.set(Math.sin(round * 0.5) * far + shake * Math.sin(t * 61), 0.5 + shake * Math.sin(t * 53), hall.z - Math.cos(round * 0.5) * far);
         lens = 0.8;
         if (age > 0) set("blaze", 1.6 * Math.exp(-age * 1.6));
@@ -251,13 +251,14 @@ export function buildJuliastar({renderer, song, random, study = ""}) {
     if (looked) {
       const to = looked.clone().sub(eye);
       const reach = to.dot(ahead) / to.length();
-      const isSeen = smooth(0.72, 0.9, reach) * smooth(1.6, 3, to.length()) * (hall ? smooth(0.12, 0.25, share) * smooth(0.9, 0.78, share) * (hall.kind === "nova" ? 0 : 0.55) : 1);
+      const isSeen = smooth(0.72, 0.9, reach) * smooth(1.6, 3, to.length());
       rest.lerp(eye.clone().addScaledVector(to.normalize(), 0.98), isSeen * (0.72 + 0.1 * Math.sin(t * 0.9)));
     }
     uniforms.lensAt.value.copy(rest);
     uniforms.lensFace.value.copy(rest).sub(eye).normalize().addScaledVector(right, 0.12 * Math.sin(t * 0.5)).normalize();
     uniforms.armFrom.value.copy(eye).addScaledVector(ahead, 0.35).addScaledVector(right, isTall ? 0.2 : 0.4).addScaledVector(above, -0.85);
-    const isAway = event?.kind === "nova" || event?.kind === "choir" || t > endFrom - 4 || view.name === "back" || study === "still";
+    // Before a star that stands alone nothing covers it
+    const isAway = hall || event?.kind === "choir" || t > endFrom - 4 || view.name === "back" || study === "still";
     set("lensWide", isAway ? 0 : isTall ? 0.17 : 0.2);
     space.render(t, beat * 0.12);
   }
