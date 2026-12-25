@@ -228,7 +228,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("nightplumes", "a dive without end between bodies grown over with black feathers that burn in colour where light slides over them, each with an eye that opens with its note; "
                                "in loud parts all feathers rise, the eyes burn or a wave of colour runs from feather to feather"),
                ("goldcracks", "a dive without end down a spiral of black and ivory porcelain that was broken and mended with gold, shards that glow with their notes; "
-                              "in loud parts the shards come apart, the gold runs hot or a second painting burns below the glaze"))
+                              "in loud parts the shards come apart, the gold runs hot or a second painting burns below the glaze"),
+               ("coronarings", "a dive without end between bodies as black as ink with a crown of light at every edge, threads and fire that rise with their notes; "
+                               "in loud parts rings of fire burn round all bodies, the threads lash out or the first point of sun breaks over the ground"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
