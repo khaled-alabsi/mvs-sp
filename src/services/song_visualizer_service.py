@@ -206,7 +206,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("handdrums", "a dive without end between great drums whose skins are covered with painted hands, each lights up with its own note, sand on the skins jumps into standing waves; "
                              "in loud parts all hands clap in two crossing rhythms, the sand burns or the skins glow from inside"),
                ("glasshall", "a dive without end through a dark hall of stone arches full of pointed windows of coloured glass, lit from inside, each with its own band of the song; "
-                             "in loud parts a held note of light bends through all windows, the stones come apart or all the stone turns to glass"))
+                             "in loud parts a held note of light bends through all windows, the stones come apart or all the stone turns to glass"),
+               ("steelgills", "a dive without end through a machine that breathes, turbines of dark steel whose fins open and close like gills, heat behind them plays the song; "
+                              "in loud parts the fins race round the rings, the steel glows or sparks fly out of every seam"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
