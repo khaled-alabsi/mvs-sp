@@ -5,7 +5,7 @@
 //   pace: how fast the dive is; steer(state): the values of its own numbers now.
 import * as THREE from "three";
 import {buildFoldPicture} from "./foldworld-render.js";
-import {findGoal, mixWorlds, readTurn, SMALL} from "./foldworld-math.js";
+import {findGoal, mapAt, mixWorlds, readTurn, stepsInto, unit} from "./foldworld-math.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const STEPS = 60;                 // of the way's table, in a second
@@ -71,7 +71,7 @@ export function buildFoldScene({renderer, song, random, study}, look) {
   };
   const numberAt = (name, t) => { const {one, two, share} = mixAt(t); return mix(one[name], two[name], share); };
   const meanGrow = Math.exp(worlds.reduce((sum, w) => sum + Math.log(readTurn({...w, goal: findGoal(w, w.goal)}).grow), 0) / worlds.length);
-  const stepsIn = Math.max(2, Math.round(Math.log(1 / SMALL) / Math.log(meanGrow)));
+  const stepsIn = stepsInto(meanGrow);
 
   // 3. The fall, in steps after which the world is the same again: it never stands still, and each kick pushes it on
   const count = Math.ceil(song.seconds * STEPS) + STEPS;
@@ -119,7 +119,7 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     const w = foldAt(t);
     const fallen = fallAt(t);
     const onward = fallen - Math.floor(fallen);
-    const deep = (study ? Math.round(Math.log(1 / SMALL) / Math.log(w.turn.grow)) : stepsIn) + onward;
+    const deep = (study ? stepsInto(w.turn.grow) : stepsIn) + onward;
     const small = w.turn.grow ** -deep;
     uniforms.turned_.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.axis).normalize(), w.angle));
     uniforms.back.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.turn.axis), -w.turn.angle * deep)).multiplyScalar(small);
@@ -176,7 +176,16 @@ export function buildFoldScene({renderer, song, random, study}, look) {
   }
 
   const rounded = (value) => +value.toFixed(2);
-  return {draw, facts: () => ({steps: rounded(fallAt(song.seconds)), stepsIn, entry: rounded(entryAt), end: rounded(endFrom),
+  // Where the way round the eye is narrowest on this song's own dive: [free way, second]. Under 0.05 the eye is in a form and the picture is empty
+  const findNarrowest = () => {
+    let least = [9, 0];
+    for (let t = 0; t < song.seconds; t += 0.1) {
+      const w = foldAt(t), fallen = fallAt(t), [room] = mapAt(w, unit(worlds[0].from), stepsIn + fallen - Math.floor(fallen));
+      if (room < least[0]) least = [room, t];
+    }
+    return least.map(rounded);
+  };
+  return {draw, facts: () => ({narrowest: study ? null : findNarrowest(),steps: rounded(fallAt(song.seconds)), stepsIn, entry: rounded(entryAt), end: rounded(endFrom),
                               events: eventList.map(({kind, from: begun, to}) => [kind, rounded(begun), rounded(to)]), shapes: shapeList.map(({t}) => rounded(t)),
                               handovers: [2, 5, 9, 14].map((whole) => rounded(fallList.findIndex((value) => value >= whole) / STEPS))})};
 }

@@ -172,7 +172,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("coralwell", "a dive without end through a reef in the deep sea that grows out of itself, tubes in tubes with rows of living light that play the song, five "
                              "reefs that grow into each other; in loud parts all rows light up, the water goes black or all mouths open"),
                ("gearwheel", "a flight without end through turning wheels in a space curved so that behind each wheel lies a room with eleven more, 64 lamps on each "
-                             "rim play the song; in loud parts the rims part into echoes, everything waves like water or the wheels race"))
+                             "rim play the song; in loud parts the rims part into echoes, everything waves like water or the wheels race"),
+               ("voltvelvet", "a dive without end into dark velvet that folds itself over and over, sparks that crawl over the cloth play the song and lightning reaches "
+                              "out of the depth; in loud parts a storm breaks out, only charged edges are left or the velvet stands up in quills"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

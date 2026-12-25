@@ -47,6 +47,31 @@ export function readTurn(w) {
   return {grow, axis: unit(axis), angle};
 }
 
+// How far the next form is from a place x near the goal, `deep` steps down in the world; [distance, the size of that form], as in map() of foldworld-forms.js
+function form(w, z) {
+  const [x, y, h] = z.map(Math.abs);
+  if (w.kind === 0) return Math.hypot(...z) - w.big;
+  if (w.kind === 1) return Math.hypot(x, y) - w.big * 0.55;
+  if (w.kind === 2) return Math.max(x, y, h) - w.big * 0.8;
+  if (w.kind === 3) return Math.hypot(Math.hypot(x, y) - w.big * 1.3, h) - w.big * 0.32;
+  return Math.max(h - w.big * 0.16, Math.hypot(x, y) - w.big * 2.4);
+}
+export function mapAt(w, x, deep) {
+  const size = w.turn.grow ** -deep;
+  let z = add(w.goal, turnRound(x, w.turn.axis, -w.turn.angle * deep), size), scale = size, d = 9, met = 0;
+  for (let i = 0; i < 26; i += 1) {
+    const one = form(w, z) / scale;
+    if (one < d) [d, met] = [one, w.big / scale];
+    if (0.3 / scale < 0.002) break;
+    const next = step(w, z);
+    z = next.z;
+    scale *= next.grown;
+    if (dot(z, z) > 1e4) break;
+  }
+  return [d, met];
+}
+export const stepsInto = (grow) => Math.max(2, Math.round(Math.log(1 / SMALL) / Math.log(grow)));
+
 const MIXED = ["grow", "box", "inner", "outer", "axis", "angle", "move", "big"];
 // A world between two of the same kind; its goal is looked for from `near`, the goal of a world close to it
 export function mixWorlds(one, two, share, near) {
