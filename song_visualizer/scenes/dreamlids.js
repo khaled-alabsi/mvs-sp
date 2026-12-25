@@ -1,7 +1,7 @@
 // One dive without a cut into a body of four dimensions, for any song. The eye falls towards the one point round which the body is the same again after each
 // step, so it never arrives; each step also turns the cut the eye sees, and folds open and close as they do in a dream. Round the body lie thin lids, one in
 // the other, torn open. Lines on the silk play the song, and each kick runs inwards along them. In the loudest stretches, in an order picked by chance:
-// all lids open wide, the silk waves like a sea, or light runs through every thread. At the end one small plate floats by, the only place with the name.
+// all lids close to one veil, the silk waves like a sea, or light runs through every thread. At the end one small plate floats by, the only place with the name.
 import * as THREE from "three";
 import {SMALL, STEPS_IN} from "../kit/dreamlids-forms.js";
 import {buildLids} from "../kit/dreamlids-render.js";
