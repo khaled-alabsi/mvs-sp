@@ -62,6 +62,9 @@ uniform vec2 size;
 uniform float time, bass, mid, high, beat, apart, hall0, bitten, bandsOn, nightAt;
 uniform float bands[${BANDS}];
 uniform float gone[5];               // of each kind of ball: 0 whole, 1 eaten
+uniform vec3 shipAt;
+uniform mat3 shipIn;
+uniform float shipWide, screw;
 
 const float PI = 3.14159265;
 const float LOGSTEP = ${num(Math.log(STEP))};
@@ -160,6 +163,39 @@ float sunForm(vec3 p, int j) {
   return d * CR[j];
 }
 
+// The small brass diving ship, a measure for the size of all: hull, ribs, dome, round windows, fins, a screw and a lamp. x: ahead, y: up
+vec3 shipPlace;                      // the place on it, in its own measure
+float shipPart;                      // 0 hull, 1 bright brass, 2 lit glass
+float shipForm(vec3 v) {
+  shipPlace = v;
+  float slim = 0.5 - 0.22 * smoothstep(-0.3, -1.3, v.x) - 0.1 * smoothstep(0.6, 1.2, v.x);
+  float hull = (length(vec3(max(abs(v.x + 0.05) - 0.75, 0.0), v.yz)) - slim) * 0.8;
+  float rib = 1e5;
+  for (int i = 0; i < 4; i++) {
+    float x = i == 0 ? -0.98 : i == 1 ? -0.7 : i == 2 ? 0.62 : 0.86;           // none across the name
+    rib = min(rib, length(vec2(v.x - x, length(v.yz) - (0.5 - 0.22 * smoothstep(-0.3, -1.3, x) - 0.1 * smoothstep(0.6, 1.2, x)))) - 0.028);
+  }
+  float dome = length(v - vec3(0.12, 0.5, 0.0)) - 0.27;
+  rib = min(rib, length(vec2(length(v.xz - vec2(0.12, 0.0)) - 0.27, v.y - 0.52)) - 0.035);
+  float glass = dome;
+  for (int i = 0; i < 3; i++) {
+    vec3 w = vec3(v.x - (-0.48 + 0.48 * float(i)), v.y - 0.12, abs(v.z) - 0.47);
+    rib = min(rib, length(vec2(length(w.xy) - 0.12, w.z)) - 0.03);
+    glass = min(glass, max(length(w.xy) - 0.11, abs(w.z) - 0.02));
+  }
+  float a = atan(v.z, v.y), third = mod(a + PI / 4.0, PI / 2.0) - PI / 4.0, r = length(v.yz);
+  vec2 fin = vec2(r * cos(third), r * sin(third));
+  float fins = max(max(abs(fin.y) - 0.018, abs(v.x + 1.0 + 0.25 * fin.x) - 0.17), abs(fin.x - 0.38) - 0.2);
+  float b = a + screw, blade = mod(b, 2.0 * PI / 3.0) - PI / 3.0;
+  float blades = max(max(abs(v.x + 1.42 + blade * r * 0.55) - 0.016, r * abs(blade) - 0.045 - 0.22 * r), r - 0.34) * 0.6;
+  blades = min(blades, max(r - 0.055, abs(v.x + 1.36) - 0.13));
+  float lampBall = length(v - vec3(1.1, -0.05, 0.0)) - 0.17;
+  glass = min(glass, lampBall);
+  float d = min(min(hull, fins), min(min(rib, blades), glass));
+  shipPart = d == glass ? 2.0 : (d == rib || d == blades) ? 1.0 : 0.0;
+  return d;
+}
+
 float map(vec3 p, float fine) {
   vec3 z = intoHall(p);
   here = z;
@@ -176,5 +212,12 @@ float map(vec3 p, float fine) {
   thing = met;
   float lit = sunForm(z, int(hallNear));
   if (lit < d) d = lit; else thing = met;
-  return d / grow;
+  d /= grow;
+  if (shipWide > 0.0) {
+    vec3 v = shipIn * (p - shipAt) / shipWide;
+    float far = length(v) - 1.75;
+    float one = far > 0.3 ? far : shipForm(v);
+    if (one * shipWide < d) { d = one * shipWide; thing = 4; }
+  }
+  return d;
 }`;

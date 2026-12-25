@@ -7,15 +7,19 @@ export const VERTEX = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); 
 export const FRAGMENT = `${COMMON}
 uniform vec3 eye;
 uniform mat3 turn;
-uniform float lens, blaze, seed;
+uniform float lens, blaze, shipLamp, keep, keepOn;
+uniform vec3 stones[10];             // of each kind of ball its two colours, dark and light
+uniform sampler2D named;
 uniform vec3 sunDay, sunNight, hazeDay, hazeNight;
 
 // How far the night has come at a hall: 0 day, 1 night. It comes from behind
 float nightOf(float number) { return smoothstep(0.6, -0.6, number - nightAt); }
-// Each hall's sun has a hue of its own, from gold over rose to a pale green white
+// Each hall's sun has a hue of its own: gold, rose, white, lilac. At the end one sun is kept (its hall's number is \`keep\`)
 vec3 lightOf(float number) {
-  vec3 own = sunDay * (vec3(1.0) + 0.45 * cos(number * 2.1 + vec3(0.0, 2.2, 4.1)));
-  return mix(own, sunNight * 0.55, nightOf(number));
+  float turn_ = mod(number + 400.0, 4.0);
+  vec3 own = turn_ < 0.5 ? vec3(1.15, 0.72, 0.36) : turn_ < 1.5 ? vec3(1.2, 0.5, 0.42) : turn_ < 2.5 ? vec3(0.92, 0.95, 1.05) : vec3(0.95, 0.6, 1.1);
+  vec3 light = mix(own * sunDay * 1.25, sunNight, nightOf(number));
+  return mix(light * (1.0 - 0.75 * keepOn), vec3(2.2, 1.15, 0.42) * keepOn, keepOn * step(abs(number - keep), 0.5));
 }
 
 vec3 normalAt(vec3 p, float e) {
@@ -52,30 +56,32 @@ Skin skinOf(float kind, vec3 u, float number, float sharp) {
   s.rough = 0.35; s.metal = 0.0;
   if (kind < 0.5) {                       // brass, turned on a lathe
     float ring = pow(0.5 + 0.5 * cos(u.z * 60.0), 12.0) * sharp;
-    s.base = mix(vec3(0.95, 0.6, 0.2), vec3(0.55, 0.3, 0.1), ring * 0.7 + small * 0.25);
+    s.base = mix(stones[1], stones[0], ring * 0.7 + small * 0.25);
     s.metal = 0.85; s.rough = 0.18 + 0.25 * small;
   } else if (kind < 1.5) {                // amber glass with a light of its own in it
-    s.base = mix(vec3(0.75, 0.2, 0.02), vec3(0.95, 0.5, 0.08), big);
-    s.glow = mix(vec3(1.0, 0.24, 0.02), vec3(1.0, 0.55, 0.12), small) * (0.16 + 0.5 * mid) * (0.4 + big);
+    s.base = mix(stones[2], stones[3], big);
+    s.glow = mix(stones[2], stones[3], small) * (0.18 + 0.55 * mid) * (0.4 + big);
     s.metal = 0.25; s.rough = 0.08;
   } else if (kind < 2.5) {                // black iron, its seams still burn
     float seam = abs(soft(u * 4.5 + 3.0) + 0.35 * soft(u * 11.0) - 0.68);
     float line = smoothstep(0.035, 0.0, seam);
     s.base = vec3(0.045, 0.04, 0.045) * (0.6 + small * 0.9);
-    s.glow = mix(vec3(1.0, 0.16, 0.01), vec3(1.0, 0.62, 0.2), line) * (line * 1.9 + smoothstep(0.12, 0.0, seam) * 0.14) * (0.25 + bass * 1.1 + beat * 0.6);
+    s.glow = mix(stones[4], stones[5], line) * (line * 1.9 + smoothstep(0.12, 0.0, seam) * 0.14) * (0.25 + bass * 1.1 + beat * 0.6);
     s.metal = 0.4; s.rough = 0.4;
   } else if (kind < 3.5) {                // ice with bubbles and white cracks
     float crack = smoothstep(0.03, 0.0, abs(soft(u * 6.0 + 9.0) - 0.5)) * sharp;
-    s.base = mix(vec3(0.05, 0.3, 0.42), vec3(0.35, 0.75, 0.8), big * big) + crack * 0.35;
-    s.glow = vec3(0.01, 0.1, 0.14) * (0.5 + high * 1.6);
+    s.base = mix(stones[6], stones[7], big * big) + crack * 0.35;
+    s.glow = stones[6] * 0.33 * (0.5 + high * 1.6);
     s.metal = 0.3; s.rough = 0.1;
   } else {                                // red lacquer with fine gold rings
     float ring = smoothstep(0.05, 0.0, abs(fract((u.x + 0.4 * soft(u * 1.5)) * 3.0) - 0.5) - 0.03) * sharp;
-    s.base = mix(vec3(0.5, 0.025, 0.02), vec3(0.95, 0.62, 0.22), ring);
+    s.base = mix(stones[8], stones[9], ring);
     s.metal = 0.15 + 0.6 * ring; s.rough = 0.15;
   }
   // The night: all of it freezes to dark blue glass, the seams go cold
-  vec3 frozen = mix(vec3(0.02, 0.05, 0.16), vec3(0.16, 0.36, 0.6), pow(big, 2.0)) * (0.7 + 0.6 * small);
+  // Each kind keeps a shade of its own in it, from nearly black over violet to a pale ice
+  vec3 deep = kind < 0.5 ? vec3(0.1, 0.2, 0.36) : kind < 1.5 ? vec3(0.03, 0.2, 0.34) : kind < 2.5 ? vec3(0.01, 0.014, 0.05) : kind < 3.5 ? vec3(0.3, 0.55, 0.7) : vec3(0.13, 0.07, 0.36);
+  vec3 frozen = deep * (0.5 + 1.3 * big * big + 0.5 * small);
   float rime = smoothstep(0.55, 0.8, soft(u * 8.0) * 0.6 + small * 0.5);
   s.base = mix(s.base, mix(frozen, vec3(0.7, 0.85, 1.0), rime * 0.6), cold * 0.88);
   s.glow = mix(s.glow, s.glow.bgr * vec3(0.4, 0.7, 0.9) * 0.6, cold);
@@ -90,14 +96,15 @@ vec3 sunSkin(vec3 p, vec3 rd, vec3 n) {
   float number = hallOf + hall0 + CN[j], far = length(v) / SUN_;
   float boil = soft(v * 34.0 + vec3(0.0, 0.0, time * 0.7)) * 0.6 + soft(v * 75.0 - vec3(time * 0.9, 0.0, 0.0)) * 0.4;
   vec3 light = lightOf(number);
-  vec3 face = light * (0.75 + 1.5 * boil * boil) * (1.3 + beat * 1.2 + blaze);
+  float limb = 0.45 + 0.55 * pow(max(dot(n, -rd), 0.0), 0.6);
+  vec3 face = light * mix(vec3(1.0, 0.45, 0.25), vec3(1.0), boil) * (0.35 + 1.5 * boil * boil) * limb * (1.15 + beat * 0.8 + blaze);
   if (far < 0.985) {
     float shell = fract(far * 7.0);
     vec3 inner = mix(vec3(0.03, 0.015, 0.02), light * vec3(1.0, 0.5, 0.3), smoothstep(0.75, 1.0, shell) * 1.4 + 0.12);
     inner += light * 1.6 * smoothstep(0.42, 0.1, far);
     face = inner * (0.7 + 0.5 * boil);
   }
-  return mix(face, light * 0.12 + vec3(0.3, 0.6, 1.0) * pow(1.0 - abs(dot(n, rd)), 3.0) * 1.2, nightOf(number) * 0.85);
+  return mix(face, light * 0.12 + vec3(0.3, 0.6, 1.0) * pow(1.0 - abs(dot(n, rd)), 3.0) * 1.2, nightOf(number) * 0.85 * (1.0 - keepOn * step(abs(number - keep), 0.5)));
 }
 
 // Marches one ray. Gives the distance, or -1 where nothing was met
@@ -137,6 +144,22 @@ vec3 shade(vec3 ro, vec3 rd, float t, float pixel, bool isFirst, out vec3 n, out
   float sharp = 1.0 - smoothstep(0.004, 0.05, t * pixel * scale * k);
   Skin skin = skinOf(kind, at * k * 0.8, own, sharp);        // the stone goes through and through, so a cut shows its grain
 
+  if (met == 4) {
+    vec3 v = shipPlace;
+    float worn = soft(v * 9.0) * 0.6 + soft(v * 26.0) * 0.4;
+    skin.glow = vec3(0.0);
+    if (shipPart > 1.5) { skin.base = vec3(0.2, 0.16, 0.1); skin.glow = vec3(1.0, 0.72, 0.36) * (1.1 + 1.2 * shipLamp); skin.metal = 0.1; skin.rough = 0.05; }
+    else if (shipPart > 0.5) { skin.base = mix(vec3(1.0, 0.68, 0.28), vec3(0.4, 0.22, 0.08), worn * 0.5); skin.metal = 0.9; skin.rough = 0.2; }
+    else {
+      // Red lead below, teal enamel above, worn to the copper at places, the name in cream on both sides
+      skin.base = mix(vec3(0.55, 0.07, 0.03), vec3(0.03, 0.27, 0.3), smoothstep(-0.13, -0.11, v.y));
+      skin.base = mix(skin.base, vec3(0.75, 0.38, 0.18), smoothstep(0.62, 0.72, worn));
+      vec2 at_ = vec2((v.z > 0.0 ? v.x : -v.x) / 1.02 + 0.5, (v.y + 0.25) / 0.255 + 0.5);
+      if (abs(v.z) > 0.2 && at_.x > 0.0 && at_.x < 1.0 && at_.y > 0.0 && at_.y < 1.0) skin.base = mix(skin.base, vec3(1.0, 0.9, 0.66), texture2D(named, at_).r);
+      skin.metal = 0.25; skin.rough = 0.25;
+    }
+  }
+
   // How closed the place is, and the shadow of the balls between it and the sun
   float unit_ = CR[j] / scale;
   float open_ = 0.0;
@@ -168,6 +191,13 @@ vec3 shade(vec3 ro, vec3 rd, float t, float pixel, bool isFirst, out vec3 n, out
   colour += skin.base * back * (0.35 + 0.65 * max(dot(nn, -l), 0.0)) * open_ * 0.9;
   colour += shine * light * gleam * lit;
   colour += skin.glow * (0.4 + 0.6 * open_);
+  if (met == 4) colour += skin.base * vec3(0.9, 0.8, 0.7) * (0.12 + 0.5 * max(dot(n, -rd), 0.0));      // the light of the halls all round
+  // The ship's lamp throws a cone ahead of it
+  if (shipLamp > 0.0 && met != 4) {
+    vec3 v = p - shipAt, w = shipIn * v;
+    float far = length(v) / unit_, cone = smoothstep(0.8, 0.97, w.x / length(w));
+    colour += (skin.base * max(dot(n, -normalize(v)), 0.0) + shine * 0.3) * vec3(1.0, 0.8, 0.5) * cone * shipLamp * 1.6 / (0.12 + far * far * 2.0);
+  }
   colour += back * rim * open_ * 0.5;
   mirror = (shine + (1.0 - shine) * rim) * mix(1.0, 0.3, skin.rough) * (0.35 + 0.65 * open_);
   return colour * (0.35 + 0.65 * open_);
@@ -201,7 +231,9 @@ vec3 veil(vec3 colour, vec3 ro, vec3 rd, float t) {
 }
 
 void main() {
-  vec2 at = (2.0 * gl_FragCoord.xy - size) / size.y;
+  // Each of the moments that are laid over each other for one picture looks through another part of the pixel, which softens the edges
+  vec2 off = fract(time * vec2(1331.7, 977.3)) - 0.5;
+  vec2 at = (2.0 * (gl_FragCoord.xy + off * 0.9) - size) / size.y;
   float pixel = 2.0 * lens / size.y;
   vec3 rd = normalize(turn * vec3(at * lens, 1.0));
   float t = march(eye, rd, 0.002, pixel, 130);

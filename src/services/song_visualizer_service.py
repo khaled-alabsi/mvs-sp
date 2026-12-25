@@ -138,7 +138,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("graffiti", "a crack runs on the beat through a flawless white palace and all that falls bares walls full of wild paint; in loud parts a ring "
                             "of gold rolls through the hall, the palace is peeled like an orange or a golden cage opens like a flower"),
                ("dawn", "a roof terrace with two cups of tea floats over an old city from the deep of night to the first sun; in loud parts its string "
-                        "of lamps pulls the night off the sky, thousands of birds fly past or the sun rises over the roofs"))
+                        "of lamps pulls the night off the sky, thousands of birds fly past or the sun rises over the roofs"),
+               ("sunspheres", "a fall without end through halls of polished stone balls, each hall 1.88 times smaller than the one before, with a sun in it that "
+                              "is eaten bite by bite; in loud parts the balls float apart, vanish kind by kind or the fall becomes a plunge"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
