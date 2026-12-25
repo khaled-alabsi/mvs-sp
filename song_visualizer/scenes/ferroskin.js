@@ -14,7 +14,7 @@ const HOURS = [
 ];
 
 const LIQUID = `
-const float ROUND = 46.0, ACROSS = 14.0;   // spikes along a ring and round its tube
+const float ROUND = 56.0, ACROSS = 16.0;   // spikes along a ring and round its tube
 // The spike at a place of a ring: how far from its tip (0 at the tip, 1 at its edge), its place along the ring, its place round the tube, its own chance
 vec4 spikeAt(vec3 on) {
   vec2 p = vec2((atan(on.y, on.x) / TURN + 0.5) * ROUND, (atan(on.z, length(on.xy) - 1.3) / TURN + 0.5) * ACROSS);
@@ -34,7 +34,7 @@ float standAt(vec4 spike, float number) {
 float relief(vec3 on, float number) {
   vec4 spike = spikeAt(on);
   float up = standAt(spike, number), tip = pow(1.0 - spike.x, 1.7);
-  return 0.085 * up * (1.0 - tip) + 0.006 * (1.0 - up) * soft(on * 4.0 + vec3(0.0, time * 0.4, number));
+  return 0.085 * (1.0 - up * tip) + 0.006 * soft(on * 4.0 + vec3(0.0, time * 0.4, number));
 }
 
 vec3 sky(vec3 rd) {
@@ -53,7 +53,7 @@ vec3 matter(Spot s) {
   vec4 spike = spikeAt(on);
   float up = standAt(spike, number), tip = pow(max(1.0 - spike.x, 0.0), 3.0), valley = smoothstep(0.55, 1.0, spike.x) * up;
   vec3 metal = mix(vec3(0.55, 0.55, 0.62), vec3(1.0, 0.45, 0.20), copper);
-  float mirror = mix(0.16 + 0.84 * pow(away, 3.5), 0.75, 0.75 * copper);
+  float mirror = mix(0.34 + 0.84 * pow(away, 3.5), 0.75, 0.75 * copper);
 
   vec3 colour = roomAt(r) * metal * mirror * (0.30 + 0.70 * s.open_) * (1.0 - 0.75 * valley) * mix(0.55, 1.0, s.fine);
   colour += filmOf(0.7 * s.seen + 0.2 * number + 0.15 * up) * pow(away, 2.5) * 0.35 * s.open_ * (1.0 - copper);
@@ -78,7 +78,7 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 
 export function buildFerroskin(parts) {
   return buildFoldScene(parts, {
-    worlds: CIRCLES[26], hours: HOURS, numbers: ["bristling", "copper", "sparking"], glsl: LIQUID,
+    worlds: CIRCLES[13], hours: HOURS, numbers: ["bristling", "copper", "sparking"], glsl: LIQUID,
     steer: ({over, beat}) => ({bristling: over[0] * (0.5 + 0.5 * beat), copper: over[1], sparking: over[2] * (0.6 + 0.4 * beat)}),
   });
 }

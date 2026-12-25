@@ -48,18 +48,18 @@ vec3 matter(Spot s) {
   float crack = crackAt(on, number, bursting), place = soft(on * 2.2 + number * 5.0), grain = soft(on * 30.0 + number), ash = smoothstep(0.55, 0.8, soft(on * 3.4 + 8.0 + number));
   float play = bands[int(min(floor(place * 63.0), 63.0))];
   // Heat runs through the cracks in slow waves
-  float glowing = 0.55 + 0.45 * sin(place * 24.0 - time * 1.6 + number), heat = crack * (0.35 + 0.35 * glowing + 1.7 * play * play + 0.8 * s.wave + 0.7 * bursting);
+  float glowing = 0.55 + 0.45 * sin(place * 24.0 - time * 1.6 + number), heat = crack * (0.35 + 0.35 * glowing + 1.7 * play * play + 0.7 * s.wave + 0.25 * bursting);
 
   vec3 coal = mix(vec3(0.030, 0.026, 0.028), vec3(0.30, 0.27, 0.26), 0.55 * ash) * (0.4 + 0.9 * grain);
   vec3 colour = coal * (0.9 * s.key + 0.16 * s.open_) + mix(tints[2], tints[3], place) * 0.10 * pow(away, 2.0) * s.open_;
-  colour += fireOf(heat) * heat * 1.5 * calm * mix(0.5, 1.0, s.fine);
+  colour += fireOf(heat) * heat * (1.15 - 0.45 * bursting) * calm * mix(0.3, 1.0, s.fine);
   // Warm light on the coal round the cracks, and embers that crawl over it
-  colour += fireOf(0.6) * (0.05 + 0.10 * play + 0.10 * s.wave) * (1.0 - crack) * s.open_ * calm;
+  colour += fireOf(0.45) * (0.012 + 0.05 * play + 0.07 * s.wave) * (1.0 - crack) * s.open_ * calm;
   float ember = pow(soft(on * 34.0 + vec3(0.0, time * 0.8, number * 3.0)), 9.0) * smoothstep(0.45, 0.7, soft(on * 4.0 - vec3(0.0, time * 0.3, 0.0)));
-  colour += fireOf(1.2) * ember * 9.0 * s.fine * calm * (0.6 + 0.8 * beat);
+  colour += fireOf(1.2) * ember * 5.0 * s.fine * calm * (0.6 + 0.8 * beat);
   // Flames that lick over the rims
   float tongue = soft(vec3(on.xy * 5.0, on.z * 5.0 - time * 1.6)) * 0.6 + soft(vec3(on.xy * 11.0, on.z * 11.0 - time * 3.0 + number)) * 0.4;
-  float flame = smoothstep(0.30, 0.75, tongue + 0.45 * pow(away, 1.5) - 0.22) * pow(away, 1.2) * (0.10 + 0.18 * beat + 1.2 * burning_);
+  float flame = smoothstep(0.30, 0.75, tongue + 0.45 * pow(away, 1.5) - 0.22) * pow(away, 1.2) * (0.06 + 0.12 * beat + 0.75 * burning_);
   colour += fireOf(0.3 + 1.4 * flame) * flame * 1.7 * calm * (0.4 + 0.6 * s.open_);
   colour += tints[1] * (0.05 + 0.6 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.35 + 0.6 * beat) * s.open_;
   return colour + tints[1] * pow(max(dot(r, sun), 0.0), 20.0) * 0.10 * smoothstep(0.0, 0.2, s.key) * calm;

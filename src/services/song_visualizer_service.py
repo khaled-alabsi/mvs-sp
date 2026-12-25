@@ -188,7 +188,11 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("mouthreef", "a dive without end through a reef of strange living balls, their skin full of small ringed mouths that open and close with the song, light deep in each; "
                              "in loud parts all open wide, they close to glowing seams or feelers of light grow out of them"),
                ("moonscales", "a dive without end between scaled bodies that wind round each other, towards a cold moon, light in the seams between the scales plays the song; "
-                              "in loud parts the scales rise, the skin turns to gold or the markings open like eyes"))
+                              "in loud parts the scales rise, the skin turns to gold or the markings open like eyes"),
+               ("emberbowls", "a dive without end through burning bowls inside burning bowls, black coal with a net of glowing cracks that plays the song, coloured smoke behind; "
+                              "in loud parts the coal bursts open, flames lick over the rims or the fire turns blue"),
+               ("ferroskin", "a dive without end through rings of black magnetic liquid that stands up in rows of spikes where the song is loud; "
+                             "in loud parts all rings bristle, the liquid turns to copper or lightning crawls from tip to tip"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
