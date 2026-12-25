@@ -1,7 +1,8 @@
 // Finds worlds for endless dives with the kit `foldworld`. Kept are those whose way is free for the eye, that fill its view, hold large forms and leave open space.
-//   node song_visualizer/search/fold-search.mjs worlds <seed> <tries> <keep> <out.js>      a list of worlds as unlike each other as possible
+//   node song_visualizer/search/fold-search.mjs worlds <seed> <tries> <keep> <out.js> [kinds] a list of worlds as unlike each other as possible; kinds: only these forms, such as 04
 //   node song_visualizer/search/fold-search.mjs circles <worlds.js> <number> [number ...]   for each world five near it that can grow into each other in a circle, with
-//                                                                                          the eye's way free all along; written into kit/foldworld-circles.js
+//                                                                                          the eye's way free all along; written into kit/foldworld-circles.js. The worlds of
+//                                                                                          a second list are named with a letter (`b3`: the world 3 of that list)
 //   node song_visualizer/search/fold-search.mjs eye <circle.js> <tries>                     other places for the eye (`from`) from which a whole circle is free, the best first
 import {existsSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
@@ -54,11 +55,11 @@ function canGrow(one, two, parts, looks = 4) {
 }
 
 if (mode === "worlds") {
-  const [keep, out] = [Number(rest[2]), rest[3]];
+  const [keep, out, kinds] = [Number(rest[2]), rest[3], [...(rest[4] ?? "01234")].map(Number)];
   const count = {goal: 0, turn: 0, room: 0, view: 0}, found = [];
   for (let number = 0; number < tries; number += 1) {
     const w = {grow: between(1.2, 2.6) * (random() < 0.4 ? -1 : 1), box: between(0.5, 1.2), inner: between(0.08, 0.5), outer: between(0.7, 1.6), flat: random() < 0.4 ? 1 : 0, axis: anyway(),
-               angle: between(0, 0.7), move: scaled(anyway(), between(0.2, 1.8)), kind: Math.floor(random() * 5), big: between(0.25, 0.7), from: anyway()};
+               angle: between(0, 0.7), move: scaled(anyway(), between(0.2, 1.8)), kind: kinds[Math.floor(random() * kinds.length)], big: between(0.25, 0.7), from: anyway()};
     w.goal = findGoal(w, scaled(anyway(), between(0.2, 2)));
     if (!w.goal) continue;
     count.goal += 1;
@@ -97,11 +98,11 @@ if (mode === "worlds") {
   const worlds = (await import(pathToFileURL(rest[0]).href)).default;
   const known = existsSync(CIRCLES) ? Object.fromEntries(Object.entries((await import(CIRCLES.href)).CIRCLES).map(([number, list]) => [number, list.map(told).join("\n")])) : {};
   for (const number of rest.slice(1)) {
-    const circle = findCircle(worlds[Number(number)], number);
+    const circle = findCircle(worlds[Number(number.replace(/\D/g, ""))], number);
     if (!circle) continue;
     known[number] = circle;
     writeFileSync(CIRCLES, `// Circles of five worlds for the kit \`foldworld\`, written by search/fold-search.mjs: only neighbours can grow into each other, the last into the first too.\n`
-      + `// The numbers are those of the 40 worlds that \`fold-search.mjs worlds 7 400000 40\` finds; a scene takes one circle\nexport const CIRCLES = {\n${Object.entries(known).map(([name, text]) => `${name}: [\n${text}\n],`).join("\n")}\n};\n`);
+      + `// The numbers are those of the 40 worlds that \`fold-search.mjs worlds 7 400000 40\` finds, those with a b of \`worlds 11 400000 24 <out> 04\`; a scene takes one circle\nexport const CIRCLES = {\n${Object.entries(known).map(([name, text]) => `${name}: [\n${text}\n],`).join("\n")}\n};\n`);
   }
 }
 
