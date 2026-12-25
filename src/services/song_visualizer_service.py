@@ -218,7 +218,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("tiderings", "a dive without end through rings of black water that runs round for ever, swells break to lace foam, grains of living light flash with their notes; "
                              "in loud parts great swells run, all the small life burns or the water turns to still glass full of stars"),
                ("knitrings", "a dive without end through rings of knitted wool, each in a pattern of its own, a warm light inside comes out between the stitches with the song; "
-                             "in loud parts the wool loosens and sways, all lights inside come on or the patterns walk round the rings"))
+                             "in loud parts the wool loosens and sways, all lights inside come on or the patterns walk round the rings"),
+               ("speakerwalls", "a dive without end between balls of loudspeakers in a dark cellar, cones that pump on the kick, rings of lamps that play the song, acid paint that glows; "
+                                "in loud parts the cones hit so hard that rings of light run out, fans of laser light turn or all paint burns under black light"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
