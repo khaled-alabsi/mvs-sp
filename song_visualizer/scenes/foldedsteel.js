@@ -90,6 +90,8 @@ vec3 matter(Spot s) {
 
   vec3 far_ = (tints[0] * 1.7 + heat_ * 0.06 * (0.25 + 0.75 * s.key) + tints[3] * 0.020 * beat) * (0.35 + 0.65 * s.open_);
   colour = mix(far_, colour, mix(0.12, 1.0, smoothstep(0.0, 0.8, s.fine)));
+  // Steel smaller than a point of the picture: the colours of old heat run in veins over the dark
+  colour = veined(s, colour, heat_ * 0.7 * calm, mix(heat_, tints[1], 0.5) * 0.6 * calm, 12.0);
   colour *= 1.6;
   return colour / (1.0 + 0.42 * max(colour.r, max(colour.g, colour.b)));
 }

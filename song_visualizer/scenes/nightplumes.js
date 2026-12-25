@@ -80,6 +80,8 @@ vec3 matter(Spot s) {
   vec3 far_ = (sheen * 0.10 + tints[0]) * (0.4 + 0.6 * s.open_) * (0.6 + 0.9 * s.key);
   colour = mix(far_, colour, mix(0.15, 1.0, smoothstep(0.0, 0.8, s.fine)));
   colour += tints[1] * 0.06 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * calm;
+  // Rings smaller than a point of the picture: the sheen of the feathers runs in glowing veins from one colour into the other
+  colour = veined(s, colour, mix(tints[2], tints[3], smoothstep(0.35, 0.65, soft(s.rd * 3.0 + vec3(time * 0.05, 0.0, 2.0)))) * 0.8 * calm, tints[1] * 0.5 * calm, 10.0);
   colour *= 1.7;
   return colour / (1.0 + 0.40 * max(colour.r, max(colour.g, colour.b)));
 }

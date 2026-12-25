@@ -79,6 +79,8 @@ vec3 matter(Spot s) {
 
   vec3 far_ = tints[0] * 1.6 + mix(tints[2], tints[1], 0.5) * 0.08 * (0.5 + 0.5 * beat) * s.open_;
   colour = mix(far_, colour, mix(0.15, 1.0, smoothstep(0.0, 0.8, s.fine)));
+  // Rings smaller than a point of the picture: threads of sun fire over the dark
+  colour = veined(s, colour, tints[2] * calm, tints[1] * calm, 11.0);
   colour *= 1.3;
   return colour / (1.0 + 0.38 * max(colour.r, max(colour.g, colour.b)));
 }

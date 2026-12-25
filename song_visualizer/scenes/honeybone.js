@@ -89,6 +89,8 @@ vec3 matter(Spot s) {
   vec3 far_ = (tints[0] * 1.6 + tints[2] * 0.05 * s.key + tints[3] * (0.020 + 0.05 * beat)) * (0.35 + 0.65 * s.open_);
   colour = mix(far_, colour, mix(0.12, 1.0, smoothstep(0.0, 0.8, s.fine)));
   colour += tints[3] * 0.06 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * calm;
+  // Bones smaller than a point of the picture: the honey runs in glowing threads over soot
+  colour = veined(s, colour, tints[3] * 0.65 * calm, mix(tints[3], tints[1], 0.6) * 0.7 * calm, 12.0);
   colour *= 1.8;
   return colour / (1.0 + 0.42 * max(colour.r, max(colour.g, colour.b)));
 }

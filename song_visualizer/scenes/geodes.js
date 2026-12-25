@@ -92,6 +92,8 @@ vec3 matter(Spot s) {
   vec3 far_ = (tints[0] * 1.7 + stone * 0.35 * s.key + tints[3] * (0.018 + 0.05 * beat) * clamp(split + 0.4, 0.0, 1.0)) * (0.35 + 0.65 * s.open_);
   colour = mix(far_, colour, mix(0.12, 1.0, smoothstep(0.0, 0.8, s.fine)));
   colour += tints[3] * 0.05 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * calm;
+  // Stones smaller than a point of the picture: veins of crystal light run through black rock, from one colour of the stone into the other
+  colour = veined(s, colour, mix(tints[3], tints[2] * 1.5, smoothstep(0.40, 0.68, soft(s.rd * 3.0 + vec3(5.0, time * 0.05, 0.0)))) * 0.5 * calm, tints[1] * 0.6 * calm, 13.0);
   colour *= 2.2;
   return colour / (1.0 + 0.42 * max(colour.r, max(colour.g, colour.b)));
 }
