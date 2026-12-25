@@ -234,7 +234,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("lanternhunt", "a dive without end between spotted, furry bodies in deep night, lit by one living light that flies ahead, pairs of eyes that open with their notes; "
                                "in loud parts the light splits into many, it goes out and only eyes and spots glow or it races round everything with a tail of fire"),
                ("honeybone", "a dive without end between shells of smoked bone full of cells, smaller cells in each, light deep inside that plays the song; "
-                             "in loud parts light runs through the cells in waves, crowns of points stand up or the bone turns to opal"))
+                             "in loud parts light runs through the cells in waves, crowns of points stand up or the bone turns to opal"),
+               ("geodes", "a dive without end between rings of black rock split open over bands of agate and crystals whose light plays the song; "
+                          "in loud parts the rock bursts wider, the crystals grow and burn or the bands of agate run"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
