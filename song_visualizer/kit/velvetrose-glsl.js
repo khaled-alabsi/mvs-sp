@@ -74,6 +74,9 @@ vec3 shade(vec3 p, vec3 rd, vec3 n, float e) {
   float thing = met, number = ring, face = side, far = length(p);
   vec3 at = own;
   float measure = thing > 3.5 ? bottleWide * 0.5 : far;
+  withoutBottle = thing < 3.5;
+  // Which face of a thin petal it is, asked a little before the petal, since a point inside it may lie nearer to the other face
+  if (thing < 1.5) { map(p + n * 0.014 * far); if (met < 1.5) face = side; }
   float open_ = 0.0;
   for (int i = 1; i <= 3; i++) { float h = 0.035 * float(i * i) * measure; open_ += clamp(map(p + n * h) / h, 0.0, 1.0) / 3.0; }
   open_ = clamp(open_ * 1.45, 0.0, 1.0);

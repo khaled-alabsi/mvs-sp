@@ -28,6 +28,7 @@ vec2 spun(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x -
 
 // What the last call met: 1 a petal, 2 a golden thread, 3 the ground under the petals, 4 brass of the bottle, 5 its enamel, 6 its velvet ball.
 // own: for a petal the place across, the place from root to tip, and how far inside the edge; ring: its number; side: which face
+bool withoutBottle = false;               // the shade of the petals leaves the bottle out, which hangs right before the eye and would darken half of them
 float met, ring, side;
 vec3 own;
 
@@ -122,7 +123,7 @@ float map(vec3 p) {
   d = min(d, far * 0.24);
   if (looseOn > 0.0) {
     // Loose petals that whirl up out of the heart
-    float cell = 0.62, w = (log(far) - flow * 1.35) / cell, number = floor(w), part = 6.2831853 / 5.0;
+    float cell = 0.5,w = (log(far) - flow * 1.35) / cell, number = floor(w), part = 6.2831853 / 5.0;
     float turned = a - number * 1.7 - spin * 2.2 - time * 0.35, which = floor(turned / part), b = turned - (which + 0.5) * part;
     float one = chance(number * 5.0 + mod(which + 5.0, 5.0) + 0.37), root = exp((number + 0.5) * cell + flow * 1.35);
     float open_ = cone * (0.3 + 0.34 * one);
@@ -138,7 +139,7 @@ float map(vec3 p) {
     } else gap = max(length(v) - 0.31, 0.03);
     d = min(d, gap * root);
   }
-  if (bottleWide > 0.0) {
+  if (bottleWide > 0.0 && !withoutBottle) {
     vec3 q = bottleTurn * (p - bottleAt) / bottleWide;
     float near = length(q) - 1.0;
     if (near > 0.3) d = min(d, near * bottleWide);

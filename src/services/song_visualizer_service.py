@@ -146,7 +146,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("boxbeast", "a flight without end through a city that is a body, huge pierced shells of bone, copper and green stone and a spine of ribs that "
                             "play the song; in loud parts the city folds itself anew, a heart of light beats or toothed jaws shut behind the eye"),
                ("icefern", "a flight over a frozen lake through a wood of snow crystals whose branches carry branches, with blue and orange fire that climbs in "
-                           "them; in loud parts one crystal grows as wide as the sky, the wood burns or the eye falls into one branch without end"))
+                           "them; in loud parts one crystal grows as wide as the sky, the wood burns or the eye falls into one branch without end"),
+               ("velvetrose", "a flight without end into a rose of velvet with another rose in its heart, rings of 64 golden threads that play the song and a "
+                              "perfume bottle that blows mist; in loud parts the petals turn to gold, come loose or the rose becomes a mountain"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

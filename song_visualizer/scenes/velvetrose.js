@@ -18,7 +18,7 @@ const EVENT_ORDERS = [["gild", "mountain", "loose"], ["mountain", "loose", "gild
 // the inner face, the outer face, the edge, the light of the heart, the strong light, the second light, the night
 const HOURS = [
   [[0.36, 0.015, 0.07], [0.03, 0.05, 0.26], [1, 0.62, 0.2], [1, 0.5, 0.14], [1, 0.84, 0.66], [0.2, 0.42, 1], [0.03, 0.022, 0.07]],
-  [[0.02, 0.2, 0.15], [0.26, 0.03, 0.3], [1, 0.7, 0.34], [1, 0.36, 0.3], [0.95, 0.95, 0.82], [0.85, 0.24, 0.9], [0.012, 0.045, 0.06]],
+  [[0.02, 0.2, 0.15], [0.15, 0.03, 0.4], [1, 0.7, 0.34], [1, 0.36, 0.3], [0.95, 0.95, 0.82], [0.85, 0.24, 0.9], [0.012, 0.045, 0.06]],
   [[0.15, 0.03, 0.4], [0.42, 0.1, 0.015], [1, 0.76, 0.42], [1, 0.62, 0.22], [1, 0.88, 0.76], [0.1, 0.75, 0.85], [0.045, 0.02, 0.075]],
   [[0.015, 0.09, 0.34], [0.34, 0.02, 0.12], [1, 0.8, 0.55], [0.3, 0.8, 1], [0.86, 0.92, 1], [1, 0.42, 0.16], [0.015, 0.03, 0.08]],
   [[0.5, 0.17, 0.02], [0.02, 0.15, 0.19], [1, 0.66, 0.26], [1, 0.24, 0.12], [1, 0.9, 0.7], [0.4, 0.3, 1], [0.05, 0.028, 0.045]],
@@ -60,7 +60,7 @@ export function buildVelvetrose({renderer, song, random, study = ""}) {
     viewList.push({t, name: VIEW_ORDER[(firstView + viewList.length) % VIEW_ORDER.length]});
   });
   viewList.push({t: 0, name: "lean"}, {t: entryAt, name: "heart"}, {t: snapTo(endFrom), name: "lean"});
-  for (const {from, to, kind} of eventList) viewList.push({t: from, name: kind === "mountain" ? "lean" : kind === "gild" ? "heart" : "deep"}, {t: to, name: "wall"});
+  for (const {from, to, kind} of eventList) viewList.push({t: from, name: kind === "mountain" ? "lean" : kind === "gild" ? "heart" : "flat"}, {t: to, name: "wall"});
   viewList.sort((one, two) => one.t - two.t);
 
   // 3. The bottle: in the quiet parts, and in every third view. It never comes into an event
@@ -165,6 +165,7 @@ export function buildVelvetrose({renderer, song, random, study = ""}) {
     set("spin", firstTurn + wayAt(t) * 0.35 + 0.05 * beatNumber + 0.05 * (1 - Math.exp(-beatAge * 7)));
     let blaze = 0;
     for (const at of [entryAt, ...eventList.flatMap(({from, to}) => [from, to])]) if (t >= at && t < at + 3) blaze += Math.exp(-(t - at) * 2);
+    if (event?.kind === "loose") blaze += 1.1 * smooth(0, 0.1, share);
     set("blaze", blaze);
     set("wake", smooth(song.seconds, song.seconds - 1.6, t) * smooth(-0.6, 1, t));
 
@@ -201,12 +202,13 @@ export function buildVelvetrose({renderer, song, random, study = ""}) {
     set("squeeze", 0);
     if (guest || study === "bottle") {
       const here = study === "bottle" ? 1 : smooth(0, 0.9, t - guest.from) * smooth(0, 0.7, guest.to - t);
-      const wide = isTall ? 0.27 : 0.25;
+      // So close to the eye that no petal and no thread comes before it
+      const away = 0.42;
+      const zoom = uniforms.lens.value * away;
       const lean = 0.12 * Math.sin(t * 0.7);
       const swing = -0.35 + 0.2 * Math.sin(t * 0.43);
-      const zoom = uniforms.lens.value;
-      set("bottleWide", wide);
-      uniforms.bottleAt.value.copy(eye).addScaledVector(ahead, 0.72).addScaledVector(right, zoom * (isTall ? 0.12 : 0.5)).addScaledVector(above, zoom * mix(-1.5, isTall ? -0.42 : -0.28, here) + 0.012 * Math.sin(t * 1.1));
+      set("bottleWide", zoom * (isTall ? 0.36 : 0.46));
+      uniforms.bottleAt.value.copy(eye).addScaledVector(ahead, away).addScaledVector(right, zoom * (isTall ? 0.14 : 0.78)).addScaledVector(above, zoom * (mix(-2.2, isTall ? -0.56 : -0.36, here) + 0.02 * Math.sin(t * 1.1)));
       const side = right.clone().multiplyScalar(Math.cos(swing)).addScaledVector(ahead, Math.sin(swing));
       const front = ahead.clone().multiplyScalar(-Math.cos(swing)).addScaledVector(right, Math.sin(swing));
       const [x, y] = [side.clone().multiplyScalar(Math.cos(lean)).addScaledVector(above, Math.sin(lean)), above.clone().multiplyScalar(Math.cos(lean)).addScaledVector(side, -Math.sin(lean))];
