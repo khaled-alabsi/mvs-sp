@@ -224,7 +224,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("coppermoons", "a dive without end between moons of dark copper, craters in craters, day and night that walk round every moon, crater floors that glow and play the song; "
                                "in loud parts a shadow with a burning edge runs over all moons, quicksilver rises in the craters or the ground opens in glowing cracks"),
                ("whiteshade", "a dive without end through a pale world of cracked plaster on which living shadows crawl on the beat, cracks that glow with the song; "
-                              "in loud parts the shadows flood the white, black and white change places or the shadows tear off the walls as smoke"))
+                              "in loud parts the shadows flood the white, black and white change places or the shadows tear off the walls as smoke"),
+               ("nightplumes", "a dive without end between bodies grown over with black feathers that burn in colour where light slides over them, each with an eye that opens with its note; "
+                               "in loud parts all feathers rise, the eyes burn or a wave of colour runs from feather to feather"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
