@@ -184,7 +184,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("neoncubes", "a dive without end through black cubes with neon edges, every face an equalizer of small lamps, laser beams turn round the place one falls to; "
                              "in loud parts a fan of lasers opens, the cubes grow teeth or every face lights up"),
                ("dubdiscs", "a dive without end between discs that stand behind discs, each an old screen of small lamps in rings that play the song, with warm static and circles of light "
-                            "that run outward like an echo; in loud parts the discs swell, static storms over them or they glow from inside"))
+                            "that run outward like an echo; in loud parts the discs swell, static storms over them or they glow from inside"),
+               ("mouthreef", "a dive without end through a reef of strange living balls, their skin full of small ringed mouths that open and close with the song, light deep in each; "
+                             "in loud parts all open wide, they close to glowing seams or feelers of light grow out of them"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
