@@ -260,7 +260,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("moonwalk", "bare footprints that walk, hop and dance over the moon by themselves, a light, a spring or a glass flower in each; "
                             "in loud parts a field of glass flowers opens, a silver sea rises with whales or the earth bounces by as a marble"),
                ("bridgebuild", "giant hammers that build an iron bridge over a deep gorge, one glowing piece a blow, its hangers play the song; "
-                               "in loud parts the arch closes, a cathedral of iron leaves grows from the mist or the bridges of the whole gorge rise with lanterns"))
+                               "in loud parts the arch closes, a cathedral of iron leaves grows from the mist or the bridges of the whole gorge rise with lanterns"),
+               ("sandcastle", "a castle of sand that grows tower by tower on a wide beach, its lit windows play the song, and the sea takes it and gives it back; "
+                              "in the loud parts the sea goes out and comes home as one wave, a castle of water rises or all sand winds into a shell"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
