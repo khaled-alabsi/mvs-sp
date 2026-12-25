@@ -1,6 +1,6 @@
 // One unbroken dive into a folded world, for any song: the flight, the worlds that grow into each other, the three events in the loudest stretches, the light of each
 // part and the plate with the name at the end. An effect gives its `look`:
-//   worlds: five worlds in a circle (search/fold-search.mjs circle), each with sideways, lift and lens (how the eye looks) and any numbers of its own;
+//   worlds: five worlds in a circle (kit/foldworld-circles.js), each may have sideways, lift and lens (how the eye looks) and numbers of its own;
 //   hours: five sets of four colours, one for each part of the song; numbers: the names of its own numbers in GLSL; glsl: relief, matter, sky and over;
 //   pace: how fast the dive is; steer(state): the values of its own numbers now.
 import * as THREE from "three";
@@ -12,12 +12,15 @@ const STEPS = 60;                 // of the way's table, in a second
 const GOALS = 10;                 // goals worked out in advance, in a second
 const EVENT_S = 13;
 const SHAPE_BEATS = 24;           // from one world to the next
-const ORDERS = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2], [2, 1, 0]];
+// How the eye looks in each world of a circle that does not say it
+const GAZES = [{sideways: 0, lift: 0, lens: 1.05}, {sideways: 0.08, lift: 0.05, lens: 1.1}, {sideways: -0.08, lift: 0, lens: 1.05}, {sideways: 0, lift: -0.06, lens: 1.1}, {sideways: 0.06, lift: 0.04, lens: 1.05}];
+const ORDERS =[[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2], [2, 1, 0]];
 
 export function buildFoldScene({renderer, song, random, study}, look) {
   const picture = buildFoldPicture(renderer, look);
   const {uniforms, isTall} = picture;
-  const {worlds, hours, pace = 1} = look;
+  const {hours, pace = 1} = look;
+  const worlds = look.worlds.map((w, place) => ({...GAZES[place % GAZES.length], ...w}));
   const extraList = Object.keys(worlds[0]).filter((name) => typeof worlds[0][name] === "number");
   const pulseList = song.buildPulse();
   const kickList = song.pickHits(song.kicks, 0.3, 0.3);

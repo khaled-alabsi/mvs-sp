@@ -1,13 +1,13 @@
 // Finds worlds for endless dives with the kit `foldworld`. Kept are those whose way is free for the eye, that fill its view, hold large forms and leave open space.
 //   node song_visualizer/search/fold-search.mjs worlds <seed> <tries> <keep> <out.js>      a list of worlds as unlike each other as possible
-//   node song_visualizer/search/fold-search.mjs circle <worlds.js> <number> <seed> <tries>  five worlds near that one that can grow into each other in a circle, with
-//                                                                                          the eye's way free all along: the list for a scene
+//   node song_visualizer/search/fold-search.mjs circles <worlds.js> <number> [number ...]   for each world five near it that can grow into each other in a circle, with
+//                                                                                          the eye's way free all along; written into kit/foldworld-circles.js
 //   node song_visualizer/search/fold-search.mjs eye <circle.js> <tries>                     other places for the eye (`from`) from which a whole circle is free, the best first
-import {writeFileSync} from "node:fs";
+import {existsSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {add, cross, findGoal, mixWorlds, readTurn, mapAt, scaled, stepsInto, unit} from "../kit/foldworld-math.js";
 
-const PARTS = 6, LEAST = 0.1;
+const PARTS = 6, LEAST = 0.1, CIRCLES = new URL("../kit/foldworld-circles.js", import.meta.url);
 const NAMES = ["grow", "box", "inner", "outer", "flat", "axis", "angle", "move", "kind", "big", "from", "goal"];
 const [mode, ...rest] = process.argv.slice(2);
 const seed = Number((mode === "worlds" ? rest[0] : rest[2]) ?? 1), tries = Number(mode === "worlds" ? rest[1] : rest[3]);
@@ -94,11 +94,23 @@ if (mode === "worlds") {
   found.sort((one, two) => two.mark - one.mark);
   console.log(`// ${found.length} free places\n${found.slice(0, 8).map((one) => `${one.mark.toFixed(2)} ${tidy(one.from)}`).join("\n")}`);
 } else {
-  const base =(await import(pathToFileURL(rest[0]).href)).default[Number(rest[1])];
+  const worlds = (await import(pathToFileURL(rest[0]).href)).default;
+  const known = existsSync(CIRCLES) ? Object.fromEntries(Object.entries((await import(CIRCLES.href)).CIRCLES).map(([number, list]) => [number, list.map(told).join("\n")])) : {};
+  for (const number of rest.slice(1)) {
+    const circle = findCircle(worlds[Number(number)], number);
+    if (!circle) continue;
+    known[number] = circle;
+    writeFileSync(CIRCLES, `// Circles of five worlds for the kit \`foldworld\`, written by search/fold-search.mjs: only neighbours can grow into each other, the last into the first too.\n`
+      + `// The numbers are those of the 40 worlds that \`fold-search.mjs worlds 7 400000 40\` finds; a scene takes one circle\nexport const CIRCLES = {\n${Object.entries(known).map(([name, text]) => `${name}: [\n${text}\n],`).join("\n")}\n};\n`);
+  }
+}
+
+function findCircle(base, number) {
+  state = 7919 + 17;                      // the same circle for a world, whatever was searched before it
   base.goal = findGoal(base, base.goal);
   base.turn = readTurn(base);
   const list = [{w: base, view: viewOf(base).depths}];
-  for (let number = 0; number < tries; number += 1) {
+  for (let turn = 0; turn < 4000; turn += 1) {
     const far = between(0.1, 1), w = {...base};
     w.grow = base.grow * (1 + 0.2 * far * between(-1, 1));
     for (const name of ["box", "inner", "outer", "big"]) w[name] = base[name] * (1 + 0.5 * far * between(-1, 1));
@@ -139,6 +151,6 @@ if (mode === "worlds") {
     // Only a circle that is free in a fine look all the way round counts
     if ((!best || least > best.least) && chain.every((at, place) => canGrow(list[at].w, list[chain[(place + 1) % 5]].w, 24, 20))) best = {least, chain};
   }
-  console.log(`// ${list.length} worlds near number ${rest[1]}; ${best ? `least unlike ${best.least.toFixed(2)}` : "no circle found"}`);
-  if (best) console.log(best.chain.map((at) => told(list[at].w)).join("\n"));
+  console.log(`${list.length} worlds near number ${number}; ${best ? `least unlike ${best.least.toFixed(2)}` : "no circle found"}`);
+  return best && best.chain.map((at) => told(list[at].w)).join("\n");
 }
