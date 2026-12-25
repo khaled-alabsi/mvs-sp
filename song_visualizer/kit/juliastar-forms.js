@@ -1,7 +1,7 @@
 // The shapes of the effect `juliastar`: stars that are cuts through a four dimensional Julia set. When a star turns in the fourth direction its
 // cut moves, so it flows through itself: rings, knots, two that were one. They hang along the way, far off on every side, or in a spiral.
 export const RAYS = 64;
-export const ROW = 6;                     // from one star of the row to the next
+export const ROW = 7.5;                   // from one star of the row to the next
 export const FIELD = 11;                  // the width of a cell of the far stars
 export const CHOIR = 1.5;                 // from one row of the spiral to the next
 
@@ -74,8 +74,8 @@ float map(vec3 p, float pixel) {
     float number = floor(p.z / ${ROW.toFixed(1)}), middle = (number + 0.5) * ${ROW.toFixed(1)};
     float border = 0.5 * ${ROW.toFixed(1)} - abs(p.z - middle) + 0.35;
     if (!(isOut && abs(middle - soloZ) < clearing)) {
-      float a = number * 2.4, wide = 0.95 + 0.4 * chance(vec2(number, 5.0));
-      vec3 q = p - vec3(vec2(cos(a), sin(a)) * vec2(2.7, 2.0), middle);
+      float a = number * 2.4, wide = 1.55 + 0.4 * chance(vec2(number, 5.0));
+      vec3 q = p - vec3(vec2(cos(a), sin(a)) * vec2(3.2, 2.9), middle);
       float one = star(q, number, wide, pixel);
       starFar = one; keptTrap = trap; kept = own; starNumber = number;
       d = one; met = 1.0;
@@ -89,7 +89,7 @@ float map(vec3 p, float pixel) {
     float part = 6.2831853 / 3.0, a = atan(p.y, p.x) - number * 0.42, arm = floor(a / part + 0.5);
     float at = arm * part + number * 0.42;
     vec3 q = p - vec3(vec2(cos(at), sin(at)) * 2.3, middle);
-    float one = star(q, number * 3.0 + mod(arm, 3.0), 0.44 * choirOn, pixel);
+    float one = star(q, number * 3.0 + mod(arm, 3.0), 0.52 * choirOn, pixel);
     if (one < starFar) starFar = one;
     if (one < d) { d = one; met = 1.0; starNumber = number * 3.0 + mod(arm, 3.0); keptTrap = trap; kept = own; }
     d = min(d, border);

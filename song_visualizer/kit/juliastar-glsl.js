@@ -21,13 +21,13 @@ vec3 skyAt(vec3 rd, bool isRough) {
   vec3 at = rd * 1.7 + vec3(0.0, 0.0, eye.z * 0.012);
   float bent = clouds(at * 0.8 + 11.0);
   float one = clouds(at + bent * 1.4), two = clouds(at * 1.3 + vec3(7.0, 2.0, 5.0) - bent);
-  vec3 colour = tints[0] * (0.1 + 1.25 * smoothstep(0.38, 0.8, one)) + tints[1] * 1.2 * smoothstep(0.42, 0.78, two);
-  colour += mix(tints[0], tints[1], two) * pow(smoothstep(0.55, 0.85, one * 0.6 + two * 0.5), 2.0) * (0.7 + 0.5 * mid);
-  // Lanes of dust with a bright rim
-  float lane = clouds(at * 2.2 + vec3(3.0, 9.0, 1.0) + bent);
-  colour = mix(colour, tints[2] * 0.22, 0.75 * smoothstep(0.52, 0.66, lane));
-  colour += tints[6] * 0.16 * smoothstep(0.06, 0.0, abs(lane - 0.52)) * one;
-  colour += tints[6] * (0.25 * pow(max(dot(rd, sun), 0.0), 12.0) + 0.7 * pow(max(dot(rd, sun), 0.0), 220.0));
+  // Mostly night, with one large cloud here and there, so that the stars in front of it stand out
+  vec3 colour = tints[0] * (0.03 + 0.5 * smoothstep(0.46, 0.8, one)) + tints[1] * 0.45 * smoothstep(0.5, 0.8, two);
+  colour += mix(tints[0], tints[1], two) * pow(smoothstep(0.58, 0.85, one * 0.6 + two * 0.5), 2.0) * (0.4 + 0.4 * mid);
+  // Lanes of dust
+  float lane = clouds(at * 1.4 + vec3(3.0, 9.0, 1.0) + bent);
+  colour = mix(colour, tints[2] * 0.06, 0.8 * smoothstep(0.5, 0.68, lane));
+  colour += tints[6] * (0.12 * pow(max(dot(rd, sun), 0.0), 12.0) + 0.6 * pow(max(dot(rd, sun), 0.0), 260.0));
   if (!isRough) {
     vec3 v = rd * 70.0, cellAt = floor(v), in_ = fract(v) - 0.5;
     float chosen = chance(cellAt.xy + cellAt.z * 13.0);
@@ -62,7 +62,7 @@ float march(vec3 ro, vec3 rd, float from, float pixel, int most, float far, inou
     float e = t * pixel, d = map(ro + rd * t, e);
     if (d < e * 0.7) return t;
     float go = d * 0.85;
-    halo += fireOf(starNumber) * go * exp(-starFar * 3.2) * burning(starNumber) * 0.16 * exp(-t * 0.05);
+    halo += fireOf(starNumber) * go * exp(-starFar * 3.2) * burning(starNumber) * 0.045 * exp(-t * 0.05);
     t += go;
   }
   return -1.0;
@@ -74,7 +74,7 @@ vec3 shade(vec3 p, vec3 rd, vec3 n, float e, bool isFirst) {
   vec3 at = own;
   vec4 went = trap;
   float side = dot(n, sun), facing = clamp(dot(n, -rd), 0.0, 1.0), rim = pow(1.0 - facing, 3.0);
-  if (thing > 1.5 && thing < 2.5) return mix(tints[3], tints[4], at.x) * (0.7 + 2.6 * at.y) + vec3(0.25) * (1.0 - at.x);
+  if (thing > 1.5 && thing < 2.5) return mix(tints[3], tints[4], at.x) * (0.45 + 1.3 * at.y) + vec3(0.1) * (1.0 - at.x);
   float open_ = 0.0;
   for (int i = 1; i <= 3; i++) { float h = 0.06 * float(i * i); open_ += clamp(map(p + n * h, h * 0.3) / h, 0.0, 1.0) / 3.0; }
   float lit = 1.0;
@@ -112,15 +112,17 @@ vec3 shade(vec3 p, vec3 rd, vec3 n, float e, bool isFirst) {
   silk = mix(silk, vec3(1.0, 0.95, 0.9), 0.4 * smoothstep(0.75, 0.2, three) * one);
   float much = clamp(burn_ * 1.1, 0.0, 1.0);
   vec3 base = mix(dead, silk, 0.25 + 0.75 * much);
-  vec3 colour = base * tints[6] * max(side, 0.0) * lit * 1.5;
-  colour += base * around * (0.5 + 0.9 * open_) * 1.6;
-  colour += mirrored * (0.05 + 0.75 * rim) * (0.3 + 0.7 * much) * open_;
-  colour += tints[6] * pow(max(dot(n, halfway), 0.0), 60.0) * (0.2 + 1.1 * much) * lit;
+  // One strong light from the side, and folds that sink into the dark
+  float deep = open_ * open_;
+  vec3 colour = base * tints[6] * max(side, 0.0) * lit * 1.55 * (0.35 + 0.65 * deep);
+  colour += base * (around * 1.3 + tints[0] * 0.07 + 0.015) * deep;
+  colour += mirrored * (0.05 + 0.9 * rim) * (0.3 + 0.7 * much) * deep;
+  colour += tints[6] * pow(max(dot(n, halfway), 0.0), 60.0) * (0.2 + 0.9 * much) * lit;
   // Light in it: cracks, folds that glow, and an edge that lets it through
   float crack = smoothstep(0.07, 0.0, abs(soft(at * 5.0 + soft(at * 11.0) * 0.6) - 0.5)) * mix(0.5, 1.0, sharp);
   float fold = smoothstep(0.16, 0.0, went.x) * 0.8 + smoothstep(0.25, 0.02, sqrt(went.w)) * 1.4;
-  colour += fire * (crack * (0.25 + 1.5 * burn_) + fold * burn_ * 1.5) * (1.0 - 0.4 * rim);
-  colour += mix(fire, second, 0.5) * rim * burn_ * 1.3;
+  colour += fire * (crack * (0.12 + 0.75 * burn_) + (1.0 - deep) * fold * burn_ * 1.3) * (1.0 - 0.4 * rim);
+  colour += mix(fire, second, 0.5) * rim * burn_ * 0.55;
   return colour * (1.0 + 0.3 * blaze);
 }
 

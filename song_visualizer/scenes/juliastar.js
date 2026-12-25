@@ -106,7 +106,7 @@ export function buildJuliastar({renderer, song, random, study = ""}) {
   const matrix = new THREE.Matrix4();
   const up = new THREE.Vector3();
   const placeAt = (z) => new THREE.Vector3(0.45 * Math.sin(z * 0.13), 0.35 * Math.sin(z * 0.1 + 1), z);
-  const starAt = (number) => new THREE.Vector3(Math.cos(number * 2.4) * 2.7, Math.sin(number * 2.4) * 2.0, (number + 0.5) * ROW);
+  const starAt = (number) => new THREE.Vector3(Math.cos(number * 2.4) * 3.2, Math.sin(number * 2.4) * 2.9, (number + 0.5) * ROW);
 
   function draw(t) {
     const beatNumber = Math.max(0, pulseList.findLastIndex((pulse) => pulse.t <= t));
@@ -256,7 +256,7 @@ export function buildJuliastar({renderer, song, random, study = ""}) {
     }
     uniforms.lensAt.value.copy(rest);
     uniforms.lensFace.value.copy(rest).sub(eye).normalize().addScaledVector(right, 0.12 * Math.sin(t * 0.5)).normalize();
-    uniforms.armFrom.value.copy(eye).addScaledVector(ahead, 0.35).addScaledVector(right, isTall ? 0.45 : 0.85).addScaledVector(above, -0.75);
+    uniforms.armFrom.value.copy(eye).addScaledVector(ahead, 0.35).addScaledVector(right, isTall ? 0.2 : 0.4).addScaledVector(above, -0.85);
     const isAway = event?.kind === "nova" || event?.kind === "choir" || t > endFrom - 4 || view.name === "back" || study === "still";
     set("lensWide", isAway ? 0 : isTall ? 0.17 : 0.2);
     space.render(t, beat * 0.12);
