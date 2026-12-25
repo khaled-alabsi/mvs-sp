@@ -164,7 +164,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("drumrings", "a dive without end through dark metal rings on which smaller rings hang, on each of them smaller ones again, with 24 lamps on each that "
                              "play the song; in loud parts each ring parts into its echoes, all swing like a bell or light storms through them"),
                ("shellsea", "a flight without end down a winding shell whose wall is grown over with ammonites, smaller ones in their chambers, over a river, with 64 "
-                            "lamps that play the song; in loud parts the tide stands up, the shells open to the sea or light runs into every spiral"))
+                            "lamps that play the song; in loud parts the tide stands up, the shells open to the sea or light runs into every spiral"),
+               ("dreamlids", "a dive without end into a body of four dimensions of which one sees a cut that turns, so that folds of dark silk open and close like lids, "
+                             "with lines that play the song; in loud parts all lids close to one veil, the silk waves or light runs through every line"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
