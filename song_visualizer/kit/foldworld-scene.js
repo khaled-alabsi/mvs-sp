@@ -13,7 +13,6 @@ const GOALS = 10;                 // goals worked out in advance, in a second
 const EVENT_S = 13;
 const SHAPE_BEATS = 24;           // from one world to the next
 const ORDERS = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2], [2, 1, 0]];
-const MIXED_ALONE = ["axis", "move", "from", "goal", "turn"];
 
 export function buildFoldScene({renderer, song, random, study}, look) {
   const picture = buildFoldPicture(renderer, look);
@@ -120,9 +119,10 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     const w = foldAt(t);
     const fallen = fallAt(t);
     const onward = fallen - Math.floor(fallen);
-    const small = w.turn.grow ** -(stepsIn + onward);
+    const deep = (study ? Math.round(Math.log(1 / SMALL) / Math.log(w.turn.grow)) : stepsIn) + onward;
+    const small = w.turn.grow ** -deep;
     uniforms.turned_.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.axis).normalize(), w.angle));
-    uniforms.back.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.turn.axis), -w.turn.angle * (stepsIn + onward))).multiplyScalar(small);
+    uniforms.back.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.turn.axis), -w.turn.angle * deep)).multiplyScalar(small);
     uniforms.goal.value.set(...w.goal);
     uniforms.move_.value.set(...w.move);
     for (const [name, value] of Object.entries({grow: w.grow, box_: w.box, inner: w.inner, outer: w.outer, flat_: w.flat, big: w.big, kind: w.kind, small, whole: Math.floor(fallen)})) set(name, value);
