@@ -3,7 +3,7 @@ import * as THREE from "three";
 import {GLSL_LIGHT, GLSL_NOISE, V} from "./graffiti-light.js";
 
 const {sin, cos, PI, abs, max, min, pow} = Math, TAU = PI * 2;
-const solid = (mesh) => { mesh.frustumCulled = false; mesh.layers.enable(1); return mesh; };
+const solid = (mesh, more = {}) => { mesh.frustumCulled = false; mesh.layers.enable(1); return Object.assign(mesh, more); };
 
 /** Hot iron. `heat` 1 is white, 0.7 orange, 0.4 cherry red, 0.2 the blue and violet of cooling, 0 blue black. */
 export const GLSL_IRON = `

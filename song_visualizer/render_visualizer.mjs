@@ -68,7 +68,8 @@ const stopOnError = async () => {
   console.error(errorList.join("\n"));
   process.exit(1);
 };
-await page.goto(pathToFileURL(pageFile).href);
+// a machine that has just started reads the page's files slowly
+await page.goto(pathToFileURL(pageFile).href, {timeout: 180000});
 await Promise.race([pageFailed, page.waitForFunction(() => window.visualizer, null, {timeout: 300000}).catch(() => errorList.push("the page did not start"))]);
 await stopOnError();
 const plan = await page.evaluate(([song, scenes, seed]) => window.visualizer.load(song, scenes, seed), [features, options.scenes, Number(options.seed)])
