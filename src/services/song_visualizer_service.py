@@ -208,7 +208,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("glasshall", "a dive without end through a dark hall of stone arches full of pointed windows of coloured glass, lit from inside, each with its own band of the song; "
                              "in loud parts a held note of light bends through all windows, the stones come apart or all the stone turns to glass"),
                ("steelgills", "a dive without end through a machine that breathes, turbines of dark steel whose fins open and close like gills, heat behind them plays the song; "
-                              "in loud parts the fins race round the rings, the steel glows or sparks fly out of every seam"))
+                              "in loud parts the fins race round the rings, the steel glows or sparks fly out of every seam"),
+               ("foxfire", "a dive without end through a night wood of bent trunks, mushrooms on the bark glow with their own notes, light runs along living threads in the furrows; "
+                           "in loud parts the threads grow over all the wood, every cap blooms in rings of colour or embers fill the furrows"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
