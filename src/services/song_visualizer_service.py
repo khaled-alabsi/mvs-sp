@@ -178,7 +178,11 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("twometals", "a dive without end between a warm and a cold liquid metal that mirror each other and nearly touch, two rows of light run over them against each "
                              "other and play the song; in loud parts the metals melt, change places in waves or glow from inside"),
                ("latexfold", "a dive without end through folds of black wet rubber that mirror long lamps, which play the song; in loud parts the rubber is pulled into "
-                             "threads, it swells until its folds nearly close or light comes through it"))
+                             "threads, it swells until its folds nearly close or light comes through it"),
+               ("glassrings", "a dive without end through rings of thick glass, in each a glowing string of beads that plays the song; in loud parts the glass shivers, "
+                              "frost grows over it or all threads burn"),
+               ("neoncubes", "a dive without end through black cubes with neon edges, every face an equalizer of small lamps, laser beams turn round the place one falls to; "
+                             "in loud parts a fan of lasers opens, the cubes grow teeth or every face lights up"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

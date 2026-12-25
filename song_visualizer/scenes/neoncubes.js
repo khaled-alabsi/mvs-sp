@@ -20,7 +20,7 @@ float relief(vec3 on, float number) {
   float cut = 0.0;
   if (teeth > 0.01) {
     float side = a.x > a.y ? (a.x > a.z ? on.y : on.x) : (a.y > a.z ? on.z : on.x), run = side * 3.0 + time * 0.35 * (mod(number + 0.5, 2.0) < 1.0 ? 1.0 : -1.0);
-    cut += teeth * 0.2 * (abs(fract(run) - 0.5) * 2.0 - 0.5);
+    cut += teeth * 0.16 *(abs(fract(run) - 0.5) * 2.0 - 0.5);
   }
   return cut;
 }
@@ -58,9 +58,14 @@ vec3 matter(Spot s) {
   colour += hot * lamp * (0.012 + (0.34 + 0.9 * flood) * lit + 0.7 * peak * step(0.12, play)) * calm;
 
   // The edges: neon tubes that burn brighter where the kick is
-  float tube = smoothstep(0.93, 0.965, face.z), core = smoothstep(0.95, 0.985, face.z), near = smoothstep(0.72, 0.95, face.z);
-  float burn = 0.28 + 0.5 * mid + 1.6 * s.wave + 0.7 * flood + 0.5 * teeth;
-  colour += (tone * tube * 1.2 + vec3(1.0) * core * 0.35 + tone * near * near * 0.12) * burn * calm;
+  // On a cube close to the eye the tube is thinner, or it stands in the picture as a wide pale bar
+  float slim = 0.05 * smoothstep(0.4, 1.8, thick), tube = smoothstep(0.93 + slim, 0.955 + slim, face.z), core = smoothstep(0.95 + slim * 0.8, 0.985 + slim * 0.3, face.z), near = smoothstep(0.72, 0.95, face.z);
+  float burn = min(0.28 + 0.5 * mid + 1.6 * s.wave + 0.5 * flood, 1.5) * (1.0 - 0.45 * teeth);
+  // The teeth stand out past the cube's own edge, where only their dark lacquer is
+  tube *= smoothstep(1.05, 1.0, face.z);
+  core *= smoothstep(1.03, 1.0, face.z);
+  near *= smoothstep(1.2, 1.0, face.z);
+  colour += (tone * tube * 1.2 + vec3(1.0) * core * mix(0.35, 0.08, smoothstep(0.4, 1.8, thick)) + tone * near * near * 0.12) * burn * calm;
   return mix(tone * 0.05, colour, 0.25 + 0.75 * smoothstep(0.0, 0.8, s.fine));
 }
 
