@@ -41,15 +41,15 @@ export function buildClocktown({renderer, song, random, study = ""}) {
     tower: ({s}) => ({eye: V(4.5 - 0.5 * s, 1.3 + 0.12 * s, 2 + 0.7 * s), to: V(-0.5, 12.5, 47), fov: isTall ? 50 : 56}),
     lane: ({z, s}) => { const at = lane(z + 2.4 * s, 1.6); return {eye: at.setY(1.5), to: lane(z + 2.4 * s + 12, -2.6).setY(3.4), fov: 60}; },
     low: ({z, s}) => { const at = lane(z + 1.6 * s, 2.4); return {eye: at.setY(0.42), to: lane(z + 1.6 * s + 8, -3.2).setY(2.4), fov: 64}; },
-    wall: ({z, s}) => { const at = lane(z + 3.4 * s, 2.9); return {eye: at.setY(3.2), to: lane(z + 3.4 * s + 3.6, -4.3).setY(3.5), fov: isTall ? 58 : 64}; },
+    wall: ({z, s}) => { const at = lane(z + 3.4 * s, 1.9); return {eye: at.setY(2.6), to: lane(z + 3.4 * s + 3.6, -4.3).setY(3.5), fov: isTall ? 58 : 64}; },
     up: ({z, s}) => { const at = lane(z + 1.2 * s, 2.0); return {eye: at.setY(1.1), to: lane(z + 1.2 * s + 7, -3.4).setY(7.5), fov: 66}; },
-    roofs: ({z, s}) => ({eye: V(15 - 0.6 * s, 17.5 - 0.3 * s, z + 2.2 * s), to: V(-5, 4.5, z + 17 + 2.2 * s), fov: 54}),
+    roofs: ({z, s}) => ({eye: lane(z + 2.2 * s, 8 - 0.5 * s).setY(19 - 0.3 * s), to: lane(z + 13 + 2.2 * s, -6).setY(4.5), fov: 58}),
     gables: ({s}) => ({eye: V(3.5 - 0.3 * s, 2.4 + 0.1 * s, 7 + 0.7 * s), to: V(-15, 5.4, 21.5 + 0.3 * s), fov: isTall ? 60 : 66}),
     gables2: ({s}) => ({eye: V(-3.5 + 0.2 * s, 1.0, 34 - 0.9 * s), to: V(-14.5, 5.0, 14), fov: 66}),
     dial: ({s}) => ({eye: V(-5.5 + 0.7 * s, 15.5 + 0.2 * s, 30 + 0.5 * s), to: V(0, 19.4, 44), fov: isTall ? 40 : 42}),
     square: ({s}) => ({eye: V(11 - 0.5 * s, 8.5 - 0.3 * s, 3 + 0.6 * s), to: V(-6, 6.0, 38), fov: 60}),
     fountain: ({s}) => ({eye: V(9.4 - 0.4 * s, 1.2, 13 + 0.25 * s), to: V(-3, 4.8, 28), fov: 58}),
-    sit: ({s}) => ({eye: V(0.5 - 0.25 * s, 1.6 + 0.05 * s, 27.5 - 0.2 * s), to: V(-14.5, 5.2, 22.5), fov: isTall ? 60 : 62}),
+    sit: ({s, odd}) => (odd ? {eye: V(-3.5 - 0.2 * s, 1.1 + 0.05 * s, 4.5 + 0.25 * s), to: V(-14.5, 5.6, 15.5), fov: isTall ? 62 : 66} : {eye: V(0.5 - 0.3 * s, 1.6 + 0.05 * s, 23 - 0.25 * s), to: V(-14.5, 5.0, 14.5), fov: isTall ? 58 : 60}),
     moon0: ({s}) => ({eye: V(5.2 - 0.5 * s, 1.5 + 0.4 * s, 1 + 1.0 * s), to: V(0, 16.5, 46), fov: 66}),
     moon1: ({s}) => ({eye: V(-9 + 1.2 * s, 9.5 + 0.6 * s, 4 + 0.6 * s), to: V(3.0, 19, 46), fov: 64}),
     form0: ({s}) => ({eye: V(6.5 - 0.5 * s, 1.6, 0 + 0.7 * s), to: V(-3.5, 15.0, 46), fov: isTall ? 66 : 70}),
@@ -57,7 +57,7 @@ export function buildClocktown({renderer, song, random, study = ""}) {
     last: ({u}) => ({eye: V(3.2 - 0.6 * u, 16.8, 29.5 + 3.5 * u), to: V(0, 18.75, 44), fov: isTall ? 34 : 31}),
   };
   // the way of the eye that runs with the pack: low through the lane, up over the roofs, and down again
-  const runWay = (s, D) => { const z = -260 + RUN_SPEED * s + 2 * sin(s * 1.3), lift = smooth(0.36 * D, 0.5 * D, s) * (1 - smooth(0.64 * D, 0.76 * D, s)); return V(bendOf(z) + 1.7 * sin(s * 1.9) + 2.5 * lift, 0.85 + 0.35 * sin(s * 3.1) + 15.5 * lift, z); };
+  const runWay = (s, D) => { const z = -260 + RUN_SPEED * s + 2 * sin(s * 1.3), lift = smooth(0.36 * D, 0.5 * D, s) * (1 - smooth(0.64 * D, 0.76 * D, s)); return V(bendOf(z) + 1.2 * sin(s * 1.9) * (1 - lift) + 5 * lift ** 6, 0.95 + 0.35 * sin(s * 3.1) + 18 * lift, z); };
   const shots = [], cut = (from, to, view, extra = {}) => { if (to > from + 0.01) shots.push({from, to, view, z: -150 + floor(random() * 15) * 7, ...extra}); };
   const lastFrom = beatAt(172.7 * share);
   const pool = (t) => { const s = t / share; return s < 39 ? ["lane", "wall", "gables", "low", "up", "dial"] : s < 60 ? ["wall", "gables", "roofs", "lane", "fountain", "low"] : s < 111 ? ["gables", "wall", "square", "low", "up", "gables2", "roofs"] : ["gables2", "wall", "low", "fountain", "roofs", "lane", "gables"]; };
@@ -79,7 +79,7 @@ export function buildClocktown({renderer, song, random, study = ""}) {
     const shot = shots.find((one) => t < one.to) ?? shots.at(-1), s = t - shot.from, u = clamp(s / (shot.to - shot.from)), e = eventAt(t), kind = e?.kind, D = e ? e.to - e.from : 1, age = e ? t - e.from : 0;
     setHour(t);
     let pose, up = V(0, 1, 0);
-    if (kind === "run") { const eye = runWay(age, D), to = runWay(age + 0.55, D), side = runWay(age + 0.3, D).x - runWay(age - 0.3, D).x; to.y = mix(to.y, to.y - 3.2, smooth(0.42 * D, 0.52 * D, age) * (1 - smooth(0.7 * D, 0.8 * D, age))); to.x -= 1.4; pose = {eye, to, fov: 82}; up = V(-0.10 * side, 1, 0).normalize(); } else pose = VIEW[shot.view]({u, s, z: shot.z});
+    if (kind === "run") { const eye = runWay(age, D), to = runWay(age + 0.55, D), side = runWay(age + 0.3, D).x - runWay(age - 0.3, D).x; to.y = mix(to.y, to.y - 3.2, smooth(0.42 * D, 0.52 * D, age) * (1 - smooth(0.7 * D, 0.8 * D, age))); to.x -= 1.4; pose = {eye, to, fov: 82}; up = V(-0.06 * side, 1, 0).normalize(); } else pose = VIEW[shot.view]({u, s, z: shot.z, odd: shots.filter((one) => one.view === shot.view && one.from < shot.from).length % 2 === 1});
     const {eye, to, fov} = pose, hops = beatsUntil(t), way = 7.4 * song.read(song.travelled, t), isSquare = ["gables", "gables2"].includes(shot.view);
 
     // the moon's place: over the right hand roofs, and right behind the tower when it comes down

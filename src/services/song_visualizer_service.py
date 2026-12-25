@@ -264,7 +264,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("sandcastle", "a castle of sand that grows tower by tower on a wide beach, its lit windows play the song, and the sea takes it and gives it back; "
                               "in the loud parts the sea goes out and comes home as one wave, a castle of water rises or all sand winds into a shell"),
                ("woodriver", "a river through a valley cut from one plank of wood, small boats with lights on it, 64 strings over it play the song; "
-                             "in the loud parts the eye falls through the rings of a tree, a guitar rises like a hill or the plank splits over a sea of lights"))
+                             "in the loud parts the eye falls through the rings of a tree, a guitar rises like a hill or the plank splits over a sea of lights"),
+               ("clocktown", "an old town of crooked gables at three at night, a pack of shadows thrown by nothing runs over its moonlit walls; "
+                             "in the loud parts the moon comes down with the pack on it, the eye runs along or one shadow howls over the square"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
