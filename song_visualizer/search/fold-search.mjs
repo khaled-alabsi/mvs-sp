@@ -102,7 +102,7 @@ if (mode === "worlds") {
     if (!circle) continue;
     known[number] = circle;
     writeFileSync(CIRCLES, `// Circles of five worlds for the kit \`foldworld\`, written by search/fold-search.mjs: only neighbours can grow into each other, the last into the first too.\n`
-      + `// The numbers are those of the 40 worlds that \`fold-search.mjs worlds 7 400000 40\` finds, those with a b of \`worlds 11 400000 24 <out> 04\`; a scene takes one circle\nexport const CIRCLES = {\n${Object.entries(known).map(([name, text]) => `${name}: [\n${text}\n],`).join("\n")}\n};\n`);
+      + `// The numbers are those of the 40 worlds that \`fold-search.mjs worlds 7 400000 40\` finds, those with a b of \`worlds 11 400000 24 <out> 04\`, those with a c of \`worlds 23 500000 40 <out> 0123\`; a scene takes one circle\nexport const CIRCLES = {\n${Object.entries(known).map(([name, text]) => `${name}: [\n${text}\n],`).join("\n")}\n};\n`);
   }
 }
 
