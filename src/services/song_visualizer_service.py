@@ -254,7 +254,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("turncoat", "a dive without end over a skin of diamonds that turn over, bright enamel on one side, black thorns with glowing claw marks that play the song on the other; "
                             "in loud parts all turn over in a wave, slats show both sides at once or the enamel melts"),
                ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
-                              "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"))
+                              "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"),
+               ("fireseams", "a dive without end between rings sewn from dark silk and canvas, a storm of fire behind them shines through threads and stitches; "
+                             "in loud parts patches burn through, the seams open or the cloth goes thin as light"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
