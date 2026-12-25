@@ -252,7 +252,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("stonelayers", "a dive without end between worlds cut into slabs of basalt, marble and glass that jerk aside at each kick, ore in them plays the song; "
                                "in loud parts the slabs slide like cards, the ore melts and runs or a strike goes through the stone as a ring"),
                ("turncoat", "a dive without end over a skin of diamonds that turn over, bright enamel on one side, black thorns with glowing claw marks that play the song on the other; "
-                            "in loud parts all turn over in a wave, slats show both sides at once or the enamel melts"))
+                            "in loud parts all turn over in a wave, slats show both sides at once or the enamel melts"),
+               ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
+                              "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

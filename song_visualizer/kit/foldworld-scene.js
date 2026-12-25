@@ -128,7 +128,7 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     uniforms.back.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.turn.axis), -w.turn.angle * deep)).multiplyScalar(small);
     uniforms.goal.value.set(...w.goal);
     uniforms.move_.value.set(...w.move);
-    for (const [name, value] of Object.entries({grow: w.grow, box_: w.box, inner: w.inner, outer: w.outer, flat_: w.flat, big: w.big, kind: w.kind, small, whole: Math.floor(fallen)})) set(name, value);
+    for (const [name, value] of Object.entries({grow: w.grow, box_: w.box, inner: w.inner, outer: w.outer, flat_: w.flat, big: w.big, kind: w.kind, small, whole: Math.floor(fallen), onward})) set(name, value);
 
     // The wave of the last kick runs from the large to the small
     const kick = kickList.findLast((item) => item.t <= t);

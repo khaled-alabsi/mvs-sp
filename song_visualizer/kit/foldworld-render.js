@@ -5,7 +5,7 @@ import {buildStage} from "./stage.js";
 import {FOLD_FORMS, FOLD_MAIN} from "./foldworld-forms.js";
 
 const STRIP_PIXELS = 1920 * 90;           // one draw call marches no more than this
-const NUMBER_NAMES = ["time", "bass", "mid", "high", "beat", "lens", "wake", "blaze", "hue", "grow", "box_", "inner", "outer", "flat_", "big", "small", "whole", "kind",
+const NUMBER_NAMES = ["time", "bass", "mid", "high", "beat", "lens", "wake", "blaze", "hue", "grow", "box_", "inner", "outer", "flat_", "big", "small", "whole", "onward", "kind",
                       "waveAt", "waveOn", "tagWide"];
 
 // The name, that glows in the small plate

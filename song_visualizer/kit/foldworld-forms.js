@@ -9,7 +9,7 @@ uniform float bands[64];
 uniform float grow, box_, inner, outer, flat_, big;       // the numbers of a step, as in foldworld-math.js
 uniform vec3 move_, goal;
 uniform mat3 turned_, back;               // the turn of a step; what turns and shrinks the eye's place to where it is within the present step
-uniform float small, whole;               // the size of the eye's world in the whole, how many steps the eye has gone
+uniform float small, whole, onward;       // the size of the eye's world in the whole, how many steps the eye has gone, how far it is within the present one
 uniform int kind;
 uniform vec3 events;                      // how far each of the three events is on, 0 to 1
 uniform float waveAt, waveOn;             // where the wave of the last kick is, counted in steps, and how strong
@@ -52,6 +52,8 @@ float map(vec3 x, float pixel) {
     vec3 a = abs(z);
     float one = kind == 0 ? length(z) - big : kind == 1 ? length(a.xy) - big * 0.55 : kind == 2 ? max(a.x, max(a.y, a.z)) - big * 0.8
               : kind == 3 ? length(vec2(length(a.xy) - big * 1.3, a.z)) - big * 0.32 : max(a.z - big * 0.16, length(a.xy) - big * 2.4);
+    // In a world that grows slowly the last form is still large enough to be seen: it grows out of nothing while the eye goes one step, or it would pop up at each hand-over
+    if (i == 25) one += big * 1.4 * (1.0 - onward);
     float number = float(i) + whole;
     // The relief ends where it would be smaller than a pixel
     if (one * unit_ < 0.3 * big * unit_ + d) one += big * relief(z / big, number) * clamp(0.15 * big * unit_ / pixel - 0.5, 0.0, 1.0);
