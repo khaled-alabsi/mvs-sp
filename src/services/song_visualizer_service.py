@@ -182,7 +182,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("glassrings", "a dive without end through rings of thick glass, in each a glowing string of beads that plays the song; in loud parts the glass shivers, "
                               "frost grows over it or all threads burn"),
                ("neoncubes", "a dive without end through black cubes with neon edges, every face an equalizer of small lamps, laser beams turn round the place one falls to; "
-                             "in loud parts a fan of lasers opens, the cubes grow teeth or every face lights up"))
+                             "in loud parts a fan of lasers opens, the cubes grow teeth or every face lights up"),
+               ("dubdiscs", "a dive without end between discs that stand behind discs, each an old screen of small lamps in rings that play the song, with warm static and circles of light "
+                            "that run outward like an echo; in loud parts the discs swell, static storms over them or they glow from inside"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
