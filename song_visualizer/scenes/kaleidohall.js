@@ -274,7 +274,7 @@ export function buildKaleidohall({renderer, song, random, study = ""}) {
 
     if (t >= endFrom) {
       setWalls(5, 0);
-      set("plain", smooth(endFrom, endFrom + 2.5, t));
+      set("plain", 0.02 + 0.98 * smooth(endFrom + 0.5, endFrom + 8, t));
       set("own", 1);
       aimEnd(t);
       set("wake", smooth(song.seconds, song.seconds - 1.8, t));
