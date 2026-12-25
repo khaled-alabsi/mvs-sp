@@ -202,7 +202,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("combjelly", "a dive without end between living bodies of clear jelly in black water, rainbows of light beat along rows of small combs that play the song, one sees through each body; "
                              "in loud parts static crackles over all, rings of pressure run through the deep or only the combs burn"),
                ("eyelattice", "a dive without end between balls whose skin is one ornament of eyes, they wake one after another, each opens with its own note and turns to the viewer; "
-                              "in loud parts all of them stare, a blink rolls over the whole world or rings run out of the pupils as in a trance"))
+                              "in loud parts all of them stare, a blink rolls over the whole world or rings run out of the pupils as in a trance"),
+               ("handdrums", "a dive without end between great drums whose skins are covered with painted hands, each lights up with its own note, sand on the skins jumps into standing waves; "
+                             "in loud parts all hands clap in two crossing rhythms, the sand burns or the skins glow from inside"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
