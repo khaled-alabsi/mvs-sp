@@ -1,21 +1,21 @@
-// A flight without end through a city that is a body, for any song: a Mandelbox of huge pierced shells of bone, copper and green stone that fold
-// into each other, move on the bass and breathe. A paper lantern leads the way, and light runs along the folds on every kick. In some parts the
-// way is a spine of 64 ribs that play the song. In the loudest stretches, in an order picked by chance: the whole city unfolds and folds itself
-// anew, the walls open to a hall where a folded heart beats, or toothed jaws shut one after the other behind the fleeing eye. At the end the
-// city stands still, and only the lantern burns before a copper plate. All of it is found from the song's own analysis.
+// One flight without a cut or an end through a city that is a body, for any song: a Mandelbox of huge pierced shells of bone, copper and green stone
+// that fold into each other, move on the bass and breathe. A paper lantern leads the way, and light runs along the folds on every kick. In some
+// parts a spine of 64 ribs that play the song grows round the way. In the loudest stretches, in an order picked by chance: the whole city unfolds and
+// folds itself anew, the walls open to a hall and the way bends round a folded heart that beats, or toothed jaws chew ahead and tear open right
+// before the eye. At the end the city stands still, and only the lantern burns before a copper plate with the name.
 import * as THREE from "three";
 import {buildCity} from "../kit/boxbeast-render.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 
 const STEPS = 30;                 // of the way's table, in a second
 const EVENT_S = 12;
-const VIEW_BEATS = 16;
+const LOOK_BEATS = 24;            // from one way of looking to the next
 const CELL = 1.2;                 // half of a mirrored cell; it never changes, or the whole city would slide past the eye
 const WANDER = 0.12;
 const NAME_AHEAD = 0.95;
-const VIEW_ORDER = ["ahead", "left", "ahead", "back", "right", "up"];
-const VIEWS = {ahead: {turn: 0, lift: 0, lens: 0.82}, left: {turn: 0.85, lift: 0.12, lens: 0.85}, right: {turn: -0.8, lift: -0.15, lens: 0.85}, back: {turn: Math.PI, lift: 0, lens: 0.85},
-               up: {turn: 0.35, lift: 0.75, lens: 0.9}, spine: {turn: 0.22, lift: 0.14, lens: 0.95}};
+// turn: aside, lift: up. Each is grown into over its whole time
+const LOOKS = [{turn: 0, lift: 0, lens: 0.82}, {turn: 0.42, lift: 0.1, lens: 0.86}, {turn: 0.05, lift: -0.12, lens: 0.94}, {turn: -0.42, lift: -0.05, lens: 0.84}, {turn: 0.15, lift: 0.36, lens: 0.9}];
+const SPINE_LOOK = {turn: 0.2, lift: 0.14, lens: 0.95};
 const EVENT_ORDERS = [["unfold", "heart", "jaws"], ["heart", "jaws", "unfold"], ["jaws", "unfold", "heart"], ["unfold", "jaws", "heart"], ["heart", "unfold", "jaws"], ["jaws", "heart", "unfold"]];
 // The scale of the folds and where in the box the cell is cut out: each a city of its own
 const POSTURES = [[2.8, 0.2, 0.2, 0.2], [2.8, 0.45, 0.35, 0.3], [2.62, 0.4, 0.4, 0.4], [2.8, 0.05, 0.4, 0.2], [2.95, 0.4, 0.35, 0.4], [2.72, 0.25, 0.1, 0.45], [2.85, 0.35, 0.2, 0.05]];
@@ -38,7 +38,7 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
   const eventOrder = EVENT_ORDERS[Math.floor(random() * EVENT_ORDERS.length)];
   const firstHour = Math.floor(random() * HOURS.length);
   const firstPosture = Math.floor(random() * POSTURES.length);
-  const firstView = Math.floor(random() * VIEW_ORDER.length);
+  const firstLook = Math.floor(random() * LOOKS.length);
   uniforms.cell.value.set(CELL, CELL, CELL * 1.3);
   uniforms.wayFrom.value.set(CELL, CELL);
   set("wander", WANDER);
@@ -61,17 +61,18 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
   // The parts of middling loudness lie on the spine
   const isSpine = song.parts.map((part, place) => place > 0 && place % 3 === 1 && part.t < endFrom - 1);
 
-  // 2. The flight: slow where the song is quiet, fast where it is loud, a push on every kick, a halt before the heart
+  const spineList = song.parts.filter((_, place) => isSpine[place]).map((item) => ({from: item.t, to: endOf(song.parts.indexOf(item))}));
+  const inEvent = (t) => Math.max(0, ...eventList.map(({from, to}) => smooth(from - 1.4, from, t) * smooth(to + 1.4, to, t)));
+  const ribsAt = (t) => Math.max(0, ...spineList.map(({from, to}) => smooth(from - 0.4, from + 1.2, t) * smooth(to + 0.4, to - 1.2, t))) * (1 - inEvent(t));
+
+  // 2. The flight: slow where the song is quiet, fast where it is loud, a push on every kick, slowest beside the heart. It never stands still before the end
   const heartEvent = eventList.find((event) => event.kind === "heart");
   const wayList = [2];
   for (let step = 1; step <= song.seconds * STEPS + STEPS; step += 1) {
     const t = step / STEPS;
-    let speed = 0.16 + smooth(0.2, 0.8, clamp(song.read(song.intensity, t))) * 0.5;
-    if (t < entryAt) speed = 0.16;
-    const event = eventList.find((item) => t >= item.from && t < item.to);
-    if (event?.kind === "jaws") speed = 1.35;
-    if (event?.kind === "unfold") speed = 0.22;
-    if (event?.kind === "heart") speed = 0;
+    let speed = 0.2 + smooth(0.2, 0.8, clamp(song.read(song.intensity, t))) * 0.48;
+    if (t < entryAt) speed = 0.18;
+    for (const {kind, from, to} of eventList) speed = mix(speed, {jaws: 1.35, unfold: 0.3, heart: 0.24}[kind], smooth(from - 0.5, from + 1.2, t) * smooth(to + 0.5, to - 1.2, t));
     speed *= smooth(endFrom + 3, endFrom - 0.5, t);
     wayList.push(wayList.at(-1) + speed / STEPS);
   }
@@ -80,26 +81,24 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
     let pushed = 0;
     for (const kick of kickList) {
       if (kick.t > t) break;
-      if (kick.t > entryAt && kick.t < endFrom && !(heartEvent && kick.t > heartEvent.from && kick.t < heartEvent.to)) pushed += kick.s * 0.05 * (1 - Math.exp(-(t - kick.t) * 9));
+      if (kick.t > entryAt && kick.t < endFrom) pushed += kick.s * (heartEvent && kick.t > heartEvent.from && kick.t < heartEvent.to ? 0.01 : 0.045) * (1 - Math.exp(-(t - kick.t) * 9));
     }
     return mix(wayList[step], wayList[step + 1], t * STEPS - step) + pushed;
   };
   const nameZ = wayAt(song.seconds) + NAME_AHEAD;
-  const hallZ = heartEvent ? wayAt(heartEvent.from) + 0.4 : -99;
+  const hallZ = heartEvent ? wayAt(heartEvent.to - 2) : -99;
 
-  // 3. The views, a new one every sixteen beats and at the start of a part
-  const viewList = [];
-  pulseList.filter((_, number) => number % VIEW_BEATS === 0).forEach(({t}) => {
-    if (t < entryAt + 2 || t > endFrom - 3) return;
-    if (eventList.some(({from, to}) => t + 3 > from && t < to + 2)) return;
-    viewList.push({t, name: VIEW_ORDER[(firstView + viewList.length) % VIEW_ORDER.length]});
-  });
-  viewList.push({t: 0, name: "ahead"}, {t: snapTo(entryAt * 0.5), name: "left"}, {t: entryAt, name: "ahead"}, {t: snapTo(endFrom), name: "ahead"});
-  for (const {from, to, kind} of eventList) {
-    const middle = snapTo((from + to) / 2);
-    viewList.push({t: from, name: kind === "jaws" ? "back" : "ahead"}, {t: middle, name: kind === "unfold" ? "right" : kind === "jaws" ? "back" : "ahead"}, {t: to, name: "ahead"});
+  // 3. The ways of looking, each grown out of the one before it
+  const lookList = [{t: 0, ...LOOKS[0]}, {t: entryAt, ...LOOKS[firstLook]}];
+  for (let number = pulseList.findIndex(({t}) => t >= entryAt) + LOOK_BEATS; pulseList[number]?.t < endFrom - 8; number += LOOK_BEATS) {
+    lookList.push({t: pulseList[number].t, ...LOOKS[(firstLook + lookList.length - 1) % LOOKS.length]});
   }
-  viewList.sort((one, two) => one.t - two.t);
+  lookList.push({t: endFrom, ...LOOKS[0]}, {t: song.seconds + 2, ...LOOKS[0]});
+  const mixLook = (one, two, share) => ({turn: mix(one.turn, two.turn, share), lift: mix(one.lift, two.lift, share), lens: mix(one.lens, two.lens, share)});
+  const lookAt = (t) => {
+    const place = clamp(lookList.findLastIndex((item) => item.t <= t), 0, lookList.length - 2);
+    return mixLook(lookList[place], lookList[place + 1], smooth(lookList[place].t, lookList[place + 1].t, t));
+  };
 
   const eye = new THREE.Vector3();
   const goal = new THREE.Vector3();
@@ -144,8 +143,13 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
     fold[1] += 0.03 * Math.sin(t * 0.31) + 0.035 * bass;
     fold[2] += 0.03 * Math.sin(t * 0.23 + 2) + 0.03 * beat;
     fold[3] += 0.03 * mid;
-    let ribs = isSpine[part] && !event ? 1 : 0;
-    let lens = 1, shut = 0, hall = 0;
+    const ribs = ribsAt(t);
+    const z = wayAt(t);
+    const past = z - hallZ;
+    let lens = 1;
+    let shut = 0;
+    // The hall opens before the eye and closes once the eye has left it
+    const hall = heartEvent ? 1.55 * smooth(heartEvent.from - 1, heartEvent.from + 2, t) * smooth(3.4, 2, past) : 0;
     if (event?.kind === "unfold") {
       // On every second beat the whole city folds itself into its next posture, all its plates at once, and at the end it is back in its own
       const beats = beatNumber - pulseList.findIndex((pulse) => pulse.t >= event.from - 0.02);
@@ -158,23 +162,23 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
       else postureOf(jump).forEach((value, i) => { fold[i] = mix(value, own[i], smooth(0.94, 1, share)); });
       lens = mix(1, 1.2, smooth(0, 0.2, share) * smooth(1, 0.85, share));
     } else if (event?.kind === "jaws") {
-      shut = smooth(0, 0.06, share) * smooth(1, 0.97, share);
-      lens = 1.12;
-    } else if (event?.kind === "heart") hall = 1.55 * smooth(0, 0.08, share) * smooth(1, 0.93, share);
+      shut = smooth(0, 0.14, share) * smooth(1, 0.88, share);
+      lens = mix(1, 1.12, shut);
+    }
     uniforms.posture.value.set(fold[0], 1, 0.25, 0);
     uniforms.shift.value.set(fold[1], fold[2], fold[3]);
     set("ribsOn", ribs);
     set("shut", shut);
     set("hall", hall);
     set("hallZ", hallZ);
-    set("wide", event?.kind === "jaws" ? 0.5 : ribs ? 0.62 : 0.3);
+    set("wide", mix(mix(0.3, 0.62, ribs), 0.5, shut));
 
     // The light on the kicks: it starts at the eye and runs both ways along the folds
     const kick = kickList.findLast((item) => item.t <= t);
     const since = kick ? t - kick.t : 9;
     set("waveOn", kick && kick.t > entryAt * 0.5 && t < endFrom + 1 ? kick.s * Math.exp(-since * 1.8) : 0);
     set("waveAt", 0.3 + since * 7);
-    set("waveFrom", hall ? hallZ : wayAt(t - since));
+    set("waveFrom", event?.kind === "heart" ? hallZ : wayAt(t - since));
     let blaze = 0;
     for (const at of [entryAt, ...eventList.flatMap(({from, to}) => [from, to])]) if (t >= at && t < at + 3) blaze += 1.3 * Math.exp(-(t - at) * 2);
     set("blaze", blaze);
@@ -186,25 +190,25 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
     set("wake", smooth(song.seconds, song.seconds - 1.4, t) * smooth(-0.6, 1, t));
 
     // The camera
-    const view = viewList.findLast((item) => item.t <= t) ?? viewList[0];
-    const chosen = ribs && view.name !== "back" ? VIEWS.spine : VIEWS[view.name];
-    const z = wayAt(t);
+    const chosen = mixLook(mixLook(lookAt(t), SPINE_LOOK, ribs), LOOKS[0], shut);
     set("eyeZ", z);
+    // In the hall the way bends round the heart, and the eye looks at it until it is beside it
+    const near = hall > 0 ? Math.exp(-Math.pow(past / 1.15, 2)) : 0;
+    const seen = hall > 0 ? smooth(heartEvent.from, heartEvent.from + 2.5, t) * smooth(1.0, -0.25, past) : 0;
     eye.copy(middleAt(z));
-    if (ribs) eye.y -= 0.14;
-    const slow = t - view.t;
-    const turn = chosen.turn * (chosen.turn === Math.PI ? 1 : 1 - 0.18 * smooth(0, 7, slow)) + 0.07 * Math.sin(t * 0.37);
+    eye.x += 1.08 * near;
+    eye.y += 0.2 * near - 0.14 * ribs;
+    const turn = chosen.turn + 0.07 * Math.sin(t * 0.37);
     const lift = chosen.lift + 0.05 * Math.sin(t * 0.29);
-    goal.set(eye.x + Math.sin(turn) * Math.cos(lift), eye.y + Math.sin(lift), z + Math.cos(turn) * Math.cos(lift));
-    if (Math.abs(chosen.turn) < 0.01) goal.lerp(middleAt(z + 1), 0.6);
-    if (hall > 0 && share > 0.03) {
-      // Round the heart, nearer with each bar
-      const round = share * 4.2 - 1.6;
-      const far = mix(1.75, 1.25, smooth(0.1, 0.9, share)) * (isTall ? 1.15 : 1) * mix(0.75, 1, smooth(0.03, 0.12, share));
-      goal.copy(middleAt(hallZ));
-      eye.set(goal.x + Math.sin(round) * far * 0.8, goal.y + 0.35 * Math.sin(share * 5), goal.z - Math.cos(round) * far);
+    const gaze = new THREE.Vector3(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift));
+    gaze.lerp(middleAt(z + 1).sub(middleAt(z)).normalize(), 0.45);
+    if (seen > 0) {
+      const toHeart = middleAt(hallZ).sub(eye);
+      toHeart.z = Math.max(toHeart.z, 0.3 * Math.abs(toHeart.x));
+      gaze.normalize().lerp(toHeart.normalize(), seen);
     }
-    set("lens", chosen.lens * lens * (isTall ? 1.4 : 1));
+    goal.copy(eye).add(gaze.normalize());
+    set("lens", mix(chosen.lens * lens, 0.95, seen) * (isTall ? 1.4 : 1));
     point(0.1 * Math.sin(t * 0.19));
 
     // The lantern and the strong lamp, both in the picture's own direction
@@ -214,9 +218,8 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
     const swung = 0.06 * Math.sin(t * 1.3);
     uniforms.lantern.value.copy(eye).addScaledVector(ahead, 0.85).addScaledVector(right, (isTall ? 0.12 : 0.27) + swung).addScaledVector(above, -0.13 + 0.03 * Math.sin(t * 0.9) + 0.02 * beat);
     set("lanternWide", 0.042);
-    if (hall > 0) uniforms.lampAt.value.copy(eye).addScaledVector(right, -0.7).addScaledVector(above, 0.8);
-    else uniforms.lampAt.value.copy(eye).addScaledVector(ahead, 0.95).addScaledVector(right, -0.24).addScaledVector(above, 0.2);
-    set("nameZ", t > endFrom - 6 ? nameZ : 0);
+    uniforms.lampAt.value.copy(eye).addScaledVector(ahead, mix(0.95, 0, seen)).addScaledVector(right, mix(-0.24, -0.6, seen)).addScaledVector(above, mix(0.2, 0.6, seen));
+    set("nameZ", t > endFrom - 12 ? nameZ : 0);
     if (t > endFrom) uniforms.lantern.value.lerp(middleAt(nameZ).add(new THREE.Vector3(isTall ? 0.02 : -0.02, 0.21, -0.14)), smooth(endFrom, endFrom + 3, t));
     if (study === "near") set("lanternWide", 0);
     city.render(t, beat * 0.12);
@@ -224,5 +227,5 @@ export function buildBoxbeast({renderer, song, random, study = ""}) {
 
   const round = (value) => +value.toFixed(2);
   return {draw, facts: () => ({way: round(wayAt(song.seconds)), entry: round(entryAt), end: round(endFrom), events: eventList.map(({kind, from, to}) => [kind, round(from), round(to)]),
-                              spine: song.parts.filter((_, place) => isSpine[place]).map((part) => round(part.t)), views: viewList.map(({t, name}) => `${round(t)} ${name}`).join(", ")})};
+                              spine: spineList.map(({from, to}) => [round(from), round(to)]), looks: lookList.map(({t}) => round(t))})};
 }

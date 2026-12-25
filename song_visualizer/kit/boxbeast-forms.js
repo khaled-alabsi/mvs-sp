@@ -78,10 +78,11 @@ float map(vec3 p, float pixel) {
   float room = wide + hall * smoothstep(2.6, 0.4, abs(p.z - hallZ));
   float d = max(city(p, pixel), (room - r) * 0.85);
   if (shut > 0.0) {
-    // Jaws: toothed plates across the way that close behind the eye, one after the other
+    // Jaws: toothed plates across the way, nearly shut ahead, that chew on the beat and tear open one after the other right before the eye
     float number = floor(p.z / ${RIB_STEP.toFixed(3)} + 0.5), dz = p.z - number * ${RIB_STEP.toFixed(3)};
     float about = atan(off.y, off.x) + number * 0.45;
-    float open_ = room * mix(1.15, 0.05, shut * smoothstep(-0.25, -1.9, number * ${RIB_STEP.toFixed(3)} - eyeZ));
+    float chewed = 0.3 + 0.3 * beat * mod(number, 2.0);
+    float open_ = room * mix(1.15, chewed, shut * smoothstep(0.45, 1.5, number * ${RIB_STEP.toFixed(3)} - eyeZ));
     float tooth = abs(fract(about * 1.7507) - 0.5) * 2.0;                 // eleven teeth
     float plate = max(open_ + 0.16 * tooth * (1.0 - tooth * 0.3) - r, abs(dz + 0.12 * (r - open_)) - 0.018 - 0.03 * clamp(r - open_, 0.0, 1.0)) * 0.55;
     plate = max(plate, r - 1.5);
@@ -114,9 +115,11 @@ float map(vec3 p, float pixel) {
     if (one < d) { d = one; met = 1.0; ribNumber = number; ribRound = round_; }
   }
   if (hall > 0.02) {
-    vec3 v = p - vec3(wayAt(hallZ), hallZ);
+    // It grows with its hall
+    float full = clamp(hall / 1.3, 0.05, 1.0);
+    vec3 v = (p - vec3(wayAt(hallZ), hallZ)) / full;
     float far = length(v) - 1.0;
-    float one = far > 0.3 ? far : heart(v);
+    float one = (far > 0.3 ? far : heart(v)) * full;
     if (one < d) { d = one; met = 3.0; }
   }
   if (lanternWide > 0.0) {
