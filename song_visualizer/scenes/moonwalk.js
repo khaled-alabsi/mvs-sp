@@ -143,8 +143,8 @@ export function buildMoonwalk({renderer, song, random, study}) {
   };
   const UP = V(0, 1, 0);
   const plus = (base, ...parts) => parts.reduce((sum, [way, far]) => sum.addScaledVector(way, far), base.clone());
-  // the print that lands at a moment
-  const printAt = (t) => steps.find((one) => one.t >= t - 0.05) ?? steps.at(-1);
+  // the newest print at a moment
+  const printAt = (t) => steps.findLast((one) => one.t <= t + 0.05) ?? steps[0];
   const earthFlat = V(EARTH_WAY.x, 0, EARTH_WAY.z).normalize(), earthSide = V(-earthFlat.z, 0, earthFlat.x);
 
   // every view gives the eye, the aim and the lens; `s` runs 0 to 1 while it lasts, `a` and `b` are its own two draws
@@ -279,7 +279,7 @@ export function buildMoonwalk({renderer, song, random, study}) {
       let fov = view.fov;
       if (lens.isTall) {
         // the tall shape stands further off and looks further down its own length: ground below, sky above
-        eye.sub(aim).multiplyScalar(key === "macro" ? 1.12 : 1.22).add(aim);
+        eye.sub(aim).multiplyScalar({macro: 1.12, name: 1.75, shoes: 1.45}[key] ?? 1.22).add(aim);
         fov += 14;
       }
       // the eye never sinks into the ground
@@ -304,7 +304,7 @@ export function buildMoonwalk({renderer, song, random, study}) {
       const calm = along(t);
       ground.update(t, {beat, bands, walker: calm.at, bass});
       const high = size.y / Math.tan((fov * Math.PI) / 360) / 2;
-      prints.update(t, {beat, tint: color.copy(mood.sky).lerp(new THREE.Color(0xffffff), 0.6).getHex(), high});
+      prints.update(t, {beat, tint: color.copy(mood.sky).lerp(new THREE.Color(0xffffff), 0.6).getHex(), high, eye});
       things.update(t, {bands, beat, guest: event ? null : shot.guest, walker: calm.at, way: walker.way, high});
 
       camera.position.copy(eye);

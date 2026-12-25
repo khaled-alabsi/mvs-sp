@@ -3,6 +3,7 @@
 // then does something: a light goes on, a spring wells up, a flower of glass grows, a tiny sea stirs.
 import * as THREE from "three";
 import {V, paint, spot, surface, tube} from "./campervan-stuff.js";
+import {giveDust, giveGlow} from "./moonwalk-ground.js";
 import {clamp, mix, smooth} from "./song.js";
 
 // the print's length in the world
@@ -97,7 +98,9 @@ function outline(x, z) {
 export function printShape(mirror) {
   const geometry = surface(70, 110, (u, v) => {
     const x = mix(-0.75, 0.75, u), z = mix(-1.25, 1.25, v), s = outline(x, z);
-    const y = s < 0 ? 0.035 + 0.105 * smooth(-0.11, 0, s) : 0.14 * Math.exp(-((s / 0.11) ** 2)) - 0.09 * smooth(0.12, 0.3, s);
+    // the ridge is low and torn, as thrown up dust is, and runs out flat into the ground
+    const torn = 1 + 0.35 * Math.sin(x * 23 + Math.sin(z * 17) * 2) * Math.sin(z * 19 + 1);
+    const y = s < 0 ? 0.012 + 0.062 * smooth(-0.09, 0, s) : 0.074 * Math.exp(-((s / 0.075) ** 2)) * torn - 0.07 * smooth(0.08, 0.3, s);
     return V(x * mirror, y, z);
   });
   // turned over in x, the surface runs the other way round: then its faces are turned to look up again
@@ -130,7 +133,7 @@ const paintSole = () => paint((pen, random, w, h) => {
 export function buildPrints(stuff, scene, steps, height, normal, random) {
   const group = new THREE.Group();
   scene.add(group);
-  const dust = new THREE.MeshStandardMaterial({color: 0xc4bcd0, vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+  const dust = giveDust(new THREE.MeshStandardMaterial({color: 0x9a92aa, vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}), 0);
   const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), up = V(0, 1, 0), colour = new THREE.Color();
   // the frame of each print on its ground
   const frames = steps.map((one) => {
@@ -167,7 +170,7 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
         me = own;
         age = time - own.x;
         vec3 p = position * (age < 0.0 ? 0.0 : 1.0);
-        p.y += 0.12;
+        p.y += 0.05;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `uniform float time, beat, power; uniform sampler2D sole; varying vec2 at; varying vec3 hue; varying vec4 me; varying float age;
@@ -178,7 +181,12 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
         float inside = shape.r, rim = shape.g;
         if (me.y > 0.5 && me.y < 1.5) inside *= 0.7 + 0.5 * sin(length(at - 0.5) * 46.0 - time * 7.0);
         if (me.y > 2.5) inside *= 0.6 + 0.6 * sin(at.y * 30.0 + sin(at.x * 11.0 + time * 1.7) * 2.0 - time * 2.6);
-        vec3 colour = hue * (inside * 0.55 + rim * 0.95) * level * power;
+        // light like a deep liquid: veins that wander in it, dark between them, brightest under the edge
+        vec2 q = at * vec2(9.0, 15.0) + me.w * 40.0;
+        float veins = 0.0;
+        for (int n = 1; n < 4; n++) { q += vec2(sin(q.y * 1.1 + time * 0.7), cos(q.x * 1.3 - time * 0.6)) * 0.8; veins += (1.0 / float(n)) * pow(1.0 - abs(sin(q.x + q.y * 0.6)), 5.0); }
+        inside *= 0.22 + 1.05 * veins;
+        vec3 colour = mix(hue, hue.brg, 0.25 * veins) * (inside * 0.7 + rim * 0.75) * level * power;
         // the moment it presses itself in, it flashes
         colour += vec3(1.0, 0.95, 0.85) * (inside + rim) * exp(-age * 7.0) * 0.8;
         gl_FragColor = vec4(colour, 1.0);
@@ -216,7 +224,7 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
         p.y = max(position.y, position.y + fly.y * age - 0.75 * age * age);
         vec4 seen = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * seen;
-        gl_PointSize = fade <= 0.0 ? 0.0 : min(14.0, (0.05 + born.y * 0.07) * high / max(1.0, -seen.z));
+        gl_PointSize = fade <= 0.0 ? 0.0 : min(high * 0.012, (0.035 + born.y * 0.05) * high / max(1.0, -seen.z));
       }`,
     fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying float fade, mine;
       void main() {
@@ -233,7 +241,7 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
     return V(a * wide, v * 1.05 - a * a * 0.1, Math.sin(v * 2.1) * 0.5 - a * a * wide * 0.6);
   });
   const flowers = steps.map((one, n) => n).filter((n) => steps[n].act === 2);
-  const glass = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, emissive: 0x7a2868, emissiveIntensity: 0.55, side: THREE.DoubleSide, envMapIntensity: 1.6});
+  const glass = giveGlow(new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.85, side: THREE.DoubleSide, envMapIntensity: 1.6}), 0.12, 0.8);
   const PETALS = 11;
   const petals = new THREE.InstancedMesh(petal, glass, flowers.length * PETALS);
   const hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshBasicMaterial({color: 0xffe0a0}), flowers.length);
@@ -253,8 +261,9 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
   const lamps = steps.map((one, n) => n).filter((n) => steps[n].act === 0);
   const beam = new THREE.CylinderGeometry(0.3, 0.75, 4.5, 24, 1, true).translate(0, 2.25, 0);
   const beams = new THREE.InstancedMesh(beam, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: "varying float up; void main() { up = position.y / 4.5; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
-    fragmentShader: "varying float up; void main() { gl_FragColor = vec4(vec3(1.0, 0.68, 0.3) * pow(clamp(1.0 - up, 0.0, 1.0), 2.0) * 0.2, 1.0); }"}), lamps.length);
+    // the light is thick in its middle and has no edge
+    vertexShader: "varying float up; varying vec3 n, away; void main() { up = position.y / 4.5; vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0); away = seen.xyz; n = mat3(modelViewMatrix) * mat3(instanceMatrix) * normal; gl_Position = projectionMatrix * seen; }",
+    fragmentShader: "varying float up; varying vec3 n, away; void main() { float full = pow(abs(dot(normalize(n), normalize(away))), 3.0); gl_FragColor = vec4(vec3(1.0, 0.68, 0.3) * pow(clamp(1.0 - up, 0.0, 1.0), 2.0) * 0.30 * full, 1.0); }"}), lamps.length);
   const orbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshBasicMaterial({color: new THREE.Color(0xffd080).multiplyScalar(1.4)}), lamps.length);
   beams.frustumCulled = orbs.frustumCulled = false;
   group.add(beams, orbs);
@@ -272,7 +281,7 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
     const points = Array.from({length: 17}, (_, i) => { const s = i / 16; return start.clone().lerp(end, s).add(V(0, b.jump * 4 * s * (1 - s), 0)); });
     const copies = [0, 1, 2].map((copy) => {
       const lifted = points.map((point, i) => point.clone().add(V(0, copy * 1.1 * Math.sin((Math.PI * i) / 16), 0)));
-      const mesh = new THREE.Mesh(tube(lifted, copy ? 0.035 : 0.07, 5, 48), new THREE.MeshBasicMaterial({color: ACT_COLOURS[(b.act + copy) % 4], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+      const mesh = new THREE.Mesh(tube(lifted, copy ? 0.022 : 0.042, 5, 48), new THREE.MeshBasicMaterial({color: ACT_COLOURS[(b.act + copy) % 4], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
       group.add(mesh);
       return mesh;
     });
@@ -280,7 +289,7 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
   }
 
   return {group, frames, petal, glass,
-    update(t, {beat, tint, high}) {
+    update(t, {beat, tint, high, eye}) {
       uniforms.time.value = grainUniforms.time.value = t;
       uniforms.beat.value = beat;
       grainUniforms.high.value = high;
@@ -290,7 +299,8 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
           const age = t - steps[n].t, frame = frames[n];
           if (age < 0) { mesh.setMatrixAt(k, nothing); return; }
           // it presses itself in: a ridge that rises out of the flat and settles
-          const press = smooth(0, 0.16, age) * (1 + Math.exp(-age * 6) * 1.3);
+          // (never quite flat: a shape of no height has no light of its own and shows as a white card)
+          const press = Math.max(0.05, smooth(0, 0.16, age)) * (1 + Math.exp(-age * 6) * 1.3);
           mesh.setMatrixAt(k, at.compose(frame.spot, frame.turn, V(1, press, frame.long)));
         });
         mesh.instanceMatrix.needsUpdate = true;
@@ -310,12 +320,13 @@ export function buildPrints(stuff, scene, steps, height, normal, random) {
       });
       springs.forEach((n, k) => {
         const age = t - steps[n].t - 0.2, frame = frames[n];
-        const on = age < 0 ? 0 : smooth(0, 0.7, age);
+        // a spring right before the eye keeps its water low, or its drops fill the picture
+        const on = age < 0 ? 0 : smooth(0, 0.7, age), wet = on * smooth(5, 10, frame.spot.distanceTo(eye));
         domes.setMatrixAt(k, on ? at.compose(frame.spot, bend.identity(), V(on, on * (0.6 + 0.3 * Math.sin(t * 5 + k) + beat * 0.4), on)) : nothing);
         for (let d = 0; d < DROPS; d += 1) {
           const share = (t * 0.55 + d / DROPS) % 1, a = d * 2.4 + k;
           const out = share * (0.5 + (d % 3) * 0.28), up = 4 * share * (1 - share) * (1.5 + (d % 4) * 0.35 + beat * 0.5);
-          drops.setMatrixAt(k * DROPS + d, on ? at.compose(V(frame.spot.x + Math.cos(a) * out, frame.spot.y + up * on, frame.spot.z + Math.sin(a) * out), bend.identity(), V(on, on, on)) : nothing);
+          drops.setMatrixAt(k * DROPS + d, wet > 0.01 ? at.compose(V(frame.spot.x + Math.cos(a) * out, frame.spot.y + up * wet, frame.spot.z + Math.sin(a) * out), bend.identity(), V(wet, wet, wet)) : nothing);
         }
         for (let r = 0; r < 2; r += 1) {
           const share = (t * 0.6 + r * 0.5) % 1;

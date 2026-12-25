@@ -6,6 +6,69 @@ import {clamp, mix, smooth} from "./song.js";
 
 export const EARTH_WAY = V(-0.22, 0.24, -0.95).normalize();
 
+// Makes a material look like coloured glass with light in it: dim where one looks straight through, bright at its edges
+export function giveGlow(material, inside, edge) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      float glassEdge = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);
+      totalEmissiveRadiance += diffuseColor.rgb * ${inside.toFixed(2)} + mix(diffuseColor.rgb, vec3(1.0), 0.3) * glassEdge * ${edge.toFixed(2)};
+      diffuseColor.rgb *= 0.45;
+      diffuseColor.a *= mix(0.55, 1.0, glassEdge);`);
+  };
+  material.customProgramCacheKey = () => `moonglass${inside}:${edge}`;
+  return material;
+}
+
+// Gives a material the skin of the moon: craters in three sizes and fine grain as true relief that the low sun lights, darker bowls, pale rims and grains that
+// flash one by one. It is worked out from the place in the world, so a print and the ground it lies in are the same dust. `pits` 0 leaves the craters out
+export function giveDust(material, pits = 1) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 dustAt;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 dustPlace = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          dustPlace = instanceMatrix * dustPlace;
+        #endif
+        dustAt = (modelMatrix * dustPlace).xyz;`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+        varying vec3 dustAt;
+        float dustChance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float dustSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(dustChance(i), dustChance(i + vec2(1.0, 0.0)), f.x), mix(dustChance(i + vec2(0.0, 1.0)), dustChance(i + 1.0), f.x), f.y); }
+        float dustPits(vec2 p) {
+          vec2 cell = floor(p), in_ = fract(p);
+          float h = 0.0;
+          for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+            vec2 near_ = vec2(float(a), float(b));
+            float who = dustChance(cell + near_), more = dustChance(cell + near_ + 37.0);
+            if (who > 0.62) continue;
+            float r = 0.10 + 0.40 * more * more, d = length(near_ + vec2(dustChance(cell + near_ + 5.0), dustChance(cell + near_ + 11.0)) - in_) / r;
+            if (d < 1.9) h += r * ((d < 1.0 ? 0.42 * (d * d - 1.0) : 0.0) + 0.17 * exp(-pow((d - 1.0) * 4.2, 2.0)));
+          }
+          return h;
+        }
+        float dustHigh(vec2 p, float far) {
+          float h = ${pits.toFixed(1)} * (dustPits(p * 0.23) * 4.3 + dustPits(p * 0.71 + 9.0) * 1.4 + (far < 55.0 ? dustPits(p * 2.1 + 21.0) * 0.45 : 0.0));
+          h += 0.10 * dustSoft(p * 1.3);
+          if (far < 40.0) h += (1.0 - far / 40.0) * (0.022 * dustSoft(mat2(0.80, -0.60, 0.60, 0.80) * p * 5.3 + 1.5 * dustSoft(p * 2.7)) + 0.007 * dustSoft(mat2(0.28, -0.96, 0.96, 0.28) * p * 17.1 + 2.0 * dustSoft(p * 6.1)) + 0.003 * dustSoft(mat2(0.96, 0.28, -0.28, 0.96) * p * 37.0));
+          return h;
+        }`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        float dustFar = length(vViewPosition), dustStep = 0.012 + dustFar * 0.0016;
+        float dustHere = dustHigh(dustAt.xz, dustFar);
+        vec2 dustSlope = vec2(dustHigh(dustAt.xz + vec2(dustStep, 0.0), dustFar), dustHigh(dustAt.xz + vec2(0.0, dustStep), dustFar)) - dustHere;
+        dustSlope *= 1.05 / dustStep * smoothstep(320.0, 40.0, dustFar);
+        normal = normalize(normal - mat3(viewMatrix) * vec3(dustSlope.x, 0.0, dustSlope.y));
+        diffuseColor.rgb *= clamp(1.0 + 0.55 * dustHere, 0.5, 1.25) * (0.84 + 0.32 * dustSoft(dustAt.xz * 0.6));`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        vec2 flake = dustAt.xz * 11.0;
+        float flash = step(0.985, dustChance(floor(flake))) * smoothstep(0.30, 0.05, length(fract(flake) - 0.5)) * smoothstep(28.0, 6.0, length(vViewPosition));
+        totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * flash * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(dot(vViewPosition, vec3(1.7, 2.3, 1.1)) * 3.0 + dustChance(floor(flake) + 3.0) * 60.0), 6.0));`);
+  };
+  material.customProgramCacheKey = () => `moondust${pits}`;
+  return material;
+}
+
 // the lie of the land, worked out from the walk: flat where the prints go, a crater round the dance, a dune for the slide
 export function buildLand(plan, random) {
   const {steps, dance, slide} = plan;
@@ -62,20 +125,8 @@ export function buildGround(stuff, scene, land, plan, random) {
   const group = new THREE.Group();
   scene.add(group);
   const {height, box, craters, fromPath} = land;
-  // grain of the dust: tiny craters and pebbles, drawn once and laid over all
-  const grain = paint((pen, rand, w, h) => {
-    mottle(pen, rand, w, h, "#d6d2da", ["#a8a0b4", "#f0eef4", "#c0b4c0"], 2600, 16, 0.35);
-    for (let n = 0; n < 700; n += 1) {
-      const x = rand() * w, y = rand() * h, r = 1 + rand() ** 3 * 13;
-      pen.globalAlpha = 0.3;
-      pen.fillStyle = "#6a6478";
-      pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill();
-      pen.strokeStyle = "#ffffff";
-      pen.lineWidth = Math.max(1, r * 0.25);
-      pen.beginPath(); pen.arc(x, y, r, 0.3, 2.6); pen.stroke();
-    }
-    pen.globalAlpha = 1;
-  }, {width: 1024, height: 1024, repeat: [1, 1]});
+  // soft patches in the dust, drawn once and laid over all; its relief comes from `giveDust`
+  const grain = paint((pen, rand, w, h) => mottle(pen, rand, w, h, "#d6d2da", ["#b4acc0", "#f0eef4", "#c8bcc8"], 2600, 16, 0.3), {width: 1024, height: 1024, repeat: [1, 1]});
   const tints = [[0.56, 0.53, 0.66], [0.7, 0.66, 0.66], [0.46, 0.52, 0.68], [0.66, 0.52, 0.62]];
   const sheet = (left, right, far, near, step) => {
     const cols = Math.ceil((right - left) / step), rows = Math.ceil((near - far) / step);
@@ -97,7 +148,7 @@ export function buildGround(stuff, scene, land, plan, random) {
     }
     return geometry;
   };
-  const dustMaterial = new THREE.MeshStandardMaterial({map: grain, bumpMap: grain, bumpScale: 1.2, vertexColors: true, roughness: 0.93});
+  const dustMaterial = giveDust(new THREE.MeshStandardMaterial({map: grain, vertexColors: true, roughness: 0.95}));
   const floor = new THREE.Mesh(sheet(box.left - 55, box.right + 55, box.far - 55, box.near + 55, 0.7), dustMaterial);
   floor.receiveShadow = floor.castShadow = true;
   group.add(floor);
@@ -133,14 +184,14 @@ export function buildGround(stuff, scene, land, plan, random) {
   const {x: cx, z: cz, r} = craters[0];
   const facet = new THREE.CylinderGeometry(0.32, 0.55, 1, 6, 1).translate(0, 0.5, 0);
   const tip = new THREE.ConeGeometry(0.32, 0.55, 6).translate(0, 0.27, 0);
-  const glassOf = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.86, emissive: 0x302860, envMapIntensity: 2.2, flatShading: true});
+  const glassOf = giveGlow(new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8, envMapIntensity: 2.4, flatShading: true}), 0.10, 0.75);
   const shafts = new THREE.InstancedMesh(facet, glassOf, 64), points = new THREE.InstancedMesh(tip, glassOf, 64);
   const cores = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.2, 1, 6).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({color: 0xffffff}), 64);
   const colour = new THREE.Color();
   const seats = Array.from({length: 64}, (_, n) => {
     const a = (n / 64) * 6.2832, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     euler.set((random() - 0.5) * 0.24, random() * 3, (random() - 0.5) * 0.24);
-    shafts.setColorAt(n, colour.setHSL((n / 64 + 0.55) % 1, 0.75, 0.72));
+    shafts.setColorAt(n, colour.setHSL((n / 64 + 0.55) % 1, 0.85, 0.55));
     points.setColorAt(n, colour);
     return {spot: V(x, height(x, z) - 0.4, z), turn: new THREE.Quaternion().setFromEuler(euler), share: 0.6 + random() * 0.7};
   });

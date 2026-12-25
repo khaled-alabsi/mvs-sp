@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import {V, spot, surface, tube} from "./campervan-stuff.js";
 import {clamp, mix, smooth} from "./song.js";
-import {buildEarthMaterial} from "./moonwalk-ground.js";
+import {buildEarthMaterial, giveDust, giveGlow} from "./moonwalk-ground.js";
 import {printShape, walkerAt} from "./moonwalk-steps.js";
 
 export const MARBLE = 7;
@@ -43,7 +43,7 @@ export function buildMarble(stuff, scene, land, sunWay) {
   grains.frustumCulled = false;
   group.add(grains);
   // the print that stops it
-  const giant = new THREE.Mesh(printShape(1), new THREE.MeshStandardMaterial({color: 0xd0c8e0, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3}));
+  const giant = new THREE.Mesh(printShape(1), giveDust(new THREE.MeshStandardMaterial({color: 0x9a92aa, vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3}), 0));
   giant.receiveShadow = true;
   group.add(giant);
   return {group,
@@ -113,7 +113,7 @@ export function buildTide(stuff, scene, land, steps) {
       }
       void main() {
         vec3 p = position + vec3(modelMatrix[3].x, 0.0, modelMatrix[3].z);
-        float k = calm * rise;
+        float k = calm * rise * (1.0 - smoothstep(70.0, 116.0, length(p.xz - cameraPosition.xz)));   // far out the sea sinks back into the land
         float h = high(p.xz);
         p.y = ground - 1.0 + (h + 0.7) * k;
         crest = h / 14.0;
@@ -131,16 +131,20 @@ export function buildTide(stuff, scene, land, steps) {
         vec3 look = normalize(cameraPosition - w), up = normalize(n);
         float lit = max(0.0, dot(up, normalize(sunWay)));
         float rim = pow(1.0 - clamp(dot(up, look), 0.0, 1.0), 3.0);
-        vec3 colour = mix(deep, pale, clamp(crest * 1.3 + lit * 0.35, 0.0, 1.0));
-        colour += vec3(1.0, 0.6, 0.75) * lit * lit * 0.35 + vec3(0.25, 0.75, 0.9) * rim * 0.55;
-        // lace of foam on the tops, and glitter in it
-        float lace = noise(w.xz * 0.9 + time * 0.6) * noise(w.xz * 2.7 - time);
-        float foam = smoothstep(0.5, 0.72, crest + lace * 0.45 - 0.1);
-        colour = mix(colour, vec3(0.96, 0.94, 1.0), foam * (0.55 + lace));
+        // fine ripples run over the swells and bend the light
+        mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+        vec2 p = turn * w.xz;
+        float ripple = noise(p * vec2(0.5, 1.7) + time * 0.9) + 0.5 * noise(turn * p * vec2(1.1, 3.9) - time * 1.3), silver = pow(clamp(ripple * 0.72, 0.0, 1.0), 3.0);
+        vec3 colour = mix(deep * 0.55, pale * 0.55, clamp(crest * 0.9 + lit * 0.25, 0.0, 1.0)) * (0.6 + 0.6 * ripple);
+        // light stands in the thin tops of the waves, and silver runs along the ripples
+        colour += vec3(0.10, 0.62, 0.72) * smoothstep(0.30, 0.95, crest) * 0.55 + vec3(1.0, 0.55, 0.70) * lit * lit * 0.12 + vec3(0.75, 0.72, 1.0) * silver * (0.25 + 0.6 * lit) + vec3(0.25, 0.75, 0.9) * rim * 0.35;
+        // lace of foam on the tops: holes in it, and glitter
+        float web = 1.0 - abs(2.0 * noise(p * 1.3 + time * 0.5) - 1.0), fine = 1.0 - abs(2.0 * noise(turn * p * 3.4 - time * 0.8) - 1.0);
+        float foam = smoothstep(0.62, 0.95, crest) * smoothstep(0.62, 0.95, web * 0.65 + fine * 0.42);
+        colour = mix(colour, vec3(0.80, 0.80, 0.92), foam * 0.85);
         vec2 id = floor(w.xz * 2.2);
-        colour += vec3(1.0, 0.92, 0.8) * step(0.982 - beat * 0.012, hash(id + floor(time * 6.0))) * smoothstep(0.3, 0.6, crest);
-        float far = smoothstep(90.0, 122.0, length(w.xz - cameraPosition.xz));
-        gl_FragColor = vec4(mix(colour, pale * 0.55, far), 1.0);
+        colour += vec3(1.0, 0.92, 0.8) * step(0.982 - beat * 0.012, hash(id + floor(time * 6.0))) * smoothstep(0.32, 0.05, length(fract(w.xz * 2.2) - 0.5)) * smoothstep(0.3, 0.6, crest);
+        gl_FragColor = vec4(colour, 1.0);
       }`}));
   water.frustumCulled = false;
   group.add(water);
@@ -258,11 +262,8 @@ export function buildFlower(scene, land, steps, petal, random) {
     bloom.setAttribute(name, new THREE.BufferAttribute(all, 3));
   }
   bloom.translate(0, 1.2, 0);
-  const glass = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.1, metalness: 0.35, emissive: 0x000000, side: THREE.DoubleSide, envMapIntensity: 2});
   // the glass lights itself in its own colour
-  glass.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.42;");
-  };
+  const glass = giveGlow(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.08, metalness: 0.3, side: THREE.DoubleSide, envMapIntensity: 1.8}), 0.10, 0.95);
   const COUNT = 3800;
   const flowers = new THREE.InstancedMesh(bloom, glass, COUNT);
   const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 1.2, 5).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({color: 0x58c8a8, emissive: 0x0c3c30}), COUNT);
@@ -305,7 +306,7 @@ export function buildFlower(scene, land, steps, petal, random) {
         flowers.setMatrixAt(n, at.compose(V(one.x, one.y, one.z), turn, V(size, size * (0.7 + open * 0.5), size)));
         stems.setMatrixAt(n, at);
         hearts.setMatrixAt(n, at.compose(V(one.x, one.y + 1.28 * size, one.z), turn, V(size, size, size)));
-        flowers.setColorAt(n, colour.setHSL(one.hue, 0.9, 0.42 + ring * 0.3 + beat * 0.08));
+        flowers.setColorAt(n, colour.setHSL(one.hue, 0.9, 0.46 + ring * 0.26 + beat * 0.06));
       });
       for (const mesh of [flowers, stems, hearts]) mesh.instanceMatrix.needsUpdate = true;
       flowers.instanceColor.needsUpdate = true;

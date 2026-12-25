@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import {V, lump, mottle, paint, surface, tube} from "./campervan-stuff.js";
 import {clamp, mix, smooth} from "./song.js";
+import {giveDust} from "./moonwalk-ground.js";
 import {walkerAt} from "./moonwalk-steps.js";
 
 const lathe = (points, sides = 36) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
@@ -258,8 +259,8 @@ export function buildThings(stuff, scene, land, steps, random) {
     }
     for (const side of [-1, 1]) on(tube([V(-0.04, 0.82, side * 0.08), V(-0.2, 0.9, side * 0.42), V(0.05, 0.35, side * 0.62), V(0.35, 0.04, side * 0.75), V(0.7, 0.04, side * 0.6)], 0.022, 6, 30), "cloth", 0xf0e0c0);
   };
-  shoe(0.6, 0.7, 1.25, 0);
-  shoe(2.0, 1.0, 1.9, 0.04);
+  shoe(1.0, 0.2, 1.25, 0);
+  shoe(2.6, 0.6, 1.9, 0.04);
   // silver dust shaken out beside them, and the last print, wet
   for (let n = 0; n < 420; n += 1) {
     const a = random() * 6.283, r = random() ** 2 * 0.9;
@@ -277,36 +278,54 @@ export function buildThings(stuff, scene, land, steps, random) {
   };
   const written = new THREE.Group();
   home.add(written);
-  const ridge = new THREE.MeshStandardMaterial({color: 0xe8e0f4, roughness: 0.9});
-  const groove = new THREE.MeshStandardMaterial({color: 0x352c50, roughness: 1});
-  const spots = [];
+  const strokes = [];
   let x = 0;
   const TALL = 1.35;
   for (const [n, letter] of [..."PJ ABSI"].entries()) {
     if (letter === " ") { x += 0.55; continue; }
     for (const stroke of letters[letter]) {
       const line = stroke.map(([u, v]) => V(x + u * TALL * 0.95, 0, -v * TALL));
-      for (let k = 0; k < line.length - 1; k += 1) for (let s = 0; s < 6; s += 1) spots.push(line[k].clone().lerp(line[k + 1], s / 6));
-      for (let k = 0; k < line.length - 1; k += 1) {
-        const a = line[k], b = line[k + 1], along = b.clone().sub(a), side = V(-along.z, 0, along.x).normalize().multiplyScalar(0.115);
-        const part = (from, to, r, material, y, flat) => {
-          const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, from.distanceTo(to), 4, 10), material);
-          mesh.position.copy(from).lerp(to, 0.5).setY(y);
-          mesh.quaternion.setFromUnitVectors(V(0, 1, 0), to.clone().sub(from).normalize());
-          mesh.scale.z = 1;
-          mesh.receiveShadow = true;
-          written.add(mesh);
-        };
-        part(a, b, 0.085, groove, 0.0);
-        for (const k2 of [-1, 1]) part(a.clone().addScaledVector(side, k2), b.clone().addScaledVector(side, k2), 0.04, ridge, 0.045);
-      }
+      const curve = line.length > 2 ? new THREE.CatmullRomCurve3(line, false, "catmullrom", letter === "A" ? 0 : 0.35).getPoints(40) : line;
+      for (let k = 0; k < curve.length - 1; k += 1) strokes.push([curve[k], curve[k + 1]]);
     }
     x += (letter === "I" ? 0.35 : letter === "J" ? 0.72 : 0.9) * TALL * 0.95;
   }
-  written.position.set(-4.2, 0.07, 2.9);
+  // how far a place is from the nearest stroke
+  const fromStroke = (px, pz) => {
+    let best = 9;
+    for (const [a, b] of strokes) {
+      const ax = b.x - a.x, az = b.z - a.z, s = clamp(((px - a.x) * ax + (pz - a.z) * az) / Math.max(1e-6, ax * ax + az * az));
+      best = Math.min(best, Math.hypot(px - a.x - ax * s, pz - a.z - az * s));
+    }
+    return best;
+  };
+  // one sheet of dust with the writing pressed into it, and the light that lies in the groove
+  const sheet = surface(420, 130, (u, v) => {
+    const px = mix(-0.5, x + 0.3, u), pz = mix(0.45, -TALL - 0.45, v), d = fromStroke(px, pz);
+    return V(px, d < 0.085 ? 0.012 + 0.05 * smooth(0.02, 0.085, d) : 0.062 * Math.exp(-(((d - 0.085) / 0.06) ** 2)) * (1 + 0.3 * Math.sin(px * 31) * Math.sin(pz * 27)) - 0.09 * smooth(0.2, 0.42, d), pz);
+  });
+  if (sheet.attributes.normal.getY(0) < 0) {
+    const index = sheet.index.array;
+    for (let n = 0; n < index.length; n += 3) [index[n + 1], index[n + 2]] = [index[n + 2], index[n + 1]];
+    sheet.computeVertexNormals();
+  }
+  const count = sheet.attributes.position.count, shades = new Float32Array(count * 3), lights = new Float32Array(count * 3);
+  for (let n = 0; n < count; n += 1) {
+    const px = sheet.attributes.position.getX(n), d = fromStroke(px, sheet.attributes.position.getZ(n)), shade = d < 0.085 ? 0.4 : mix(1.25, 1, smooth(0.09, 0.22, d));
+    shades.set([shade, shade, shade], n * 3);
+    const light = 0.75 * smooth(0.10, 0.03, d), hue = new THREE.Color().setHSL((0.5 + (px / x) * 0.42) % 1, 0.9, 0.6);
+    lights.set([hue.r * light, hue.g * light, hue.b * light], n * 3);
+  }
+  const lying = sheet.clone().setAttribute("color", new THREE.BufferAttribute(lights, 3));
+  sheet.setAttribute("color", new THREE.BufferAttribute(shades, 3));
+  const page = new THREE.Mesh(sheet, giveDust(new THREE.MeshStandardMaterial({color: 0x9a92aa, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide}), 0));
+  page.receiveShadow = true;
+  const shine = new THREE.Mesh(lying, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide}));
+  shine.position.y = 0.006;
+  written.add(page, shine);
+  written.position.set(-5.0, 0.1, 3.0);
 
-  const soles = spots.length;
-  return {group, places, home, written, soles,
+  return {group, places, home, written,
     // the guests take their turns beside the walk; the guitar's strings ring
     update(t, {bands, beat, guest, walker, way, high}) {
       for (const {string, material, n, flat} of strings) {

@@ -256,7 +256,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
                               "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"),
                ("fireseams", "a dive without end between rings sewn from dark silk and canvas, a storm of fire behind them shines through threads and stitches; "
-                             "in loud parts patches burn through, the seams open or the cloth goes thin as light"))
+                             "in loud parts patches burn through, the seams open or the cloth goes thin as light"),
+               ("moonwalk", "bare footprints that walk, hop and dance over the moon by themselves, a light, a spring or a glass flower in each; "
+                            "in loud parts a field of glass flowers opens, a silver sea rises with whales or the earth bounces by as a marble"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
