@@ -1,22 +1,25 @@
-// A fall without end through suns packed full of balls, for any song: round halls, one in the next, each 1.88 times smaller, their walls of
+// One fall without a cut through suns packed full of balls, for any song: round halls, one in the next, each 1.88 times smaller, their walls of
 // polished stones, brass, ice and iron with burning seams down to dust, and in each hall a sun with a ring of 64 beads. On every bar all suns
 // lose a bite, and after the fourth they are lit anew. In the quiet stretches the night comes from behind, runs past the eye and freezes all
 // to blue glass; the next loud stretch burns it away. In the loudest stretches, in an order picked by chance: the balls let go of each other
-// and float, they are eaten kind by kind, or the fall becomes a plunge through ten halls. A small brass diving ship leads the way. At the end
-// the night has eaten all but one small sun. All of it is found from the song's own analysis.
+// and float, they are eaten kind by kind, or the fall becomes a plunge through ten halls, once round itself. A small brass diving ship leads the
+// way. At the end the night has eaten all but one small sun, and the ship turns its side with the name. All of it is found from the song's own
+// analysis.
 import * as THREE from "three";
-import {hallAt, hallWide, neckAt, sunAt} from "../kit/sunspheres-forms.js";
+import {hallAt, hallWide, neckAt} from "../kit/sunspheres-forms.js";
 import {buildMarch} from "../kit/sunspheres-render.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 
 const STEPS = 30;                 // of the way's table, in a second
 const EVENT_S = 10.5;
-const VIEW_BEATS = 16;
-const SHIP_WIDE = 0.05;           // of the ship, as a share of the hall it is in
-// lead: how far ahead the eye looks, in halls; aside: how far to the side; ship: how far ahead of the eye the ship is, and how far beside the way
-const VIEWS = {ahead: {lead: 0.55, lens: 0.75, ship: 0.3}, wide: {lead: 0.8, lens: 1.05, ship: 0.24}, wall: {lead: 0.3, aside: 1.1, lens: 0.72}, back: {lead: -0.75, lens: 0.88},
-               ship: {lens: 0.46, ship: 0.05, beside: 0.21, isAtShip: true}, sun: {lens: 0.68, isAtSun: true, ship: 0.42}, chase: {lead: 0.3, lens: 0.7, ship: 0.13, beside: 0.02}};
-const VIEW_ORDER = ["ahead", "sun", "wall", "wide", "ship", "ahead", "back", "chase", "wall", "sun"];
+const LOOK_BEATS = 24;            // from one way of looking to the next
+const SHIP_WIDE = 0.055;          // of the ship, as a share of the hall it is in
+// turn: aside, lift: up, lead: how far ahead the eye looks, in halls, ship: how far ahead of the eye the ship is, beside: how far beside the
+// way, side: how far it turns its side to the eye. Each is grown into over its whole time
+const LOOKS = [{turn: 0, lift: 0, lens: 0.75, lead: 0.55, ship: 0.3}, {turn: 0.4, lift: 0.08, lens: 0.82, lead: 0.5, ship: 0.26}, {turn: 0.05, lift: 0.18, lens: 1.02, lead: 0.75, ship: 0.22},
+               {turn: -0.4, lift: -0.06, lens: 0.8, lead: 0.5, ship: 0.27}, {turn: -0.1, lift: -0.16, lens: 0.7, lead: 0.6, ship: 0.34}, {turn: 0.22, lift: 0.12, lens: 0.92, lead: 0.6, ship: 0.24}];
+const FIRST_LOOK = {turn: 0, lift: 0.04, lens: 0.66, lead: 0.35, ship: 0.17};
+const LAST_LOOK = {turn: 0, lift: 0.02, lens: 0.62, lead: 0.3, ship: 0.17, beside: 0.01, side: 1.15};
 const EVENT_ORDERS = [["loose", "plunge", "eaten"], ["plunge", "eaten", "loose"], ["eaten", "loose", "plunge"], ["loose", "eaten", "plunge"], ["plunge", "loose", "eaten"], ["eaten", "plunge", "loose"]];
 // The light of day and its haze, one pair for each part of the song
 const DAYS = [[[1, 0.74, 0.46], [0.16, 0.035, 0.05]], [[1, 0.62, 0.6], [0.15, 0.03, 0.12]], [[0.98, 0.86, 0.6], [0.04, 0.09, 0.12]], [[1, 0.66, 0.36], [0.2, 0.05, 0.02]], [[0.9, 0.72, 0.85], [0.08, 0.03, 0.17]]];
@@ -37,7 +40,7 @@ function placeAt(u) {
   return [0, 1, 2].map((i) => 0.5 * (2 * b[i] + (c[i] - a[i]) * share + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * share ** 2 + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * share ** 3));
 }
 
-export function buildSunspheres({renderer, song, random, study = ""}) {
+export function buildSunspheres({renderer, song, random}) {
   const march = buildMarch(renderer);
   const {uniforms, isTall} = march;
   const pulseList = song.buildPulse();
@@ -46,7 +49,7 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
   const snapTo = (t) => pulseList.reduce((best, pulse) => (Math.abs(pulse.t - t) < Math.abs(best - t) ? pulse.t : best), pulseList[0].t);
   const eventOrder = EVENT_ORDERS[Math.floor(random() * EVENT_ORDERS.length)];
   const firstDay = Math.floor(random() * DAYS.length);
-  const firstView = Math.floor(random() * VIEW_ORDER.length);
+  const firstLook = Math.floor(random() * LOOKS.length);
 
   // 1. The parts of the song: the way in, the end, the stretches of the night, the events in the loudest stretches
   const endOf = (place) => song.parts[place + 1]?.t ?? song.seconds;
@@ -78,9 +81,9 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
   for (let step = 1; step <= song.seconds * STEPS + STEPS; step += 1) {
     const t = step / STEPS;
     let speed = 0.09 + smooth(0.25, 0.85, clamp(song.read(song.intensity, t))) * 0.21;
-    if (t < entryAt) speed = 0.035;
-    if (plunge) speed += 0.45 * smooth(plunge.from, plunge.from + 1.5, t) * smooth(plunge.to, plunge.to - 1.2, t);
-    speed = mix(speed, 0.02, smooth(endFrom - 0.5, endFrom + 3, t));
+    speed = mix(0.05, speed, smooth(entryAt - 1.2, entryAt + 0.6, t));
+    if (plunge) speed += 0.45 * smooth(plunge.from - 0.4, plunge.from + 2, t) * smooth(plunge.to + 0.6, plunge.to - 1.8, t);
+    speed = mix(speed, 0.035, smooth(endFrom - 0.5, endFrom + 4, t));
     wayList.push(wayList.at(-1) + speed / STEPS);
   }
   const wayAt = (t) => {
@@ -98,26 +101,23 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
     let ahead = -2.4;
     for (const {from, to} of nightList) {
       const came = smooth(from - 0.6, from + Math.min(3.2, (to - from) * 0.6), t);
-      ahead = Math.max(ahead, mix(-2.4, 6.5, came * smooth(to + 0.45, to - 0.05, t)));
+      ahead = Math.max(ahead, mix(-2.4, 6.5, came * smooth(to + 1, to - 0.2, t)));
     }
     return Math.max(ahead, mix(-2.4, 7, smooth(endFrom - 1, endFrom + 5, t)));
   };
 
-  // 4. The views, a new one every sixteen beats and at the start of a part
-  const viewList = [];
-  pulseList.filter((_, number) => number % VIEW_BEATS === 0).forEach(({t}) => {
-    if (t < entryAt + 2 || t > endFrom - 3) return;
-    if (eventList.some(({from, to}) => t + 3 > from && t < to)) return;
-    viewList.push({t, name: VIEW_ORDER[(firstView + viewList.length) % VIEW_ORDER.length], half: random() < 0.5 ? -1 : 1});
-  });
-  viewList.push({t: 0, name: "ship", half: 1}, {t: snapTo(entryAt * 0.42), name: "wide", half: 1}, {t: entryAt, name: "ahead", half: 1}, {t: snapTo(endFrom), name: "chase", half: 1});
-  for (const {from, to, kind} of eventList) {
-    const middle = snapTo((from + to) / 2);
-    if (kind === "plunge") viewList.push({t: from, name: "wide", half: 1});
-    else viewList.push({t: from, name: kind === "loose" ? "wide" : "ahead", half: 1}, {t: middle, name: kind === "loose" ? "wall" : "sun", half: -1});
-    viewList.push({t: to, name: "ahead", half: 1});
+  // 4. The ways of looking, each grown out of the one before it
+  const lookList = [{t: 0, ...FIRST_LOOK}, {t: entryAt, ...LOOKS[firstLook]}];
+  for (let number = pulseList.findIndex(({t}) => t >= entryAt) + LOOK_BEATS; pulseList[number]?.t < endFrom - 8; number += LOOK_BEATS) {
+    lookList.push({t: pulseList[number].t, ...LOOKS[(firstLook + lookList.length - 1) % LOOKS.length]});
   }
-  viewList.sort((one, two) => one.t - two.t);
+  lookList.push({t: endFrom, ...LOOKS[0]}, {t: Math.min(endFrom + 7, song.seconds - 3), ...LAST_LOOK}, {t: song.seconds + 2, ...LAST_LOOK});
+  const lookAt = (t) => {
+    const place = clamp(lookList.findLastIndex((item) => item.t <= t), 0, lookList.length - 2);
+    const [one, two] = [lookList[place], lookList[place + 1]];
+    const share = smooth(one.t, two.t, t);
+    return Object.fromEntries(["turn", "lift", "lens", "lead", "ship", "beside", "side"].map((name) => [name, mix(one[name] ?? 0, two[name] ?? 0, share)]));
+  };
 
   // 5. The camera. All is reckoned in the measure of the hall the eye is in, so the numbers never grow small
   const vector = (list) => new THREE.Vector3(...list);
@@ -125,7 +125,7 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
   const look = new THREE.Vector3();
   const up = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
-  function aim(t, u, view, half, since) {
+  function aim(t, u, {turn, lift, lens, lead, ship: shipAhead, beside, side}, roll) {
     const hall = Math.floor(u);
     const inside = u - hall;
     // Every second hall is a mirror image, and all that has a left and a right is mirrored with it, so nothing jumps on the way
@@ -138,33 +138,22 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
     };
     const own = frameAt(inside);
     eye.copy(own.place);
-    // The ship: ahead on the way, beside it where the eye looks at it from the side; closer to the middle of the way in a neck
-    const roomy = mix(0.45, 1, smooth(0.14, 0.3, Math.abs(((inside + 1) % 1) - 0.5)));
-    set("shipWide", 0);
-    const ship = new THREE.Vector3();
-    if (view.ship) {
-      const place = frameAt(inside + view.ship);
-      const wide = SHIP_WIDE * place.wide * (view.isAtShip ? 1.25 : 1);
-      ship.copy(place.place).addScaledVector(place.aside, (view.beside ?? 0.05 * Math.sin(t * 0.7)) * half * place.wide * roomy).addScaledVector(place.above, (0.02 * Math.sin(t * 1.1) - 0.05) * place.wide);
-      const nose = place.ahead.clone().addScaledVector(place.above, 0.07 * Math.sin(t * 0.9)).normalize();
-      const right = nose.clone().cross(place.above).normalize().multiplyScalar(mirrored);
-      const top = right.clone().cross(nose).multiplyScalar(mirrored).applyAxisAngle(nose, 0.1 * Math.sin(t * 0.6));
-      const starboard = nose.clone().cross(top).multiplyScalar(mirrored);
-      uniforms.shipIn.value.set(nose.x, nose.y, nose.z, top.x, top.y, top.z, starboard.x, starboard.y, starboard.z);
-      uniforms.shipAt.value.copy(ship);
-      set("shipWide", wide);
-    }
-    if (view.isAtShip) look.copy(ship).addScaledVector(own.ahead, (isTall ? 0 : 0.04) * own.wide);
-    else if (view.isAtSun) {
-      // The sun of this hall until the eye is past it, then the next one
-      const turned = smooth(0.12, 0.42, inside);
-      look.copy(vector(sunAt(0))).lerp(vector(sunAt(1)), turned).lerp(vector(placeAt(inside + 0.5)), 0.3);
-    } else {
-      look.set(...placeAt(inside + view.lead));
-      if (view.aside) look.addScaledVector(own.aside, view.aside * half * own.wide * (1 - 0.25 * smooth(0, 7, since)));
-    }
-    const towards = look.clone().sub(eye).normalize();
-    const roll = 0.16 * Math.sin(t * 0.23);
+    // The ship: ahead on the way, swinging a little; closer to the middle of the way in a neck
+    const roomy = mix(0.45, 1, smooth(0.14, 0.3, Math.abs(((inside + shipAhead) % 1) - 0.5)));
+    const place = frameAt(inside + shipAhead);
+    const ship = place.place.clone().addScaledVector(place.aside, (0.05 * Math.sin(t * 0.7) * (1 - side / 1.2) + beside) * place.wide * roomy).addScaledVector(place.above, (0.02 * Math.sin(t * 1.1) - 0.05) * place.wide);
+    const nose = place.ahead.clone().multiplyScalar(Math.cos(side)).addScaledVector(place.aside, Math.sin(side)).addScaledVector(place.above, 0.07 * Math.sin(t * 0.9)).normalize();
+    const right = nose.clone().cross(place.above).normalize().multiplyScalar(mirrored);
+    const top = right.clone().cross(nose).multiplyScalar(mirrored).applyAxisAngle(nose, 0.1 * Math.sin(t * 0.6));
+    const starboard = nose.clone().cross(top).multiplyScalar(mirrored);
+    uniforms.shipIn.value.set(nose.x, nose.y, nose.z, top.x, top.y, top.z, starboard.x, starboard.y, starboard.z);
+    uniforms.shipAt.value.copy(ship);
+    set("shipWide", SHIP_WIDE * place.wide);
+
+    look.set(...placeAt(inside + lead)).sub(eye).normalize();
+    look.addScaledVector(own.aside, Math.tan(turn)).addScaledVector(own.above, Math.tan(lift)).normalize();
+    const towards = look.clone();
+    look.add(eye);
     up.copy(own.above).applyAxisAngle(own.ahead, roll * mirrored);
     up.addScaledVector(towards, -up.dot(towards)).normalize();
     matrix.lookAt(eye, look, up);
@@ -172,7 +161,7 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
     uniforms.turn.value.set(e[0] * mirrored, e[4], -e[8], e[1] * mirrored, e[5], -e[9], e[2] * mirrored, e[6], -e[10]);
     uniforms.eye.value.copy(eye);
     set("hall0", hall);
-    set("lens", view.lens * (isTall ? (view.isAtShip ? 2 : 1.42) : 1));
+    set("lens", lens * (isTall ? 1.42 : 1));
   }
 
   function draw(t) {
@@ -226,38 +215,38 @@ export function buildSunspheres({renderer, song, random, study = ""}) {
     uniforms.gone.value.fill(0);
     if (event?.kind === "loose") {
       const share = (t - event.from) / (event.to - event.from);
-      apart += 0.42 * smooth(0, 0.22, share) * smooth(1, 0.93, share) * (0.86 + 0.14 * Math.cos(age * 9) * Math.exp(-age * 3));
+      apart += 0.42 * smooth(0, 0.22, share) * smooth(1, 0.84, share) * (0.86 + 0.14 * Math.cos(age * 9) * Math.exp(-age * 3));
     } else if (event?.kind === "eaten") {
       // Kind after kind goes on the bars, until one is left; at the end all are back at once
       const first = pulseList.findIndex((pulse) => pulse.t >= event.from - 0.02);
       for (let kind = 0; kind < 4; kind += 1) {
         const from = pulseList[Math.min(pulseList.length - 1, first + 2 + kind * 4)].t;
-        uniforms.gone.value[(kind * 2 + 1) % 5] = smooth(from, from + 0.7, t) * smooth(event.to, event.to - 0.25, t);
+        uniforms.gone.value[(kind * 2 + 1) % 5] = smooth(from, from + 0.7, t) * smooth(event.to, event.to - 1.3, t);
       }
     }
     set("apart", apart);
 
-    const view = viewList.findLast((item) => item.t <= t) ?? viewList[0];
-    aim(t, u, VIEWS[view.name], view.half, t - view.t);
+    // In the plunge the eye opens wide and rolls once round itself
+    const seen = lookAt(t);
+    const plunging = event?.kind === "plunge" ? smooth(event.from, event.from + 2, t) * smooth(event.to, event.to - 2, t) : 0;
+    seen.lens = mix(seen.lens, 1.05, plunging);
+    seen.turn *= 1 - plunging;
+    aim(t, u, seen, 0.16 * Math.sin(t * 0.23) + (event?.kind === "plunge" ? Math.PI * 2 * smooth(event.from + 0.5, event.to - 0.3, t) : 0));
+    set("nameOn", smooth(endFrom + 3.5, endFrom + 5.5, t));
     // At the very end only one small sun is left ahead, and it goes out with the last sound
     if (t > endFrom) {
       const left = smooth(song.seconds - 0.2, song.seconds - 2.2, t);
       set("keep", Math.floor(wayAt(endFrom + 3)) + 1);
       set("keepOn", smooth(endFrom, endFrom + 3, t) * left);
-      set("bitten", Math.min(uniforms.bitten.value, 1));
+      set("bitten", mix(uniforms.bitten.value, Math.min(uniforms.bitten.value, 1), smooth(endFrom, endFrom + 2, t)));
       uniforms.sunNight.value.multiplyScalar(left);
       uniforms.hazeNight.value.multiplyScalar(0.3 + 0.7 * left);
       set("shipLamp", 0.9 * left);
-    }
-    if (study === "near") {
-      const number = Math.floor(t);
-      set("nightAt", -99);
-      aim(t, (number % 8) / 4, Object.values(VIEWS)[Math.floor(number / 8) % 7], 1, 0);
     }
     march.render(t, beat * 0.1);
   }
 
   const round = (value) => +value.toFixed(2);
   return {draw, facts: () => ({halls: round(wayAt(song.seconds)), entry: round(entryAt), end: round(endFrom), nights: nightList.map(({from, to}) => [round(from), round(to)]),
-                              events: eventList.map(({kind, from, to}) => [kind, round(from), round(to)]), views: viewList.map(({t, name}) => `${round(t)} ${name}`).join(", ")})};
+                              events: eventList.map(({kind, from, to}) => [kind, round(from), round(to)]), looks: lookList.map(({t}) => round(t))})};
 }

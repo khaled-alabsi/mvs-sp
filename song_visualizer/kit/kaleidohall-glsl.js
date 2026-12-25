@@ -18,9 +18,14 @@ uniform mat3 mothIn;
 uniform float mothHall, mothWide, flap;
 uniform sampler2D wing, named;
 
+uniform vec2 lidUp;                       // which way is up on the lid of the jewel
+uniform float nameOn;
+
+// A colour of the season \`number\` seasons on; between two seasons it is a mix of both
 vec3 pick(float number, int part) {
-  int one = int(mod(season + number + 100.0, 5.0)), two = int(mod(season + number + 101.0, 5.0));
-  return mix(colours[one * 6 + part], colours[two * 6 + part], seasonShare);
+  float at = season + seasonShare + number + 100.0, whole = floor(at + 1e-4);
+  int one = int(mod(whole, 5.0) + 0.5), two = int(mod(whole + 1.0, 5.0) + 0.5);
+  return mix(colours[one * 6 + part], colours[two * 6 + part], clamp(at - whole, 0.0, 1.0));
 }
 
 const vec3 LAMP = vec3(0.5, 0.26, 1.12);
@@ -54,11 +59,6 @@ vec3 brass(vec3 q, vec3 d, vec3 n, float edge, float number, int met, float shar
   float cell = floor(place + 32.0), lit = bands[int(mod(cell * 3.0, 64.0))];
   float line = smoothstep(0.17, 0.05, across_) * smoothstep(0.0, 0.06, across_);
   colour += mix(pick(number, 1), pick(number, 5), 0.5) * line * (0.1 + 2.6 * lit * lit + beat * 0.5) * wake;
-  // The name, scratched into the lower rod of one wall
-  if (met == 0 && H_ + q.z < ${FRAME} && plain > 0.0) {
-    vec2 at = vec2(0.5 - dot(q.xy, vec2(-walls[0].y, walls[0].x)) / 0.2, (H_ + q.z) / ${FRAME});
-    if (at.x > 0.0 && at.x < 1.0) colour = mix(colour, vec3(1.0, 0.86, 0.6) * 0.95, texture2D(named, at).r * plain);
-  }
   return colour;
 }
 
@@ -259,6 +259,19 @@ void main() {
       float glint = 0.04 + 0.5 * pow(1.0 - abs(dot(face, d)), 5.0);
       colour += gain * glint * around(reflect(d, face), number + extra) * 0.8;
       gain *= 1.0 - glint;
+      // At the end the lid of the first jewel closes to dark brushed metal, and the name stands on it
+      if (nameOn > 0.0 && side < 0 && q.z > 0.0 && level < 0.5 && bounced == 0) {
+        vec2 lid = vec2(dot(q.xy, vec2(lidUp.y, -lidUp.x)), dot(q.xy, lidUp));
+        float ring = 0.5 + 0.5 * soft(vec2(length(q.xy) * 70.0, 3.0)), closed = 0.82 * nameOn;
+        colour += gain * closed * (pick(number + extra, 2) * 0.35 + pick(number + extra, 0) * 0.5) * (0.6 + 0.5 * ring);
+        gain *= 1.0 - closed;
+        vec2 letters = lid / vec2(1.0, 0.1667) + vec2(0.5, 0.95);
+        if (letters.x > 0.0 && letters.x < 1.0 && letters.y > 0.0 && letters.y < 1.0) {
+          float ink = texture2D(named, letters).r * nameOn;
+          colour = mix(colour, vec3(1.0, 0.82, 0.5) * 0.95, ink);
+          gain *= 1.0 - ink;
+        }
+      }
       p = q + d * 1e-4;
       number += 1.0; level += 1.0;
       continue;
@@ -280,7 +293,7 @@ void main() {
       vec2 lean = (vec2(chance(plate.xy + 11.0), chance(plate.xy + 23.0)) - 0.5) * loose;
       vec3 beside = met < 0 ? vec3(1.0, 0.0, 0.0) : vec3(-n.y, n.x, 0.0), above = met < 0 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
       r = normalize(r + (beside * lean.x + above * lean.y) * (0.75 + 0.35 * sin(time * 2.1 + own_ * 20.0) + 0.4 * beat));
-      if (loose > 0.5 && own_ > 0.35 && extra < 0.5) extra += 1.0 + floor(own_ * 3.0);
+      if (own_ > 0.35 && extra < 0.01) extra += loose * (1.0 + floor(own_ * 3.0));
       colour += gain * line * (pick(number + extra, 1) * 0.9 + 0.15);
       gain *= 1.0 - line;
     }

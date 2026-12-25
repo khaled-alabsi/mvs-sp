@@ -7,7 +7,7 @@ import {FRAGMENT, VERTEX} from "./kaleidohall-glsl.js";
 
 const STRIP_PIXELS = 1920 * 180;          // one draw call marches no more than this
 const NUMBER_NAMES = ["time", "bass", "mid", "high", "beat", "fold", "curl", "grow", "tiltOut", "tiltIn", "bladeWide", "lens", "hall0", "spin", "spinCopy", "own", "blaze",
-                      "wake", "broken", "brokenRow", "plain", "copyShift", "season", "seasonShare", "mothHall", "mothWide", "flap"];
+                      "wake", "broken", "brokenRow", "plain", "copyShift", "season", "seasonShare", "mothHall", "mothWide", "flap", "nameOn"];
 
 function paintName() {
   const canvas = Object.assign(document.createElement("canvas"), {width: 768, height: 128});
@@ -89,7 +89,7 @@ export function buildMirrors(renderer, random) {
   const target = new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, depthBuffer: false});
   const uniforms = {size: {value: size.clone()}, bands: {value: new Float32Array(FINS)}, walls: {value: Array.from({length: MOST_WALLS}, () => new THREE.Vector4(1, 0, 0, 1))},
                     wallCount: {value: 5}, eye: {value: new THREE.Vector3()}, turn: {value: new THREE.Matrix3()}, colours: {value: Array.from({length: 30}, () => new THREE.Color())},
-                    mothAt: {value: new THREE.Vector3()}, mothIn: {value: new THREE.Matrix3()}, wing: {value: paintWing(random)}, named: {value: paintName()}};
+                    mothAt: {value: new THREE.Vector3()}, mothIn: {value: new THREE.Matrix3()}, lidUp: {value: new THREE.Vector2(0, 1)}, wing: {value: paintWing(random)}, named: {value: paintName()}};
   for (const name of NUMBER_NAMES) uniforms[name] = {value: 0};
   const marcher = new THREE.Scene();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false}));

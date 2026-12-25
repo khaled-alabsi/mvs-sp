@@ -27,7 +27,7 @@ export function buildMarch(renderer) {
   const size = renderer.getSize(new THREE.Vector2());
   const target = new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, depthBuffer: false});
   const uniforms = {size: {value: size.clone()}, bands: {value: new Float32Array(BANDS)}, gone: {value: new Float32Array(5)}, turn: {value: new THREE.Matrix3()}, eye: {value: new THREE.Vector3()}};
-  for (const name of ["time", "bass", "mid", "high", "beat", "apart", "hall0", "bitten", "bandsOn", "nightAt", "lens", "blaze", "shipWide", "screw", "shipLamp", "keep", "keepOn"]) uniforms[name] = {value: 0};
+  for (const name of ["time", "bass", "mid", "high", "beat", "apart", "hall0", "bitten", "bandsOn", "nightAt", "lens", "blaze", "shipWide", "screw", "shipLamp", "keep", "keepOn", "nameOn"]) uniforms[name] = {value: 0};
   Object.assign(uniforms, {stones: {value: Array.from({length: 10}, () => new THREE.Color())}, shipAt: {value: new THREE.Vector3()}, shipIn: {value: new THREE.Matrix3()}, named: {value: paintName()}});
   for (const name of ["sunDay", "sunNight", "hazeDay", "hazeNight"]) uniforms[name] = {value: new THREE.Color()};
   const marcher = new THREE.Scene();

@@ -7,7 +7,7 @@ export const VERTEX = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); 
 export const FRAGMENT = `${COMMON}
 uniform vec3 eye;
 uniform mat3 turn;
-uniform float lens, blaze, shipLamp, keep, keepOn;
+uniform float lens, blaze, shipLamp, keep, keepOn, nameOn;
 uniform vec3 stones[10];             // of each kind of ball its two colours, dark and light
 uniform sampler2D named;
 uniform vec3 sunDay, sunNight, hazeDay, hazeNight;
@@ -155,7 +155,7 @@ vec3 shade(vec3 ro, vec3 rd, float t, float pixel, bool isFirst, out vec3 n, out
       skin.base = mix(vec3(0.55, 0.07, 0.03), vec3(0.03, 0.27, 0.3), smoothstep(-0.13, -0.11, v.y));
       skin.base = mix(skin.base, vec3(0.75, 0.38, 0.18), smoothstep(0.62, 0.72, worn));
       vec2 at_ = vec2((v.z > 0.0 ? v.x : -v.x) / 1.02 + 0.5, (v.y + 0.25) / 0.255 + 0.5);
-      if (abs(v.z) > 0.2 && at_.x > 0.0 && at_.x < 1.0 && at_.y > 0.0 && at_.y < 1.0) skin.base = mix(skin.base, vec3(1.0, 0.9, 0.66), texture2D(named, at_).r);
+      if (abs(v.z) > 0.2 && at_.x > 0.0 && at_.x < 1.0 && at_.y > 0.0 && at_.y < 1.0) skin.base = mix(skin.base, vec3(1.0, 0.9, 0.66), texture2D(named, at_).r * nameOn);
       skin.metal = 0.25; skin.rough = 0.25;
     }
   }
