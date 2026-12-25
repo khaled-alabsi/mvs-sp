@@ -196,7 +196,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("ghostshells", "a dive without end through phantoms, thin shells of light one sees through, shell behind shell, with slices of light that play the song; "
                                "in loud parts they grow solid and white, tear into smoke or slices stand in all of them"),
                ("seedspirals", "a dive without end between great seed heads that grow out of seed heads, the seeds in the crossing spirals of a sunflower, light like sap between them plays the song; "
-                               "in loud parts the seeds move apart, light shoots along the spirals or all ripens to red and gold"))
+                               "in loud parts the seeds move apart, light shoots along the spirals or all ripens to red and gold"),
+               ("fuzzdunes", "a dive without end through rings of velvet powder in layers that slide down each other, the bass lets slopes break loose and run, the guitars stand on them as glowing ridges; "
+                             "in loud parts avalanches run over everything, the ridges swing like strings or colour goes through the layers"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
