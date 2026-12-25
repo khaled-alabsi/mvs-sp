@@ -30,8 +30,9 @@ float soft(vec3 p) {
 }
 vec2 spun(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 
-// The lake is bent along the way, so the eye always flies between the crystals
-float wayX(float z) { return bendOn * (sin(z * 0.16) * 1.5 + sin(z * 0.071 + 1.0) * 1.8); }
+// The lake is bent along the way, so the eye always flies between the crystals. Near a ring or a giant crystal it runs straight, or the bend would
+// pull them out of shape
+float wayX(float z) { return bendOn * smoothstep(9.0, 19.0, abs(z - ringZ)) * (sin(z * 0.16) * 1.5 + sin(z * 0.071 + 1.0) * 1.8); }
 
 // What the last call met: 1 a crystal, 2 a needle of the ring, 3 the bird, 4 frost on the lake
 float met, kind, iceFar;                 // and how far the next crystal of the wood is
@@ -165,9 +166,10 @@ float map(vec3 p, float pixel) {
       float thick = 0.075 * (1.0 - clamp(p.y / tall, 0.0, 1.0));
       float one = max(max(abs(q.x) * 0.866 + abs(q.z) * 0.5, abs(q.z)) - thick, p.y - tall) * 0.7;
       solid = min(solid, one);
-      one = min(one, max(r * part * 0.5 - abs(q.z) + 0.03, 0.02));
+      // A border between two needles ends where the tallest needle does, or the air above the ring takes all the steps of a far eye
+      one = min(one, max(max(r * part * 0.5 - abs(q.z) + 0.03, 0.02), (p.y - 1.7) * 0.7));
       if (abs(r - 2.8) > 0.9) one = max(one, abs(r - 2.8) - 0.8);
-      if (one < d) { d = one; met = 2.0; kind = number; own = vec3(p.y / tall, level, 0.0); ownScale = 1.0; }
+      if (one < d) { d = one; met = 2.0; kind = number; own = vec3(clamp(p.y / tall, 0.0, 1.0) * ringOn, level, 0.0); ownScale = 1.0; }
     }
   }
   if (birdWide > 0.0) {
