@@ -53,8 +53,12 @@ vec3 matter(Spot s) {
   vec3 coal = mix(vec3(0.030, 0.026, 0.028), vec3(0.30, 0.27, 0.26), 0.55 * ash) * (0.4 + 0.9 * grain);
   vec3 colour = coal * (0.9 * s.key + 0.16 * s.open_) + mix(tints[2], tints[3], place) * 0.10 * pow(away, 2.0) * s.open_;
   colour += fireOf(heat) * heat * (1.15 - 0.45 * bursting) * calm * mix(0.3, 1.0, s.fine);
+  // Where the bowls are smaller than a point of the picture, their cracks would melt into dull grain: there the heat runs in veins of its own over dark coal
+  float dust = 1.0 - s.fine, vein = crackAt(s.rd * 1.9 + vec3(0.0, -time * 0.012, 0.0), 2.0, 0.35 + bursting), throb = 0.5 + 0.5 * sin(soft(s.rd * 5.0) * 22.0 - time * 1.6);
+  colour *= 1.0 - 0.62 * dust;
+  colour += dust * calm * fireOf(vein * (0.35 + 0.6 * throb + 0.6 * s.wave)) * vein * (0.35 + 0.65 * throb + 0.5 * beat) * (0.45 + 0.55 * s.open_);
   // Warm light on the coal round the cracks, and embers that crawl over it
-  colour += fireOf(0.45) * (0.012 + 0.05 * play + 0.07 * s.wave) * (1.0 - crack) * s.open_ * calm;
+  colour += fireOf(0.45) * (0.012 + 0.05 * play + 0.07 * s.wave) * (1.0 - crack) * s.open_ * calm * (1.0 - 0.6 * dust);
   float ember = pow(soft(on * 34.0 + vec3(0.0, time * 0.8, number * 3.0)), 9.0) * smoothstep(0.45, 0.7, soft(on * 4.0 - vec3(0.0, time * 0.3, 0.0)));
   colour += fireOf(1.2) * ember * 5.0 * s.fine * calm * (0.6 + 0.8 * beat);
   // Flames that lick over the rims
