@@ -160,7 +160,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("skyroots", "a dive without end between two forests of glass roots that wind into each other, five new roots at each fork, each with a thread of light "
                             "that plays one band of the song; in loud parts a storm runs through them, the forks swell to lanterns or the forest sways"),
                ("cloudfalls", "a fall without end through floor after floor of folded rock with another sky under each, nine in their own colours, and 64 pipes round "
-                              "each hole that play the song; in loud parts lightning runs through the clouds, the holes tear open or the floors grow towers"))
+                              "each hole that play the song; in loud parts lightning runs through the clouds, the holes tear open or the floors grow towers"),
+               ("drumrings", "a dive without end through dark metal rings on which smaller rings hang, on each of them smaller ones again, with 24 lamps on each that "
+                             "play the song; in loud parts each ring parts into its echoes, all swing like a bell or light storms through them"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
