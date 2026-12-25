@@ -142,7 +142,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("sunspheres", "a fall without end through halls of polished stone balls, each hall 1.88 times smaller than the one before, with a sun in it that "
                               "is eaten bite by bite; in loud parts the balls float apart, vanish kind by kind or the fall becomes a plunge"),
                ("kaleidohall", "a fall without end through halls of true mirrors, each with a flower of glass whose jewel holds the next hall, led by a white "
-                               "moth; in loud parts the mirrors break, the copies turn against the flower or the walls swing round to a globe"))
+                               "moth; in loud parts the mirrors break, the copies turn against the flower or the walls swing round to a globe"),
+               ("boxbeast", "a flight without end through a city that is a body, huge pierced shells of bone, copper and green stone and a spine of ribs that "
+                            "play the song; in loud parts the city folds itself anew, a heart of light beats or toothed jaws shut behind the eye"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
