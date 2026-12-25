@@ -18,11 +18,11 @@ export function buildTimes(blows, from = 11.6, to = 174) {
 }
 
 const PIECE_VERTEX = `
-  uniform float uT, uBands[64], uRing, uWind; uniform vec3 uTorn; attribute vec3 aHome, aFrom, aTo, aUp; attribute vec4 aLook; attribute vec2 aSize; varying vec3 vAt, vNormal_, vHome; varying float vHeat, vKind, vBand;
+  uniform float uT, uBands[64], uRing, uWind; uniform vec3 uTorn; attribute vec3 aHome, aFrom, aTo, aUp; attribute vec4 aLook; attribute vec2 aSize; varying vec3 vAt, vNormal_, vHome; varying float vHeat, vKind, vBand, vSeed;
   float hash1(float n) { return fract(sin(n * 78.233) * 43758.5453); }
   void main() {
     // aLook: the blow that strikes it home, its kind, its own number, its band
-    float since = uT - aLook.x, seed = aLook.z, before = clamp(-since / 1.6, 0.0, 1.0); vKind = aLook.y; vBand = -1.0;
+    float since = uT - aLook.x, seed = aLook.z; vSeed = seed; float before = clamp(-since / 1.6, 0.0, 1.0); vKind = aLook.y; vBand = -1.0;
     vec3 a = aFrom, b = aTo, mid = 0.5 * (a + b); vec3 x = b - a; float long_ = length(x); x /= long_; vec3 z = normalize(cross(x, aUp)), y = cross(z, x);
     vec3 p = position; p.x *= long_; p.yz *= aSize; if (aLook.y > 1.5 && aLook.y < 2.5) { float turn = (p.x / long_ + 0.5) * 9.0 * (1.0 - smoothstep(0.42, 0.5, abs(p.x / long_))); p.yz = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p.yz; }
     vec3 n = normal; vec3 at = mid + x * p.x + y * p.y + z * p.z, m = normalize(x * n.x + y * n.y + z * n.z);
@@ -31,12 +31,12 @@ const PIECE_VERTEX = `
     at = mid + own + out_ * ease + (since < 0.0 ? out_ * 0.045 : vec3(0.0));
     float shiver = exp(-max(since, 0.0) * 7.0) * step(0.0, since); at += normalize(out_) * 0.05 * shiver * sin(since * 70.0);
     if (aLook.w > -0.5) { float power = uBands[int(aLook.w + 0.5)] * step(0.0, since); vBand = power; float along = 1.0 - pow(abs(p.x / long_) * 2.0, 2.0); at.z += along * power * 0.34 * sin(uT * 21.0 + aLook.w * 1.7); at.x += along * power * 0.12 * sin(uT * 17.0 + aLook.w); }
-    vHeat = since < 0.0 ? 0.82 : 0.95 * exp(-since * 0.5); vHeat = max(vHeat, 0.55 * exp(-pow((abs(mid.x) - uRing) * 0.35, 2.0)) * step(0.0, uRing));
+    float eye = smoothstep(3.0, 26.0, distance(cameraPosition, at)); vHeat = since < 0.0 ? mix(0.62, 0.82, eye) : max(mix(0.7, 0.95, eye) * exp(-since * 0.5), 0.0); vHeat = max(vHeat, 0.55 * exp(-pow((abs(mid.x) - uRing) * 0.35, 2.0)) * step(0.0, uRing));
     vHome = vec3(p.x, p.y * 1.0, p.z) + seed; vAt = at; vNormal_ = m; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); if (before >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`;
-const PIECE_FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_IRON} uniform vec3 uBandCol[2]; varying vec3 vAt, vNormal_, vHome; varying float vHeat, vKind, vBand;
+const PIECE_FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_IRON} uniform vec3 uBandCol[2]; varying vec3 vAt, vNormal_, vHome; varying float vHeat, vKind, vBand, vSeed;
   void main() { SHADOW_PASS vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vAt); if (dot(n, view) < 0.0) n = -n; float worn = 0.16 + 0.25 * smoothstep(0.5, 0.8, noise(vHome * 3.0));
     // rivets in rows on the plates
-    if (vKind < 0.5) { vec2 g = vec2(vHome.x * 4.0, vHome.y * 9.0); vec2 q = fract(g) - 0.5; float head = smoothstep(0.24, 0.16, length(q * vec2(1.0, 0.45))); n = normalize(n + 0.55 * head * vec3(q.x, q.y, 0.0)); worn += 0.3 * head; }
+    if (vKind < 0.5) { vec2 g = vec2(vHome.x * 3.0, (vHome.y - vSeed) / 0.27 + 0.5); vec2 q = vec2(fract(g.x) - 0.5, (g.y - 0.5 - sign(g.y - 0.5)) * 0.8); float head = smoothstep(0.2, 0.13, length(q)) * smoothstep(70.0, 25.0, length(cameraPosition - vAt)); n = normalize(n + 0.55 * head * vec3(q.x, q.y, 0.0)); worn += 0.3 * head; }
     vec3 c = ironAt(n, vAt, view, vHome * 1.4, vHeat, clamp(worn, 0.0, 1.0)); if (vBand > 0.0) c += mix(uBandCol[0], uBandCol[1], vBand) * pow(vBand, 1.6) * 1.9; gl_FragColor = vec4(hazed(c, vAt), 1.0); }`;
 
 /** All straight pieces in one mesh. */
@@ -59,7 +59,8 @@ export function buildBridge(light, timeAt) {
     for (let n = 0; n < HANGERS; n += 1) { const x = hangerAt(n); if (archAt(x) > 0.6) add(V(x, -0.1, z), V(x, archAt(x), z), 0.095, 0.095, timeAt(x, 0.75), 2, n, V(1, 0, 0)); }
   }
   for (let n = 0; n <= BAYS; n += 1) { const x = xOf(n); add(V(x, -0.62, -SIDE), V(x, -0.62, SIDE), 0.22, 0.44, timeAt(x, 0.35), 0); if (archAt(x) > 5.5 && n % 3 === 0) { add(V(x, archAt(x) + 2.1, -SIDE), V(x, archAt(x) + 2.1, SIDE), 0.2, 0.26, timeAt(x, 0.65), 1); } if (archAt(x) < -4) add(V(x, archAt(x), -SIDE), V(x, archAt(x), SIDE), 0.2, 0.26, timeAt(x, 0.65), 1); }
-  // the plates of the deck
+  // the plates of the deck, which runs on to the ledges at both ends
+  for (const end of [-1, 1]) for (const side of [-1, 1]) for (let n = 0; n < 7; n += 1) { const x0 = end * (46 + n * 2), x1 = x0 + end * 2; add(V(x0, -0.42, side * SIDE), V(x1, -0.42, side * SIDE), 0.3, 0.8, timeAt(end * 46, 0.2), 0); add(V(x0, 1.15, side * 3.05), V(x1, 1.15, side * 3.05), 0.1, 0.08, timeAt(end * 46, 0.95), 1); add(V(x1, 0, side * 3.05), V(x1, 1.28, side * 3.05), 0.11, 0.11, timeAt(end * 46, 0.85), 1, -1, V(1, 0, 0)); add(V(x0, -0.13, side * 1.7), V(x1, -0.13, side * 1.7), 3.38, 0.1, timeAt(end * 46, 0.5), 3); }
   for (let n = 0; n < BAYS * 2; n += 1) for (let k = 0; k < 4; k += 1) { const x0 = -46 + n, z = -2.55 + 1.7 * k; add(V(x0 + 0.02, -0.13, z), V(x0 + 0.98, -0.13, z), 1.66, 0.1, timeAt(x0, 0.4 + 0.1 * k), 3); }
 
   const box = new THREE.BoxGeometry(1, 1, 1, 14, 1, 1), geometry = new THREE.InstancedBufferGeometry(); for (const key of ["position", "normal"]) geometry.setAttribute(key, box.attributes[key]); geometry.setAttribute("aHome", box.attributes.position); geometry.setIndex(box.index);
