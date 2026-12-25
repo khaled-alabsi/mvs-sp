@@ -70,11 +70,13 @@ float map(vec3 p, float pixel) {
   bool isOut = soloOn > 0.0;
   vec3 kept = vec3(0.0);
   // The row along the way
-  if (rowOn > 0.5) {
+  if (rowOn > 0.02) {
     float number = floor(p.z / ${ROW.toFixed(1)}), middle = (number + 0.5) * ${ROW.toFixed(1)};
     float border = 0.5 * ${ROW.toFixed(1)} - abs(p.z - middle) + 0.35;
-    if (!(isOut && abs(middle - soloZ) < clearing)) {
-      float a = number * 2.4, wide = 1.55 + 0.4 * chance(vec2(number, 5.0));
+    // Near a star that stands alone the row gets smaller until it is gone
+    float left_ = rowOn * (isOut ? smoothstep(clearing - 4.0, clearing + 1.0, abs(middle - soloZ)) : 1.0);
+    if (left_ > 0.05) {
+      float a = number * 2.4, wide = (1.55 + 0.4 * chance(vec2(number, 5.0))) * left_;
       vec3 q = p - vec3(vec2(cos(a), sin(a)) * vec2(3.2, 2.9), middle);
       float one = star(q, number, wide, pixel);
       starFar = one; keptTrap = trap; kept = own; starNumber = number;
@@ -124,7 +126,9 @@ float map(vec3 p, float pixel) {
       vec3 w = vec3(r * cos(a) - 1.62, r * sin(a), v.z);
       float along = clamp(w.x / tall, 0.0, 1.0);
       float ray = max(length(vec2(w.y, w.z)) - 0.05 * (1.0 - along) - 0.004, max(w.x - tall, -w.x)) * 0.7;
-      ray = min(ray, max(r * part * 0.5 - abs(w.y) + 0.03, 0.03)) * soloWide;
+      // A border between two rays ends where the ring of them does, or the empty space beside it takes all the steps of the eye
+      float beside = max(abs(v.z) - 0.1, abs(r - 2.2) - 0.75);
+      ray = min(ray, max(max(r * part * 0.5 - abs(w.y) + 0.03, 0.03), beside)) * soloWide;
       if (ray < d) { d = ray; met = 2.0; starNumber = number; kept = vec3(along, level, 0.0); }
     }
   }
