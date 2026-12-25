@@ -67,8 +67,10 @@ vec3 matter(Spot s) {
   // The light inside comes out between the stitches and warms the yarn round them
   float play = bands[int(mod(floor(stitch.z * 2.4) + 640.0, 62.0))], breath = 0.5 + 0.5 * sin(time * 0.7 + number * 2.0);
   float strong = min(0.16 + 0.12 * breath + 1.4 * play * play + 0.5 * s.wave + 0.35 * beat * bass + 0.9 * lit * (0.6 + 0.4 * beat), 1.6), gap = 1.0 - smoothstep(0.0, 0.55, yarn);
-  colour *= (0.86 - 0.36 * lit) * mix(1.0, 0.75, smoothstep(0.4, 1.6, reach));       // the lamp outside goes down as the lights inside come on
+  float through_ = 1.0 - smoothstep(0.10, 0.95, yarn);
+  colour *= (0.86 - 0.70 * lit) * mix(1.0, 0.75, smoothstep(0.4, 1.6, reach));       // the lamp outside goes down as the lights inside come on
   colour += tints[1] * strong * ((1.05 + 2.4 * lit) * gap * gap * mix(0.35, 1.0, s.fine) + 0.16 * wool) * mix(1.0, 0.35, smoothstep(0.3, 1.2, reach));
+  colour += tints[1] * lit * (0.55 + 0.45 * beat) * (0.35 + 0.9 * soft(on * 2.2 - vec3(0.0, 0.0, time * 0.6))) * (0.26 * wool + 7.0 * through_ * through_) * mix(1.0, 0.7, smoothstep(0.3, 1.2, reach));
   colour += tints[1] * wool * 0.6 * max(dot(s.n, s.inward), 0.0) * (0.35 + 0.65 * beat) * s.open_;
   // Light wool never burns out: the brighter a place, the more is held back
   return colour * 0.92 / (1.0 + 0.75 * max(colour.r, max(colour.g, colour.b)));
