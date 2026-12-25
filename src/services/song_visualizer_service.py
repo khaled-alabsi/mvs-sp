@@ -226,7 +226,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("whiteshade", "a dive without end through a pale world of cracked plaster on which living shadows crawl on the beat, cracks that glow with the song; "
                               "in loud parts the shadows flood the white, black and white change places or the shadows tear off the walls as smoke"),
                ("nightplumes", "a dive without end between bodies grown over with black feathers that burn in colour where light slides over them, each with an eye that opens with its note; "
-                               "in loud parts all feathers rise, the eyes burn or a wave of colour runs from feather to feather"))
+                               "in loud parts all feathers rise, the eyes burn or a wave of colour runs from feather to feather"),
+               ("goldcracks", "a dive without end down a spiral of black and ivory porcelain that was broken and mended with gold, shards that glow with their notes; "
+                              "in loud parts the shards come apart, the gold runs hot or a second painting burns below the glaze"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
