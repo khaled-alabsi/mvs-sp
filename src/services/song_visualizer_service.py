@@ -248,7 +248,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("emberpaper", "a dive without end through burnt paper in thin layers, embers that crawl along the edges and play the song, writing nobody can read; "
                               "in loud parts the leaves curl over the glow, a front of fire eats new holes or the ash rises"),
                ("chainmail", "a dive without end through nets of forged iron rings that run through each other, each ring glows with its note, threads of light behind the net; "
-                             "in loud parts the net swings, fire runs from link to link or all of it freezes white"))
+                             "in loud parts the net swings, fire runs from link to link or all of it freezes white"),
+               ("stonelayers", "a dive without end between worlds cut into slabs of basalt, marble and glass that jerk aside at each kick, ore in them plays the song; "
+                               "in loud parts the slabs slide like cards, the ore melts and runs or a strike goes through the stone as a ring"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
