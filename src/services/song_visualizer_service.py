@@ -238,7 +238,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("geodes", "a dive without end between rings of black rock split open over bands of agate and crystals whose light plays the song; "
                           "in loud parts the rock bursts wider, the crystals grow and burn or the bands of agate run"),
                ("frostfangs", "a dive without end between hewn bodies of old ice, embers that breathe deep inside and play the song, crooked frost that grows like writing; "
-                              "in loud parts all embers wake, frost shoots over everything or the ice breaks into plates over the fire"))
+                              "in loud parts all embers wake, frost shoots over everything or the ice breaks into plates over the fire"),
+               ("ropelava", "a dive without end through rings of black glass lava that creeps in ropes with a sheen of oil, the melt between them plays the song; "
+                            "in loud parts the skin tears open, feathers of glass stand up or blue flames run over everything"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
