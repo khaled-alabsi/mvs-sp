@@ -11,10 +11,23 @@ export const SIDE = 3.6, REACH = 32, HANGERS = 64;
 export const archAt = (x) => -15 + 32 * (1 - (x / 46) ** 2);
 export const hangerAt = (n) => -REACH + ((n + 0.5) * REACH * 2) / HANGERS;
 
-/** The time each piece is struck home: the bridge grows from left to right with the song, always on a blow. `blows` are the song's own. */
-export function buildTimes(blows, from = 11.6, to = 174) {
-  const own = blows.filter((t) => t >= from && t <= to);
-  return (x, late = 0) => { const s = min(1, max(0, (x + 47) / 94)) * 0.94 + late * 0.06; return own[min(own.length - 1, max(0, Math.round(s * (own.length - 1))))]; };
+/**
+ * The time each piece is struck home. The deck grows from left to right over the song, always on a blow. The arch stands from both cliffs until `span`,
+ * where its two halves shoot to the middle on the half beats and one blow closes them. `span`: {from, close, half} in seconds.
+ */
+export function buildPlan(blows, span, from, to) {
+  const own = blows.filter((t) => t >= from && t <= to), onBlow = (s) => own[min(own.length - 1, max(0, Math.round(s * (own.length - 1))))];
+  const deck = (x, late = 0) => onBlow(min(1, max(0, (x + 46) / 93)) * 0.94 + late * (x < -45 ? 0.008 : 0.06));   // the road on the ledge lies after the first two blows
+  const early = own.filter((t) => t < span.from - 1), shoots = Math.floor((span.close - span.from - 2.2) / span.half);
+  const arch = (x, late = 0) => {
+    const off = abs(x);
+    if (off < 1.2) return span.close;
+    if (off > 24) return early[min(early.length - 1, max(0, Math.round(((46 - off) / 22) * 0.9 * early.length + late * 0.1 * early.length)))];
+    return span.from + 1.1 + span.half * Math.round((1 - off / 24) * (shoots - 1)) + 0.25 * late;
+  };
+  // where the deck's front is after the last blow
+  const front = (t) => { const n = own.findLastIndex((one) => one <= t + 1e-6); return min(47, -46 + (93 * max(0, n / (own.length - 1) - 0.03)) / 0.94); };
+  return {deck, arch, front, hanger: (x) => max(deck(x, 0.75), abs(x) < 24 ? span.close + 0.35 + abs(x) * 0.03 : arch(x, 1) + 0.5)};
 }
 
 const PIECE_VERTEX = `
@@ -40,7 +53,7 @@ const PIECE_FRAGMENT = `${GLSL_NOISE} ${GLSL_LIGHT} ${GLSL_IRON} uniform vec3 uB
     vec3 c = ironAt(n, vAt, view, vHome * 1.4, vHeat, clamp(worn, 0.0, 1.0)); if (vBand > 0.0) c += mix(uBandCol[0], uBandCol[1], vBand) * pow(vBand, 1.6) * 1.9; gl_FragColor = vec4(hazed(c, vAt), 1.0); }`;
 
 /** All straight pieces in one mesh. */
-export function buildBridge(light, timeAt) {
+export function buildBridge(light, {deck, arch, hanger}) {
   const list = [], add = (from, to, wide, high, time, kind, band = -1, up = V(0, 1, 0)) => { list.push({from, to, wide, high, time, kind, band, up}); };
   const BAYS = 46, xOf = (n) => -46 + (92 * n) / BAYS;
   for (const side of [-1, 1]) {
@@ -48,20 +61,22 @@ export function buildBridge(light, timeAt) {
     for (let n = 0; n < BAYS; n += 1) {
       const x0 = xOf(n), x1 = xOf(n + 1), late = ((n * 7) % 5) / 5, y0 = archAt(x0), y1 = archAt(x1);
       // two chords of the arch with a lattice between them
-      add(V(x0, y0, z), V(x1, y1, z), 0.34, 0.62, timeAt(x0, late), 0); add(V(x0, y0 + 2.1, z), V(x1, y1 + 2.1, z), 0.3, 0.46, timeAt(x0, late + 0.3), 0);
-      add(V(x0, y0, z), V(x0, y0 + 2.1, z), 0.2, 0.2, timeAt(x0, late + 0.5), 1, -1, V(1, 0, 0)); add(V(x0, y0, z), V(x1, y1 + 2.1, z), 0.13, 0.16, timeAt(x0, late + 0.7), 1); add(V(x0, y0 + 2.1, z), V(x1, y1, z), 0.13, 0.16, timeAt(x0, late + 0.8), 1);
+      const mid = (x0 + x1) / 2, own = arch(mid, late), soon = abs(mid) < 24 ? 0.05 : 0.5;
+      add(V(x0, y0, z), V(x1, y1, z), 0.34, 0.62, own, 0); add(V(x0, y0 + 2.1, z), V(x1, y1 + 2.1, z), 0.3, 0.46, own + soon, 0);
+      add(V(x0, y0, z), V(x0, y0 + 2.1, z), 0.2, 0.2, own + soon * 1.5, 1, -1, V(1, 0, 0)); add(V(x0, y0, z), V(x1, y1 + 2.1, z), 0.13, 0.16, own + soon * 2, 1); add(V(x0, y0 + 2.1, z), V(x1, y1, z), 0.13, 0.16, own + soon * 2.5, 1);
       // the deck's long beams, and the rail
-      add(V(x0, -0.42, z), V(x1, -0.42, z), 0.3, 0.8, timeAt(x0, 0.2), 0); add(V(x0, 1.15, side * 3.05), V(x1, 1.15, side * 3.05), 0.1, 0.08, timeAt(x0, 0.95), 1); add(V(x0, 0.22, side * 3.05), V(x1, 0.22, side * 3.05), 0.07, 0.06, timeAt(x0, 0.9), 1);
-      add(V(x0, 0, side * 3.05), V(x0, 1.28, side * 3.05), 0.11, 0.11, timeAt(x0, 0.85), 1, -1, V(1, 0, 0));
+      add(V(x0, -0.42, z), V(x1, -0.42, z), 0.3, 0.8, deck(x0, 0.2), 0); add(V(x0, 1.15, side * 3.05), V(x1, 1.15, side * 3.05), 0.1, 0.08, deck(x0, 0.95), 1); add(V(x0, 0.22, side * 3.05), V(x1, 0.22, side * 3.05), 0.07, 0.06, deck(x0, 0.9), 1);
+      add(V(x0, 0, side * 3.05), V(x0, 1.28, side * 3.05), 0.11, 0.11, deck(x0, 0.85), 1, -1, V(1, 0, 0));
       // where the arch runs under the deck, posts carry it
-      if (y0 + 2.1 < -1) add(V(x0, y0 + 2.1, z), V(x0, -0.8, z), 0.24, 0.24, timeAt(x0, 0.6), 1, -1, V(1, 0, 0));
+      if (y0 + 2.1 < -1) add(V(x0, y0 + 2.1, z), V(x0, -0.8, z), 0.24, 0.24, max(deck(x0, 0.6), arch(x0, 1) + 0.6), 1, -1, V(1, 0, 0));
     }
-    for (let n = 0; n < HANGERS; n += 1) { const x = hangerAt(n); if (archAt(x) > 0.6) add(V(x, -0.1, z), V(x, archAt(x), z), 0.095, 0.095, timeAt(x, 0.75), 2, n, V(1, 0, 0)); }
+    for (let n = 0; n < HANGERS; n += 1) { const x = hangerAt(n); if (archAt(x) > 0.6) add(V(x, -0.1, z), V(x, archAt(x), z), 0.095, 0.095, hanger(x), 2, n, V(1, 0, 0)); }
   }
-  for (let n = 0; n <= BAYS; n += 1) { const x = xOf(n); add(V(x, -0.62, -SIDE), V(x, -0.62, SIDE), 0.22, 0.44, timeAt(x, 0.35), 0); if (archAt(x) > 5.5 && n % 3 === 0) { add(V(x, archAt(x) + 2.1, -SIDE), V(x, archAt(x) + 2.1, SIDE), 0.2, 0.26, timeAt(x, 0.65), 1); } if (archAt(x) < -4) add(V(x, archAt(x), -SIDE), V(x, archAt(x), SIDE), 0.2, 0.26, timeAt(x, 0.65), 1); }
+  // the beams over the road lie high enough that the great hammer swings under them
+  for (let n = 0; n <= BAYS; n += 1) { const x = xOf(n); add(V(x, -0.62, -SIDE), V(x, -0.62, SIDE), 0.22, 0.44, deck(x, 0.35), 0); if (archAt(x) > 12.8 && n % 3 === 0) { add(V(x, archAt(x) + 2.1, -SIDE), V(x, archAt(x) + 2.1, SIDE), 0.2, 0.26, arch(x, 1) + 0.2, 1); } if (archAt(x) < -4) add(V(x, archAt(x), -SIDE), V(x, archAt(x), SIDE), 0.2, 0.26, arch(x, 1) + 0.5, 1); }
   // the plates of the deck, which runs on to the ledges at both ends
-  for (const end of [-1, 1]) for (const side of [-1, 1]) for (let n = 0; n < 7; n += 1) { const x0 = end * (46 + n * 2), x1 = x0 + end * 2; add(V(x0, -0.42, side * SIDE), V(x1, -0.42, side * SIDE), 0.3, 0.8, timeAt(end * 46, 0.2), 0); add(V(x0, 1.15, side * 3.05), V(x1, 1.15, side * 3.05), 0.1, 0.08, timeAt(end * 46, 0.95), 1); add(V(x1, 0, side * 3.05), V(x1, 1.28, side * 3.05), 0.11, 0.11, timeAt(end * 46, 0.85), 1, -1, V(1, 0, 0)); add(V(x0, -0.13, side * 1.7), V(x1, -0.13, side * 1.7), 3.38, 0.1, timeAt(end * 46, 0.5), 3); }
-  for (let n = 0; n < BAYS * 2; n += 1) for (let k = 0; k < 4; k += 1) { const x0 = -46 + n, z = -2.55 + 1.7 * k; add(V(x0 + 0.02, -0.13, z), V(x0 + 0.98, -0.13, z), 1.66, 0.1, timeAt(x0, 0.4 + 0.1 * k), 3); }
+  for (const end of [-1, 1]) for (const side of [-1, 1]) for (let n = 0; n < 7; n += 1) { const x0 = end * (46 + n * 2), x1 = x0 + end * 2; add(V(x0, -0.42, side * SIDE), V(x1, -0.42, side * SIDE), 0.3, 0.8, deck(end * 46, 0.2), 0); add(V(x0, 1.15, side * 3.05), V(x1, 1.15, side * 3.05), 0.1, 0.08, deck(end * 46, 0.95), 1); add(V(x1, 0, side * 3.05), V(x1, 1.28, side * 3.05), 0.11, 0.11, deck(end * 46, 0.85), 1, -1, V(1, 0, 0)); add(V(x0, -0.13, side * 1.7), V(x1, -0.13, side * 1.7), 3.38, 0.1, deck(end * 46, 0.5), 3); }
+  for (let n = 0; n < BAYS * 2; n += 1) for (let k = 0; k < 4; k += 1) { const x0 = -46 + n, z = -2.55 + 1.7 * k; add(V(x0 + 0.02, -0.13, z), V(x0 + 0.98, -0.13, z), 1.66, 0.1, deck(x0, 0.4 + 0.1 * k), 3); }
 
   const box = new THREE.BoxGeometry(1, 1, 1, 14, 1, 1), geometry = new THREE.InstancedBufferGeometry(); for (const key of ["position", "normal"]) geometry.setAttribute(key, box.attributes[key]); geometry.setAttribute("aHome", box.attributes.position); geometry.setIndex(box.index);
   const put = (name, size, read) => geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(read)), size));
@@ -71,9 +86,9 @@ export function buildBridge(light, timeAt) {
 }
 
 /** The scrolls of the rail: each rolls itself up from a straight bar under the blow that sets it. */
-export function buildScrolls(light, timeAt) {
+export function buildScrolls(light, {deck}) {
   const strip = new THREE.PlaneGeometry(1, 1, 64, 5), place = [], look = [], geometry = new THREE.InstancedBufferGeometry(); geometry.setAttribute("position", strip.attributes.position); geometry.setIndex(strip.index);
-  for (const side of [-1, 1]) for (let n = 0; n < 184; n += 1) { const x = -45.75 + n * 0.5; place.push(x, 0.68, side * 3.05, n % 2 ? 1 : -1); look.push(timeAt(x, 0.97) + 0.12 * (n % 4), (n * 3.7) % 41); }
+  for (const side of [-1, 1]) for (let n = 0; n < 184; n += 1) { const x = -45.75 + n * 0.5; place.push(x, 0.68, side * 3.05, n % 2 ? 1 : -1); look.push(deck(x, 0.97) + 0.12 * (n % 4), (n * 3.7) % 41); }
   geometry.setAttribute("aPlace", new THREE.InstancedBufferAttribute(new Float32Array(place), 4)); geometry.setAttribute("aLook", new THREE.InstancedBufferAttribute(new Float32Array(look), 2)); geometry.instanceCount = look.length / 2;
   return solid(new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: light, side: THREE.DoubleSide, vertexShader: `uniform float uT; attribute vec4 aPlace; attribute vec2 aLook; varying vec3 vAt, vNormal_, vHome; varying float vHeat;
       vec2 roll(float s, float much) { float a = s * much * 7.6, r = 0.052 * s * 7.6 * 0.62 + 0.03; vec2 curled = vec2(cos(a), sin(a)) * r, plain = vec2(0.0, s * 0.9); return mix(plain, curled, much); }
