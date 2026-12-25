@@ -154,7 +154,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("sevenrope", "a dive without end between seven dark living strands in oil colours, each wound of seven again, through rings of bone whose 64 teeth "
                              "play the song; in loud parts a cold fire runs through them, they writhe or open wide"),
                ("sunkernel", "a dive without end into a hollow sun of dark folded glass with the next smaller sun in its light, rings of 64 rays that play the song; "
-                             "in loud parts the sun flares up, the glass melts or all shells grow thin"))
+                             "in loud parts the sun flares up, the glass melts or all shells grow thin"),
+               ("seedfern", "a dive without end into spirals of dark scaled pods, each grown over with smaller pods in the same spirals, that glow from inside with "
+                            "64 bands of the song; in loud parts they grow to horns, their rows wind like a spring or light runs along them"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
