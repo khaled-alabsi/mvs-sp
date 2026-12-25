@@ -246,7 +246,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("foldedsteel", "a dive without end between bodies of steel folded a thousand times, waves of fine lines that play the song, one red ribbon of light that flies ahead; "
                                "in loud parts the lines flow like water, the steel glows as from the fire or the ribbon becomes many"),
                ("emberpaper", "a dive without end through burnt paper in thin layers, embers that crawl along the edges and play the song, writing nobody can read; "
-                              "in loud parts the leaves curl over the glow, a front of fire eats new holes or the ash rises"))
+                              "in loud parts the leaves curl over the glow, a front of fire eats new holes or the ash rises"),
+               ("chainmail", "a dive without end through nets of forged iron rings that run through each other, each ring glows with its note, threads of light behind the net; "
+                             "in loud parts the net swings, fire runs from link to link or all of it freezes white"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
