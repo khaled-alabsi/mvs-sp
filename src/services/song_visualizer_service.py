@@ -222,7 +222,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("speakerwalls", "a dive without end between balls of loudspeakers in a dark cellar, cones that pump on the kick, rings of lamps that play the song, acid paint that glows; "
                                 "in loud parts the cones hit so hard that rings of light run out, fans of laser light turn or all paint burns under black light"),
                ("coppermoons", "a dive without end between moons of dark copper, craters in craters, day and night that walk round every moon, crater floors that glow and play the song; "
-                               "in loud parts a shadow with a burning edge runs over all moons, quicksilver rises in the craters or the ground opens in glowing cracks"))
+                               "in loud parts a shadow with a burning edge runs over all moons, quicksilver rises in the craters or the ground opens in glowing cracks"),
+               ("whiteshade", "a dive without end through a pale world of cracked plaster on which living shadows crawl on the beat, cracks that glow with the song; "
+                              "in loud parts the shadows flood the white, black and white change places or the shadows tear off the walls as smoke"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
