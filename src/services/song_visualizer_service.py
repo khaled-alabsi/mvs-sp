@@ -170,7 +170,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("goldcoast", "a flight without end down a channel of black water between coasts whose bays hold smaller bays, under a second map that hangs above, towards "
                              "one red light; in loud parts red rings fill both maps, the water rises or the lands grow until they meet the map above"),
                ("coralwell", "a dive without end through a reef in the deep sea that grows out of itself, tubes in tubes with rows of living light that play the song, five "
-                             "reefs that grow into each other; in loud parts all rows light up, the water goes black or all mouths open"))
+                             "reefs that grow into each other; in loud parts all rows light up, the water goes black or all mouths open"),
+               ("gearwheel", "a flight without end through turning wheels in a space curved so that behind each wheel lies a room with eleven more, 64 lamps on each "
+                             "rim play the song; in loud parts the rims part into echoes, everything waves like water or the wheels race"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
