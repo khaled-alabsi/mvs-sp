@@ -194,7 +194,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("ferroskin", "a dive without end through rings of black magnetic liquid that stands up in rows of spikes where the song is loud; "
                              "in loud parts all rings bristle, the liquid turns to copper or lightning crawls from tip to tip"),
                ("ghostshells", "a dive without end through phantoms, thin shells of light one sees through, shell behind shell, with slices of light that play the song; "
-                               "in loud parts they grow solid and white, tear into smoke or slices stand in all of them"))
+                               "in loud parts they grow solid and white, tear into smoke or slices stand in all of them"),
+               ("seedspirals", "a dive without end between great seed heads that grow out of seed heads, the seeds in the crossing spirals of a sunflower, light like sap between them plays the song; "
+                               "in loud parts the seeds move apart, light shoots along the spirals or all ripens to red and gold"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
