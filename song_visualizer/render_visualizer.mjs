@@ -103,13 +103,25 @@ const codecArguments = isLarge
 const pictureInput = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(features.fps), "-c:v", "mjpeg", "-i", "-"];
 const songSound = ["-af", `afade=t=out:st=${fadeStart}:d=${END_FADE_S}`, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
 
+// A drawing that was frozen for a while (pause_drawing.sh of Media Vibe Studio) wakes up in a picture whose time has run out: it takes that picture once more
+async function takePicture() {
+  const wish = {type: "jpeg", quality: 94};
+  try {
+    return await page.screenshot(wish);
+  } catch (error) {
+    if (error.name !== "TimeoutError") throw error;
+    console.log("a picture took too long and is taken once more");
+    return page.screenshot(wish);
+  }
+}
+
 // Draws the frames from `from` up to `to` and gives each to one run of FFmpeg
 async function drawInto(ffmpegArguments, from, to) {
   const encoder = spawn("ffmpeg", ffmpegArguments, {stdio: ["pipe", "inherit", "inherit"]});
   const encoded = new Promise((resolve, reject) => encoder.on("close", (code) => (code ? reject(new Error(`ffmpeg ended with ${code}`)) : resolve())));
   for (let frame = from; frame < to; frame += 1) {
     await drawAt(frame / features.fps);
-    const picture = await page.screenshot({type: "jpeg", quality: 94});
+    const picture = await takePicture();
     if (!encoder.stdin.write(picture)) await new Promise((resolve) => encoder.stdin.once("drain", resolve));
     if (frame % 300 === 0) console.log(`frame ${frame} of ${endFrame}`);
     await stopOnError();
