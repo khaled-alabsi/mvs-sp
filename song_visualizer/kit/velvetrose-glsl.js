@@ -49,7 +49,7 @@ vec3 dustAt(vec3 p, float go) {
 
 float march(vec3 ro, vec3 rd, float pixel, inout vec3 halo) {
   float t = 0.02;
-  for (int i = 0; i < 130; i++) {
+  for (int i = 0; i < 190; i++) {
     vec3 p = ro + rd * t;
     float d = map(p);
     if (d < t * pixel * 0.6) return t;
@@ -74,17 +74,14 @@ vec3 shade(vec3 p, vec3 rd, vec3 n, float e) {
   float thing = met, number = ring, face = side, far = length(p);
   vec3 at = own;
   float measure = thing > 3.5 ? bottleWide * 0.5 : far;
-  withoutBottle = thing < 3.5;
-  // Which face of a thin petal it is, asked a little before the petal, since a point inside it may lie nearer to the other face
-  if (thing < 1.5) { map(p + n * 0.014 * far); if (met < 1.5) face = side; }
-  float open_ = 0.0;
+  withoutBottle = thing < 3.5;  float open_ = 0.0;
   for (int i = 1; i <= 3; i++) { float h = 0.035 * float(i * i) * measure; open_ += clamp(map(p + n * h) / h, 0.0, 1.0) / 3.0; }
-  open_ = clamp(open_ * 1.45, 0.0, 1.0);
+  open_ = clamp(open_ * (thing < 1.5 ? 2.2 : 1.45), 0.0, 1.0);
   // Each pixel and moment starts at another place, so the steps of the shadow leave no rings
   float lit = 1.0, go = (0.02 + 0.05 * chance2(gl_FragCoord.xy + fract(time * 7.3) * 91.0)) * measure;
   for (int i = 0; i < 16; i++) {
     float d = map(p + n * 0.012 * measure + sun * go);
-    lit = min(lit, 9.0 * d / go);
+    lit = min(lit, 14.0 * d / go);
     if (lit < 0.03 || go > 1.6 * measure) break;
     go += clamp(d, 0.03 * measure, 0.3 * measure);
   }

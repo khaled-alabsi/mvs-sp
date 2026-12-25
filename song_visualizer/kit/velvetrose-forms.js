@@ -44,7 +44,7 @@ float petal(float x, float y, float n, float one, float bend, out vec3 at, out f
   vec2 out_ = vec2(sheet, -inside);
   at = vec3(x / wide, v, inside);
   face = n > h ? 1.0 : -1.0;
-  return (length(max(out_, 0.0)) + min(max(out_.x, out_.y), 0.0)) * 0.58;
+  return (length(max(out_, 0.0)) + min(max(out_.x, out_.y), 0.0)) * 0.36;
 }
 
 float capsule(vec3 p, vec3 a, vec3 b, float r) { vec3 v = p - a, w = b - a; return length(v - w * clamp(dot(v, w) / dot(w, w), 0.0, 1.0)) - r; }
