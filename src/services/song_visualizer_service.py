@@ -162,7 +162,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("cloudfalls", "a fall without end through floor after floor of folded rock with another sky under each, nine in their own colours, and 64 pipes round "
                               "each hole that play the song; in loud parts lightning runs through the clouds, the holes tear open or the floors grow towers"),
                ("drumrings", "a dive without end through dark metal rings on which smaller rings hang, on each of them smaller ones again, with 24 lamps on each that "
-                             "play the song; in loud parts each ring parts into its echoes, all swing like a bell or light storms through them"))
+                             "play the song; in loud parts each ring parts into its echoes, all swing like a bell or light storms through them"),
+               ("shellsea", "a flight without end down a winding shell whose wall is grown over with ammonites, smaller ones in their chambers, over a river, with 64 "
+                            "lamps that play the song; in loud parts the tide stands up, the shells open to the sea or light runs into every spiral"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
