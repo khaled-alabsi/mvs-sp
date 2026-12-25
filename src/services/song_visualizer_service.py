@@ -242,7 +242,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("ropelava", "a dive without end through rings of black glass lava that creeps in ropes with a sheen of oil, the melt between them plays the song; "
                             "in loud parts the skin tears open, feathers of glass stand up or blue flames run over everything"),
                ("shieldplates", "a dive without end through rings in hammered armour, plate over plate, each kick strikes some of them and the struck places glow; "
-                                "in loud parts blows run from plate to plate, the plates lift off the light below or a surf of light breaks over the iron"))
+                                "in loud parts blows run from plate to plate, the plates lift off the light below or a surf of light breaks over the iron"),
+               ("foldedsteel", "a dive without end between bodies of steel folded a thousand times, waves of fine lines that play the song, one red ribbon of light that flies ahead; "
+                               "in loud parts the lines flow like water, the steel glows as from the fire or the ribbon becomes many"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
