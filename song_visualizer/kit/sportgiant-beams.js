@@ -1,4 +1,4 @@
-// Two beams that shoot from the giant's eyes towards the viewer and sweep once across the picture.
+// Two beams that shoot from the giant's eyes past the viewer: they sweep down one side of the picture, then the other.
 import * as THREE from "three";
 
 const REACH = 60;             // far past the edge of the picture
@@ -43,9 +43,10 @@ export function buildEyeBeams() {
   group.show = ({t, burn, turn, side, eyeList, kick}) => {
     group.visible = burn > 0.001;
     if (!group.visible) return;
-    // from one lower corner up over the viewer to the other one, slow at its start, as a heavy thing begins to move
-    const eased = turn * turn * (3 - 2 * turn);
-    const angle = -Math.PI / 2 + side * (1.12 - eased * 2.24);
+    // from high down to just over his shoulder on one side, then on the beat the same on the other side: a beam never lies over his arms
+    const isSecond = turn >= 0.5, half = isSecond ? turn * 2 - 1 : turn * 2, eased = half * half * (3 - 2 * half);
+    const rise = 0.5 - eased * 0.95, isLeft = (side < 0) !== isSecond;
+    const angle = isLeft ? Math.PI - rise : rise;
     beamList.forEach((beam, place) => {
       beam.position.copy(eyeList[place]);
       beam.rotation.z = angle + (place ? 0.035 : -0.035);

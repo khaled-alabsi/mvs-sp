@@ -44,6 +44,22 @@ export class Song {
     return spanList;
   }
 
+  // The beats on which the music lifts at once, the drops first of all: [{t, lift}], in the song's order. `lift` is how much louder and deeper the four
+  // beats from there on are than the four before. A great moment starts on such a beat, never some seconds after it
+  findLiftBeats(least = 0.06, apart = 8) {
+    const timeList = this.buildPulse().map((beat) => beat.t);
+    const powerList = timeList.map((t, place) => {
+      const from = Math.floor(t * this.fps), to = Math.max(from + 1, Math.floor((timeList[place + 1] ?? this.seconds) * this.fps));
+      let sum = 0;
+      for (let frame = from; frame < to; frame += 1) sum += (this.loudness[Math.min(frame, this.frames - 1)] + average(this.bands[Math.min(frame, this.frames - 1)], 0, 12)) / 2;
+      return sum / (to - from);
+    });
+    const liftList = timeList.map((t, place) => (place < 4 || place > timeList.length - 5 ? 0 : average(powerList, place, place + 4) - average(powerList, place - 4, place)));
+
+    return timeList.map((t, place) => ({t, lift: liftList[place]}))
+      .filter(({lift}, place) => lift >= least && lift === Math.max(...liftList.slice(Math.max(0, place - apart), place + apart + 1)));
+  }
+
   // The beat from the first second to the last: [{t, s}]. Where no beat was found, the same step goes on from drum hit to drum hit.
   // `s` says how loud the song is there
   buildPulse() {

@@ -52,7 +52,7 @@ export function buildFireWall(width, height) {
       }
       // the colours a fire has by its heat: dark red, orange, yellow, nearly white
       vec3 colourOfHeat(float hot) {
-        return vec3(1.5, 0.52, 0.1) * pow(vec3(min(hot, 1.12)), vec3(1.3, 2.3, 4.6));
+        return vec3(1.5, 0.52, 0.1) * pow(vec3(min(hot, 0.98)), vec3(1.3, 2.3, 4.6));
       }
       void main() {
         float along = vUv.x * float(${TONGUES});
@@ -76,6 +76,8 @@ export function buildFireWall(width, height) {
         // the sheet has a top edge: every flame is gone before it
         front *= smoothstep(1.0, 0.8, y);
         back_ *= smoothstep(1.0, 0.75, y);
+        // where the feet of all flames run together they would add up to one pale band
+        front *= mix(0.62, 1.0, smoothstep(0.05, 0.38, y));
         vec3 colour = colourOfHeat(front) + colourOfHeat(back_ * 0.55) * vec3(0.5, 0.34, 0.3) * (1.0 - min(front, 1.0));
         // the air above glows a little, with smoke in it
         float smoke = billow(vec2(vUv.x * wide * 2.6, y * 2.4 - now * 0.35));

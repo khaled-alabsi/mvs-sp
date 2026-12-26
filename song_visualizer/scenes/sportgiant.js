@@ -8,7 +8,7 @@ import {clamp, mix, smooth} from "../kit/song.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 
 const FLOOR = -11;              // where the fire stands and the picture ends
-const BEAM_EVERY_BEATS = 16;    // in a loud part the beams come once in four bars, so each one stays an event
+const BEAM_EVERY_BEATS = 16;    // two beams lie at least four bars apart, so each one stays an event
 const BEAM_BEATS = 6;           // how long they burn
 const WARN_BEATS = 4;           // the eyes glow up one bar before
 const POSE_AFTER_BEATS = 8;     // so long after a beam began he takes a pose: the beam is gone by then
@@ -25,8 +25,7 @@ export function buildSportgiant({renderer, song, random}) {
   scene.add(wall);
 
   // 2. The giant, and the beams from his eyes
-  const giant = buildGiant();
-  giant.position.set(0, FLOOR - 1, 0);
+  const giant = buildGiant({...(isTall ? {top: 13.6, bottom: -13.4} : {top: 11.1, bottom: -9.6}), isTall, view: renderer.getSize(new THREE.Vector2())});     // his hood under the frame's upper edge, his elbows below its lower one
   scene.add(giant);
   const beams = buildEyeBeams();
   scene.add(beams);
@@ -38,19 +37,24 @@ export function buildSportgiant({renderer, song, random}) {
   const sparks = buildSparks(sparkList, random, {drag: 1.3, fall: -1.6, drift: [0.4, 1.2, 0]});
   scene.add(sparks);
 
-  // 4. When the beams burn: from one of every few bars in the loudest parts
+  // 4. When the beams burn: exactly on every drop and every lift of the music, and between two far lifts on the loudest bar of a loud part
   const beatList = song.buildPulse().map((beat) => beat.t);
-  const beamList = [], poseList = [];
-  for (const span of song.findExtremeSpans(0.9)) {
-    const first = beatList.findIndex((beat) => beat >= span.from + 0.5);
-    for (let place = first + WARN_BEATS; place > 0 && beatList[place + BEAM_BEATS] < span.to; place += BEAM_EVERY_BEATS) {
-      beamList.push({from: beatList[place], to: beatList[place + BEAM_BEATS], warn: beatList[place - WARN_BEATS], side: random() < 0.5 ? -1 : 1});
-      const poseEnd = beatList[place + POSE_AFTER_BEATS + POSE_BEATS];
-      if (beamList.length % POSE_EVERY_BEAMS === 1 && poseEnd < span.to) {
-        poseList.push({from: beatList[place + POSE_AFTER_BEATS], to: poseEnd, pose: poseList.length % 2 ? "roar" : "fight"});
-      }
-    }
+  const spanList = song.findExtremeSpans(0.85), isLoudAt = (t) => spanList.some((span) => t >= span.from - 1 && t < span.to - 2);
+  const powerFrom = (place) => [0, 1, 2, 3].reduce((sum, next) => sum + song.read(song.loudness, (beatList[place + next] ?? 0) + 0.1), 0);
+  const placeList = song.findLiftBeats().filter((one) => isLoudAt(one.t + 1.5)).map((one) => beatList.indexOf(one.t));
+  for (let number = 0; number < placeList.length; number += 1) {
+    const from = placeList[number] + BEAM_EVERY_BEATS, to = Math.min(placeList[number + 1] ?? Infinity, beatList.length) - BEAM_EVERY_BEATS;
+    const freeList = [];
+    for (let place = from; place <= Math.min(to, from + 8); place += 4) if (isLoudAt(beatList[place])) freeList.push(place);
+    if (freeList.length) placeList.splice(number + 1, 0, freeList.reduce((best, place) => (powerFrom(place) > powerFrom(best) ? place : best)));
   }
+  const beamList = [], poseList = [];
+  placeList.forEach((place, number) => {
+    const until = beatList[placeList[number + 1] - 1] ?? song.seconds;
+    beamList.push({from: beatList[place], to: beatList[place + BEAM_BEATS], warn: beatList[Math.max(0, place - WARN_BEATS)], side: random() < 0.5 ? -1 : 1});
+    const poseEnd = beatList[place + POSE_AFTER_BEATS + POSE_BEATS];
+    if (number % POSE_EVERY_BEAMS === 0 && poseEnd < until && isLoudAt(poseEnd)) poseList.push({from: beatList[place + POSE_AFTER_BEATS], to: poseEnd, pose: poseList.length % 2 ? "roar" : "fight"});
+  });
   const quietest = Math.min(...song.parts.map((part) => part.level));
   const loudest = Math.max(...song.parts.map((part) => part.level));
 
@@ -66,7 +70,7 @@ export function buildSportgiant({renderer, song, random}) {
     const posed = poseList.find((one) => t >= one.from && t < one.to);
     const change = Math.max(0, ...poseList.flatMap((one) => [one.from, one.to]).filter((moment) => moment <= t));
     const since = change ? t - change : 99;
-    const flash = Math.exp(-since * 11) + (poseList.some((one) => t < one.from && one.from - t < 0.07) ? 0.5 : 0);
+    const flash = Math.exp(-since * 11) + (burn ? 0.8 * Math.exp(-(t - beam.from) * 9) : 0) + (poseList.some((one) => t < one.from && one.from - t < 0.07) ? 0.5 : 0);
 
     wall.show(song, t, clamp(strength * 0.75 + now.kick * 0.25 + burn * 0.4 + (posed ? 0.3 : 0)), mix(0.22, 1.1, smooth(0.03, 0.5, strength)));
     giant.show({t, strength, kick: now.kick, bass: now.bass, eyes: Math.max(mix(0.16, 0.5, strength) + now.snare * 0.2, warn * 1.6, posed ? 0.9 + now.kick * 0.5 : 0), burn,
@@ -77,13 +81,16 @@ export function buildSportgiant({renderer, song, random}) {
     const part = song.parts[now.partIndex];
     const partEnd = song.parts[now.partIndex + 1]?.t ?? song.seconds;
     const nearer = smooth(0, 1, (t - part.t) / (partEnd - part.t));
-    const distance = (isTall ? 34 : 27) - nearer * 3.5 + now.kick * 0.9 * strength + burn * 2.5;
+    const distance = (isTall ? 34 : 28) - nearer * 1.2 + now.kick * 0.7 * strength + burn * 0.9;
     const shake = (now.kick * (posed ? 0.22 : 0.1) + burn * 0.13 + flash * 0.3) * strength;
     camera.position.set(Math.sin(t * 0.21) * 1.5 + Math.sin(t * 71) * shake, -3.5 + Math.sin(t * 0.17) * 0.5 + Math.cos(t * 83) * shake, distance);
     camera.lookAt(0, 1.2, 0);
     camera.updateMatrixWorld();
     beams.show({t, burn, turn: beam ? clamp((t - beam.from) / (beam.to - beam.from)) : 0, side: beam?.side ?? 1, eyeList: giant.findEyes(), kick: now.kick});
-    stage.bloom.strength = 0.3 + now.kick * 0.18 * strength + burn * 0.04 + flash * 1.5;
+    stage.bloom.strength = 0.22 + now.kick * 0.14 * strength + burn * 0.04 + flash * 1.2;       // more glow than this lays the fire's light over his arms
     stage.render(t, now.snare * 0.35 * strength + burn * 0.4 + flash * 0.9);
+    renderer.autoClear = false;
+    renderer.render(giant.coatScene, camera);
+    renderer.autoClear = true;
   }};
 }

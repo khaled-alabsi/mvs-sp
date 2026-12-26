@@ -4,12 +4,15 @@
 import * as THREE from "three";
 import track from "./sportgiant-face-track.js";
 
+// `armsOut`: at and below this height his arms are cut by the picture's own sides, measured on the cut-out pictures. A wide frame ends above it, so
+// whatever is seen of his arms is whole. The owner, of arms that melted into the flames there: "Armes are covered with fire"
 const POSES = {
-  stand: {file: "sportgiant.png", eyes: [[0.436, 0.858], [0.549, 0.864]]},
-  fight: {file: "sportgiant-fight.png", eyes: [[0.443, 0.782], [0.566, 0.783]]},
-  roar: {file: "sportgiant-roar.png", eyes: [[0.430, 0.852], [0.557, 0.853]]},
+  stand: {file: "sportgiant.png", eyes: [[0.436, 0.858], [0.549, 0.864]], armsOut: 0.335},
+  fight: {file: "sportgiant-fight.png", eyes: [[0.443, 0.782], [0.566, 0.783]], armsOut: 0.27},
+  roar: {file: "sportgiant-roar.png", eyes: [[0.430, 0.852], [0.557, 0.853]], armsOut: 0.292},
 };
-const HEIGHT = 22.8;          // how tall his picture stands in the scene: the hood just stays inside the frame
+const HOOD_TOP = 0.965;       // the tip of his hood in every picture
+const TALL_WAIST = 0.04;      // a tall frame cuts his arms by itself, so it may show him down to here
 const CHEST = new THREE.Vector2(0.5, 0.42);     // what a breath lifts most
 const BREATHS_A_SECOND = 0.27;                  // a big man between two sets
 const LUNGE = 0.16;                             // how much larger he is in the moment he takes a new pose
@@ -50,14 +53,16 @@ function readHeadMove(frame) {
 }
 
 // One pose of him on its own sheet. Only the standing one wears the living face, which was made from that picture
-function buildPose(name) {
+// `frame`: {top, bottom, isTall, view}, the heights in the scene between which he stands, and the picture's size in pixels
+function buildPose(name, frame) {
   const picture = pictureDict[name];
+  const HEIGHT = (frame.top - frame.bottom) / (HOOD_TOP - (frame.isTall ? TALL_WAIST : POSES[name].armsOut));
   const shape = picture.image.width / picture.image.height;
   const restList = POSES[name].eyes.map(([aside, up]) => new THREE.Vector2(aside, up));
   const eyeList = restList.map((eye) => eye.clone());
   const isFaceAlive = name === "stand" && sheetList.length > 0;
   const uniforms = {picture: {value: picture}, now: {value: 0}, breath: {value: 0}, strength: {value: 0}, kick: {value: 0}, burn: {value: 0}, eyes: {value: 0},
-                    eyeList: {value: eyeList}, chest: {value: CHEST}, shape: {value: shape},
+                    view: {value: frame.view}, eyeList: {value: eyeList}, chest: {value: CHEST}, shape: {value: shape},
                     isFaceAlive: {value: isFaceAlive}, faceNow: {value: sheetList[0] ?? null}, faceNext: {value: sheetList[0] ?? null}, cellNow: {value: new THREE.Vector2()}, cellNext: {value: new THREE.Vector2()},
                     faceShare: {value: 0}, faceMiddle: {value: FACE_MIDDLE}, faceReach: {value: FACE_REACH},
                     square: {value: new THREE.Vector4(FACE_SQUARE.left, FACE_SQUARE.bottom, FACE_SQUARE.wide, FACE_SQUARE.high)}};
@@ -76,7 +81,7 @@ function buildPose(name) {
         at.y -= head * kick * 0.1;                                                 // and it nods on the kick
         gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
       }`,
-    fragmentShader: `uniform sampler2D picture; uniform float now, strength, kick, burn, eyes, shape; uniform vec2 eyeList[2]; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D picture; uniform float now, strength, kick, burn, eyes, shape; uniform vec2 eyeList[2], view; varying vec2 vUv;
       uniform sampler2D faceNow, faceNext; uniform vec2 cellNow, cellNext, faceMiddle, faceReach; uniform float faceShare; uniform vec4 square; uniform bool isFaceAlive;
       // a place of the clip in the sheet: half a pixel stays free at the cell's edge, or its neighbour shines in
       vec3 readFace(sampler2D sheet, vec2 cell, vec2 at) {
@@ -88,6 +93,8 @@ function buildPose(name) {
         vec2 inFace = (vUv - square.xy) / square.zw;
         float cover = smoothstep(1.0, 0.72, length((inFace - faceMiddle) / faceReach));
         if (isFaceAlive && cover > 0.0) him.rgb = mix(him.rgb, mix(readFace(faceNow, cellNow, inFace), readFace(faceNext, cellNext, inFace), faceShare), cover);
+        // two red sparks the picture model left in the hood beside his cheek
+        him.rgb *= 1.0 - smoothstep(0.024, 0.014, length((vUv - vec2(0.389, 0.7655)) * vec2(shape, 1.0))) * smoothstep(0.04, 0.16, him.r - him.b);
         // white cloth and teeth are no lamps: only his eyes and the fire may glow
         him.rgb *= mix(1.0, 0.5, smoothstep(0.42, 0.95, dot(him.rgb, vec3(0.3, 0.59, 0.11))));
         // the edge the fire lights: where the picture's own cover ends a little further out. Torn by the flicker of the flames
@@ -112,15 +119,25 @@ function buildPose(name) {
         vec3 heat = mix(vec3(1.7, 0.36, 0.05), vec3(1.9, 0.9, 0.5), burn);
         colour += vec3(3.2, 2.1, 1.1) * core * min(eyes * 1.7, 1.6);
         colour += heat * (fire * eyes * 2.0 + glow * min(eyes, 0.7) * (0.04 + him.rgb * 0.6)) + him.rgb * vec3(1.4, 0.4, 0.15) * glow * burn * 0.8;
-        // his picture ends at the waist: it sinks into the dark, never at a cut
-        float low = smoothstep(0.0, 0.24, vUv.y);
-        // his forearms run out of the picture at its sides: there he melts into the dark as well
-        float side = smoothstep(0.0, 0.05, min(vUv.x, 1.0 - vUv.x));
-        gl_FragColor = vec4(colour * mix(0.08, 1.0, low) * side, him.a * side);
+        #ifdef IS_COAT
+          // his body once more, over the finished picture: the fire's glow lies behind his arms and never on them. The head keeps the glow of the eyes
+          vec2 corner = gl_FragCoord.xy / view - 0.5;
+          gl_FragColor = vec4(colour * (1.0 - 0.9 * dot(corner, corner)), him.a * smoothstep(0.66, 0.56, vUv.y) * 0.94);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        #else
+          gl_FragColor = vec4(colour, him.a);
+        #endif
       }`,
   });
-  const giant = new THREE.Mesh(new THREE.PlaneGeometry(HEIGHT * shape, HEIGHT, 48, 64).translate(0, HEIGHT / 2, 0), material);
+  // his sheet hangs from the tip of the hood, so he grows downwards and his head never leaves the frame
+  const giant = new THREE.Mesh(new THREE.PlaneGeometry(HEIGHT * shape, HEIGHT, 48, 64).translate(0, HEIGHT * (0.5 - HOOD_TOP), 0), material);
+  giant.position.y = frame.top;
   giant.renderOrder = 2;
+  const coatMaterial = new THREE.ShaderMaterial({uniforms, defines: {IS_COAT: 1}, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: material.vertexShader, fragmentShader: material.fragmentShader});
+  giant.coat = new THREE.Mesh(giant.geometry, coatMaterial);
+  giant.coat.position.copy(giant.position);
   giant.show = ({t, strength, kick, eyes, burn}) => {
     const breath = 0.5 - 0.5 * Math.cos(t * BREATHS_A_SECOND * Math.PI * 2);
     Object.entries({now: t, breath: breath ** 1.4, strength, kick, burn, eyes}).forEach(([name, value]) => { uniforms[name].value = value; });
@@ -136,25 +153,27 @@ function buildPose(name) {
     const [aside, down] = isFaceAlive ? readHeadMove(frame) : [0, 0];
     eyeList.forEach((eye, number) => eye.set(restList[number].x + aside * FACE_SQUARE.wide, restList[number].y - down * FACE_SQUARE.high));
   };
-  giant.findEyes = () => eyeList.map((eye) => giant.localToWorld(new THREE.Vector3((eye.x - 0.5) * HEIGHT * shape, eye.y * HEIGHT, 0.1)));
+  giant.findEyes = () => eyeList.map((eye) => giant.localToWorld(new THREE.Vector3((eye.x - 0.5) * HEIGHT * shape, (eye.y - HOOD_TOP) * HEIGHT, 0.1)));
 
   return giant;
 }
 
 // He in all his poses; one stands there at a time. `pose` is its name, `since` how many seconds ago he took it
-export function buildGiant() {
+export function buildGiant(frame) {
   const group = new THREE.Group();
-  const poseDict = Object.fromEntries(Object.keys(POSES).map((name) => [name, buildPose(name)]));
+  const poseDict = Object.fromEntries(Object.keys(POSES).map((name) => [name, buildPose(name, frame)]));
   group.add(...Object.values(poseDict));
+  group.coatScene = new THREE.Scene();                                // what is drawn over the finished picture
+  group.coatScene.add(...Object.values(poseDict).map((one) => one.coat));
   let standing = poseDict.stand;
   group.show = ({pose, since, ...rest}) => {
     standing = poseDict[pose];
-    for (const one of Object.values(poseDict)) one.visible = one === standing;
+    for (const one of Object.values(poseDict)) one.visible = one.coat.visible = one === standing;
     // he lunges towards the viewer as he takes a pose and settles within half a second; every kick drives him forward again
     const lunge = Math.exp(-since * 6);
     const push = pose === "stand" ? 0 : rest.kick * 0.035;
     standing.scale.setScalar(1 + lunge * LUNGE + push);
-    standing.position.y = -HEIGHT * 0.45 * (lunge * LUNGE + push);        // he grows around his chest, not up from his feet
+    standing.coat.scale.copy(standing.scale);
     standing.show(rest);
   };
   group.findEyes = () => standing.findEyes();
