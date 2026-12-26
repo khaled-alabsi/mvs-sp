@@ -5,12 +5,21 @@ import {buildAir} from "./sportfilm-air.js";
 import {buildAthlete} from "./sportfilm-athlete.js";
 import {BARS, buildPlace} from "./sportfilm-place.js";
 import {buildMovingScene, findSceneTime} from "./sportfilm-scene.js";
-import {buildViewUniforms} from "./sportfilm-view.js";
+import {PICTURE_SHAPE, buildViewUniforms} from "./sportfilm-view.js";
 import {clamp, mix} from "./song.js";
 import {buildStage} from "./stage.js";
 
 const LOW_SHARE = 0.03, HIGH_SHARE = 0.86;      // the part of the sounds the beams show, from the kick to the hats
 const POSE_SMEAR = {along: [0.004, 0.034], across: [0.05, 0.008], none: [0.004, 0.014]};      // the way limbs go when a pose changes, in shares of the picture
+
+// A view's middle, moved just so far that its slide, its roll and the shake never look past the edge of a moving scene: past it only the last row of the clip goes on
+function keepInside({rest: [x, y, zoom], slide = 0, roll = 0}, frameShape) {
+  const near = 0.86, spare = 0.008, half = 0.5 * Math.min(1, PICTURE_SHAPE / frameShape) / zoom, lean = Math.abs(roll);
+  const halfWide = (half * (frameShape + lean)) / PICTURE_SHAPE + Math.abs(slide) * 0.5 * near + spare, halfHigh = half * (1 + frameShape * lean) + spare;
+  const hold = (place, room) => (room >= 0.5 ? 0.5 : clamp(place, room, 1 - room));
+
+  return [hold(x, halfWide), hold(y, halfHigh), zoom];
+}
 
 async function loadPicture(effect, name) {
   const picture = await new THREE.TextureLoader().loadAsync(new URL(`../assets/${effect}-${name}.webp`, import.meta.url).href);
@@ -84,7 +93,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
 
     // 2. The eye: it jumps in at a cut and settles, pushes in slowly, and every kick throws it
     const punch = 0.13 * Math.exp(-age * 9), shake = (strike * (shot.shake ?? 0.004) + storm * 0.0035) * (1 - slow);
-    view.rest.value.set(...eye.rest);
+    view.rest.value.set(...(shot.scene ? keepInside(eye, size.x / size.y) : eye.rest));
     view.drift.value.set((eye.slide ?? 0) * (share - 0.5) + Math.sin(t * 61) * shake + Math.sin(t * 0.7) * 0.003, Math.cos(t * 73) * shake + Math.sin(t * 0.9) * 0.002, (eye.push ?? 0.08) * share + punch + strike * 0.018 + 0.004);
     view.roll.value = (eye.roll ?? 0) * (1 - 0.5 * share) + Math.sin(t * 47) * shake * 1.5;
 
