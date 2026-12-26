@@ -23,7 +23,7 @@ const SHOT_DICT = {
   hero: {place: "hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.3, lamp: 0.6,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   // "I am the top": her fist before the sun
-  summit: {place: "summit", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.6, lamp: 0.8, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.56, 1.14], push: 0.06, roll: 0.02}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.52, 1.15], push: 0.1, roll: 0.02}]},
+  summit: {place: "summit", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.6, lamp: 0.8, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.56, 1.14], push: 0.06, roll: 0.02}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.08}, {rest: [0.6, 0.52, 1.12], push: 0.08, roll: 0.02}]},
 
   // the moving scenes; the seconds are read off the clips
   // she was filmed sinking from the highest point, so the way up is that way played backwards: up in a beat and a half, held, then slowly down
