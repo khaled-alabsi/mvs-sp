@@ -1,0 +1,83 @@
+// A moving scene in a sport film: a few seconds a video model made from one of the film's pictures, played in time with the song. What hits in it (a ball on
+// the floor, a foot) hits on the beat, since its time is stretched between the hits; a scene with no hits surges forward on every beat.
+import * as THREE from "three";
+import {buildSheet, VIEW_GLSL} from "./sportfilm-view.js";
+import {clamp, mix} from "./song.js";
+
+const KEPT_SHEETS = 2;       // so many picture sheets stay on the graphics card, each of about 50 MB
+
+async function loadSheet(effect, name, number) {
+  const sheet = await new THREE.TextureLoader().loadAsync(new URL(`../assets/${effect}-${name}-${number}.webp`, import.meta.url).href);
+  sheet.colorSpace = THREE.SRGBColorSpace;
+  sheet.generateMipmaps = false;
+  sheet.minFilter = THREE.LinearFilter;
+
+  return sheet;
+}
+
+// `sceneDict` is what pack_moving_scenes.py wrote: {name: {frames, fps, columns, rows, sheets, shape}}
+export async function loadScenes(effect, sceneDict) {
+  const entryList = await Promise.all(Object.entries(sceneDict).map(async ([name, scene]) =>
+    [name, {...scene, sheetList: await Promise.all(Array.from({length: scene.sheets}, (_, number) => loadSheet(effect, name, number)))}]));
+
+  return Object.fromEntries(entryList);
+}
+
+// The second of the scene that is seen `beats` beats after the cut (`age` seconds).
+//   hits       seconds of the scene at which something hits; one falls on every `hitBeats`-th beat, and after the last one it goes on from the first
+//   from, speed, surge    without hits: where it starts, how fast it runs, and how much of each beat's way is made right after the beat (0 to 1)
+export function findSceneTime({hits = null, hitBeats = 1, from = 0, speed = 1, surge = 0}, beats, age) {
+  if (hits) {
+    const place = (Math.max(0, beats) / hitBeats) % (hits.length - 1), number = Math.floor(place);
+    return mix(hits[number], hits[number + 1], place - number);
+  }
+  const whole = Math.floor(beats), share = beats - whole, rushed = whole + mix(share, 1 - (1 - share) ** 3, surge);
+
+  return from + speed * (beats > 0.01 ? (age * rushed) / beats : age);
+}
+
+export function buildMovingScene(viewUniforms) {
+  const uniforms = {...viewUniforms, film: {value: null}, cell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)}, step_: {value: new THREE.Vector2()}, filmShape: {value: 1}, light: {value: 1}, kick: {value: 0},
+                    tint: {value: new THREE.Color(1, 1, 1)}};
+  const sheet = buildSheet(uniforms, `uniform sampler2D film; uniform vec2 cell, grid, step_; uniform float filmShape, light, kick; uniform vec3 tint; varying vec2 vAt; ${VIEW_GLSL}
+    // The frame's own picture at a place of it; past its edges the last row goes on, and no neighbour in the sheet shines in
+    vec3 readFrame(vec2 p) {
+      p = clamp(p, step_ * 0.75, 1.0 - step_ * 0.75);
+      return texture2D(film, vec2((cell.x + p.x) / grid.x, 1.0 - (cell.y + 1.0 - p.y) / grid.y)).rgb;
+    }
+    void main() {
+      vec2 p = findPlace(vAt, 0.86);
+      p.x = (p.x - 0.5) * SHAPE / filmShape + 0.5;
+      // the scene is smaller than the film's picture: what stands out from its surroundings is drawn a little stronger
+      vec3 colour = readFrame(p), round_ = vec3(0.0);
+      round_ += readFrame(p + vec2(step_.x, 0.0)) + readFrame(p - vec2(step_.x, 0.0)) + readFrame(p + vec2(0.0, step_.y)) + readFrame(p - vec2(0.0, step_.y));
+      colour = max(vec3(0.0), colour + (colour - round_ * 0.25) * 0.9);
+      float bright = max(colour.r, max(colour.g, colour.b));
+      colour *= (1.0 + kick * 0.9 * smoothstep(0.35, 0.95, bright)) * light;
+      gl_FragColor = vec4(colour * tint, 1.0);
+    }`, 0.5);
+  const recentList = [];
+
+  // `scene` from loadScenes, `second` of it
+  sheet.show = ({scene, second, light = 1, kick = 0}) => {
+    sheet.visible = Boolean(scene);
+    if (!scene) return;
+    const frame = clamp(Math.floor(second * scene.fps + 1e-3), 0, scene.frames - 1), aSheet = scene.columns * scene.rows, inSheet = frame % aSheet;
+    const film = scene.sheetList[Math.floor(frame / aSheet)];
+    // only the sheets just seen stay on the card
+    if (recentList.at(-1) !== film) {
+      if (recentList.includes(film)) recentList.splice(recentList.indexOf(film), 1);
+      recentList.push(film);
+      if (recentList.length > KEPT_SHEETS) recentList.shift().dispose();
+    }
+    uniforms.film.value = film;
+    uniforms.cell.value.set(inSheet % scene.columns, Math.floor(inSheet / scene.columns));
+    uniforms.grid.value.set(scene.columns, scene.rows);
+    uniforms.step_.value.set(1 / scene.size[0], 1 / scene.size[1]);
+    uniforms.filmShape.value = scene.size[0] / scene.size[1];
+    uniforms.light.value = light;
+    uniforms.kick.value = kick;
+  };
+
+  return sheet;
+}
