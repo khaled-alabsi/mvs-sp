@@ -67,7 +67,8 @@ vec3 matter(Spot s) {
   colour += tone * pow(rim, 1.4) * (0.25 + 0.5 * beat + 0.8 * lit) * s.open_ * calm;
   colour += tints[1] * (0.05 + 0.5 * rim) * max(dot(s.n, s.inward), 0.0) * (0.25 + 0.5 * beat) * s.open_;
   if (lit > 0.01) colour += lit * tone * (0.10 + 0.5 * pow(s.seen, 2.0) * pow(soft(on * 2.6 + vec3(0.0, time * 0.5, number)), 2.0) * 1.6) * calm * quiet;
-  return colour;
+  // Not in the disc's own tone: that changes from one small disc to the next and would speckle the veins
+  return veined(s, colour, mix(tints[2], tints[3], smoothstep(0.35, 0.65, soft(s.rd * 3.0 + vec3(time * 0.05, 0.0, 2.0)))) * 0.75 * calm, tints[1] * 0.5 * calm, 9.0);
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {

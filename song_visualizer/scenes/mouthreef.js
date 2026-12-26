@@ -69,7 +69,8 @@ vec3 matter(Spot s) {
   // Wet skin
   colour += vec3(1.0, 0.95, 0.9) * (pow(max(dot(r, sun), 0.0), 90.0) * 0.9 + pow(max(dot(r, sun), 0.0), 14.0) * 0.08) * smoothstep(0.0, 0.2, s.key) * calm;
   colour += tints[1] * (0.05 + 0.4 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.25 + 0.5 * beat) * s.open_;
-  return colour + tints[2] * s.wave * pow(away, 1.6) * 0.6 * calm;
+  colour += tints[2] * s.wave * pow(away, 1.6) * 0.6 * calm;
+  return veined(s, colour, mix(tints[2], tints[3], smoothstep(0.35, 0.65, soft(s.rd * 3.0 + vec3(time * 0.05, 0.0, 2.0)))) * 0.8 * calm, tints[1] * 0.6 * calm, 9.0);
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
