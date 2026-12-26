@@ -29,7 +29,7 @@ const SHOT_DICT = {
   // she was filmed sinking from the highest point, so the way up is that way played backwards: up in a beat and a half, held, then slowly down
   pull: {scene: "h3-down", tallScene: "h3-down-tall", tallPlay: {path: [[0, 4.6], [1.5, 1.1], [2, 0.8], [4, 4.6]]}, play: {path: [[0, 3.1], [1.5, 1.05], [2, 0.8], [4, 3.1]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.5, 1.08], push: 0.05, roll: 0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
-  back: {scene: "h3-back", tallScene: "scene-back-tall", tallPlay: {path: [[0, 2.55], [1.5, 3.6], [2, 3.8], [4, 2.55]]}, play: {path: [[0, 3.0], [1.5, 1.0], [2, 0.5], [4, 3.0]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
+  back: {scene: "h3-back", tallScene: "h3-back-tall", tallPlay: {path: [[0, 4.2], [1.5, 2.6], [2, 2.45], [4, 4.2]]}, play: {path: [[0, 3.0], [1.5, 1.0], [2, 0.5], [4, 3.0]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
