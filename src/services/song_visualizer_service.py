@@ -271,7 +271,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                          "in the loud parts the street melts to chocolate, sweets rain down or the sky winds into a ball of candy floss"),
                ("sportgiant", "a giant hooded athlete who breathes before a wall of fire whose 24 flames play the song; in the loud parts his eyes shoot two beams"),
                ("heavybag", "a brick cellar with one bulb and one leather bag, on whose wall a shadow with nobody before it boxes on the beat, the bricks play the song; "
-                            "in the loud parts the shadow grows over wall and roof, steps off the wall as smoke or the bag bursts and its sand stands still"))
+                            "in the loud parts the shadow grows over wall and roof, steps off the wall as smoke or the bag bursts and its sand stands still"),
+               ("deadroad", "a dead straight desert road at night whose white line is the only lamp, the glow of the horizon plays the song, trucks go by as walls of loudspeakers; "
+                            "in the loud parts the road closes to a wheel overhead, a giant truck rolls over the eye or the desert falls away from the road"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
