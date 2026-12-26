@@ -5,9 +5,9 @@ export const VERTEX = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); 
 
 export const FRAGMENT = `precision highp float;
 uniform vec3 eye, sun, fire, storm; uniform mat3 turn; uniform vec2 size; uniform vec4 bolts[3]; uniform vec3 slams[3]; uniform float bands[64];
-uniform float lens, time, lift, bend, bars, handX, handY, face, curl, wheels, roll, kick, flash, dust, white, spin; uniform int none; uniform sampler2D named;
+uniform float lens, time, lift, bend, bars, handX, handY, face, curl, wheels, roll, kick, flash, dust, white, spin, isNamed; uniform int none; uniform sampler2D named;
 
-const float S = 4.0, BAR = 2.5, PLATE = 15.0, HOLD = 25.0;      // a hand's size, the bar's radius, a plate's radius, and where on the bar the hands hold
+const float S = 4.0, BAR = 2.5, PLATE = 15.0, HOLD = 25.0, GRIP = 5.0;      // a hand's size, the bar's radius, a plate's radius, where on the bar the hands hold, how far the bar lies before the palms
 
 float hash2(vec2 p) { p = fract(p * vec2(0.12334, 0.34545)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.1370)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -16,6 +16,7 @@ float noise3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float fbm2(vec2 p) { return noise2(p) * 0.52 + noise2(p * 2.1 + 7.0) * 0.27 + noise2(p * 4.3 + 3.0) * 0.14 + noise2(p * 8.9 + 5.0) * 0.07; }
+float band(float share) { return bands[int(clamp(share, 0.0, 0.999) * 48.0)]; }
 float melt(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 float limb(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 v = p - a, w = b - a; float h = clamp(dot(v, w) / dot(w, w), 0.0, 1.0); return length(v - w * h) - mix(ra, rb, h); }
 float box(vec3 p, vec3 b, float r) { vec3 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r; }
@@ -55,7 +56,7 @@ float plateAt(vec2 c, float r) { float l = r - PLATE, w = abs(c.x) - 1.7; float 
 vec2 ironAt(vec3 p) {
   vec2 d = vec2(1e4, 0.0);
   if (bars > 0.5) {
-    vec3 q = vec3(abs(p.x), p.y - lift + bend * (pow(abs(p.x) / 46.0, 2.0) - 0.25) , p.z); float r = length(q.yz);
+    vec3 q = vec3(abs(p.x), p.y - lift + bend * (pow(abs(p.x) / 46.0, 2.0) - 0.25), p.z - GRIP); float r = length(q.yz);
     float rod = max(r - BAR * (q.x > 41.0 ? 1.22 : 0.94), q.x - 66.0), collar = max(r - 4.4, abs(q.x - 41.5) - 1.0); d = vec2(min(rod, collar), 3.0);
     float one = plateAt(vec2(q.x - 45.2, 0.0), r), two = plateAt(vec2(q.x - 50.0, 0.0), r); if (one < d.x) d = vec2(one, 4.0); if (two < d.x) d = vec2(two, 5.0);
   }
@@ -83,8 +84,6 @@ vec3 sky(vec3 rd) {
   c += fire * 6.0 * smoothstep(0.9990, 0.9996, dot(rd, sun));
   return c;
 }
-`.replace("// ---- the sky", `float band(float share) { return bands[int(clamp(share, 0.0, 0.999) * 48.0)]; }
-// ---- the sky`) + `
 vec3 mirrorWay, mirrorTint;
 
 vec3 shade(vec3 p, vec3 rd, float t, float what) {
@@ -94,10 +93,10 @@ vec3 shade(vec3 p, vec3 rd, float t, float what) {
   float near_ = exp(-t * 0.012), sunny = max(dot(n, sun), 0.0) * lit; vec3 base, glow = vec3(0.0); float metal = 0.0, rough = 1.0;
   if (what < 2.5) {
     vec3 q = what < 1.5 ? p * 0.6 : vec3(p.xz * 0.5, 0.0).xzy; float powder = noise3(q * 3.1) * 0.5 + noise3(q * 11.0) * 0.5 * near_; base = vec3(0.78, 0.77, 0.75) * (0.72 + 0.36 * powder);
-    if (what < 1.5) { vec3 h = toHand(p); float line = smoothstep(0.045, 0.0, abs(noise3(h * vec3(1.1, 0.75, 1.1) + 5.0) - 0.5)); base *= 1.0 - 0.72 * line; glow = storm * line * (0.25 + 2.4 * kick) * bandHere(h.y); }
+    if (what < 1.5) { vec3 h = toHand(p); float line = smoothstep(0.045, 0.0, abs(noise3(h * vec3(1.1, 0.75, 1.1) + 5.0) - 0.5)); base *= 1.0 - 0.72 * line; glow = storm * line * (0.25 + 2.4 * kick) * band(h.y * 0.09 + 0.55); }
   } else {
     vec3 q; float r, a, edge; if (what > 5.5) { float lane = floor(p.x / 44.0 + 0.5), side = hash2(vec2(lane, 3.0)); q = vec3(p.x - lane * 44.0, 0.0, p.z - roll * (0.8 + 0.5 * side) - side * 130.0); float k = floor(q.z / 130.0 + 0.5); q.z -= k * 130.0; q.y = p.y - (PLATE - 1.0 - 34.0 * (1.0 - wheels) + 2.5 * abs(sin(roll * 0.05 + side * 9.0 + k))); a = atan(q.y, q.z) + roll * 0.06; }
-    else { q = vec3(abs(p.x), p.y - lift + bend * (pow(abs(p.x) / 46.0, 2.0) - 0.25), p.z); a = atan(q.y, q.z) + spin; }
+    else { q = vec3(abs(p.x), p.y - lift + bend * (pow(abs(p.x) / 46.0, 2.0) - 0.25), p.z - GRIP); a = atan(q.y, q.z) + spin; }
     r = length(q.yz); float grit = noise3(p * 1.9) * 0.6 + noise3(p * 7.0) * 0.4; base = vec3(0.11, 0.112, 0.12) * (0.6 + 0.8 * grit); metal = 0.55; rough = 0.35 + 0.3 * grit;
     if (what < 3.5) { base = vec3(0.4, 0.41, 0.43) * (0.7 + 0.5 * grit); if (q.x < 40.0) { float cut = smoothstep(0.2, 0.6, abs(sin(p.x * 3.0 + a * 9.0) * sin(p.x * 3.0 - a * 9.0))); base *= mix(1.0, 0.5 + 0.5 * cut, near_); } base = mix(base, vec3(0.75), 0.6 * smoothstep(9.0, 3.0, abs(q.x - HOLD)) * smoothstep(0.35, 0.65, grit)); }
     else {
@@ -105,7 +104,7 @@ vec3 shade(vec3 p, vec3 rd, float t, float what) {
       float n1 = floor((a / 6.2831853 + 0.5) * 48.0), in_ = abs(fract((a / 6.2831853 + 0.5) * 48.0) - 0.5) * 2.0, level = band(abs(n1 - 24.0) / 25.0), reach = mix(0.36, 0.84, level), at = r / PLATE;
       glow = mix(storm, vec3(0.9, 0.95, 1.0), 0.3) * smoothstep(0.62, 0.25, in_) * smoothstep(0.34, 0.37, at) * smoothstep(reach + 0.02, reach - 0.04, at) * (0.35 + 2.3 * level);
       glow += storm * (0.4 + 2.6 * kick) * (smoothstep(0.022, 0.0, abs(at - 0.95)) + smoothstep(0.014, 0.0, abs(at - 0.31)) * 0.7);
-      vec2 w = vec2(-q.z * sign(p.x) / (PLATE * 2.0) + 0.5, q.y / (PLATE * 2.0) + 0.5); float name = texture2D(named, w).r; base = mix(base, vec3(0.75), name * 0.9); base = mix(base, vec3(0.72), 0.55 * smoothstep(0.55, 0.8, noise3(p * 0.35)));
+      vec2 w = vec2(-q.z * sign(p.x) / (PLATE * 2.0) + 0.5, q.y / (PLATE * 2.0) + 0.5); float name = texture2D(named, w).r * isNamed; base = mix(base, vec3(0.75), name * 0.9); base = mix(base, vec3(0.72), 0.55 * smoothstep(0.55, 0.8, noise3(p * 0.35)));
     }
   }
   vec3 cold = storm * 0.16 + vec3(0.05, 0.06, 0.085); float up = 0.5 + 0.5 * n.y; vec3 c = base * (1.0 - metal * 0.5) * (fire * 2.3 * sunny + cold * up * (0.8 + 0.9 * band(0.3)) + fire * 0.07 * (1.0 - up));
@@ -136,4 +135,4 @@ void main() {
     float hide = 1.0 - exp(-thick * step_ * 0.022); vec3 light = vec3(0.11, 0.12, 0.15) + storm * (0.1 + 0.5 * flash) + fire * (0.2 + 1.1 * toward); air.rgb += air.a * hide * light; air.a *= 1.0 - hide; }
   c = c * air.a + air.rgb;
   gl_FragColor = vec4(max(c, 0.0), 1.0);
-}`.replace("bandHere(h.y)", "band(clamp(h.y * 0.09 + 0.55, 0.0, 0.99))");
+}`;
