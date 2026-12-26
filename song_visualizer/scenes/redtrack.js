@@ -16,29 +16,30 @@ const SHOT_DICT = {
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.46, 0.42, 1.2], push: 0.08, roll: 0.05}, {rest: [0.54, 0.42, 1.2], push: 0.08, roll: -0.05}]},
   // the last picture: the empty track with the name on it
   floor: {...TRACK, poseList: [], bounce: 0, dust: 0.3, paintSpot: [2.0, 2.3, 1.2], tallPaintSpot: [2.15, 1.4, 1.0], viewList: [{rest: [0.5, 0.36, 1.3], push: 0.05}], tall: [{rest: [0.5, 0.42, 1.0], push: 0.04}]},
-  hero: {...TRACK, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, bodyLight: 1.1,
+  hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.35, lamp: 0.6,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.3], push: 0.08, roll: 0.03}]},
-  roar: {...TRACK, place: "track-lights", lit: undefined, seats: undefined, poseList: [{name: "roar", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.012, breath: 0.5, shake: 0.01, dust: 0.8, lampFlash: 0.6, bodyLight: 1.15,
-         viewList: [{rest: [0.5, 0.52, 1.05], push: 0.14}, {rest: [0.5, 0.66, 1.6], push: 0.12, roll: 0.05}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.35], push: 0.08, roll: 0.04}]},
-  // it is over: she lies on the red track and laughs
-  lying: {place: "lying-b", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.3, viewList: [{rest: [0.5, 0.45, 1.25], push: -0.2}], tall: [{rest: [0.5, 0.5, 1.12], push: -0.1}]},
+  // it is over: she lies on the red track with closed eyes
+  lying: {place: "skin-lying", horizon: 0.59, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.3, lamp: 0.6, viewList: [{rest: [0.42, 0.42, 1.25], push: -0.2}], tall: [{rest: [0.3, 0.5, 1.12], push: -0.1}]},
 
-  // the moving scenes; every step lands on a beat (the clips' own seconds are in the list's `scenes_say`)
-  sprint: {scene: "scene-sprint", play: {path: [[0, 0], [1, 2.42]]}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.62, 0.68, 1.5], push: 0.06, slide: -0.05, roll: 0.03}, {rest: [0.5, 0.24, 1.7], push: 0.06, slide: 0.05, roll: -0.03}],
-           tall: [{rest: [0.58, 0.5, 1.0], push: 0.03, slide: 0.05}, {rest: [0.62, 0.6, 1.15], push: 0.04, slide: 0.04, roll: 0.02}]},
-  front: {scene: "scene-front", play: {path: [[0, 0.25], [1, 1.48], [2, 3.13]]}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.51, 0.72, 1.7], push: 0.12, roll: 0.03}, {rest: [0.5, 0.25, 1.7], push: 0.1, roll: -0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.51, 0.7, 1.4], push: 0.08, roll: 0.03}]},
-  // she waits on the line and stares; in the last beats before the drop she leaps up and over the lens
-  start: {scene: "scene-start", play: {path: [[0, 0.05], [11, 0.85], [14, 2.6]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
-  // the film holds three steps, so each of its shots lasts four beats ("ahead/4"): a step on the first, the third and the next cut
-  ahead: {scene: "scene-ahead", play: {isWhole: true, path: [[0, 0.83], [2, 2.33], [4, 3.8]]}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.62, 1.4], push: 0.16, roll: 0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.6, 1.25], push: 0.1, roll: 0.03}]},
+  // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
+  sprint: {scene: "h3-side", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: 0.04}, {rest: [0.52, 0.68, 1.4], push: 0.06, slide: 0.05, roll: 0.03}, {rest: [0.5, 0.3, 1.5], push: 0.06, slide: -0.05, roll: -0.03}],
+           tall: [{rest: [0.58, 0.5, 1.0], push: 0.03, slide: 0.04}, {rest: [0.56, 0.6, 1.12], push: 0.04, slide: 0.03, roll: 0.02}]},
+  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.66, 1.5], push: 0.12, roll: 0.03}, {rest: [0.5, 0.3, 1.5], push: 0.1, roll: -0.03}],
+          tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
+  behind: {scene: "h3-behind", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.34, 1.4], push: 0.1, roll: -0.03}],
+           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.42, 1.2], push: 0.07, roll: -0.03}]},
+  // she waits on the line and stares; in the last beats before the drop she bursts out of the crouch and past the lens
+  start: {scene: "h3-start", play: {path: [[0, 0.05], [11, 1.8], [14, 4.0]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
+  ahead: {scene: "h3-ahead", play: {from: 0, speed: 1, surge: 0.3}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.6, 1.35], push: 0.14, roll: 0.03}],
+          tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.58, 1.2], push: 0.1, roll: 0.03}]},
+  roar: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.05}],
+         tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.2], push: 0.07, roll: 0.04}]},
   // it swings up to the one side in two beats and falls back in two
-  bell: {scene: "scene-bell", play: {isSoft: true, path: [[0, 1.42], [2, 1.86], [4, 1.42]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
-  facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
+  bell: {scene: "h3-bell", play: {isSoft: true, path: [[0, 0.5], [2, 1.0], [4, 0.5]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", play: {path: [[0, 0.4], [1, 3.8]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
-  tape: {scene: "scene-tape", play: {from: 0, speed: 0.9, surge: 0.4}, dust: 0.9, shake: 0.008, light: 0.8, lamp: 0.2, lampFlash: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.04}],
+  facerage: {scene: "h3-face", play: {path: [[0, 0.4], [1, 3.8]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  tape: {scene: "h3-tape", play: {from: 0, speed: 0.9, surge: 0.4}, dust: 0.9, shake: 0.008, light: 0.8, lamp: 0.2, lampFlash: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.62, 1.2], push: 0.07, roll: 0.03}]},
 };
 
@@ -51,25 +52,25 @@ export async function buildRedtrack({renderer, song}) {
   const at = Object.fromEntries(Object.entries({explode: 4.46, band: 12.68, drop1: 17.46, heavy: 23.28, verse1: 34.4, fear: 39.8, closer1: 45.85, drop2: 50.63, run2: 66.9, verse2: 72.5, lion: 83.5, closer2: 94.74, drop3: 99.85, run3: 116.2,
     breath: 122.39, solo: 130.25, solo2: 141.2, ribbon: 154.4, over: 166.1, end: 171.24}).map(([name, t]) => [name, findBeat(t)]));
   fill(0, at.explode, 6, ["sprint", "facealive", "front"]);
-  fill(at.explode, at.band, 6, ["lanes", "front", "sprint", "ahead/4"]);
+  fill(at.explode, at.band, 6, ["lanes", "front", "behind", "ahead/4"]);
   fill(at.band, at.drop1, 99, ["start"]);
   fill(at.drop1, at.heavy, 4, ["sprint", "lanes", "front", "ahead"]);
-  fill(at.heavy, at.verse1, 6, ["front", "lanes", "sprint", "hero", "ahead/4", "front"]);
+  fill(at.heavy, at.verse1, 6, ["behind", "lanes", "sprint", "hero", "ahead/4", "front"]);
   // "The bell is ringing, one lap to go", "They are ahead but I hear their fear"
   fill(at.verse1, at.fear, 8, ["bell", "facealive"]);
   fill(at.fear, at.closer1, 6, ["ahead/4", "sprint", "front"]);
   fill(at.closer1, at.drop2, 99, ["facerage"]);
-  fill(at.drop2, at.run2, 5, ["sprint", "front", "lanes", "ahead/4", "front", "sprint", "hero"]);
-  fill(at.run2, at.verse2, 4, ["lanes", "sprint", "front", "ahead"]);
+  fill(at.drop2, at.run2, 5, ["sprint", "front", "lanes", "ahead/4", "behind", "sprint", "hero"]);
+  fill(at.run2, at.verse2, 4, ["lanes", "behind", "front", "ahead"]);
   // "The wind is a wall and I lean right in"
-  fill(at.verse2, at.lion, 8, ["sprint", "facealive", "lanes", "front"]);
+  fill(at.verse2, at.lion, 8, ["sprint", "facealive", "lanes", "behind"]);
   fill(at.lion, at.closer2, 6, ["ahead/4", "front", "hero", "sprint", "lanes"]);
   fill(at.closer2, at.drop3, 99, ["facerage"]);
-  fill(at.drop3, at.run3, 5, ["front", "sprint", "roar", "lanes", "ahead/4", "sprint", "front"]);
-  fill(at.run3, at.breath, 4, ["sprint", "lanes", "front", "ahead"]);
+  fill(at.drop3, at.run3, 5, ["front", "behind", "roar", "lanes", "ahead/4", "sprint", "front"]);
+  fill(at.run3, at.breath, 4, ["sprint", "lanes", "behind", "ahead"]);
   fill(at.breath, at.solo, 12, ["bell", "facealive"]);
-  fill(at.solo, at.solo2, 4, ["sprint", "front", "lanes", "ahead", "roar", "sprint", "front"]);
-  fill(at.solo2, at.ribbon, 3, ["front", "sprint", "lanes", "hero", "sprint", "front", "ahead/4", "lanes"]);
+  fill(at.solo, at.solo2, 4, ["sprint", "front", "lanes", "ahead", "roar", "behind", "front"]);
+  fill(at.solo2, at.ribbon, 3, ["front", "sprint", "lanes", "hero", "behind", "front", "ahead/4", "lanes"]);
   fill(at.ribbon, at.over, 8, ["tape", "roar", "tape", "lanes:0", "roar"]);
   fill(at.over, at.end, 99, ["lying"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
