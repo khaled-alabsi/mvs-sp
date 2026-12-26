@@ -1,29 +1,26 @@
 // A giant athlete before a wall of fire that is an equalizer, in a small night gym at his feet. In the intro every note lights one flame; before each drop
-// the fire and his chest draw in, and on its first beat everything bursts out and two beams shoot from his eyes. Now and then he takes a fighting pose or
-// roars. In the quiet part the fire dies and only his breath and his eyes are left. Three great moments change the whole picture, in an order chance
-// picks: the fire turns to a white furnace, his beams cut the flames off, or all iron of the gym leaves the floor.
+// the fire and his chest draw in, and on its first beat everything bursts out and his eyes turn red. Now and then he takes a fighting pose or
+// roars. In the quiet part the fire dies and only his hot breath and his eyes are left. Three great moments change the whole picture, in an order chance
+// picks: the fire turns to a white furnace, it beats blood red like a heart, or all iron of the gym leaves the floor.
 import * as THREE from "three";
 import {buildFireWall, TONGUES} from "../kit/sportgiant-fire.js";
 import {buildGiant} from "../kit/sportgiant-figure.js";
-import {buildEyeBeams, findSweep} from "../kit/sportgiant-beams.js";
 import {buildBreath} from "../kit/sportgiant-breath.js";
 import {buildGym} from "../kit/sportgiant-gym.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildSparks, buildStage} from "../kit/stage.js";
 
 const FLOOR = -11;              // where the fire stands and the picture ends
-const BEAM_EVERY_BEATS = 16;    // two beams lie at least four bars apart, so each one stays an event
-const BEAM_BEATS = 6;           // how long they burn
-const WARN_BEATS = 4;           // the eyes glow up one bar before
-const POSE_AFTER_BEATS = 8;     // so long after a beam began he takes a pose: the beam is gone by then
+const RED_EVERY_BEATS = 16;     // his eyes turn red at least four bars apart, so each time stays an event
+const RED_BEATS = 8;            // how long they stay red
+const POSE_AFTER_BEATS = 8;     // so long after they turned red he takes a pose
 const POSE_BEATS = 6;           // how long he keeps it
-const POSE_EVERY_BEAMS = 2;     // only after every second beam, or it is no surprise any more
+const POSE_EVERY_REDS = 2;      // only after every second time, or it is no surprise any more
 const PULL_BEATS = 3;           // so long before a drop the fire draws in
 const SHOT_BEATS = 8;           // how long the eye keeps one view between two events
 const BREATH_BEATS = 8;         // in for five beats, out for three: a big man between two sets
 const GREAT_APART = 24;         // seconds between two great moments
 const NOTE_LEAST = 1.8;         // how much all sounds together must rise for a note of the intro, set on this song's cowbell
-const SCAR_SECONDS = 4.6;       // so long a cut in the fire is seen
 
 // The notes of a part with no drums: the moments at which many sounds rise at once
 function findNotes(song, until) {
@@ -51,35 +48,30 @@ export function buildSportgiant({renderer, song, random}) {
   for (const {t} of [...liftList].sort((one, two) => two.lift - one.lift)) {
     if (t > quiet.to + 12 && t < ending - 13 && greatPlaceList.length < 3 && greatPlaceList.every((other) => Math.abs(other - t) >= GREAT_APART)) greatPlaceList.push(t);
   }
-  const kindList = ["furnace", "cut", "iron"].map((kind) => [random(), kind]).sort(([one], [two]) => one - two).map(([, kind]) => kind);
+  const kindList = ["furnace", "heart", "iron"].map((kind) => [random(), kind]).sort(([one], [two]) => one - two).map(([, kind]) => kind);
   const greatList = greatPlaceList.sort((one, two) => one - two).map((from, number) => ({kind: kindList[number], from, to: liftList.find((one) => one.t > from + 12 && one.t < from + 17)?.t ?? beatList.find((beat) => beat >= from + 14.6)}));
   const greatAt = (t, kind) => greatList.find((great) => great.kind === kind && t >= great.from && t < great.to);
 
-  // 2. When the beams burn: exactly on every drop and every lift of the music, and between two far lifts on the loudest bar of a loud part
+  // 2. When his eyes turn red: exactly on every drop and every lift of the music, and between two far lifts on the loudest bar of a loud part
   const powerFrom = (place) => [0, 1, 2, 3].reduce((sum, next) => sum + song.read(song.loudness, (beatList[place + next] ?? 0) + 0.1), 0);
   const placeList = liftList.map((one) => beatList.indexOf(one.t));
   for (let number = 0; number < placeList.length; number += 1) {
-    const from = placeList[number] + BEAM_EVERY_BEATS, to = Math.min(placeList[number + 1] ?? Infinity, beatList.length) - BEAM_EVERY_BEATS;
+    const from = placeList[number] + RED_EVERY_BEATS, to = Math.min(placeList[number + 1] ?? Infinity, beatList.length) - RED_EVERY_BEATS;
     const freeList = [];
     for (let place = from; place <= Math.min(to, from + 8); place += 4) if (isLoudAt(beatList[place])) freeList.push(place);
     if (freeList.length) placeList.splice(number + 1, 0, freeList.reduce((best, place) => (powerFrom(place) > powerFrom(best) ? place : best)));
   }
-  const beamList = [], poseList = [];
-  const buildBeamAt = (place) => ({from: beatList[place], to: beatList[place + BEAM_BEATS], warn: beatList[Math.max(0, place - WARN_BEATS)], side: random() < 0.5 ? -1 : 1});
+  const redList = [], poseList = [];
   placeList.forEach((place, number) => {
     const until = beatList[placeList[number + 1] - 1] ?? song.seconds, great = greatList.find((one) => beatList[place] >= one.from && beatList[place] < one.to);
-    // the iron hangs in the air by itself: only the beams that lift it
+    // the iron hangs in the air by itself: nothing else happens until it falls
     if (great?.kind === "iron" && beatList[place] > great.from) return;
-    beamList.push(buildBeamAt(place));
+    redList.push({from: beatList[place], to: beatList[place + RED_BEATS] ?? song.seconds});
     const poseEnd = beatList[place + POSE_AFTER_BEATS + POSE_BEATS];
-    if (great?.kind !== "cut" && number % POSE_EVERY_BEAMS === 0 && poseEnd < until && isLoudAt(poseEnd)) poseList.push({from: beatList[place + POSE_AFTER_BEATS], to: poseEnd, pose: poseList.length % 2 ? "roar" : "fight"});
+    if (great?.kind !== "heart" && number % POSE_EVERY_REDS === 0 && poseEnd < until && isLoudAt(poseEnd)) poseList.push({from: beatList[place + POSE_AFTER_BEATS], to: poseEnd, pose: poseList.length % 2 ? "roar" : "fight"});
   });
-  // the beams that cut the fire come back every two bars
-  for (const great of greatList.filter((one) => one.kind === "cut")) {
-    for (let place = beatList.indexOf(great.from) + 8; beatList[place + BEAM_BEATS] < great.to; place += 8) if (!beamList.some((beam) => Math.abs(beam.from - beatList[place]) < 1)) beamList.push(buildBeamAt(place));
-  }
-  beamList.sort((one, two) => one.from - two.from);
-  const cutBeamList = beamList.filter((beam) => greatAt(beam.from, "cut"));
+  // his eyes are red through every pose and every great moment too
+  const redSpanList = [...redList, ...poseList, ...greatList];
 
   // 3. The intro lights one flame a note, from the sides inwards; the end puts them out the same way
   const noteList = findNotes(song, ignition);
@@ -104,13 +96,13 @@ export function buildSportgiant({renderer, song, random}) {
     return {lit: 1, least: 0};
   };
 
-  // 4. The fire far behind him, wider than the picture, so its ends are never seen; the gym, the giant, his beams and his breath
+  // 4. The fire far behind him, wider than the picture, so its ends are never seen; the gym, the giant and his breath
   const wall = buildFireWall(isTall ? 26 : 62, 32);
   wall.position.set(0, FLOOR - 1.5, -9);
   const gym = buildGym(renderer, random, isTall);
   const frame = isTall ? {top: 13.6, bottom: -13.4} : {top: 11.1, bottom: -9.6};       // his hood under the frame's upper edge, his elbows below its lower one
   const giant = buildGiant({...frame, isTall, view: renderer.getSize(new THREE.Vector2())});
-  const beams = buildEyeBeams(), breathAir = buildBreath();
+  const breathAir = buildBreath();
 
   // 5. Sparks that burst out of the fire on the strong kicks, and in the furnace white ones that fly at the viewer
   const sparkList = song.pickHits(song.kicks, 0.22, 0.45).filter((kick) => kick.t > ignition - 0.1 && !(kick.t > quiet.from && kick.t < quiet.to) && !greatAt(kick.t, "furnace")).map((kick) => ({
@@ -121,7 +113,7 @@ export function buildSportgiant({renderer, song, random}) {
   const stormList = furnace ? beatList.filter((beat) => beat >= furnace.from && beat < furnace.to).map((beat) => ({
     t: beat, x: (random() - 0.5) * (isTall ? 12 : 34), y: FLOOR + 2 + random() * 9, z: -8, colour: 0x8fc4ff, count: 90, speed: 15, life: 1.9, size: 0.2, lift: 0.9})) : [];
   const storm = buildSparks(stormList, random, {drag: 0.8, fall: -1.2, drift: [0, 1.5, 13]});
-  scene.add(wall, gym, giant, beams, breathAir, sparks, storm);
+  scene.add(wall, gym, giant, breathAir, sparks, storm);
 
   // 6. The views. Each shows his whole hood; `top` is the height in the scene that lies at the picture's upper edge
   const reach = Math.tan((20 * Math.PI) / 180), top = frame.top + 0.45;
@@ -132,7 +124,7 @@ export function buildSportgiant({renderer, song, random}) {
   const firstKick = song.findLiftBeats()[0].t < ignition - 3 ? song.findLiftBeats()[0].t : ignition / 2;
   cut(0, firstKick, "face");
   cut(firstKick, ignition, "chest");
-  const eventList = [...beamList.map((beam) => ({from: beam.from, to: beatList[beatList.indexOf(beam.from) + SHOT_BEATS]})), ...poseList].sort((one, two) => one.from - two.from);
+  const eventList = [...redList, ...poseList].sort((one, two) => one.from - two.from);
   let turnOfView = 0;
   const fill = (from, to) => {
     // between two events the view changes every two bars, never twice the same one
@@ -152,16 +144,18 @@ export function buildSportgiant({renderer, song, random}) {
   for (const event of eventList) { fillTo(event.from); if (event.to > at) { cut(at, event.to, "full"); at = event.to; } }
   fillTo(song.seconds + 1);
 
-  return {facts: () => ({ignition, quiet, ending, notes: noteList.length, greatList, beamList: beamList.map((beam) => +beam.from.toFixed(2)), poseList: poseList.map((pose) => `${pose.from.toFixed(2)} ${pose.pose}`),
+  return {facts: () => ({ignition, quiet, ending, notes: noteList.length, greatList, redList: redList.map((one) => +one.from.toFixed(2)), poseList: poseList.map((pose) => `${pose.from.toFixed(2)} ${pose.pose}`),
                          shotList: shotList.map((shot) => `${shot.from.toFixed(1)} ${shot.view}`)}), draw(t, now) {
     // how much of the song's strength is there now, seen over a second, so the fire grows and does not flicker on and off
     const near = (song.read(song.intensity, t) + song.read(song.intensity, t - 0.4) + song.read(song.intensity, t + 0.4)) / 3;
     const level = song.parts[now.partIndex].level;
     const isQuiet = t >= quiet.from && t < quiet.to;
     const strength = clamp((level - quietest) / Math.max(0.01, loudest - quietest)) * smooth(0.05, 0.4, near) * (isQuiet ? 0.15 : 1);
-    const beam = beamList.find((one) => t >= one.warn && t < one.to + 0.5 && !(t < one.from && beamList.some((other) => t >= other.from && t < other.to)));
-    const warn = beam ? smooth(beam.warn, beam.from, t) * (1 - smooth(beam.to, beam.to + 0.5, t)) : 0;
-    const burn = beam && t >= beam.from ? 1 - smooth(beam.to - 0.15, beam.to + 0.1, t) : 0;
+    // red on the very first beat, and they cool down within half a second
+    const red = Math.max(0, ...redSpanList.map((one) => (t >= one.from ? 1 - smooth(one.to, one.to + 0.5, t) : 0)));
+    const lastRed = redList.findLast((one) => one.from <= t), blow = lastRed ? Math.exp(-(t - lastRed.from) * 3) : 0;
+    const beatPlace = Math.max(0, beatList.findLastIndex((beat) => beat <= t));
+    const beatShare = beatPlace + clamp((t - beatList[beatPlace]) / ((beatList[beatPlace + 1] ?? t + 1) - beatList[beatPlace]));
 
     // before a drop everything draws in, and on its first beat it bursts out
     const drop = liftList.find((one) => t < one.t && t > one.t - 3), lastDrop = liftList.findLast((one) => one.t <= t);
@@ -173,31 +167,26 @@ export function buildSportgiant({renderer, song, random}) {
     const posed = poseList.find((one) => t >= one.from && t < one.to);
     const change = Math.max(0, ...poseList.flatMap((one) => [one.from, one.to]).filter((moment) => moment <= t));
     const since = change ? t - change : 99;
-    const flash = Math.exp(-since * 11) + (burn ? 0.45 * Math.exp(-(t - beam.from) * 12) : 0) + (poseList.some((one) => t < one.from && one.from - t < 0.07) ? 0.5 : 0);
+    const flash = Math.exp(-since * 11) + 0.45 * blow ** 4 + (poseList.some((one) => t < one.from && one.from - t < 0.07) ? 0.5 : 0);
 
     // the great moments
-    const inFurnace = greatAt(t, "furnace"), inIron = greatAt(t, "iron");
+    const inFurnace = greatAt(t, "furnace"), inIron = greatAt(t, "iron"), inHeart = greatAt(t, "heart");
     const blue = inFurnace ? 1 - smooth(inFurnace.to - 0.12, inFurnace.to, t) : 0;
-    const cutList = cutBeamList.filter((one) => t >= one.from && t < one.to + SCAR_SECONDS).flatMap((one) => [0, 1].flatMap((half) => {
-      // each beam cuts one side and then the other: the line is where it points now, and stays where it ended
-      const middle = (one.from + one.to) / 2, from = half ? middle : one.from, to = half ? one.to : middle;
-      if (t < from) return [];
-      const {isRight, rise} = findSweep(clamp((Math.min(t, to - 0.001) - one.from) / (one.to - one.from)), one.side);
-      const age = Math.max(0, t - from - (to - from) * 0.45);
-      return [{isRight, tilt: Math.tan(rise), age, much: smooth(from, from + 0.08, t) * (1 - smooth(SCAR_SECONDS - 1.6, SCAR_SECONDS, age))}];
-    }));
+    const blood = inHeart ? 1 - smooth(inHeart.to - 0.12, inHeart.to, t) : 0;
+    // the heart: two knocks on the first two beats of a bar throw the whole fire up, then it sinks to the floor and waits for the next bar
+    const inBar = inHeart ? (beatShare - beatList.indexOf(inHeart.from)) % 4 : 0;
+    const knock = blood * Math.max(Math.exp(-inBar * 1.7), inBar >= 1 ? 0.75 * Math.exp(-(inBar - 1) * 1.5) : 0);
+    const sunk = blood * smooth(1.9, 3.1, inBar) * (1 - smooth(3.85, 4, inBar));
 
     // how much light is on him: two eyes in the dark at first, a rim of light in the quiet part, and dark again at the end
-    const light = t < ignition ? mix(0.06, 0.62, smooth(0, ignition, t) ** 1.6) + 0.1 * now.kick : isQuiet ? mix(0.1, 1, Math.exp(-(t - quiet.from) * 6)) : t >= ending ? mix(1, 0.04, smooth(ending, ending + 2.6, t)) : 1;
-    const beatPlace = Math.max(0, beatList.findLastIndex((beat) => beat <= t));
-    const beatShare = beatPlace + clamp((t - beatList[beatPlace]) / ((beatList[beatPlace + 1] ?? t + 1) - beatList[beatPlace]));
+    const light = t < ignition ? mix(0.16, 0.62, smooth(0, ignition, t) ** 1.6) + 0.1 * now.kick : isQuiet ? mix(0.2, 1, Math.exp(-(t - quiet.from) * 6)) : t >= ending ? mix(1, 0.04, smooth(ending, ending + 2.6, t)) : 1;
     const breathing = (beatShare % BREATH_BEATS) / BREATH_BEATS, out = clamp((breathing - 0.62) / 0.38);
     const breath = Math.max(breathing < 0.62 ? smooth(0, 0.6, breathing) : 1 - smooth(0.62, 0.95, breathing), pull * 1.5);
 
-    // the eye: each view is pushed in slowly, every kick throws it back; under the beams it shakes
+    // the eye: each view is pushed in slowly, every kick throws it back; when his eyes turn red it shakes
     const shot = shotList.find((one) => t < one.to) ?? shotList.at(-1), view = VIEW[shot.view], share = clamp((t - shot.from) / (shot.to - shot.from));
-    const distance = view.far * (1 - 0.05 * share - 0.045 * pull) + now.kick * 0.7 * strength + burn * 0.9 + burst * 1.1;
-    const shake = (now.kick * (posed ? 0.22 : 0.1) + burn * 0.13 + flash * 0.3 + (inIron ? 0.35 * Math.exp(-(t - inIron.from) * 3) : 0)) * strength;
+    const distance = view.far * (1 - 0.05 * share - 0.045 * pull) + now.kick * 0.7 * strength + blow * 0.9 + burst * 1.1 + knock * 0.8;
+    const shake = (now.kick * (posed ? 0.22 : 0.1) + blow * 0.2 + flash * 0.3 + (inIron ? 0.35 * Math.exp(-(t - inIron.from) * 3) : 0)) * strength;
     const aside = (view.aside ?? 0) * mix(1, 0.72, share);
     const eyeAt = new THREE.Vector3(aside + Math.sin(t * 0.21) * 1.2 + Math.sin(t * 71) * shake, view.eyeY + Math.sin(t * 0.17) * 0.4 + Math.cos(t * 83) * shake, distance);
     camera.position.copy(eyeAt);
@@ -205,21 +194,18 @@ export function buildSportgiant({renderer, song, random}) {
     camera.rotation.z += view.roll ?? 0;
     camera.updateMatrixWorld();
 
-    // the eyes sit before the wall as the camera sees them, so a cut runs on behind the beam
-    giant.show({t, strength, kick: now.kick, eyes: Math.max(mix(0.16, 0.5, strength) + now.snare * 0.2, t < ignition ? 0.42 + 0.3 * now.kick : 0, isQuiet ? 0.5 : 0, t >= ending ? 0.6 * (1 - smooth(song.seconds - 0.7, song.seconds - 0.2, t)) : 0, warn * 1.6, posed ? 0.9 + now.kick * 0.5 : 0), burn,
-                pose: posed?.pose ?? "stand", since, breath, light, sides: wall.readSides(), blue});
-    const eyeList = giant.findEyes(), middle = eyeList[0].clone().lerp(eyeList[1], 0.5);
-    const onWall = eyeAt.clone().lerp(middle, (eyeAt.z - wall.position.z) / (eyeAt.z - middle.z));
-    wall.show({song, t, rage: clamp(strength * 0.75 + now.kick * 0.25 + burn * 0.4 + (posed ? 0.3 : 0) + blue * 0.5), heat: isQuiet ? 0.7 : t < ignition ? 0.85 : mix(0.3, 1.1, smooth(0.03, 0.5, strength)) * (1 - 0.45 * pull),
-               pull, burst: Math.max(burst, blue * 0.75), blue, readFlame: readFlame(t), cutList, eye: onWall});
+    // where it is dark the fire only glints in his eyes
+    const glint = t < ignition ? 0.14 + 0.1 * now.kick : isQuiet ? 0.17 : t >= ending ? 0.2 * (1 - smooth(song.seconds - 0.7, song.seconds - 0.2, t)) : 0;
+    giant.show({t, strength, kick: now.kick, red: red * (0.85 + now.kick * 0.45), glint: glint * (1 - red),
+                pose: posed?.pose ?? "stand", since, breath, light, sides: wall.readSides(), blue, blood});
+    wall.show({song, t, rage: clamp(strength * 0.75 + now.kick * 0.25 + red * 0.35 + blue * 0.5), heat: isQuiet ? 0.7 : t < ignition ? 0.85 : mix(0.3, 1.1, smooth(0.03, 0.5, strength)) * (1 - 0.45 * pull),
+               pull: Math.max(pull, sunk * 0.95), burst: Math.max(burst, blue * 0.75, knock * 2.2), blue, blood, readFlame: readFlame(t)});
     gym.show({t, kick: now.kick * strength, light: (t < ignition ? 0.12 + 0.35 * light : isQuiet ? 0.1 : 0.3 + strength * 0.55 + burst * 0.4) * (t >= ending ? light : 1), blue, flight: inIron ? {age: t - inIron.from, left: inIron.to - t} : null});
-    const isCold = isQuiet || t < ignition;
-    breathAir.show({t, nose: giant.findNose(), out, much: posed || burn || blue ? 0 : isCold ? 0.3 : 0.15 * (1 - strength * 0.5), warm: isCold ? 0.1 : 0.75});
+    breathAir.show({t, nose: giant.findNose(), out, much: posed ? 0 : isQuiet || t < ignition ? 0.85 : 0.5});
     sparks.show(t);
     storm.show(t);
-    beams.show({t, burn, turn: beam ? clamp((t - beam.from) / (beam.to - beam.from)) : 0, side: beam?.side ?? 1, eyeList, kick: now.kick});
-    stage.bloom.strength = 0.2 + now.kick * 0.12 * strength + burn * 0.03 + flash * 0.95 + burst * 0.12;       // more glow than this lays the fire's light over his arms
-    stage.render(t, now.snare * 0.35 * strength + burn * 0.4 + flash * 0.9 + burst * 0.4);
+    stage.bloom.strength = 0.2 + now.kick * 0.12 * strength + red * 0.03 + flash * 0.95 + burst * 0.12;       // more glow than this lays the fire's light over his arms
+    stage.render(t, now.snare * 0.35 * strength + blow * 0.4 + flash * 0.9 + burst * 0.4);
     renderer.autoClear = false;
     renderer.render(giant.coatScene, camera);
     renderer.autoClear = true;

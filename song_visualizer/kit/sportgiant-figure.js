@@ -1,4 +1,4 @@
-// The giant himself: one picture of an athlete, cut out, on a sheet that breathes. The fire behind him lights his edges, his eyes burn.
+// The giant himself: one picture of an athlete, cut out, on a sheet that breathes. The fire behind him lights his edges, and his eyes turn red.
 // In the song's extreme moments he stands in another pose for a few beats. `POSES` names each picture in `assets/`, all with a see-through
 // background, and where his eyes are in it (0,0 is the picture's lower left corner).
 import * as THREE from "three";
@@ -14,7 +14,7 @@ const POSES = {
 const HOOD_TOP = 0.965;       // the tip of his hood in every picture
 const TALL_WAIST = 0.04;      // a tall frame cuts his arms by itself, so it may show him down to here
 const CHEST = new THREE.Vector2(0.5, 0.42);     // what a breath lifts most
-const NOSE_UNDER_EYES = 0.04;                   // how far his nostrils lie under his eyes, in shares of the picture's height
+const NOSE_UNDER_EYES = 0.036;                  // how far his nostrils lie under his eyes, in shares of the picture's height
 const LUNGE = 0.16;                             // how much larger he is in the moment he takes a new pose
 
 const pictureDict = Object.fromEntries(await Promise.all(Object.entries(POSES).map(async ([name, {file}]) => {
@@ -61,7 +61,7 @@ function buildPose(name, frame) {
   const restList = POSES[name].eyes.map(([aside, up]) => new THREE.Vector2(aside, up));
   const eyeList = restList.map((eye) => eye.clone());
   const isFaceAlive = name === "stand" && sheetList.length > 0;
-  const uniforms = {picture: {value: picture}, now: {value: 0}, breath: {value: 0}, strength: {value: 0}, kick: {value: 0}, burn: {value: 0}, eyes: {value: 0},
+  const uniforms = {picture: {value: picture}, now: {value: 0}, breath: {value: 0}, strength: {value: 0}, kick: {value: 0}, red: {value: 0}, glint: {value: 0}, blood: {value: 0},
                     view: {value: frame.view}, eyeList: {value: eyeList}, chest: {value: CHEST}, shape: {value: shape},
                     isFaceAlive: {value: isFaceAlive}, faceNow: {value: sheetList[0] ?? null}, faceNext: {value: sheetList[0] ?? null}, cellNow: {value: new THREE.Vector2()}, cellNext: {value: new THREE.Vector2()},
                     light: {value: 1}, sides: {value: new THREE.Vector2(1, 1)}, blue: {value: 0}, headMove: {value: new THREE.Vector2()},
@@ -82,7 +82,7 @@ function buildPose(name, frame) {
         at.y -= head * kick * 0.1;                                                 // and it nods on the kick
         gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
       }`,
-    fragmentShader: `uniform sampler2D picture; uniform float now, strength, kick, burn, eyes, shape, light, blue; uniform vec2 eyeList[2], view, sides, headMove; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D picture; uniform float now, strength, kick, red, glint, shape, light, blue, blood; uniform vec2 eyeList[2], view, sides, headMove; varying vec2 vUv;
       uniform sampler2D faceNow, faceNext; uniform vec2 cellNow, cellNext, faceMiddle, faceReach; uniform float faceShare; uniform vec4 square; uniform bool isFaceAlive;
       // a place of the clip in the sheet: half a pixel stays free at the cell's edge, or its neighbour shines in
       vec3 readFace(sampler2D sheet, vec2 cell, vec2 at) {
@@ -99,8 +99,9 @@ function buildPose(name, frame) {
           vec3 fine = texture2D(picture, vUv - headMove).rgb - textureLod(picture, vUv - headMove, 2.3).rgb;
           him.rgb = mix(him.rgb, max(alive + fine * 0.85, 0.0), cover);
         }
-        // two red sparks the picture model left in the hood beside his cheek
-        him.rgb *= 1.0 - smoothstep(0.024, 0.014, length((vUv - vec2(0.389, 0.7655)) * vec2(shape, 1.0))) * smoothstep(0.04, 0.16, him.r - him.b);
+        // two red sparks the picture model left in the hood beside his cheek: no place there is redder than it is blue, so no ring of them stays
+        float sparkNear = smoothstep(0.026, 0.017, length((vUv - vec2(0.389, 0.7655)) * vec2(shape, 1.0)));
+        him.rgb = mix(him.rgb, min(him.rgb, vec3(him.b * 1.5 + 0.004)), sparkNear);
         // white cloth and teeth are no lamps: only his eyes and the fire may glow
         // wet skin shines, but it keeps its drops: bright places are pressed together and never burnt out
         float bright = dot(him.rgb, vec3(0.3, 0.59, 0.11));
@@ -117,12 +118,12 @@ function buildPose(name, frame) {
         // it comes from the flames beside this very place, so it is strong where they are high and nearly gone where they are low
         float beside = mix(sides.x, sides.y, smoothstep(0.35, 0.65, vUv.x));
         float torn = 0.45 + 0.75 * smoothstep(0.25, 0.8, sin(vUv.y * 31.0 - now * 5.0) * 0.25 + sin(vUv.y * 13.0 + vUv.x * 17.0 - now * 3.1) * 0.25 + 0.5);
-        vec3 fireLight = mix(vec3(1.5, 0.42, 0.06), vec3(0.5, 0.85, 1.7), blue);
+        vec3 fireLight = mix(mix(vec3(1.5, 0.42, 0.06), vec3(1.6, 0.07, 0.04), blood), vec3(0.5, 0.85, 1.7), blue);
         vec3 edge = fireLight * smoothstep(0.1, 0.62, outside) * flicker * torn * (0.12 + beside * (0.9 + strength * 0.7) + kick * strength * 0.7);
         // a wide soft part of the same light lies on the skin of that side
         float turned = smoothstep(0.3, 0.0, vUv.x) * sides.x + smoothstep(0.7, 1.0, vUv.x) * sides.y;
         vec3 colour = him.rgb * (0.5 + strength * 0.62 + kick * strength * 0.35) * light * mix(1.0, 0.34, blue) + edge * (0.2 + him.rgb * 2.2) * mix(1.0, 1.7, blue) + him.rgb * fireLight * turned * 0.8;
-        // light from the beams falls on his cheeks and his hood
+        // his eyes: his own ones, with a glint of the fire in them where it is dark, and red in the extreme moments, when their light falls on his lids
         float glow = 0.0, fire = 0.0, core = 0.0;
         for (int one = 0; one < 2; one++) {
           vec2 away = (vUv - eyeList[one]) * vec2(shape, 1.0) * vec2(0.62, 1.7);      // as wide as an eye, never a round spot
@@ -130,9 +131,9 @@ function buildPose(name, frame) {
           core += exp(-dot(away, away) * 52000.0);
           glow += exp(-length((vUv - eyeList[one]) * vec2(shape, 1.0)) * 34.0);
         }
-        vec3 heat = mix(vec3(1.7, 0.36, 0.05), vec3(1.9, 0.9, 0.5), burn);
-        colour += vec3(3.2, 2.1, 1.1) * core * min(eyes * 1.7, 1.6);
-        colour += heat * (fire * eyes * 2.0 + glow * min(eyes, 0.7) * (0.04 + him.rgb * 0.6)) + him.rgb * vec3(1.4, 0.4, 0.15) * glow * burn * 0.45;
+        colour += vec3(1.7, 0.62, 0.16) * core * glint;
+        colour = mix(colour, colour * vec3(0.5, 0.05, 0.04), min(fire * 1.4, 1.0) * min(red, 1.0));       // the white of the eye goes first, or the red turns pink
+        colour += (vec3(3.6, 0.34, 0.16) * core + vec3(2.7, 0.045, 0.025) * fire + vec3(1.5, 0.05, 0.03) * glow * (0.03 + him.rgb * 0.8)) * red;
         #ifdef IS_COAT
           // his body once more, over the finished picture: the fire's glow lies behind his arms and never on them. The head keeps the glow of the eyes
           vec2 corner = gl_FragCoord.xy / view - 0.5;
@@ -152,9 +153,10 @@ function buildPose(name, frame) {
     vertexShader: material.vertexShader, fragmentShader: material.fragmentShader});
   giant.coat = new THREE.Mesh(giant.geometry, coatMaterial);
   giant.coat.position.copy(giant.position);
-  // `breath` 0 to 1 is how full his chest is, `light` how much light falls on him, `sides` how high the fire stands left and right of him
-  giant.show = ({t, strength, kick, eyes, burn, breath, light, sides, blue}) => {
-    Object.entries({now: t, breath, strength, kick, burn, eyes, light, blue}).forEach(([name, value]) => { uniforms[name].value = value; });
+  // `breath` 0 to 1 is how full his chest is, `light` how much light falls on him, `sides` how high the fire stands left and right of him,
+  // `red` how red his eyes are, `glint` how much of the fire shines in them
+  giant.show = ({t, strength, kick, red, glint, breath, light, sides, blue, blood}) => {
+    Object.entries({now: t, breath, strength, kick, red, glint, light, blue, blood}).forEach(([name, value]) => { uniforms[name].value = value; });
     uniforms.sides.value.set(...sides);
 
     // the two frames of the living face around this moment, and his eyes where they are in them

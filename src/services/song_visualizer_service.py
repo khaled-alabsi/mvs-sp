@@ -269,7 +269,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                              "in the loud parts the moon comes down with the pack on it, the eye runs along or one shadow howls over the square"),
                ("candy", "a flight along a caramel street through a town of cake and lollipop trees that bounces like jelly, sprinkles at the kerb play the song; "
                          "in the loud parts the street melts to chocolate, sweets rain down or the sky winds into a ball of candy floss"),
-               ("sportgiant", "a giant hooded athlete who breathes before a wall of fire whose 24 flames play the song; in the loud parts his eyes shoot two beams"),
+               ("sportgiant", "a giant hooded athlete who breathes before a wall of fire whose 28 flames play the song; in the loud parts his eyes turn red, "
+                             "the fire beats like a heart, burns white or lifts all iron off the floor"),
                ("heavybag", "a brick cellar with one bulb and one leather bag, on whose wall a shadow with nobody before it boxes on the beat, the bricks play the song; "
                             "in the loud parts the shadow grows over wall and roof, steps off the wall as smoke or the bag bursts and its sand stands still"),
                ("deadroad", "a dead straight desert road at night whose white line is the only lamp, the glow of the horizon plays the song, trucks go by as walls of loudspeakers; "

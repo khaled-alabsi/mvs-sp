@@ -33,11 +33,11 @@ export function buildFireWall(width, height) {
   const heightList = new Float32Array(TONGUES);
   const litList = new Float32Array(TONGUES).fill(1);
   const uniforms = {now: {value: 0}, heights: {value: heightList}, lit: {value: litList}, rage: {value: 0}, heat: {value: 1}, wide: {value: width / height}, pull: {value: 0}, burst: {value: 0},
-                    blue: {value: 0}, cutFrom: {value: new THREE.Vector2(0.5, 0.6)}, cutTilt: {value: new THREE.Vector2()}, cutMuch: {value: new THREE.Vector2()}, cutAge: {value: new THREE.Vector2()}};
+                    blue: {value: 0}, blood: {value: 0}};
   const material = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float now, rage, heat, wide, pull, burst, blue, heights[${TONGUES}], lit[${TONGUES}]; uniform vec2 cutFrom, cutTilt, cutMuch, cutAge; varying vec2 vUv; ${FIRE_GLSL}
+    fragmentShader: `uniform float now, rage, heat, wide, pull, burst, blue, blood, heights[${TONGUES}], lit[${TONGUES}]; varying vec2 vUv; ${FIRE_GLSL}
       // How hot one flame is at a place, 0 to about 1.3. x from its own middle, counted in flame widths; y from the floor. The heat falls
       // softly to its sides and to its tip, and two moving veils of noise eat into it, the more the higher: so its tip is torn and never cut
       float flame(float x, float y, float tall, float seed, float speed) {
@@ -54,24 +54,14 @@ export function buildFireWall(width, height) {
       }
       // the colours a fire has by its heat: dark red, orange, yellow, nearly white
       vec3 colourOfHeat(float hot) {
-        // and in the white furnace: blue at the thin tips, white at the roots
-        vec3 warm = vec3(1.5, 0.52, 0.1) * pow(vec3(min(hot, 0.98)), vec3(1.3, 2.3, 4.6));
+        // in the white furnace blue at the thin tips and white at the roots, and as a heart red as blood to the very core
+        vec3 warm = mix(vec3(1.5, 0.52, 0.1), vec3(1.65, 0.1, 0.05), blood) * pow(vec3(min(hot, 0.98)), vec3(1.3, 2.3, 4.6));
         vec3 cold = vec3(0.62, 0.86, 1.65) * pow(vec3(min(hot, 0.98)), vec3(4.2, 2.3, 1.15));
         return mix(warm, cold, blue);
       }
       void main() {
         float along = vUv.x * float(${TONGUES});
         float y = vUv.y;
-        // where a beam cut the fire: what stood above the cut floats up and burns out, under it the flames go on
-        vec2 fromEye = (vUv - cutFrom) * vec2(wide, 1.0);
-        bool isRight = fromEye.x > 0.0;
-        float much_ = isRight ? cutMuch.y : cutMuch.x, age = isRight ? cutAge.y : cutAge.x, tilt = isRight ? cutTilt.y : cutTilt.x;
-        float overCut = fromEye.y - tilt * abs(fromEye.x) + (billow(vec2(vUv.x * 40.0, now * 2.0)) - 0.47) * 0.02;
-        float drift = age * 0.13, stays = 1.0;
-        if (much_ > 0.0 && overCut > 0.0) {
-          stays = mix(1.0, step(drift, overCut) * exp(-age * 1.5), much_);
-          y -= drift * step(drift, overCut);
-        }
         float reach = 1.0 - 0.72 * pull;
         float front = 0.0, back_ = 0.0;
         // the flames beside this place reach over it too; behind them stands a second row, wider, slower and darker
@@ -89,20 +79,15 @@ export function buildFireWall(width, height) {
         }
         // a low bed of embers joins their feet
         front += smoothstep(0.1, 0.0, y - billow(vec2(vUv.x * wide * 14.0, y * 9.0 - now * 2.2)) * 0.07) * 0.5;
-        front *= stays;
-        back_ *= stays;
         // the sheet has a top edge: every flame is gone before it
         front *= smoothstep(1.0, 0.8, y);
         back_ *= smoothstep(1.0, 0.75, y);
         // where the feet of all flames run together they would add up to one pale band
         front *= mix(0.62, 1.0, smoothstep(0.05, 0.38, y));
         vec3 colour = colourOfHeat(front) + colourOfHeat(back_ * 0.55) * vec3(0.5, 0.34, 0.3) * (1.0 - min(front, 1.0));
-        // the glowing edge of a cut, hottest where it met a flame
-        float scar = much_ * exp(-abs(overCut) * mix(150.0, 60.0, exp(-age * 5.0))) * exp(-age * 0.55) * (0.35 + min(front + back_, 1.0)) * smoothstep(0.0, 0.12, abs(fromEye.x));
-        colour += mix(vec3(2.4, 1.1, 0.4), vec3(0.9, 1.5, 2.4), blue) * scar;
         // far behind, slow clouds of fire roll as high as a house; the air above them glows with smoke in it
         float roll = billow(vec2(vUv.x * wide * 1.5 + billow(vec2(vUv.x * 5.0, y * 2.0 - now * 0.3)) * 0.7, y * 1.5 - now * 0.42));
-        colour += mix(vec3(0.42, 0.075, 0.012), vec3(0.05, 0.16, 0.5), blue) * smoothstep(0.42, 0.8, roll) * smoothstep(0.95, 0.15, y) * (0.12 + rage * 0.75) * reach * (1.0 - min(front, 1.0));
+        colour += mix(mix(vec3(0.42, 0.075, 0.012), vec3(0.5, 0.018, 0.012), blood), vec3(0.05, 0.16, 0.5), blue) * smoothstep(0.42, 0.8, roll) * smoothstep(0.95, 0.15, y) * (0.12 + rage * 0.75) * reach * (1.0 - min(front, 1.0));
         float smoke = billow(vec2(vUv.x * wide * 2.6, y * 2.4 - now * 0.35));
         vec3 air = mix(vec3(0.2, 0.03, 0.007), vec3(0.02, 0.06, 0.2), blue) * smoke * smoothstep(1.0, 0.1, y) * (0.16 + rage * 0.42);
         float ends = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
@@ -112,21 +97,15 @@ export function buildFireWall(width, height) {
   });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0), material);
   // `rage` 0 to 1: how wild the fire is; `heat` 0 puts it out; `pull` 1 draws all flames in, `burst` 1 throws them up; `blue` 1 is the white
-  // furnace; `readFlame(place)` gives {lit, least} of one flame; `cutList` holds {isRight, tilt, much, age}, `eye` the point it is seen from
-  wall.show = ({song, t, rage, heat, pull = 0, burst = 0, blue = 0, readFlame, cutList = [], eye}) => {
+  // furnace, `blood` 1 the red heart; `readFlame(place)` gives {lit, least} of one flame
+  wall.show = ({song, t, rage, heat, pull = 0, burst = 0, blue = 0, blood = 0, readFlame}) => {
     readFlameHeights(song, t, heightList);
     for (let place = 0; place < TONGUES; place += 1) {
       const {lit, least} = readFlame(place);
       litList[place] = lit;
       heightList[place] = Math.max(heightList[place], least);
     }
-    Object.entries({now: t, rage, heat, pull, burst, blue}).forEach(([name, value]) => { uniforms[name].value = value; });
-    uniforms.cutMuch.value.set(0, 0);
-    if (eye) uniforms.cutFrom.value.set((eye.x - wall.position.x) / width + 0.5, (eye.y - wall.position.y) / height);
-    for (const {isRight, tilt, much, age} of cutList) {
-      const axis = isRight ? "y" : "x";
-      uniforms.cutTilt.value[axis] = tilt; uniforms.cutMuch.value[axis] = much; uniforms.cutAge.value[axis] = age;
-    }
+    Object.entries({now: t, rage, heat, pull, burst, blue, blood}).forEach(([name, value]) => { uniforms[name].value = value; });
   };
   // how high the fire stands on the left and on the right of him, 0 to 1: its light falls on that side of his body
   wall.readSides = () => [0, 1].map((side) => {
