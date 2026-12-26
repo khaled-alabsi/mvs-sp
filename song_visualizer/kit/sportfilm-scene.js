@@ -46,12 +46,13 @@ export function findSceneTime({path = null, isWhole = false, bounce = null, lead
 
 export function buildMovingScene(viewUniforms) {
   const uniforms = {...viewUniforms, film: {value: null}, cell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)}, step_: {value: new THREE.Vector2()}, filmShape: {value: 1}, light: {value: 1}, kick: {value: 0},
-                    tint: {value: new THREE.Color(1, 1, 1)}};
-  const sheet = buildSheet(uniforms, `uniform sampler2D film; uniform vec2 cell, grid, step_; uniform float filmShape, light, kick; uniform vec3 tint; varying vec2 vAt; ${VIEW_GLSL}
-    // The frame's own picture at a place of it; past its edges the last row goes on, and no neighbour in the sheet shines in
+                    nextFilm: {value: null}, nextCell: {value: new THREE.Vector2()}, between: {value: 0}, tint: {value: new THREE.Color(1, 1, 1)}};
+  const sheet = buildSheet(uniforms, `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float filmShape, light, kick, between; uniform vec3 tint; varying vec2 vAt; ${VIEW_GLSL}
+    vec2 findInSheet(vec2 place_, vec2 p) { return vec2((place_.x + p.x) / grid.x, 1.0 - (place_.y + 1.0 - p.y) / grid.y); }
+    // The frame's own picture at a place of it, and in a slow shot some of the frame that follows; past its edges the last row goes on, and no neighbour in the sheet shines in
     vec3 readFrame(vec2 p) {
       p = clamp(p, step_ * 0.75, 1.0 - step_ * 0.75);
-      return texture2D(film, vec2((cell.x + p.x) / grid.x, 1.0 - (cell.y + 1.0 - p.y) / grid.y)).rgb;
+      return mix(texture2D(film, findInSheet(cell, p)).rgb, texture2D(nextFilm, findInSheet(nextCell, p)).rgb, between);
     }
     void main() {
       vec2 p = findPlace(vAt, 0.86);
@@ -65,21 +66,26 @@ export function buildMovingScene(viewUniforms) {
       gl_FragColor = vec4(colour * tint, 1.0);
     }`, 0.5);
   const recentList = [];
-
-  // `scene` from loadScenes, `second` of it
-  sheet.show = ({scene, second, light = 1, kick = 0}) => {
-    sheet.visible = Boolean(scene);
-    if (!scene) return;
-    const frame = clamp(Math.floor(second * scene.fps + 1e-3), 0, scene.frames - 1), aSheet = scene.columns * scene.rows, inSheet = frame % aSheet;
-    const film = scene.sheetList[Math.floor(frame / aSheet)];
-    // only the sheets just seen stay on the card
+  // Lays one frame into the shader's two places for it; only the sheets just seen stay on the card
+  const layFrame = (scene, frame, filmPlace, cellPlace) => {
+    const aSheet = scene.columns * scene.rows, inSheet = frame % aSheet, film = scene.sheetList[Math.floor(frame / aSheet)];
     if (recentList.at(-1) !== film) {
       if (recentList.includes(film)) recentList.splice(recentList.indexOf(film), 1);
       recentList.push(film);
       if (recentList.length > KEPT_SHEETS) recentList.shift().dispose();
     }
-    uniforms.film.value = film;
-    uniforms.cell.value.set(inSheet % scene.columns, Math.floor(inSheet / scene.columns));
+    filmPlace.value = film;
+    cellPlace.value.set(inSheet % scene.columns, Math.floor(inSheet / scene.columns));
+  };
+
+  // `scene` from loadScenes, `second` of it; `isSoft` for a scene played slowly: each frame turns into the next one, so it does not stutter
+  sheet.show = ({scene, second, isSoft = false, light = 1, kick = 0}) => {
+    sheet.visible = Boolean(scene);
+    if (!scene) return;
+    const place = clamp(second * scene.fps + 1e-3, 0, scene.frames - 1), frame = Math.floor(place);
+    layFrame(scene, Math.min(frame + 1, scene.frames - 1), uniforms.nextFilm, uniforms.nextCell);
+    layFrame(scene, frame, uniforms.film, uniforms.cell);
+    uniforms.between.value = isSoft ? place - frame : 0;
     uniforms.grid.value.set(scene.columns, scene.rows);
     uniforms.step_.value.set(1 / scene.size[0], 1 / scene.size[1]);
     uniforms.filmShape.value = scene.size[0] / scene.size[1];

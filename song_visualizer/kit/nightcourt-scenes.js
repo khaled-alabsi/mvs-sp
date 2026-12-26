@@ -5,5 +5,7 @@ export const SCENE_DICT = {
   "scene-heart": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
   "scene-sprint": {"frames": 69, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 5, "size": [1248, 704]},
   "scene-hurl": {"frames": 69, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 5, "size": [1248, 704]},
-  "scene-shot": {"frames": 34, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 3, "size": [1248, 704]}
+  "scene-shot": {"frames": 34, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 3, "size": [1248, 704]},
+  "scene-face": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "scene-hero": {"frames": 38, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 3, "size": [1248, 704]}
 };
