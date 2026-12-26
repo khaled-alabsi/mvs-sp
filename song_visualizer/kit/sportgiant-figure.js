@@ -3,8 +3,8 @@
 import * as THREE from "three";
 
 const PICTURE = new URL("../assets/sportgiant.png", import.meta.url).href;
-const HEIGHT = 25;            // how tall his picture stands in the scene
-const EYES = [new THREE.Vector2(0.448, 0.774), new THREE.Vector2(0.566, 0.774)];
+const HEIGHT = 22.8;          // how tall his picture stands in the scene: the hood just stays inside the frame
+const EYES = [new THREE.Vector2(0.436, 0.858), new THREE.Vector2(0.549, 0.864)];
 const CHEST = new THREE.Vector2(0.5, 0.42);     // what a breath lifts most
 const BREATHS_A_SECOND = 0.27;                  // a big man between two sets
 
@@ -61,8 +61,10 @@ export function buildGiant() {
         vec3 heat = mix(vec3(1.7, 0.36, 0.05), vec3(1.9, 0.9, 0.5), burn);
         colour += heat * (fire * eyes * 2.2 + glow * eyes * (0.1 + him.rgb * 0.9)) + him.rgb * vec3(1.4, 0.4, 0.15) * glow * burn * 2.0;
         // his picture ends at the waist: it sinks into the dark, never at a cut
-        float low = smoothstep(0.0, 0.16, vUv.y);
-        gl_FragColor = vec4(colour * mix(0.12, 1.0, low), him.a);
+        float low = smoothstep(0.0, 0.24, vUv.y);
+        // his forearms run out of the picture at its sides: there he melts into the dark as well
+        float side = smoothstep(0.0, 0.05, min(vUv.x, 1.0 - vUv.x));
+        gl_FragColor = vec4(colour * mix(0.08, 1.0, low) * side, him.a * side);
       }`,
   });
   const giant = new THREE.Mesh(new THREE.PlaneGeometry(HEIGHT * shape, HEIGHT, 48, 64).translate(0, HEIGHT / 2, 0), material);
