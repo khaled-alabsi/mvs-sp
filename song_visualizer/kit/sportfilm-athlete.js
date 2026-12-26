@@ -29,7 +29,8 @@ function buildFigure(viewUniforms, order) {
       vec4 him = vec4(0.0);
       for (int i = 0; i < 7; i++) him += readHim(p + smear * (float(i) / 6.0 - 0.5));
       him /= 7.0;
-      float bright = him.a > 0.01 ? dot(him.rgb / him.a, vec3(0.3, 0.59, 0.11)) : 0.0;
+      if (him.a < 0.004) { gl_FragColor = vec4(0.0); return; }                     // nobody stands here
+      float bright = him.a > 0.01 ?dot(him.rgb / him.a, vec3(0.3, 0.59, 0.11)) : 0.0;
       float outside = 0.0;
       for (int turn = 0; turn < 10; turn++) {
         float angle = float(turn) * 0.62832;
