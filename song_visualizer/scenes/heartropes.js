@@ -18,23 +18,23 @@ const SHOT_DICT = {
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.18, 0.52, 1.1], push: 0.1, slide: 0.05, roll: 0.02}, {rest: [0.83, 0.52, 1.1], push: 0.1, slide: -0.05, roll: -0.02}]},
   // the last picture: the empty hall with the name between the ropes
   floor: {...HALL, poseList: [], bounce: 0, paintSpot: [1.32, 0.8, 0.72], tallPaintSpot: [1.32, 0.8, 0.72], viewList: [{rest: [0.502, 0.45, 1.12], push: 0.05}], tall: [{rest: [0.502, 0.48, 1.0], push: 0.04}]},
-  hero: {...TUNNEL, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, bodyLight: 1.0,
+  hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.25, lamp: 0.6,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.66, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
 
   // the moving scenes; the seconds are read off the clips
-  ropes: {scene: "scene-ropes", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.04}],
+  ropes: {scene: "h3-ropes", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.04}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.07, roll: 0.03}]},
-  side: {scene: "scene-side", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.44, 0.58, 1.4], push: 0.1, roll: -0.04}],
+  side: {scene: "h3-side", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.44, 0.58, 1.4], push: 0.1, roll: -0.04}],
          tall: [{rest: [0.47, 0.5, 1.0], push: 0.06}, {rest: [0.46, 0.56, 1.15], push: 0.07, roll: -0.03}]},
-  sprint: {scene: "scene-sprint", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.12, roll: 0.04}],
+  sprint: {scene: "h3-sprint", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.12, roll: 0.04}],
            tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.6, 1.25], push: 0.08, roll: 0.03}]},
-  facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  facerage: {scene: "h3-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
   // "Alive, alive": she lies on the floor and breathes, then her eyes open
-  rest: {scene: "scene-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  wake: {scene: "scene-rest", play: {path: [[0, 2.4], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.4, 1.4], push: 0.25}], tall: [{rest: [0.5, 0.42, 1.15], push: 0.14}]},
-  roaring: {scene: "scene-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
+  rest: {scene: "h3-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
+  wake: {scene: "h3-rest", play: {path: [[0, 2.4], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.4, 1.4], push: 0.25}], tall: [{rest: [0.5, 0.42, 1.15], push: 0.14}]},
+  roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
 };
 
