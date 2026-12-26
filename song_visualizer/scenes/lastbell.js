@@ -28,10 +28,10 @@ const SHOT_DICT = {
   // the moving scenes; the seconds are read off the clips
   // her gloves fly out on every beat and are back before her face between two of them
   boxing: {scene: "scene-guard", play: {path: [[0, 0.55], [0.55, 0.12], [1, 0.55]]}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: 0.04}],
-           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
+           tallScene: "scene-guard-tall", tallPlay: {path: [[0, 2.4], [4, 4.4]]}, tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
   // she was filmed drawing her fist back, so the blow is that way played backwards; it lands on every second beat
   punch: {scene: "scene-punch", play: {path: [[0, 1.55], [1.1, 2.45], [2, 1.55]]}, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.46, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.05}],
-          tall: [{rest: [0.44, 0.5, 1.0], push: 0.06}, {rest: [0.46, 0.56, 1.15], push: 0.07, roll: -0.04}]},
+          tallScene: "scene-punch-tall", tallPlay: {path: [[0, 1.3], [1.1, 2.1], [2, 1.3]]}, tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.15], push: 0.07, roll: -0.04}]},
   // she pulls the tape tight with her teeth, and later holds the taped fist out to us; between the two the clip shows her hands see-through, which is left out
   tape: {scene: "scene-tape", play: {path: [[0, 0], [1, 1.75]], isWhole: true, isSoft: true}, dust: 0.3, lamp: 0.4, shake: 0.003, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.5, 1.4], push: 0.12, roll: 0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.5, 1.2], push: 0.08, roll: 0.02}]},
