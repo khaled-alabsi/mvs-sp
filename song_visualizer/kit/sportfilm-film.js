@@ -62,6 +62,7 @@ function readBeams(song, t) {
 //   dust, fog, sand, beams, light     how much of each is in the air
 //   lit, seats                        the same photo with a light on every seat, and [lowest row, highest row, how much they shine]: the seats are the equalizer
 //   isLanes                           the lights are the lines of a track that run to one point: each line is a sound, and its light shoots towards us
+//   stairs                            the lights lie on the edges of steps: each step is a sound, the deep ones below; [half the width of the lowest lit step, of the highest]
 //   walker                            somebody far off who is part of the photo: [middle, half width, feet]; he takes a step every `poseBeats` beats
 //   lamp                              how much brighter the lights in the photo burn on a kick (1 when it is left out)
 //   paintSpot                         where the name lies on the ground: [how far off it starts, how long, how wide]; the picture's lower edge is 0.5 / horizon off
@@ -106,7 +107,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     const play = (isTall ? shot.tallPlay : null) ?? shot.play ?? {};
     moving.show({scene, second: scene ? findSceneTime(play, beatShare - Math.max(0, cutBeat), age, Math.max(1, nextBeat - Math.max(0, cutBeat))) : 0, isSoft: play.isSoft, light: lit, kick: strike * (shot.lamp ?? 1)});
     place.visible = !scene;
-    if (!scene) place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+    if (!scene) place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, stairs: shot.stairs, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot});
     athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
                   edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});

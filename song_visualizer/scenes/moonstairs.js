@@ -8,7 +8,7 @@ import {SCENE_DICT} from "../kit/moonstairs-scenes.js";
 import {clamp, smooth} from "../kit/song.js";
 
 // Where things lie was read off the pictures: shares of the picture, 0,0 its lower left corner
-const STAIRS = {place: "stairs-place", lit: "stairs-lights", seats: [0.2, 0.6, 1], horizon: 0.5, vanish: 0.5, dust: 0.35};
+const STAIRS = {place: "stairs-place", lit: "stairs-lights", seats: [0.2, 0.6, 1], stairs: [0.48, 0.14], horizon: 0.5, vanish: 0.5, dust: 0.35};
 const TOP = {place: "top-place", horizon: 0.41, vanish: 0.5, dust: 0.3};
 const SHOT_DICT = {
   stairs: {...STAIRS, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.46, 0.44, 1.35], push: 0.12, slide: 0.05, roll: 0.03}, {rest: [0.52, 0.62, 1.6], push: 0.14, roll: -0.03}],
@@ -26,8 +26,6 @@ const SHOT_DICT = {
   // the top step: she stands small before the moon
   top: {...TOP, place: "top-lights", poseList: [{name: "top", own: [0.5, 0.03]}], spot: [0.5, 0.05], bounce: 0, breath: 0.6, shade: 0.5, dust: 0.4, shake: 0.001,
         viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.5, 0.66, 1.5], push: 0.14}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.14}, {rest: [0.5, 0.62, 1.3], push: 0.1}]},
-  roar: {...TOP, place: "top-lights", poseList: [{name: "roar", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.012, breath: 0.5, shake: 0.01, dust: 0.8, lampFlash: 0.6, bodyLight: 1.15,
-         viewList: [{rest: [0.5, 0.52, 1.05], push: 0.14}, {rest: [0.5, 0.66, 1.6], push: 0.12, roll: 0.05}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.35], push: 0.08, roll: 0.04}]},
 
   // the moving scenes; the seconds are read off the clips
   // a foot lands on every second beat: right, left, right
@@ -50,7 +48,7 @@ const SHOT_DICT = {
 
 export async function buildMoonstairs({renderer, song}) {
   const pictures = await loadPictures("moonstairs", PLACE_LIST, ATHLETE_DICT);
-  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("moonstairs", SCENE_DICT), airColour: [1, 0.86, 0.6], edgeColour: [0.75, 0.95, 1]});
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("moonstairs", SCENE_DICT), airColour: [1, 0.86, 0.6], edgeColour: [0.32, 0.42, 0.45]});
   const cutter = buildCutter(film.beatList), {findBeat, fill} = cutter;
 
   // 1. The song's own turns, from its measured parts. It has 135 beats a minute, so four beats are 1.8 seconds
@@ -78,7 +76,7 @@ export async function buildMoonstairs({renderer, song}) {
   fill(at.hold2, at.drop5, 99, ["down"]);
   fill(at.drop5, at.short, 3, ["climb", "climbphoto", "front", "shoes", "hero", "climbphoto"]);
   fill(at.short, at.final, 4, ["stairs", "facealive"]);
-  fill(at.final, at.over, 3, ["roaring", "climbphoto", "front", "climb", "shoes", "roar", "stairs"]);
+  fill(at.final, at.over, 3, ["roaring", "climbphoto", "front", "climb", "shoes", "roaring", "stairs"]);
   fill(at.over, at.end, 99, ["top:1"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
