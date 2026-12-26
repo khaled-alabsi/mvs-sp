@@ -1,0 +1,113 @@
+// A sport film: photos of one athlete, each a small stage of place, athlete and air, cut on the beat. A song's scene says what its shots are and when each
+// comes; this file loads the pictures, moves the eye, changes the poses on the beat and lays the light on.
+import * as THREE from "three";
+import {buildAir} from "./sportfilm-air.js";
+import {buildAthlete} from "./sportfilm-athlete.js";
+import {BARS, buildPlace} from "./sportfilm-place.js";
+import {buildViewUniforms} from "./sportfilm-view.js";
+import {clamp, mix} from "./song.js";
+import {buildStage} from "./stage.js";
+
+const LOW_SHARE = 0.03, HIGH_SHARE = 0.86;      // the part of the sounds the beams show, from the kick to the hats
+const POSE_SMEAR = {along: [0.004, 0.034], across: [0.05, 0.008], none: [0.004, 0.014]};      // the way limbs go when a pose changes, in shares of the picture
+
+async function loadPicture(effect, name) {
+  const picture = await new THREE.TextureLoader().loadAsync(new URL(`../assets/${effect}-${name}.webp`, import.meta.url).href);
+  picture.colorSpace = THREE.SRGBColorSpace;
+  picture.anisotropy = 8;
+  picture.wrapS = picture.wrapT = THREE.MirroredRepeatWrapping;       // ground that slides out on one side comes back on the other
+
+  return picture;
+}
+
+// `placeList` and `athleteDict` are what pack_sport_pictures.py wrote
+export async function loadPictures(effect, placeList, athleteDict) {
+  const nameList = [...placeList, ...Object.keys(athleteDict)];
+  const pictureList = await Promise.all(nameList.map((name) => loadPicture(effect, name)));
+  const placeDict = {}, bodyDict = {};
+  nameList.forEach((name, number) => {
+    if (number < placeList.length) placeDict[name] = pictureList[number];
+    else bodyDict[name] = {picture: pictureList[number], ...athleteDict[name]};
+  });
+
+  return {placeDict, bodyDict};
+}
+
+// How high each beam stands: a sound shoots up at once and sinks slowly
+function readBeams(song, t) {
+  return Array.from({length: BARS}, (_, place) => {
+    const share = mix(LOW_SHARE, HIGH_SHARE, place / (BARS - 1));
+    let height = 0;
+    for (let back = 0; back < 6; back += 1) height = Math.max(height, song.bandAt(Math.max(0, t - back * 0.045), share) * (1 - back * 0.13));
+    return 1.15 * clamp(height) ** 1.6;
+  });
+}
+
+// `shotDict` holds the film's shots by name:
+//   place, horizon, vanish            the empty place, and where its road ends
+//   travel, way                       how the ground goes: "along", "across" or "none", and how far for each second of the song (below 0 it flees from us)
+//   poseList                          the athlete's poses in turn, each {name, own, size, isMirrored, isCut}; a new one every `poseBeats` beats
+//   spot, bounce, shade               where the feet stand, how high a step lifts the athlete, how dark the shadow is
+//   viewList                          the views to choose from, each {rest: [x, y, closeness], push, slide, roll}; `tall` in its place for a tall frame
+//   dust, fog, sand, beams, light     how much of each is in the air
+//   lamp                              how much brighter the lights in the photo burn on a kick (1 when it is left out)
+export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow = 0.32}) {
+  const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom: 0.78, background: 0x000000, contrast: 0.16});
+  const size = renderer.getSize(new THREE.Vector2()), isTall = size.y > size.x;
+  const view = buildViewUniforms(size.x / size.y);
+  const place = buildPlace(view), athlete = buildAthlete(view), air = buildAir(view);
+  stage.scene.add(place, athlete, air);
+  const beatList = song.buildPulse().map((beat) => beat.t);
+  const poseDict = Object.fromEntries(Object.entries(shotDict).map(([name, shot]) => [name, (shot.poseList ?? []).map((pose) => ({...pose, ...bodyDict[pose.name], size: (pose.size ?? 1) * (isTall ? shot.tallSize ?? 1 : 1)}))]));
+
+  // `cut`: {name, from, to, view, storm, light}; `extra` is what the scene adds at this moment
+  return {isTall, beatList, show(t, now, cut, {flash = 0, paint = 0, dim = 1, storm = 0, slow = 0} = {}) {
+    const shot = shotDict[cut.name], poseList = poseDict[cut.name], age = t - cut.from, share = clamp(age / (cut.to - cut.from));
+    const viewList = (isTall ? shot.tall : null) ?? shot.viewList, eye = viewList[cut.view % viewList.length];
+    const loud = clamp(now.intensity), strike = now.kick * (0.45 + 0.55 * loud);
+
+    // 1. The beat, and the pose that stands now
+    const beatPlace = Math.max(0, beatList.findLastIndex((beat) => beat <= t)), step = (beatList[beatPlace + 1] ?? t + 0.4) - beatList[beatPlace];
+    const beatShare = beatPlace + clamp((t - beatList[beatPlace]) / step);
+    const poseBeats = shot.poseBeats ?? 1, count = Math.floor(beatShare / poseBeats + 1e-6), sinceBeats = beatShare - count * poseBeats;
+    const pose = poseList[count % (poseList.length || 1)], before = age > sinceBeats * step ? poseList[(count + poseList.length - 1) % (poseList.length || 1)] : null;
+    const stepShare = (beatShare * (shot.stepsABeat ?? 1)) % 1, lift = Math.sin(Math.PI * stepShare) * (shot.bounce ?? 0);
+
+    // 2. The eye: it jumps in at a cut and settles, pushes in slowly, and every kick throws it
+    const punch = 0.13 * Math.exp(-age * 9), shake = (strike * (shot.shake ?? 0.004) + storm * 0.0035) * (1 - slow);
+    view.rest.value.set(...eye.rest);
+    view.drift.value.set((eye.slide ?? 0) * (share - 0.5) + Math.sin(t * 61) * shake + Math.sin(t * 0.7) * 0.003, Math.cos(t * 73) * shake + Math.sin(t * 0.9) * 0.002, (eye.push ?? 0.08) * share + punch + strike * 0.018 + 0.004);
+    view.roll.value = (eye.roll ?? 0) * (1 - 0.5 * share) + Math.sin(t * 47) * shake * 1.5;
+
+    // 3. The layers
+    const going = {travel: shot.travel ?? "none", way: now.way * (shot.way ?? 0), haste: (shot.way ? Math.sign(shot.way) : 0) * (0.05 + 0.13 * loud) * (1 - slow), horizon: shot.horizon ?? 0.5, vanish: shot.vanish ?? 0.5};
+    const lit = (shot.light ?? 1) * dim * (0.72 + 0.3 * loud + 0.2 * strike);
+    place.show({picture: placeDict[shot.place], t, ...going, barList: shot.beams ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+                shade: (shot.shade ?? 0) * (1 - lift * 14), paint});
+    athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
+                  edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});
+    air.show({t, ...going, dust: (shot.dust ?? 0.5) * (0.25 + 0.75 * loud) + storm * 0.7, fog: shot.fog ?? 0, sand: (shot.sand ?? 0) + storm * 0.6, beat: strike, flash: flash + (shot.lampFlash ?? 0) * strike * 0.2});
+    stage.bloom.strength = glow * (0.7 + 0.6 * strike) + flash * 0.4 + storm * 0.08;
+    stage.render(t, now.snare * 0.3 * loud + Math.exp(-age * 12) * 0.7 + flash * 0.4);
+  }};
+}
+
+// Cuts a stretch of the song into shots: a new one every `beats` beats, the names in turn. Every name counts how often it came, so its view is another one each time
+export function buildCutter(beatList) {
+  const cutList = [], timesDict = {};
+  const add = (name, from, to) => {
+    timesDict[name] = (timesDict[name] ?? -1) + 1;
+    cutList.push({name, from, to, view: timesDict[name]});
+  };
+  const findBeat = (t) => beatList.reduce((best, beat) => (Math.abs(beat - t) < Math.abs(best - t) ? beat : best), beatList[0]);
+
+  return {cutList, findBeat, fill(from, to, beats, nameList) {
+    let at = from, number = 0;
+    while (at < to - 0.05) {
+      const next = beatList[beatList.findIndex((beat) => beat > at - 0.02) + beats] ?? to, until = to - next < 0.7 ? to : next;
+      add(nameList[number % nameList.length], at, until);
+      at = until;
+      number += 1;
+    }
+  }};
+}

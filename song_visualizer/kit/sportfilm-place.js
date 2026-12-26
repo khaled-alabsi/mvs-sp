@@ -1,0 +1,107 @@
+// The place of a sport film: a photo with nobody in it, whose ground rushes past. The ground is the photo itself: on a road that runs to the horizon every point
+// flies away from (or back to) the point where the road ends, and seen from the side every row of the ground slides by, the nearer the faster.
+import * as THREE from "three";
+import {buildSheet, VIEW_GLSL} from "./sportfilm-view.js";
+
+export const BARS = 24;                 // so many beams of light stand on the horizon on each side
+const TRAVEL = {none: 0, along: 1, across: 2};
+const HILL = [0.05, 0.12, 0.2, 0.26, 0.2, 0.12, 0.05];
+
+// A line of paint for the road: black where nothing is, white where the paint lies
+function buildPaint(text) {
+  const pen = Object.assign(document.createElement("canvas"), {width: 1024, height: 256}).getContext("2d");
+  pen.fillStyle = "#000";
+  pen.fillRect(0, 0, 1024, 256);
+  pen.fillStyle = "#fff";
+  pen.font = "900 220px Arial Black, Arial";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillText(text, 512, 138, 980);
+  const paint = new THREE.CanvasTexture(pen.canvas);
+  paint.anisotropy = 8;
+
+  return paint;
+}
+
+export function buildPlace(viewUniforms) {
+  const uniforms = {...viewUniforms, place: {value: null}, now: {value: 0}, travel: {value: 0}, way: {value: 0}, haste: {value: 0}, horizon: {value: 0.5}, vanish: {value: 0.5},
+                    bars: {value: new Float32Array(BARS)}, hills: {value: new Float32Array(BARS)}, beams: {value: 0}, glow: {value: new THREE.Color(1, 0.42, 0.1)}, lamp: {value: 0}, light: {value: 1}, tint: {value: new THREE.Color(1, 1, 1)},
+                    foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
+  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint; uniform float now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
+    uniform vec4 foot, paintAt; varying vec2 vAt; ${VIEW_GLSL}
+    const float STEP_SHARE = 1.9;        // how much larger the ground grows until its second copy takes over
+    vec3 readAlong(vec2 p) {
+      vec2 end = vec2(vanish, horizon), away = p - end;
+      vec3 sum = vec3(0.0);
+      for (int turn = 0; turn < 2; turn++) {
+        float share = fract(way + float(turn) * 0.5), much = 1.0 - abs(2.0 * share - 1.0);
+        vec3 seen = vec3(0.0);
+        for (int i = 0; i < 9; i++) seen += texture2D(place, end + away * pow(STEP_SHARE, -(share + haste * float(i) / 9.0))).rgb;
+        sum += seen / 9.0 * much;
+      }
+      return sum;
+    }
+    vec3 readAcross(vec2 p) {
+      float deep = max(0.0, horizon - p.y) * 1.7;
+      vec3 sum = vec3(0.0);
+      for (int i = 0; i < 12; i++) sum += texture2D(place, vec2(p.x + deep * (way + haste * float(i) / 12.0), p.y)).rgb;
+      return sum / 12.0;
+    }
+    void main() {
+      vec2 p = findPlace(vAt, 0.72);
+      vec3 colour = texture2D(place, p).rgb;
+      if (travel == 1) colour = mix(colour, readAlong(p), smoothstep(horizon + 0.05, horizon - 0.01, p.y));
+      if (travel == 2) colour = mix(colour, readAcross(p), step(p.y, horizon));
+      float bright = max(colour.r, max(colour.g, colour.b));
+
+      // the beams: light that stands on the horizon as over a far city, the deep sounds in the middle, each beam as high as its own sound
+      if (beams > 0.0) {
+        float aside = abs(p.x - vanish) * SHAPE, place_ = aside / 0.036;
+        int near_ = int(clamp(floor(place_), 0.0, float(${BARS - 1}))), next_ = int(clamp(floor(place_) + 1.0, 0.0, float(${BARS - 1})));
+        float own = bars[near_], among = mix(hills[near_], hills[next_], fract(place_));
+        float side_ = floor(place_) + (p.x > vanish ? 40.0 : 0.0);                    // no two rays stand or shine alike
+        float core = exp(-pow((fract(place_) - 0.3 - 0.4 * chance(vec2(side_, 3.0))) / (0.1 + 0.16 * chance(vec2(side_, 7.0))), 2.0)) * chance(vec2(side_, 11.0)), up = p.y - horizon;
+        // a wide glow whose upper edge is the sound, and in it a thin soft ray for each beam; on the ground only a faint gleam
+        float haze = up > 0.0 ? exp(-up / (0.01 + among * 0.11)) : 0.22 * exp(up / (0.01 + among * 0.05));
+        float ray = up > 0.0 ? exp(-up / (0.012 + own * 0.17)) : 0.0;
+        colour += glow * (haze * among * 0.75 + ray * core * own * 0.5) * beams * exp(-aside * 1.2);
+      }
+      // the lamps in the photo burn brighter on each kick
+      colour *= 1.0 + lamp * 1.3 * smoothstep(0.4, 0.95, bright);
+      colour *= tint * light;
+
+      // the shadow falls from the athlete's feet towards us, since the light stands behind him
+      vec2 under = (p - foot.xy) / vec2(foot.z / SHAPE, foot.z * 0.2);
+      float shade = exp(-dot(under, under) * 1.2) + 0.5 * exp(-pow((p.x - foot.x) * SHAPE / (foot.z * (0.5 + max(0.0, foot.y - p.y) * 3.0)), 2.0)) * smoothstep(foot.y + 0.01, foot.y - 0.05, p.y);
+      colour *= 1.0 - foot.w * min(shade, 1.0);
+
+      // the name, painted on the road and worn by it
+      if (paintAt.w > 0.0 && p.y < horizon) {
+        float far = 0.5 / (horizon - p.y);
+        vec2 inPaint = vec2((p.x - vanish) * SHAPE * far / paintAt.z + 0.5, (far - paintAt.x) / paintAt.y);
+        if (all(greaterThan(inPaint, vec2(0.0))) && all(lessThan(inPaint, vec2(1.0)))) {
+          // bare asphalt under the letters, so the road's white line does not run through the name
+          vec3 bare = texture2D(place, p + vec2(0.07, 0.0)).rgb * tint * light;
+          colour = mix(colour, bare, paintAt.w * smoothstep(0.0, 0.12, inPaint.y) * smoothstep(1.0, 0.88, inPaint.y) * smoothstep(0.24, 0.16, abs(inPaint.x - 0.5)));
+          float worn = smoothstep(0.25, 0.6, billow(inPaint * vec2(60.0, 22.0)) + 0.25);
+          colour = mix(colour, vec3(0.8, 0.76, 0.7) * (0.25 + bright * 1.4) * light, texture2D(paint, inPaint).r * worn * paintAt.w);
+        }
+      }
+      gl_FragColor = vec4(colour, 1.0);
+    }`, 0);
+
+  // `travel`: "along" the road, "across" the picture, or "none"; `way` is how far it has gone and `haste` how much of it one picture smears
+  sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0}) => {
+    Object.entries({place: picture, now: t, travel: TRAVEL[travel], way, haste, horizon, vanish, beams: barList ? beams : 0, lamp, light}).forEach(([name, value]) => { uniforms[name].value = value; });
+    if (barList) {
+      uniforms.bars.value.set(barList);
+      // the wide glow follows the sounds as soft hills: each point is what it and three neighbours on each side show
+      uniforms.hills.value.set(barList.map((_, place) => HILL.reduce((sum, share, number) => sum + share * barList[Math.min(BARS - 1, Math.abs(place + number - 3))], 0)));
+    }
+    if (foot) uniforms.foot.value.set(foot[0], foot[1], foot[2], shade);
+    else uniforms.foot.value.w = 0;
+    uniforms.paintAt.value.w = paint;
+  };
+
+  return sheet;
+}
