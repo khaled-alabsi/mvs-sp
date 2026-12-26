@@ -62,9 +62,10 @@ function readBeams(song, t) {
 //   dust, fog, sand, beams, light     how much of each is in the air
 //   lit, seats                        the same photo with a light on every seat, and [lowest row, highest row, how much they shine]: the seats are the equalizer
 //   isLanes                           the lights are the lines of a track that run to one point: each line is a sound, and its light shoots towards us
-//   stairs                            the lights lie on the edges of steps: each step is a sound, the deep ones below; [half the width of the lowest lit step, of the highest]
+//   stairs                            the lights lie on the edges of steps or on ropes: each one is a sound, the deep ones below; [half the width of the lowest lit one, of the
+//                                     highest, how softly the light ends above and below them (left out: at once)]
 //   depth                             the lights stand one behind the other down to one point: each row is a sound, the deep ones near us, and `lit` takes the photo's place
-//                                     there; [how far from the point the nearest lights are, the farthest], in shares of the picture's height
+//                                     there; [how far from the point the nearest lights are, the farthest, how many times wider than high a frame of lights is], in shares of the height
 //   walker                            somebody far off who is part of the photo: [middle, half width, feet]; he takes a step every `poseBeats` beats
 //   lamp                              how much brighter the lights in the photo burn on a kick (1 when it is left out)
 //   paintSpot                         where the name lies on the ground: [how far off it starts, how long, how wide]; the picture's lower edge is 0.5 / horizon off

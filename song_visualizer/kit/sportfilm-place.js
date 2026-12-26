@@ -26,10 +26,10 @@ function buildPaint(text) {
 export function buildPlace(viewUniforms) {
   const uniforms = {...viewUniforms, place: {value: null}, now: {value: 0}, travel: {value: 0}, way: {value: 0}, haste: {value: 0}, horizon: {value: 0.5}, vanish: {value: 0.5},
                     bars: {value: new Float32Array(BARS)}, hills: {value: new Float32Array(BARS)}, beams: {value: 0}, glow: {value: new THREE.Color(1, 0.42, 0.1)}, lamp: {value: 0}, light: {value: 1}, tint: {value: new THREE.Color(1, 1, 1)},
-                    lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, stairs: {value: new THREE.Vector2(0, 0)}, depth: {value: new THREE.Vector2(0, 0)}, full: {value: 0},
+                    lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, stairs: {value: new THREE.Vector3(0, 0, 0)}, depth: {value: new THREE.Vector3(0, 0, 1)}, full: {value: 0},
                     walker: {value: new THREE.Vector3(0.5, 0, 0)}, turned: {value: 0}, walkerBob: {value: 0},
                     foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
-  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats; uniform vec2 stairs, depth; uniform bool isLanes; uniform float full, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
+  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats, stairs, depth; uniform bool isLanes; uniform float full, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
     uniform vec4 foot, paintAt; uniform vec3 walker; uniform float turned, walkerBob; varying vec2 vAt; ${VIEW_GLSL}
     const float STEP_SHARE = 1.9;        // how much larger the ground grows until its second copy takes over
     vec3 readAlong(vec2 p) {
@@ -64,7 +64,7 @@ export function buildPlace(viewUniforms) {
       // into the depth: rows or frames of lights stand one behind the other down to one point. Each is a sound of its own, the deep ones near us, and
       // where its sound is loud the other photo takes the place of this one, so a red light turns green
       if (depth.x > 0.0) {
-        float off = max(max(abs(p.x - vanish) * SHAPE, abs(p.y - horizon)), 0.0001);
+        float off = max(max(abs(p.x - vanish) * SHAPE, abs(p.y - horizon) * depth.z), 0.0001);
         float place_ = clamp(log(off / depth.x) / log(depth.y / depth.x), 0.0, 0.999) * float(${BARS - 1});
         int near_ = int(floor(place_));
         float among = mix(bars[near_], bars[near_ + 1], smoothstep(0.35, 0.65, fract(place_)));
@@ -84,9 +84,11 @@ export function buildPlace(viewUniforms) {
         int near_ = int(floor(place_));
         float among = mix(bars[near_], bars[near_ + 1], smoothstep(0.35, 0.65, fract(place_)));
         float reach = mix(isStairs ? 0.06 + among * 1.3 : isLanes ? 0.12 + among * 1.5 : among * 1.1, 1.3, full);
-        float row = isStairs ? (high_ > 0.0 && high_ < 1.04 ? max(aside_ / mix(stairs.x, stairs.y, clamp(high_, 0.0, 1.0)), 0.001) : 9.0) : isLanes ? max(length(lane), 0.001) : high_;
+        // ropes hang free in the air, so their light fades out above the highest and below the lowest one (stairs.z: how far)
+        float edge_ = isStairs && stairs.z > 0.0 ? smoothstep(-stairs.z, 0.0, high_) * smoothstep(1.0 + stairs.z, 1.0, high_) : 1.0;
+        float row = isStairs ? (stairs.z > 0.0 || high_ > 0.0 && high_ < 1.04 ? max(aside_ / mix(stairs.x, stairs.y, clamp(high_, 0.0, 1.0)), 0.001) : 9.0) : isLanes ? max(length(lane), 0.001) : high_;
         // on the floor lies the glow of what burns above it
-        float burning = row > 0.0 ? smoothstep(reach + 0.05, reach - 0.05, row) : min(reach, 1.0);
+        float burning = (row > 0.0 ? smoothstep(reach + 0.05, reach - 0.05, row) : min(reach, 1.0)) * edge_;
         vec3 other = texture2D(lit, p).rgb;
         colour = mix(colour, max(colour, other), burning * seats.z);
         colour += max(vec3(0.0), other - 0.45) * burning * seats.z * (0.5 + among);
@@ -134,11 +136,13 @@ export function buildPlace(viewUniforms) {
   sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0, walker = null, turned = 0, walkerBob = 0,
                  litPicture = null, seats = null, isLanes = false, stairs = null, depth = null, full = 0, paintSpot = [1.15, 0.6, 0.6]}) => {
     // `litPicture`: the same photo with its seats lit; `seats`: [lowest row, highest row, how much they shine]; `isLanes`: the lights are lines that run to
-    // the point (`vanish`, `horizon`); `stairs`: the lights lie on the edges of steps, [half the width of the lowest lit step, of the highest];
-    // `depth`: the lights stand one behind the other down to the point, [how far from it the nearest are, the farthest], in shares of the picture's height; `full`: 1 when every seat burns
+    // the point (`vanish`, `horizon`); `stairs`: the lights lie on the edges of steps or on ropes, [half the width of the lowest lit one, of the highest,
+    // how softly the light ends above and below them, 0 or left out: at once];
+    // `depth`: the lights stand one behind the other down to the point, [how far from it the nearest are, the farthest, how many times wider than
+    // high a frame of lights is (1 when left out)], in shares of the picture's height; `full`: 1 when every seat burns
     uniforms.lit.value = litPicture;
-    uniforms.depth.value.set(...(litPicture && depth ? depth : [0, 0]));
-    uniforms.stairs.value.set(...(stairs ?? [0, 0]));
+    uniforms.depth.value.set(...(litPicture && depth ? [depth[0], depth[1], depth[2] ?? 1] : [0, 0, 1]));
+    uniforms.stairs.value.set(...(stairs ?? [0, 0]), ...(stairs?.length === 3 ? [] : [0]));
     uniforms.isLanes.value = isLanes;
     uniforms.seats.value.set(...(litPicture && seats ? seats : [0, 1, 0]));
     uniforms.full.value = full;
