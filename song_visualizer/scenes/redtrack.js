@@ -28,7 +28,8 @@ const SHOT_DICT = {
            tall: [{rest: [0.58, 0.5, 1.0], push: 0.03, slide: 0.05}, {rest: [0.62, 0.6, 1.15], push: 0.04, slide: 0.04, roll: 0.02}]},
   front: {scene: "scene-front", play: {path: [[0, 0.25], [1, 1.48], [2, 3.13]]}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.51, 0.72, 1.7], push: 0.12, roll: 0.03}, {rest: [0.5, 0.25, 1.7], push: 0.1, roll: -0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.51, 0.7, 1.4], push: 0.08, roll: 0.03}]},
-  start: {scene: "scene-start", play: {path: [[0, 0.1], [2, 1.0], [4, 2.55]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
+  // she waits on the line and stares; in the last beats before the drop she leaps up and over the lens
+  start: {scene: "scene-start", play: {path: [[0, 0.05], [11, 0.85], [14, 2.6]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
   // the film holds three steps, so each of its shots lasts four beats ("ahead/4"): a step on the first, the third and the next cut
   ahead: {scene: "scene-ahead", play: {isWhole: true, path: [[0, 0.83], [2, 2.33], [4, 3.8]]}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.62, 1.4], push: 0.16, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.6, 1.25], push: 0.1, roll: 0.03}]},
