@@ -36,8 +36,10 @@ function buildFigure(viewUniforms, order) {
         outside += 1.0 - readHim(p + vec2(cos(angle) / SHAPE, sin(angle)) * 0.007).a;
       }
       outside = smoothstep(0.05, 0.6, outside / 10.0) * him.a;
-      vec3 colour = him.rgb * light * (1.0 + edge * 0.35 * smoothstep(0.1, 0.5, bright));
-      colour += edgeColour * outside * edge * (0.25 + bright * 3.0);
+      // white cloth and white shoes are bright enough: the kick lights skin and dark cloth
+      float white = smoothstep(0.45, 0.8, bright);
+      vec3 colour = him.rgb * light * (1.0 + edge * 0.35 * smoothstep(0.1, 0.5, bright) * (1.0 - white)) * (1.0 - 0.25 * white);
+      colour += edgeColour * outside * edge * (0.25 + bright * 3.0) * (1.0 - 0.8 * white);
       gl_FragColor = vec4(colour, him.a) * cover;
     }`, order);
 

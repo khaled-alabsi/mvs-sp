@@ -46,7 +46,7 @@ function readBeams(song, t) {
 // `shotDict` holds the film's shots by name:
 //   place, horizon, vanish            the empty place, and where its road ends
 //   travel, way                       how the ground goes: "along", "across" or "none", and how far for each second of the song (below 0 it flees from us)
-//   poseList                          the athlete's poses in turn, each {name, own, size, isMirrored, isCut}; a new one every `poseBeats` beats
+//   poseList                          the athlete's poses in turn, each {name, own, size, isMirrored, isCut}; a new one every `poseBeats` beats; `tallPoseList` in its place for a tall frame
 //   spot, bounce, shade               where the feet stand, how high a step lifts the athlete, how dark the shadow is
 //   viewList                          the views to choose from, each {rest: [x, y, closeness], push, slide, roll}; `tall` in its place for a tall frame
 //   dust, fog, sand, beams, light     how much of each is in the air
@@ -58,7 +58,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow =
   const place = buildPlace(view), athlete = buildAthlete(view), air = buildAir(view);
   stage.scene.add(place, athlete, air);
   const beatList = song.buildPulse().map((beat) => beat.t);
-  const poseDict = Object.fromEntries(Object.entries(shotDict).map(([name, shot]) => [name, (shot.poseList ?? []).map((pose) => ({...pose, ...bodyDict[pose.name], size: (pose.size ?? 1) * (isTall ? shot.tallSize ?? 1 : 1)}))]));
+  const poseDict = Object.fromEntries(Object.entries(shotDict).map(([name, shot]) => [name, ((isTall ? shot.tallPoseList : null) ?? shot.poseList ?? []).map((pose) => ({...pose, ...bodyDict[pose.name], size: (pose.size ?? 1) * (isTall ? shot.tallSize ?? 1 : 1)}))]));
 
   // `cut`: {name, from, to, view, storm, light}; `extra` is what the scene adds at this moment
   return {isTall, beatList, show(t, now, cut, {flash = 0, paint = 0, dim = 1, storm = 0, slow = 0} = {}) {
@@ -95,9 +95,11 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow =
 // Cuts a stretch of the song into shots: a new one every `beats` beats, the names in turn. Every name counts how often it came, so its view is another one each time
 export function buildCutter(beatList) {
   const cutList = [], timesDict = {};
-  const add = (name, from, to) => {
-    timesDict[name] = (timesDict[name] ?? -1) + 1;
-    cutList.push({name, from, to, view: timesDict[name]});
+  // "front" takes the shot's next view, "front:0" its first one
+  const add = (asked, from, to) => {
+    const [name, view] = asked.split(":");
+    if (view === undefined) timesDict[name] = (timesDict[name] ?? -1) + 1;
+    cutList.push({name, from, to, view: view === undefined ? timesDict[name] : Number(view)});
   };
   const findBeat = (t) => beatList.reduce((best, beat) => (Math.abs(beat - t) < Math.abs(best - t) ? beat : best), beatList[0]);
 

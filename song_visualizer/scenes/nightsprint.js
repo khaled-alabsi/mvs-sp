@@ -9,23 +9,23 @@ import {clamp, smooth} from "../kit/song.js";
 const RUN_FRONT = [{name: "front-stride", own: [0.503, 0.04], size: 0.84}, {name: "front-stride", own: [0.503, 0.04], size: 0.84, isMirrored: true}];
 const SHOT_DICT = {
   eyes: {place: "back-place-b", horizon: 0.523, vanish: 0.5, travel: "along", way: 0.9, poseList: [{name: "eyes", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.006, breath: 0, dust: 0.35, light: 0.62, bodyLight: 1.45,
-         viewList: [{rest: [0.5, 0.52, 1.03], push: 0.16}, {rest: [0.5, 0.55, 1.5], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.02], push: 0.1}, {rest: [0.37, 0.55, 1.12], push: 0.1, slide: 0.03}]},
+         viewList: [{rest: [0.5, 0.52, 1.03], push: 0.16}, {rest: [0.5, 0.55, 1.5], push: 0.1, roll: 0.03}], tallPoseList: [{name: "hero-b", own: [0.5, 0.5], isCut: true}], tall: [{rest: [0.505, 0.63, 1.3], push: 0.14}, {rest: [0.505, 0.66, 1.7], push: 0.1, roll: 0.03}]},
   face: {place: "back-place-b", horizon: 0.523, vanish: 0.4, travel: "along", way: 0.9, poseList: [{name: "face", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.485], bounce: 0.014, breath: 0, dust: 0.5, beams: 1, light: 0.8, bodyLight: 1.25,
-         viewList: [{rest: [0.47, 0.52, 1.05], push: 0.12, slide: 0.03}, {rest: [0.55, 0.6, 1.5], push: 0.08, roll: -0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.07}, {rest: [0.53, 0.58, 1.22], push: 0.07, roll: -0.02}]},
+         viewList: [{rest: [0.47, 0.52, 1.05], push: 0.12, slide: 0.03}, {rest: [0.55, 0.6, 1.5], push: 0.08, roll: -0.03}], tall: [{rest: [0.53, 0.52, 1.03], push: 0.05}, {rest: [0.55, 0.56, 1.1], push: 0.06, roll: -0.02}]},
   front: {place: "front-place", horizon: 0.485, vanish: 0.505, travel: "along", way: -0.95, poseList: RUN_FRONT, poseBeats: 0.5, stepsABeat: 2, spot: [0.505, 0.075], bounce: 0.022, lean: 0.018, shade: 0.75, dust: 0.75, beams: 0.75,
           viewList: [{rest: [0.505, 0.49, 1.04], push: 0.13}, {rest: [0.505, 0.66, 1.9], push: 0.1, roll: 0.035}, {rest: [0.53, 0.5, 1.1], push: 0.08, slide: -0.05, roll: -0.05}, {rest: [0.505, 0.24, 1.8], push: 0.08}],
           tall: [{rest: [0.505, 0.5, 1.0], push: 0.08}, {rest: [0.505, 0.64, 1.7], push: 0.08, roll: 0.03}, {rest: [0.505, 0.5, 1.04], push: 0.07, roll: -0.04}, {rest: [0.505, 0.29, 1.6], push: 0.07}]},
   back: {place: "back-place-b", horizon: 0.523, vanish: 0.5, travel: "along", way: 1.05, poseList: [{name: "back-stride", own: [0.5, 0.056], size: 0.8}, {name: "back-stride", own: [0.5, 0.056], size: 0.8, isMirrored: true}], poseBeats: 0.5, stepsABeat: 2, spot: [0.503, 0.13],
          bounce: 0.02, lean: 0.015, shade: 0.7, dust: 0.6, beams: 1.3, viewList: [{rest: [0.503, 0.5, 1.03], push: 0.1}, {rest: [0.503, 0.62, 1.6], push: 0.1, roll: -0.03}], tall: [{rest: [0.503, 0.5, 1.0], push: 0.08}, {rest: [0.503, 0.62, 1.45], push: 0.08, roll: -0.03}]},
-  shoes: {place: "shoes-place", horizon: 0.505, vanish: 0.515, travel: "along", way: 0.8, poseList: [{name: "shoes", own: [0.53, 0.2]}, {name: "shoes", own: [0.53, 0.2], isMirrored: true}], poseBeats: 1, spot: [0.53, 0.2], bounce: 0.05, breath: 0, shade: 0.5, shadeWide: 0.3,
-          shake: 0.009, dust: 0.9, beams: 0.5, viewList: [{rest: [0.52, 0.46, 1.05], push: 0.1}, {rest: [0.5, 0.36, 1.5], push: 0.08, roll: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.06, slide: 0.05}, {rest: [0.42, 0.42, 1.25], push: 0.06, roll: 0.04}], tallSize: 0.72},
+  shoes: {place: "shoes-place", horizon: 0.505, vanish: 0.515, travel: "along", way: 0.8, poseList: [{name: "shoes", own: [0.53, 0.2]}, {name: "shoes", own: [0.53, 0.2], isMirrored: true}], tallPoseList: [{name: "shoes", own: [0.415, 0.2]}, {name: "shoes", own: [0.415, 0.2], isMirrored: true}], poseBeats: 1, spot: [0.515, 0.2], bounce: 0.05, breath: 0, shade: 0.5, shadeWide: 0.3,
+          shake: 0.009, dust: 0.9, beams: 0.5, viewList: [{rest: [0.52, 0.46, 1.05], push: 0.1}, {rest: [0.5, 0.36, 1.5], push: 0.08, roll: 0.05}], tall: [{rest: [0.515, 0.47, 1.12], push: 0.05, slide: 0.03}, {rest: [0.5, 0.4, 1.3], push: 0.06, roll: 0.04}]},
   side: {place: "side-place-b",horizon: 0.414, vanish: 0.62, travel: "across", way: 0.62, poseList: [{name: "side-stride", own: [0.51, 0.145]}, {name: "side-pass-c", own: [0.5, 0.046], size: 0.83}], poseBeats: 0.5, spot: [0.5, 0.1], bounce: 0.01, lean: 0.01, shade: 0.55, shadeWide: 0.16,
          dust: 0.85, beams: 0.9, viewList: [{rest: [0.5, 0.5, 1.05], push: 0.08, slide: 0.05}, {rest: [0.55, 0.62, 1.75], push: 0.06, slide: 0.03}, {rest: [0.5, 0.48, 1.06], push: 0.06, roll: 0.06}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05, slide: 0.03}, {rest: [0.55, 0.62, 1.4], push: 0.05}, {rest: [0.5, 0.46, 1.04], push: 0.05, roll: 0.05}], tallSize: 0.8},
   truck: {place: "truck-place", horizon: 0.444, vanish: 0.68, poseList: [{name: "truck-b", own: [0.34, 0.035]}], spot: [0.34, 0.035], bounce: 0.02, lean: 0.02, shade: 0.4, shake: 0.013, dust: 0.8, sand: 0.35, lampFlash: 1.6,
           viewList: [{rest: [0.5, 0.5, 1.04], push: 0.13}, {rest: [0.4, 0.62, 1.5], push: 0.12, roll: -0.04}, {rest: [0.76, 0.56, 1.75], push: 0.18, roll: 0.04}],
           tall: [{rest: [0.43, 0.5, 1.0], push: 0.07}, {rest: [0.36, 0.6, 1.3], push: 0.08, roll: -0.03}, {rest: [0.7, 0.52, 1.02], push: 0.14, roll: 0.03}]},
-  breath: {place: "breath-place", horizon: 0.505, vanish: 0.5, poseList: [{name: "breath-b", own: [0.5, 0.06], size: 0.84}], spot: [0.5, 0.1], bounce: 0, breath: 1.5, shade: 0.5, shadeWide: 0.2, shake: 0.0015, dust: 0.12, fog: 0.55, light: 0.85,
+  breath: {place: "breath-place", horizon: 0.505, vanish: 0.5, poseList: [{name: "breath-c", own: [0.5, 0.045], size: 0.84}], spot: [0.5, 0.1], bounce: 0, breath: 1.5, shade: 0.5, shadeWide: 0.2, shake: 0.0015, dust: 0.12, fog: 0.55, light: 0.85,
            viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.68, 2.0], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.5, 0.67, 1.8], push: 0.1}]},
   other: {place: "other-man", horizon: 0.41, vanish: 0.503, poseList: [], shake: 0.001, dust: 0.1, fog: 0.4, light: 0.9, viewList: [{rest: [0.503, 0.45, 1.04], push: 1.1}], tall: [{rest: [0.503, 0.47, 1.0], push: 0.95}]},
   cry: {place: "cry-place", horizon: 0.5, vanish: 0.5, poseList: [{name: "cry", own: [0.5, 0.0], isCut: true}], spot: [0.5, -0.02], bounce: 0.012, breath: 0.6, shake: 0.011, dust: 0.9, sand: 0.5, lampFlash: 0.8,
@@ -50,7 +50,7 @@ export async function buildNightsprint({renderer, song}) {
   fill(at.hold2, at.run3, 99, ["eyes"]);
   fill(at.run3, at.far, 6, ["side", "front", "back", "front"]);
   fill(at.far, at.lamps, 8, ["back", "face", "side", "shoes"]);
-  fill(at.lamps, at.truck, 99, ["front"]);
+  fill(at.lamps, at.truck, 99, ["front:0"]);
   fill(at.truck, at.tired, 7, ["truck", "truck", "truck"]);
   fill(at.tired, at.fog, 99, ["breath"]);
   const asked = findBeat(at.fog + 3.6);
