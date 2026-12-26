@@ -25,8 +25,15 @@ export async function loadScenes(effect, sceneDict) {
 
 // The second of the scene that is seen `beats` beats after the cut (`age` seconds).
 //   hits       seconds of the scene at which something hits; one falls on every `hitBeats`-th beat, and after the last one it goes on from the first
+//   bounce     [the second the ball leaves the floor, the second it is highest]: it flies up and, played backwards, down again, and hits on every beat
+//   lead       with `bounce`: [from, to, beats], the great throw before the first hit, faster and faster
 //   from, speed, surge    without hits: where it starts, how fast it runs, and how much of each beat's way is made right after the beat (0 to 1)
-export function findSceneTime({hits = null, hitBeats = 1, from = 0, speed = 1, surge = 0}, beats, age) {
+export function findSceneTime({hits = null, hitBeats = 1, bounce = null, lead = [0, 0, 0], from = 0, speed = 1, surge = 0}, beats, age) {
+  if (bounce) {
+    const [start, end, leadBeats] = lead, share = Math.max(0, beats - leadBeats) % 1;
+    if (beats < leadBeats) return mix(start, end, Math.max(0, beats / leadBeats) ** 1.6);
+    return mix(bounce[0], bounce[1], 1 - (2 * share - 1) ** 2);
+  }
   if (hits) {
     const place = (Math.max(0, beats) / hitBeats) % (hits.length - 1), number = Math.floor(place);
     return mix(hits[number], hits[number + 1], place - number);
