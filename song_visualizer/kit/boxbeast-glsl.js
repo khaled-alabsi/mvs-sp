@@ -43,7 +43,11 @@ vec3 shade(vec3 p, vec3 rd, vec3 n, float t, float pixel, float steps, bool isFi
   // The light that runs along the way with the kicks
   float wave = waveOn * exp(-pow((abs(p.z - waveFrom) - waveAt) * 1.3, 2.0));
   if (thing < 0.5) {
-    float one = clamp(went.x * 1.1, 0.0, 1.0), two = clamp(sqrt(went.w) * 1.05, 0.0, 1.0), three = clamp(went.z * 1.3, 0.0, 1.0);
+    // The folds round the point take part in its colour, so stone finer than the picture's points gets one calm tone
+    vec3 u = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))) * e * 6.0, v = cross(n, u);
+    for (int i = 0; i < 6; i++) { float turned = float(i) * 1.0472; city(p + u * cos(turned) + v * sin(turned), e); went += trap; }
+    went /= 7.0;
+    float one =clamp(went.x * 1.1, 0.0, 1.0), two = clamp(sqrt(went.w) * 1.05, 0.0, 1.0), three = clamp(went.z * 1.3, 0.0, 1.0);
     base = mix(tints[2], tints[0], smoothstep(0.18, 0.62, two));
     base = mix(base, tints[1], smoothstep(0.45, 0.08, one) * 0.85);
     base = mix(base, tints[2] * 1.6, smoothstep(0.3, 0.05, three) * 0.6);
@@ -147,7 +151,7 @@ void main() {
   vec3 sky = tints[4] * (0.9 + 0.5 * rd.y) + tints[5] * 0.4 * pow(max(dot(rd, normalize(toLight)), 0.0), 9.0);
   vec3 colour = sky;
   if (t > 0.0) {
-    vec3 p = eye + rd * t, n = normalAt(p, max(t * pixel * 0.6, 1e-4));
+    vec3 p = eye + rd * t, n = normalAt(p, max(t * pixel * 6.0, 1e-4));  // over six points of the picture: a fold smaller than that would only speckle
     colour = shade(p, rd, n, t, pixel, steps, true);
     colour = mix(sky, colour, exp(-t * 0.14 - t * t * 0.008));
   } else t = 26.0;
