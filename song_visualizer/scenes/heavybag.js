@@ -30,12 +30,15 @@ export function buildHeavybag({renderer, song, random}) {
   const eventList = [];
   const place = (kind, from, until) => { const n = beatFrom(from), last = min(n + EVENT_BEATS, beats.length - 1); if (beats[last] <= until + 1) eventList.push({kind, from: beats[n], to: beats[last]}); };
   const early = loudSpans.filter((span) => span.to <= goneFrom && span.to - span.from > 9);
-  if (early.length > 1) { place(one, early[0].from + 2, early[0].to); place(two, early.at(-1).from + 2, early.at(-1).to); if (early.at(-1).to - early.at(-1).from > 24) place(one, early.at(-1).from + 15, early.at(-1).to); }
-  else if (early.length) { place(one, early[0].from + 1, early[0].to); place(two, early[0].from + 12, early[0].to); }
-  place("sand", lastLong.from + 1.5, lastLong.to);
+  // each starts on the very beat on which the music lifts
+  const liftList = song.findLiftBeats(), dropOf = (span) => liftList.filter((lift) => Math.abs(lift.t - span.from) < 2.5).reduce((best, lift) => (lift.lift > (best?.lift ?? 0) ? lift : best), null)?.t ?? span.from;
+  if (early.length > 1) { place(one, dropOf(early[0]), early[0].to); place(two, dropOf(early.at(-1)), early.at(-1).to); if (early.at(-1).to - early.at(-1).from > 24) place(one, early.at(-1).from + 14, early.at(-1).to); }
+  else if (early.length) { place(one, dropOf(early[0]), early[0].to); place(two, early[0].from + 12, early[0].to); }
+  place("sand", dropOf(lastLong), lastLong.to);
   const burst = eventList.at(-1), late = loudSpans.filter((span) => span.from > burst.to && span.to - span.from > 6);
   place("both", burst.to + 4, lastLong.to);
-  for (const span of late) place("both", span.from, span.to + 3);
+  for (const span of late) place("both", dropOf(span), span.to + 3);
+  const giantList = eventList.filter(({kind}) => kind === "giant" || kind === "both");
   const eventAt = (t) => eventList.find((event) => t >= event.from && t < event.to);
 
   // 3. His blows: on every beat while it is loud, on every second one else, none while he is gone or the sand stands still
@@ -98,8 +101,8 @@ export function buildHeavybag({renderer, song, random}) {
     const isGiant = event && (event.kind === "giant" || event.kind === "both"), isSmoke = event && (event.kind === "smoke" || event.kind === "both");
     const isGone = t >= goneFrom && t < goneTo, near = (from, to, fade) => smooth(from, from + fade, t) * (1 - smooth(to - fade, to, t));
 
-    // the bulb on its cable: it swings wider when it is loud, and drops low for the giant shadow
-    const low = isGiant ? smooth(event.from, event.from + 0.9, t) * (1 - smooth(event.to - 0.35, event.to, t)) : 0;
+    // the bulb on its cable: it swings wider when it is loud, and falls low right before a giant shadow, which stands at full size on the first beat of the drop
+    const low = giantList.reduce((most, giant) => max(most, smooth(giant.from - 0.45, giant.from + 0.06, t) * (1 - smooth(giant.to - 0.35, giant.to, t))), 0);
     const wide = (0.1 + 0.2 * strength) * mix(1, 0.45, low), hang = V(mix(LAMP.x, LOW_LAMP.x, low), CEILING, mix(LAMP.z, LOW_LAMP.z, low)), high = mix(LAMP.y, LOW_LAMP.y, low);
     uniforms.bulbHome.value.copy(hang);
     uniforms.bulb.value.set(hang.x + wide * sin(t * 1.93) * 0.8, high + 0.05 * wide * cos(t * 3.86) + 0.012 * now.kick, hang.z + wide * 0.55 * cos(t * 1.93));
