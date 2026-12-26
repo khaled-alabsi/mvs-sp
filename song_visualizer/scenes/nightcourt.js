@@ -38,8 +38,8 @@ const SHOT_DICT = {
   // the moving scenes: each bounce of the ball lies on a beat, and what has no hits surges on with every beat
   dribble: {scene: "scene-slam", play: {bounce: [0.84, 1.3], lead: [0, 0.71, 1]}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.52, 0.27, 1.75], push: 0.08, roll: 0.03}, {rest: [0.5, 0.68, 1.6], push: 0.08, roll: -0.03}],
             tall: [{rest: [0.51, 0.5, 1.0], push: 0.05}, {rest: [0.52, 0.27, 1.7], push: 0.06, roll: 0.03}, {rest: [0.5, 0.62, 1.3], push: 0.06, roll: -0.03}]},
-  // two strides, each with a hit on the floor; left out: from 0.96 to 1.9 the ball lies still, from 1.9 to 2.45 a number stands on his shirt
-  drive: {scene: "scene-sprint", play: {path: [[0, 0], [1, 0.96], [1.01, 2.5], [2, 2.83], [2.01, 0], [3, 0.96], [3.01, 2.5], [4, 2.83]]}, dust: 0.6, lamp: 0.45,
+  // two strides, each with a hit on the floor; left out: from 0.96 to 1.9 the ball lies still, from 1.9 to 2.6 a number stands on his shirt
+  drive: {scene: "scene-sprint", play: {isSoft: true, path: [[0, 0], [1, 0.96], [1.01, 2.62], [2, 2.83], [2.01, 0], [3, 0.96], [3.01, 2.62], [4, 2.83]]}, dust: 0.6, lamp: 0.45,
           viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.45, 0.62, 1.5], push: 0.06, slide: -0.04, roll: 0.03}],
           tall: [{rest: [0.39, 0.5, 1.0], push: 0.02, slide: 0.03}, {rest: [0.41, 0.62, 1.15], push: 0.04, slide: 0.02}]},
   // he hurls the ball into the lens: it fills the picture on the next cut
