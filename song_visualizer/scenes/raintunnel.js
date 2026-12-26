@@ -1,0 +1,90 @@
+// A sport film of real looking photos and short moving scenes: a woman of about fifty-five is the last one of a long run and will not stop.
+// She runs along a coast road in the rain and through a long round road tunnel, and comes out of it into the first sun.
+// The rings of lamps in the tunnel are the equalizer: they are dark, and each ring burns while its own sound is loud, the deep ones near us, the high ones far off.
+// In the bridge ("Left foot, right foot") she nearly stops, bent over in the rain, then she raises her head and runs again.
+import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
+import {loadScenes} from "../kit/sportfilm-scene.js";
+import {ATHLETE_DICT, PLACE_LIST} from "../kit/raintunnel-pictures.js";
+import {SCENE_DICT} from "../kit/raintunnel-scenes.js";
+import {smooth} from "../kit/song.js";
+
+// Where things lie, in shares of the picture, 0,0 its lower left corner; guesses until the pictures are drawn
+const TUNNEL = {place: "tunnel-dark", lit: "tunnel-lights", seats: [0, 1, 1], depth: [0.75, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.25, fog: 0.2, lamp: 0.6};
+const SHOT_DICT = {
+  // the tunnel that plays the song
+  tunnel: {...TUNNEL, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.22}, {rest: [0.5, 0.48, 1.6], push: 0.25, roll: 0.05}, {rest: [0.45, 0.5, 1.25], push: 0.18, slide: 0.05, roll: -0.06}],
+           tall: [{rest: [0.5, 0.5, 1.0], push: 0.18}, {rest: [0.5, 0.48, 1.35], push: 0.2, roll: 0.05}]},
+  // the wet asphalt rushes under us
+  rush: {...TUNNEL, travel: "along", way: 1.0, poseList: [], bounce: 0, shake: 0.008, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.18}, {rest: [0.5, 0.46, 1.5], push: 0.2, roll: -0.06}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.14}, {rest: [0.5, 0.46, 1.3], push: 0.14, roll: -0.05}]},
+  // the last picture: the empty tunnel, every ring burning, with the name on the road
+  floor: {...TUNNEL, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.3], tallPaintSpot: [2.15, 1.4, 1.0], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
+  // the coast road runs to the glowing mouth of the tunnel
+  coast: {place: "coast", travel: "along", way: 0.7, horizon: 0.45, vanish: 0.5, poseList: [], bounce: 0, shake: 0.006, dust: 0.5, fog: 0.35, lamp: 0.8,
+          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.5, 0.47, 1.5], push: 0.25, roll: 0.04}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.16}, {rest: [0.5, 0.47, 1.3], push: 0.18, roll: 0.03}]},
+  hero: {place: "hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.4, fog: 0.2, lamp: 0.6,
+         viewList: [{rest: [0.5, 0.51, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
+  // the road along the cliffs, and she is small on it. The picture stands still, so it is shown for a moment only
+  far: {place: "far", horizon: 0.6, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.5, fog: 0.35, lamp: 0.4, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
+
+  // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
+  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.66, 1.45], push: 0.08, roll: 0.03}],
+          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.03}]},
+  away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.06, roll: -0.04}],
+         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
+  rain: {scene: "h3-rain", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, fog: 0.15, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.4], push: 0.08, roll: 0.04}],
+         tall: [{rest: [0.5, 0.52, 1.0], push: 0.06}, {rest: [0.5, 0.6, 1.2], push: 0.07, roll: 0.03}]},
+  laughing: {scene: "h3-laugh", play: {from: 0, speed: 0.95, surge: 0.4}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.1}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.05}],
+             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.6, 1.2], push: 0.07, roll: 0.04}]},
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
+              tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
+  facerage: {scene: "h3-face", play: {path: [[0, 0.9], [1, 3.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  // she hangs over her knees and breathes; then she raises her head and stands up
+  bent: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.7]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.25, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
+  rising: {scene: "h3-rise", play: {path: [[0, 1.7], [1, 4.5]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.54, 1.08], push: 0.12}], tall: [{rest: [0.5, 0.53, 1.0], push: 0.08}]},
+  // the clip shows her lower her arms: backwards she throws them up into the first sun
+  winning: {scene: "h3-win", play: {path: [[0, 3.6], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.15, shake: 0.004, lamp: 0.5, lampFlash: 0.3, viewList: [{rest: [0.5, 0.52, 1.02], push: 0.1}], tall: [{rest: [0.5, 0.52, 1.0], push: 0.06}]},
+};
+
+export async function buildRaintunnel({renderer, song}) {
+  const pictures = await loadPictures("raintunnel", PLACE_LIST, ATHLETE_DICT);
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("raintunnel", SCENE_DICT), airColour: [1, 0.72, 0.42], edgeColour: [0.5, 0.42, 0.32]});
+  const cutter = buildCutter(film.beatList), {findBeat, fill} = cutter;
+
+  // 1. The song's own turns, from its loudness bar by bar and its score. It has 194 beats a minute, so eight beats are 2.5 seconds
+  const at = Object.fromEntries(Object.entries({full: 4.95, verse1: 19.79, shout1: 35.88, chorus1: 40.82, verse2: 64.33, shout2: 85.36, chorus2: 92.78, solo: 115.05, high: 122.47, bridge: 132.37, go: 138.56, chorus3: 144.74, last: 154.64,
+    out: 169.48, end: 175.67}).map(([name, t]) => [name, findBeat(t)]));
+  fill(0, at.full, 8, ["coast:0", "facealive"]);
+  fill(at.full, at.verse1, 6, ["rain", "tunnel", "front", "coast", "away", "tunnel"]);
+  // "My shoes are wet and my knees are blue"
+  fill(at.verse1, at.shout1, 8, ["rain", "coast", "far", "facealive", "rain", "hero"]);
+  // "Hey! Hey! Don't sit down!"
+  fill(at.shout1, at.chorus1, 8, ["facerage", "coast:1"]);
+  fill(at.chorus1, at.verse2, 6, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel", "front", "rain"]);
+  fill(at.verse2, at.shout2, 8, ["rain", "far", "tunnel", "facealive", "coast", "away", "hero"]);
+  fill(at.shout2, at.chorus2, 8, ["facerage", "rush", "rain"]);
+  fill(at.chorus2, at.solo, 6, ["laughing", "tunnel", "front", "away", "rush", "rain", "tunnel", "front"]);
+  // the guitar alone in front: the tunnel plays it
+  fill(at.solo, at.high, 6, ["tunnel:0", "rush", "front"]);
+  fill(at.high, at.bridge, 5, ["tunnel:1", "away", "rush:1", "tunnel:2", "front", "coast"]);
+  // "Left foot, right foot", and "Go!"
+  fill(at.bridge, at.go, 99, ["bent"]);
+  fill(at.go, at.chorus3, 99, ["rising"]);
+  fill(at.chorus3, at.last, 5, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel"]);
+  fill(at.last, at.out, 4, ["rush", "front", "tunnel", "laughing", "away", "tunnel", "front", "rain"]);
+  fill(at.out, at.end, 99, ["winning"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
+
+  // 2. The great moments, each on its first beat: every ring burns, stays so for a second and is played by the song from then on
+  const dropList = [at.full, at.chorus1, at.chorus2, at.high, at.chorus3, at.last];
+  const near = (t, from, to, soft = 0.4) => smooth(from - 0.02, from + 0.05, t) * (1 - smooth(to - soft, to, t));
+
+  return {facts: () => ({at, cuts: cutter.cutList.map((cut) => `${cut.from.toFixed(1)} ${cut.name}${cut.view}`).join(", ")}), draw(t, now) {
+    const cut = cutter.cutList.findLast((one) => one.from <= t) ?? cutter.cutList[0];
+    const sinceDrop = Math.min(...dropList.map((from) => (t >= from ? t - from : 99)));
+    const storm = Math.max(0.25 * near(t, at.chorus2, at.solo), 0.3 * near(t, at.high, at.bridge), 0.4 * near(t, at.chorus3, at.last), 0.5 * near(t, at.last, at.out));
+    const quiet = t >= at.bridge && t < at.chorus3 ? 1 : 0;
+    const waking = 0.4 + 0.6 * smooth(0, 0.8, t), ending = 1 - smooth(song.seconds - 1.2, song.seconds - 0.1, t);
+    const burning = t >= at.end ? smooth(at.end, at.end + 0.6, t) : quiet ? 0 : 1 - smooth(1.2, 2.4, sinceDrop);
+    film.show(t, now, cut, {storm, flash: Math.exp(-sinceDrop * 4.2) * 0.7, dim: waking * ending, slow: quiet, full: burning, paint: t >= at.end ? smooth(at.end, at.end + 0.8, t) : 0});
+  }};
+}

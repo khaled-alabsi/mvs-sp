@@ -18,19 +18,20 @@ const SHOT_DICT = {
   // the last picture: the empty avenue, all green, with the name on the wet asphalt
   floor: {...AVENUE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.42, 1.12], push: 0.05}], tall: [{rest: [0.506, 0.46, 1.0], push: 0.04}]},
   hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.3, lamp: 0.6,
-         viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
+         viewList: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.68, 1.45], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.06}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   // he stands before the red lights, seen from behind
   stand: {place: "skin-stand", horizon: 0.405, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.3, fog: 0.3, lamp: 0.6,
           viewList: [{rest: [0.5, 0.58, 1.0], push: 0.12}], tall: [{rest: [0.5, 0.56, 1.0], push: 0.08}]},
 
   // the moving scenes; the seconds are read off the clips
-  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.12, roll: 0.03}],
+  // the clip of him from the front has a grey morning sky: darker and bluer it is four at night like the others
+  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, light: 0.7, tint: [0.74, 0.88, 1.08], dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.68, 1.45], push: 0.08, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
   away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.63, 1.4], push: 0.06, roll: -0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
-  // he drops from above, lands on the second beat and leaps over us
-  leap: {scene: "h3-leap", play: {path: [[0, 0], [1, 0.9], [2, 1.55], [4, 2.8]], isWhole: true}, dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.56, 1.3], push: 0.1, roll: 0.04}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.54, 1.15], push: 0.06, roll: 0.03}]},
+  // he swings over the wall, lands on the second beat and comes at us; after second 3.9 the clip turns orange, which is left out
+  leap: {scene: "h3-leap", play: {path: [[0, 0.5], [1, 1.5], [2, 2.5], [4, 3.9]], isWhole: true}, light: 0.85, tint: [0.86, 0.93, 1.03], dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
+         tall: [{rest: [0.6, 0.5, 1.0], push: 0.04, slide: 0.12}, {rest: [0.61, 0.55, 1.08], push: 0.04, slide: 0.1, roll: 0.03}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.6]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
   // he bares his teeth; later in the clip the snarl turns into a grin, which is left out

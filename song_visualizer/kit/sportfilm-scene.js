@@ -78,10 +78,12 @@ export function buildMovingScene(viewUniforms) {
     cellPlace.value.set(inSheet % scene.columns, Math.floor(inSheet / scene.columns));
   };
 
-  // `scene` from loadScenes, `second` of it; `isSoft` for a scene played slowly: each frame turns into the next one, so it does not stutter
-  sheet.show = ({scene, second, isSoft = false, light = 1, kick = 0}) => {
+  // `scene` from loadScenes, `second` of it; `isSoft` for a scene played slowly: each frame turns into the next one, so it does not stutter.
+  // `tint`: how much red, green and blue stay, so a clip filmed by day can look like night
+  sheet.show = ({scene, second, isSoft = false, light = 1, kick = 0, tint = [1, 1, 1]}) => {
     sheet.visible = Boolean(scene);
     if (!scene) return;
+    uniforms.tint.value.setRGB(...tint);
     const place = clamp(second * scene.fps + 1e-3, 0, scene.frames - 1), frame = Math.floor(place);
     layFrame(scene, Math.min(frame + 1, scene.frames - 1), uniforms.nextFilm, uniforms.nextCell);
     layFrame(scene, frame, uniforms.film, uniforms.cell);

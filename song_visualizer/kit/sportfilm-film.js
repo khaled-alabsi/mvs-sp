@@ -71,6 +71,7 @@ function readBeams(song, t) {
 //   paintSpot                         where the name lies on the ground: [how far off it starts, how long, how wide]; the picture's lower edge is 0.5 / horizon off
 //   paintGlow                         how light the name's paint is where the ground is black (0.25 when it is left out)
 //   scene, play, tallScene            a moving scene in place of photo and athlete, and how it follows the beats (`findSceneTime`); another one for a tall frame
+//   light, tint                       how bright the shot is, and how much [red, green, blue] of a moving scene stays: a clip filmed by day looks like night with them
 // `movingDict`: the moving scenes loadScenes gives. `airColour`: the light on dust, sand and in the lens; `edgeColour`: the light from behind on the athlete's edges, each [red, green, blue]
 export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, movingDict = {}, glow = 0.32, airColour = [1, 0.5, 0.17], edgeColour = [1, 0.45, 0.12]}) {
   const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom: 0.78, background: 0x000000, contrast: 0.16});
@@ -109,7 +110,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     // a moving scene covers the photo; it starts anew at each cut, and a cut lies on a beat
     const scene = movingDict[(isTall ? shot.tallScene : null) ?? shot.scene], cutBeat = beatList.findLastIndex((beat) => beat <= cut.from + 0.02), nextBeat = beatList.findLastIndex((beat) => beat <= cut.to + 0.02);
     const play = (isTall ? shot.tallPlay : null) ?? shot.play ?? {};
-    moving.show({scene, second: scene ? findSceneTime(play, beatShare - Math.max(0, cutBeat), age, Math.max(1, nextBeat - Math.max(0, cutBeat))) : 0, isSoft: play.isSoft, light: lit, kick: strike * (shot.lamp ?? 1)});
+    moving.show({scene, second: scene ? findSceneTime(play, beatShare - Math.max(0, cutBeat), age, Math.max(1, nextBeat - Math.max(0, cutBeat))) : 0, isSoft: play.isSoft, light: lit, kick: strike * (shot.lamp ?? 1), tint: shot.tint});
     place.visible = !scene;
     if (!scene) place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot, paintGlow: shot.paintGlow});
