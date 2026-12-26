@@ -83,9 +83,11 @@ vec3 matter(Spot s) {
     colour = mix(colour, colour * 0.12 + tints[3] * 0.05 * away, dark * umbra) + mix(tints[2] * 1.6, tints[1], 0.35) * fire * umbra * (0.55 + 0.6 * beat) * calm;
   }
   colour += mix(tints[3], tints[1], 0.4) * pow(away, 3.0) * (0.14 + 0.25 * beat) * s.open_ * calm;
-  // Moons smaller than a point of the picture would lie there as gravel: the night's glow runs in veins through dark copper
-  colour = veined(s, colour, tints[3] * 1.2 * calm, mix(tints[2], tints[1], 0.5) * calm, 8.0);
   colour += tints[1] * 0.07 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * calm * calm;
+  // Each moon has a day and a night of its own, so moons smaller than a point of the picture would lie there as gold and black gravel: they share one tone of dark
+  // copper, and the night's glow runs through it in veins
+  colour = mix(tints[2] * 0.16 + tints[0], colour, smoothstep(0.15, 0.95, s.fine));
+  colour = veined(s, colour, tints[3] * 1.2 * calm, mix(tints[2], tints[1], 0.5) * calm, 8.0);
   return colour * 1.25 / (1.0 + 0.35 * max(colour.r, max(colour.g, colour.b)));
 }
 
