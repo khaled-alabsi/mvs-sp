@@ -1,22 +1,25 @@
 // The giant himself: one picture of an athlete, cut out, on a sheet that breathes. The fire behind him lights his edges, his eyes burn.
-// `assets/sportgiant.png` holds him with a see-through background, `EYES` where his eyes are in it (0,0 is the picture's lower left corner).
+// In the song's extreme moments he stands in another pose for a few beats. `POSES` names each picture in `assets/`, all with a see-through
+// background, and where his eyes are in it (0,0 is the picture's lower left corner).
 import * as THREE from "three";
 import track from "./sportgiant-face-track.js";
 
-const PICTURE = new URL("../assets/sportgiant.png", import.meta.url).href;
+const POSES = {
+  stand: {file: "sportgiant.png", eyes: [[0.436, 0.858], [0.549, 0.864]]},
+  fight: {file: "sportgiant-fight.png", eyes: [[0.443, 0.782], [0.566, 0.783]]},
+  roar: {file: "sportgiant-roar.png", eyes: [[0.430, 0.852], [0.557, 0.853]]},
+};
 const HEIGHT = 22.8;          // how tall his picture stands in the scene: the hood just stays inside the frame
-const EYES = [new THREE.Vector2(0.436, 0.858), new THREE.Vector2(0.549, 0.864)];
 const CHEST = new THREE.Vector2(0.5, 0.42);     // what a breath lifts most
 const BREATHS_A_SECOND = 0.27;                  // a big man between two sets
+const LUNGE = 0.16;                             // how much larger he is in the moment he takes a new pose
 
-let picture = null;
-try {
-  picture = await new THREE.TextureLoader().loadAsync(PICTURE);
+const pictureDict = Object.fromEntries(await Promise.all(Object.entries(POSES).map(async ([name, {file}]) => {
+  const picture = await new THREE.TextureLoader().loadAsync(new URL(`../assets/${file}`, import.meta.url).href);
   picture.colorSpace = THREE.SRGBColorSpace;
   picture.anisotropy = 8;
-} catch {
-  // the picture is no part of the program: the other effects are drawn without it, and this one names what it lacks below
-}
+  return [name, picture];
+})));
 
 // His living face: the frames of a clip in which he breathes, blinks and moves his head, side by side in sheets, and the head's moves
 // (scripts/song-videos/pack_living_face.py of media-vibe-studio writes both)
@@ -46,13 +49,16 @@ function readHeadMove(frame) {
   return [0, 1].map((axis) => track.moves[first][axis] * (1 - share) + track.moves[next][axis] * share);
 }
 
-export function buildGiant() {
-  if (!picture) throw new Error(`the effect sportgiant needs the cut-out picture ${PICTURE}`);
+// One pose of him on its own sheet. Only the standing one wears the living face, which was made from that picture
+function buildPose(name) {
+  const picture = pictureDict[name];
   const shape = picture.image.width / picture.image.height;
-  const eyeList = EYES.map((eye) => eye.clone());
+  const restList = POSES[name].eyes.map(([aside, up]) => new THREE.Vector2(aside, up));
+  const eyeList = restList.map((eye) => eye.clone());
+  const isFaceAlive = name === "stand" && sheetList.length > 0;
   const uniforms = {picture: {value: picture}, now: {value: 0}, breath: {value: 0}, strength: {value: 0}, kick: {value: 0}, burn: {value: 0}, eyes: {value: 0},
                     eyeList: {value: eyeList}, chest: {value: CHEST}, shape: {value: shape},
-                    isFaceAlive: {value: sheetList.length > 0}, faceNow: {value: sheetList[0] ?? null}, faceNext: {value: sheetList[0] ?? null}, cellNow: {value: new THREE.Vector2()}, cellNext: {value: new THREE.Vector2()},
+                    isFaceAlive: {value: isFaceAlive}, faceNow: {value: sheetList[0] ?? null}, faceNext: {value: sheetList[0] ?? null}, cellNow: {value: new THREE.Vector2()}, cellNext: {value: new THREE.Vector2()},
                     faceShare: {value: 0}, faceMiddle: {value: FACE_MIDDLE}, faceReach: {value: FACE_REACH},
                     square: {value: new THREE.Vector4(FACE_SQUARE.left, FACE_SQUARE.bottom, FACE_SQUARE.wide, FACE_SQUARE.high)}};
   const material = new THREE.ShaderMaterial({
@@ -82,6 +88,8 @@ export function buildGiant() {
         vec2 inFace = (vUv - square.xy) / square.zw;
         float cover = smoothstep(1.0, 0.72, length((inFace - faceMiddle) / faceReach));
         if (isFaceAlive && cover > 0.0) him.rgb = mix(him.rgb, mix(readFace(faceNow, cellNow, inFace), readFace(faceNext, cellNext, inFace), faceShare), cover);
+        // white cloth and teeth are no lamps: only his eyes and the fire may glow
+        him.rgb *= mix(1.0, 0.5, smoothstep(0.42, 0.95, dot(him.rgb, vec3(0.3, 0.59, 0.11))));
         // the edge the fire lights: where the picture's own cover ends a little further out. Torn by the flicker of the flames
         float outside = 0.0;
         for (int turn = 0; turn < 12; turn++) {
@@ -125,10 +133,31 @@ export function buildGiant() {
       uniforms[cell].value.set(place % track.columns, track.columns - 1 - Math.floor(place / track.columns));      // a sheet's first row is its top
     });
     uniforms.faceShare.value = frame - Math.floor(frame);
-    const [aside, down] = readHeadMove(frame);
-    eyeList.forEach((eye, number) => eye.set(EYES[number].x + aside * FACE_SQUARE.wide, EYES[number].y - down * FACE_SQUARE.high));
+    const [aside, down] = isFaceAlive ? readHeadMove(frame) : [0, 0];
+    eyeList.forEach((eye, number) => eye.set(restList[number].x + aside * FACE_SQUARE.wide, restList[number].y - down * FACE_SQUARE.high));
   };
   giant.findEyes = () => eyeList.map((eye) => giant.localToWorld(new THREE.Vector3((eye.x - 0.5) * HEIGHT * shape, eye.y * HEIGHT, 0.1)));
 
   return giant;
+}
+
+// He in all his poses; one stands there at a time. `pose` is its name, `since` how many seconds ago he took it
+export function buildGiant() {
+  const group = new THREE.Group();
+  const poseDict = Object.fromEntries(Object.keys(POSES).map((name) => [name, buildPose(name)]));
+  group.add(...Object.values(poseDict));
+  let standing = poseDict.stand;
+  group.show = ({pose, since, ...rest}) => {
+    standing = poseDict[pose];
+    for (const one of Object.values(poseDict)) one.visible = one === standing;
+    // he lunges towards the viewer as he takes a pose and settles within half a second; every kick drives him forward again
+    const lunge = Math.exp(-since * 6);
+    const push = pose === "stand" ? 0 : rest.kick * 0.035;
+    standing.scale.setScalar(1 + lunge * LUNGE + push);
+    standing.position.y = -HEIGHT * 0.45 * (lunge * LUNGE + push);        // he grows around his chest, not up from his feet
+    standing.show(rest);
+  };
+  group.findEyes = () => standing.findEyes();
+
+  return group;
 }
