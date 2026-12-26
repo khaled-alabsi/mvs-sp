@@ -26,10 +26,10 @@ function buildPaint(text) {
 export function buildPlace(viewUniforms) {
   const uniforms = {...viewUniforms, place: {value: null}, now: {value: 0}, travel: {value: 0}, way: {value: 0}, haste: {value: 0}, horizon: {value: 0.5}, vanish: {value: 0.5},
                     bars: {value: new Float32Array(BARS)}, hills: {value: new Float32Array(BARS)}, beams: {value: 0}, glow: {value: new THREE.Color(1, 0.42, 0.1)}, lamp: {value: 0}, light: {value: 1}, tint: {value: new THREE.Color(1, 1, 1)},
-                    lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, stairs: {value: new THREE.Vector2(0, 0)}, full: {value: 0},
+                    lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, stairs: {value: new THREE.Vector2(0, 0)}, depth: {value: new THREE.Vector2(0, 0)}, full: {value: 0},
                     walker: {value: new THREE.Vector3(0.5, 0, 0)}, turned: {value: 0}, walkerBob: {value: 0},
                     foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
-  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats; uniform vec2 stairs; uniform bool isLanes; uniform float full, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
+  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats; uniform vec2 stairs, depth; uniform bool isLanes; uniform float full, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
     uniform vec4 foot, paintAt; uniform vec3 walker; uniform float turned, walkerBob; varying vec2 vAt; ${VIEW_GLSL}
     const float STEP_SHARE = 1.9;        // how much larger the ground grows until its second copy takes over
     vec3 readAlong(vec2 p) {
@@ -61,8 +61,20 @@ export function buildPlace(viewUniforms) {
       }
       if (travel == 1) colour = mix(colour, readAlong(p), smoothstep(horizon + 0.05, horizon - 0.01, p.y));
       if (travel == 2) colour = mix(colour, readAcross(p), step(p.y, horizon));
+      // into the depth: rows or frames of lights stand one behind the other down to one point. Each is a sound of its own, the deep ones near us, and
+      // where its sound is loud the other photo takes the place of this one, so a red light turns green
+      if (depth.x > 0.0) {
+        float off = max(max(abs(p.x - vanish) * SHAPE, abs(p.y - horizon)), 0.0001);
+        float place_ = clamp(log(off / depth.x) / log(depth.y / depth.x), 0.0, 0.999) * float(${BARS - 1});
+        int near_ = int(floor(place_));
+        float among = mix(bars[near_], bars[near_ + 1], smoothstep(0.35, 0.65, fract(place_)));
+        float burning = max(smoothstep(0.16, 0.5, among), full) * seats.z;
+        vec3 other = texture2D(lit, p).rgb;
+        colour = mix(colour, other, burning);
+        colour += max(vec3(0.0), other - 0.45) * burning * (0.4 + among);
+      }
       // the seats as an equalizer: the same photo with a light on every seat shows through as high as each sound reaches, the deep sounds in the middle
-      if (seats.z > 0.0) {
+      else if (seats.z > 0.0) {
         // on lanes that run to one point each lane is a sound of its own, and its light shoots out of that point towards us
         vec2 lane = vec2(abs(p.x - vanish) * 1.75, horizon - p.y);
         // on stairs each step is a sound of its own, the deep ones below, and its light runs out from the middle to both sides
@@ -120,10 +132,12 @@ export function buildPlace(viewUniforms) {
   // `travel`: "along" the road, "across" the picture, or "none"; `way` is how far it has gone and `haste` how much of it one picture smears
   // `walker`: [his middle, half his width, where his feet are] of somebody in the photo; `turned` goes from 0 to 1 and back with each of his steps
   sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0, walker = null, turned = 0, walkerBob = 0,
-                 litPicture = null, seats = null, isLanes = false, stairs = null, full = 0, paintSpot = [1.15, 0.6, 0.6]}) => {
+                 litPicture = null, seats = null, isLanes = false, stairs = null, depth = null, full = 0, paintSpot = [1.15, 0.6, 0.6]}) => {
     // `litPicture`: the same photo with its seats lit; `seats`: [lowest row, highest row, how much they shine]; `isLanes`: the lights are lines that run to
-    // the point (`vanish`, `horizon`); `stairs`: the lights lie on the edges of steps, [half the width of the lowest lit step, of the highest]; `full`: 1 when every seat burns
+    // the point (`vanish`, `horizon`); `stairs`: the lights lie on the edges of steps, [half the width of the lowest lit step, of the highest];
+    // `depth`: the lights stand one behind the other down to the point, [how far from it the nearest are, the farthest], in shares of the picture's height; `full`: 1 when every seat burns
     uniforms.lit.value = litPicture;
+    uniforms.depth.value.set(...(litPicture && depth ? depth : [0, 0]));
     uniforms.stairs.value.set(...(stairs ?? [0, 0]));
     uniforms.isLanes.value = isLanes;
     uniforms.seats.value.set(...(litPicture && seats ? seats : [0, 1, 0]));
