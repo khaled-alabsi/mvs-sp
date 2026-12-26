@@ -37,7 +37,7 @@ const SHOT_DICT = {
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}]},
   facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", play: {path: [[0, 1], [1, 4.4]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.1], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  facerage: {scene: "scene-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.1], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
   roaring: {scene: "scene-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.7, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
   rest: {scene: "scene-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
