@@ -10,7 +10,6 @@ import {clamp, smooth} from "../kit/song.js";
 // Where things lie was read off the pictures: shares of the picture, 0,0 its lower left corner
 const ROOF = {place: "roof-place", lit: "roof-lights", seats: [0.27, 0.95, 1], horizon: 0.27, vanish: 0.5, dust: 0.3};
 const CITY = {place: "city-place", lit: "city-lights", seats: [0.02, 0.98, 1], horizon: 0.3, vanish: 0.5, dust: 0.3};
-const BAR = {place: "top-place", lit: "top-lights", seats: [0.05, 0.5, 1], horizon: 0.3, vanish: 0.5, dust: 0.5};
 const SHOT_DICT = {
   // the wall of windows that plays the song
   city: {...CITY, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.3, 0.45, 1.5], push: 0.12, slide: 0.05, roll: 0.03}, {rest: [0.72, 0.5, 1.5], push: 0.12, slide: -0.05, roll: -0.03}],
@@ -19,9 +18,9 @@ const SHOT_DICT = {
   // the last picture: the empty roof with the name on it
   floor: {...ROOF, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], viewList: [{rest: [0.5, 0.42, 1.12], push: 0.05}], tall: [{rest: [0.5, 0.46, 1.0], push: 0.04}]},
   // chin over the bar, and she holds it; a tall frame cuts her hands off the wide picture, so it has filmed scenes of its own for all three shots at the bar
-  top: {...BAR, tallScene: "h3-down-tall", tallPlay: {path: [[0, 0.9], [1, 0.1]], isWhole: true, isSoft: true}, poseList: [{name: "top", own: [0.5, 0.5]}], tallPoseList: [], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, shake: 0.008, bodyLight: 1.1, lampFlash: 0.4,
+  top: {scene: "h3-down", play: {path: [[0, 0.9], [1, 0.1]], isWhole: true, isSoft: true}, tallScene: "h3-down-tall", tallPlay: {path: [[0, 0.9], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.5, lamp: 0.4, shake: 0.008, lampFlash: 0.4,
         viewList: [{rest: [0.5, 0.52, 1.03], push: 0.14}, {rest: [0.5, 0.72, 1.7], push: 0.12, roll: 0.03}, {rest: [0.42, 0.58, 1.4], push: 0.1, roll: -0.04}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
-  hero: {...CITY, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, bodyLight: 1.1,
+  hero: {place: "hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.3, lamp: 0.6,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   // "I am the top": her fist before the sun
   summit: {place: "summit", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.6, lamp: 0.8, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.52, 1.35], push: 0.12, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.52, 1.15], push: 0.1, roll: 0.02}]},
@@ -30,15 +29,15 @@ const SHOT_DICT = {
   // she was filmed sinking from the highest point, so the way up is that way played backwards: up in a beat and a half, held, then slowly down
   pull: {scene: "h3-down", tallScene: "h3-down-tall", tallPlay: {path: [[0, 4.6], [1.5, 1.1], [2, 0.8], [4, 4.6]]}, play: {path: [[0, 3.5], [1.5, 1.05], [2, 0.8], [4, 3.5]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.08, roll: 0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
-  back: {scene: "scene-back", tallScene: "scene-back-tall", tallPlay: {path: [[0, 2.55], [1.5, 3.6], [2, 3.8], [4, 2.55]]}, play:{path: [[0, 2.9], [1.5, 0.45], [2, 0.05], [4, 2.9]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
+  back: {scene: "h3-back", tallScene: "scene-back-tall", tallPlay: {path: [[0, 2.55], [1.5, 3.6], [2, 3.8], [4, 2.55]]}, play: {path: [[0, 3.6], [1.5, 1.2], [2, 0.5], [4, 3.6]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
-  facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.1], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
-  roaring: {scene: "scene-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.7, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
+  facerage: {scene: "h3-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.1], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.7, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
-  rest: {scene: "scene-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  rise: {scene: "scene-rest", play: {path: [[0, 2.3], [1, 3.66]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.58, 1.2], push: 0.12}], tall: [{rest: [0.5, 0.56, 1.1], push: 0.08}]},
+  rest: {scene: "h3-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
+  rise: {scene: "h3-rest", play: {path: [[0, 2.3], [1, 3.66]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.58, 1.2], push: 0.12}], tall: [{rest: [0.5, 0.56, 1.1], push: 0.08}]},
 };
 
 export async function buildDawnroof({renderer, song}) {
