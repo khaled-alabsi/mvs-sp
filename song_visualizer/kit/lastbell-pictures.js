@@ -2,7 +2,7 @@
 // (left, bottom, width and height, in shares of it)
 export const PLACE_LIST = ["ropes-place", "ropes-lights", "ring-place", "ring-lights"];
 export const ATHLETE_DICT = {
-  "hero": {box: [0.22247, 0.0, 0.5692, 0.95052]},
-  "guard": {box: [0.2381, 0.0, 0.56027, 0.95312]},
-  "away-clean": {box: [0.34449, 0.0, 0.30878, 0.90755]},
+  "hero": {box: [0.22439, 0.0, 0.5651, 0.94685]},
+  "guard": {box: [0.24002, 0.0, 0.55642, 0.95065]},
+  "away-clean": {box: [0.34679, 0.0, 0.30469, 0.90509]},
 };

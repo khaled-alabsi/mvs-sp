@@ -2,6 +2,6 @@
 // (left, bottom, width and height, in shares of it)
 export const PLACE_LIST = ["avenue-red", "avenue-green"];
 export const ATHLETE_DICT = {
-  "hero": {box: [0.20759, 0.0, 0.62723, 0.96094]},
-  "stand": {box: [0.34375, 0.0, 0.34077, 0.95052]},
+  "hero": {box: [0.2092, 0.0, 0.62413, 0.95748]},
+  "stand": {box: [0.34549, 0.0, 0.33724, 0.94761]},
 };
