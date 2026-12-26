@@ -23,13 +23,13 @@ const SHOT_DICT = {
   hero: {place: "hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.3, lamp: 0.6,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   // "I am the top": her fist before the sun
-  summit: {place: "summit", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.6, lamp: 0.8, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.52, 1.35], push: 0.12, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.52, 1.15], push: 0.1, roll: 0.02}]},
+  summit: {place: "summit", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.6, lamp: 0.8, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.56, 1.14], push: 0.06, roll: 0.02}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.52, 1.15], push: 0.1, roll: 0.02}]},
 
   // the moving scenes; the seconds are read off the clips
   // she was filmed sinking from the highest point, so the way up is that way played backwards: up in a beat and a half, held, then slowly down
-  pull: {scene: "h3-down", tallScene: "h3-down-tall", tallPlay: {path: [[0, 4.6], [1.5, 1.1], [2, 0.8], [4, 4.6]]}, play: {path: [[0, 3.5], [1.5, 1.05], [2, 0.8], [4, 3.5]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.08, roll: 0.03}],
+  pull: {scene: "h3-down", tallScene: "h3-down-tall", tallPlay: {path: [[0, 4.6], [1.5, 1.1], [2, 0.8], [4, 4.6]]}, play: {path: [[0, 3.1], [1.5, 1.05], [2, 0.8], [4, 3.1]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.5, 1.08], push: 0.05, roll: 0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
-  back: {scene: "h3-back", tallScene: "scene-back-tall", tallPlay: {path: [[0, 2.55], [1.5, 3.6], [2, 3.8], [4, 2.55]]}, play: {path: [[0, 3.6], [1.5, 1.2], [2, 0.5], [4, 3.6]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
+  back: {scene: "h3-back", tallScene: "scene-back-tall", tallPlay: {path: [[0, 2.55], [1.5, 3.6], [2, 3.8], [4, 2.55]]}, play: {path: [[0, 3.0], [1.5, 1.0], [2, 0.5], [4, 3.0]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
@@ -39,7 +39,8 @@ const SHOT_DICT = {
   roaring: {scene: "h3-roar", play: {path: [[0, 2.9], [1, 4.7]], isWhole: true}, dust: 0.7, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
   rest: {scene: "h3-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  rise: {scene: "h3-rest", play: {path: [[0, 2.3], [1, 3.66]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.58, 1.2], push: 0.12}], tall: [{rest: [0.5, 0.56, 1.1], push: 0.08}]},
+  // after second 4.35 something blue comes up behind her
+  rise: {scene: "h3-rest", play: {path: [[0, 2.4], [1, 4.3]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.58, 1.2], push: 0.12}], tall: [{rest: [0.5, 0.56, 1.1], push: 0.08}]},
 };
 
 export async function buildDawnroof({renderer, song}) {
