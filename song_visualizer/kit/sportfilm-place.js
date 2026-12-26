@@ -26,9 +26,10 @@ function buildPaint(text) {
 export function buildPlace(viewUniforms) {
   const uniforms = {...viewUniforms, place: {value: null}, now: {value: 0}, travel: {value: 0}, way: {value: 0}, haste: {value: 0}, horizon: {value: 0.5}, vanish: {value: 0.5},
                     bars: {value: new Float32Array(BARS)}, hills: {value: new Float32Array(BARS)}, beams: {value: 0}, glow: {value: new THREE.Color(1, 0.42, 0.1)}, lamp: {value: 0}, light: {value: 1}, tint: {value: new THREE.Color(1, 1, 1)},
+                    walker: {value: new THREE.Vector3(0.5, 0, 0)}, turned: {value: 0}, walkerBob: {value: 0},
                     foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
   const sheet = buildSheet(uniforms, `uniform sampler2D place, paint; uniform float now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
-    uniform vec4 foot, paintAt; varying vec2 vAt; ${VIEW_GLSL}
+    uniform vec4 foot, paintAt; uniform vec3 walker; uniform float turned, walkerBob; varying vec2 vAt; ${VIEW_GLSL}
     const float STEP_SHARE = 1.9;        // how much larger the ground grows until its second copy takes over
     vec3 readAlong(vec2 p) {
       vec2 end = vec2(vanish, horizon), away = p - end;
@@ -50,6 +51,13 @@ export function buildPlace(viewUniforms) {
     void main() {
       vec2 p = findPlace(vAt, 0.72);
       vec3 colour = texture2D(place, p).rgb;
+      // somebody far off who is part of the photo walks: he and the light round him are turned about his own middle on every step
+      if (walker.y > 0.0) {
+        float near_ = smoothstep(walker.y * 3.4, walker.y, abs(p.x - walker.x) * SHAPE) * smoothstep(walker.z - 0.04, walker.z, p.y);
+        vec2 stepped = vec2(p.x, p.y - walkerBob);
+        vec3 step_ = mix(texture2D(place, stepped).rgb, texture2D(place, vec2(2.0 * walker.x - stepped.x, stepped.y)).rgb, turned);
+        colour = mix(colour, step_, near_);
+      }
       if (travel == 1) colour = mix(colour, readAlong(p), smoothstep(horizon + 0.05, horizon - 0.01, p.y));
       if (travel == 2) colour = mix(colour, readAcross(p), step(p.y, horizon));
       float bright = max(colour.r, max(colour.g, colour.b));
@@ -91,8 +99,10 @@ export function buildPlace(viewUniforms) {
     }`, 0);
 
   // `travel`: "along" the road, "across" the picture, or "none"; `way` is how far it has gone and `haste` how much of it one picture smears
-  sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0}) => {
-    Object.entries({place: picture, now: t, travel: TRAVEL[travel], way, haste, horizon, vanish, beams: barList ? beams : 0, lamp, light}).forEach(([name, value]) => { uniforms[name].value = value; });
+  // `walker`: [his middle, half his width, where his feet are] of somebody in the photo; `turned` goes from 0 to 1 and back with each of his steps
+  sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0, walker = null, turned = 0, walkerBob = 0}) => {
+    uniforms.walker.value.set(...(walker ?? [0.5, 0, 0]));
+    Object.entries({place: picture, now: t, travel: TRAVEL[travel], way, haste, horizon, vanish, beams: barList ? beams : 0, lamp, light, turned, walkerBob}).forEach(([name, value]) => { uniforms[name].value = value; });
     if (barList) {
       uniforms.bars.value.set(barList);
       // the wide glow follows the sounds as soft hills: each point is what it and three neighbours on each side show

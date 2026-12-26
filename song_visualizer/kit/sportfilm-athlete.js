@@ -27,7 +27,8 @@ function buildFigure(viewUniforms, order) {
     void main() {
       vec2 p = findPlace(vAt, 1.0);
       vec4 him = vec4(0.0);
-      for (int i = 0; i < 7; i++) him += readHim(p + smear * (float(i) / 6.0 - 0.5));
+      float shift = chance(floor(gl_FragCoord.xy) * 0.0137);                       // each pixel reads other places of the smear, so no comb of copies shows
+      for (int i = 0; i < 7; i++) him += readHim(p + smear * ((float(i) + shift) / 7.0 - 0.5));
       him /= 7.0;
       if (him.a < 0.004) { gl_FragColor = vec4(0.0); return; }                     // nobody stands here
       float bright = him.a > 0.01 ?dot(him.rgb / him.a, vec3(0.3, 0.59, 0.11)) : 0.0;

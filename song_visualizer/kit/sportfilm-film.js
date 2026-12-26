@@ -50,6 +50,7 @@ function readBeams(song, t) {
 //   spot, bounce, shade               where the feet stand, how high a step lifts the athlete, how dark the shadow is
 //   viewList                          the views to choose from, each {rest: [x, y, closeness], push, slide, roll}; `tall` in its place for a tall frame
 //   dust, fog, sand, beams, light     how much of each is in the air
+//   walker                            somebody far off who is part of the photo: [middle, half width, feet]; he takes a step every `poseBeats` beats
 //   lamp                              how much brighter the lights in the photo burn on a kick (1 when it is left out)
 export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow = 0.32}) {
   const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom: 0.78, background: 0x000000, contrast: 0.16});
@@ -82,7 +83,8 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow =
     // 3. The layers
     const going = {travel: shot.travel ?? "none", way: now.way * (shot.way ?? 0), haste: (shot.way ? Math.sign(shot.way) : 0) * (0.05 + 0.13 * loud) * (1 - slow), horizon: shot.horizon ?? 0.5, vanish: shot.vanish ?? 0.5};
     const lit = (shot.light ?? 1) * dim * (0.72 + 0.3 * loud + 0.2 * strike);
-    place.show({picture: placeDict[shot.place], t, ...going, barList: shot.beams ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+    const turning = 1 - Math.exp(-sinceBeats * step * 60), turned = count % 2 ? turning : 1 - turning;
+    place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, barList: shot.beams ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint});
     athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
                   edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});
