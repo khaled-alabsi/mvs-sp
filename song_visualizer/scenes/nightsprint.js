@@ -25,7 +25,7 @@ const SHOT_DICT = {
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05, slide: 0.03}, {rest: [0.55, 0.62, 1.4], push: 0.05}, {rest: [0.5, 0.46, 1.04], push: 0.05, roll: 0.05}], tallSize: 0.8},
   truck: {place: "truck-place", horizon: 0.444, vanish: 0.68, poseList: RUN_FRONT, poseBeats: 0.5, stepsABeat: 2, spot: [0.34, 0.05], bounce: 0.02, lean: 0.018, bodyLight: 1.1, shade: 0.4, shake: 0.013, dust: 0.8, sand: 0.35, lampFlash: 1.6,
           viewList: [{rest: [0.5, 0.5, 1.04], push: 0.13}, {rest: [0.4, 0.62, 1.5], push: 0.12, roll: -0.04}, {rest: [0.76, 0.56, 1.75], push: 0.18, roll: 0.04}],
-          tall: [{rest: [0.43, 0.5, 1.0], push: 0.07}, {rest: [0.36, 0.6, 1.3], push: 0.08, roll: -0.03}, {rest: [0.7, 0.52, 1.02], push: 0.14, roll: 0.03}]},
+          tallSize: 0.82, tall: [{rest: [0.385, 0.5, 1.0], push: 0.03}, {rest: [0.36, 0.53, 1.09], push: 0.04, roll: -0.03}, {rest: [0.7, 0.52, 1.02], push: 0.14, roll: 0.03}]},
   breath: {place: "breath-place", horizon: 0.505, vanish: 0.5, poseList: [{name: "breath-c", own: [0.5, 0.045], size: 0.84}], spot: [0.5, 0.1], bounce: 0, breath: 1.5, shade: 0.5, shadeWide: 0.2, shake: 0.0015, dust: 0.12, fog: 0.55, light: 0.85,
            viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.68, 2.0], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.5, 0.67, 1.8], push: 0.1}]},
   other: {place: "other-man", horizon: 0.41, vanish: 0.503, poseList: [], walker: [0.5026, 0.066, 0.3], poseBeats: 0.5, stepsABeat: 2, bounce: 0.006, shake: 0.001, dust: 0.1, fog: 0.4, light: 0.9, viewList: [{rest: [0.503, 0.45, 1.04], push: 1.1}], tall: [{rest: [0.503, 0.47, 1.0], push: 0.95}]},
