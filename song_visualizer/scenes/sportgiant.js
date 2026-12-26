@@ -214,7 +214,7 @@ export function buildSportgiant({renderer, song, random}) {
                pull, burst: Math.max(burst, blue * 0.75), blue, readFlame: readFlame(t), cutList, eye: onWall});
     gym.show({t, kick: now.kick * strength, light: (t < ignition ? 0.12 + 0.35 * light : isQuiet ? 0.1 : 0.3 + strength * 0.55 + burst * 0.4) * (t >= ending ? light : 1), blue, flight: inIron ? {age: t - inIron.from, left: inIron.to - t} : null});
     const isCold = isQuiet || t < ignition;
-    breathAir.show({t, nose: giant.findNose(), out, much: posed || burn || blue ? 0 : isCold ? 0.85 : 0.35 * (1 - strength * 0.5), warm: isCold ? 0.1 : 0.75});
+    breathAir.show({t, nose: giant.findNose(), out, much: posed || burn || blue ? 0 : isCold ? 0.3 : 0.15 * (1 - strength * 0.5), warm: isCold ? 0.1 : 0.75});
     sparks.show(t);
     storm.show(t);
     beams.show({t, burn, turn: beam ? clamp((t - beam.from) / (beam.to - beam.from)) : 0, side: beam?.side ?? 1, eyeList, kick: now.kick});
