@@ -290,7 +290,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("moonstairs", "a sport film of real looking photos and short moving scenes, a hooded woman runs up an endless stone stairway towards a full moon, her feet land on the beat and "
                               "the edges of the steps play the song as amber light; on the last drop every step burns"),
                ("dawnroof", "a sport film of real looking photos and short moving scenes, a strong woman does pull-ups on the roof of a tower at dawn, she rises to the bar on the beat and the "
-                            "windows of the city play the song; at the end she stands before the sun with her fist raised"))
+                            "windows of the city play the song; at the end she stands before the sun with her fist raised"),
+               ("greenwave", "a sport film of real looking photos and short moving scenes, a man runs alone through a sleeping city at four in the morning, the traffic lights of the avenue "
+                             "are red and each row turns green while its sound is loud; on every drop the whole street jumps to green"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

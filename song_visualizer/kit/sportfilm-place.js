@@ -28,8 +28,8 @@ export function buildPlace(viewUniforms) {
                     bars: {value: new Float32Array(BARS)}, hills: {value: new Float32Array(BARS)}, beams: {value: 0}, glow: {value: new THREE.Color(1, 0.42, 0.1)}, lamp: {value: 0}, light: {value: 1}, tint: {value: new THREE.Color(1, 1, 1)},
                     lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, stairs: {value: new THREE.Vector3(0, 0, 0)}, depth: {value: new THREE.Vector3(0, 0, 1)}, full: {value: 0},
                     walker: {value: new THREE.Vector3(0.5, 0, 0)}, turned: {value: 0}, walkerBob: {value: 0},
-                    foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
-  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats, stairs, depth; uniform bool isLanes; uniform float full, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
+                    foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paintGlow: {value: 0.25}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
+  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats, stairs, depth; uniform bool isLanes; uniform float full, paintGlow, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
     uniform vec4 foot, paintAt; uniform vec3 walker; uniform float turned, walkerBob; varying vec2 vAt; ${VIEW_GLSL}
     const float STEP_SHARE = 1.9;        // how much larger the ground grows until its second copy takes over
     vec3 readAlong(vec2 p) {
@@ -64,11 +64,12 @@ export function buildPlace(viewUniforms) {
       // into the depth: rows or frames of lights stand one behind the other down to one point. Each is a sound of its own, the deep ones near us, and
       // where its sound is loud the other photo takes the place of this one, so a red light turns green
       if (depth.x > 0.0) {
-        float off = max(max(abs(p.x - vanish) * SHAPE, abs(p.y - horizon) * depth.z), 0.0001);
+        // on the wet ground a light stands as an upright streak under itself, so there only the way to the side counts
+        float off = max(max(abs(p.x - vanish) * SHAPE, (p.y - horizon) * depth.z), 0.0001);
         float place_ = clamp(log(off / depth.x) / log(depth.y / depth.x), 0.0, 0.999) * float(${BARS - 1});
         int near_ = int(floor(place_));
-        float among = mix(bars[near_], bars[near_ + 1], smoothstep(0.35, 0.65, fract(place_)));
-        float burning = max(smoothstep(0.16, 0.5, among), full) * seats.z;
+        float among = mix(bars[near_], bars[near_ + 1], fract(place_));
+        float burning = max(smoothstep(0.14, 0.55, among), full) * seats.z;
         vec3 other = texture2D(lit, p).rgb;
         colour = mix(colour, other, burning);
         colour += max(vec3(0.0), other - 0.45) * burning * (0.4 + among);
@@ -123,9 +124,10 @@ export function buildPlace(viewUniforms) {
         if (all(greaterThan(inPaint, vec2(0.0))) && all(lessThan(inPaint, vec2(1.0)))) {
           // bare asphalt under the letters, so the road's white line does not run through the name
           vec3 bare = texture2D(place, p + vec2(0.07, 0.0)).rgb * tint * light;
+          if (depth.x > 0.0) bare = mix(bare, texture2D(lit, p + vec2(0.07, 0.0)).rgb * tint * light, full);
           colour = mix(colour, bare, paintAt.w * smoothstep(0.0, 0.12, inPaint.y) * smoothstep(1.0, 0.88, inPaint.y) * smoothstep(0.24, 0.16, abs(inPaint.x - 0.5)));
           float worn = smoothstep(0.25, 0.6, billow(inPaint * vec2(60.0, 22.0)) + 0.25);
-          colour = mix(colour, vec3(0.8, 0.76, 0.7) * (0.25 + bright * 1.4) * light, texture2D(paint, inPaint).r * worn * paintAt.w);
+          colour = mix(colour, vec3(0.8, 0.76, 0.7) * (paintGlow + bright * 1.4) * light, texture2D(paint, inPaint).r * worn * paintAt.w);
         }
       }
       gl_FragColor = vec4(colour, 1.0);
@@ -134,7 +136,8 @@ export function buildPlace(viewUniforms) {
   // `travel`: "along" the road, "across" the picture, or "none"; `way` is how far it has gone and `haste` how much of it one picture smears
   // `walker`: [his middle, half his width, where his feet are] of somebody in the photo; `turned` goes from 0 to 1 and back with each of his steps
   sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0, walker = null, turned = 0, walkerBob = 0,
-                 litPicture = null, seats = null, isLanes = false, stairs = null, depth = null, full = 0, paintSpot = [1.15, 0.6, 0.6]}) => {
+                 litPicture = null, seats = null, isLanes = false, stairs = null, depth = null, full = 0, paintSpot = [1.15, 0.6, 0.6], paintGlow = 0.25}) => {
+    // `paintGlow`: how light the name's paint is where the ground is black
     // `litPicture`: the same photo with its seats lit; `seats`: [lowest row, highest row, how much they shine]; `isLanes`: the lights are lines that run to
     // the point (`vanish`, `horizon`); `stairs`: the lights lie on the edges of steps or on ropes, [half the width of the lowest lit one, of the highest,
     // how softly the light ends above and below them, 0 or left out: at once];
@@ -146,6 +149,7 @@ export function buildPlace(viewUniforms) {
     uniforms.isLanes.value = isLanes;
     uniforms.seats.value.set(...(litPicture && seats ? seats : [0, 1, 0]));
     uniforms.full.value = full;
+    uniforms.paintGlow.value = paintGlow;
     uniforms.walker.value.set(...(walker ?? [0.5, 0, 0]));
     Object.entries({place: picture, now: t, travel: TRAVEL[travel], way, haste, horizon, vanish, beams: barList ? beams : 0, lamp, light, turned, walkerBob}).forEach(([name, value]) => { uniforms[name].value = value; });
     if (barList) {
