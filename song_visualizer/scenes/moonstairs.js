@@ -32,13 +32,15 @@ const SHOT_DICT = {
   // the moving scenes; the seconds are read off the clips
   climb: {scene: "scene-climb", play: {from: 0, speed: 1.3, surge: 0.6}, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.62, 1.4], push: 0.1, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.6, 1.2], push: 0.07, roll: 0.02}]},
-  front: {scene: "scene-front", play: {from: 0, speed: 1.3, surge: 0.6}, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.7, 1.7], push: 0.12, roll: 0.03}],
+  front: {scene: "scene-front", play: {path: [[0, 0.1], [6, 3.6]]}, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.7, 1.7], push: 0.12, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.66, 1.35], push: 0.08, roll: 0.03}]},
-  shoes: {scene: "scene-shoes", play: {from: 0, speed: 1.3, surge: 0.6}, dust: 0.4, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.3, 1.5], push: 0.08, roll: 0.03}],
+  // the left foot tears off the wet step on the first beat and lands on the second, the right one follows
+  shoes: {scene: "scene-shoes", play: {path: [[0, 0.85], [1, 2.2], [2, 2.8], [4, 3.8]]}, dust: 0.4, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.3, 1.5], push: 0.08, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.32, 1.25], push: 0.06, roll: 0.02}]},
   facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", play: {path: [[0, 0.4], [1, 3.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  // she looks down for a moment, then her eyes come up
+  facerage: {scene: "scene-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
   // "Turn around": the clip in which she turns away, played backwards, so she turns round to us
   turn: {scene: "scene-turn", play: {path: [[0, 3.6], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.14}], tall: [{rest: [0.5, 0.52, 1.02], push: 0.1}]},
   roaring: {scene: "scene-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.7, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
