@@ -29,7 +29,8 @@ const SHOT_DICT = {
   summit: {place: "summit", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.6, lamp: 0.8, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.52, 1.35], push: 0.12, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.52, 1.15], push: 0.1, roll: 0.02}]},
 
   // the moving scenes; the seconds are read off the clips
-  pull: {scene: "scene-pull", play: {path: [[0, 0], [2, 1.8], [4, 3.7]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.08, roll: 0.03}],
+  // she was filmed sinking from the highest point, so the way up is that way played backwards: up in a beat and a half, held, then slowly down
+  pull: {scene: "scene-pull", play: {path: [[0, 3.66], [1.5, 0.75], [2, 0.4], [4, 3.66]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.08, roll: 0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.58, 1.15], push: 0.06, roll: 0.02}]},
   back: {scene: "scene-back", play: {path: [[0, 0], [2, 1.8], [4, 3.7]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.58, 1.15], push: 0.06, roll: -0.02}]},

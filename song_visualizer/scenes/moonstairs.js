@@ -19,8 +19,8 @@ const SHOT_DICT = {
   floor: {...TOP, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.6], tallPaintSpot: [2.15, 1.4, 1.1], viewList: [{rest: [0.5, 0.42, 1.12], push: 0.05}], tall: [{rest: [0.5, 0.46, 1.0], push: 0.04}]},
   // up the burning steps, seen from behind: left foot, right foot on the beat
   climbphoto: {...STAIRS, poseList: [{name: "climb", own: [0.5, 0.05]}, {name: "climb", own: [0.5, 0.05], isMirrored: true}], spot: [0.5, 0.06], bounce: 0.014, shake: 0.007, shade: 0.5, dust: 0.5, bodyLight: 1.1,
-               viewList: [{rest: [0.5, 0.5, 1.03], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.1, roll: 0.03}, {rest: [0.5, 0.26, 1.7], push: 0.1, roll: -0.03}],
-               tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}, {rest: [0.5, 0.28, 1.4], push: 0.08, roll: -0.03}]},
+               viewList: [{rest: [0.5, 0.5, 1.03], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.1, roll: 0.03}],
+               tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   hero: {...STAIRS, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.007, breath: 0.4, bodyLight: 1.1,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.3], push: 0.08, roll: 0.03}]},
   // the top step: she stands small before the moon
