@@ -28,9 +28,10 @@ const SHOT_DICT = {
   // the moving scenes: each bounce of the ball lies on a beat, and what has no hits surges on with every beat
   dribble: {scene: "scene-slam", play: {bounce: [0.84, 1.4], lead: [0, 0.71, 1]}, dust: 0.4, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.45, 0.4, 1.5], push: 0.08, roll: 0.03}, {rest: [0.5, 0.68, 1.6], push: 0.08, roll: -0.03}],
             tall: [{rest: [0.48, 0.5, 1.0], push: 0.05}, {rest: [0.45, 0.42, 1.25], push: 0.06, roll: 0.03}, {rest: [0.5, 0.62, 1.3], push: 0.06, roll: -0.03}]},
-  drive: {scene: "scene-drive", play: {from: 0, speed: 1, surge: 0.5}, dust: 0.6, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.45, 0.62, 1.5], push: 0.06, slide: -0.04, roll: 0.03}],
+  drive: {scene: "scene-sprint", play: {path: [[0, 0], [2, 0.96], [2.01, 2.5], [4, 2.83]]}, dust: 0.6,      // left out: from 1.9 to 2.45 a number stands on his shirt
+ viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.45, 0.62, 1.5], push: 0.06, slide: -0.04, roll: 0.03}],
           tall: [{rest: [0.47, 0.5, 1.0], push: 0.03, slide: -0.03}, {rest: [0.45, 0.6, 1.25], push: 0.05, slide: -0.03}]},
-  dunk: {scene: "scene-dunk", play: {from: 0, speed: 0.75, surge: 0.7}, dust: 0.8, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12, roll: 0.04}, {rest: [0.46, 0.72, 1.6], push: 0.12, roll: -0.05}],
+  dunk: {scene: "scene-hurl", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.8, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12, roll: 0.04}, {rest: [0.46, 0.72, 1.6], push: 0.12, roll: -0.05}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03, roll: 0.03}, {rest: [0.47, 0.72, 1.35], push: 0.08, roll: -0.04}]},
   roar: {scene: "scene-roar", play: {from: 0, speed: 0.8, surge: 0.6}, dust: 0.8, shake: 0.01, lampFlash: 0.6, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.1, roll: 0.05}],
          tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.3], push: 0.07, roll: 0.04}]},

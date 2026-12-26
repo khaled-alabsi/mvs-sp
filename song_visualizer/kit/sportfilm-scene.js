@@ -1,5 +1,5 @@
 // A moving scene in a sport film: a few seconds a video model made from one of the film's pictures, played in time with the song. What hits in it (a ball on
-// the floor, a foot) hits on the beat, since its time is stretched between the hits; a scene with no hits surges forward on every beat.
+// the floor, a foot) hits on the beat, since its time is slowed or sped up between the beats; a scene with no hits surges forward on every beat.
 import * as THREE from "three";
 import {buildSheet, VIEW_GLSL} from "./sportfilm-view.js";
 import {clamp, mix} from "./song.js";
@@ -24,19 +24,19 @@ export async function loadScenes(effect, sceneDict) {
 }
 
 // The second of the scene that is seen `beats` beats after the cut (`age` seconds).
-//   hits       seconds of the scene at which something hits; one falls on every `hitBeats`-th beat, and after the last one it goes on from the first
+//   path       [[beat, second], ...]: at that beat that second is seen, evenly in between; after the last beat it goes on from the first
 //   bounce     [the second the ball leaves the floor, the second it is highest]: it flies up and, played backwards, down again, and hits on every beat
 //   lead       with `bounce`: [from, to, beats], the great throw before the first hit, faster and faster
 //   from, speed, surge    without hits: where it starts, how fast it runs, and how much of each beat's way is made right after the beat (0 to 1)
-export function findSceneTime({hits = null, hitBeats = 1, bounce = null, lead = [0, 0, 0], from = 0, speed = 1, surge = 0}, beats, age) {
+export function findSceneTime({path = null, bounce = null, lead = [0, 0, 0], from = 0, speed = 1, surge = 0}, beats, age) {
   if (bounce) {
     const [start, end, leadBeats] = lead, share = Math.max(0, beats - leadBeats) % 1;
     if (beats < leadBeats) return mix(start, end, Math.max(0, beats / leadBeats) ** 1.6);
     return mix(bounce[0], bounce[1], 1 - (2 * share - 1) ** 2);
   }
-  if (hits) {
-    const place = (Math.max(0, beats) / hitBeats) % (hits.length - 1), number = Math.floor(place);
-    return mix(hits[number], hits[number + 1], place - number);
+  if (path) {
+    const place = Math.max(0, beats) % path.at(-1)[0], next = path.findIndex(([beat]) => beat > place), [fromBeat, start] = path[next - 1], [toBeat, end] = path[next];
+    return mix(start, end, (place - fromBeat) / (toBeat - fromBeat));
   }
   const whole = Math.floor(beats), share = beats - whole, rushed = whole + mix(share, 1 - (1 - share) ** 3, surge);
 
