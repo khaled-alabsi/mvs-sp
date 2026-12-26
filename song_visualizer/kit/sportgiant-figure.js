@@ -1,6 +1,7 @@
 // The giant himself: one picture of an athlete, cut out, on a sheet that breathes. The fire behind him lights his edges, his eyes burn.
 // `assets/sportgiant.png` holds him with a see-through background, `EYES` where his eyes are in it (0,0 is the picture's lower left corner).
 import * as THREE from "three";
+import track from "./sportgiant-face-track.js";
 
 const PICTURE = new URL("../assets/sportgiant.png", import.meta.url).href;
 const HEIGHT = 22.8;          // how tall his picture stands in the scene: the hood just stays inside the frame
@@ -17,11 +18,43 @@ try {
   // the picture is no part of the program: the other effects are drawn without it, and this one names what it lacks below
 }
 
+// His living face: the frames of a clip in which he breathes, blinks and moves his head, side by side in sheets, and the head's moves
+// (scripts/song-videos/pack_living_face.py of media-vibe-studio writes both)
+const FACE_SQUARE = {left: 190 / 768, bottom: 1 - 380 / 1024, wide: 380 / 768, high: 380 / 1024};     // where the clip lies in his picture
+const FACE_MIDDLE = new THREE.Vector2(0.495, 0.5);                 // the face inside the clip, 0,0 at its lower left corner ...
+const FACE_REACH = new THREE.Vector2(0.235, 0.36);                 // ... and how far it reaches: the hood's shadow begins there
+const FACE_SPEED = 0.85;                                           // a giant moves a little slower than a man
+// A track that names no sheets leaves him his still face
+const sheetList = await Promise.all(Array.from({length: track.sheets}, async (_, number) => {
+  const sheet = await new THREE.TextureLoader().loadAsync(new URL(`../assets/sportgiant-face-${number}.jpg`, import.meta.url).href);
+  sheet.colorSpace = THREE.SRGBColorSpace;
+  sheet.generateMipmaps = false;                                  // smaller copies would mix neighbouring frames
+  sheet.minFilter = THREE.LinearFilter;
+  return sheet;
+}));
+
+// Which frame of the clip stands at a moment: forward to its end and backward again, so it never jumps
+function findFaceFrame(t) {
+  const last = track.frames - 1;
+  if (!last) return 0;
+  const place = (t * track.fps * FACE_SPEED) % (2 * last);
+  return place <= last ? place : 2 * last - place;
+}
+
+function readHeadMove(frame) {
+  const first = Math.floor(frame), next = Math.min(first + 1, track.frames - 1), share = frame - first;
+  return [0, 1].map((axis) => track.moves[first][axis] * (1 - share) + track.moves[next][axis] * share);
+}
+
 export function buildGiant() {
   if (!picture) throw new Error(`the effect sportgiant needs the cut-out picture ${PICTURE}`);
   const shape = picture.image.width / picture.image.height;
+  const eyeList = EYES.map((eye) => eye.clone());
   const uniforms = {picture: {value: picture}, now: {value: 0}, breath: {value: 0}, strength: {value: 0}, kick: {value: 0}, burn: {value: 0}, eyes: {value: 0},
-                    eyeList: {value: EYES}, chest: {value: CHEST}, shape: {value: shape}};
+                    eyeList: {value: eyeList}, chest: {value: CHEST}, shape: {value: shape},
+                    isFaceAlive: {value: sheetList.length > 0}, faceNow: {value: sheetList[0] ?? null}, faceNext: {value: sheetList[0] ?? null}, cellNow: {value: new THREE.Vector2()}, cellNext: {value: new THREE.Vector2()},
+                    faceShare: {value: 0}, faceMiddle: {value: FACE_MIDDLE}, faceReach: {value: FACE_REACH},
+                    square: {value: new THREE.Vector4(FACE_SQUARE.left, FACE_SQUARE.bottom, FACE_SQUARE.wide, FACE_SQUARE.high)}};
   const material = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
     vertexShader: `uniform float breath, now, kick; uniform vec2 chest; varying vec2 vUv;
@@ -38,8 +71,17 @@ export function buildGiant() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
       }`,
     fragmentShader: `uniform sampler2D picture; uniform float now, strength, kick, burn, eyes, shape; uniform vec2 eyeList[2]; varying vec2 vUv;
+      uniform sampler2D faceNow, faceNext; uniform vec2 cellNow, cellNext, faceMiddle, faceReach; uniform float faceShare; uniform vec4 square; uniform bool isFaceAlive;
+      // a place of the clip in the sheet: half a pixel stays free at the cell's edge, or its neighbour shines in
+      vec3 readFace(sampler2D sheet, vec2 cell, vec2 at) {
+        return texture2D(sheet, (cell + clamp(at, 0.002, 0.998)) / ${track.columns}.0).rgb;
+      }
       void main() {
         vec4 him = texture2D(picture, vUv);
+        // the living face lies over the still one, and ends softly in the shadow of the hood
+        vec2 inFace = (vUv - square.xy) / square.zw;
+        float cover = smoothstep(1.0, 0.72, length((inFace - faceMiddle) / faceReach));
+        if (isFaceAlive && cover > 0.0) him.rgb = mix(him.rgb, mix(readFace(faceNow, cellNow, inFace), readFace(faceNext, cellNext, inFace), faceShare), cover);
         // the edge the fire lights: where the picture's own cover ends a little further out. Torn by the flicker of the flames
         float outside = 0.0;
         for (int turn = 0; turn < 12; turn++) {
@@ -74,8 +116,19 @@ export function buildGiant() {
   giant.show = ({t, strength, kick, eyes, burn}) => {
     const breath = 0.5 - 0.5 * Math.cos(t * BREATHS_A_SECOND * Math.PI * 2);
     Object.entries({now: t, breath: breath ** 1.4, strength, kick, burn, eyes}).forEach(([name, value]) => { uniforms[name].value = value; });
+
+    // the two frames of the living face around this moment, and his eyes where they are in them
+    const frame = findFaceFrame(t);
+    [["faceNow", "cellNow", Math.floor(frame)], ["faceNext", "cellNext", Math.min(Math.floor(frame) + 1, track.frames - 1)]].forEach(([sheet, cell, number]) => {
+      const place = number % track.framesASheet;
+      uniforms[sheet].value = sheetList[Math.floor(number / track.framesASheet)] ?? null;
+      uniforms[cell].value.set(place % track.columns, track.columns - 1 - Math.floor(place / track.columns));      // a sheet's first row is its top
+    });
+    uniforms.faceShare.value = frame - Math.floor(frame);
+    const [aside, down] = readHeadMove(frame);
+    eyeList.forEach((eye, number) => eye.set(EYES[number].x + aside * FACE_SQUARE.wide, EYES[number].y - down * FACE_SQUARE.high));
   };
-  giant.findEyes = () => EYES.map((eye) => giant.localToWorld(new THREE.Vector3((eye.x - 0.5) * HEIGHT * shape, eye.y * HEIGHT, 0.1)));
+  giant.findEyes = () => eyeList.map((eye) => giant.localToWorld(new THREE.Vector3((eye.x - 0.5) * HEIGHT * shape, eye.y * HEIGHT, 0.1)));
 
   return giant;
 }
