@@ -14,7 +14,7 @@ const SHOT_DICT = {
   stands: {...STANDS, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.42, 0.45, 1.3], push: 0.1, slide: 0.06, roll: 0.02}, {rest: [0.62, 0.44, 1.45], push: 0.1, slide: -0.05, roll: -0.02}],
            tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.4, 0.46, 1.25], push: 0.08, slide: 0.05}, {rest: [0.6, 0.46, 1.25], push: 0.08, slide: -0.05}]},
   // the last picture: the empty floor with the name on the wood
-  floor: {...COURT, poseList: [], bounce: 0, dust: 0.3, paintSpot: [2.15, 1.9, 2.9], tallPaintSpot: [2.15, 1.4, 1.15], viewList: [{rest: [0.5, 0.34, 1.35], push: 0.05}], tall: [{rest: [0.5, 0.4, 1.0], push: 0.04}]},
+  floor: {...COURT, poseList: [], bounce: 0, dust: 0.3, paintSpot: [2.0, 2.3, 2.1], tallPaintSpot: [2.15, 1.4, 1.15], viewList: [{rest: [0.5, 0.34, 1.35], push: 0.05}], tall: [{rest: [0.5, 0.4, 1.0], push: 0.04}]},
   hero: {...COURT, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.008, breath: 0.4, bodyLight: 1.15,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.3], push: 0.08, roll: 0.03}]},
   face: {...COURT, poseList: [{name: "face", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.004, breath: 0, bodyLight: 1.15,
