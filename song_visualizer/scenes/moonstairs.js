@@ -30,7 +30,8 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.52, 1.05], push: 0.14}, {rest: [0.5, 0.66, 1.6], push: 0.12, roll: 0.05}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.35], push: 0.08, roll: 0.04}]},
 
   // the moving scenes; the seconds are read off the clips
-  climb: {scene: "scene-climb", play: {from: 0, speed: 1.3, surge: 0.6}, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.62, 1.4], push: 0.1, roll: 0.03}],
+  // a foot lands on every second beat: right, left, right
+  climb: {scene: "scene-climb", play: {path: [[0, 0.45], [2, 1.83], [4, 2.95]]}, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.62, 1.4], push: 0.1, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.6, 1.2], push: 0.07, roll: 0.02}]},
   front: {scene: "scene-front", play: {path: [[0, 0.1], [6, 3.6]]}, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.7, 1.7], push: 0.12, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.66, 1.35], push: 0.08, roll: 0.03}]},

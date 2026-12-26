@@ -286,7 +286,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("chalkhall", "a sport film of real looking photos and short moving scenes, an old weightlifter trains alone in a brick factory hall, the bar crashes on the beat and the storm "
                              "behind the windows plays the song; in the loud parts lightning stands over him, and at the end every window burns"),
                ("redtrack", "a sport film of real looking photos and short moving scenes, a sprinter runs the last lap on a red track at dusk, her steps land on the beat and the lines of the "
-                            "lanes play the song as light; on the last drop she tears the ribbon"))
+                            "lanes play the song as light; on the last drop she tears the ribbon"),
+               ("moonstairs", "a sport film of real looking photos and short moving scenes, a hooded woman runs up an endless stone stairway towards a full moon, her feet land on the beat and "
+                              "the edges of the steps play the song as amber light; on the last drop every step burns"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
