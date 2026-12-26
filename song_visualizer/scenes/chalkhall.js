@@ -42,10 +42,10 @@ const SHOT_DICT = {
   // the bar hangs in the air on the first beat and crashes on the second
   drop: {scene: "scene-drop", play: {path: [[0, 0.45], [1, 1.3], [2, 1.85], [4, 2.65]]}, dust: 0.9, shake: 0.012, lamp: 0.5, lampFlash: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.04}]},
   // his calm stare, and the rage that builds up in it before a drop
-  // (a tall frame cuts the sides off the near face, so it shows his portrait, whose whole head it holds)
-  facealive: {scene: "scene-face", tallScene: "scene-hero", play: {path: [[0, 0], [1, 0.42]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
+  // (a tall frame cuts the sides off the near face, so it shows his portrait, whose whole head it holds: he raises his bowed head and stares)
+  facealive: {scene: "scene-face", tallScene: "scene-hero", play: {path: [[0, 0], [1, 0.42]], isWhole: true, isSoft: true}, tallPlay: {path: [[0, 3.3], [1, 4.5]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", tallScene: "scene-hero", play: {path: [[0, 0.3], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.22}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  facerage: {scene: "scene-face", tallScene: "scene-hero", play: {path: [[0, 0.3], [1, 2.4]], isWhole: true, isSoft: true}, tallPlay: {path: [[0, 1.7], [1, 3.3]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.22}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
   storm: {scene: "scene-storm", play: {path: [[0, 0.9], [1, 3.75]], isWhole: true, isSoft: true},dust: 0.4, shake: 0.003, lamp: 0.6, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.12}], tall: [{rest: [0.54, 0.52, 1.0], push: 0.08}]},
 };
 
