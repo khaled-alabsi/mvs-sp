@@ -95,11 +95,11 @@ export function buildGym(renderer, random, isTall) {
   const rubber = new THREE.MeshStandardMaterial({color: 0x0b0a0b, metalness: 0.35, roughness: 0.38, envMap: mirror});
   const materialList = [steel, iron, leather, rubber];
 
-  // 1. The floor, and what stands on it. In the tall picture he fills the width, so only the floor's edge and the flying iron are there
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(80, 0.3, 16), rubber);
-  floor.position.set(0, GROUND - 0.15, -0.5);
-  gym.add(floor);
+  // 1. The floor, and what stands on it. In the tall picture he fills the width and only the flying iron is there: a floor would show as two flat orange corners
   if (!isTall) {
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(80, 0.3, 16), rubber);
+    floor.position.set(0, GROUND - 0.15, -0.5);
+    gym.add(floor);
     for (const side of [-1, 1]) {
       const rack = buildRack(steel, iron);
       rack.position.set(side * 15.3, GROUND, -3.4);
