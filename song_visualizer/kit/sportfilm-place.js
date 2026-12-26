@@ -114,7 +114,7 @@ export function buildPlace(viewUniforms) {
   // `travel`: "along" the road, "across" the picture, or "none"; `way` is how far it has gone and `haste` how much of it one picture smears
   // `walker`: [his middle, half his width, where his feet are] of somebody in the photo; `turned` goes from 0 to 1 and back with each of his steps
   sheet.show = ({picture, t, travel = "none", way = 0, haste = 0, horizon = 0.5, vanish = 0.5, barList = null, beams = 0, lamp = 0, light = 1, foot = null, shade = 0, paint = 0, walker = null, turned = 0, walkerBob = 0,
-                 litPicture = null, seats = null, full = 0}) => {
+                 litPicture = null, seats = null, full = 0, paintSpot = [1.15, 0.6, 0.6]}) => {
     // `litPicture`: the same photo with its seats lit; `seats`: [lowest row, highest row, how much they shine]; `full`: 1 when every seat burns
     uniforms.lit.value = litPicture;
     uniforms.seats.value.set(...(litPicture && seats ? seats : [0, 1, 0]));
@@ -128,7 +128,7 @@ export function buildPlace(viewUniforms) {
     }
     if (foot) uniforms.foot.value.set(foot[0], foot[1], foot[2], shade);
     else uniforms.foot.value.w = 0;
-    uniforms.paintAt.value.w = paint;
+    uniforms.paintAt.value.set(...paintSpot, paint);
   };
 
   return sheet;

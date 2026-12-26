@@ -13,6 +13,8 @@ const STANDS = {place: "alone-place", lit: "alone-lights", seats: [0.08, 0.8, 1]
 const SHOT_DICT = {
   stands: {...STANDS, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.42, 0.45, 1.3], push: 0.1, slide: 0.06, roll: 0.02}, {rest: [0.62, 0.44, 1.45], push: 0.1, slide: -0.05, roll: -0.02}],
            tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.4, 0.46, 1.25], push: 0.08, slide: 0.05}, {rest: [0.6, 0.46, 1.25], push: 0.08, slide: -0.05}]},
+  // the last picture: the empty floor with the name on the wood
+  floor: {...COURT, poseList: [], bounce: 0, dust: 0.3, paintSpot: [2.15, 1.9, 2.9], tallPaintSpot: [2.15, 1.9, 1.5], viewList: [{rest: [0.5, 0.34, 1.35], push: 0.05}], tall: [{rest: [0.5, 0.4, 1.0], push: 0.04}]},
   hero: {...COURT, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.008, breath: 0.4, bodyLight: 1.15,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.3], push: 0.08, roll: 0.03}]},
   face: {...COURT, poseList: [{name: "face", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.004, breath: 0, bodyLight: 1.15,
@@ -26,9 +28,9 @@ const SHOT_DICT = {
   roarphoto: {...COURT, place: "court-lights", lit: undefined, seats: undefined, lamp: 1.4, poseList: [{name: "roar", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.014, breath: 0.5, shake: 0.01, dust: 0.8, bodyLight: 1.2, lampFlash: 0.6,
               viewList: [{rest: [0.5, 0.52, 1.05], push: 0.14}, {rest: [0.5, 0.66, 1.6], push: 0.12, roll: 0.05}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.35], push: 0.08, roll: 0.04}]},
   // the moving scenes: each bounce of the ball lies on a beat, and what has no hits surges on with every beat
-  dribble: {scene: "scene-slam", play: {bounce: [0.84, 1.4], lead: [0, 0.71, 1]}, dust: 0.4, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.45, 0.4, 1.5], push: 0.08, roll: 0.03}, {rest: [0.5, 0.68, 1.6], push: 0.08, roll: -0.03}],
+  dribble: {scene: "scene-slam", play: {bounce: [0.84, 1.3], lead: [0, 0.71, 1]}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.52, 0.27, 1.75], push: 0.08, roll: 0.03}, {rest: [0.5, 0.68, 1.6], push: 0.08, roll: -0.03}],
             tall: [{rest: [0.48, 0.5, 1.0], push: 0.05}, {rest: [0.45, 0.42, 1.25], push: 0.06, roll: 0.03}, {rest: [0.5, 0.62, 1.3], push: 0.06, roll: -0.03}]},
-  drive: {scene: "scene-sprint", play: {path: [[0, 0], [2, 0.96], [2.01, 2.5], [4, 2.83]]}, dust: 0.6,      // left out: from 1.9 to 2.45 a number stands on his shirt
+  drive: {scene: "scene-sprint", play: {path: [[0, 0], [2, 0.96], [2.01, 2.5], [4, 2.83]]}, dust: 0.6, lamp: 0.45,      // left out: from 1.9 to 2.45 a number stands on his shirt
  viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.45, 0.62, 1.5], push: 0.06, slide: -0.04, roll: 0.03}],
           tall: [{rest: [0.47, 0.5, 1.0], push: 0.03, slide: -0.03}, {rest: [0.45, 0.6, 1.25], push: 0.05, slide: -0.03}]},
   dunk: {scene: "scene-hurl", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.8, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12, roll: 0.04}, {rest: [0.46, 0.72, 1.6], push: 0.12, roll: -0.05}],
@@ -70,7 +72,7 @@ export async function buildNightcourt({renderer, song}) {
   fill(at.storm2, at.hold3, 2, ["drive", "face", "dribble", "dunk", "stands", "shot", "roar", "hero"]);
   fill(at.hold3, at.final, 99, ["heartphoto:1"]);
   fill(at.final, at.end, 4, ["dunk", "stands", "roar", "dribble", "drive", "roar"]);
-  fill(at.end, song.seconds + 1, 999, ["stands:0"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   // 2. The great moments, each on its first beat: the lamp blows out the picture, and from the last drop on every seat burns
   const blowList = [at.drop1, at.drop2, at.drop3, at.drop4, at.rise, at.last, at.storm, at.storm2, at.final];
