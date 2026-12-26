@@ -19,8 +19,14 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.3], push: 0.08, roll: 0.03}]},
   face: {...COURT, poseList: [{name: "face", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.004, breath: 0, bodyLight: 1.15,
          viewList: [{rest: [0.5, 0.52, 1.05], push: 0.1}, {rest: [0.5, 0.6, 1.55], push: 0.1, roll: -0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.06}, {rest: [0.5, 0.58, 1.25], push: 0.06, roll: -0.02}]},
-  shot: {...COURT, poseList: [{name: "shot-c", own: [0.5, 0.06], size: 0.94}], spot: [0.5, 0.05], bounce: 0.03, bodyLight: 1.1, dust: 0.6,
-         viewList: [{rest: [0.5, 0.5, 1.03], push: 0.1}, {rest: [0.5, 0.72, 1.6], push: 0.12, roll: 0.05}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.7, 1.4], push: 0.08, roll: 0.04}]},
+  // he comes down from the jump: his feet touch the floor between the first and the second beat, and the ball swings down with him
+  shot: {scene: "scene-shot", play: {path: [[0, 0.2], [1.5, 0.87], [3, 1.3], [4, 1.42]]}, dust: 0.6, lamp: 0.5, shake: 0.006,
+         viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: 0.05}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: 0.04}]},
+  // wherever he is looked at for longer than two seconds he breathes, sweats and turns his head
+  heroalive: {scene: "scene-hero", play: {from: 0, speed: 1}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.04], push: 0.12}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: 0.02}],
+              tall: [{rest: [0.5, 0.52, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.25], push: 0.08, roll: 0.02}]},
+  facealive: {scene: "scene-face", play: {from: 0, speed: 1}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
+              tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
   dunkphoto: {place: "roof-place", horizon: 0.5, vanish: 0.5, poseList: [{name: "dunk-b", own: [0.5, 0.5]}], spot: [0.5, 0.5], bounce: 0.012, dust: 0.9, bodyLight: 1.15,
               viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16, roll: 0.05}, {rest: [0.47, 0.72, 1.6], push: 0.14, roll: -0.05}], tall: [{rest: [0.51, 0.5, 1.0], push: 0.04, roll: 0.03}, {rest: [0.47, 0.74, 1.35], push: 0.08, roll: -0.04}], tallSize: 0.78},
   heartphoto: {place: "heart-place", horizon: 0.5, vanish: 0.5, poseList: [{name: "heart-b", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0, breath: 1.5, shake: 0.001, dust: 0.5,
@@ -30,8 +36,9 @@ const SHOT_DICT = {
   // the moving scenes: each bounce of the ball lies on a beat, and what has no hits surges on with every beat
   dribble: {scene: "scene-slam", play: {bounce: [0.84, 1.3], lead: [0, 0.71, 1]}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.52, 0.27, 1.75], push: 0.08, roll: 0.03}, {rest: [0.5, 0.68, 1.6], push: 0.08, roll: -0.03}],
             tall: [{rest: [0.51, 0.5, 1.0], push: 0.05}, {rest: [0.52, 0.27, 1.7], push: 0.06, roll: 0.03}, {rest: [0.5, 0.62, 1.3], push: 0.06, roll: -0.03}]},
-  drive: {scene: "scene-sprint", play: {path: [[0, 0], [2, 0.96], [2.01, 2.5], [4, 2.83]]}, dust: 0.6, lamp: 0.45,      // left out: from 1.9 to 2.45 a number stands on his shirt
- viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.45, 0.62, 1.5], push: 0.06, slide: -0.04, roll: 0.03}],
+  // two strides, each with a hit on the floor; left out: from 0.96 to 1.9 the ball lies still, from 1.9 to 2.45 a number stands on his shirt
+  drive: {scene: "scene-sprint", play: {path: [[0, 0], [1, 0.96], [1.01, 2.5], [2, 2.83], [2.01, 0], [3, 0.96], [3.01, 2.5], [4, 2.83]]}, dust: 0.6, lamp: 0.45,
+          viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: -0.04}, {rest: [0.45, 0.62, 1.5], push: 0.06, slide: -0.04, roll: 0.03}],
           tall: [{rest: [0.39, 0.5, 1.0], push: 0.02, slide: 0.03}, {rest: [0.41, 0.62, 1.15], push: 0.04, slide: 0.02}]},
   // he hurls the ball into the lens: it fills the picture on the next cut
   dunk: {scene: "scene-hurl", play: {path: [[0, 0.5], [3.1, 2.12], [3.12, 2.67], [4, 2.83]], isWhole: true}, dust: 0.25, shake: 0.008, lamp: 0.6, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, roll: 0.03}],
@@ -52,23 +59,23 @@ export async function buildNightcourt({renderer, song}) {
   const at = {hold1: turn(8.8), drop1: turn(16.6), verse1: turn(21.7), drop2: turn(31.4), verse2: turn(36.9), drop3: turn(46.6), verse3: turn(57.2), drop4: turn(68.3), verse4: turn(79.4), run: turn(83.5), rise: turn(90.9), sink: turn(96),
               listen: turn(101.5), heart: turn(108), lamps: turn(114.5), last: turn(119.9), hold2: turn(131.1), storm: turn(135.2), storm2: turn(145.8), hold3: turn(160.6), final: turn(164.8), end: turn(177.2)};
   fill(0, at.hold1, 4, ["stands:0", "dribble", "hero", "dribble", "face"]);
-  fill(at.hold1, at.drop1, 8, ["stands", "face"]);
+  fill(at.hold1, at.drop1, 8, ["stands", "facealive"]);
   fill(at.drop1, at.verse1, 4, ["drive", "dribble", "dunk"]);
-  fill(at.verse1, at.drop2, 6, ["stands", "hero", "dribble"]);
+  fill(at.verse1, at.drop2, 6, ["stands", "heroalive", "dribble"]);
   fill(at.drop2, at.verse2, 4, ["dribble", "drive", "shot"]);
-  fill(at.verse2, at.drop3, 7, ["face", "stands", "hero"]);
+  fill(at.verse2, at.drop3, 5, ["facealive", "stands", "dribble", "heroalive"]);
   fill(at.drop3, at.verse3, 4, ["dunk", "dribble", "drive", "hero", "shot", "dribble"]);
-  fill(at.verse3, at.drop4, 6, ["stands", "face", "dribble", "stands"]);
+  fill(at.verse3, at.drop4, 6, ["stands", "facealive", "dribble", "stands"]);
   fill(at.drop4, at.verse4, 4, ["drive", "dunk", "dribble", "face", "drive", "shot"]);
-  fill(at.verse4, at.run, 99, ["hero"]);
+  fill(at.verse4, at.run, 99, ["heroalive"]);
   fill(at.run, at.rise, 4, ["dribble", "stands", "drive"]);
   fill(at.rise, at.sink, 3, ["dribble", "drive", "dunk", "face"]);
-  fill(at.sink, at.listen, 99, ["hero"]);
+  fill(at.sink, at.listen, 99, ["heroalive"]);
   fill(at.listen, at.heart, 99, ["heartphoto:0"]);
   fill(at.heart, at.lamps, 99, ["heart"]);
   fill(at.lamps, at.last, 99, ["stands:0"]);
   fill(at.last, at.hold2, 5, ["roar", "stands", "dunk", "roar", "dribble"]);
-  fill(at.hold2, at.storm, 99, ["face"]);
+  fill(at.hold2, at.storm, 99, ["facealive"]);
   fill(at.storm, at.storm2, 3, ["dribble", "drive", "roar", "dunk", "hero", "stands"]);
   fill(at.storm2, at.hold3, 2, ["drive", "face", "dribble", "dunk", "stands", "shot", "roar", "hero"]);
   fill(at.hold3, at.final, 99, ["heartphoto:1"]);
