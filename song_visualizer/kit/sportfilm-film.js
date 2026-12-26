@@ -92,9 +92,9 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     const lit = (shot.light ?? 1) * dim * (0.72 + 0.3 * loud + 0.2 * strike);
     const turning = 1 - Math.exp(-sinceBeats * step * 60), turned = count % 2 ? turning : 1 - turning;
     // a moving scene covers the photo; it starts anew at each cut, and a cut lies on a beat
-    const scene = movingDict[(isTall ? shot.tallScene : null) ?? shot.scene], cutBeat = beatList.findLastIndex((beat) => beat <= cut.from + 0.02);
+    const scene = movingDict[(isTall ? shot.tallScene : null) ?? shot.scene], cutBeat = beatList.findLastIndex((beat) => beat <= cut.from + 0.02), nextBeat = beatList.findLastIndex((beat) => beat <= cut.to + 0.02);
     const play = (isTall ? shot.tallPlay : null) ?? shot.play ?? {};
-    moving.show({scene, second: scene ? findSceneTime(play, beatShare - Math.max(0, cutBeat), age) : 0, light: lit, kick: strike * (shot.lamp ?? 1)});
+    moving.show({scene, second: scene ? findSceneTime(play, beatShare - Math.max(0, cutBeat), age, Math.max(1, nextBeat - Math.max(0, cutBeat))) : 0, light: lit, kick: strike * (shot.lamp ?? 1)});
     place.visible = !scene;
     if (!scene) place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot});

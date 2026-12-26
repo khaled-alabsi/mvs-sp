@@ -3,5 +3,6 @@ export const SCENE_DICT = {
   "scene-slam": {"frames": 39, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 3, "size": [1248, 704]},
   "scene-roar": {"frames": 68, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 5, "size": [1248, 704]},
   "scene-heart": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
-  "scene-sprint": {"frames": 69, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 5, "size": [1248, 704]}
+  "scene-sprint": {"frames": 69, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 5, "size": [1248, 704]},
+  "scene-hurl": {"frames": 69, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 5, "size": [1248, 704]}
 };

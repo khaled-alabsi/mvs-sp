@@ -25,17 +25,18 @@ export async function loadScenes(effect, sceneDict) {
 
 // The second of the scene that is seen `beats` beats after the cut (`age` seconds).
 //   path       [[beat, second], ...]: at that beat that second is seen, evenly in between; after the last beat it goes on from the first
+//   isWhole    with `path`: its beats are drawn out or pressed together to the length of the shot, `shotBeats`, so its end lies on the next cut
 //   bounce     [the second the ball leaves the floor, the second it is highest]: it flies up and, played backwards, down again, and hits on every beat
 //   lead       with `bounce`: [from, to, beats], the great throw before the first hit, faster and faster
 //   from, speed, surge    without hits: where it starts, how fast it runs, and how much of each beat's way is made right after the beat (0 to 1)
-export function findSceneTime({path = null, bounce = null, lead = [0, 0, 0], from = 0, speed = 1, surge = 0}, beats, age) {
+export function findSceneTime({path = null, isWhole = false, bounce = null, lead = [0, 0, 0], from = 0, speed = 1, surge = 0}, beats, age, shotBeats) {
   if (bounce) {
     const [start, end, leadBeats] = lead, share = Math.max(0, beats - leadBeats) % 1;
     if (beats < leadBeats) return mix(start, end, Math.max(0, beats / leadBeats) ** 1.6);
     return mix(bounce[0], bounce[1], 1 - (2 * share - 1) ** 2);
   }
   if (path) {
-    const place = Math.max(0, beats) % path.at(-1)[0], next = path.findIndex(([beat]) => beat > place), [fromBeat, start] = path[next - 1], [toBeat, end] = path[next];
+    const long = path.at(-1)[0], place = isWhole ? clamp(beats / shotBeats, 0, 0.9999) * long : Math.max(0, beats) % long, next = path.findIndex(([beat]) => beat > place), [fromBeat, start] = path[next - 1], [toBeat, end] = path[next];
     return mix(start, end, (place - fromBeat) / (toBeat - fromBeat));
   }
   const whole = Math.floor(beats), share = beats - whole, rushed = whole + mix(share, 1 - (1 - share) ** 3, surge);
