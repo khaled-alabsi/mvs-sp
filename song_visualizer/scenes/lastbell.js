@@ -9,7 +9,7 @@ import {smooth} from "../kit/song.js";
 
 // Where things lie was read off the pictures: shares of the picture, 0,0 its lower left corner
 const ROPES = {place: "ropes-place", lit: "ropes-lights", seats: [0.3, 0.66, 1], stairs: [0.5, 0.5, 0.35], horizon: 0.5, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.5};
-const RING = {place: "ring-place", lit: "ring-lights", seats: [0.05, 0.98, 1], horizon: 0.505, vanish: 0.508, dust: 0.3, fog: 0.15, lamp: 0.5};
+const RING = {place: "ring-place", lit: "ring-lights", seats: [0.3, 0.54, 1], stairs: [0.46, 0.4, 0.5], horizon: 0.505, vanish: 0.508, dust: 0.3, fog: 0.15, lamp: 0.5};
 const SHOT_DICT = {
   // the ropes that play the song
   ropes: {...ROPES, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.48, 1.05], push: 0.16}, {rest: [0.42, 0.44, 1.5], push: 0.12, slide: 0.06, roll: 0.04}, {rest: [0.6, 0.44, 1.5], push: 0.12, slide: -0.06, roll: -0.04}],
@@ -26,18 +26,23 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.6, 1.3], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.58, 1.12], push: 0.08, roll: 0.02}]},
 
   // the moving scenes; the seconds are read off the clips
-  boxing: {scene: "scene-guard", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: 0.04}],
+  // her gloves fly out on every beat and are back before her face between two of them
+  boxing: {scene: "scene-guard", play: {path: [[0, 0.55], [0.55, 0.12], [1, 0.55]]}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: 0.04}],
            tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
-  punch: {scene: "scene-punch", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.46, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.05}],
+  // she was filmed drawing her fist back, so the blow is that way played backwards; it lands on every second beat
+  punch: {scene: "scene-punch", play: {path: [[0, 1.55], [1.1, 2.45], [2, 1.55]]}, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.46, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.05}],
           tall: [{rest: [0.44, 0.5, 1.0], push: 0.06}, {rest: [0.46, 0.56, 1.15], push: 0.07, roll: -0.04}]},
-  tape: {scene: "scene-tape", play: {from: 0, speed: 0.8, surge: 0.2}, dust: 0.3, lamp: 0.4, shake: 0.004, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.38, 1.4], push: 0.1, roll: 0.03}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.42, 1.2], push: 0.07, roll: 0.02}]},
+  // she pulls the tape tight with her teeth, and later holds the taped fist out to us; between the two the clip shows her hands see-through, which is left out
+  tape: {scene: "scene-tape", play: {path: [[0, 0], [1, 1.75]], isWhole: true, isSoft: true}, dust: 0.3, lamp: 0.4, shake: 0.003, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.5, 1.4], push: 0.12, roll: 0.03}],
+         tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.5, 1.2], push: 0.08, roll: 0.02}]},
+  fist: {scene: "scene-tape", play: {path: [[0, 2.95], [1, 3.8]], isWhole: true, isSoft: true}, dust: 0.3, lamp: 0.4, shake: 0.005, viewList: [{rest: [0.5, 0.48, 1.04], push: 0.16}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}]},
   facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "scene-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  // she bares her teeth; later in the clip the snarl turns into a grin, which is left out
+  facerage: {scene: "scene-face", play: {path: [[0, 0.8], [1, 2.2]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
   // "Bell rings / I'm on my feet"
   down: {scene: "scene-knee", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  rise: {scene: "scene-knee", play: {path: [[0, 0.6], [1, 3.7]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.003, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
+  rise: {scene: "scene-knee", play: {path: [[0, 0.6], [1, 2.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.003, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.02}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.02}]},
   roaring: {scene: "scene-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
 };
@@ -55,7 +60,7 @@ export async function buildLastbell({renderer, song}) {
   fill(at.band, at.riff, 4, ["boxing", "ropes", "guard"]);
   fill(at.riff, at.verse1, 4, ["punch", "ring:1", "facerage"]);
   // "Blood on the tape and the lights are low"
-  fill(at.verse1, at.bell1, 5, ["tape", "ropes", "boxing", "hero", "ring", "punch", "facealive"]);
+  fill(at.verse1, at.bell1, 5, ["fist", "ropes", "boxing", "hero", "ring", "punch", "facealive"]);
   // "Bell rings / I'm on my feet / Bell rings / I don't know defeat"
   fill(at.bell1, at.feet1, 99, ["rise"]);
   fill(at.feet1, at.round1, 99, ["facerage"]);
@@ -64,7 +69,7 @@ export async function buildLastbell({renderer, song}) {
   fill(at.hit1, at.last1, 3, ["boxing", "guard", "punch", "ring:1"]);
   fill(at.last1, at.easy, 99, ["roaring"]);
   fill(at.easy, at.verse2, 6, ["ropes", "hero"]);
-  fill(at.verse2, at.bell2, 5, ["facealive", "boxing", "ring", "punch", "tape", "guard", "ropes"]);
+  fill(at.verse2, at.bell2, 5, ["facealive", "boxing", "ring", "punch", "fist", "guard", "ropes"]);
   fill(at.bell2, at.feet2, 99, ["rise"]);
   fill(at.feet2, at.round2, 99, ["facerage"]);
   fill(at.round2, at.hit2, 4, ["roaring", "away", "boxing", "ropes"]);

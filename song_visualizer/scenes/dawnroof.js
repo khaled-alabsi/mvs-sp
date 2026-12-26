@@ -18,9 +18,9 @@ const SHOT_DICT = {
   roof: {...ROOF, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.56, 0.62, 1.4], push: 0.12, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.62, 0.58, 1.2], push: 0.1, roll: 0.02}]},
   // the last picture: the empty roof with the name on it
   floor: {...ROOF, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], viewList: [{rest: [0.5, 0.42, 1.12], push: 0.05}], tall: [{rest: [0.5, 0.46, 1.0], push: 0.04}]},
-  // chin over the bar, and she holds it
-  top: {...BAR, poseList: [{name: "top", own: [0.5, 0.5]}], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, shake: 0.008, bodyLight: 1.1, lampFlash: 0.4,
-        viewList: [{rest: [0.5, 0.52, 1.03], push: 0.14}, {rest: [0.5, 0.72, 1.7], push: 0.12, roll: 0.03}, {rest: [0.42, 0.58, 1.4], push: 0.1, roll: -0.04}], tall: [{rest: [0.5, 0.52, 1.0], push: 0.1}, {rest: [0.5, 0.7, 1.35], push: 0.1, roll: 0.03}]},
+  // chin over the bar, and she holds it; a tall frame cuts her hands off the wide picture, so it has filmed scenes of its own for all three shots at the bar
+  top: {...BAR, tallScene: "scene-pull-tall", tallPlay: {path: [[0, 0.3], [1, 0.02]], isWhole: true, isSoft: true}, poseList: [{name: "top", own: [0.5, 0.5]}], tallPoseList: [], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, shake: 0.008, bodyLight: 1.1, lampFlash: 0.4,
+        viewList: [{rest: [0.5, 0.52, 1.03], push: 0.14}, {rest: [0.5, 0.72, 1.7], push: 0.12, roll: 0.03}, {rest: [0.42, 0.58, 1.4], push: 0.1, roll: -0.04}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
   hero: {...CITY, poseList: [{name: "hero", own: [0.5, 0.5], isCut: true}], spot: [0.5, 0.5], bounce: 0.006, breath: 0.4, bodyLight: 1.1,
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   // "I am the top": her fist before the sun
@@ -28,10 +28,10 @@ const SHOT_DICT = {
 
   // the moving scenes; the seconds are read off the clips
   // she was filmed sinking from the highest point, so the way up is that way played backwards: up in a beat and a half, held, then slowly down
-  pull: {scene: "scene-pull", play: {path: [[0, 3.66], [1.5, 0.75], [2, 0.4], [4, 3.66]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.08, roll: 0.03}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.58, 1.15], push: 0.06, roll: 0.02}]},
-  back: {scene: "scene-back", play: {path: [[0, 2.9], [1.5, 0.45], [2, 0.05], [4, 2.9]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.58, 1.15], push: 0.06, roll: -0.02}]},
+  pull: {scene: "scene-pull", tallScene: "scene-pull-tall", tallPlay: {path: [[0, 2.2], [1.5, 0.5], [2, 0.25], [4, 2.2]]}, play:{path: [[0, 3.66], [1.5, 0.75], [2, 0.4], [4, 3.66]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.08, roll: 0.03}],
+         tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
+  back: {scene: "scene-back", tallScene: "scene-back-tall", tallPlay: {path: [[0, 2.55], [1.5, 3.6], [2, 3.8], [4, 2.55]]}, play:{path: [[0, 2.9], [1.5, 0.45], [2, 0.05], [4, 2.9]]}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.4], push: 0.08, roll: -0.03}],
+         tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
   facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "scene-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.1], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},

@@ -26,8 +26,8 @@ const SHOT_DICT = {
   // the moving scenes; the seconds are read off the clips
   front: {scene: "scene-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.12, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
-  away: {scene: "scene-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.42, 1.4], push: 0.1, roll: -0.04}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.44, 1.2], push: 0.07, roll: -0.03}]},
+  away: {scene: "scene-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.63, 1.4], push: 0.06, roll: -0.04}],
+         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
   // he drops from above, lands on the second beat and leaps over us
   leap: {scene: "scene-leap", play: {path: [[0, 0], [1, 0.9], [2, 1.55], [4, 2.8]], isWhole: true}, dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.56, 1.3], push: 0.1, roll: 0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.54, 1.15], push: 0.06, roll: 0.03}]},
@@ -64,7 +64,7 @@ export async function buildGreenwave({renderer, song}) {
   // "My bed said stay and my legs said no"
   fill(at.verse2, at.ask, 5, ["away", "avenue", "front", "hero", "rush", "leap"]);
   // "What are you running from?" "Nothing" "It's running from me"
-  fill(at.ask, at.turned, 99, ["stand"]);
+  fill(at.ask, at.turned, 8, ["avenue:1", "stand"]);
   fill(at.turned, at.drop5, 99, ["turn"]);
   fill(at.drop5, at.low6, 4, ["roaring", "front", "rush", "leap"]);
   fill(at.low6, at.drop6, 8, ["avenue", "facerage"]);
