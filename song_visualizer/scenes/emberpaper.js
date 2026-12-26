@@ -73,8 +73,7 @@ vec3 matter(Spot s) {
   float front = exp(-pow((fract(eaten * 0.23 - time * 0.35) - 0.5) * 9.0, 2.0));
   colour += eating * (tints[3] * front * (0.10 + 0.55 * spark) + mix(tints[3], tints[1], 0.4) * ink * front * 1.2) * (0.6 + 0.6 * beat) * calm;
 
-  vec3 far_ = (tints[0] * 0.8 + tints[2] * 0.12 * (0.2 + 0.8 * s.key) + tints[3] * 0.045 * (0.4 + beat) * draught) * (0.35 + 0.65 * s.open_);
-  colour = mix(far_, colour, mix(0.12, 1.0, smoothstep(0.0, 0.8, s.fine)));
+  colour = veined(s, colour, tints[3] * 0.7 * calm, mix(tints[3], tints[1], 0.5) * 0.5 * calm, 9.0);
   colour += tints[3] * 0.05 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * calm;
   colour *= 1.7;
   return colour / (1.0 + 0.42 * max(colour.r, max(colour.g, colour.b)));

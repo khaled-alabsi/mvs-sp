@@ -94,7 +94,8 @@ vec3 matter(Spot s) {
     colour = mix(colour, min(flesh, vec3(mix(1.35, 0.42,smoothstep(0.3, 1.2, reach)))), on_cap);
     colour += light * strong * exp(-(cap.x - 1.0) * 3.2) * (1.0 - on_cap) * smoothstep(2.0, 1.3, cap.x) * 0.38 * (0.35 + 0.65 * grain) * calm;
   }
-  return colour + tints[1] * (0.03 + 0.4 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour += tints[1] * (0.03 + 0.4 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  return veined(s, colour, tints[3] * 0.8 * calm, tints[1] * 0.7 * calm, 9.0);
 }
 
 // Spores that drift between the eye and the wood
