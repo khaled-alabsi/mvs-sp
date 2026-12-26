@@ -268,7 +268,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("clocktown", "an old town of crooked gables at three at night, a pack of shadows thrown by nothing runs over its moonlit walls; "
                              "in the loud parts the moon comes down with the pack on it, the eye runs along or one shadow howls over the square"),
                ("candy", "a flight along a caramel street through a town of cake and lollipop trees that bounces like jelly, sprinkles at the kerb play the song; "
-                         "in the loud parts the street melts to chocolate, sweets rain down or the sky winds into a ball of candy floss"))
+                         "in the loud parts the street melts to chocolate, sweets rain down or the sky winds into a ball of candy floss"),
+               ("sportgiant", "a giant hooded athlete who breathes before a wall of fire whose 24 flames play the song; in the loud parts his eyes shoot two beams"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
