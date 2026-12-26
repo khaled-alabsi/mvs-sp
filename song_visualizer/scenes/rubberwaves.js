@@ -64,8 +64,8 @@ vec3 matter(Spot s) {
   // Light from the depth through the edge of the form
   colour += mix(tints[3], tints[1], 0.5) * pow(away, 3.5) * (0.12 + 0.30 * beat) * s.open_ * calm;
   colour += tints[1] * 0.12 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * mix(0.1, 1.0, pale) * calm;
-  // Far rings too small for their stripes sink back, or they stand there as grey sand
-  return colour * mix(0.40, 1.0, s.fine);
+  // Far rings too small for their stripes carry glowing veins on dark ground, or they stand there as grey sand
+  return veined(s, colour, tints[3] * calm, tints[1] * calm, 8.0);
 }
 
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
