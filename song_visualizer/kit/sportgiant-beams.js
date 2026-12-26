@@ -35,6 +35,14 @@ function buildBeam() {
   return beam;
 }
 
+// Where the beams point at a share of their time, `rise` in radians over the horizon: from high down to just over his shoulder on one side, then
+// on the beat the same on the other side, so a beam never lies over his arms
+export function findSweep(turn, side) {
+  const isSecond = turn >= 0.5, half = isSecond ? turn * 2 - 1 : turn * 2, eased = half * half * (3 - 2 * half);
+
+  return {isRight: (side < 0) === isSecond, rise: 0.5 - eased * 0.95};
+}
+
 export function buildEyeBeams() {
   const group = new THREE.Group();
   const beamList = [buildBeam(), buildBeam()];
@@ -43,10 +51,8 @@ export function buildEyeBeams() {
   group.show = ({t, burn, turn, side, eyeList, kick}) => {
     group.visible = burn > 0.001;
     if (!group.visible) return;
-    // from high down to just over his shoulder on one side, then on the beat the same on the other side: a beam never lies over his arms
-    const isSecond = turn >= 0.5, half = isSecond ? turn * 2 - 1 : turn * 2, eased = half * half * (3 - 2 * half);
-    const rise = 0.5 - eased * 0.95, isLeft = (side < 0) !== isSecond;
-    const angle = isLeft ? Math.PI - rise : rise;
+    const {isRight, rise} = findSweep(turn, side);
+    const angle = isRight ? rise : Math.PI - rise;
     beamList.forEach((beam, place) => {
       beam.position.copy(eyeList[place]);
       beam.rotation.z = angle + (place ? 0.035 : -0.035);
