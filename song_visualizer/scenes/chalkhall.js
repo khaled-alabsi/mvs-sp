@@ -34,15 +34,17 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.3], push: 0.08, roll: 0.03}]},
   wait: {place: "wait-place", horizon: 0.3, vanish: 0.5, poseList: [{name: "wait", own: [0.5, 0.5]}], spot: [0.5, 0.5], bounce: 0, breath: 1.4, shake: 0.001, dust: 0.5,
          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.51, 0.74, 1.8], push: 0.14}], tall: [{rest: [0.51, 0.5, 1.0], push: 0.12}, {rest: [0.51, 0.72, 1.5], push: 0.12}]},
-  // the moving scenes
-  clap: {scene: "scene-clap", play: {from: 0, speed: 1, surge: 0.5}, dust: 0.9, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.54, 1.35], push: 0.08, roll: 0.04}],
+  // the moving scenes: the chalk bursts on the first and the third beat, the bar lies on his shoulders on the third
+  clap: {scene: "scene-clap", play: {path: [[0, 0.05], [1.7, 1.3], [2, 0.05], [4, 1.9], [8, 2.7]]},dust: 0.9, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.54, 1.35], push: 0.08, roll: 0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.54, 1.15], push: 0.06, roll: 0.04}]},
-  lift: {scene: "scene-lift", play: {from: 0, speed: 1, surge: 0.6}, dust: 0.6, shake: 0.008, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.51, 0.62, 1.4], push: 0.08, roll: 0.03}],
+  lift: {scene: "scene-lift", play: {isSoft: true, path: [[0, 0.8], [1, 1.25], [2, 2.6], [4, 2.95]]},dust: 0.6, shake: 0.008, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.51, 0.62, 1.4], push: 0.08, roll: 0.03}],
          tall: [{rest: [0.51, 0.5, 1.0], push: 0.04}, {rest: [0.51, 0.6, 1.15], push: 0.05, roll: 0.02}]},
   drop: {scene: "scene-drop", play: {from: 0, speed: 1, surge: 0.6}, dust: 0.9, shake: 0.012, lamp: 0.5, lampFlash: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.04}]},
-  facealive: {scene: "scene-face", play: {from: 0, speed: 1}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
+  // his calm stare, and the rage that builds up in it before a drop
+  facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.42]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
-  storm: {scene: "scene-storm", play: {from: 0, speed: 1}, dust: 0.4, shake: 0.003, lamp: 0.6, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.12}], tall: [{rest: [0.54, 0.52, 1.0], push: 0.08}]},
+  facerage: {scene: "scene-face", play: {path: [[0, 0.3], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.22}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  storm: {scene: "scene-storm", play: {path: [[0, 0.9], [1, 3.75]], isWhole: true, isSoft: true},dust: 0.4, shake: 0.003, lamp: 0.6, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.12}], tall: [{rest: [0.54, 0.52, 1.0], push: 0.08}]},
 };
 
 export async function buildChalkhall({renderer, song}) {
@@ -58,7 +60,7 @@ export async function buildChalkhall({renderer, song}) {
   fill(at.drop1, at.hold1, 4, ["lift", "reps", "drop", "roar", "reps", "overhead"]);
   fill(at.hold1, at.drop2, 8, ["storm"]);
   fill(at.drop2, at.hold2, 4, ["drop", "reps", "clap", "lift", "overhead", "reps"]);
-  fill(at.hold2, at.drop3, 4, ["grip", "facealive"]);
+  fill(at.hold2, at.drop3, 4, ["grip", "facerage"]);
   fill(at.drop3, at.verse, 4, ["lift", "roar", "reps", "drop"]);
   fill(at.verse, at.drop4, 6, ["windows", "facealive", "back", "clap"]);
   fill(at.drop4, at.hold3, 4, ["reps", "lift", "hero", "drop", "reps", "roar"]);
@@ -71,7 +73,7 @@ export async function buildChalkhall({renderer, song}) {
   fill(at.storm, at.hold5, 4, ["drop", "lift", "reps", "roar", "clap", "overhead"]);
   fill(at.hold5, at.drop7, 8, ["storm"]);
   fill(at.drop7, at.hold6, 3, ["reps", "drop", "windows", "lift", "roar", "reps", "clap", "overhead"]);
-  fill(at.hold6, at.drop8, 4, ["grip", "facealive"]);
+  fill(at.hold6, at.drop8, 4, ["grip", "facerage"]);
   fill(at.drop8, at.low, 2, ["overhead", "reps", "drop", "roar", "clap", "reps", "hero", "lift"]);
   fill(at.low, at.final, 8, ["back", "facealive"]);
   fill(at.final, at.end, 4, ["lift", "reps", "roar", "drop", "reps", "overhead"]);
