@@ -33,8 +33,8 @@ const SHOT_DICT = {
   // the film holds three steps, so each of its shots lasts four beats ("ahead/4"): a step on the first, the third and the next cut
   ahead: {scene: "scene-ahead", play: {isWhole: true, path: [[0, 0.83], [2, 2.33], [4, 3.8]]}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.62, 1.4], push: 0.16, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.6, 1.25], push: 0.1, roll: 0.03}]},
-  // it swings to the one side in two beats and back in two
-  bell: {scene: "scene-bell", play: {isSoft: true, path: [[0, 1.0], [2, 1.85], [4, 1.0]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
+  // it swings up to the one side in two beats and falls back in two
+  bell: {scene: "scene-bell", play: {isSoft: true, path: [[0, 1.42], [2, 1.86], [4, 1.42]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
   facealive: {scene: "scene-face", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "scene-face", play: {path: [[0, 0.4], [1, 3.8]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
