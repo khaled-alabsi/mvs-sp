@@ -12,13 +12,16 @@ function buildBeam() {
       float chance(float p) { return fract(sin(p * 127.1) * 43758.5453); }
       float grain(float p) { float i = floor(p), f = fract(p); return mix(chance(i), chance(i + 1.0), f * f * (3.0 - 2.0 * f)); }
       void main() {
-        float side = abs(vUv.y - 0.5) * 2.0;
+        // thin in the eye and wide towards the viewer, as light that comes out of the picture
+        float side = abs(vUv.y - 0.5) * 2.0 / min(1.0, 0.24 + vUv.x * 2.0);
+        if (side > 1.0) discard;
         float rush = grain(vUv.x * 26.0 - now * 38.0) * 0.6 + grain(vUv.x * 71.0 - now * 90.0) * 0.4;     // light runs outward along it
         float core = exp(-side * side * 90.0);
         float coat = exp(-side * side * 13.0) * (0.45 + rush * 0.75);
-        float haze = exp(-side * 3.4) * 0.16;
+        float haze = exp(-side * 3.4) * 0.1;
         float head = smoothstep(0.0, 0.012, vUv.x);
-        vec3 colour = vec3(2.2, 1.7, 1.2) * core + vec3(1.9, 0.34, 0.05) * coat + vec3(1.0, 0.16, 0.03) * haze * (1.0 - side);
+        vec3 colour = vec3(1.5, 1.15, 0.8) * core + vec3(1.35, 0.2, 0.03) * coat + vec3(1.0, 0.16, 0.03) * haze * (1.0 - side);
+        colour *= 1.0 + 1.6 * smoothstep(0.09, 0.0, vUv.x);        // hottest where it leaves the eye, or it seems to start on his cheek
         gl_FragColor = vec4(colour * head * burn * (0.85 + kick * 0.5), 1.0);
       }`,
   });

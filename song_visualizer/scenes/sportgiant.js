@@ -17,7 +17,7 @@ export function buildSportgiant({renderer, song, random}) {
   const {scene, camera, isTall} = stage;
 
   // 1. The fire far behind him, wider than the picture, so its ends are never seen
-  const wall = buildFireWall(isTall ? 24 : 52, 27);
+  const wall = buildFireWall(isTall ? 26 : 62, 32);
   wall.position.set(0, FLOOR - 1.5, -9);
   scene.add(wall);
 
@@ -47,7 +47,7 @@ export function buildSportgiant({renderer, song, random}) {
   const quietest = Math.min(...song.parts.map((part) => part.level));
   const loudest = Math.max(...song.parts.map((part) => part.level));
 
-  return {beamList, draw(t, now) {
+  return {facts: () => ({beamList}), draw(t, now) {
     // how much of the song's strength is there now, seen over a second, so the fire grows and does not flicker on and off
     const near = (song.read(song.intensity, t) + song.read(song.intensity, t - 0.4) + song.read(song.intensity, t + 0.4)) / 3;
     const level = song.parts[now.partIndex].level;
@@ -70,7 +70,7 @@ export function buildSportgiant({renderer, song, random}) {
     camera.lookAt(0, 1.2, 0);
     camera.updateMatrixWorld();
     beams.show({t, burn, turn: beam ? clamp((t - beam.from) / (beam.to - beam.from)) : 0, side: beam?.side ?? 1, eyeList: giant.findEyes(), kick: now.kick});
-    stage.bloom.strength = 0.42 + now.kick * 0.18 * strength + burn * 0.35;
-    stage.render(t, now.snare * 0.35 * strength + burn * 0.5);
+    stage.bloom.strength = 0.3 + now.kick * 0.18 * strength + burn * 0.04;
+    stage.render(t, now.snare * 0.35 * strength + burn * 0.4);
   }};
 }

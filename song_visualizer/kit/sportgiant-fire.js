@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import {clamp} from "./song.js";
 
-export const TONGUES = 24;
+export const TONGUES = 28;
 const LOW_SHARE = 0.02;       // the wall reads the sound from here ...
 const HIGH_SHARE = 0.86;      // ... to here: the highest bands of a rapped song are nearly empty and would leave dead flames
 
@@ -36,41 +36,53 @@ export function buildFireWall(width, height) {
     uniforms, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform float now, rage, heat, wide, heights[${TONGUES}]; varying vec2 vUv; ${FIRE_GLSL}
-      // one flame: x from its own middle, counted in flame widths; y from the floor
-      vec2 flame(float x, float y, float tall, float seed) {
-        float rise = y / max(tall, 0.02);
-        if (rise > 1.35) return vec2(0.0);
-        float sway = (billow(vec2(seed * 9.1, y * 3.0 - now * 1.7)) - 0.5) * 1.5 * rise;
-        float torn = billow(vec2((x + sway) * 1.9 + seed * 17.0, y * 6.5 - now * (3.4 + rage * 1.4)));
-        float half_ = mix(0.78, 0.05, pow(clamp(rise, 0.0, 1.0), 0.85));
-        float edge = abs(x + sway) + (torn - 0.47) * (0.55 + rise * 1.1);
-        float body = smoothstep(half_, half_ * 0.45, edge) * smoothstep(1.22, 0.72, rise + (torn - 0.5) * 0.9);
-        float core = smoothstep(half_ * 0.62, 0.0, edge + rise * 0.24) * smoothstep(0.85, 0.1, rise);
-        return vec2(body, core);
+      // How hot one flame is at a place, 0 to about 1.3. x from its own middle, counted in flame widths; y from the floor. The heat falls
+      // softly to its sides and to its tip, and two moving veils of noise eat into it, the more the higher: so its tip is torn and never cut
+      float flame(float x, float y, float tall, float seed, float speed) {
+        float rise = y / tall;
+        float lean = (billow(vec2(seed * 9.1, y * 2.6 - now * 1.3)) - 0.47) * 2.4 * min(rise, 1.4);
+        vec2 at = vec2((x + lean) * 1.15 + seed * 17.0, y * 5.2 - now * speed);
+        vec2 bend = vec2(billow(at * 1.3 + 4.1), billow(at * 1.3 + 9.7)) - 0.47;
+        float veil = billow(at * vec2(1.9, 1.0) + bend * 1.7);
+        float across = (x + lean) / mix(1.05, 0.5, clamp(rise, 0.0, 1.0));
+        float shape = exp(-across * across * 5.2) * (1.3 - rise);
+        float eaten = shape + (veil - 0.52) * (0.42 + 1.2 * min(rise, 1.0));
+        // the last factor ends a flame before the place where the loop below stops looking for it
+        return max(0.0, eaten) * smoothstep(1.5, 0.8, rise) * smoothstep(1.48, 0.95, abs(x));
+      }
+      // the colours a fire has by its heat: dark red, orange, yellow, nearly white
+      vec3 colourOfHeat(float hot) {
+        return vec3(1.5, 0.52, 0.1) * pow(vec3(min(hot, 1.12)), vec3(1.3, 2.3, 4.6));
       }
       void main() {
         float along = vUv.x * float(${TONGUES});
         float y = vUv.y;
-        vec2 fire = vec2(0.0);
-        // the flames beside this place reach over it too
+        float front = 0.0, back_ = 0.0;
+        // the flames beside this place reach over it too; behind them stands a second row, wider, slower and darker
         for (int step_ = -1; step_ <= 1; step_++) {
           int place = int(floor(along)) + step_;
-          if (place < 0 || place >= ${TONGUES}) continue;
-          float tall = 0.05 + heights[place] * (0.62 + rage * 0.26);
-          vec2 one = flame(along - float(place) - 0.5, y, tall, float(place) + 1.0);
-          fire = max(fire, one);
+          if (place >= 0 && place < ${TONGUES}) {
+            float tall = 0.07 + heights[place] * (0.6 + rage * 0.26);
+            front += pow(flame(along - float(place) - 0.5, y, tall, float(place) + 1.0, 3.6 + rage * 1.4), 1.25);
+          }
+          int far = int(floor(along * 0.5 + 0.25)) + step_;
+          if (far >= 0 && far <= ${TONGUES / 2}) {
+            float loud = max(heights[min(far * 2, ${TONGUES - 1})], heights[max(far * 2 - 1, 0)]);
+            back_ += flame(along * 0.5 + 0.25 - float(far) - 0.5, y, 0.09 + loud * (0.72 + rage * 0.26), float(far) + 40.0, 2.3 + rage);
+          }
         }
         // a low bed of embers joins their feet
-        float bed = smoothstep(0.075, 0.0, y - billow(vec2(vUv.x * wide * 14.0, y * 9.0 - now * 2.2)) * 0.07);
-        fire = max(fire, vec2(bed * 0.8, bed * 0.45));
-        vec3 colour = mix(vec3(0.42, 0.022, 0.004), vec3(1.05, 0.26, 0.016), smoothstep(0.05, 0.85, fire.x));
-        colour = mix(colour, vec3(1.7, 0.92, 0.2), fire.y * 0.92);
+        front += smoothstep(0.1, 0.0, y - billow(vec2(vUv.x * wide * 14.0, y * 9.0 - now * 2.2)) * 0.07) * 0.5;
+        // the sheet has a top edge: every flame is gone before it
+        front *= smoothstep(1.0, 0.8, y);
+        back_ *= smoothstep(1.0, 0.75, y);
+        vec3 colour = colourOfHeat(front) + colourOfHeat(back_ * 0.55) * vec3(0.5, 0.34, 0.3) * (1.0 - min(front, 1.0));
         // the air above glows a little, with smoke in it
         float smoke = billow(vec2(vUv.x * wide * 2.6, y * 2.4 - now * 0.35));
-        vec3 air = vec3(0.32, 0.05, 0.012) * smoke * smoothstep(1.0, 0.1, y) * (0.16 + rage * 0.42);
+        vec3 air = vec3(0.3, 0.045, 0.01) * smoke * smoothstep(1.0, 0.1, y) * (0.16 + rage * 0.42);
         float ends = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
-        float much = fire.x * ends;
-        gl_FragColor = vec4((colour * much + air * (1.0 - much) * ends) * heat, much * 0.92);
+        float much = clamp(front + back_ * 0.5, 0.0, 1.0) * ends;
+        gl_FragColor = vec4((colour + air * (1.0 - much)) * ends * heat, much * 0.9);
       }`,
   });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0), material);

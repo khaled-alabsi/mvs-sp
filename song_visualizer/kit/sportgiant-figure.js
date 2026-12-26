@@ -52,14 +52,16 @@ export function buildGiant() {
         vec3 edge = vec3(1.5, 0.42, 0.06) * smoothstep(0.02, 0.5, outside) * flicker * (0.25 + strength * 1.3 + kick * strength * 0.9);
         vec3 colour = him.rgb * (0.5 + strength * 0.62 + kick * strength * 0.35) + edge * (0.35 + him.rgb * 1.5);
         // light from the beams falls on his cheeks and his hood
-        float glow = 0.0, fire = 0.0;
+        float glow = 0.0, fire = 0.0, core = 0.0;
         for (int one = 0; one < 2; one++) {
-          vec2 away = (vUv - eyeList[one]) * vec2(shape, 1.0);
-          fire += exp(-dot(away * vec2(0.75, 1.5), away * vec2(0.75, 1.5)) * 26000.0);
-          glow += exp(-length(away) * 26.0);
+          vec2 away = (vUv - eyeList[one]) * vec2(shape, 1.0) * vec2(0.62, 1.7);      // as wide as an eye, never a round spot
+          fire += exp(-dot(away, away) * 15000.0);
+          core += exp(-dot(away, away) * 52000.0);
+          glow += exp(-length((vUv - eyeList[one]) * vec2(shape, 1.0)) * 34.0);
         }
         vec3 heat = mix(vec3(1.7, 0.36, 0.05), vec3(1.9, 0.9, 0.5), burn);
-        colour += heat * (fire * eyes * 2.2 + glow * eyes * (0.1 + him.rgb * 0.9)) + him.rgb * vec3(1.4, 0.4, 0.15) * glow * burn * 2.0;
+        colour += vec3(3.2, 2.1, 1.1) * core * min(eyes * 1.7, 1.6);
+        colour += heat * (fire * eyes * 2.0 + glow * min(eyes, 0.7) * (0.04 + him.rgb * 0.6)) + him.rgb * vec3(1.4, 0.4, 0.15) * glow * burn * 0.8;
         // his picture ends at the waist: it sinks into the dark, never at a cut
         float low = smoothstep(0.0, 0.24, vUv.y);
         // his forearms run out of the picture at its sides: there he melts into the dark as well
