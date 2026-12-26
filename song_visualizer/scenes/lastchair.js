@@ -1,0 +1,67 @@
+// A sport film of real looking photos and short moving scenes: a young karate fighter trains at night in an old wooden hall before the empty chair of his coach.
+// A wall of paper doors is the equalizer: each door is a sound, and its panes glow from the floor upwards as high as it is loud. He falls and gets up again
+// ("And I'd get up and I'd give him more"). In the breakdown ("Was that good, coach?" Silence. "So I go again") he bows to the chair.
+import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
+import {loadScenes} from "../kit/sportfilm-scene.js";
+import {buildShow, findTurns, showFace, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {ATHLETE_DICT, PLACE_LIST} from "../kit/lastchair-pictures.js";
+import {SCENE_DICT} from "../kit/lastchair-scenes.js";
+
+// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+const WALL = {place: "screens-dark", lit: "screens-lights", seats: [0.15, 0.97, 1], horizon: 0.15, vanish: 0.5, dust: 0.35, fog: 0.1, lamp: 0.5};
+const {floor} = showLane({...WALL, horizon: 0.22});
+const SHOT_DICT = {
+  screens: {...WALL, poseList: [], bounce: 0, shake: 0.005, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.38, 0.58, 1.5], push: 0.1, slide: 0.14, roll: 0.03}, {rest: [0.62, 0.48, 1.3], push: 0.12, slide: -0.1, roll: -0.03}],
+            tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.4, 0.55, 1.2], push: 0.08, slide: 0.14, roll: 0.02}]},
+  floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
+  hero: showPhoto("hero"),
+  chair: showPhoto("chair", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.56, 1.5], push: 0.12}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.55, 1.3], push: 0.1}]}),
+  // two punches a second in the clip, nearly the song's beat: one on each beat
+  punch: showOnce("h3-punch", 0, 4.6, {play: {from: 0.1, speed: 1.07, surge: 0}, dust: 0.6, lamp: 0.4, lampFlash: 0.3, shake: 0.01, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.5, 0.6, 1.3], push: 0.07, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.05}, {rest: [0.5, 0.55, 1.12], push: 0.05}]}),
+  // the clip begins at the highest point of the kick and takes the leg down: backwards it is the kick, and it hits on the second beat
+  kick: showOnce("h3-kick", 2.4, 0, {play: {path: [[0, 2.4], [1, 0.1], [2, 0], [4, 1.6]], isWhole: true}, dust: 0.6, lamp: 0.4, lampFlash: 0.3, shake: 0.01, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}], tall: [{rest: [0.55, 0.5, 1], push: 0.04}]}),
+  fallen: showOnce("h3-up", 0, 1.7, {shake: 0.001}),
+  rising: showOnce("h3-up", 1.7, 4.6, {viewList: [{rest: [0.5, 0.53, 1.06], push: 0.1}], tall: [{rest: [0.5, 0.52, 1], push: 0.06}]}),
+  facealive: showFace("h3-face"),
+  facerage: showStare("h3-face"),
+  roaring: showRoar("h3-roar"),
+  bowing: showOnce("h3-bow", 0, 4.6, {shake: 0, dust: 0.25}),
+};
+
+export async function buildLastchair({renderer, song}) {
+  const pictures = await loadPictures("lastchair", PLACE_LIST, ATHLETE_DICT);
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("lastchair", SCENE_DICT), airColour: [1, 0.9, 0.7], edgeColour: [0.5, 0.45, 0.36]});
+  const cutter = buildCutter(film.beatList), {fill} = cutter;
+
+  // The song's own turns, from its loudness bar by bar. It has 128 beats a minute, so four beats are 1.9 seconds
+  const at = findTurns(cutter, {rise: 7.5, drop1: 15.0, verse1: 28.13, drop2: 45.0, gap1: 56.25, drop3: 60.0, gap2: 71.25, drop4: 75.0, verse2: 86.25, hit: 101.25, ask: 105.0, one: 112.5, again: 114.38, drop5: 120.0, gap3: 131.25, drop6: 135.0, gap4: 146.25,
+    drop7: 150.0, still: 161.25, drop8: 172.5, end: 176.25});
+  fill(0, at.rise, 8, ["chair:0", "screens"]);
+  fill(at.rise, at.drop1, 8, ["bowing", "facerage"]);
+  fill(at.drop1, at.verse1, 4, ["punch", "screens", "kick", "roaring", "screens", "punch"]);
+  // "Never said good, only said, stay down", then "And I'd get up and I'd give him more"
+  fill(at.verse1, at.drop2, 8, ["chair:1", "fallen", "rising", "facealive", "punch"]);
+  fill(at.drop2, at.gap1, 4, ["kick", "screens", "punch", "roaring", "screens", "punch"]);
+  fill(at.gap1, at.drop3, 99, ["facerage"]);
+  fill(at.drop3, at.gap2, 4, ["punch", "screens", "kick", "hero", "screens", "roaring"]);
+  fill(at.gap2, at.drop4, 99, ["rising"]);
+  fill(at.drop4, at.verse2, 4, ["screens", "punch", "kick", "screens", "punch", "roaring"]);
+  // "Winter took him, the watch is mine"
+  fill(at.verse2, at.hit, 8, ["chair:1", "punch", "facealive", "screens"]);
+  fill(at.hit, at.ask, 4, ["kick", "roaring"]);
+  // "Was that good, coach?" Silence "So I go again"
+  fill(at.ask, at.one, 99, ["bowing"]);
+  fill(at.one, at.again, 99, ["screens:0"]);
+  fill(at.again, at.drop5, 99, ["facerage"]);
+  fill(at.drop5, at.gap3, 4, ["punch", "screens", "kick", "roaring", "screens", "punch"]);
+  fill(at.gap3, at.drop6, 99, ["facealive"]);
+  fill(at.drop6, at.gap4, 3, ["screens", "punch/4", "kick/4", "screens", "roaring", "punch/4"]);
+  fill(at.gap4, at.drop7, 99, ["facerage"]);
+  fill(at.drop7, at.still, 3, ["roaring", "screens", "punch/4", "kick/4", "screens"]);
+  fill(at.still, at.drop8, 8, ["fallen", "rising", "chair:0"]);
+  fill(at.drop8, at.end, 4, ["punch", "roaring"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
+
+  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.ask, at.one], [at.again, at.drop5]], dropList: [at.drop1, at.drop2, at.drop3, at.drop4, at.hit, at.one, at.drop5, at.drop6, at.drop7, at.drop8],
+                    stormList: [[at.drop5, at.gap3, 0.2], [at.drop6, at.gap4, 0.3], [at.drop7, at.still, 0.35]]});
+}
