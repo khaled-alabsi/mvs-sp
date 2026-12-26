@@ -276,7 +276,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("deadroad", "a dead straight desert road at night whose white line is the only lamp, the glow of the horizon plays the song, trucks go by as walls of loudspeakers; "
                             "in the loud parts the road closes to a wheel overhead, a giant truck rolls over the eye or the desert falls away from the road"),
                ("emptyarena", "an arena of thirty thousand folding seats with nobody in them, which fold down and light up to play the song, round a bar that lifts itself and falls on the beat; "
-                              "in the loud parts a wave runs round, the rows come apart to turning rings or the stands close to a sphere"))
+                              "in the loud parts a wave runs round, the rows come apart to turning rings or the stands close to a sphere"),
+               ("chalkstorm", "a white desert of chalk under a thunder sky, two hands of chalk as large as hills lift a bar on the drop, the ribs of its plates and the lights in the clouds play the song; "
+                              "in the loud parts the hands clap, the plates roll alone through the storm or the sky falls as white powder"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

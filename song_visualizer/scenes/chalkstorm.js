@@ -84,7 +84,7 @@ export function buildChalkstorm({renderer, song, random}) {
   // 5. The views. `u` runs from 0 to 1 over a shot, `y` is the bar's height
   const far = isTall ? 1.36 : 1, wide = isTall ? 20 : 0;
   const VIEW = {
-    front: ({u}) => ({eye: V(mix(-16, 12, u), 15, 122 * far), to: V(0, 35, 0), fov: 50 + wide}),
+    front: ({u}) => ({eye: V(mix(-16, 12, u), isTall ? 27 : 15, 122 * far), to: V(0, 35, 0), fov: 50 + wide}),
     low: ({u}) => ({eye: V(mix(17, 6, u), 8, mix(72, 64, u) * far), to: V(0, 42, 0), fov: 66 + wide * 0.8}),
     grip: ({u, y}) => ({eye: V(mix(47, 38, u), y - 6, 47), to: V(27, y - 4, 2), fov: 46 + wide}),
     plate: ({u, y}) => ({eye: V(mix(100, 86, u), 14, 52), to: V(42, mix(26, y, 0.5), 2), fov: 52 + wide}),
@@ -157,6 +157,8 @@ export function buildChalkstorm({renderer, song, random}) {
 
     // the eye: a blow throws it, and it never follows the bar's own shaking
     const blow = blowList.reduce((sum, one) => sum + one.power * exp(-(t - one.t) * 6), 0), view = VIEW[shot.view]({u, y: part.hasBar && t < part.to ? (part.kind === "reps" ? TOP - 6 : pose.lift) : REST + 2});
+    // a tall picture shows the storm over the bar, and little of the empty ground before it
+    if (isTall && !["grip", "plate", "still0", "still1", "last"].includes(shot.view)) view.to.y += 15;
     const hard = blow * 0.7 + (isStill ? 0 : now.kick * 0.16 * strength);
     view.eye.add(V(sin(t * 71) * hard + 0.5 * sin(t * 0.6), abs(cos(t * 83)) * hard, sin(t * 57) * hard * 0.5));
     view.fov *= 1 - (isStill ? 0 : 0.02 * now.kick * strength);
