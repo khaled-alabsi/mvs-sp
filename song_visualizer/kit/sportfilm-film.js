@@ -50,19 +50,23 @@ function readBeams(song, t) {
 //   spot, bounce, shade               where the feet stand, how high a step lifts the athlete, how dark the shadow is
 //   viewList                          the views to choose from, each {rest: [x, y, closeness], push, slide, roll}; `tall` in its place for a tall frame
 //   dust, fog, sand, beams, light     how much of each is in the air
+//   lit, seats                        the same photo with a light on every seat, and [lowest row, highest row, how much they shine]: the seats are the equalizer
 //   walker                            somebody far off who is part of the photo: [middle, half width, feet]; he takes a step every `poseBeats` beats
 //   lamp                              how much brighter the lights in the photo burn on a kick (1 when it is left out)
-export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow = 0.32}) {
+// `airColour`: the light on dust, sand and in the lens; `edgeColour`: the light from behind on the athlete's edges, each [red, green, blue]
+export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow = 0.32, airColour = [1, 0.5, 0.17], edgeColour = [1, 0.45, 0.12]}) {
   const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom: 0.78, background: 0x000000, contrast: 0.16});
   const size = renderer.getSize(new THREE.Vector2()), isTall = size.y > size.x;
   const view = buildViewUniforms(size.x / size.y);
   const place = buildPlace(view), athlete = buildAthlete(view), air = buildAir(view);
+  air.material.uniforms.warm.value.setRGB(...airColour);
+  athlete.children.forEach((figure) => figure.material.uniforms.edgeColour.value.setRGB(...edgeColour));
   stage.scene.add(place, athlete, air);
   const beatList = song.buildPulse().map((beat) => beat.t);
   const poseDict = Object.fromEntries(Object.entries(shotDict).map(([name, shot]) => [name, ((isTall ? shot.tallPoseList : null) ?? shot.poseList ?? []).map((pose) => ({...pose, ...bodyDict[pose.name], size: (pose.size ?? 1) * (isTall ? shot.tallSize ?? 1 : 1)}))]));
 
   // `cut`: {name, from, to, view, storm, light}; `extra` is what the scene adds at this moment
-  return {isTall, beatList, show(t, now, cut, {flash = 0, paint = 0, dim = 1, storm = 0, slow = 0} = {}) {
+  return {isTall, beatList, show(t, now, cut, {flash = 0, paint = 0, dim = 1, storm = 0, slow = 0, full = 0} = {}) {
     const shot = shotDict[cut.name], poseList = poseDict[cut.name], age = t - cut.from, share = clamp(age / (cut.to - cut.from));
     const viewList = (isTall ? shot.tall : null) ?? shot.viewList, eye = viewList[cut.view % viewList.length];
     const loud = clamp(now.intensity), strike = now.kick * (0.45 + 0.55 * loud);
@@ -84,7 +88,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, glow =
     const going = {travel: shot.travel ?? "none", way: now.way * (shot.way ?? 0), haste: (shot.way ? Math.sign(shot.way) : 0) * (0.05 + 0.13 * loud) * (1 - slow), horizon: shot.horizon ?? 0.5, vanish: shot.vanish ?? 0.5};
     const lit = (shot.light ?? 1) * dim * (0.72 + 0.3 * loud + 0.2 * strike);
     const turning = 1 - Math.exp(-sinceBeats * step * 60), turned = count % 2 ? turning : 1 - turning;
-    place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, barList: shot.beams ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+    place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint});
     athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
                   edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});
