@@ -282,7 +282,11 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("nightsprint", "a sport film of real looking photos, one man runs a dead straight desert road through the night, cut on the beat, beams of light on the horizon play the song; "
                                "in the loud parts a truck roars past him or a storm of glowing sand breaks loose, and at the end he stands before the first sun"),
                ("nightcourt", "a sport film of real looking photos and short moving scenes, one basketball player trains alone in an empty arena at night, the ball hits the floor on the beat and "
-                              "a lamp on every seat plays the song; in the loud parts he hurls the ball into the lens, and at the end every seat burns for him"))
+                              "a lamp on every seat plays the song; in the loud parts he hurls the ball into the lens, and at the end every seat burns for him"),
+               ("chalkhall", "a sport film of real looking photos and short moving scenes, an old weightlifter trains alone in a brick factory hall, the bar crashes on the beat and the storm "
+                             "behind the windows plays the song; in the loud parts lightning stands over him, and at the end every window burns"),
+               ("redtrack", "a sport film of real looking photos and short moving scenes, a sprinter runs the last lap on a red track at dusk, her steps land on the beat and the lines of the "
+                            "lanes play the song as light; on the last drop she tears the ribbon"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
