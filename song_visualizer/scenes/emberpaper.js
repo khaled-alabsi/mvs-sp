@@ -73,8 +73,10 @@ vec3 matter(Spot s) {
   float front = exp(-pow((fract(eaten * 0.23 - time * 0.35) - 0.5) * 9.0, 2.0));
   colour += eating * (tints[3] * front * (0.10 + 0.55 * spark) + mix(tints[3], tints[1], 0.4) * ink * front * 1.2) * (0.6 + 0.6 * beat) * calm;
 
-  colour = veined(s, colour, tints[3] * 0.7 * calm, mix(tints[3], tints[1], 0.5) * 0.5 * calm, 9.0);
   colour += tints[3] * 0.05 * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.7 * beat) * s.open_ * calm;
+  // Leaves smaller than a point of the picture share one tone of dark ash, or their light and dark sides lie as grey sand between the veins
+  colour = mix(tints[2] * 0.12 + tints[0], colour, smoothstep(0.15, 0.95, s.fine));
+  colour = veined(s, colour, tints[3] * 0.7 * calm, mix(tints[3], tints[1], 0.5) * 0.5 * calm, 9.0);
   colour *= 1.7;
   return colour / (1.0 + 0.42 * max(colour.r, max(colour.g, colour.b)));
 }
