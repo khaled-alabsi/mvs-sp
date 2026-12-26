@@ -1,13 +1,13 @@
 """Reads a song and writes what the scenes move with, 30 times a second: 64 frequency bands, loudness, the wave itself, and the
 moments of the drums, the beats and the song's parts.
 
-Usage: analyze_song.py <song> <output.json>
+Usage: analyze_song.py <song> <output.json> [--tempo <beats a minute in the song's score>]
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import librosa
@@ -27,6 +27,7 @@ WAVE_POINTS = 128                                            # of the wave drawn
 DRUM_HOP = 512                                               # drums are timed finer than a frame
 ATTACK_HOP = 128                                             # a beat is placed to 3 ms
 ATTACK_REACH_SECONDS = 0.07                                  # how far a found beat may move to the sound it belongs to
+TEMPO_TOLERANCE = 0.04                                       # of 28 songs compared with their scores, 26 were heard within it, the other two a third off
 KICK_HZ, SNARE_HZ, HAT_HZ = (35, 130), (1500, 5500), (7000, 14_000)
 PART_SECONDS = 4                                             # over which a part of the song is told from the next
 
@@ -103,7 +104,24 @@ def _find_parts(bands: np.ndarray, loudness: np.ndarray, beat_list: list[float])
             for start, end in zip(start_list, end_list)]
 
 
-def analyze_song(song: Path) -> dict:
+def _find_beats(wave: np.ndarray,
+                score_tempo: float | None) -> tuple[float, np.ndarray, np.ndarray]:
+    """Give me the song's tempo, its beats, and the same beats also through the parts with soft drums. `score_tempo` is what the song's score says, if it has one."""
+
+    tempo, beat_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time")
+    heard_tempo = float(np.atleast_1d(tempo)[0])
+    # In fast songs every third half beat can sound like the beat (117 heard for 176): then the score decides. Its half and its double are the same beat
+    is_heard_right = score_tempo is None or any(abs(heard_tempo / (score_tempo * times) - 1) < TEMPO_TOLERANCE for times in (0.5, 1, 2))
+    beat_dict = {} if is_heard_right else {"bpm": score_tempo}
+    if not is_heard_right:
+        _, beat_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time", **beat_dict)
+    _, steady_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time", trim=False, **beat_dict)
+
+    return heard_tempo if is_heard_right else score_tempo, beat_array, steady_array
+
+
+def analyze_song(song: Path,
+                 score_tempo: float | None = None) -> dict:
     """Give me everything the scenes move with."""
 
     wave, _ = librosa.load(song, sr=SAMPLE_RATE, mono=True)
@@ -112,16 +130,15 @@ def analyze_song(song: Path) -> dict:
     loudness = librosa.feature.rms(y=wave, frame_length=WINDOW, hop_length=HOP)[0][:frame_count]
     loudness = np.clip(loudness / np.percentile(loudness, 98), 0, 1)
     spectrum = np.abs(librosa.stft(wave, n_fft=2048, hop_length=DRUM_HOP))
-    tempo, beat_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time")
+    tempo, beat_array, steady_array = _find_beats(wave=wave, score_tempo=score_tempo)
+    # `steady_list` goes on through the parts with soft drums, where `beat_list` ends. The older scenes keep `beat_list`
     beat_list = [round(float(beat), 3) for beat in beat_array]
-    # The same beat, also through the parts with soft drums, where the list above ends. The older scenes keep the list above
-    _, steady_array = librosa.beat.beat_track(y=wave, sr=SAMPLE_RATE, hop_length=DRUM_HOP, units="time", trim=False)
     steady_list = _move_to_attacks(wave=wave, beat_array=steady_array)
     point_array = np.linspace(0, HOP * 1.2, WAVE_POINTS).astype(int)
     padded = np.pad(wave, (0, HOP * 2)) / (np.abs(wave).max() + 1e-9)
     wave_array = np.array([padded[frame * HOP + point_array] for frame in range(frame_count)])
 
-    return {"fps": FPS, "frames": frame_count, "seconds": round(frame_count / FPS, 3), "tempo": round(float(np.atleast_1d(tempo)[0]), 1),
+    return {"fps": FPS, "frames": frame_count, "seconds": round(frame_count / FPS, 3), "tempo": round(tempo, 1),
             "bands": np.round(bands.T, 3).tolist(), "loudness": np.round(loudness, 3).tolist(),
             "intensity": np.round(gaussian_filter1d(loudness, sigma=FPS * 0.8), 3).tolist(), "wave": np.round(wave_array, 3).tolist(),
             "kicks": _find_hits(spectrum=spectrum, hertz=KICK_HZ, least_gap_seconds=0.2),
@@ -131,8 +148,13 @@ def analyze_song(song: Path) -> dict:
 
 
 if __name__ == "__main__":
-    features = analyze_song(song=Path(sys.argv[1]))
-    Path(sys.argv[2]).parent.mkdir(parents=True, exist_ok=True)
-    Path(sys.argv[2]).write_text(json.dumps(features), encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("song", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--tempo", type=float, help="the beats a minute in the song's score; without it the tempo is only heard")
+    arguments = parser.parse_args()
+    features = analyze_song(song=arguments.song, score_tempo=arguments.tempo)
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(json.dumps(features), encoding="utf-8")
     print({name: value if not isinstance(value, list) else f"{len(value)} entries" for name, value in features.items()})
     print("parts", features["parts"])

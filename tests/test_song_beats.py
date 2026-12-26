@@ -51,3 +51,16 @@ def test_a_freshly_read_song_has_a_beat_on_every_drum_also_in_its_soft_end(tmp_p
     assert len(inner_list) == pytest.approx((SECONDS - 2) / CLICK_STEP_SECONDS, abs=1)
     for beat in inner_list:
         assert abs(beat - round(beat / CLICK_STEP_SECONDS) * CLICK_STEP_SECONDS) < 0.03, f"the beat at {beat} s stands on no drum"
+
+
+@pytest.mark.parametrize(("score_tempo", "beat_seconds"), [("180", 1 / 3), ("240", CLICK_STEP_SECONDS)])
+def test_the_score_decides_a_tempo_that_was_heard_wrong_defect(tmp_path: Path, score_tempo: str, beat_seconds: float):
+    # The defect: a drum and bass song of 176 beats a minute got a beat 117 times a minute, so its video was cut beside the drums
+    # The fix: the score's tempo is used when the heard one is not it, its half or its double (240 beside 120 heard drums changes nothing)
+    _write_click_song(tmp_path / "song.wav")
+
+    subprocess.run([sys.executable, str(VISUALIZER / "analyze_song.py"), str(tmp_path / "song.wav"), str(tmp_path / "song.json"), "--tempo", score_tempo],
+                   check=True, capture_output=True)
+
+    beat_list = json.loads((tmp_path / "song.json").read_text(encoding="utf-8"))["steadyBeats"]
+    assert np.median(np.diff(beat_list)) == pytest.approx(beat_seconds, abs=0.03)
