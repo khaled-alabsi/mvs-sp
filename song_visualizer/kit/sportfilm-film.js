@@ -121,8 +121,10 @@ export function buildCutter(beatList) {
   return {cutList, findBeat, fill(from, to, beats, nameList) {
     let at = from, number = 0;
     while (at < to - 0.05) {
-      const next = beatList[beatList.findIndex((beat) => beat > at - 0.02) + beats] ?? to, until = to - next < 0.7 ? to : next;
-      add(nameList[number % nameList.length], at, until);
+      // "ahead/4" lasts 4 beats, whatever the others of its row last
+      const [asked, ownBeats] = nameList[number % nameList.length].split("/");
+      const next = beatList[beatList.findIndex((beat) => beat > at - 0.02) + Number(ownBeats ?? beats)] ?? to, until = to - next < 0.7 ? to : next;
+      add(asked, at, until);
       at = until;
       number += 1;
     }

@@ -29,7 +29,8 @@ const SHOT_DICT = {
   front: {scene: "scene-front", play: {path: [[0, 0.25], [1, 1.48], [2, 3.13]]}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.51, 0.72, 1.7], push: 0.12, roll: 0.03}, {rest: [0.5, 0.25, 1.7], push: 0.1, roll: -0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.51, 0.7, 1.4], push: 0.08, roll: 0.03}]},
   start: {scene: "scene-start", play: {path: [[0, 0.1], [2, 1.0], [4, 2.55]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
-  ahead: {scene: "scene-ahead", play: {from: 0, speed: 1.6, surge: 0.5}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.62, 1.4], push: 0.16, roll: 0.03}],
+  // the film holds three steps, so each of its shots lasts four beats ("ahead/4"): a step on the first, the third and the next cut
+  ahead: {scene: "scene-ahead", play: {isWhole: true, path: [[0, 0.83], [2, 2.33], [4, 3.8]]}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.62, 1.4], push: 0.16, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.6, 1.25], push: 0.1, roll: 0.03}]},
   // it swings to the one side in two beats and back in two
   bell: {scene: "scene-bell", play: {isSoft: true, path: [[0, 1.0], [2, 1.85], [4, 1.0]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
@@ -49,25 +50,25 @@ export async function buildRedtrack({renderer, song}) {
   const at = Object.fromEntries(Object.entries({explode: 4.46, band: 12.68, drop1: 17.46, heavy: 23.28, verse1: 34.4, fear: 39.8, closer1: 45.85, drop2: 50.63, run2: 66.9, verse2: 72.5, lion: 83.5, closer2: 94.74, drop3: 99.85, run3: 116.2,
     breath: 122.39, solo: 130.25, solo2: 141.2, ribbon: 154.4, over: 166.1, end: 171.24}).map(([name, t]) => [name, findBeat(t)]));
   fill(0, at.explode, 6, ["sprint", "facealive", "front"]);
-  fill(at.explode, at.band, 6, ["lanes", "front", "sprint", "ahead"]);
+  fill(at.explode, at.band, 6, ["lanes", "front", "sprint", "ahead/4"]);
   fill(at.band, at.drop1, 99, ["start"]);
   fill(at.drop1, at.heavy, 4, ["sprint", "lanes", "front", "ahead"]);
-  fill(at.heavy, at.verse1, 6, ["front", "lanes", "sprint", "hero", "ahead", "front"]);
+  fill(at.heavy, at.verse1, 6, ["front", "lanes", "sprint", "hero", "ahead/4", "front"]);
   // "The bell is ringing, one lap to go", "They are ahead but I hear their fear"
   fill(at.verse1, at.fear, 8, ["bell", "facealive"]);
-  fill(at.fear, at.closer1, 6, ["ahead", "sprint", "front"]);
+  fill(at.fear, at.closer1, 6, ["ahead/4", "sprint", "front"]);
   fill(at.closer1, at.drop2, 99, ["facerage"]);
-  fill(at.drop2, at.run2, 5, ["sprint", "front", "lanes", "ahead", "front", "sprint", "hero"]);
+  fill(at.drop2, at.run2, 5, ["sprint", "front", "lanes", "ahead/4", "front", "sprint", "hero"]);
   fill(at.run2, at.verse2, 4, ["lanes", "sprint", "front", "ahead"]);
   // "The wind is a wall and I lean right in"
   fill(at.verse2, at.lion, 8, ["sprint", "facealive", "lanes", "front"]);
-  fill(at.lion, at.closer2, 6, ["ahead", "front", "hero", "sprint", "lanes"]);
+  fill(at.lion, at.closer2, 6, ["ahead/4", "front", "hero", "sprint", "lanes"]);
   fill(at.closer2, at.drop3, 99, ["facerage"]);
-  fill(at.drop3, at.run3, 5, ["front", "sprint", "roar", "lanes", "ahead", "sprint", "front"]);
+  fill(at.drop3, at.run3, 5, ["front", "sprint", "roar", "lanes", "ahead/4", "sprint", "front"]);
   fill(at.run3, at.breath, 4, ["sprint", "lanes", "front", "ahead"]);
   fill(at.breath, at.solo, 12, ["bell", "facealive"]);
   fill(at.solo, at.solo2, 4, ["sprint", "front", "lanes", "ahead", "roar", "sprint", "front"]);
-  fill(at.solo2, at.ribbon, 3, ["front", "sprint", "lanes", "hero", "sprint", "front", "ahead", "lanes"]);
+  fill(at.solo2, at.ribbon, 3, ["front", "sprint", "lanes", "hero", "sprint", "front", "ahead/4", "lanes"]);
   fill(at.ribbon, at.over, 8, ["tape", "roar", "tape", "lanes:0", "roar"]);
   fill(at.over, at.end, 99, ["lying"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
