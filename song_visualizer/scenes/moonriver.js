@@ -20,9 +20,7 @@ const SHOT_DICT = {
   facealive: showFace("h3-face", {fog: 0.15}),
   facerage: showStare("h3-face", {fog: 0.15}),
   roaring: showRoar("h3-roar"),
-  sun: showOnce("h3-morning", 0, 4.6, {shake: 0, dust: 0.1, fog: 0.2, lamp: 0.2}),
-  sunstill: showPhoto("morning", {shake: 0, dust: 0.1, fog: 0.2, lamp: 0.2, viewList: [{rest: [0.5, 0.52, 1.02], push: 0.1}], tall: [{rest: [0.5, 0.52, 1.0], push: 0.07}]}),
-};
+  sun: showOnce("h3-morning", 0, 4.6, {shake: 0, dust: 0.1, fog: 0.2, lamp: 0.2}),};
 
 export async function buildMoonriver({renderer, song}) {
   const pictures = await loadPictures("moonriver", PLACE_LIST, ATHLETE_DICT);
