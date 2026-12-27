@@ -1,7 +1,8 @@
 // A sport film of real looking photos and short moving scenes: a broad woman of about forty learns to skate in a huge concrete bowl at night. She falls, gets up
 // and drops in from the highest edge again. In the bridge ("Down again, up again") she kneels on the ground beside her board and stands up, and after the last
 // chorus she stands on the edge in the first light and holds her board over her head. She is never seen falling.
-// The six rows of lamps in the curved wall are the equalizer: the deep sounds stand in the middle, the high ones at both sides, and their light climbs.
+// The rows of lamps in the floor are the equalizer: they run from the far wall towards us, each row is a sound of its own, the deep ones in the middle, and its
+// light comes the nearer the louder the sound is.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
@@ -9,7 +10,9 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/skatebowl-pictures.js";
 import {SCENE_DICT} from "../kit/skatebowl-scenes.js";
 
 // Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
-const {lane, rush, floor} = showLane({place: "bowl-dark", lit: "bowl-lights", seats: [0.28, 0.92, 1], horizon: 0.28, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
+const {lane, rush, floor} = showLane({place: "bowl-dark", lit: "bowl-lights", seats: [0, 0.66, 1], isLanes: true, horizon: 0.66, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6},
+                                     {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.42, 1.5], push: 0.18, roll: 0.03}, {rest: [0.44, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                             tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.43, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   bowl: lane, rush: {...rush, way: 1.0}, floor,
   // from the highest edge down the wall: the floor rushes up to us

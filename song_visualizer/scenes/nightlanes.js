@@ -1,7 +1,7 @@
 // A sport film of real looking photos and short moving scenes: a big strong swimmer of about forty-four is alone in an old swimming hall at night and swims one
 // lane after the other. In "Not now! Not now!" she hangs at the edge, raises her head and goes on, and in the first morning light she stands in the water with both arms up.
-// The round lamps are the equalizer, in two pictures: under water along the pool, where the deep sounds shine near us and the high ones far off, and on the
-// galleries of the hall, where the light climbs from the deep sounds in the middle.
+// The round lamps are the equalizer, in two pictures: in rows on the floor of the pool, where each row is a sound of its own and its light runs towards us, and
+// on the galleries of the hall, where the light climbs from the deep sounds in the middle.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
@@ -9,7 +9,9 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/nightlanes-pictures.js";
 import {SCENE_DICT} from "../kit/nightlanes-scenes.js";
 
 // Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
-const {lane: pool, rush, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.5, vanish: 0.5, dust: 0.45, fog: 0.2, lamp: 0.6});
+const {lane: pool, rush, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 0.66, 1], isLanes: true, horizon: 0.66, vanish: 0.5, dust: 0.3, fog: 0.25, lamp: 0.6},
+                                           {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.42, 1.5], push: 0.18, roll: 0.03}, {rest: [0.44, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                                   tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.43, 1.3], push: 0.14, roll: 0.02}]}});
 const {lane: hall} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0.25, 0.95, 1], horizon: 0.2, vanish: 0.5, dust: 0.2, fog: 0.3, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.58, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.57, 1.3], push: 0.14, roll: 0.02}]}});
