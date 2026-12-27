@@ -42,8 +42,9 @@ const SHOT_DICT = {
   // her forehead sinks and she stares at us from under her eyebrows
   facerage: {scene: "h3-face", play: {path: [[0, 1.6], [1, 4.75]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.06], push: 0.25}], tall: [{rest: [0.52, 1, 1.0], push: 0.12}]},
   // "Bell rings / I'm on my feet"
-  down: {scene: "h3-knee", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  rise: {scene: "h3-knee", play: {path: [[0, 0.6], [1, 2.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.003, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.02}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.02}]},
+  // she breathes on her knees, then sets one foot and pushes herself up; it ends at 2.9, since the frame cuts her head while she stands up
+  down: {scene: "h3-knee", play: {path: [[0, 0], [1, 1.3]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.52, 1, 1.02], push: 0.12}], tall: [{rest: [0.52, 1, 1.0], push: 0.07}]},
+  rise: {scene: "h3-knee", play: {path: [[0, 1.2], [1, 2.88]], isWhole: true}, isTopHeld: true, dust: 0.4, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.52, 1, 1.0], push: 0.02}]},
   roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
 };
