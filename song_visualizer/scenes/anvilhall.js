@@ -8,11 +8,11 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/anvilhall-pictures.js";
 import {SCENE_DICT} from "../kit/anvilhall-scenes.js";
 import {smooth} from "../kit/song.js";
 
-// Where things lie, in shares of the picture, 0,0 its lower left corner; guesses until the pictures are drawn
-const AISLE = {place: "aisle-dark", lit: "aisle-lights", seats: [0, 1, 1], depth: [0.6, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.4, fog: 0.25, lamp: 0.6};
+// Where things lie, in shares of the picture, 0,0 its lower left corner, measured on the two places: six furnaces on each side run to one point
+const AISLE = {place: "aisle-dark", lit: "aisle-lights", seats: [0, 1, 1], depth: [0.85, 0.2], horizon: 0.36, vanish: 0.51, dust: 0.4, fog: 0.25, lamp: 0.6};
 const SHOT_DICT = {
   // the wall that plays the song
-  wall: {place: "wall-dark", lit: "wall-lights", seats: [0.2, 0.9, 1], horizon: 0.1, vanish: 0.5, dust: 0.5, fog: 0.2, lamp: 0.6, poseList: [], bounce: 0, shake: 0.006,
+  wall: {place: "wall-dark", lit: "wall-lights", seats: [0.22, 0.78, 1], horizon: 0.1, vanish: 0.5, dust: 0.5, fog: 0.2, lamp: 0.6, poseList: [], bounce: 0, shake: 0.006,
          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.38, 0.58, 1.5], push: 0.1, slide: 0.12, roll: 0.03}, {rest: [0.62, 0.45, 1.35], push: 0.12, slide: -0.1, roll: -0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.4, 0.55, 1.2], push: 0.08, slide: 0.14, roll: 0.03}]},
   // the aisle whose furnaces play it, and the same aisle rushing under us
@@ -48,8 +48,8 @@ const SHOT_DICT = {
   roaring: {scene: "h3-roar", play: {path: [[0, 0.5], [0.2, 1.0], [1, 3.8]], isWhole: true}, isTopHeld: true, dust: 0.8, shake: 0.011, lampFlash: 0.6, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.04], push: 0.12}, {rest: [0.5, 1, 1.6], push: 0.12}],
             tall: [{rest: [0.5, 1, 1.02], push: 0.06}, {rest: [0.5, 1, 1.35], push: 0.08}]},
   // he kneels and breathes; then he raises his head and looks at us
-  kneeling: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.8]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  rising: {scene: "h3-rise", play: {path: [[0, 1.8], [1, 4.4]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.56, 1.25], push: 0.16}], tall: [{rest: [0.5, 0.55, 1.1], push: 0.1}]},
+  kneeling: {scene: "h3-rise", play: {path: [[0, 0], [1, 2.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
+  rising: {scene: "h3-rise", play: {path: [[0, 2.1], [0.6, 3.4], [1, 4.6]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.25], push: 0.2}], tall: [{rest: [0.5, 1, 1.1], push: 0.12}]},
 };
 
 export async function buildAnvilhall({renderer, song}) {
