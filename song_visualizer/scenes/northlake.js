@@ -1,7 +1,7 @@
 // A sport film of real looking photos and short moving scenes: a man runs alone at night over a frozen lake that is black as glass.
 // The northern lights are the equalizer: the sky is dark, and each part of it burns green and violet from the hills upwards as high as its own sound is loud.
-// On every drop the whole sky lights up at once. His breath glows like fire ("Breathe in ice, breathe out fire"), and his fist splits the ice.
-// In the breakdown ("Aren't you cold?" "I was. Then I started") he stands small under the dark sky, seen from behind.
+// On every drop the whole sky lights up at once, and his fist splits the ice.
+// In the breakdown ("Aren't you cold?" "I was. Then I started") he stands small under the dark sky, and the camera flies from his back to his face.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/northlake-pictures.js";
@@ -18,11 +18,10 @@ const SHOT_DICT = {
   rush: {...LAKE, travel: "along", way: 0.9, poseList: [], bounce: 0, shake: 0.007, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.16}, {rest: [0.5, 0.42, 1.35], push: 0.18, roll: -0.05}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.12}, {rest: [0.5, 0.46, 1.2], push: 0.12, roll: -0.04}]},
   // the last picture: the empty lake under a burning sky, with the name on the black ice
   floor: {...LAKE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  // from above: the black lake with its cracks between the mountains, and he is a small figure on it. The picture stands still, so it is shown for a moment only
-  far: {place: "far", horizon: 0.63, vanish: 0.5, poseList: [], bounce: 0, shake: 0.003, dust: 0.3, fog: 0.15, lamp: 0.4,
-        viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
-  stand: {place: "stand", horizon: 0.43, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.25, fog: 0.3, lamp: 0.4,
-          viewList: [{rest: [0.5, 0.5, 1.02], push: 0.22}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.16}]},
+  // time stops in the middle of a step, and the camera flies all the way round him
+  circle: {scene: "h3-circle", play: {path: [[0, 0.25], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  // he stands and waits, and the camera flies from his back to his face
+  stand: {scene: "h3-stand", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.25, fog: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
   front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.66, 1.45], push: 0.08, roll: 0.03}],
@@ -53,19 +52,19 @@ export async function buildNorthlake({renderer, song}) {
   fill(0, at.voice, 8, ["lake:0", "stand"]);
   // "Breathe in ice, breathe out fire"
   fill(at.voice, at.drop1, 8, ["breath", "facerage"]);
-  fill(at.drop1, at.verse1, 4, ["front:0", "lake", "away", "rush", "crack", "front", "lake", "roaring", "far", "away", "rush", "breath"]);
+  fill(at.drop1, at.verse1, 4, ["front:0", "lake", "away", "rush", "crack", "front", "lake", "roaring", "lake", "away", "rush", "breath"]);
   // "Minus eleven, the lake is glass"
   fill(at.verse1, at.drop2, 6, ["rush", "facealive", "away", "breath", "lake", "facealive"]);
   fill(at.drop2, at.verse2, 4, ["crack", "lake", "front", "roaring", "rush", "away", "lake", "front"]);
   // "Summer runners are home in bed", then "One set of footprints out in the snow"
-  fill(at.verse2, at.kick, 8, ["facealive", "far"]);
+  fill(at.verse2, at.kick, 8, ["circle", "facealive"]);
   fill(at.kick, at.drop3, 5, ["away", "lake", "front", "facerage"]);
   fill(at.drop3, at.ask, 4, ["roaring", "lake", "front", "crack", "away", "rush", "lake", "breath"]);
   // "Aren't you cold?" "I was" "Then I started"
   fill(at.ask, at.wake, 99, ["stand"]);
   fill(at.wake, at.drop4, 8, ["breath", "facerage"]);
   fill(at.drop4, at.turn1, 4, ["front:0", "lake", "crack", "rush", "roaring", "away", "lake"]);
-  fill(at.turn1, at.gap1, 4, ["front", "breath", "lake", "far", "rush", "away", "roaring"]);
+  fill(at.turn1, at.gap1, 4, ["front", "circle/8", "lake", "rush", "away", "roaring"]);
   fill(at.gap1, at.drop5, 99, ["facerage"]);
   fill(at.drop5, at.gap2, 3, ["crack/4", "lake", "front", "roaring", "rush", "away", "lake"]);
   fill(at.gap2, at.drop6, 99, ["breath"]);
