@@ -23,7 +23,7 @@ const SHOT_DICT = {
   // he stands and waits, and the camera flies from his back to his face: the clip was filmed the other way round and plays backwards
   stand: {scene: "h3-wait", play: {path: [[0, 4.7], [1, 0.1]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.25, fog: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
 
-  // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
+  // the moving scenes from MiniMax H3; the seconds are read off the clips
   // six steps, from one footfall to the same one again, two thirds of a second each: a foot lands on every beat, on every second one where the song is quiet
   front: {scene: "h3-front", play: {path: [[0, 0.083], [6, 4.083]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
           tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.25], push: 0.07}]},
@@ -36,8 +36,9 @@ const SHOT_DICT = {
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.25, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "h3-face", play: {path: [[0, 0.9], [1, 3.6]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
-  roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
-            tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
+  // he shouts while he runs at us: eight steps, half a second each
+  roaring: {scene: "h3-shout", play: {path: [[0, 0.54], [8, 4.54]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
+            tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.05}]},
   // he lifts his fist and strikes on the second beat: the cracks run out to all sides
   crack: {scene: "h3-crack", play: {path: [[0, 0.75], [1, 1.75], [4, 3.6]], isWhole: true}, dust: 0.7, shake: 0.012, lampFlash: 0.5, lamp: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.4, 1.35], push: 0.1, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.45, 1.15], push: 0.06, roll: 0.03}]},
