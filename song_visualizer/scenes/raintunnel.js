@@ -28,8 +28,9 @@ const SHOT_DICT = {
   // eight steps, a foot lands on every beat, on every half one where the song is fast; after second 3.15 a road sign comes into the picture
   front: {scene: "h3-front", play: {path: [[0, 0.333], [8, 3.146]], paces: [1, 2]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.04], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
           tall: [{rest: [0.5, 1, 1.0], push: 0.04}, {rest: [0.5, 1, 1.25], push: 0.06}]},
-  away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.06, roll: -0.04}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
+  // ten steps, from one landing of her right foot to the same one again, while she runs into the tunnel
+  away: {scene: "h3-away", play: {path: [[0, 0.662], [10, 4.12]], paces: [1, 2]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.35], push: 0.06}],
+         tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.2], push: 0.05}]},
   // six steps from one footfall to the same one again
   rain: {scene: "h3-rain", play: {path: [[0, 0.375], [6, 4.104]], paces: [1, 2]}, isTopHeld: true, dust: 0.5, fog: 0.15, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 1, 1.03], push: 0.08}, {rest: [0.49, 1, 1.35], push: 0.08}],
          tall: [{rest: [0.49, 1, 1.0], push: 0.06}, {rest: [0.49, 1, 1.2], push: 0.06}]},
@@ -44,8 +45,8 @@ const SHOT_DICT = {
   // she hangs over her knees and breathes; then she raises her head and stares at us. After second 2.9 her head leaves the picture
   bent: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.0]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.25, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
   rising: {scene: "h3-rise", play: {path: [[0, 1.0], [1, 2.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.03], push: 0.12}], tall: [{rest: [0.5, 1, 1.0], push: 0.08}]},
-  // the clip shows her lower her arms: backwards she throws them up into the first sun
-  winning: {scene: "h3-win", play: {path: [[0, 3.6], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.15, shake: 0.004, lamp: 0.5, lampFlash: 0.3, viewList: [{rest: [0.5, 0.52, 1.02], push: 0.1}], tall: [{rest: [0.5, 0.52, 1.0], push: 0.06}]},
+  // both arms up in the first sun: she opens her eyes and smiles at us
+  winning: {scene: "h3-win", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, fog: 0.15, shake: 0.004, lamp: 0.5, lampFlash: 0.3, viewList: [{rest: [0.5, 1, 1.0], push: 0.08}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
 };
 
 export async function buildRaintunnel({renderer, song}) {
