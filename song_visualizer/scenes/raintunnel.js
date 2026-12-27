@@ -41,9 +41,9 @@ const SHOT_DICT = {
               tall: [{rest: [0.52, 1, 1.02], push: 0.06}, {rest: [0.52, 1, 1.2], push: 0.06}]},
   // she lowers her forehead and stares while we come closer
   facerage: {scene: "h3-face", play: {path: [[0, 0.9], [1, 4.0]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.06], push: 0.25}], tall: [{rest: [0.52, 1, 1.02], push: 0.12}]},
-  // she hangs over her knees and breathes; then she raises her head and stands up
-  bent: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.7]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.25, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  rising: {scene: "h3-rise", play: {path: [[0, 1.7], [1, 4.5]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.54, 1.08], push: 0.12}], tall: [{rest: [0.5, 0.53, 1.0], push: 0.08}]},
+  // she hangs over her knees and breathes; then she raises her head and stares at us. After second 2.9 her head leaves the picture
+  bent: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.0]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.25, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
+  rising: {scene: "h3-rise", play: {path: [[0, 1.0], [1, 2.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.03], push: 0.12}], tall: [{rest: [0.5, 1, 1.0], push: 0.08}]},
   // the clip shows her lower her arms: backwards she throws them up into the first sun
   winning: {scene: "h3-win", play: {path: [[0, 3.6], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.15, shake: 0.004, lamp: 0.5, lampFlash: 0.3, viewList: [{rest: [0.5, 0.52, 1.02], push: 0.1}], tall: [{rest: [0.5, 0.52, 1.0], push: 0.06}]},
 };
