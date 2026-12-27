@@ -43,13 +43,13 @@ export async function buildLastlamps({renderer, song}) {
   // "Who's that? Who's that? Still on track!"
   fill(at.who1, at.chorus1, 5, ["facerage", "street", "run", "rush"]);
   fill(at.chorus1, at.riff, 4, ["jumping:0", "square", "roaring", "rush", "run", "street", "jumping", "square"]);
-  fill(at.riff, at.verse2, 4, ["away", "street:1", "run"]);
+  fill(at.riff, at.verse2, 4, ["away", "run", "street:1"]);
   // "You don't need gold to be feeling fine"
   fill(at.verse2, at.who2, 5, ["street:0", "circle/6", "run", "square"]);
   fill(at.who2, at.chorus2, 5, ["facerage", "rush", "run", "street"]);
   fill(at.chorus2, at.solo, 4, ["jumping:0", "square", "run", "rush", "roaring", "street", "away", "square"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 4, ["square:0", "jumping", "street:1", "run", "square:1"]);
+  fill(at.solo, at.high, 4, ["street:1", "jumping", "square:0", "run", "square:1"]);
   fill(at.high, at.ask, 3, ["rush", "jumping", "street", "away", "square", "run"]);
   // "Who finished? I finished!", only drums and voice
   fill(at.ask, at.loud, 5, ["facealive", "street:0", "facerage"]);

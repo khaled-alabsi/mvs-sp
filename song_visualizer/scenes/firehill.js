@@ -51,7 +51,7 @@ export async function buildFirehill({renderer, song}) {
   fill(at.chorus2, at.solo, 5, ["roaring", "hill", "climb", "rush", "legs", "hill", "away", "climb"]);
   // the guitar alone in front: the fires play it
   fill(at.solo, at.high, 5, ["hill:0", "rush", "climb", "road:1", "legs", "hill:1", "away", "road", "climb", "hill:2"]);
-  fill(at.high, at.tree, 4, ["away", "hill:2", "rush:1", "climb", "road", "legs"]);
+  fill(at.high, at.tree, 4, ["road", "hill:2", "rush:1", "climb", "away", "legs"]);
   // "To the tree, to the sign, to the top!", only drums and voice
   fill(at.tree, at.top, 5, ["pushing", "facerage"]);
   fill(at.top, at.chorus3, 5, ["climb:0", "hill:0"]);

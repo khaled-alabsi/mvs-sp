@@ -47,7 +47,7 @@ export async function buildSkatebowl({renderer, song}) {
   // "One more! One more! Shake it off!"
   fill(at.shout1, at.chorus1, 5, ["facerage", "rush"]);
   fill(at.chorus1, at.riff, 4, ["ride:0", "bowl", "roaring", "rush", "away", "bowl", "carve", "lip"]);
-  fill(at.riff, at.verse2, 3, ["bowl:1", "ride", "rush:1", "carve"]);
+  fill(at.riff, at.verse2, 3, ["carve", "ride", "rush:1", "bowl:1"]);
   // "The kids all laughed when I hit the wall"
   fill(at.verse2, at.shout2, 5, ["facealive", "away", "bowl", "ride", "circle/6", "lip", "carve"]);
   fill(at.shout2, at.chorus2, 5, ["facerage", "rush"]);

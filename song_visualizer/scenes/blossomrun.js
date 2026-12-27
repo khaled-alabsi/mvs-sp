@@ -49,7 +49,7 @@ export async function buildBlossomrun({renderer, song}) {
   fill(at.chorus2, at.solo, 4, ["roaring", "avenue", "run", "garden", "rush", "away", "legs", "avenue", "passing"]);
   // the guitar alone in front: the lanterns play it
   fill(at.solo, at.high, 5, ["garden:0", "run", "avenue:1", "legs", "rush", "away"]);
-  fill(at.high, at.ask, 3, ["garden:1", "run", "rush:1", "legs", "avenue", "away"]);
+  fill(at.high, at.ask, 3, ["rush:1", "run", "garden:1", "legs", "avenue", "away"]);
   // "Too old? No! Too late? No!", only drums and voice, and "Go!"
   fill(at.ask, at.go, 5, ["facealive", "avenue:0", "facerage/99"]);
   fill(at.go, at.chorus3, 99, ["passing"]);

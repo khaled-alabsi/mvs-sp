@@ -42,12 +42,12 @@ export async function buildParkdecks({renderer, song}) {
   // "I spilled my coffee, I missed my bus"
   fill(at.verse1, at.out1, 5, ["facealive", "tower:0", "run", "away"]);
   // "Get out! Get out! Out of the chair!"
-  fill(at.out1, at.chorus1, 5, ["facerage", "deck", "run", "legs"]);
-  fill(at.chorus1, at.verse2, 4, ["run:0", "tower", "roaring", "rush", "legs", "away", "deck", "run"]);
+  fill(at.out1, at.chorus1, 5, ["facerage", "run", "deck", "legs"]);
+  fill(at.chorus1, at.verse2, 4, ["run:0", "tower", "roaring", "rush", "away", "legs", "deck", "run"]);
   // "I ran till the voice in my head went still"
   fill(at.verse2, at.out2, 5, ["away", "deck", "circle/6", "tower"]);
   fill(at.out2, at.chorus2, 5, ["facerage", "rush", "legs", "deck"]);
-  fill(at.chorus2, at.solo, 4, ["roaring", "tower", "run", "rush", "away", "deck", "legs", "tower"]);
+  fill(at.chorus2, at.solo, 4, ["roaring", "tower", "run", "rush", "deck", "away", "legs", "tower"]);
   // the guitar alone in front: the tubes play it
   fill(at.solo, at.high, 5, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
   fill(at.high, at.breathe, 4, ["tower:1", "rush:1", "run", "deck:1", "legs", "tower:2", "away"]);
