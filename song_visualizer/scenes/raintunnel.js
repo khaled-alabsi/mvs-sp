@@ -19,8 +19,8 @@ const SHOT_DICT = {
   // the last picture: the empty tunnel, every ring burning, with the name on the road
   floor: {...TUNNEL, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.3], tallPaintSpot: [2.15, 1.4, 1.0], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
   // the coast road runs to the glowing mouth of the tunnel
-  coast: {place: "coast", travel: "along", way: 0.7, horizon: 0.45, vanish: 0.5, poseList: [], bounce: 0, shake: 0.006, dust: 0.5, fog: 0.35, lamp: 0.8,
-          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.5, 0.47, 1.5], push: 0.25, roll: 0.04}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.16}, {rest: [0.5, 0.47, 1.3], push: 0.18, roll: 0.03}]},
+  coast: {place: "coast", travel: "along", way: 0.7, horizon: 0.49, vanish: 0.65, poseList: [], bounce: 0, shake: 0.006, dust: 0.5, fog: 0.35, lamp: 0.8,
+          viewList: [{rest: [0.52, 0.5, 1.03], push: 0.2}, {rest: [0.62, 0.49, 1.5], push: 0.25, roll: 0.04}], tall: [{rest: [0.62, 0.5, 1.0], push: 0.16}, {rest: [0.64, 0.49, 1.3], push: 0.18, roll: 0.03}]},
   // the road along the cliffs, and she is small on it. The picture stands still, so it is shown for a moment only
   far: {place: "far", horizon: 0.6, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.5, fog: 0.35, lamp: 0.4, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
 
