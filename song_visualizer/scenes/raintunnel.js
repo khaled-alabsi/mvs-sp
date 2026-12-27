@@ -56,17 +56,17 @@ export async function buildRaintunnel({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("raintunnel", SCENE_DICT), airColour: [1, 0.72, 0.42], edgeColour: [0.5, 0.42, 0.32]});
   const cutter = buildCutter(film.beatList), {findBeat, fill} = cutter;
 
-  // 1. The song's own turns, from its loudness bar by bar and its score. It has 194 beats a minute, so eight beats are 2.5 seconds
+  // 1. The song's own turns, from its loudness bar by bar and its score. It has 194 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
   const at = Object.fromEntries(Object.entries({full: 4.95, verse1: 19.79, shout1: 35.88, chorus1: 40.82, verse2: 64.33, shout2: 85.36, chorus2: 92.78, solo: 115.05, high: 122.47, bridge: 132.37, go: 138.56, chorus3: 144.74, last: 154.64,
     out: 169.48, end: 175.67}).map(([name, t]) => [name, findBeat(t)]));
   fill(0, at.full, 8, ["coast:0", "facealive"]);
   fill(at.full, at.verse1, 6, ["rain", "tunnel", "front", "coast", "away", "tunnel"]);
   // "My shoes are wet and my knees are blue"
-  fill(at.verse1, at.shout1, 8, ["rain", "coast", "away", "swing/12", "front", "rain"]);
+  fill(at.verse1, at.shout1, 8, ["rain/4", "coast/4", "away/6", "swing/6", "front/6"]);
   // "Hey! Hey! Don't sit down!"
   fill(at.shout1, at.chorus1, 8, ["facerage", "coast:1"]);
   fill(at.chorus1, at.verse2, 6, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel", "front", "rain"]);
-  fill(at.verse2, at.shout2, 8, ["rain", "facealive", "tunnel", "front", "circle/12", "coast", "away"]);
+  fill(at.verse2, at.shout2, 8, ["rain/6", "facealive/4", "tunnel/6", "front/6", "circle/6", "away/6"]);
   fill(at.shout2, at.chorus2, 8, ["facerage", "rush", "rain"]);
   fill(at.chorus2, at.solo, 6, ["laughing", "tunnel", "front", "away", "rush", "rain", "tunnel", "front"]);
   // the guitar alone in front: the tunnel plays it
