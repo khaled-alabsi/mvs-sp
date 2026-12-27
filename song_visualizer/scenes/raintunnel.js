@@ -46,7 +46,7 @@ const SHOT_DICT = {
   bent: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.0]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.25, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
   rising: {scene: "h3-rise", play: {path: [[0, 1.0], [1, 2.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.03], push: 0.12}], tall: [{rest: [0.5, 1, 1.0], push: 0.08}]},
   // both arms up in the first sun: she opens her eyes and smiles at us
-  winning: {scene: "h3-win", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, fog: 0.15, shake: 0.004, lamp: 0.5, lampFlash: 0.3, viewList: [{rest: [0.5, 1, 1.0], push: 0.08}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  winning: {scene: "h3-win", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, fog: 0.15, shake: 0.004, lamp: 0.5, lampFlash: 0.3, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
 };
 
 export async function buildRaintunnel({renderer, song}) {

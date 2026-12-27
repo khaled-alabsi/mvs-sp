@@ -6,7 +6,7 @@ import {buildAthlete} from "./sportfilm-athlete.js";
 import {BARS, buildPlace} from "./sportfilm-place.js";
 import {buildMovingScene, findSceneTime} from "./sportfilm-scene.js";
 import {PICTURE_SHAPE, buildViewUniforms} from "./sportfilm-view.js";
-import {clamp, countPacedBeats, mix} from "./song.js";
+import {clamp, countPacedBeats, findBeatShare, mix} from "./song.js";
 import {buildStage} from "./stage.js";
 
 const LOW_SHARE = 0.03, HIGH_SHARE = 0.86;      // the part of the sounds the beams show, from the kick to the hats
@@ -112,7 +112,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
 
     // 1. The beat, and the pose that stands now
     const beatPlace = Math.max(0, beatList.findLastIndex((beat) => beat <= t)), step = (beatList[beatPlace + 1] ?? t + 0.4) - beatList[beatPlace];
-    const beatShare = beatPlace + clamp((t - beatList[beatPlace]) / step);
+    const beatShare = findBeatShare(beatList, t);
     const poseBeats = shot.poseBeats ?? 1, count = Math.floor(beatShare / poseBeats + 1e-6), sinceBeats = beatShare - count * poseBeats;
     const pose = poseList[count % (poseList.length || 1)], before = age > sinceBeats * step ? poseList[(count + poseList.length - 1) % (poseList.length || 1)] : null;
     const stepShare = (beatShare * (shot.stepsABeat ?? 1)) % 1, lift = Math.sin(Math.PI * stepShare) * (shot.bounce ?? 0);
@@ -131,9 +131,11 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     const turning = 1 - Math.exp(-sinceBeats * step * 60), turned = count % 2 ? turning : 1 - turning;
     // a moving scene covers the photo; it starts anew at each cut, and a cut lies on a beat
     const scene = movingDict[(isTall ? shot.tallScene : null) ?? shot.scene], cutBeat = beatList.findLastIndex((beat) => beat <= cut.from + 0.02), nextBeat = beatList.findLastIndex((beat) => beat <= cut.to + 0.02);
-    const play = (isTall ? shot.tallPlay : null) ?? shot.play ?? {}, fromBeat = Math.max(0, cutBeat), passed = beatShare - fromBeat;
+    // the moments that are smeared into one frame all show the clip's picture of the frame's own time: two of them over each other are two faces
+    const filmTime = Math.max(now.frameTime ?? t, cut.from), fromBeat = Math.max(0, cutBeat), passed = findBeatShare(beatList, filmTime) - fromBeat;
+    const play = (isTall ? shot.tallPlay : null) ?? shot.play ?? {};
     const paced = play.paces ? countPacedBeats(fastList, fromBeat, passed, play.paces) : {count: passed, pace: 1};
-    moving.show({scene, second: scene ? findSceneTime(play, paced.count, age, Math.max(1, nextBeat - fromBeat)) : 0, isSoft: play.isSoft || paced.pace < 1, light: lit, kick: strike * (shot.lamp ?? 1), tint: shot.tint});
+    moving.show({scene, second: scene ? findSceneTime(play, paced.count, filmTime - cut.from, Math.max(1, nextBeat - fromBeat)) : 0, isSoft: play.isSoft || paced.pace < 1, light: lit, kick: strike * (shot.lamp ?? 1), tint: shot.tint});
     place.visible = !scene;
     if (!scene) place.show({picture: placeDict[(isTall ? shot.tallPlace : null) ?? shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot, paintGlow: shot.paintGlow});

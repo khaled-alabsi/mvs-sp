@@ -20,7 +20,16 @@ export const smooth = (low, high, value) => {
 };
 const average = (list, from, to) => list.slice(from, to).reduce((sum, value) => sum + value, 0) / (to - from);
 
-const FLAT_RANGE = 0.08;     // a song whose loud and quiet beats differ by less than this has no quiet part (measured on the sport songs)
+const LAST_BEAT_S = 0.4;     // the length of the last beat, which no other one ends
+
+// The beat that sounds at a moment, counted from 0, and in its fraction how far it has gone
+export function findBeatShare(beatList, t) {
+  const place = Math.max(0, beatList.findLastIndex((beat) => beat <= t)), next = beatList[place + 1] ?? beatList[place] + LAST_BEAT_S;
+
+  return place + clamp((t - beatList[place]) / (next - beatList[place]));
+}
+
+const FLAT_RANGE = 0.08;    // a song whose loud and quiet beats differ by less than this has no quiet part (measured on the sport songs)
 
 // How far a clip has gone `beats` beats after the cut on beat `fromBeat`, counted in beats of the clip: on a fast beat of the song (`fastList`, from
 // Song.findFastBeats) it goes on by `loud`, on every other one by `quiet`. A step that has begun ends at its own pace, so every step still lands on a beat

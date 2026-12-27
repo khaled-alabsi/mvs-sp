@@ -207,6 +207,31 @@ def test_a_runner_gets_faster_on_the_beat_where_the_song_does_defect():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_filmed_runner_has_one_face_in_a_smeared_frame_defect():
+    # Defect: every second or third frame of a filmed run showed two faces laid over each other, since the moments that are smeared into one frame
+    # each took another picture of the clip.
+    # Fix: every moment of a frame knows the time the frame begins, and the clip's picture is taken by that time.
+    page_text = (config.PLAYBOOK_ROOT / "song_visualizer" / "visualizer_page.html").read_text(encoding="utf-8")
+    visualizer_text = re.search(r"(window\.visualizer = \{.*?\n\};)", page_text, re.DOTALL)[1]
+    moment_list = _run_in_node(f"""
+        const momentList = [], FLASH_S = 1, blend = {{canvas: {{style: {{}}}}, drawImage() {{}}}}, renderer = {{}}, window = {{}};
+        const document = {{getElementById: () => ({{style: {{}}}})}}, song = {{at: () => ({{}})}}, shotList = [{{t: 0, scene: "run"}}];
+        const sceneDict = {{run: {{draw: (t, now) => momentList.push([t, now.frameTime])}}}};
+        {visualizer_text}
+        window.visualizer.drawSmeared(2, 0.5, 2);
+        window.visualizer.draw(3);
+        console.log(JSON.stringify(momentList));""")
+    assert moment_list == [[2, 2], [2.25, 2], [3, 3]]
+
+    beat_list = _run_in_node("""
+        import {findBeatShare} from "./song.js";
+        console.log(JSON.stringify([0, 0.25, 0.5, 1.4].map((t) => findBeatShare([0, 0.5, 1], t))));""")
+    assert beat_list == [0, 0.5, 1, 3]
+    film_text = (config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "sportfilm-film.js").read_text(encoding="utf-8")
+    assert "passed = findBeatShare(beatList, filmTime) - fromBeat" in film_text, "the clip's picture is not taken by the frame's own time"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_song_of_one_loudness_is_fast_throughout():
     fast_list = _run_in_node("""
         import {Song} from "./song.js";

@@ -246,14 +246,15 @@ window.visualizer = {
   drawSmeared(t, open, count) {
     blend.canvas.style.display = "block";
     for (let number = 0; number < count; number += 1) {
-      window.visualizer.draw(t + (open * number) / count);
+      window.visualizer.draw(t + (open * number) / count, t);
       blend.globalAlpha = 1 / (number + 1);
       blend.drawImage(renderer.domElement, 0, 0);
     }
   },
-  draw(t) {
+  // `frameTime`: when the frame begins that this moment is smeared into
+  draw(t, frameTime = t) {
     const shot = shotList.findLast((item) => item.t <= t) ?? shotList[0];
-    sceneDict[shot.scene].draw(t, song.at(t));
+    sceneDict[shot.scene].draw(t, {...song.at(t), frameTime});
     const age = t - shot.t;
     document.getElementById("flash").style.opacity = shot.t > 0 && age < FLASH_S ? 0.75 * (1 - age / FLASH_S) ** 2 : 0;
   },
