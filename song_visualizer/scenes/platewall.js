@@ -33,9 +33,9 @@ export async function buildPlatewall({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("platewall", SCENE_DICT), airColour: [1, 0.97, 0.9], edgeColour: [0.5, 0.5, 0.47]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its loudness bar by bar. It has 129 beats a minute, so four beats are 1.9 seconds
-  const at = findTurns(cutter, {rise: 9.3, drop1: 18.6, gap1: 31.63, verse1: 33.49, gap2: 46.51, drop2: 48.37, gap3: 61.4, drop3: 63.26, ask: 76.28, lift: 83.72, drop4: 93.02, gap4: 109.77, drop5: 111.63, gap5: 122.79, drop6: 126.51, low: 137.67, drop7: 143.26, gap6: 147.0,
-    drop8: 150.7, gap7: 161.86, last: 165.58, end: 171.16});
+  // The song's own turns, from its loudness bar by bar. It has 128.3 beats a minute, so four beats are 1.9 seconds
+  const at = findTurns(cutter, {rise: 9.35, drop1: 18.7, gap1: 31.8, verse1: 33.67, gap2: 46.76, drop2: 48.63, gap3: 61.73, drop3: 63.61, ask: 76.7, lift: 84.18, drop4: 93.53, gap4: 110.37, drop5: 112.24, gap5: 123.46, drop6: 127.2, low: 138.42, drop7: 144.04, gap6: 147.8,
+    drop8: 151.52, gap7: 162.74, last: 166.48, end: 172.09});
   fill(0, at.rise, 8, ["plates:0", "chalk/4", "grip"]);
   fill(at.rise, at.drop1, 8, ["facealive", "plates", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["squat", "plates", "roaring", "chalk", "plates", "hero"]);

@@ -29,9 +29,9 @@ export async function buildPassroad({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("passroad", SCENE_DICT), airColour: [0.9, 0.92, 1], edgeColour: [0.48, 0.45, 0.42]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its loudness bar by bar. It has 146 beats a minute, so four beats are 1.64 seconds
-  const at = findTurns(cutter, {rise: 8.22, drop1: 16.44, verse1: 23.01, high: 32.88, drop2: 42.74, gap1: 52.6, drop3: 55.89, gap2: 62.47, drop4: 69.04, verse2: 75.62, ask: 90.41, drop5: 101.92, gap3: 110.14, drop6: 111.78, gap4: 120.0, drop7: 121.64, low: 129.86,
-    drop8: 134.79, gap5: 149.59, drop9: 154.52, sun: 162.74, last: 167.67, end: 174.25});
+  // The song's own turns, from its loudness bar by bar. It has 145.1 beats a minute, so four beats are 1.65 seconds
+  const at = findTurns(cutter, {rise: 8.27, drop1: 16.54, verse1: 23.16, high: 33.08, drop2: 43.0, gap1: 52.93, drop3: 56.24, gap2: 62.85, drop4: 69.47, verse2: 76.09, ask: 90.97, drop5: 102.55, gap3: 109.17, drop6: 112.47, gap4: 119.09, drop7: 122.4, low: 129.01,
+    drop8: 135.63, gap5: 148.86, drop9: 155.48, sun: 162.09, last: 168.71, end: 175.33});
   fill(0, at.rise, 10, ["fork:0", "facealive"]);
   fill(at.rise, at.drop1, 8, ["road:0", "away", "facerage"]);
   fill(at.drop1, at.verse1, 4, ["climb", "road", "roaring", "rush"]);

@@ -33,9 +33,9 @@ export async function buildLastchair({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("lastchair", SCENE_DICT), airColour: [1, 0.9, 0.7], edgeColour: [0.5, 0.45, 0.36]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its loudness bar by bar. It has 128 beats a minute, so four beats are 1.9 seconds
-  const at = findTurns(cutter, {rise: 7.5, drop1: 15.0, verse1: 28.13, drop2: 45.0, gap1: 56.25, drop3: 60.0, gap2: 71.25, drop4: 75.0, verse2: 86.25, hit: 101.25, ask: 105.0, one: 112.5, again: 114.38, drop5: 120.0, gap3: 131.25, drop6: 135.0, gap4: 146.25,
-    drop7: 150.0, still: 161.25, drop8: 172.5, end: 176.25});
+  // The song's own turns, from its loudness bar by bar. It has 128.6 beats a minute, so four beats are 1.9 seconds
+  const at = findTurns(cutter, {rise: 7.47, drop1: 14.93, verse1: 28.0, drop2: 44.79, gap1: 55.99, drop3: 59.72, gap2: 70.92, drop4: 74.65, verse2: 85.85, hit: 100.78, ask: 104.51, one: 111.98, again: 113.85, drop5: 119.44, gap3: 130.64, drop6: 134.37, gap4: 145.57,
+    drop7: 149.3, still: 160.5, drop8: 171.7, end: 175.43});
   fill(0, at.rise, 8, ["chair:0", "screens"]);
   fill(at.rise, at.drop1, 8, ["bowing", "facerage"]);
   fill(at.drop1, at.verse1, 4, ["punch", "screens", "kick", "roaring", "screens", "kick"]);

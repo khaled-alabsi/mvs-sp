@@ -33,9 +33,9 @@ export async function buildHilllights({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("hilllights", SCENE_DICT), airColour: [1, 0.85, 0.6], edgeColour: [0.45, 0.44, 0.42]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its loudness bar by bar. It has 126 beats a minute, so four beats are 1.9 seconds
-  const at = findTurns(cutter, {rise: 15.24, drop1: 30.48, gap1: 41.9, drop2: 45.71, verse1: 57.14, one: 60.95, low: 64.76, drop3: 76.19, gap2: 87.62, drop4: 91.43, verse2: 102.86, ring: 118.1, alone: 125.71, wake: 131.43, drop5: 137.14, gap3: 148.57, drop6: 152.38, gap4: 163.81,
-    drop7: 167.62, end: 175.24});
+  // The song's own turns, from its loudness bar by bar. It has 126.3 beats a minute, so four beats are 1.9 seconds
+  const at = findTurns(cutter, {rise: 15.2, drop1: 30.41, gap1: 41.8, drop2: 45.6, verse1: 57.0, one: 60.81, low: 64.61, drop3: 76.01, gap2: 87.41, drop4: 91.21, verse2: 102.62, ring: 117.82, alone: 125.41, wake: 131.12, drop5: 136.81, gap3: 148.22, drop6: 152.02, gap4: 163.42,
+    drop7: 167.22, end: 174.82});
   // "Friday night and the phone lies still, lights of the party up on the hill"
   fill(0, at.rise, 8, ["hill:0", "sitting", "phone", "hill"]);
   fill(at.rise, at.drop1, 8, ["rising", "hill", "carry", "facerage"]);

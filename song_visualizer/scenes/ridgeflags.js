@@ -29,9 +29,9 @@ export async function buildRidgeflags({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("ridgeflags", SCENE_DICT), airColour: [1, 0.86, 0.62], edgeColour: [0.5, 0.46, 0.4]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its loudness bar by bar. It has 152 beats a minute, so four beats are 1.58 seconds
-  const at = findTurns(cutter, {rise: 4.74, drop1: 15.79, gap1: 26.84, drop2: 28.42, gap2: 39.47, drop3: 41.05, verse2: 52.11, hit: 66.32, calm: 67.89, drop4: 72.63, gap3: 83.68, drop5: 85.26, gap4: 96.32, drop6: 97.89, wait: 99.47, drop7: 104.21, turn: 115.26,
-    back: 123.16, beat: 127.89, drop8: 153.16, top: 167.37, end: 173.68});
+  // The song's own turns, from its loudness bar by bar. It has 152.7 beats a minute, so four beats are 1.57 seconds
+  const at = findTurns(cutter, {rise: 4.72, drop1: 15.72, gap1: 26.72, drop2: 28.29, gap2: 39.29, drop3: 40.86, verse2: 51.87, hit: 66.01, calm: 67.58, drop4: 72.3, gap3: 83.3, drop5: 84.87, gap4: 95.87, drop6: 97.45, wait: 99.02, drop7: 103.73, turn: 114.73,
+    back: 122.59, beat: 128.88, drop8: 154.03, top: 166.6, end: 172.89});
   fill(0, at.rise, 99, ["far"]);
   fill(at.rise, at.drop1, 8, ["facealive", "ridge:0", "lean", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["lean", "ridge", "roaring", "close", "ridge", "rush"]);
