@@ -46,7 +46,7 @@ const SHOT_DICT = {
   down: {scene: "h3-knee", play: {path: [[0, 0], [1, 1.3]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.52, 1, 1.02], push: 0.12}], tall: [{rest: [0.52, 1, 1.0], push: 0.07}]},
   rise: {scene: "h3-knee", play: {path: [[0, 1.2], [1, 2.88]], isWhole: true}, isTopHeld: true, dust: 0.4, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.52, 1, 1.0], push: 0.02}]},
   // she shouts while she boxes: four blows in two beats, left on the beat and right between two, and the clip looks the same at both ends of the loop
-  roaring: {scene: "h3-roar", play: {path: [[0, 1.08], [2, 2.08]]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.12}, {rest: [0.52, 1, 1.35], push: 0.1}],
+  roaring: {scene: "h3-roar", play: {path: [[0, 1.08], [2, 2.08]]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.52, 1, 1.12], push: 0.06}],
             tall: [{rest: [0.53, 1, 1.0], push: 0.06}, {rest: [0.53, 1, 1.12], push: 0.06}]},
 };
 
