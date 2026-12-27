@@ -11,11 +11,17 @@ import {buildStage} from "./stage.js";
 
 const LOW_SHARE = 0.03, HIGH_SHARE = 0.86;      // the part of the sounds the beams show, from the kick to the hats
 const POSE_SMEAR = {along: [0.004, 0.034], across: [0.05, 0.008], none: [0.004, 0.014]};      // the way limbs go when a pose changes, in shares of the picture
+const SCENE_NEAR = 0.86;                        // how much of the eye's way a moving scene goes along (sportfilm-scene.js)
+
+// Half of the picture's height that is seen at this closeness
+function findHalfHeight(zoom, frameShape) {
+  return (0.5 * Math.min(1, PICTURE_SHAPE / frameShape)) / zoom;
+}
 
 // A view's middle, moved just so far that its slide, its roll and the shake never look past the edge of a moving scene: past it only the last row of the clip goes on
 function keepInside({rest: [x, y, zoom], slide = 0, roll = 0}, frameShape) {
-  const near = 0.86, spare = 0.008, half = 0.5 * Math.min(1, PICTURE_SHAPE / frameShape) / zoom, lean = Math.abs(roll);
-  const halfWide = (half * (frameShape + lean)) / PICTURE_SHAPE + Math.abs(slide) * 0.5 * near + spare, halfHigh = half * (1 + frameShape * lean) + spare;
+  const spare = 0.008, half = findHalfHeight(zoom, frameShape), lean = Math.abs(roll);
+  const halfWide = (half * (frameShape + lean)) / PICTURE_SHAPE + Math.abs(slide) * 0.5 * SCENE_NEAR + spare, halfHigh = half * (1 + frameShape * lean) + spare;
   const hold = (place, room) => (room >= 0.5 ? 0.5 : clamp(place, room, 1 - room));
 
   return [hold(x, halfWide), hold(y, halfHigh), zoom];
@@ -71,6 +77,7 @@ function readBeams(song, t) {
 //   paintSpot                         where the name lies on the ground: [how far off it starts, how long, how wide]; the picture's lower edge is 0.5 / horizon off
 //   paintGlow                         how light the name's paint is where the ground is black (0.25 when it is left out)
 //   scene, play, tallScene            a moving scene in place of photo and athlete, and how it follows the beats (`findSceneTime`); another one for a tall frame
+//   isTopHeld                         a moving scene whose upper edge stays in the picture however close the eye comes: for a head that nearly touches it. Give its views no roll
 //   light, tint                       how bright the shot is, and how much [red, green, blue] of a moving scene stays: a clip filmed by day looks like night with them
 // `movingDict`: the moving scenes loadScenes gives. `airColour`: the light on dust, sand and in the lens; `edgeColour`: the light from behind on the athlete's edges, each [red, green, blue]
 export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, movingDict = {}, glow = 0.32, airColour = [1, 0.5, 0.17], edgeColour = [1, 0.45, 0.12]}) {
@@ -99,8 +106,10 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
 
     // 2. The eye: it jumps in at a cut and settles, pushes in slowly, and every kick throws it
     const punch = 0.13 * Math.exp(-age * 9), shake = (strike * (shot.shake ?? 0.004) + storm * 0.0035) * (1 - slow);
-    view.rest.value.set(...(shot.scene ? keepInside(eye, size.x / size.y) : eye.rest));
-    view.drift.value.set((eye.slide ?? 0) * (share - 0.5) + Math.sin(t * 61) * shake + Math.sin(t * 0.7) * 0.003, Math.cos(t * 73) * shake + Math.sin(t * 0.9) * 0.002, (eye.push ?? 0.08) * share + punch + strike * 0.018 + 0.004);
+    const isTopHeld = shot.scene && shot.isTopHeld, [x, y, zoom] = eye.rest, closer = (eye.push ?? 0.08) * share + punch + strike * 0.018 + 0.004;
+    const rise = isTopHeld ? (findHalfHeight(zoom, size.x / size.y) * (1 - 1 / (1 + closer * SCENE_NEAR))) / SCENE_NEAR : 0;       // as much as the push takes off the upper edge
+    view.rest.value.set(...(shot.scene ? keepInside({...eye, rest: [x, isTopHeld ? 1 : y, zoom]}, size.x / size.y) : eye.rest));
+    view.drift.value.set((eye.slide ?? 0) * (share - 0.5) + Math.sin(t * 61) * shake + Math.sin(t * 0.7) * 0.003, Math.cos(t * 73) * shake + Math.sin(t * 0.9) * 0.002 + rise, closer);
     view.roll.value = (eye.roll ?? 0) * (1 - 0.5 * share) + Math.sin(t * 47) * shake * 1.5;
 
     // 3. The layers
