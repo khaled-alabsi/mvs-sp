@@ -21,8 +21,10 @@ const SHOT_DICT = {
   // the coast road runs to the glowing mouth of the tunnel
   coast: {place: "coast", travel: "along", way: 0.7, horizon: 0.49, vanish: 0.65, poseList: [], bounce: 0, shake: 0.006, dust: 0.5, fog: 0.35, lamp: 0.8,
           viewList: [{rest: [0.52, 0.5, 1.03], push: 0.2}, {rest: [0.62, 0.49, 1.5], push: 0.25, roll: 0.04}], tall: [{rest: [0.62, 0.5, 1.0], push: 0.16}, {rest: [0.64, 0.49, 1.3], push: 0.18, roll: 0.03}]},
-  // time stops in the middle of a step, and the camera flies all the way round her, from her face to her face
-  circle: {scene: "h3-circle", play: {path: [[0, 0.25], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  // her run gets slow, and the camera flies from her back to her face and round to her back again. After second 3.7 of the clip her legs stand still
+  swing: {scene: "h3-circle-far", play: {path: [[0, 0.1], [1, 3.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, lamp: 0.4, shake: 0.002, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  // her run gets slow once more, and the camera flies all the way round her, from her face to her face
+  circle: {scene: "h3-circle-slow", play: {path: [[0, 0.25], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
   // eight steps, a foot lands on every beat, on every half one where the song is fast; after second 3.15 a road sign comes into the picture
@@ -60,7 +62,7 @@ export async function buildRaintunnel({renderer, song}) {
   fill(0, at.full, 8, ["coast:0", "facealive"]);
   fill(at.full, at.verse1, 6, ["rain", "tunnel", "front", "coast", "away", "tunnel"]);
   // "My shoes are wet and my knees are blue"
-  fill(at.verse1, at.shout1, 8, ["rain", "coast", "front", "circle/12", "rain", "away"]);
+  fill(at.verse1, at.shout1, 8, ["rain", "coast", "away", "swing/12", "front", "rain"]);
   // "Hey! Hey! Don't sit down!"
   fill(at.shout1, at.chorus1, 8, ["facerage", "coast:1"]);
   fill(at.chorus1, at.verse2, 6, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel", "front", "rain"]);
