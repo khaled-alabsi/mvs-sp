@@ -22,12 +22,14 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.66, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
 
   // the moving scenes; the seconds are read off the clips
-  ropes: {scene: "h3-ropes", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.62, 1.45], push: 0.1, roll: 0.04}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.07, roll: 0.03}]},
-  side: {scene: "h3-side", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.44, 0.58, 1.4], push: 0.1, roll: -0.04}],
-         tall: [{rest: [0.47, 0.5, 1.0], push: 0.06}, {rest: [0.46, 0.56, 1.15], push: 0.07, roll: -0.03}]},
-  sprint: {scene: "h3-sprint", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.64, 1.5], push: 0.12, roll: 0.04}],
-           tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.6, 1.25], push: 0.08, roll: 0.03}]},
+  // both arms' whole swing lasts 2.08 seconds and fills four beats
+  ropes: {scene: "h3-ropes", play: {path: [[0, 0.87], [4, 2.95]]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.45], push: 0.1}],
+          tall: [{rest: [0.5, 1, 1.0], push: 0.06}, {rest: [0.5, 1, 1.2], push: 0.07}]},
+  // from second 1.7 on the far arm pulls every 0.42 seconds, once on each beat
+  side: {scene: "h3-side", play: {path: [[0, 1.7], [6, 4.2]]}, isTopHeld: true, dust: 0.5, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.4, 1, 1.4], push: 0.1}],
+         tall: [{rest: [0.38, 1, 1.0], push: 0.06}, {rest: [0.36, 1, 1.15], push: 0.07}]},
+  sprint: {scene: "h3-sprint", play: {from: 0, speed: 1, surge: 0}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.12}, {rest: [0.5, 1, 1.5], push: 0.12}],
+           tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.25], push: 0.08}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "h3-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
