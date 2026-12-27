@@ -27,10 +27,12 @@ const SHOT_DICT = {
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
   front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.52, 0.5, 1.02], push: 0.12}, {rest: [0.53, 0.66, 1.5], push: 0.1, roll: 0.03}],
           tall: [{rest: [0.53, 0.5, 1.0], push: 0.07}, {rest: [0.53, 0.62, 1.25], push: 0.08, roll: 0.03}]},
-  away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.51, 0.6, 1.35], push: 0.06, roll: -0.04}],
-         tall: [{rest: [0.51, 0.5, 1.0], push: 0.07}, {rest: [0.51, 0.58, 1.2], push: 0.05, roll: -0.03}]},
-  side: {scene: "h3-side", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08, slide: -0.03}, {rest: [0.55, 0.62, 1.4], push: 0.08, slide: -0.04, roll: 0.03}],
-         tall: [{rest: [0.54, 0.5, 1.0], push: 0.05}, {rest: [0.55, 0.6, 1.2], push: 0.06, roll: 0.02}]},
+  // on the bridge six steps take 4 seconds: one on every beat
+  away: {scene: "h3-away", play: {path: [[0, 0.25], [6, 4.25]]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.51, 1, 1.35], push: 0.08}],
+         tall: [{rest: [0.51, 1, 1.0], push: 0.06}, {rest: [0.51, 1, 1.2], push: 0.06}]},
+  // beside the train he makes three long steps in 4 seconds: one on every second beat
+  side: {scene: "h3-side", play: {path: [[0, 0.1], [6, 4.14]]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.07, slide: -0.02}, {rest: [0.54, 1, 1.4], push: 0.08, slide: -0.04}],
+         tall: [{rest: [0.53, 1, 1.0], push: 0.04}, {rest: [0.54, 1, 1.15], push: 0.05}]},
   zip: {scene: "h3-zip", play: {path: [[0, 0.1], [1, 3.4]], isWhole: true, isSoft: true}, dust: 0.25, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.6, 0.52, 1.06], push: 0.12}], tall: [{rest: [0.7, 0.52, 1.02], push: 0.07}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.52, 0.52, 1.04], push: 0.1}, {rest: [0.52, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.52, 0.52, 1.02], push: 0.06}, {rest: [0.52, 0.58, 1.2], push: 0.06, roll: -0.02}]},
