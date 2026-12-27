@@ -1,4 +1,4 @@
-// A sport film of real looking photos and short moving scenes: an enormous smith lifts iron at night in an old foundry. He forges, he lifts, he lets it crash.
+// A sport film of real looking photos and short moving scenes: an enormous strongman trains at night in an old foundry. He swings a sledgehammer onto a tire, he lifts, he lets it crash.
 // A wall of furnace mouths is the equalizer: each column is a sound, and its fires burn from below as high as it is loud. Down the long aisle each pair of
 // furnaces is a sound too, the deep ones near us. When the kick is gone he grips the bar and it does not move ("Load it, load it, load it, more"); on the drop
 // it comes up. In the breakdown ("Pull. Hold. Rise.") he kneels behind the bar and raises his head.
