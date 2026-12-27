@@ -17,7 +17,7 @@ const SHOT_DICT = {
              tall: [{rest: [0.5, 0.5, 1], push: 0.1}, {rest: [0.42, 0.5, 1.15], push: 0.08, slide: 0.12}]},
   hero: showLiving("h3-face"),
   // she waits in the dark, and the camera flies from her back to her face
-  stand: showOnce("h3-stand", 0, 4.7, {shake: 0.001, fog: 0.15, dust: 0.2}),
+  stand: showOnce("h3-stand", 4.7, 0.1, {shake: 0.001, fog: 0.15, dust: 0.2}),
   climb: showFront("h3-climb"),
   away: showAway("h3-away"),
   legs: showAway("h3-legs", {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.5, 1.25], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
