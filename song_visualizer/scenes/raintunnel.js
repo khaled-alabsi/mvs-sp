@@ -30,8 +30,9 @@ const SHOT_DICT = {
           tall: [{rest: [0.5, 1, 1.0], push: 0.04}, {rest: [0.5, 1, 1.25], push: 0.06}]},
   away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.06, roll: -0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
-  rain: {scene: "h3-rain", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, fog: 0.15, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.4], push: 0.08, roll: 0.04}],
-         tall: [{rest: [0.5, 0.52, 1.0], push: 0.06}, {rest: [0.5, 0.6, 1.2], push: 0.07, roll: 0.03}]},
+  // six steps from one footfall to the same one again
+  rain: {scene: "h3-rain", play: {path: [[0, 0.375], [6, 4.104]], paces: [1, 2]}, isTopHeld: true, dust: 0.5, fog: 0.15, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 1, 1.03], push: 0.08}, {rest: [0.49, 1, 1.35], push: 0.08}],
+         tall: [{rest: [0.49, 1, 1.0], push: 0.06}, {rest: [0.49, 1, 1.2], push: 0.06}]},
   laughing: {scene: "h3-laugh", play: {from: 0, speed: 0.95, surge: 0.4}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.1}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.05}],
              tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.6, 1.2], push: 0.07, roll: 0.04}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
