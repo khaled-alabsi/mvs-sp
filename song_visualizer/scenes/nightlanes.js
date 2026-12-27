@@ -1,0 +1,64 @@
+// A sport film of real looking photos and short moving scenes: a big strong swimmer of about forty-four is alone in an old swimming hall at night and swims one
+// lane after the other. In "Not now! Not now!" she hangs at the edge, raises her head and goes on, and in the first morning light she stands in the water with both arms up.
+// The round lamps are the equalizer, in two pictures: under water along the pool, where the deep sounds shine near us and the high ones far off, and on the
+// galleries of the hall, where the light climbs from the deep sounds in the middle.
+import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
+import {loadScenes} from "../kit/sportfilm-scene.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {ATHLETE_DICT, PLACE_LIST} from "../kit/nightlanes-pictures.js";
+import {SCENE_DICT} from "../kit/nightlanes-scenes.js";
+
+// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+const {lane: pool, rush, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.5, vanish: 0.5, dust: 0.45, fog: 0.2, lamp: 0.6});
+const {lane: hall} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0.25, 0.95, 1], horizon: 0.2, vanish: 0.5, dust: 0.2, fog: 0.3, lamp: 0.7},
+                              {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.58, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                      tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.57, 1.3], push: 0.14, roll: 0.02}]}});
+const SHOT_DICT = {
+  pool, hall, rush: {...rush, way: 0.9}, floor,
+  swim: showFront("h3-swim"),
+  away: showAway("h3-away"),
+  under: showFront("h3-under", {shake: 0.003, dust: 0.5}),
+  // she hangs at the edge and breathes, then she raises her head and pulls the goggles down
+  hanging: showOnce("h3-wall", 0, 1.9, {shake: 0.001, fog: 0.2}),
+  staring: showOnce("h3-wall", 1.9, 4.7, {shake: 0.002, fog: 0.2}),
+  // her glide gets slow, and the camera flies along her side
+  circle: showOnce("h3-circle", 0.1, 4.7, {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1], push: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0}]}),
+  facealive: showFace("h3-face"),
+  facerage: showStare("h3-face"),
+  roaring: showRoar("h3-roar"),
+  winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+};
+
+export async function buildNightlanes({renderer, song}) {
+  const pictures = await loadPictures("nightlanes", PLACE_LIST, ATHLETE_DICT);
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("nightlanes", SCENE_DICT), airColour: [0.5, 0.95, 1], edgeColour: [0.3, 0.46, 0.5]});
+  const cutter = buildCutter(film.beatList), {fill} = cutter;
+
+  // The song's own turns, from its score and its loudness bar by bar. It has 208 beats a minute, so eight beats are 2.3 seconds
+  const at = findTurns(cutter, {full: 7.2, verse1: 15.0, now1: 33.46, chorus1: 42.69, verse2: 56.54, now2: 75.0, chorus2: 84.23, solo: 98.08, high: 116.54, monday: 125.77, go: 130.38, chorus3: 144.23, last: 151.15, out: 158.08, end: 167.31});
+  fill(0, at.full, 8, ["pool:0", "facealive", "hall:0"]);
+  fill(at.full, at.verse1, 7, ["swim", "pool", "away", "hall"]);
+  // "I wrote a note that said I'm through"
+  fill(at.verse1, at.now1, 8, ["under", "pool", "swim", "hall:1", "facealive", "away", "rush", "swim"]);
+  // "Not now! Not now! Can't you see?"
+  fill(at.now1, at.chorus1, 8, ["hanging", "pool", "staring", "hall:0"]);
+  fill(at.chorus1, at.verse2, 7, ["roaring", "hall", "swim", "rush", "away", "pool", "swim"]);
+  // "I've said it now for eleven years"
+  fill(at.verse2, at.now2, 8, ["facealive", "pool", "away", "circle/14", "hall", "swim", "under"]);
+  fill(at.now2, at.chorus2, 8, ["hanging", "hall:0", "staring", "pool"]);
+  fill(at.chorus2, at.solo, 7, ["roaring", "hall", "swim", "rush", "under", "pool", "away"]);
+  // the guitar alone in front: the lamps play it
+  fill(at.solo, at.high, 7, ["pool:0", "swim", "hall:0", "rush", "away", "under", "hall:1"]);
+  fill(at.high, at.monday, 6, ["away", "pool:1", "swim", "hall:2", "rush:1", "under"]);
+  // "Monday? No! Tuesday? No!", only drums and voice, and "Go!"
+  fill(at.monday, at.go, 8, ["hanging", "facerage"]);
+  fill(at.go, at.chorus3, 6, ["roaring", "hall:0", "swim", "rush", "pool", "away", "under", "hall"]);
+  fill(at.chorus3, at.last, 5, ["swim:0", "hall", "rush", "away", "pool"]);
+  fill(at.last, at.out, 4, ["roaring", "hall", "swim", "rush", "under", "pool"]);
+  // the last lane is done
+  fill(at.out, at.end, 99, ["swim/8", "hall/6", "winning"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
+
+  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.monday, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3, at.last],
+                    stormList: [[at.chorus2, at.solo, 0.25], [at.high, at.monday, 0.3], [at.chorus3, at.last, 0.4], [at.last, at.out, 0.5]]});
+}
