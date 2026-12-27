@@ -1,6 +1,6 @@
 // A sport film of real looking photos and short moving scenes: a woman with red hair fights two heavy ropes in a dark concrete hall, cut on the beat.
 // The light is the equalizer: in the tunnel one frame of light stands behind the other, the deep sounds near us, and each turns from white to red while its own
-// sound is loud; in the hall the red climbs up the tubes on the walls. In the breakdown she lies on the floor and breathes ("Alive, alive"), then she runs.
+// sound is loud; in the hall the red climbs up the tubes on the walls. In the breakdown she sits on the floor and breathes ("Alive, alive"), then she runs.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/heartropes-pictures.js";
@@ -33,9 +33,9 @@ const SHOT_DICT = {
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.54, 1, 1.04], push: 0.1}, {rest: [0.57, 1, 1.4], push: 0.1}],
               tall: [{rest: [0.58, 1, 1.0], push: 0.06}, {rest: [0.58, 1, 1.15], push: 0.06}]},
   facerage: {scene: "h3-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.004, lamp: 0.4, viewList: [{rest: [0.55, 1, 1.06], push: 0.25}], tall: [{rest: [0.58, 1, 1.0], push: 0.12}]},
-  // "Alive, alive": she lies on the floor and breathes, then her eyes open
-  rest: {scene: "h3-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
-  wake: {scene: "h3-rest", play: {path: [[0, 2.4], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.4, 1.4], push: 0.25}], tall: [{rest: [0.5, 0.42, 1.15], push: 0.14}]},
+  // "Alive, alive": she sits by the wall, closes her eyes and breathes; then she opens them and closes both fists
+  rest: {scene: "h3-rest", play: {path: [[0, 0], [1, 2.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.02], push: 0.12}], tall: [{rest: [0.62, 1, 1.0], push: 0.07}]},
+  wake: {scene: "h3-rest", play: {path: [[0, 2.9], [1, 4.75]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.6, 1, 1.25], push: 0.2}], tall: [{rest: [0.6, 1, 1.0], push: 0.12}]},
   roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, isTopHeld: true, dust: 0.6, shake: 0.007, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.04], push: 0.12}, {rest: [0.52, 1, 1.4], push: 0.1}],
             tall: [{rest: [0.51, 1, 1.0], push: 0.06}, {rest: [0.51, 1, 1.15], push: 0.07}]},
 };
