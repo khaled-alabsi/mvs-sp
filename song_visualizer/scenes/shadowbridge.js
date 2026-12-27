@@ -4,7 +4,7 @@
 // The upright lamps on the bridge's pillars are the equalizer: each pair is a sound, the deep ones near us, the high ones far off.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/shadowbridge-pictures.js";
 import {SCENE_DICT} from "../kit/shadowbridge-scenes.js";
 
@@ -12,7 +12,7 @@ import {SCENE_DICT} from "../kit/shadowbridge-scenes.js";
 const {lane, rush, floor} = showLane({place: "bridge-dark", lit: "bridge-lights", seats: [0, 1, 1], depth: [0.75, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.35, fog: 0.25, lamp: 0.6});
 const SHOT_DICT = {
   bridge: lane, rush, floor,
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   front: showFront("h3-front"),
   away: showAway("h3-away"),
   // he raises his fists, and so does the giant on the wall

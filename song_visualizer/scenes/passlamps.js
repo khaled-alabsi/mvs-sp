@@ -4,7 +4,7 @@
 // is dark and she stands alone under the stars. At the end she is on the top.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/passlamps-pictures.js";
 import {SCENE_DICT} from "../kit/passlamps-scenes.js";
 
@@ -15,7 +15,7 @@ const SHOT_DICT = {
   mountain: {place: "mountain-dark", lit: "mountain-lights", seats: [0.05, 0.92, 1], horizon: 0.1, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.2, fog: 0.2, lamp: 0.6,
              viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.42, 0.5, 1.35], push: 0.1, slide: 0.08, roll: 0.02}, {rest: [0.58, 0.56, 1.3], push: 0.1, slide: -0.08, roll: -0.02}],
              tall: [{rest: [0.5, 0.5, 1], push: 0.1}, {rest: [0.42, 0.5, 1.15], push: 0.08, slide: 0.12}]},
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   stand: showPhoto("stand", {shake: 0.001, fog: 0.25, dust: 0.2, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.2}], tall: [{rest: [0.5, 0.5, 1], push: 0.14}]}),
   climb: showFront("h3-climb"),
   away: showAway("h3-away"),
