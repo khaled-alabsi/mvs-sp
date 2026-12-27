@@ -20,9 +20,9 @@ const SHOT_DICT = {
   train: {place: "train-dark", lit: "train-lights", seats: [0.42, 0.88, 1], horizon: 0.1, vanish: 0.5, dust: 0.2, fog: 0.15, lamp: 0.6, poseList: [], bounce: 0, shake: 0.006,
           viewList: [{rest: [0.5, 0.6, 1.05], push: 0.06, slide: 0.12}, {rest: [0.42, 0.66, 1.5], push: 0.06, slide: 0.16, roll: 0.03}], tall: [{rest: [0.5, 0.6, 1.0], push: 0.05, slide: 0.16}, {rest: [0.4, 0.66, 1.25], push: 0.05, slide: 0.16, roll: 0.02}]},
   // the last picture: the empty track, every lamp burning, with the name between the rails
-  floor: {...TRACK, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.2], tallPaintSpot: [2.15, 1.4, 1.0], paintGlow: 0.9, viewList: [{rest: [0.5, 0.48, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.25, fog: 0.15, lamp: 0.6,
-         viewList: [{rest: [0.52, 0.5, 1.05], push: 0.12}, {rest: [0.52, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.52, 0.52, 1.03], push: 0.08}, {rest: [0.52, 0.64, 1.25], push: 0.08, roll: 0.03}]},
+  floor: {...TRACK, poseList: [], bounce: 0, paintSpot: [1.5, 1.5, 0.76], tallPaintSpot: [1.6, 1.4, 0.76], paintGlow: 0.9, viewList: [{rest: [0.5, 0.48, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
+  hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.25, fog: 0.05, lamp: 0.6,
+         viewList: [{rest: [0.52, 0.52, 1.05], push: 0.05}, {rest: [0.52, 0.65, 1.45], push: 0.08}], tall: [{rest: [0.52, 0.52, 1.03], push: 0.05}, {rest: [0.52, 0.64, 1.25], push: 0.08, roll: 0.03}]},
 
   // the moving scenes from MiniMax H3; the seconds are read off the clips
   // he makes four long steps in 3.58 seconds: one on every second beat
@@ -40,7 +40,7 @@ const SHOT_DICT = {
               tall: [{rest: [0.52, 1, 1.0], push: 0.06}, {rest: [0.52, 1, 1.2], push: 0.06}]},
   facerage: {scene: "h3-face", play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.05], push: 0.25}], tall: [{rest: [0.52, 1, 1.02], push: 0.12}]},
   // he looks at us, then after the train that is gone
-  turn: {scene: "h3-turn", play: {path: [[0, 0.1], [0.45, 1.0], [1, 4.4]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.55, 1, 1.03], push: 0.1}], tall: [{rest: [0.58, 1, 1.0], push: 0.06}]},
+  turn: {scene: "h3-turn", play: {path: [[0, 0.1], [0.45, 1.0], [1, 4.4]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, fog: 0, shake: 0.001, light: 1.25, lamp: 0.3, viewList: [{rest: [0.55, 1, 1.03], push: 0.1}], tall: [{rest: [0.58, 1, 1.0], push: 0.06}]},
   // he shouts while he runs: ten steps in 3.5 seconds, one on every beat
   roaring: {scene: "h3-roar", play: {path: [[0, 0.66], [10, 4.2]]}, isTopHeld: true, dust: 0.5, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.53, 1, 1.05], push: 0.12}, {rest: [0.53, 1, 1.45], push: 0.1}],
             tall: [{rest: [0.53, 1, 1.02], push: 0.06}, {rest: [0.53, 1, 1.25], push: 0.07}]},
