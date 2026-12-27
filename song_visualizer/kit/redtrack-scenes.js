@@ -5,5 +5,8 @@ export const SCENE_DICT = {
   "h3-bell": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
   "h3-start": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
   "h3-tape": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
-  "h3-roar": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]}
+  "h3-roar": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-face": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-ahead": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-side": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]}
 };
