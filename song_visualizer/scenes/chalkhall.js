@@ -43,7 +43,8 @@ const SHOT_DICT = {
   facealive: {scene: "h3-face", play: {path: [[0, 3.3], [1, 4.5]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.56, 1.12], push: 0.1}, {rest: [0.5, 0.66, 1.5], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "h3-face", play: {path: [[0, 1.7], [1, 3.3]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.6, 1.3], push: 0.22}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
-  storm: {scene: "h3-storm", play: {path: [[0, 0.9], [1, 3.75]], isWhole: true, isSoft: true},dust: 0.4, shake: 0.003, lamp: 0.6, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.12}], tall: [{rest: [0.54, 0.52, 1.0], push: 0.08}]},
+  // he closes both fists and lifts his shoulders; it starts after the clip's own lightning, which looks drawn on the glass
+  storm: {scene: "h3-storm", play: {path: [[0, 1.9], [1, 4.8]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.003, lamp: 0.6, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.12}], tall: [{rest: [0.54, 0.52, 1.0], push: 0.08}]},
 };
 
 export async function buildChalkhall({renderer, song}) {
