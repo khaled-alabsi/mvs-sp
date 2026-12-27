@@ -18,16 +18,18 @@ const SHOT_DICT = {
   rush: {...LAKE, travel: "along", way: 0.9, poseList: [], bounce: 0, shake: 0.007, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.16}, {rest: [0.5, 0.42, 1.35], push: 0.18, roll: -0.05}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.12}, {rest: [0.5, 0.46, 1.2], push: 0.12, roll: -0.04}]},
   // the last picture: the empty lake under a burning sky, with the name on the black ice
   floor: {...LAKE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  // time stops in the middle of a step, and the camera flies all the way round him
+  // his run gets slow, and the camera flies all the way round him
   circle: {scene: "h3-circle", play: {path: [[0, 0.25], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
   // he stands and waits, and the camera flies from his back to his face
   stand: {scene: "h3-stand", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.25, fog: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
-  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.66, 1.45], push: 0.08, roll: 0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.03}]},
-  away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.06, roll: -0.04}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
+  // six steps, from one footfall to the same one again, two thirds of a second each: a foot lands on every beat, on every second one where the song is quiet
+  front: {scene: "h3-front", play: {path: [[0, 0.083], [6, 4.083]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
+          tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.25], push: 0.07}]},
+  // four steps
+  away: {scene: "h3-away", play: {path: [[0, 0.5], [4, 4.0]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.35], push: 0.06}],
+         tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.2], push: 0.05}]},
   // "Breathe in ice, breathe out fire": he breathes in on the first beat, the glowing breath rolls out until the cut
   breath: {scene: "h3-breath", play: {path: [[0, 0.3], [1, 1.4], [4, 4.2]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.003, lamp: 0.6, lampFlash: 0.3, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.1}, {rest: [0.56, 0.5, 1.3], push: 0.08}],
            tall: [{rest: [0.36, 0.5, 1.0], push: 0.06, slide: 0.12}, {rest: [0.45, 0.5, 1.05], push: 0.06, slide: 0.12}]},
@@ -54,11 +56,11 @@ export async function buildNorthlake({renderer, song}) {
   fill(at.voice, at.drop1, 8, ["breath", "facerage"]);
   fill(at.drop1, at.verse1, 4, ["front:0", "lake", "away", "rush", "crack", "front", "lake", "roaring", "lake", "away", "rush", "breath"]);
   // "Minus eleven, the lake is glass"
-  fill(at.verse1, at.drop2, 6, ["rush", "facealive", "away", "breath", "lake", "facealive"]);
+  fill(at.verse1, at.drop2, 6, ["rush", "facealive", "away/4", "breath", "lake", "facealive"]);
   fill(at.drop2, at.verse2, 4, ["crack", "lake", "front", "roaring", "rush", "away", "lake", "front"]);
   // "Summer runners are home in bed", then "One set of footprints out in the snow"
   fill(at.verse2, at.kick, 8, ["circle", "facealive"]);
-  fill(at.kick, at.drop3, 5, ["away", "lake", "front", "facerage"]);
+  fill(at.kick, at.drop3, 5, ["away/4", "lake", "front", "facerage"]);
   fill(at.drop3, at.ask, 4, ["roaring", "lake", "front", "crack", "away", "rush", "lake", "breath"]);
   // "Aren't you cold?" "I was" "Then I started"
   fill(at.ask, at.wake, 99, ["stand"]);
