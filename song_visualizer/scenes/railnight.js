@@ -21,8 +21,6 @@ const SHOT_DICT = {
           viewList: [{rest: [0.5, 0.6, 1.05], push: 0.06, slide: 0.12}, {rest: [0.42, 0.66, 1.5], push: 0.06, slide: 0.16, roll: 0.03}], tall: [{rest: [0.5, 0.6, 1.0], push: 0.05, slide: 0.16}, {rest: [0.4, 0.66, 1.25], push: 0.05, slide: 0.16, roll: 0.02}]},
   // the last picture: the empty track, every lamp burning, with the name between the rails
   floor: {...TRACK, poseList: [], bounce: 0, paintSpot: [1.5, 1.5, 0.76], tallPaintSpot: [1.6, 1.4, 0.76], paintGlow: 0.9, viewList: [{rest: [0.5, 0.48, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.25, fog: 0.05, lamp: 0.6,
-         viewList: [{rest: [0.52, 0.52, 1.05], push: 0.05}, {rest: [0.52, 0.65, 1.45], push: 0.08}], tall: [{rest: [0.52, 0.52, 1.03], push: 0.05}, {rest: [0.52, 0.64, 1.25], push: 0.08, roll: 0.03}]},
 
   // the moving scenes from MiniMax H3; the seconds are read off the clips
   // he makes four long steps in 3.58 seconds: one on every second beat
@@ -39,6 +37,8 @@ const SHOT_DICT = {
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.03], push: 0.1}, {rest: [0.52, 1, 1.35], push: 0.1}],
               tall: [{rest: [0.52, 1, 1.0], push: 0.06}, {rest: [0.52, 1, 1.2], push: 0.06}]},
   facerage: {scene: "h3-face", play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.05], push: 0.25}], tall: [{rest: [0.52, 1, 1.02], push: 0.12}]},
+  // the long wait before "Did you miss it?": the whole clip, a little slower than life
+  facewait: {scene: "h3-face", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.001, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.03], push: 0.12}], tall: [{rest: [0.52, 1, 1.0], push: 0.07}]},
   // he looks at us, then after the train that is gone
   turn: {scene: "h3-turn", play: {path: [[0, 0.1], [0.45, 1.0], [1, 4.4]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, fog: 0, shake: 0.001, light: 1.25, lamp: 0.3, viewList: [{rest: [0.55, 1, 1.03], push: 0.1}], tall: [{rest: [0.58, 1, 1.0], push: 0.06}]},
   // he shouts while he runs: ten steps in 3.5 seconds, one on every beat
@@ -61,7 +61,7 @@ export async function buildRailnight({renderer, song}) {
   fill(at.low2, at.verse1, 8, ["track", "facerage"]);
   // "Tail lights fade at the end of the track", then "Tie my laces, zip up my coat"
   fill(at.verse1, at.coat, 6, ["rush", "front", "track"]);
-  fill(at.coat, at.low3, 8, ["zip", "hero"]);
+  fill(at.coat, at.low3, 8, ["zip", "facealive"]);
   fill(at.low3, at.rise2, 8, ["track:1", "facealive"]);
   fill(at.rise2, at.drop2, 8, ["away", "facerage"]);
   fill(at.drop2, at.low4, 4, ["front", "train", "side", "rush", "roaring"]);
@@ -69,13 +69,13 @@ export async function buildRailnight({renderer, song}) {
   // "Bridge goes by and the river is black"
   fill(at.bridge, at.ask, 5, ["away", "track", "away:1", "train", "front", "rush"]);
   // "Did you miss it?" "No" "I let it go"
-  fill(at.ask, at.drop3, 16, ["hero:0", "turn"]);
+  fill(at.ask, at.drop3, 16, ["facewait", "turn"]);
   fill(at.drop3, at.low5, 4, ["roaring", "side", "train", "front", "rush"]);
   fill(at.low5, at.drop4, 99, ["facerage"]);
   fill(at.drop4, at.low6, 4, ["side", "away", "train", "front", "roaring"]);
   fill(at.low6, at.run1, 99, ["facealive"]);
   fill(at.run1, at.low7, 4, ["front", "rush", "side", "train"]);
-  fill(at.low7, at.drop5, 8, ["track", "hero", "away", "facerage"]);
+  fill(at.low7, at.drop5, 8, ["track", "facealive", "away", "facerage"]);
   fill(at.drop5, at.low8, 3, ["roaring", "side", "rush", "train", "front"]);
   fill(at.low8, at.drop6, 8, ["track", "facealive", "away"]);
   fill(at.drop6, at.low9, 3, ["side", "train", "roaring"]);
