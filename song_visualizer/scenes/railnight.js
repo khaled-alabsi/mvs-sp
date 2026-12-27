@@ -24,9 +24,10 @@ const SHOT_DICT = {
   hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.25, fog: 0.15, lamp: 0.6,
          viewList: [{rest: [0.52, 0.5, 1.05], push: 0.12}, {rest: [0.52, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.52, 0.52, 1.03], push: 0.08}, {rest: [0.52, 0.64, 1.25], push: 0.08, roll: 0.03}]},
 
-  // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
-  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.52, 0.5, 1.02], push: 0.12}, {rest: [0.53, 0.66, 1.5], push: 0.1, roll: 0.03}],
-          tall: [{rest: [0.53, 0.5, 1.0], push: 0.07}, {rest: [0.53, 0.62, 1.25], push: 0.08, roll: 0.03}]},
+  // the moving scenes from MiniMax H3; the seconds are read off the clips
+  // he makes four long steps in 3.58 seconds: one on every second beat
+  front: {scene: "h3-front", play: {path: [[0, 0.71], [8, 4.29]]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.53, 1, 1.02], push: 0.12}, {rest: [0.53, 1, 1.45], push: 0.1}],
+          tall: [{rest: [0.53, 1, 1.0], push: 0.07}, {rest: [0.53, 1, 1.25], push: 0.08}]},
   // on the bridge six steps take 4 seconds: one on every beat
   away: {scene: "h3-away", play: {path: [[0, 0.25], [6, 4.25]]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.51, 1, 1.35], push: 0.08}],
          tall: [{rest: [0.51, 1, 1.0], push: 0.06}, {rest: [0.51, 1, 1.2], push: 0.06}]},
@@ -39,7 +40,7 @@ const SHOT_DICT = {
               tall: [{rest: [0.52, 1, 1.0], push: 0.06}, {rest: [0.52, 1, 1.2], push: 0.06}]},
   facerage: {scene: "h3-face", play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.05], push: 0.25}], tall: [{rest: [0.52, 1, 1.02], push: 0.12}]},
   // he looks at us, then after the train that is gone
-  turn: {scene: "h3-turn", play: {path: [[0, 0.1], [0.45, 1.0], [1, 4.4]], isWhole: true, isSoft: true}, dust: 0.2, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.55, 0.5, 1.03], push: 0.1}], tall: [{rest: [0.72, 0.5, 1.0], push: 0.06}]},
+  turn: {scene: "h3-turn", play: {path: [[0, 0.1], [0.45, 1.0], [1, 4.4]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.55, 1, 1.03], push: 0.1}], tall: [{rest: [0.58, 1, 1.0], push: 0.06}]},
   // he shouts while he runs: ten steps in 3.5 seconds, one on every beat
   roaring: {scene: "h3-roar", play: {path: [[0, 0.66], [10, 4.2]]}, isTopHeld: true, dust: 0.5, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.53, 1, 1.05], push: 0.12}, {rest: [0.53, 1, 1.45], push: 0.1}],
             tall: [{rest: [0.53, 1, 1.02], push: 0.06}, {rest: [0.53, 1, 1.25], push: 0.07}]},
