@@ -30,9 +30,9 @@ const SHOT_DICT = {
   boxing: {scene: "h3-guard", play: {path: [[0, 1.08], [2, 2.75], [4, 3.62], [6, 4.6]]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.35], push: 0.1}],
            // the tall clip: one glove lands, the other lands two beats later, then the same way back; after second 3.8 its light flashes
            tallScene: "h3-guard-tall", tallPlay: {path: [[0, 1.46], [1, 2.3], [2, 2.96], [3, 2.3], [4, 1.46]]}, tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
-  // she was filmed drawing her fist back, so the blow is that way played backwards; it lands on every second beat
-  punch: {scene: "h3-punch", play: {path: [[0, 1.55], [1.1, 2.45], [2, 1.55]]}, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.46, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.05}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.15], push: 0.07, roll: -0.04}]},
+  // she was filmed drawing her fist back, so the blow is that way played backwards; it lands on every second beat. After second 2.8 her glove loses its shape
+  punch: {scene: "h3-punch", play: {path: [[0, 0.3], [0.9, 1.05], [1.3, 1.05], [2, 0.3]]}, isTopHeld: true, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.48, 1, 1.02], push: 0.1}, {rest: [0.47, 1, 1.3], push: 0.1}],
+          tall: [{rest: [0.54, 1, 1.0], push: 0.06}, {rest: [0.54, 1, 1.12], push: 0.06}]},
   // she knocks her gloves together on every second beat, and later pushes one glove out to us
   tape: {scene: "h3-tape", play: {path: [[0, 1.45], [1, 1.8], [2, 1.96], [3, 1.8], [4, 1.45]]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.003, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.54, 1, 1.35], push: 0.1}],
          tall: [{rest: [0.54, 1, 1.0], push: 0.06}, {rest: [0.54, 1, 1.15], push: 0.06}]},
