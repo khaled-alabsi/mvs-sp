@@ -17,10 +17,11 @@ const SHOT_DICT = {
   away: showAway("h3-away"),
   // he raises his fists, and so does the giant on the wall
   giant: showOnce("h3-shadow", 0.2, 3.4, {dust: 0.4, shake: 0.006, lamp: 0.4}),
-  // the camera flies from his back round to his face, and the giant stands over him all the time
-  wall: showOnce("h3-wall", 0, 4.7, {shake: 0.001, lamp: 0.4}),
-  sitting: showOnce("h3-sit", 0, 1.7, {shake: 0.001, fog: 0.15}),
-  waking: showOnce("h3-sit", 1.7, 4.5, {viewList: [{rest: [0.5, 0.56, 1.2], push: 0.14}], tall: [{rest: [0.5, 0.54, 1.08], push: 0.1}]}),
+  // the camera flies back from his face until the giant behind him is seen whole
+  wall: showOnce("h3-wall", 0.1, 4.7, {shake: 0.001, lamp: 0.4}),
+  // the clip in which he lowers his head plays backwards: he sits bent, then raises his head to us
+  sitting: showOnce("h3-sit", 4.7, 3.3, {shake: 0.001, fog: 0.15}),
+  waking: showOnce("h3-sit", 3.3, 0.1, {viewList: [{rest: [0.5, 0.56, 1.2], push: 0.14}], tall: [{rest: [0.5, 0.54, 1.08], push: 0.1}]}),
   // both ends of the lace are pulled tight on the second beat
   laces: showOnce("h3-laces", 0.2, 3.0, {play: {path: [[0, 0.2], [1, 1.2], [4, 3.0]], isWhole: true}, shake: 0.004}),
   facealive: showFace("h3-face"),
