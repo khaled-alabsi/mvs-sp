@@ -9,7 +9,7 @@ import {SCENE_DICT} from "../kit/northlake-scenes.js";
 import {smooth} from "../kit/song.js";
 
 // Where things lie, in shares of the picture, 0,0 its lower left corner
-const LAKE = {place: "lake-dark", lit: "lake-lights", seats: [0.45, 1, 1], horizon: 0.45, vanish: 0.5, dust: 0.3, fog: 0.2, lamp: 0.4};
+const LAKE = {place: "lake-dark", lit: "lake-lights", seats: [0.47, 1, 1], horizon: 0.455, vanish: 0.5, dust: 0.3, fog: 0.2, lamp: 0.4};
 const SHOT_DICT = {
   // the sky that plays the song
   lake: {...LAKE, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.14}, {rest: [0.4, 0.64, 1.35], push: 0.1, slide: 0.1, roll: 0.03}, {rest: [0.6, 0.6, 1.25], push: 0.1, slide: -0.1, roll: -0.03}],

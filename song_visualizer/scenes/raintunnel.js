@@ -8,11 +8,11 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/raintunnel-pictures.js";
 import {SCENE_DICT} from "../kit/raintunnel-scenes.js";
 import {smooth} from "../kit/song.js";
 
-// Where things lie, in shares of the picture, 0,0 its lower left corner; guesses until the pictures are drawn
-const TUNNEL = {place: "tunnel-dark", lit: "tunnel-lights", seats: [0, 1, 1], depth: [0.75, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.25, fog: 0.2, lamp: 0.6};
+// Where things lie, in shares of the picture, 0,0 its lower left corner, measured on the pictures
+const TUNNEL = {place: "tunnel-dark", lit: "tunnel-lights", seats: [0, 1, 1], depth: [0.77, 0.03], horizon: 0.36, vanish: 0.5, dust: 0.25, fog: 0.2, lamp: 0.6};
 const SHOT_DICT = {
   // the tunnel that plays the song
-  tunnel: {...TUNNEL, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.22}, {rest: [0.5, 0.48, 1.6], push: 0.25, roll: 0.05}, {rest: [0.45, 0.5, 1.25], push: 0.18, slide: 0.05, roll: -0.06}],
+  tunnel: {...TUNNEL, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.22}, {rest: [0.5, 0.44, 1.6], push: 0.25, roll: 0.05}, {rest: [0.45, 0.5, 1.25], push: 0.18, slide: 0.05, roll: -0.06}],
            tall: [{rest: [0.5, 0.5, 1.0], push: 0.18}, {rest: [0.5, 0.48, 1.35], push: 0.2, roll: 0.05}]},
   // the wet asphalt rushes under us
   rush: {...TUNNEL, travel: "along", way: 1.0, poseList: [], bounce: 0, shake: 0.008, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.18}, {rest: [0.5, 0.46, 1.5], push: 0.2, roll: -0.06}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.14}, {rest: [0.5, 0.46, 1.3], push: 0.14, roll: -0.05}]},
@@ -22,7 +22,7 @@ const SHOT_DICT = {
   coast: {place: "coast", travel: "along", way: 0.7, horizon: 0.49, vanish: 0.65, poseList: [], bounce: 0, shake: 0.006, dust: 0.5, fog: 0.35, lamp: 0.8,
           viewList: [{rest: [0.52, 0.5, 1.03], push: 0.2}, {rest: [0.62, 0.49, 1.5], push: 0.25, roll: 0.04}], tall: [{rest: [0.62, 0.5, 1.0], push: 0.16}, {rest: [0.64, 0.49, 1.3], push: 0.18, roll: 0.03}]},
   // the road along the cliffs, and she is small on it. The picture stands still, so it is shown for a moment only
-  far: {place: "far", horizon: 0.6, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.5, fog: 0.35, lamp: 0.4, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
+  far: {place: "far", horizon: 0.54, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.5, fog: 0.35, lamp: 0.4, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
   front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.66, 1.45], push: 0.08, roll: 0.03}],
