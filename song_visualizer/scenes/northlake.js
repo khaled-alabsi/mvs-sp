@@ -8,8 +8,8 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/northlake-pictures.js";
 import {SCENE_DICT} from "../kit/northlake-scenes.js";
 import {smooth} from "../kit/song.js";
 
-// Where things lie, in shares of the picture, 0,0 its lower left corner; guesses until the pictures are drawn
-const LAKE = {place: "lake-dark", lit: "lake-lights", seats: [0.28, 1, 1], horizon: 0.28, vanish: 0.5, dust: 0.3, fog: 0.2, lamp: 0.4};
+// Where things lie, in shares of the picture, 0,0 its lower left corner
+const LAKE = {place: "lake-dark", lit: "lake-lights", seats: [0.45, 1, 1], horizon: 0.45, vanish: 0.5, dust: 0.3, fog: 0.2, lamp: 0.4};
 const SHOT_DICT = {
   // the sky that plays the song
   lake: {...LAKE, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.14}, {rest: [0.4, 0.64, 1.35], push: 0.1, slide: 0.1, roll: 0.03}, {rest: [0.6, 0.6, 1.25], push: 0.1, slide: -0.1, roll: -0.03}],
@@ -18,10 +18,10 @@ const SHOT_DICT = {
   rush: {...LAKE, travel: "along", way: 0.9, poseList: [], bounce: 0, shake: 0.007, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.16}, {rest: [0.5, 0.42, 1.35], push: 0.18, roll: -0.05}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.12}, {rest: [0.5, 0.46, 1.2], push: 0.12, roll: -0.04}]},
   // the last picture: the empty lake under a burning sky, with the name on the black ice
   floor: {...LAKE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  // from high above: the black lake with its cracks, and he is a small figure on it. The picture stands still, so it is shown for a moment only
-  far: {place: "far", horizon: 0.9, vanish: 0.5, poseList: [], bounce: 0, shake: 0.003, dust: 0.3, fog: 0.15, lamp: 0.4,
+  // from above: the black lake with its cracks between the mountains, and he is a small figure on it. The picture stands still, so it is shown for a moment only
+  far: {place: "far", horizon: 0.63, vanish: 0.5, poseList: [], bounce: 0, shake: 0.003, dust: 0.3, fog: 0.15, lamp: 0.4,
         viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
-  stand: {place: "stand", horizon: 0.3, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.25, fog: 0.3, lamp: 0.4,
+  stand: {place: "stand", horizon: 0.43, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.25, fog: 0.3, lamp: 0.4,
           viewList: [{rest: [0.5, 0.5, 1.02], push: 0.22}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.16}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
