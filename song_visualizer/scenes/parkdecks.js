@@ -34,32 +34,32 @@ export async function buildParkdecks({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("parkdecks", SCENE_DICT), airColour: [1, 0.86, 0.5], edgeColour: [0.5, 0.45, 0.32]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its score and its loudness bar by bar. It has 194 beats a minute, so eight beats are 2.5 seconds
+  // The song's own turns, from its score and its loudness bar by bar. It has 194 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
   const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
     again: 164.54, out: 174.43, end: 181.5});
   fill(0, at.full, 99, ["deck:0"]);
-  fill(at.full, at.verse1, 8, ["tying", "tower", "rising", "run", "deck", "away", "legs", "tower"]);
+  fill(at.full, at.verse1, 5, ["tying", "tower", "rising", "run", "deck", "away", "legs", "tower"]);
   // "I spilled my coffee, I missed my bus"
-  fill(at.verse1, at.out1, 8, ["facealive", "tower:0", "run", "away"]);
+  fill(at.verse1, at.out1, 5, ["facealive", "tower:0", "run", "away"]);
   // "Get out! Get out! Out of the chair!"
-  fill(at.out1, at.chorus1, 8, ["facerage", "deck", "run", "legs"]);
-  fill(at.chorus1, at.verse2, 6, ["run:0", "tower", "roaring", "rush", "legs", "away", "deck", "run"]);
+  fill(at.out1, at.chorus1, 5, ["facerage", "deck", "run", "legs"]);
+  fill(at.chorus1, at.verse2, 4, ["run:0", "tower", "roaring", "rush", "legs", "away", "deck", "run"]);
   // "I ran till the voice in my head went still"
-  fill(at.verse2, at.out2, 8, ["away", "deck", "circle/12", "tower"]);
-  fill(at.out2, at.chorus2, 8, ["facerage", "rush", "legs", "deck"]);
-  fill(at.chorus2, at.solo, 6, ["roaring", "tower", "run", "rush", "away", "deck", "legs", "tower"]);
+  fill(at.verse2, at.out2, 5, ["away", "deck", "circle/6", "tower"]);
+  fill(at.out2, at.chorus2, 5, ["facerage", "rush", "legs", "deck"]);
+  fill(at.chorus2, at.solo, 4, ["roaring", "tower", "run", "rush", "away", "deck", "legs", "tower"]);
   // the guitar alone in front: the tubes play it
-  fill(at.solo, at.high, 7, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
-  fill(at.high, at.breathe, 6, ["tower:1", "rush:1", "run", "deck:1", "legs", "tower:2", "away"]);
+  fill(at.solo, at.high, 5, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
+  fill(at.high, at.breathe, 4, ["tower:1", "rush:1", "run", "deck:1", "legs", "tower:2", "away"]);
   // "Breathe in, breathe out, shake it off", only bass and voice, and "Run!"
-  fill(at.breathe, at.go, 12, ["facealive", "tying"]);
+  fill(at.breathe, at.go, 6, ["facealive", "tying"]);
   fill(at.go, at.chorus3, 99, ["rising"]);
-  fill(at.chorus3, at.riff, 5, ["run:0", "tower", "roaring", "rush", "legs", "deck", "away", "tower"]);
-  fill(at.riff, at.last, 6, ["deck:0", "run", "rush", "tower", "legs"]);
-  fill(at.last, at.again, 5, ["away", "tower", "run", "rush", "deck", "legs"]);
-  fill(at.again, at.out, 4, ["roaring", "tower", "run", "rush", "legs", "deck", "away", "tower"]);
+  fill(at.chorus3, at.riff, 3, ["run:0", "tower", "roaring", "rush", "legs", "deck", "away", "tower"]);
+  fill(at.riff, at.last, 4, ["deck:0", "run", "rush", "tower", "legs"]);
+  fill(at.last, at.again, 3, ["away", "tower", "run", "rush", "deck", "legs"]);
+  fill(at.again, at.out, 2, ["roaring", "tower", "run", "rush", "legs", "deck", "away", "tower"]);
   // on the roof, after the rain
-  fill(at.out, at.end, 99, ["rush/6", "winning"]);
+  fill(at.out, at.end, 99, ["rush/3", "winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.breathe, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3, at.last, at.again],

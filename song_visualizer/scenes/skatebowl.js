@@ -38,30 +38,30 @@ export async function buildSkatebowl({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("skatebowl", SCENE_DICT), airColour: [1, 0.86, 0.66], edgeColour: [0.5, 0.45, 0.38]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its score and its loudness bar by bar. It has 188 beats a minute, so eight beats are 2.6 seconds
+  // The song's own turns, from its score and its loudness bar by bar. It has 188 beats a minute, and the film counts 94 of them, so four beats are 2.6 seconds
   const at = findTurns(cutter, {full: 1.3, verse1: 12.54, shout1: 32.35, chorus1: 36.8, riff: 52.13, verse2: 58.5, shout2: 78.29, chorus2: 82.76, solo: 98.72, high: 108.94, down: 118.8, up: 126.48, again: 139.87, chorus3: 146.27, last: 152.34, out: 163.8, end: 175.0});
   fill(0, at.full, 99, ["bowl:0"]);
-  fill(at.full, at.verse1, 6, ["lip", "ride", "bowl", "carve", "away", "bowl"]);
+  fill(at.full, at.verse1, 4, ["lip", "ride", "bowl", "carve", "away", "bowl"]);
   // "I tried the ramp and I kissed the ground", then "Get up, get up, my elbow said!"
-  fill(at.verse1, at.shout1, 8, ["lip", "drop/12", "kneeling", "bowl", "rising", "ride", "away"]);
+  fill(at.verse1, at.shout1, 5, ["lip", "drop/6", "kneeling", "bowl", "rising", "ride", "away"]);
   // "One more! One more! Shake it off!"
-  fill(at.shout1, at.chorus1, 8, ["facerage", "rush"]);
-  fill(at.chorus1, at.riff, 6, ["ride:0", "bowl", "roaring", "rush", "away", "bowl", "carve", "lip"]);
-  fill(at.riff, at.verse2, 5, ["bowl:1", "ride", "rush:1", "carve"]);
+  fill(at.shout1, at.chorus1, 5, ["facerage", "rush"]);
+  fill(at.chorus1, at.riff, 4, ["ride:0", "bowl", "roaring", "rush", "away", "bowl", "carve", "lip"]);
+  fill(at.riff, at.verse2, 3, ["bowl:1", "ride", "rush:1", "carve"]);
   // "The kids all laughed when I hit the wall"
-  fill(at.verse2, at.shout2, 8, ["facealive", "away", "bowl", "ride", "circle/12", "lip", "carve"]);
-  fill(at.shout2, at.chorus2, 8, ["facerage", "rush"]);
-  fill(at.chorus2, at.solo, 6, ["roaring", "bowl", "ride", "away", "rush", "carve", "bowl", "lip"]);
+  fill(at.verse2, at.shout2, 5, ["facealive", "away", "bowl", "ride", "circle/6", "lip", "carve"]);
+  fill(at.shout2, at.chorus2, 5, ["facerage", "rush"]);
+  fill(at.chorus2, at.solo, 4, ["roaring", "bowl", "ride", "away", "rush", "carve", "bowl", "lip"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 6, ["bowl:0", "drop/12", "rush", "ride"]);
-  fill(at.high, at.down, 5, ["bowl:1", "away", "lip", "carve", "bowl:2", "ride"]);
+  fill(at.solo, at.high, 4, ["bowl:0", "drop/6", "rush", "ride"]);
+  fill(at.high, at.down, 3, ["bowl:1", "away", "lip", "carve", "bowl:2", "ride"]);
   // "Down again. Up again", only drums and voice
-  fill(at.down, at.up, 12, ["kneeling", "looking"]);
-  fill(at.up, at.again, 8, ["rising", "ride", "bowl", "away", "carve"]);
-  fill(at.again, at.chorus3, 12, ["hero", "drop"]);
-  fill(at.chorus3, at.last, 5, ["ride:0", "bowl", "roaring", "rush"]);
-  fill(at.last, at.out, 4, ["carve", "bowl", "ride", "lip", "away", "bowl", "roaring", "rush"]);
-  fill(at.out, at.end, 99, ["circle/14", "bowl/4", "winning"]);
+  fill(at.down, at.up, 6, ["kneeling", "looking"]);
+  fill(at.up, at.again, 5, ["rising", "ride", "bowl", "away", "carve"]);
+  fill(at.again, at.chorus3, 6, ["hero", "drop"]);
+  fill(at.chorus3, at.last, 3, ["ride:0", "bowl", "roaring", "rush"]);
+  fill(at.last, at.out, 2, ["carve", "bowl", "ride", "lip", "away", "bowl", "roaring", "rush"]);
+  fill(at.out, at.end, 99, ["circle/7", "bowl/3", "winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.down, at.up], [at.again, at.chorus3]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.up, at.chorus3, at.last],

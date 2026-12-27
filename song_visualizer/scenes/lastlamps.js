@@ -33,31 +33,31 @@ export async function buildLastlamps({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("lastlamps", SCENE_DICT), airColour: [1, 0.78, 0.5], edgeColour: [0.46, 0.42, 0.46]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its score and its loudness bar by bar. It has 189 beats a minute, so eight beats are 2.5 seconds
+  // The song's own turns, from its score and its loudness bar by bar. It has 189 beats a minute, and the film counts 94 of them, so four beats are 2.5 seconds
   const at = findTurns(cutter, {full: 4.89, verse1: 20.32, who1: 30.48, chorus1: 40.63, riff: 60.95, verse2: 66.03, who2: 76.19, chorus2: 86.35, solo: 106.67, high: 116.83, ask: 126.98, loud: 134.6, chorus3: 137.14, last: 147.3,
     out: 157.46, crown: 168.0, end: 174.07});
   fill(0, at.full, 99, ["horn"]);
-  fill(at.full, at.verse1, 8, ["run", "street", "away", "square", "run", "rush"]);
+  fill(at.full, at.verse1, 5, ["run", "street", "away", "square", "run", "rush"]);
   // "They folded the chairs, they rolled up the line"
-  fill(at.verse1, at.who1, 8, ["street:0", "away", "facealive", "run"]);
+  fill(at.verse1, at.who1, 5, ["street:0", "away", "facealive", "run"]);
   // "Who's that? Who's that? Still on track!"
-  fill(at.who1, at.chorus1, 8, ["facerage", "street", "run", "rush"]);
-  fill(at.chorus1, at.riff, 6, ["jumping:0", "square", "roaring", "rush", "run", "street", "jumping", "square"]);
-  fill(at.riff, at.verse2, 6, ["away", "street:1", "run"]);
+  fill(at.who1, at.chorus1, 5, ["facerage", "street", "run", "rush"]);
+  fill(at.chorus1, at.riff, 4, ["jumping:0", "square", "roaring", "rush", "run", "street", "jumping", "square"]);
+  fill(at.riff, at.verse2, 4, ["away", "street:1", "run"]);
   // "You don't need gold to be feeling fine"
-  fill(at.verse2, at.who2, 8, ["street:0", "circle/12", "run", "square"]);
-  fill(at.who2, at.chorus2, 8, ["facerage", "rush", "run", "street"]);
-  fill(at.chorus2, at.solo, 6, ["jumping:0", "square", "run", "rush", "roaring", "street", "away", "square"]);
+  fill(at.verse2, at.who2, 5, ["street:0", "circle/6", "run", "square"]);
+  fill(at.who2, at.chorus2, 5, ["facerage", "rush", "run", "street"]);
+  fill(at.chorus2, at.solo, 4, ["jumping:0", "square", "run", "rush", "roaring", "street", "away", "square"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 6, ["square:0", "jumping", "street:1", "run", "square:1"]);
-  fill(at.high, at.ask, 5, ["rush", "jumping", "street", "away", "square", "run"]);
+  fill(at.solo, at.high, 4, ["square:0", "jumping", "street:1", "run", "square:1"]);
+  fill(at.high, at.ask, 3, ["rush", "jumping", "street", "away", "square", "run"]);
   // "Who finished? I finished!", only drums and voice
-  fill(at.ask, at.loud, 8, ["facealive", "street:0", "facerage"]);
-  fill(at.loud, at.chorus3, 8, ["roaring"]);
-  fill(at.chorus3, at.last, 5, ["jumping:0", "square", "run", "rush", "jumping", "street"]);
-  fill(at.last, at.out, 4, ["square", "jumping", "rush", "run", "street", "roaring", "square", "away"]);
+  fill(at.ask, at.loud, 5, ["facealive", "street:0", "facerage"]);
+  fill(at.loud, at.chorus3, 5, ["roaring"]);
+  fill(at.chorus3, at.last, 3, ["jumping:0", "square", "run", "rush", "jumping", "street"]);
+  fill(at.last, at.out, 2, ["square", "jumping", "rush", "run", "street", "roaring", "square", "away"]);
   // the party goes on until the band stops
-  fill(at.out, at.crown, 6, ["jumping:0", "square", "run", "street", "horn/8", "square"]);
+  fill(at.out, at.crown, 4, ["jumping:0", "square", "run", "street", "horn/5", "square"]);
   fill(at.crown, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 

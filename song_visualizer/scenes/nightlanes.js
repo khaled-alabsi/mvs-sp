@@ -34,29 +34,29 @@ export async function buildNightlanes({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("nightlanes", SCENE_DICT), airColour: [0.5, 0.95, 1], edgeColour: [0.3, 0.46, 0.5]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its score and its loudness bar by bar. It has 208 beats a minute, so eight beats are 2.3 seconds
+  // The song's own turns, from its score and its loudness bar by bar. It has 208 beats a minute, and the film counts 105 of them, so four beats are 2.3 seconds
   const at = findTurns(cutter, {full: 7.2, verse1: 15.0, now1: 33.46, chorus1: 42.69, verse2: 56.54, now2: 75.0, chorus2: 84.23, solo: 98.08, high: 116.54, monday: 125.77, go: 130.38, chorus3: 144.23, last: 151.15, out: 158.08, end: 167.31});
-  fill(0, at.full, 8, ["pool:0", "facealive", "hall:0"]);
-  fill(at.full, at.verse1, 7, ["swim", "pool", "away", "hall"]);
+  fill(0, at.full, 5, ["pool:0", "facealive", "hall:0"]);
+  fill(at.full, at.verse1, 5, ["swim", "pool", "away", "hall"]);
   // "I wrote a note that said I'm through"
-  fill(at.verse1, at.now1, 8, ["under", "pool", "swim", "hall:1", "facealive", "away", "rush", "swim"]);
+  fill(at.verse1, at.now1, 5, ["under", "pool", "swim", "hall:1", "facealive", "away", "rush", "swim"]);
   // "Not now! Not now! Can't you see?"
-  fill(at.now1, at.chorus1, 8, ["hanging", "pool", "staring", "hall:0"]);
-  fill(at.chorus1, at.verse2, 7, ["roaring", "hall", "swim", "rush", "away", "pool", "swim"]);
+  fill(at.now1, at.chorus1, 5, ["hanging", "pool", "staring", "hall:0"]);
+  fill(at.chorus1, at.verse2, 5, ["roaring", "hall", "swim", "rush", "away", "pool", "swim"]);
   // "I've said it now for eleven years"
-  fill(at.verse2, at.now2, 8, ["facealive", "pool", "away", "circle/14", "hall", "swim", "under"]);
-  fill(at.now2, at.chorus2, 8, ["hanging", "hall:0", "staring", "pool"]);
-  fill(at.chorus2, at.solo, 7, ["roaring", "hall", "swim", "rush", "under", "pool", "away"]);
+  fill(at.verse2, at.now2, 5, ["facealive", "pool", "away", "circle/7", "hall", "swim", "under"]);
+  fill(at.now2, at.chorus2, 5, ["hanging", "hall:0", "staring", "pool"]);
+  fill(at.chorus2, at.solo, 5, ["roaring", "hall", "swim", "rush", "under", "pool", "away"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 7, ["pool:0", "swim", "hall:0", "rush", "away", "under", "hall:1"]);
-  fill(at.high, at.monday, 6, ["away", "pool:1", "swim", "hall:2", "rush:1", "under"]);
+  fill(at.solo, at.high, 5, ["pool:0", "swim", "hall:0", "rush", "away", "under", "hall:1"]);
+  fill(at.high, at.monday, 4, ["away", "pool:1", "swim", "hall:2", "rush:1", "under"]);
   // "Monday? No! Tuesday? No!", only drums and voice, and "Go!"
-  fill(at.monday, at.go, 8, ["hanging", "facerage"]);
-  fill(at.go, at.chorus3, 6, ["roaring", "hall:0", "swim", "rush", "pool", "away", "under", "hall"]);
-  fill(at.chorus3, at.last, 5, ["swim:0", "hall", "rush", "away", "pool"]);
-  fill(at.last, at.out, 4, ["roaring", "hall", "swim", "rush", "under", "pool"]);
+  fill(at.monday, at.go, 5, ["hanging", "facerage"]);
+  fill(at.go, at.chorus3, 4, ["roaring", "hall:0", "swim", "rush", "pool", "away", "under", "hall"]);
+  fill(at.chorus3, at.last, 3, ["swim:0", "hall", "rush", "away", "pool"]);
+  fill(at.last, at.out, 2, ["roaring", "hall", "swim", "rush", "under", "pool"]);
   // the last lane is done
-  fill(at.out, at.end, 99, ["swim/8", "hall/6", "winning"]);
+  fill(at.out, at.end, 99, ["swim/4", "hall/3", "winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.monday, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3, at.last],

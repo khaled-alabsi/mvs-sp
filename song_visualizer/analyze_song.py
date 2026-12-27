@@ -157,4 +157,6 @@ if __name__ == "__main__":
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
     arguments.output.write_text(json.dumps(features), encoding="utf-8")
     print({name: value if not isinstance(value, list) else f"{len(value)} entries" for name, value in features.items()})
+    # A song of more than 180 beats a minute is heard at half its pace; a film's text names this number, so its plan is checked with the beats it has
+    print("the film counts", round(60 / float(np.median(np.diff(features["steadyBeats"]))), 1), "beats a minute")
     print("parts", features["parts"])

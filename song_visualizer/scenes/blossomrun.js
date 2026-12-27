@@ -34,28 +34,28 @@ export async function buildBlossomrun({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("blossomrun", SCENE_DICT), airColour: [1, 0.74, 0.8], edgeColour: [0.5, 0.42, 0.48]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its score. It has 194 beats a minute, so eight beats are 2.5 seconds
+  // The song's own turns, from its score. It has 194 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
   const at = findTurns(cutter, {full: 1.24, verse1: 11.13, gran1: 25.98, chorus1: 35.88, verse2: 55.67, gran2: 70.52, chorus2: 80.41, solo: 100.21, high: 120.0, ask: 129.9, go: 138.56, chorus3: 142.27, riff: 162.06, end: 173.5});
   fill(0, at.full, 99, ["avenue:0"]);
-  fill(at.full, at.verse1, 8, ["run", "garden", "legs", "away"]);
+  fill(at.full, at.verse1, 5, ["run", "garden", "legs", "away"]);
   // "I led the pack, I was feeling great, then a flowered dress went by at eight!"
-  fill(at.verse1, at.gran1, 8, ["facealive", "avenue", "passing", "garden:1", "run", "away"]);
+  fill(at.verse1, at.gran1, 5, ["facealive", "avenue", "passing", "garden:1", "run", "away"]);
   // "Go, Gran! Go, Gran! Look at her fly!"
-  fill(at.gran1, at.chorus1, 8, ["passing", "rush", "legs", "avenue:0"]);
-  fill(at.chorus1, at.verse2, 6, ["run:0", "garden", "roaring", "rush", "passing", "avenue", "away", "garden", "legs"]);
+  fill(at.gran1, at.chorus1, 5, ["passing", "rush", "legs", "avenue:0"]);
+  fill(at.chorus1, at.verse2, 4, ["run:0", "garden", "roaring", "rush", "passing", "avenue", "away", "garden", "legs"]);
   // "I started late, I was sixty three"
-  fill(at.verse2, at.gran2, 8, ["facealive", "avenue", "circle/12", "garden", "run"]);
-  fill(at.gran2, at.chorus2, 8, ["passing", "rush", "legs", "garden:0"]);
-  fill(at.chorus2, at.solo, 6, ["roaring", "avenue", "run", "garden", "rush", "away", "legs", "avenue", "passing"]);
+  fill(at.verse2, at.gran2, 5, ["facealive", "avenue", "circle/6", "garden", "run"]);
+  fill(at.gran2, at.chorus2, 5, ["passing", "rush", "legs", "garden:0"]);
+  fill(at.chorus2, at.solo, 4, ["roaring", "avenue", "run", "garden", "rush", "away", "legs", "avenue", "passing"]);
   // the guitar alone in front: the lanterns play it
-  fill(at.solo, at.high, 7, ["garden:0", "run", "avenue:1", "legs", "rush", "away"]);
-  fill(at.high, at.ask, 5, ["garden:1", "run", "rush:1", "legs", "avenue", "away"]);
+  fill(at.solo, at.high, 5, ["garden:0", "run", "avenue:1", "legs", "rush", "away"]);
+  fill(at.high, at.ask, 3, ["garden:1", "run", "rush:1", "legs", "avenue", "away"]);
   // "Too old? No! Too late? No!", only drums and voice, and "Go!"
-  fill(at.ask, at.go, 8, ["facealive", "avenue:0", "facerage/99"]);
+  fill(at.ask, at.go, 5, ["facealive", "avenue:0", "facerage/99"]);
   fill(at.go, at.chorus3, 99, ["passing"]);
-  fill(at.chorus3, at.riff, 5, ["run:0", "garden", "roaring", "rush", "legs", "avenue", "away", "garden"]);
+  fill(at.chorus3, at.riff, 3, ["run:0", "garden", "roaring", "rush", "legs", "avenue", "away", "garden"]);
   // she has beaten them all
-  fill(at.riff, at.end, 8, ["passing", "garden:0", "winning/99"]);
+  fill(at.riff, at.end, 5, ["passing", "garden:0", "winning/99"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.ask, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3],

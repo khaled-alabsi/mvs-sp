@@ -35,29 +35,29 @@ export async function buildSeasteps({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("seasteps", SCENE_DICT), airColour: [1, 0.82, 0.55], edgeColour: [0.48, 0.44, 0.48]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
-  // The song's own turns, from its score and its loudness bar by bar. It has 193 beats a minute, so eight beats are 2.5 seconds
+  // The song's own turns, from its score and its loudness bar by bar. It has 193 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
   const at = findTurns(cutter, {full: 1.24, verse1: 19.9, stomp1: 39.79, chorus1: 49.74, riff: 64.66, verse2: 74.61, stomp2: 94.51, chorus2: 104.46, solo: 119.38, high: 129.33, gate: 139.27, sea: 149.22, chorus3: 151.71, last: 161.66, out: 171.61, end: 176.8});
   fill(0, at.full, 99, ["street:0"]);
   // boots on a wooden floor, faster and faster
-  fill(at.full, at.verse1, 8, ["boots", "street", "walk", "sea", "away", "boots", "rush"]);
+  fill(at.full, at.verse1, 5, ["boots", "street", "walk", "sea", "away", "boots", "rush"]);
   // "On Monday morning I reached the gate, on Tuesday morning I reached house eight!"
-  fill(at.verse1, at.stomp1, 8, ["facealive", "street", "walk", "sea:1", "away", "boots", "street:1", "walk"]);
+  fill(at.verse1, at.stomp1, 5, ["facealive", "street", "walk", "sea:1", "away", "boots", "street:1", "walk"]);
   // "Stomp! Stomp! Hear me come!"
-  fill(at.stomp1, at.chorus1, 8, ["boots", "bent", "rising", "street:0"]);
-  fill(at.chorus1, at.riff, 6, ["roaring", "sea", "walk", "rush", "boots", "street", "away", "sea"]);
-  fill(at.riff, at.verse2, 6, ["walk", "street:0", "boots", "sea:0", "away"]);
+  fill(at.stomp1, at.chorus1, 5, ["boots", "bent", "rising", "street:0"]);
+  fill(at.chorus1, at.riff, 4, ["roaring", "sea", "walk", "rush", "boots", "street", "away", "sea"]);
+  fill(at.riff, at.verse2, 4, ["walk", "street:0", "boots", "sea:0", "away"]);
   // "My neighbour waves and he counts for me"
-  fill(at.verse2, at.stomp2, 8, ["facealive", "street", "circle/12", "sea", "boots", "walk", "street"]);
-  fill(at.stomp2, at.chorus2, 8, ["boots", "bent", "rising", "sea:0"]);
-  fill(at.chorus2, at.solo, 6, ["roaring", "street", "walk", "sea", "rush", "boots", "away", "street"]);
+  fill(at.verse2, at.stomp2, 5, ["facealive", "street", "circle/6", "sea", "boots", "walk", "street"]);
+  fill(at.stomp2, at.chorus2, 5, ["boots", "bent", "rising", "sea:0"]);
+  fill(at.chorus2, at.solo, 4, ["roaring", "street", "walk", "sea", "rush", "boots", "away", "street"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 6, ["sea:0", "boots", "street:1", "walk", "rush"]);
-  fill(at.high, at.gate, 5, ["away", "sea:1", "boots", "rush:1", "walk", "street"]);
+  fill(at.solo, at.high, 4, ["sea:0", "boots", "street:1", "walk", "rush"]);
+  fill(at.high, at.gate, 3, ["away", "sea:1", "boots", "rush:1", "walk", "street"]);
   // "To the gate! To the tree! To the sea?", only stomps and voice, and "To the sea!"
-  fill(at.gate, at.sea, 8, ["boots", "facerage", "bent"]);
+  fill(at.gate, at.sea, 5, ["boots", "facerage", "bent"]);
   fill(at.sea, at.chorus3, 99, ["rising"]);
-  fill(at.chorus3, at.last, 5, ["walk:0", "sea", "roaring", "rush", "boots", "street"]);
-  fill(at.last, at.out, 4, ["away", "sea", "walk", "rush", "boots", "street", "roaring", "sea"]);
+  fill(at.chorus3, at.last, 3, ["walk:0", "sea", "roaring", "rush", "boots", "street"]);
+  fill(at.last, at.out, 2, ["away", "sea", "walk", "rush", "boots", "street", "roaring", "sea"]);
   // she has reached the sea
   fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
