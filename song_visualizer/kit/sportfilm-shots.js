@@ -19,7 +19,11 @@ export const showFace = (scene, {x = 0.5, ...own} = {}) => ({scene, play: {path:
 export const showStare = (scene, {x = 0.5, ...own} = {}) => ({scene, play: {path: [[0, 0.9], [1, 3.6]], isWhole: true, isSoft: true}, dust: 0.35, lamp: 0.4, shake: 0.005,
   viewList: [{rest: [x, 0.54, 1.06], push: 0.25}], tall: [{rest: [x, 0.54, 1.02], push: 0.12}], ...own});
 
-export const showRoar = (scene, {x = 0.5, ...own} = {}) => ({scene, play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, lamp: 0.4, lampFlash: 0.5, shake: 0.01,
+// The portrait looked at for longer: nearly the whole clip, slowly, so that it never stands still like a photo
+export const showLiving = (scene, {x = 0.5, ...own} = {}) => ({scene, play: {path: [[0, 0.4], [1, 4.2]], isWhole: true, isSoft: true}, dust: 0.35, lamp: 0.5, shake: 0.003,
+  viewList: [{rest: [0.5, 0.52, 1.02], push: 0.08}, {rest: [x, 0.62, 1.4], push: 0.08, roll: 0.03}], tall: [{rest: [x, 0.52, 1.02], push: 0.06}, {rest: [x, 0.6, 1.2], push: 0.07, roll: 0.03}], ...own});
+
+export const showRoar =(scene, {x = 0.5, ...own} = {}) => ({scene, play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, lamp: 0.4, lampFlash: 0.5, shake: 0.01,
   viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [x, 0.64, 1.45], push: 0.1, roll: 0.05}], tall: [{rest: [x, 0.52, 1.02], push: 0.06}, {rest: [x, 0.62, 1.25], push: 0.07, roll: 0.04}], ...own});
 
 // A clip that is played once from the first to the last beat of the shot, slowly: `from` and `to` in seconds; `to` before `from` runs it backwards
