@@ -172,6 +172,51 @@ def test_every_glow_is_laid_on_after_bad_pixels_are_repaired_defect():
         assert pass_list.index("new ShaderPass(REPAIR)") < pass_list.index("bloom"), f"{file.name} repairs after the glow"
 
 
+def _run_in_node(script: str) -> object:
+    finished = subprocess.run(args=["node", "--input-type=module", "-e", script],
+                              capture_output=True,
+                              text=True,
+                              check=True,
+                              cwd=config.PLAYBOOK_ROOT / "song_visualizer" / "kit")
+
+    return json.loads(finished.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_runner_gets_faster_on_the_beat_where_the_song_does_defect():
+    # Defect: a song went from slow to fast and its runner kept the same steps, since a clip went on by one beat on every beat, quiet or loud.
+    # Fix: the film finds the song's fast beats, and a clip with `paces` goes on slower on the others; a step still lands on a beat.
+    fast_list = _run_in_node("""
+        import {Song} from "./song.js";
+        // 40 beats of half a second: 16 quiet ones with one loud hit among them, then 24 loud ones with one short gap and a part whose every second beat is soft
+        const isLoud = (beat) => (beat >= 16 && ![20, 27, 29, 31, 33].includes(beat)) || beat === 7, frames = 200;
+        const level = (frame) => (isLoud(Math.floor(frame / 5)) ? 0.8 : 0.2);
+        const list = Array.from({length: frames}, (_, frame) => level(frame));
+        const song = new Song({fps: 10, frames, seconds: 20, loudness: list, intensity: list, bands: list.map((value) => Array(64).fill(value)), parts: [{t: 0, level: 0.5}],
+                               beats: Array.from({length: 40}, (_, beat) => beat / 2), kicks: [], snares: [], tempo: 120});
+        console.log(JSON.stringify(song.findFastBeats()));""")
+    assert fast_list == [False] * 16 + [True] * 24
+
+    count_list = _run_in_node("""
+        import {countPacedBeats} from "./song.js";
+        const fastList = [false, false, false, true, true, true, true];
+        console.log(JSON.stringify([0, 1, 2, 3, 3.5, 4, 5, 6].map((beats) => countPacedBeats(fastList, 0, beats, [0.5, 1]))));""")
+    # the song gets fast on beat 3, in the middle of a step: that step ends first, on beat 4, and each later one lands on a beat
+    assert [entry["count"] for entry in count_list] == [0, 0.5, 1, 1.5, 1.75, 2, 3, 4]
+    assert [entry["pace"] for entry in count_list] == [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 1]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_song_of_one_loudness_is_fast_throughout():
+    fast_list = _run_in_node("""
+        import {Song} from "./song.js";
+        const frames = 200, list = Array.from({length: frames}, (_, frame) => 0.7 + 0.02 * (Math.floor(frame / 5) % 2));
+        const song = new Song({fps: 10, frames, seconds: 20, loudness: list, intensity: list, bands: list.map((value) => Array(64).fill(value)), parts: [{t: 0, level: 0.7}],
+                               beats: Array.from({length: 40}, (_, beat) => beat / 2), kicks: [], snares: [], tempo: 120});
+        console.log(JSON.stringify(song.findFastBeats()));""")
+    assert fast_list == [True] * 40
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
     # Defect: a boxer's film was drawn whole with 14 black shots, since her three still pictures were never packed and nothing said so.

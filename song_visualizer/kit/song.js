@@ -20,6 +20,20 @@ export const smooth = (low, high, value) => {
 };
 const average = (list, from, to) => list.slice(from, to).reduce((sum, value) => sum + value, 0) / (to - from);
 
+const FLAT_RANGE = 0.08;     // a song whose loud and quiet beats differ by less than this has no quiet part (measured on the sport songs)
+
+// How far a clip has gone `beats` beats after the cut on beat `fromBeat`, counted in beats of the clip: on a fast beat of the song (`fastList`, from
+// Song.findFastBeats) it goes on by `loud`, on every other one by `quiet`. A step that has begun ends at its own pace, so every step still lands on a beat
+export function countPacedBeats(fastList, fromBeat, beats, [quiet, loud]) {
+  let count = 0, pace = fastList[fromBeat] ? loud : quiet;
+  for (let beat = 0; beat < beats; beat += 1) {
+    if (Math.abs(count - Math.round(count)) < 1e-6) pace = fastList[Math.min(fromBeat + beat, fastList.length - 1)] ? loud : quiet;
+    count += pace * Math.min(1, beats - beat);
+  }
+
+  return {count, pace};
+}
+
 export class Song {
   constructor(features) {
     Object.assign(this, features);
@@ -44,16 +58,36 @@ export class Song {
     return spanList;
   }
 
-  // The beats on which the music lifts at once, the drops first of all: [{t, lift}], in the song's order. `lift` is how much louder and deeper the four
-  // beats from there on are than the four before. A great moment starts on such a beat, never some seconds after it
-  findLiftBeats(least = 0.06, apart = 8) {
-    const timeList = this.buildPulse().map((beat) => beat.t);
-    const powerList = timeList.map((t, place) => {
+  // How loud and deep each beat is, from it to the next one
+  findBeatPowers(timeList) {
+    return timeList.map((t, place) => {
       const from = Math.floor(t * this.fps), to = Math.max(from + 1, Math.floor((timeList[place + 1] ?? this.seconds) * this.fps));
       let sum = 0;
       for (let frame = from; frame < to; frame += 1) sum += (this.loudness[Math.min(frame, this.frames - 1)] + average(this.bands[Math.min(frame, this.frames - 1)], 0, 12)) / 2;
       return sum / (to - from);
     });
+  }
+
+  // For each beat of buildPulse whether the song runs at full force there: true or false. It changes on a beat when three of the four beats from there on
+  // are changed too, so a single hit, a gap of one beat, or a part in which every second beat is soft changes nothing
+  findFastBeats() {
+    const powerList = this.findBeatPowers(this.buildPulse().map((beat) => beat.t)), sortedList = [...powerList].sort((one, two) => one - two);
+    const quiet = sortedList[Math.floor(sortedList.length * 0.1)], loud = sortedList[Math.floor(sortedList.length * 0.9)];
+    if (loud - quiet < FLAT_RANGE) return powerList.map(() => true);
+
+    const loudList = powerList.map((power) => power >= (quiet + loud) / 2), countNext = (place, isLoud) => loudList.slice(place, place + 4).filter((one) => one === isLoud).length;
+    let isFast = countNext(0, true) >= 3;
+
+    return loudList.map((isLoud, place) => {
+      if (isLoud !== isFast && countNext(place, isLoud) >= 3) isFast = isLoud;
+      return isFast;
+    });
+  }
+
+  // The beats on which the music lifts at once, the drops first of all: [{t, lift}], in the song's order. `lift` is how much louder and deeper the four
+  // beats from there on are than the four before. A great moment starts on such a beat, never some seconds after it
+  findLiftBeats(least = 0.06, apart = 8) {
+    const timeList = this.buildPulse().map((beat) => beat.t), powerList = this.findBeatPowers(timeList);
     const liftList = timeList.map((t, place) => (place < 4 || place > timeList.length - 5 ? 0 : average(powerList, place, place + 4) - average(powerList, place - 4, place)));
 
     return timeList.map((t, place) => ({t, lift: liftList[place]}))
