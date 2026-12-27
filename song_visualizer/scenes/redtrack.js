@@ -33,8 +33,9 @@ const SHOT_DICT = {
   start: {scene: "h3-start", play: {path: [[0, 0.05], [11, 2.9], [14, 3.6]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 1, 1.02], push: 0.2}], tall: [{rest: [0.51, 1, 1.0], push: 0.1}]},
   ahead: {scene: "h3-ahead", play: {from: 0, speed: 1, surge: 0.3}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.6, 1.35], push: 0.14, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.58, 1.2], push: 0.1, roll: 0.03}]},
-  roar: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.05}],
-         tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.2], push: 0.07, roll: 0.04}]},
+  // she shouts while she runs: two steps take 0.708 seconds, a foot lands on every beat, and her mouth is wide open from the first one on
+  roar: {scene: "h3-roar", play: {path: [[0, 1.455], [8, 4.29]]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.3, light: 0.9, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.04], push: 0.1}, {rest: [0.5, 1, 1.5], push: 0.1}],
+         tall: [{rest: [0.5, 1, 1.0], push: 0.06}, {rest: [0.5, 1, 1.3], push: 0.07}]},
   // it swings up to the one side in two beats and falls back in two
   bell: {scene: "h3-bell", play: {isSoft: true, path: [[0, 0.95], [2, 1.9], [4, 2.72]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
