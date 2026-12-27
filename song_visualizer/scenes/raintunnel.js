@@ -25,8 +25,9 @@ const SHOT_DICT = {
   far: {place: "far", horizon: 0.54, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.5, fog: 0.35, lamp: 0.4, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
-  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.66, 1.45], push: 0.08, roll: 0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.03}]},
+  // eight steps, a foot lands on every beat, on every half one where the song is fast; after second 3.15 a road sign comes into the picture
+  front: {scene: "h3-front", play: {path: [[0, 0.333], [8, 3.146]], paces: [1, 2]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.04], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
+          tall: [{rest: [0.5, 1, 1.0], push: 0.04}, {rest: [0.5, 1, 1.25], push: 0.06}]},
   away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.3, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.6, 1.35], push: 0.06, roll: -0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
   rain: {scene: "h3-rain", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, fog: 0.15, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.4], push: 0.08, roll: 0.04}],
