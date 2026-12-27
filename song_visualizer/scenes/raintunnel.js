@@ -21,8 +21,6 @@ const SHOT_DICT = {
   // the coast road runs to the glowing mouth of the tunnel
   coast: {place: "coast", travel: "along", way: 0.7, horizon: 0.45, vanish: 0.5, poseList: [], bounce: 0, shake: 0.006, dust: 0.5, fog: 0.35, lamp: 0.8,
           viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.5, 0.47, 1.5], push: 0.25, roll: 0.04}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.16}, {rest: [0.5, 0.47, 1.3], push: 0.18, roll: 0.03}]},
-  hero: {place: "hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.4, fog: 0.2, lamp: 0.6,
-         viewList: [{rest: [0.5, 0.51, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
   // the road along the cliffs, and she is small on it. The picture stands still, so it is shown for a moment only
   far: {place: "far", horizon: 0.6, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.5, fog: 0.35, lamp: 0.4, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
 
@@ -56,11 +54,11 @@ export async function buildRaintunnel({renderer, song}) {
   fill(0, at.full, 8, ["coast:0", "facealive"]);
   fill(at.full, at.verse1, 6, ["rain", "tunnel", "front", "coast", "away", "tunnel"]);
   // "My shoes are wet and my knees are blue"
-  fill(at.verse1, at.shout1, 8, ["rain", "coast", "far", "facealive", "rain", "hero"]);
+  fill(at.verse1, at.shout1, 8, ["rain", "coast", "far", "facealive", "rain", "away"]);
   // "Hey! Hey! Don't sit down!"
   fill(at.shout1, at.chorus1, 8, ["facerage", "coast:1"]);
   fill(at.chorus1, at.verse2, 6, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel", "front", "rain"]);
-  fill(at.verse2, at.shout2, 8, ["rain", "far", "tunnel", "facealive", "coast", "away", "hero"]);
+  fill(at.verse2, at.shout2, 8, ["rain", "far", "tunnel", "facealive", "coast", "away", "front"]);
   fill(at.shout2, at.chorus2, 8, ["facerage", "rush", "rain"]);
   fill(at.chorus2, at.solo, 6, ["laughing", "tunnel", "front", "away", "rush", "rain", "tunnel", "front"]);
   // the guitar alone in front: the tunnel plays it

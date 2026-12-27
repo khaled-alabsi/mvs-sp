@@ -18,8 +18,6 @@ const SHOT_DICT = {
   rush: {...LAKE, travel: "along", way: 0.9, poseList: [], bounce: 0, shake: 0.007, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.16}, {rest: [0.5, 0.42, 1.35], push: 0.18, roll: -0.05}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.12}, {rest: [0.5, 0.46, 1.2], push: 0.12, roll: -0.04}]},
   // the last picture: the empty lake under a burning sky, with the name on the black ice
   floor: {...LAKE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  hero: {place: "hero", horizon: 0.4, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.3, fog: 0.15, lamp: 0.5,
-         viewList: [{rest: [0.5, 0.51, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
   // from high above: the black lake with its cracks, and he is a small figure on it. The picture stands still, so it is shown for a moment only
   far: {place: "far", horizon: 0.9, vanish: 0.5, poseList: [], bounce: 0, shake: 0.003, dust: 0.3, fog: 0.15, lamp: 0.4,
         viewList: [{rest: [0.5, 0.5, 1.0], push: 0.35}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.25}]},
@@ -57,7 +55,7 @@ export async function buildNorthlake({renderer, song}) {
   fill(at.voice, at.drop1, 8, ["breath", "facerage"]);
   fill(at.drop1, at.verse1, 4, ["front:0", "lake", "away", "rush", "crack", "front", "lake", "roaring", "far", "away", "rush", "breath"]);
   // "Minus eleven, the lake is glass"
-  fill(at.verse1, at.drop2, 6, ["rush", "facealive", "away", "breath", "lake", "hero"]);
+  fill(at.verse1, at.drop2, 6, ["rush", "facealive", "away", "breath", "lake", "facealive"]);
   fill(at.drop2, at.verse2, 4, ["crack", "lake", "front", "roaring", "rush", "away", "lake", "front"]);
   // "Summer runners are home in bed", then "One set of footprints out in the snow"
   fill(at.verse2, at.kick, 8, ["facealive", "far"]);

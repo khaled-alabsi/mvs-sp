@@ -62,7 +62,7 @@ export async function buildAnvilhall({renderer, song}) {
   fill(at.rise1, at.still1, 99, ["hands:0"]);
   fill(at.still1, at.drop1, 99, ["facerage"]);
   fill(at.drop1, at.verse, 4, ["pull:0", "wall", "roaring", "rush", "drop", "forge", "pull"]);
-  fill(at.verse, at.rise2, 5, ["aisle", "facealive", "forge", "wall", "away", "pull", "hands", "hero"]);
+  fill(at.verse, at.rise2, 5, ["aisle", "facealive", "forge", "wall", "away", "pull", "hands", "rush"]);
   fill(at.rise2, at.still2, 99, ["facealive"]);
   fill(at.still2, at.drop2, 99, ["hands:1"]);
   // "Iron, hear my prayer"
