@@ -30,14 +30,14 @@ const SHOT_DICT = {
          tall: [{rest: [0.38, 1, 1.0], push: 0.06}, {rest: [0.36, 1, 1.15], push: 0.07}]},
   sprint: {scene: "h3-sprint", play: {from: 0, speed: 1, surge: 0}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.12}, {rest: [0.5, 1, 1.5], push: 0.12}],
            tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.25], push: 0.08}]},
-  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
-              tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "h3-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.54, 1, 1.04], push: 0.1}, {rest: [0.57, 1, 1.4], push: 0.1}],
+              tall: [{rest: [0.58, 1, 1.0], push: 0.06}, {rest: [0.58, 1, 1.15], push: 0.06}]},
+  facerage: {scene: "h3-face", play: {path: [[0, 2.6], [1, 4.75]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.004, lamp: 0.4, viewList: [{rest: [0.55, 1, 1.06], push: 0.25}], tall: [{rest: [0.58, 1, 1.0], push: 0.12}]},
   // "Alive, alive": she lies on the floor and breathes, then her eyes open
   rest: {scene: "h3-rest", play: {path: [[0, 0], [1, 2.4]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
   wake: {scene: "h3-rest", play: {path: [[0, 2.4], [1, 4.75]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.4, 1.4], push: 0.25}], tall: [{rest: [0.5, 0.42, 1.15], push: 0.14}]},
-  roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
-            tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
+  roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, isTopHeld: true, dust: 0.6, shake: 0.007, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.04], push: 0.12}, {rest: [0.52, 1, 1.4], push: 0.1}],
+            tall: [{rest: [0.51, 1, 1.0], push: 0.06}, {rest: [0.51, 1, 1.15], push: 0.07}]},
 };
 
 export async function buildHeartropes({renderer, song}) {

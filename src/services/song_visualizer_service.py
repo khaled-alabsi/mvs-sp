@@ -294,7 +294,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("greenwave", "a sport film of real looking photos and short moving scenes, a man runs alone through a sleeping city at four in the morning, the traffic lights of the avenue "
                              "are red and each row turns green while its sound is loud; on every drop the whole street jumps to green"),
                ("lastbell", "a sport film of real looking photos and short moving scenes, a boxer fights the twelfth round in an old dark hall, her blows land on the beat and the ropes of the "
-                            "ring play the song as red light; she falls, gets up at the bell, and in the last chorus every rope burns"))
+                            "ring play the song as red light; she falls, gets up at the bell, and in the last chorus every rope burns"),
+               ("heartropes", "a sport film of real looking photos and short moving scenes, a woman with red hair fights two heavy ropes in a dark concrete hall, her pulls land on the beat and "
+                              "the frames of light in a tunnel play the song from white to red; in the quiet part she lies on the floor and breathes, then she runs"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
