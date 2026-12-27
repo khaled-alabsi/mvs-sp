@@ -21,7 +21,7 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.6, 1.3], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.58, 1.2], push: 0.08, roll: 0.03}]},
   // he was filmed lowering the bar to the floor and from above his head to his shoulders; played backwards, both are lifts, and the bar passes before his face
   // bar up in a beat and a half, held, then down: one lift every four beats
-  reps: {scene: "h3-pull", play: {path: [[0, 3.6], [1.5, 0.6], [2, 0.3], [4, 3.6]]}, dust: 0.7, shake: 0.008, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.52, 1.1], push: 0.06, roll: 0.02}],
+  reps: {scene: "h3-pull", play: {path: [[0, 3.2], [1.5, 0.75], [2, 0.4], [4, 3.2]]}, dust: 0.7, shake: 0.008, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.52, 1.1], push: 0.06, roll: 0.02}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.04}]},
   grip: {scene: "h3-pull", play: {path: [[0, 4.0], [1, 4.7]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.05], push: 0.14}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}]},
   overhead: {scene: "h3-press", tallScene: "h3-press-tall", play: {path: [[0, 0.5], [1, 0.05]], isWhole: true, isSoft: true}, dust: 0.6, shake: 0.01, lamp: 0.5, lampFlash: 0.5,
@@ -31,13 +31,14 @@ const SHOT_DICT = {
   // the quiet part in moving pictures: he breathes and raises his head in the rain, and at its end he closes both hands to fists
   rain: {scene: "h3-wait", play: {path: [[0, 0], [1, 2.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.001, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}], tall: [{rest: [0.52, 0.5, 1.0], push: 0.06}]},
   fists: {scene: "h3-wait", play: {path: [[0, 2.5], [0.5, 3.2], [1, 4.5]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.52, 0.66, 1.4], push: 0.16}], tall: [{rest: [0.53, 0.62, 1.2], push: 0.12}]},
-  // the moving scenes: the chalk bursts from his hands on the first beat and rolls at us on the third, the bar lies on his shoulders on the third
-  clap: {scene: "h3-chalk", play: {path: [[0, 0.7], [1, 1.35], [2, 1.75], [4, 2.55]]}, dust: 0.9, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.54, 1.35], push: 0.08, roll: 0.04}],
+  // his hands meet on the first beat of each four and the chalk bursts out; the clip's two claps are the loop's two ends
+  clap: {scene: "h3-chalk", play: {path: [[0, 3.16], [1, 3.6], [2, 4.0], [3.3, 4.5], [4, 4.75]]},dust: 0.9, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.54, 1.35], push: 0.08, roll: 0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.54, 1.15], push: 0.06, roll: 0.04}]},
-  lift: {scene: "h3-press", tallScene: "h3-press-tall", play: {path: [[0, 3.8], [1.5, 1.0], [2, 0.6], [4, 0.2]], isWhole: true}, dust: 0.6, shake: 0.008, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.5, 0.5, 1.08], push: 0.05, roll: 0.02}],
+  // the bar goes up from his shoulders before his face in two beats, then he holds it
+  lift: {scene: "h3-press", tallScene: "h3-press-tall", play: {path: [[0, 4.5], [2, 1.2], [2.5, 0.9], [4, 0.3]], isWhole: true}, dust: 0.6, shake: 0.008, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.5, 0.5, 1.08], push: 0.05, roll: 0.02}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
-  // the bar hangs in the air on the first beat and crashes on the second
-  drop: {scene: "h3-drop", play: {path: [[0, 0.45], [1, 1.3], [2, 1.85], [4, 2.65]]}, dust: 0.9, shake: 0.012, lamp: 0.5, lampFlash: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.04}]},
+  // the bar hangs in his hands on the first beat and crashes on the second; it ends at 1.75, since the clip comes closer after that and cuts his head
+  drop: {scene: "h3-drop", play: {path: [[0, 0.8], [1, 1.25], [2.2, 1.55], [4, 1.75]]}, dust: 0.9, shake: 0.008, lamp: 0.5, lampFlash: 0.5, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.02}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.04}]},
   // his calm stare, and the rage that builds up in it before a drop
   facealive: {scene: "h3-face", play: {path: [[0, 3.3], [1, 4.5]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.56, 1.12], push: 0.1}, {rest: [0.5, 0.66, 1.5], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
