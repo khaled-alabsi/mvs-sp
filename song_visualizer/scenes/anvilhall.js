@@ -31,10 +31,10 @@ const SHOT_DICT = {
   forge: {scene: "h3-anvil", play: {path: [[0, 0.55], [0.4, 0.8], [1.5, 0], [2, 0.55]], paces: [0.5, 1]}, dust: 0.7, lamp: 0.5, shake: 0.009, lampFlash: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.45, 1.4], push: 0.1, roll: -0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.48, 1.2], push: 0.07, roll: -0.03}]},
   // the clip shows the bar go down with control: backwards it is the lift, up on the first two beats and down on the next two
-  pull: {scene: "h3-pull", tallScene: "h3-pull-tall", play: {path: [[0, 3.6], [2, 0.3], [2.6, 0.15], [4, 3.6]], paces: [0.5, 1]}, tallPlay: {path: [[0, 3.6], [2, 0.3], [2.6, 0.15], [4, 3.6]], paces: [0.5, 1]}, dust: 0.5, lamp: 0.4, shake: 0.007,
+  pull: {scene: "h3-pull", tallScene: "h3-pull-tall", play: {path: [[0, 4.1], [2, 0.4], [2.6, 0.2], [4, 4.1]], paces: [0.5, 1]}, tallPlay: {path: [[0, 3.6], [2, 0.3], [2.6, 0.15], [4, 3.6]], paces: [0.5, 1]}, dust: 0.5, lamp: 0.4, shake: 0.007,
          viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.5, 1.1], push: 0.05, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
   // he holds it at the top, then opens his hands: the wheels hit the floor on the second beat
-  drop: {scene: "h3-drop", play: {path: [[0, 0.1], [1, 0.9], [4, 3.2]], isWhole: true}, dust: 0.8, lamp: 0.5, shake: 0.012, lampFlash: 0.6, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.42, 1.3], push: 0.08, roll: 0.03}],
+  drop: {scene: "h3-drop", play: {path: [[0, 0.3], [2, 1.25], [4, 2.6]], isWhole: true}, dust: 0.8, lamp: 0.5, shake: 0.012, lampFlash: 0.6, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.42, 1.3], push: 0.08, roll: 0.03}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.45, 1.12], push: 0.05, roll: 0.02}]},
   hands: {scene: "h3-hands", play: {path: [[0, 0.2], [1, 4.2]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.4, shake: 0.004, viewList: [{rest: [0.5, 0.5, 1.04], push: 0.2}, {rest: [0.36, 0.5, 1.5], push: 0.12, roll: 0.02}],
           tall: [{rest: [0.36, 0.5, 1.0], push: 0.12}, {rest: [0.64, 0.5, 1.0], push: 0.12, roll: 0.02}]},
