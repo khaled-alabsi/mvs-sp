@@ -9,7 +9,7 @@ import {SCENE_DICT} from "../kit/northlake-scenes.js";
 import {smooth} from "../kit/song.js";
 
 // Where things lie, in shares of the picture, 0,0 its lower left corner
-const LAKE = {place: "lake-dark", lit: "lake-lights", seats: [0.47, 1, 1], horizon: 0.455, vanish: 0.5, dust: 0.3, fog: 0.2, lamp: 0.4};
+const LAKE = {place: "lake-dark", lit: "lake-lights", seats: [0.47, 1, 1], curtain: 0.3,horizon: 0.455, vanish: 0.5, dust: 0.3, fog: 0.2, lamp: 0.4};
 const SHOT_DICT = {
   // the sky that plays the song
   lake: {...LAKE, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.52, 1.03], push: 0.14}, {rest: [0.4, 0.64, 1.35], push: 0.1, slide: 0.1, roll: 0.03}, {rest: [0.6, 0.6, 1.25], push: 0.1, slide: -0.1, roll: -0.03}],
@@ -25,28 +25,29 @@ const SHOT_DICT = {
 
   // the moving scenes from MiniMax H3; the seconds are read off the clips
   // six steps, from one footfall to the same one again, two thirds of a second each: a foot lands on every beat, on every second one where the song is quiet
-  front: {scene: "h3-front", play: {path: [[0, 0.083], [6, 4.083]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
+  front: {scene: "h3-front", play: {path: [[0, 0.083], [6, 4.083]], paces: [0.5, 1]}, isTopHeld: true, light: 0.86, dust: 0.4, lamp: 0, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
           tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.25], push: 0.07}]},
   // four steps
-  away: {scene: "h3-away", play: {path: [[0, 0.5], [4, 4.0]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.35], push: 0.06}],
+  away: {scene: "h3-away", play: {path: [[0, 0.5], [4, 4.0]], paces: [0.5, 1]}, isTopHeld: true, light: 0.86, dust: 0.4, lamp: 0, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.35], push: 0.06}],
          tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.2], push: 0.05}]},
   // "Breathe in ice, breathe out fire": he breathes in on the first beat, the glowing breath rolls out until the cut
-  breath: {scene: "h3-breath", play: {path: [[0, 0.3], [1, 1.4], [4, 4.2]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.003, lamp: 0.6, lampFlash: 0.3, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.1}, {rest: [0.56, 0.5, 1.3], push: 0.08}],
+  breath: {scene: "h3-breath", play: {path: [[0, 0.3], [1, 1.4], [4, 4.2]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.003, lamp: 0.6, lampFlash: 0.3, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.1}, {rest: [0.46, 0.56, 1.08], push: 0.05}],
            tall: [{rest: [0.36, 0.5, 1.0], push: 0.06, slide: 0.12}, {rest: [0.45, 0.5, 1.05], push: 0.06, slide: 0.12}]},
-  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.25, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
+  // the breath drifts away, he lowers his forehead and the sky behind him moves
+  facealive: {scene: "h3-face", play: {path: [[0, 2.2], [1, 4.7]], isWhole: true, isSoft: true}, dust: 0.25, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "h3-face", play: {path: [[0, 0.9], [1, 3.6]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
   // he shouts while he runs at us: eight steps, half a second each
-  roaring: {scene: "h3-shout", play: {path: [[0, 0.54], [8, 4.54]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
+  roaring: {scene: "h3-shout", play: {path: [[0, 0.54], [8, 4.54]], paces: [0.5, 1]}, isTopHeld: true, light: 0.9, dust: 0.6, shake: 0.01, lampFlash: 0.2, lamp: 0, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
             tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.05}]},
   // he lifts his fist and strikes on the second beat: the cracks run out to all sides
-  crack: {scene: "h3-crack", play: {path: [[0, 0.75], [1, 1.75], [4, 3.6]], isWhole: true}, dust: 0.7, shake: 0.012, lampFlash: 0.5, lamp: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.4, 1.35], push: 0.1, roll: 0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.45, 1.15], push: 0.06, roll: 0.03}]},
+  crack: {scene: "h3-crack", play: {path: [[0, 0.75], [1, 1.75], [4, 3.6]], isWhole: true}, isTopHeld: true, light: 0.9, dust: 0.7, shake: 0.012, lampFlash: 0.2, lamp: 0.1, viewList: [{rest: [0.5, 1, 1.0], push: 0.03}, {rest: [0.47, 1, 1.08], push: 0.03}],
+          tall: [{rest: [0.5, 1, 1.0], push: 0.03}, {rest: [0.48, 1, 1.0], push: 0.05}]},
 };
 
 export async function buildNorthlake({renderer, song}) {
   const pictures = await loadPictures("northlake", PLACE_LIST, ATHLETE_DICT);
-  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("northlake", SCENE_DICT), airColour: [0.7, 0.95, 0.85], edgeColour: [0.35, 0.5, 0.45]});
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("northlake", SCENE_DICT), glow: 0.26, glowFrom: 0.92, airColour: [0.7, 0.95, 0.85], edgeColour: [0.35, 0.5, 0.45]});
   const cutter = buildCutter(film.beatList), {findBeat, fill} = cutter;
 
   // 1. The song's own turns, from its loudness bar by bar. It has 140 beats a minute, so four beats are 1.7 seconds
@@ -87,6 +88,6 @@ export async function buildNorthlake({renderer, song}) {
     const quiet = t >= at.ask && t < at.wake ? 1 : 0;
     const waking = 0.4 + 0.6 * smooth(0, 0.8, t), ending = 1 - smooth(song.seconds - 1.2, song.seconds - 0.1, t);
     const burning = t >= at.end ? smooth(at.end, at.end + 0.6, t) : quiet ? 0 : 1 - smooth(1.2, 2.4, sinceDrop);
-    film.show(t, now, cut, {storm, flash: Math.exp(-sinceDrop * 4.2) * 0.7, dim: waking * ending, slow: quiet, full: burning, paint: t >= at.end ? smooth(at.end, at.end + 0.8, t) : 0});
+    film.show(t, now, cut, {storm, flash: Math.exp(-sinceDrop * 5) * 0.35, dim: waking * ending, slow: quiet, full: burning, paint: t >= at.end ? smooth(at.end, at.end + 0.8, t) : 0});
   }};
 }

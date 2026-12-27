@@ -76,6 +76,7 @@ function readBeams(song, t) {
 //   viewList                          the views to choose from, each {rest: [x, y, closeness], push, slide, roll}; `tall` in its place for a tall frame
 //   dust, fog, sand, beams, light     how much of each is in the air
 //   lit, seats                        the same photo with a light on every seat, and [lowest row, highest row, how much they shine]: the seats are the equalizer
+//   curtain                           the lights are a sky: how softly each part of it fades out upwards, in shares of its height (0.3 for northern lights)
 //   isLanes                           the lights are the lines of a track that run to one point: each line is a sound, and its light shoots towards us
 //   stairs                            the lights lie on the edges of steps or on ropes: each one is a sound, the deep ones below; [half the width of the lowest lit one, of the
 //                                     highest, how softly the light ends above and below them (left out: at once)]
@@ -90,11 +91,11 @@ function readBeams(song, t) {
 //                                     faster when the music does, also inside a shot. Such a scene is played softly where it is slowed down
 //   isTopHeld                         a moving scene whose upper edge stays in the picture however close the eye comes: for a head that nearly touches it. Give its views no roll
 //   light, tint                       how bright the shot is, and how much [red, green, blue] of a moving scene stays: a clip filmed by day looks like night with them
-// `movingDict`: the moving scenes loadScenes gives. `airColour`: the light on dust, sand and in the lens; `edgeColour`: the light from behind on the athlete's edges, each [red, green, blue]
-export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, movingDict = {}, glow = 0.32, airColour = [1, 0.5, 0.17], edgeColour = [1, 0.45, 0.12]}) {
+// `glowFrom`: how bright a thing must be before it glows, higher for an athlete in white clothes. `movingDict`: the moving scenes loadScenes gives. `airColour`: the light on dust, sand and in the lens; `edgeColour`: the light from behind on the athlete's edges, each [red, green, blue]
+export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, movingDict = {}, glow = 0.32, glowFrom = 0.78, airColour = [1, 0.5, 0.17], edgeColour = [1, 0.45, 0.12]}) {
   const missingList = findMissingPictures(shotDict, {placeDict, bodyDict, movingDict});
   if (missingList.length) throw new Error(`the film has no picture for these shots: ${missingList.join(", ")}`);
-  const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom: 0.78, background: 0x000000, contrast: 0.16});
+  const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom, background: 0x000000, contrast: 0.16});
   const size = renderer.getSize(new THREE.Vector2()), isTall = size.y > size.x;
   const view = buildViewUniforms(size.x / size.y);
   const place = buildPlace(view), moving = buildMovingScene(view), athlete = buildAthlete(view), air = buildAir(view);
@@ -137,7 +138,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     const paced = play.paces ? countPacedBeats(fastList, fromBeat, passed, play.paces) : {count: passed, pace: 1};
     moving.show({scene, second: scene ? findSceneTime(play, paced.count, filmTime - cut.from, Math.max(1, nextBeat - fromBeat)) : 0, isSoft: play.isSoft || paced.pace < 1, light: lit, kick: strike * (shot.lamp ?? 1), tint: shot.tint});
     place.visible = !scene;
-    if (!scene) place.show({picture: placeDict[(isTall ? shot.tallPlace : null) ?? shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+    if (!scene) place.show({picture: placeDict[(isTall ? shot.tallPlace : null) ?? shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, curtain: shot.curtain, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot, paintGlow: shot.paintGlow});
     athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
                   edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});
