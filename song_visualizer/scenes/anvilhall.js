@@ -44,8 +44,9 @@ const SHOT_DICT = {
               tall: [{rest: [0.51, 1, 1.02], push: 0.06}, {rest: [0.51, 1, 1.2], push: 0.06}]},
   // he lowers his forehead and stares while we come closer
   facerage: {scene: "h3-face", play: {path: [[0, 0.6], [1, 4.2]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.51, 1, 1.06], push: 0.25}], tall: [{rest: [0.51, 1, 1.02], push: 0.12}]},
-  roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.8, shake: 0.011, lampFlash: 0.6, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
-            tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
+  // the bar hangs in his hands, his mouth opens on the first beat and he shouts until the cut
+  roaring: {scene: "h3-roar", play: {path: [[0, 0.5], [0.2, 1.0], [1, 3.8]], isWhole: true}, isTopHeld: true, dust: 0.8, shake: 0.011, lampFlash: 0.6, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.04], push: 0.12}, {rest: [0.5, 1, 1.6], push: 0.12}],
+            tall: [{rest: [0.5, 1, 1.02], push: 0.06}, {rest: [0.5, 1, 1.35], push: 0.08}]},
   // he kneels and breathes; then he raises his head and looks at us
   kneeling: {scene: "h3-rise", play: {path: [[0, 0], [1, 1.8]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
   rising: {scene: "h3-rise", play: {path: [[0, 1.8], [1, 4.4]], isWhole: true, isSoft: true}, dust: 0.4, fog: 0.2, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 0.56, 1.25], push: 0.16}], tall: [{rest: [0.5, 0.55, 1.1], push: 0.1}]},
