@@ -178,12 +178,12 @@ def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
     # Fix: the film names each shot whose picture or moving scene it does not have, and is not drawn.
     kit_path = config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "sportfilm-film.js"
     function_text = re.search(r"export (function findMissingPictures.*?\n\})", kit_path.read_text(encoding="utf-8"), re.DOTALL)[1]
-    shots = """{hero: {place: "photo", lit: "lights"}, guard: {place: "gone"}, jump: {scene: "clip", tallScene: "tall-clip"}, run: {place: "photo", poseList: [{name: "stride"}]}}"""
+    shots = """{hero: {place: "photo", lit: "lights"}, guard: {place: "gone"}, away: {place: "photo", tallPlace: "tall-photo"}, jump: {scene: "clip", tallScene: "tall-clip"}, run: {place: "photo", poseList: [{name: "stride"}]}}"""
     packed = """{placeDict: {photo: 1, lights: 1}, bodyDict: {}, movingDict: {clip: 1}}"""
     finished = subprocess.run(args=["node", "-e", f"{function_text}\nconsole.log(JSON.stringify(findMissingPictures({shots}, {packed})))"],
                               capture_output=True,
                               text=True,
                               check=True)
-    assert json.loads(finished.stdout) == ["guard: gone is not packed", "jump: tall-clip is not packed", "run: stride is not packed"]
+    assert json.loads(finished.stdout) == ["guard: gone is not packed", "away: tall-photo is not packed", "jump: tall-clip is not packed", "run: stride is not packed"]
     build_text = kit_path.read_text(encoding="utf-8").split("export function buildFilm(")[1]
     assert build_text.index("if (missingList.length) throw") < build_text.index("buildStage("), "the film starts to draw before it looks for its pictures"

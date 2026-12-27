@@ -21,13 +21,14 @@ const SHOT_DICT = {
   // it is over: she lies on the red track with closed eyes
   lying: {place: "skin-lying", horizon: 0.59, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.3, lamp: 0.6, viewList: [{rest: [0.42, 0.42, 1.25], push: -0.2}], tall: [{rest: [0.3, 0.5, 1.12], push: -0.1}]},
 
-  // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
+  // the moving scenes from MiniMax H3; the seconds of front, behind and bell are read off the clips, the others are guesses until each clip is seen
   sprint: {scene: "h3-side", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06, slide: 0.04}, {rest: [0.52, 0.68, 1.4], push: 0.06, slide: 0.05, roll: 0.03}, {rest: [0.5, 0.3, 1.5], push: 0.06, slide: -0.05, roll: -0.03}],
            tall: [{rest: [0.58, 0.5, 1.0], push: 0.03, slide: 0.04}, {rest: [0.56, 0.6, 1.12], push: 0.04, slide: 0.03, roll: 0.02}]},
-  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.66, 1.5], push: 0.12, roll: 0.03}, {rest: [0.5, 0.3, 1.5], push: 0.1, roll: -0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
-  behind: {scene: "h3-behind", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.34, 1.4], push: 0.1, roll: -0.03}],
-           tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.42, 1.2], push: 0.07, roll: -0.03}]},
+  // two steps take 0.958 seconds in this clip and 0.911 in the next: four times two steps are eight beats, so a foot lands on every beat
+  front: {scene: "h3-front", play: {path: [[0, 0.5], [8, 4.33]]}, isTopHeld: true, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.5], push: 0.1}],
+          tall: [{rest: [0.5, 1, 1.0], push: 0.06}, {rest: [0.5, 1, 1.25], push: 0.07}]},
+  behind: {scene: "h3-behind", play: {path: [[0, 0.62], [8, 4.27]]}, isTopHeld: true, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.4], push: 0.1}],
+           tall: [{rest: [0.52, 1, 1.0], push: 0.06}, {rest: [0.52, 1, 1.2], push: 0.07}]},
   // she waits on the line and stares; in the last beats before the drop she bursts out of the crouch and past the lens
   start: {scene: "h3-start", play: {path: [[0, 0.05], [11, 1.8], [14, 4.0]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}]},
   ahead: {scene: "h3-ahead", play: {from: 0, speed: 1, surge: 0.3}, dust: 0.5, lamp: 0.45, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.6, 1.35], push: 0.14, roll: 0.03}],
@@ -35,7 +36,7 @@ const SHOT_DICT = {
   roar: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.4], push: 0.1, roll: 0.05}],
          tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.2], push: 0.07, roll: 0.04}]},
   // it swings up to the one side in two beats and falls back in two
-  bell: {scene: "h3-bell", play: {isSoft: true, path: [[0, 0.5], [2, 1.0], [4, 0.5]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
+  bell: {scene: "h3-bell", play: {isSoft: true, path: [[0, 0.95], [2, 1.9], [4, 2.72]]}, dust: 0.4, lamp: 0.45, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.6, 0.5, 1.4], push: 0.08}], tall: [{rest: [0.6, 0.5, 1.0], push: 0.06}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.002, lamp: 0.45, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.56, 1.2], push: 0.06, roll: -0.02}]},
   facerage: {scene: "h3-face", play: {path: [[0, 0.4], [1, 3.8]], isWhole: true, isSoft: true}, dust: 0.5, shake: 0.005, lamp: 0.45, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},

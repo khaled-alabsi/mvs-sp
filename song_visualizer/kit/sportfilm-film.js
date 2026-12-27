@@ -52,7 +52,7 @@ export async function loadPictures(effect, placeList, athleteDict) {
 // The pictures and moving scenes the shots name and the film does not have: such a shot would be drawn black. Each list or dict holds what is packed, by name
 export function findMissingPictures(shotDict, {placeDict = {}, bodyDict = {}, movingDict = {}}) {
   return Object.entries(shotDict).flatMap(([name, shot]) => {
-    const placeNames = shot.scene ? [] : [shot.place, shot.lit], poseNames = [...(shot.poseList ?? []), ...(shot.tallPoseList ?? [])].map((pose) => pose.name);
+    const placeNames = shot.scene ? [] : [shot.place, shot.tallPlace, shot.lit], poseNames = [...(shot.poseList ?? []), ...(shot.tallPoseList ?? [])].map((pose) => pose.name);
     return [...placeNames.filter((one) => one && !placeDict[one]), ...poseNames.filter((one) => !bodyDict[one]), ...[shot.scene, shot.tallScene].filter((one) => one && !movingDict[one])]
       .map((one) => `${name}: ${one} is not packed`);
   });
@@ -69,7 +69,7 @@ function readBeams(song, t) {
 }
 
 // `shotDict` holds the film's shots by name:
-//   place, horizon, vanish            the empty place, and where its road ends
+//   place, tallPlace, horizon, vanish the empty place, another photo for a tall frame where the first one is too wide for it, and where its road ends
 //   travel, way                       how the ground goes: "along", "across" or "none", and how far for each second of the song (below 0 it flees from us)
 //   poseList                          the athlete's poses in turn, each {name, own, size, isMirrored, isCut}; a new one every `poseBeats` beats; `tallPoseList` in its place for a tall frame
 //   spot, bounce, shade               where the feet stand, how high a step lifts the athlete, how dark the shadow is
@@ -132,7 +132,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     const play = (isTall ? shot.tallPlay : null) ?? shot.play ?? {};
     moving.show({scene, second: scene ? findSceneTime(play, beatShare - Math.max(0, cutBeat), age, Math.max(1, nextBeat - Math.max(0, cutBeat))) : 0, isSoft: play.isSoft, light: lit, kick: strike * (shot.lamp ?? 1), tint: shot.tint});
     place.visible = !scene;
-    if (!scene) place.show({picture: placeDict[shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+    if (!scene) place.show({picture: placeDict[(isTall ? shot.tallPlace : null) ?? shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot, paintGlow: shot.paintGlow});
     athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
                   edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});
