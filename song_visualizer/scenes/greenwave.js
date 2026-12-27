@@ -29,8 +29,8 @@ const SHOT_DICT = {
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
   away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.63, 1.4], push: 0.06, roll: -0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
-  // he swings over the wall, lands on the second beat and comes at us; after second 3.9 the clip turns orange, which is left out
-  leap: {scene: "h3-leap", play: {path: [[0, 0.5], [1, 1.5], [2, 2.5], [4, 3.9]], isWhole: true}, light: 0.85, tint: [0.86, 0.93, 1.03], dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
+  // he swings over the wall, lands on the second beat and comes at us; after second 3.5 he runs out at the side, which a tall frame would cut
+  leap: {scene: "h3-leap", play: {path: [[0, 0.5], [1, 1.5], [2, 2.4], [4, 3.5]], isWhole: true}, light: 0.85, tint: [0.86, 0.93, 1.03], dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
          tall: [{rest: [0.6, 0.5, 1.0], push: 0.04, slide: 0.12}, {rest: [0.61, 0.55, 1.08], push: 0.04, slide: 0.1, roll: 0.03}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 2.2]], isWhole: true, isSoft: true}, light: 1.2, tint: [0.92, 1.06, 1.06], dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.565, 0.62, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.565, 0.5, 1.0], push: 0.05}, {rest: [0.565, 0.58, 1.15], push: 0.06, roll: -0.02}]},

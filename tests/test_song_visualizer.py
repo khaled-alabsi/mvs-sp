@@ -6,10 +6,14 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+import pytest
 
 import config
 from model_server import http_server
@@ -166,3 +170,20 @@ def test_every_glow_is_laid_on_after_bad_pixels_are_repaired_defect():
         pass_list = re.findall(r"composer\.addPass\((.*)\);", file.read_text(encoding="utf-8"))
         assert "new ShaderPass(REPAIR)" in pass_list, f"{file.name} lays its glow on bad pixels"
         assert pass_list.index("new ShaderPass(REPAIR)") < pass_list.index("bloom"), f"{file.name} repairs after the glow"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
+    # Defect: a boxer's film was drawn whole with 14 black shots, since her three still pictures were never packed and nothing said so.
+    # Fix: the film names each shot whose picture or moving scene it does not have, and is not drawn.
+    kit_path = config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "sportfilm-film.js"
+    function_text = re.search(r"export (function findMissingPictures.*?\n\})", kit_path.read_text(encoding="utf-8"), re.DOTALL)[1]
+    shots = """{hero: {place: "photo", lit: "lights"}, guard: {place: "gone"}, jump: {scene: "clip", tallScene: "tall-clip"}, run: {place: "photo", poseList: [{name: "stride"}]}}"""
+    packed = """{placeDict: {photo: 1, lights: 1}, bodyDict: {}, movingDict: {clip: 1}}"""
+    finished = subprocess.run(args=["node", "-e", f"{function_text}\nconsole.log(JSON.stringify(findMissingPictures({shots}, {packed})))"],
+                              capture_output=True,
+                              text=True,
+                              check=True)
+    assert json.loads(finished.stdout) == ["guard: gone is not packed", "jump: tall-clip is not packed", "run: stride is not packed"]
+    build_text = kit_path.read_text(encoding="utf-8").split("export function buildFilm(")[1]
+    assert build_text.index("if (missingList.length) throw") < build_text.index("buildStage("), "the film starts to draw before it looks for its pictures"

@@ -49,6 +49,15 @@ export async function loadPictures(effect, placeList, athleteDict) {
   return {placeDict, bodyDict};
 }
 
+// The pictures and moving scenes the shots name and the film does not have: such a shot would be drawn black. Each list or dict holds what is packed, by name
+export function findMissingPictures(shotDict, {placeDict = {}, bodyDict = {}, movingDict = {}}) {
+  return Object.entries(shotDict).flatMap(([name, shot]) => {
+    const placeNames = shot.scene ? [] : [shot.place, shot.lit], poseNames = [...(shot.poseList ?? []), ...(shot.tallPoseList ?? [])].map((pose) => pose.name);
+    return [...placeNames.filter((one) => one && !placeDict[one]), ...poseNames.filter((one) => !bodyDict[one]), ...[shot.scene, shot.tallScene].filter((one) => one && !movingDict[one])]
+      .map((one) => `${name}: ${one} is not packed`);
+  });
+}
+
 // How high each beam stands: a sound shoots up at once and sinks slowly
 function readBeams(song, t) {
   return Array.from({length: BARS}, (_, place) => {
@@ -81,6 +90,8 @@ function readBeams(song, t) {
 //   light, tint                       how bright the shot is, and how much [red, green, blue] of a moving scene stays: a clip filmed by day looks like night with them
 // `movingDict`: the moving scenes loadScenes gives. `airColour`: the light on dust, sand and in the lens; `edgeColour`: the light from behind on the athlete's edges, each [red, green, blue]
 export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, movingDict = {}, glow = 0.32, airColour = [1, 0.5, 0.17], edgeColour = [1, 0.45, 0.12]}) {
+  const missingList = findMissingPictures(shotDict, {placeDict, bodyDict, movingDict});
+  if (missingList.length) throw new Error(`the film has no picture for these shots: ${missingList.join(", ")}`);
   const stage = buildStage(renderer, {fov: 40, glow, glowRadius: 0.5, glowFrom: 0.78, background: 0x000000, contrast: 0.16});
   const size = renderer.getSize(new THREE.Vector2()), isTall = size.y > size.x;
   const view = buildViewUniforms(size.x / size.y);
