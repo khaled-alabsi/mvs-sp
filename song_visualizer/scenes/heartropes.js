@@ -66,7 +66,7 @@ export async function buildHeartropes({renderer, song}) {
   fill(at.drop3, at.drop4, 4, ["roaring", "tunnel", "ropes", "sprint", "side", "hall"]);
   fill(at.drop4, at.drop5, 3, ["side", "tunnel", "ropes", "roaring", "sprint", "hall"]);
   fill(at.drop5, at.over, 3, ["ropes", "tunnel", "sprint", "side", "roaring", "hall"]);
-  fill(at.over, at.end, 2, ["sprint", "ropes", "tunnel", "side", "roaring", "hall"]);
+  fill(at.over, at.end, 2, ["ropes", "sprint", "tunnel", "side", "roaring", "hall"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   // 2. The great moments, each on its first beat: the light blows out the picture, and all lamps burn red for a second

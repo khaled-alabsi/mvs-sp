@@ -38,7 +38,7 @@ export async function buildLastchair({renderer, song}) {
     drop7: 150.0, still: 161.25, drop8: 172.5, end: 176.25});
   fill(0, at.rise, 8, ["chair:0", "screens"]);
   fill(at.rise, at.drop1, 8, ["bowing", "facerage"]);
-  fill(at.drop1, at.verse1, 4, ["punch", "screens", "kick", "roaring", "screens", "punch"]);
+  fill(at.drop1, at.verse1, 4, ["punch", "screens", "kick", "roaring", "screens", "kick"]);
   // "Never said good, only said, stay down", then "And I'd get up and I'd give him more"
   fill(at.verse1, at.drop2, 8, ["chair:1", "fallen", "rising", "facealive", "punch"]);
   fill(at.drop2, at.gap1, 4, ["kick", "screens", "punch", "roaring", "screens", "punch"]);

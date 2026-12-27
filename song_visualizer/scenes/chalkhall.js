@@ -50,14 +50,14 @@ export async function buildChalkhall({renderer, song}) {
   const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("chalkhall", SCENE_DICT), airColour: [0.72, 0.84, 1], edgeColour: [0.7, 0.85, 1]});
   const cutter = buildCutter(film.beatList), {findBeat, fill} = cutter;
 
-  // 1. The song's own turns; the times are where its parts change. A `hold` is the eight quieter beats before a drop: he sets himself, then he lifts
+  // 1. The song's own turns; the times are where its parts change. It has 126 beats a minute, so four beats are 1.9 seconds. A `hold` is the eight quieter beats before a drop: he sets himself, then he lifts
   const at = Object.fromEntries(Object.entries({rise: 9.57, drop1: 17.18, hold1: 28.61, drop2: 32.42, hold2: 43.85, drop3: 47.65, verse: 55.26, drop4: 66.69, hold3: 78.12, drop5: 81.93, hold4: 93.36, drop6: 97.18, quiet: 104.79, asked: 112.4,
     storm: 120.02, hold5: 131.46, drop7: 135.27, hold6: 146.69, drop8: 150.5, low: 158.12, final: 165.73, end: 176.69}).map(([name, t]) => [name, findBeat(t)]));
   fill(0, at.rise, 4, ["facealive", "clap", "lift", "windows"]);
   fill(at.rise, at.drop1, 4, ["reps", "clap", "back", "grip"]);
   fill(at.drop1, at.hold1, 4, ["lift", "reps", "drop", "roar", "reps", "overhead"]);
   fill(at.hold1, at.drop2, 8, ["storm"]);
-  fill(at.drop2, at.hold2, 4, ["drop", "reps", "clap", "lift", "overhead", "reps"]);
+  fill(at.drop2, at.hold2, 4, ["drop", "reps", "clap", "overhead", "reps", "lift"]);
   fill(at.hold2, at.drop3, 4, ["grip", "facerage"]);
   fill(at.drop3, at.verse, 4, ["lift", "roar", "reps", "drop"]);
   fill(at.verse, at.drop4, 6, ["windows", "facealive", "back", "clap"]);

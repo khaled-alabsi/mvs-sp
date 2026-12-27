@@ -38,7 +38,7 @@ export async function buildPlatewall({renderer, song}) {
     drop8: 150.7, gap7: 161.86, last: 165.58, end: 171.16});
   fill(0, at.rise, 8, ["plates:0", "chalk/4", "grip"]);
   fill(at.rise, at.drop1, 8, ["facealive", "plates", "facerage"]);
-  fill(at.drop1, at.gap1, 4, ["squat", "plates", "roaring", "chalk", "plates", "squat"]);
+  fill(at.drop1, at.gap1, 4, ["squat", "plates", "roaring", "chalk", "plates", "hero"]);
   fill(at.gap1, at.verse1, 99, ["facealive"]);
   // "Chalk on my palms and my hair tied tight"
   fill(at.verse1, at.gap2, 4, ["chalk", "plates", "grip", "hero", "squat", "plates"]);
@@ -52,7 +52,7 @@ export async function buildPlatewall({renderer, song}) {
   fill(at.lift, at.drop4, 10, ["facerage", "coat"]);
   fill(at.drop4, at.gap4, 4, ["roaring", "plates", "squat", "chalk", "plates", "squat", "hero", "plates"]);
   fill(at.gap4, at.drop5, 99, ["facerage"]);
-  fill(at.drop5, at.gap5, 4, ["squat", "plates", "roaring", "plates", "squat"]);
+  fill(at.drop5, at.gap5, 4, ["squat", "plates", "roaring", "plates", "chalk"]);
   fill(at.gap5, at.drop6, 99, ["grip"]);
   fill(at.drop6, at.low, 4, ["plates", "squat", "chalk", "plates", "roaring"]);
   fill(at.low, at.drop7, 8, ["coat", "facerage"]);

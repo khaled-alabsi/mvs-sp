@@ -36,13 +36,13 @@ export async function buildBonelights({renderer, song}) {
   fill(0, at.gap0, 6, ["bones:0", "steps/8", "facealive"]);
   fill(at.gap0, at.start, 99, ["steps"]);
   fill(at.start, at.drop1, 6, ["bones", "facerage", "push", "bones", "away"]);
-  fill(at.drop1, at.gap1, 4, ["push", "bones", "roaring", "away", "bones", "push"]);
+  fill(at.drop1, at.gap1, 4, ["push", "bones", "roaring", "away", "bones", "hero"]);
   fill(at.gap1, at.drop2, 99, ["facealive"]);
   fill(at.drop2, at.gap2, 4, ["bones", "push", "away", "bones", "roaring", "push"]);
   fill(at.gap2, at.drop3, 99, ["facerage"]);
   fill(at.drop3, at.verse2, 4, ["push", "bones", "hero", "away", "bones", "roaring"]);
   // "Ten little steps and I had to sit", then "I hung that cane on a rack of plates"
-  fill(at.verse2, at.walk, 8, ["steps", "bones", "facealive", "steps"]);
+  fill(at.verse2, at.walk, 8, ["steps", "bones", "facealive"]);
   fill(at.walk, at.hit, 8, ["cane", "push", "bones", "away"]);
   fill(at.hit, at.gap3, 4, ["roaring", "bones", "push", "away", "bones", "push"]);
   fill(at.gap3, at.drop4, 99, ["facerage"]);

@@ -78,7 +78,7 @@ export async function buildAnvilhall({renderer, song}) {
   fill(at.last, at.grip, 5, ["away", "forge", "facerage", "wall", "pull", "hands"]);
   fill(at.grip, at.drop4, 99, ["facerage"]);
   fill(at.drop4, at.storm, 3, ["roaring", "wall", "pull/4", "forge/4", "rush", "drop/4", "wall", "pull/4"]);
-  fill(at.storm, at.end, 3, ["forge/4", "roaring", "rush", "pull/4", "wall", "drop/4", "hero", "forge/4", "wall"]);
+  fill(at.storm, at.end, 3, ["roaring", "forge/4", "rush", "pull/4", "wall", "drop/4", "hero", "forge/4", "wall"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   // 2. The great moments, each on its first beat: every fire burns, stays so for a second and is played by the song from then on

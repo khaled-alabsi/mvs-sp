@@ -65,7 +65,7 @@ export async function buildRaintunnel({renderer, song}) {
   fill(at.chorus2, at.solo, 6, ["laughing", "tunnel", "front", "away", "rush", "rain", "tunnel", "front"]);
   // the guitar alone in front: the tunnel plays it
   fill(at.solo, at.high, 6, ["tunnel:0", "rush", "front"]);
-  fill(at.high, at.bridge, 5, ["tunnel:1", "away", "rush:1", "tunnel:2", "front", "coast"]);
+  fill(at.high, at.bridge, 5, ["away", "tunnel:1", "rush:1", "tunnel:2", "front", "coast"]);
   // "Left foot, right foot", and "Go!"
   fill(at.bridge, at.go, 99, ["bent"]);
   fill(at.go, at.chorus3, 99, ["rising"]);

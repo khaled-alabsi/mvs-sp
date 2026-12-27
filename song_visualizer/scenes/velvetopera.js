@@ -40,7 +40,7 @@ export async function buildVelvetopera({renderer, song}) {
   // "Silk on my shoulders, tape on my hands"
   fill(at.verse1, at.gap2, 5, ["robe/8", "opera", "hero", "shadow", "facealive"]);
   fill(at.gap2, at.drop2, 99, ["facerage"]);
-  fill(at.drop2, at.gap3, 4, ["bag", "opera", "roaring", "shadow", "opera", "bag"]);
+  fill(at.drop2, at.gap3, 4, ["bag", "opera", "roaring", "shadow", "opera", "hero"]);
   fill(at.gap3, at.drop3, 99, ["facerage"]);
   // "Heavy bag swings till it shakes the roof"
   fill(at.drop3, at.gap4, 4, ["shadow", "opera", "bag", "hero", "opera", "bag", "roaring"]);

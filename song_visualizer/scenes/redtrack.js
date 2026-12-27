@@ -61,12 +61,12 @@ export async function buildRedtrack({renderer, song}) {
   fill(at.fear, at.closer1, 6, ["ahead/4", "sprint", "front"]);
   fill(at.closer1, at.drop2, 99, ["facerage"]);
   fill(at.drop2, at.run2, 5, ["sprint", "front", "lanes", "ahead/4", "behind", "sprint", "hero"]);
-  fill(at.run2, at.verse2, 4, ["lanes", "behind", "front", "ahead"]);
+  fill(at.run2, at.verse2, 4, ["behind", "lanes", "front", "ahead"]);
   // "The wind is a wall and I lean right in"
   fill(at.verse2, at.lion, 8, ["sprint", "facealive", "lanes", "behind"]);
   fill(at.lion, at.closer2, 6, ["ahead/4", "front", "hero", "sprint", "lanes"]);
   fill(at.closer2, at.drop3, 99, ["facerage"]);
-  fill(at.drop3, at.run3, 5, ["front", "behind", "roar", "lanes", "ahead/4", "sprint", "front"]);
+  fill(at.drop3, at.run3, 5, ["front", "behind", "roar", "lanes", "ahead/4", "sprint", "hero"]);
   fill(at.run3, at.breath, 4, ["sprint", "lanes", "behind", "ahead"]);
   fill(at.breath, at.solo, 12, ["bell", "facealive"]);
   fill(at.solo, at.solo2, 4, ["sprint", "front", "lanes", "ahead", "roar", "behind", "front"]);
