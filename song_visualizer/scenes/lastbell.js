@@ -26,8 +26,8 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.6, 1.3], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.58, 1.12], push: 0.08, roll: 0.02}]},
 
   // the moving scenes; the seconds are read off the clips
-  // her gloves fly out on every beat and are back before her face between two of them
-  boxing: {scene: "h3-guard", play: {path: [[0, 0.55], [0.55, 0.12], [1, 0.55]]}, dust: 0.4, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: 0.04}],
+  // a glove lands before the lens on every second beat: left, left, right, and is back at her chin between two blows
+  boxing: {scene: "h3-guard", play: {path: [[0, 1.08], [2, 2.75], [4, 3.62], [6, 4.6]]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.35], push: 0.1}],
            tallScene: "h3-guard-tall", tallPlay: {path: [[0, 2.4], [4, 4.4]]}, tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
   // she was filmed drawing her fist back, so the blow is that way played backwards; it lands on every second beat
   punch: {scene: "h3-punch", play: {path: [[0, 1.55], [1.1, 2.45], [2, 1.55]]}, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.46, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.05}],
