@@ -19,9 +19,9 @@ const SHOT_DICT = {
   // the last picture: the empty lake under a burning sky, with the name on the black ice
   floor: {...LAKE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
   // his run gets slow, and the camera flies all the way round him
-  circle: {scene: "h3-circle", play: {path: [[0, 0.25], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
-  // he stands and waits, and the camera flies from his back to his face
-  stand: {scene: "h3-stand", play: {path: [[0, 0], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.25, fog: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
+  circle: {scene: "h3-circle", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  // he stands and waits, and the camera flies from his back to his face: the clip was filmed the other way round and plays backwards
+  stand: {scene: "h3-wait", play: {path: [[0, 4.7], [1, 0.1]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.25, fog: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
 
   // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
   // six steps, from one footfall to the same one again, two thirds of a second each: a foot lands on every beat, on every second one where the song is quiet
@@ -39,7 +39,7 @@ const SHOT_DICT = {
   roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
   // he lifts his fist and strikes on the second beat: the cracks run out to all sides
-  crack: {scene: "h3-crack", play: {path: [[0, 0.8], [1, 1.9], [4, 3.6]], isWhole: true}, dust: 0.7, shake: 0.012, lampFlash: 0.5, lamp: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.4, 1.35], push: 0.1, roll: 0.03}],
+  crack: {scene: "h3-crack", play: {path: [[0, 0.75], [1, 1.75], [4, 3.6]], isWhole: true}, dust: 0.7, shake: 0.012, lampFlash: 0.5, lamp: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.4, 1.35], push: 0.1, roll: 0.03}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.45, 1.15], push: 0.06, roll: 0.03}]},
 };
 

@@ -302,7 +302,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("anvilhall", "a sport film of real looking photos and short moving scenes, an enormous strongman trains at night in an old foundry, he lifts a bar with iron wheels and swings a "
                              "sledgehammer onto a tire on the beat, and the furnaces of the hall play the song as fire; in the quiet part he kneels and raises his head"),
                ("raintunnel", "a sport film of real looking photos and short moving scenes, a woman of fifty-five runs on along a coast road in the rain and through a long tunnel, her steps land on "
-                              "the beat and the rings of lamps in the tunnel play the song; in the quiet part she nearly stops, then she runs out into the first sun"))
+                              "the beat and the rings of lamps in the tunnel play the song; in the quiet part she nearly stops, then she runs out into the first sun"),
+               ("northlake", "a sport film of real looking photos and short moving scenes, a man runs alone at night over a frozen lake as black as glass, his steps land on the beat and the "
+                             "northern lights play the song; on the loud parts the whole sky burns and his fist splits the ice"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

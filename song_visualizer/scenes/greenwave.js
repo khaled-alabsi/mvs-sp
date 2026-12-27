@@ -17,31 +17,30 @@ const SHOT_DICT = {
   rush: {...AVENUE, travel: "along", way: 0.9, poseList: [], bounce: 0, shake: 0.007, viewList: [{rest: [0.506, 0.42, 1.12], push: 0.16}, {rest: [0.506, 0.44, 1.5], push: 0.2, roll: -0.05}], tall: [{rest: [0.506, 0.46, 1.03], push: 0.12}, {rest: [0.506, 0.44, 1.3], push: 0.14, roll: -0.04}]},
   // the last picture: the empty avenue, all green, with the name on the wet asphalt
   floor: {...AVENUE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.42, 1.12], push: 0.05}], tall: [{rest: [0.506, 0.46, 1.0], push: 0.04}]},
-  hero: {place: "skin-hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.3, lamp: 0.6,
-         viewList: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.68, 1.45], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.06}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
-  // he stands before the red lights, seen from behind
-  stand: {place: "skin-stand", horizon: 0.405, vanish: 0.5, poseList: [], bounce: 0, shake: 0.001, dust: 0.3, fog: 0.3, lamp: 0.6,
-          viewList: [{rest: [0.5, 0.58, 1.0], push: 0.12}], tall: [{rest: [0.5, 0.56, 1.0], push: 0.08}]},
+  // he stands in the red steam, seen from behind, and breathes: the end of the clip in which he turns away
+  stand: {scene: "h3-steam", play: {path: [[0, 4.7], [1, 3.3]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.53, 0.56, 1.02], push: 0.06}], tall: [{rest: [0.53, 0.54, 1.0], push: 0.04}]},
 
   // the moving scenes; the seconds are read off the clips
-  // the clip of him from the front has a grey morning sky: darker and bluer it is four at night like the others
-  front: {scene: "h3-front", play: {from: 0, speed: 1, surge: 0.4}, light: 0.7, tint: [0.74, 0.88, 1.08], dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.68, 1.45], push: 0.08, roll: 0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
-  away: {scene: "h3-away", play: {from: 0, speed: 1, surge: 0.4}, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.5, 0.63, 1.4], push: 0.06, roll: -0.04}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}, {rest: [0.5, 0.58, 1.2], push: 0.05, roll: -0.03}]},
+  // eight steps, half a second each: a foot lands on every beat, on every second one where the song is quiet
+  front: {scene: "h3-sprint", play: {path: [[0, 0.125], [8, 4.125]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.45], push: 0.08}],
+          tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.25], push: 0.07}]},
+  away: {scene: "h3-chase", play: {path: [[0, 0.125], [8, 4.125]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.35], push: 0.06}],
+         tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.2], push: 0.05}]},
+  // his run gets slow, and the camera flies all the way round him
+  circle: {scene: "h3-circle", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
   // he swings over the wall, lands on the second beat and comes at us; after second 3.5 he runs out at the side, which a tall frame would cut
-  leap: {scene: "h3-leap", play: {path: [[0, 0.5], [1, 1.5], [2, 2.4], [4, 3.5]], isWhole: true}, light: 0.85, tint: [0.86, 0.93, 1.03], dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
+  leap: {scene: "h3-vault",play: {path: [[0, 0.5], [1, 1.5], [2, 2.4], [4, 3.5]], isWhole: true}, light: 0.85, tint: [0.86, 0.93, 1.03], dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
          tall: [{rest: [0.6, 0.5, 1.0], push: 0.04, slide: 0.12}, {rest: [0.61, 0.55, 1.08], push: 0.04, slide: 0.1, roll: 0.03}]},
-  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 2.2]], isWhole: true, isSoft: true}, light: 1.2, tint: [0.92, 1.06, 1.06], dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.565, 0.62, 1.35], push: 0.1, roll: -0.02}],
+  facealive: {scene: "h3-stare",play: {path: [[0, 0], [1, 2.2]], isWhole: true, isSoft: true}, light: 1.2, tint: [0.92, 1.06, 1.06], dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.565, 0.62, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.565, 0.5, 1.0], push: 0.05}, {rest: [0.565, 0.58, 1.15], push: 0.06, roll: -0.02}]},
   // he lowers his forehead and stares
-  facerage: {scene: "h3-face", play: {path: [[0, 1.6], [1, 4.6]], isWhole: true, isSoft: true}, light: 1.2, tint: [0.92, 1.06, 1.06], dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.565, 0.57, 1.1], push: 0.22}], tall: [{rest: [0.565, 0.54, 1.02], push: 0.12}]},
+  facerage: {scene: "h3-stare",play: {path: [[0, 1.6], [1, 4.6]], isWhole: true, isSoft: true}, light: 1.2, tint: [0.92, 1.06, 1.06], dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.565, 0.57, 1.1], push: 0.22}], tall: [{rest: [0.565, 0.54, 1.02], push: 0.12}]},
   // the clip in which he turns away, played backwards, so he turns round to us
-  turn: {scene: "h3-turn", play: {path: [[0, 3.2], [0.35, 2.4], [0.7, 0.9], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.53, 0.58, 1.08], push: 0.28}],
+  turn: {scene: "h3-steam",play: {path: [[0, 3.2], [0.35, 2.4], [0.7, 0.9], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.53, 0.58, 1.08], push: 0.28}],
          tall: [{rest: [0.53, 0.56, 1.02], push: 0.24}]},
-  // he throws up his fists and shouts; after second 1.55 red streaks hang from his wrists, which are left out
-  roaring: {scene: "h3-roar", play: {path: [[0, 0.3], [1, 1.55]], isWhole: true, isSoft: true}, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
-            tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
+  // he shouts while he runs at us
+  roaring: {scene: "h3-shout", play: {path: [[0, 0.125], [8, 4.125]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
+            tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.05}]},
 };
 
 export async function buildGreenwave({renderer, song}) {
@@ -57,24 +56,24 @@ export async function buildGreenwave({renderer, song}) {
   fill(at.low1, at.drop1, 8, ["facealive", "avenue"]);
   fill(at.drop1, at.low2, 4, ["front", "avenue", "leap", "away"]);
   fill(at.low2, at.drop2, 8, ["avenue", "facerage"]);
-  fill(at.drop2, at.low3, 4, ["leap", "rush", "front", "hero", "avenue", "away", "roaring"]);
+  fill(at.drop2, at.low3, 4, ["leap", "rush", "front", "avenue", "away", "rush", "roaring"]);
   fill(at.low3, at.night, 8, ["facealive", "avenue"]);
   fill(at.night, at.drop3, 7, ["away", "rush", "facerage"]);
   fill(at.drop3, at.low4, 4, ["roaring", "rush", "front", "leap"]);
   fill(at.low4, at.drop4, 8, ["avenue", "facealive"]);
   fill(at.drop4, at.low5, 4, ["leap", "away", "avenue", "front"]);
-  fill(at.low5, at.verse2, 8, ["hero", "facerage"]);
+  fill(at.low5, at.verse2, 8, ["circle", "facerage"]);
   // "My bed said stay and my legs said no"
-  fill(at.verse2, at.ask, 5, ["away", "avenue", "front", "hero", "rush", "leap"]);
+  fill(at.verse2, at.ask, 5, ["away", "avenue", "front", "facealive", "rush", "leap"]);
   // "What are you running from?" "Nothing" "It's running from me"
-  fill(at.ask, at.turned, 8, ["avenue:1", "stand"]);
+  fill(at.ask, at.turned, 8, ["stand", "avenue:1"]);
   fill(at.turned, at.drop5, 99, ["turn"]);
   fill(at.drop5, at.low6, 4, ["roaring", "front", "rush", "leap"]);
   fill(at.low6, at.drop6, 8, ["avenue", "facerage"]);
   fill(at.drop6, at.low7, 3, ["front", "avenue", "away", "rush", "roaring"]);
-  fill(at.low7, at.drop7, 8, ["hero", "avenue"]);
-  fill(at.drop7, at.low8, 3, ["leap", "rush", "front", "hero", "avenue"]);
-  fill(at.low8, at.drop8, 8, ["away", "facerage"]);
+  fill(at.low7, at.drop7, 8, ["circle", "avenue"]);
+  fill(at.drop7, at.low8, 3, ["leap", "rush", "front", "avenue", "away"]);
+  fill(at.low8, at.drop8, 8, ["facealive", "avenue"]);
   fill(at.drop8, at.low9, 3, ["roaring", "rush", "away", "leap", "front"]);
   fill(at.low9, at.drop9, 8, ["avenue", "facealive"]);
   fill(at.drop9, at.end, 3, ["front", "rush", "leap", "roaring", "away"]);
