@@ -20,8 +20,9 @@ const SHOT_DICT = {
   rush: {...AISLE, travel: "along", way: 0.8, poseList: [], bounce: 0, shake: 0.008, viewList: [{rest: [0.5, 0.44, 1.12], push: 0.16}, {rest: [0.5, 0.44, 1.5], push: 0.2, roll: -0.05}], tall: [{rest: [0.5, 0.46, 1.03], push: 0.12}, {rest: [0.5, 0.45, 1.3], push: 0.14, roll: -0.04}]},
   // the last picture: the empty aisle, every furnace burning, with the name on the black floor
   floor: {...AISLE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.4], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.44, 1.1], push: 0.05}], tall: [{rest: [0.5, 0.47, 1.0], push: 0.04}]},
-  hero: {place: "hero", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.4, fog: 0.15, lamp: 0.6,
-         viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.62, 1.25], push: 0.08, roll: 0.03}]},
+  // his portrait, filmed, so that it never stands still like a photo
+  hero: {scene: "h3-face", play: {path: [[0, 0.4], [1, 4.2]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, fog: 0.15, shake: 0.003, lamp: 0.5,
+         viewList: [{rest: [0.51, 1, 1.02], push: 0.1}, {rest: [0.51, 1, 1.4], push: 0.1}], tall: [{rest: [0.51, 1, 1.02], push: 0.07}, {rest: [0.51, 1, 1.2], push: 0.08}]},
   // he stands small between the furnaces, seen from behind
   away: {place: "away", horizon: 0.42, vanish: 0.5, poseList: [], bounce: 0, shake: 0.003, dust: 0.4, fog: 0.25, lamp: 0.7,
          viewList: [{rest: [0.5, 0.5, 1.02], push: 0.18}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}]},
@@ -39,9 +40,10 @@ const SHOT_DICT = {
   // his fingers open over the bar and close round it until the knuckles go white
   hands: {scene: "h3-hands", play: {path: [[0, 1.0], [1, 3.4]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.4, shake: 0.004, viewList: [{rest: [0.5, 0.5, 1.04], push: 0.2}, {rest: [0.36, 0.5, 1.5], push: 0.12, roll: 0.02}],
           tall: [{rest: [0.36, 0.5, 1.0], push: 0.12}, {rest: [0.64, 0.5, 1.0], push: 0.12, roll: 0.02}]},
-  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
-              tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  facerage: {scene: "h3-face", play: {path: [[0, 0.9], [1, 3.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.51, 1, 1.04], push: 0.1}, {rest: [0.51, 1, 1.4], push: 0.1}],
+              tall: [{rest: [0.51, 1, 1.02], push: 0.06}, {rest: [0.51, 1, 1.2], push: 0.06}]},
+  // he lowers his forehead and stares while we come closer
+  facerage: {scene: "h3-face", play: {path: [[0, 0.6], [1, 4.2]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.51, 1, 1.06], push: 0.25}], tall: [{rest: [0.51, 1, 1.02], push: 0.12}]},
   roaring: {scene: "h3-roar", play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.8, shake: 0.011, lampFlash: 0.6, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.12}, {rest: [0.5, 0.64, 1.45], push: 0.1, roll: 0.05}],
             tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.62, 1.25], push: 0.07, roll: 0.04}]},
   // he kneels and breathes; then he raises his head and looks at us
