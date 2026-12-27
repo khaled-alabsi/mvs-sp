@@ -25,10 +25,10 @@ const SHOT_DICT = {
   // six steps take 4.16 seconds in this clip, and six steps of the rivals 4.33: one on every beat
   sprint: {scene: "h3-side", play: {path: [[0, 0.62], [6, 4.78]]}, isTopHeld: true, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.06, slide: 0.02}, {rest: [0.54, 1, 1.4], push: 0.06, slide: 0.04}],
            tall: [{rest: [0.55, 1, 1.0], push: 0.03}, {rest: [0.55, 1, 1.12], push: 0.04}]},
-  // two steps take 0.958 seconds in this clip and 0.911 in the next: four times two steps are eight beats, so a foot lands on every beat
-  front: {scene: "h3-front", play: {path: [[0, 0.5], [8, 4.33]]}, isTopHeld: true, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.5], push: 0.1}],
+  // two steps take 0.72 seconds in this clip and 1.28 in the next: ten steps and six steps, a foot lands on every beat. The lanes run on to the far end of the stadium
+  front: {scene: "h3-front", play: {path: [[0, 0.667], [10, 4.29]]}, isTopHeld: true, dust: 0.5, light: 0.95, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.5], push: 0.1}],
           tall: [{rest: [0.5, 1, 1.0], push: 0.06}, {rest: [0.5, 1, 1.25], push: 0.07}]},
-  behind: {scene: "h3-behind", play: {path: [[0, 0.62], [8, 4.27]]}, isTopHeld: true, dust: 0.5, light: 0.86, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.4], push: 0.1}],
+  behind: {scene: "h3-behind", play: {path: [[0, 0.54], [6, 4.375]]}, isTopHeld: true, dust: 0.5, light: 0.9, lamp: 0.25, shake: 0.006, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.4], push: 0.1}],
            tall: [{rest: [0.52, 1, 1.0], push: 0.06}, {rest: [0.52, 1, 1.2], push: 0.07}]},
   // she waits on the line and stares; in the last beats before the drop she lifts her hips, ready to go. After second 3.7 the clip glows in wrong colours
   start: {scene: "h3-start", play: {path: [[0, 0.05], [11, 2.9], [14, 3.6]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.4, lamp: 0.45, viewList: [{rest: [0.5, 1, 1.02], push: 0.2}], tall: [{rest: [0.51, 1, 1.0], push: 0.1}]},
