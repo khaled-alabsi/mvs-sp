@@ -27,10 +27,10 @@ const SHOT_DICT = {
   away: {place: "away", horizon: 0.42, vanish: 0.5, poseList: [], bounce: 0, shake: 0.003, dust: 0.4, fog: 0.25, lamp: 0.7,
          viewList: [{rest: [0.5, 0.5, 1.02], push: 0.18}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}]},
 
-  // the moving scenes from MiniMax H3; the seconds are guesses until each clip is seen
-  // the hammer falls on every second beat; in between the clip runs backwards and raises it again
-  forge: {scene: "h3-anvil", play: {path: [[0, 0.55], [0.4, 0.8], [1.5, 0], [2, 0.55]], paces: [0.5, 1]}, dust: 0.7, lamp: 0.5, shake: 0.009, lampFlash: 0.5, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.45, 1.4], push: 0.1, roll: -0.03}],
-          tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.48, 1.2], push: 0.07, roll: -0.03}]},
+  // the moving scenes, their seconds measured on each clip
+  // the hammer hangs behind his shoulder and hits the tire on the second beat, then he raises it for the next blow, four beats a swing
+  forge: {scene: "h3-tire", play: {path: [[0, 0.4], [1, 0.81], [1.5, 1.15], [4, 3.23]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.7, lamp: 0.5, shake: 0.009, lampFlash: 0.5, viewList: [{rest: [0.5, 1, 1.02], push: 0.06}, {rest: [0.48, 1, 1.1], push: 0.04}],
+          tall: [{rest: [0.485, 1, 1.0], push: 0.03}, {rest: [0.48, 1, 1.05], push: 0.03}]},
   // the clip shows the bar go down with control: backwards it is the lift, up on the first two beats and down on the next two
   pull: {scene: "h3-pull", tallScene: "h3-pull-tall", play: {path: [[0, 4.1], [2, 0.4], [2.6, 0.2], [4, 4.1]], paces: [0.5, 1]}, tallPlay: {path: [[0, 4.6], [2, 0.8], [2.6, 0.4], [4, 4.6]], paces: [0.5, 1]}, dust: 0.5, lamp: 0.4, shake: 0.007,
          viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.5, 1.1], push: 0.05, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
