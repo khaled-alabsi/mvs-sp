@@ -28,18 +28,19 @@ const SHOT_DICT = {
   // the moving scenes; the seconds are read off the clips
   // a glove lands before the lens on every second beat: left, left, right, and is back at her chin between two blows
   boxing: {scene: "h3-guard", play: {path: [[0, 1.08], [2, 2.75], [4, 3.62], [6, 4.6]]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.35], push: 0.1}],
-           tallScene: "h3-guard-tall", tallPlay: {path: [[0, 2.4], [4, 4.4]]}, tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
+           // the tall clip: one glove lands, the other lands two beats later, then the same way back; after second 3.8 its light flashes
+           tallScene: "h3-guard-tall", tallPlay: {path: [[0, 1.46], [1, 2.3], [2, 2.96], [3, 2.3], [4, 1.46]]}, tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.18], push: 0.07, roll: 0.03}]},
   // she was filmed drawing her fist back, so the blow is that way played backwards; it lands on every second beat
   punch: {scene: "h3-punch", play: {path: [[0, 1.55], [1.1, 2.45], [2, 1.55]]}, dust: 0.5, lamp: 0.4, shake: 0.01, viewList: [{rest: [0.46, 0.5, 1.02], push: 0.1}, {rest: [0.5, 0.58, 1.35], push: 0.1, roll: -0.05}],
           tall: [{rest: [0.5, 0.5, 1.0], push: 0.06}, {rest: [0.5, 0.56, 1.15], push: 0.07, roll: -0.04}]},
-  // she pulls the tape tight with her teeth, and later holds the taped fist out to us; between the two the clip shows her hands see-through, which is left out
-  tape: {scene: "h3-tape", play: {path: [[0, 0], [1, 1.75]], isWhole: true, isSoft: true}, dust: 0.3, lamp: 0.4, shake: 0.003, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.5, 1.4], push: 0.12, roll: 0.03}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.5, 1.2], push: 0.08, roll: 0.02}]},
-  fist: {scene: "h3-tape", play: {path: [[0, 2.95], [1, 3.8]], isWhole: true, isSoft: true}, dust: 0.3, lamp: 0.4, shake: 0.005, viewList: [{rest: [0.5, 0.48, 1.04], push: 0.16}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}]},
-  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [0.5, 0.6, 1.4], push: 0.1, roll: -0.02}],
-              tall: [{rest: [0.5, 0.52, 1.02], push: 0.06}, {rest: [0.5, 0.58, 1.2], push: 0.06, roll: -0.02}]},
-  // she bares her teeth; later in the clip the snarl turns into a grin, which is left out
-  facerage: {scene: "h3-face", play: {path: [[0, 0.8], [1, 2.2]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.5, 0.54, 1.06], push: 0.25}], tall: [{rest: [0.5, 0.54, 1.02], push: 0.12}]},
+  // she knocks her gloves together on every second beat, and later pushes one glove out to us
+  tape: {scene: "h3-tape", play: {path: [[0, 1.45], [1, 1.8], [2, 1.96], [3, 1.8], [4, 1.45]]}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.003, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.54, 1, 1.35], push: 0.1}],
+         tall: [{rest: [0.54, 1, 1.0], push: 0.06}, {rest: [0.54, 1, 1.15], push: 0.06}]},
+  fist: {scene: "h3-tape", play: {path: [[0, 2.83], [1, 4.1]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, lamp: 0.4, shake: 0.005, viewList: [{rest: [0.5, 1, 1.04], push: 0.12}], tall: [{rest: [0.5, 1, 1.0], push: 0.06}]},
+  facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 1.6]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.04], push: 0.1}, {rest: [0.52, 1, 1.4], push: 0.1}],
+              tall: [{rest: [0.52, 1, 1.0], push: 0.06}, {rest: [0.52, 1, 1.15], push: 0.06}]},
+  // her forehead sinks and she stares at us from under her eyebrows
+  facerage: {scene: "h3-face", play: {path: [[0, 1.6], [1, 4.75]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.005, lamp: 0.4, viewList: [{rest: [0.52, 1, 1.06], push: 0.25}], tall: [{rest: [0.52, 1, 1.0], push: 0.12}]},
   // "Bell rings / I'm on my feet"
   down: {scene: "h3-knee", play: {path: [[0, 0], [1, 0.8]], isWhole: true, isSoft: true}, dust: 0.3, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.07}]},
   rise: {scene: "h3-knee", play: {path: [[0, 0.6], [1, 2.6]], isWhole: true, isSoft: true}, dust: 0.4, shake: 0.003, lamp: 0.3, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.02}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.02}]},
