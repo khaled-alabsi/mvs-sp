@@ -1,0 +1,72 @@
+// A sport film of real looking photos and short moving scenes: a tall thin man of about fifty with a big moustache climbs a ten metre diving tower with knocking
+// knees and jumps all the same, again and again. In "One toe over, two toes over" he stands at the edge, at "Jump!" he is gone, and at the end he stands in the
+// pool with both arms up. The lights are the equalizer, in two pictures: the lamps in the floor of the pool, seen from the tower, where the deep sounds burn in the
+// middle, and the rows of lamps on the stone grandstand, where the light climbs from step to step.
+import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
+import {loadScenes} from "../kit/sportfilm-scene.js";
+import {buildShow, findTurns, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {ATHLETE_DICT, PLACE_LIST} from "../kit/tentower-pictures.js";
+import {SCENE_DICT} from "../kit/tentower-scenes.js";
+
+// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+const {lane: pool} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 1, 1], horizon: 0.5, vanish: 0.5, dust: 0.15, fog: 0.05, lamp: 0.7},
+                              {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.22}, {rest: [0.5, 0.5, 1.5], push: 0.26, roll: 0.04}, {rest: [0.44, 0.5, 1.25], push: 0.16, slide: 0.05, roll: -0.04}],
+                                      tall: [{rest: [0.5, 0.5, 1], push: 0.18}, {rest: [0.5, 0.5, 1.3], push: 0.2, roll: 0.03}]}});
+const {lane: stand, floor} = showLane({place: "stand-dark", lit: "stand-lights", seats: [0.1, 1, 1], horizon: 0.85, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.7},
+                                      {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.5, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                              tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]},
+                                       floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
+const SHOT_DICT = {
+  pool, stand, floor,
+  climb: showFront("h3-climb"),
+  toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002}),
+  shaking: showOnce("h3-shake", 0, 2.4, {isTopHeld: true, shake: 0.001}),
+  daring: showOnce("h3-shake", 2.4, 4.7, {isTopHeld: true, shake: 0.001}),
+  // he swings his arms and is gone behind the edge
+  jump: showOnce("h3-jump", 0.8, 3.6, {isTopHeld: true, isSoft: false}),
+  fall: showRoar("h3-fall"),
+  splash: showOnce("h3-splash", 0, 3, {isSoft: false, shake: 0.008}),
+  // he stands at the edge, and the camera flies from his back to his face
+  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  facealive: showFace("h3-face"),
+  facerage: showStare("h3-face"),
+  winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+};
+
+export async function buildTentower({renderer, song}) {
+  const pictures = await loadPictures("tentower", PLACE_LIST, ATHLETE_DICT);
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("tentower", SCENE_DICT), airColour: [0.6, 0.85, 1], edgeColour: [0.42, 0.48, 0.52]});
+  const cutter = buildCutter(film.beatList), {fill} = cutter;
+
+  // The song's own turns, from its score and its loudness bar by bar. It has 194 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
+  const at = findTurns(cutter, {full: 4.95, band: 9.9, verse1: 21.03, count1: 30.93, chorus1: 35.88, riff: 55.67, verse2: 60.62, count2: 70.52, chorus2: 75.46, solo: 95.26, high: 105.15, toe: 117.53, leap: 126.19,
+                               chorus3: 132.37, last: 152.16, out: 168.25, end: 175.7});
+  // a diving board that wobbles and hums
+  fill(0, at.full, 99, ["pool:0"]);
+  fill(at.full, at.band, 4, ["climb", "stand"]);
+  fill(at.band, at.verse1, 4, ["climb:1", "pool:1", "facealive", "stand:1", "climb:0"]);
+  // "Ten metres up and the pool looks small", then "There's nothing under my two cold feet!"
+  fill(at.verse1, at.count1, 5, ["pool:0", "shaking", "toes", "stand"]);
+  // "Three! Two! Are you sure? Three! Two! Not at all!"
+  fill(at.count1, at.chorus1, 4, ["facerage", "jump"]);
+  fill(at.chorus1, at.riff, 4, ["fall", "splash", "pool", "climb", "stand", "jump", "fall:1", "splash"]);
+  fill(at.riff, at.verse2, 4, ["stand:0", "climb"]);
+  // "I asked the brave how they feel inside, they said, my dear, we are terrified"
+  fill(at.verse2, at.count2, 5, ["facealive", "pool:1", "circle/7"]);
+  fill(at.count2, at.chorus2, 4, ["daring", "jump"]);
+  fill(at.chorus2, at.solo, 4, ["fall", "splash", "stand", "climb", "pool", "jump", "fall:1", "splash"]);
+  // the guitar alone in front: the lamps play it
+  fill(at.solo, at.high, 4, ["stand:0", "climb", "pool:0", "stand:1"]);
+  fill(at.high, at.toe, 3, ["jump", "fall", "splash", "pool:1", "climb:1", "stand:2", "fall:1"]);
+  // "One toe over, two toes over, close your eyes, open your eyes", only a guitar and the voice, and "Jump!"
+  fill(at.toe, at.leap, 5, ["toes", "shaking", "facerage"]);
+  fill(at.leap, at.chorus3, 5, ["jump", "fall"]);
+  fill(at.chorus3, at.last, 3, ["splash", "pool", "climb", "stand", "jump", "fall", "splash", "pool:1", "stand:1"]);
+  fill(at.last, at.out, 3, ["climb", "pool", "jump", "fall", "splash", "stand", "climb:1", "pool:1"]);
+  // he has done it
+  fill(at.out, at.end, 99, ["splash/4", "winning"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
+
+  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.toe, at.leap]], dropList: [at.band, at.chorus1, at.chorus2, at.high, at.leap, at.chorus3, at.last],
+                    stormList: [[at.chorus2, at.solo, 0.25], [at.high, at.toe, 0.3], [at.chorus3, at.last, 0.4], [at.last, at.out, 0.5]]});
+}
