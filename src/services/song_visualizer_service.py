@@ -298,7 +298,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("heartropes", "a sport film of real looking photos and short moving scenes, a woman with red hair fights two heavy ropes in a dark concrete hall, her pulls land on the beat and "
                               "the frames of light in a tunnel play the song from white to red; in the quiet part she sits on the floor and breathes, then she runs"),
                ("railnight", "a sport film of real looking photos and short moving scenes, an old man has let the last train go and runs home beside the railway at night, his feet land on the "
-                             "beat and the lamps along the track play the song; in the loud parts he races a train whose windows burn"))
+                             "beat and the lamps along the track play the song; in the loud parts he races a train whose windows burn"),
+               ("anvilhall", "a sport film of real looking photos and short moving scenes, an enormous strongman trains at night in an old foundry, he lifts a bar with iron wheels and swings a "
+                             "sledgehammer onto a tire on the beat, and the furnaces of the hall play the song as fire; in the quiet part he kneels and raises his head"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

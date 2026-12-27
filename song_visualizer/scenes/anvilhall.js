@@ -16,8 +16,10 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.38, 0.58, 1.5], push: 0.1, slide: 0.12, roll: 0.03}, {rest: [0.62, 0.45, 1.35], push: 0.12, slide: -0.1, roll: -0.04}],
          tall: [{rest: [0.5, 0.5, 1.0], push: 0.12}, {rest: [0.4, 0.55, 1.2], push: 0.08, slide: 0.14, roll: 0.03}]},
   // the aisle whose furnaces play it, and the same aisle rushing under us
-  aisle: {...AISLE, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.5, 0.45, 1.6], push: 0.22, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.16}, {rest: [0.5, 0.46, 1.3], push: 0.16, roll: 0.02}]},
-  rush: {...AISLE, travel: "along", way: 0.8, poseList: [], bounce: 0, shake: 0.008, viewList: [{rest: [0.5, 0.44, 1.12], push: 0.16}, {rest: [0.5, 0.44, 1.5], push: 0.2, roll: -0.05}], tall: [{rest: [0.5, 0.46, 1.03], push: 0.12}, {rest: [0.5, 0.45, 1.3], push: 0.14, roll: -0.04}]},
+  aisle: {...AISLE, poseList: [], bounce: 0, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.2}, {rest: [0.5, 0.45, 1.6], push: 0.22, roll: 0.03}],
+          // a tall frame in the middle would show the empty floor only: it looks down one row of furnaces, once the left one, once the right one
+          tall: [{rest: [0.21, 0.5, 1.0], push: 0.08}, {rest: [0.79, 0.5, 1.0], push: 0.08}]},
+  rush: {...AISLE, travel: "along", way: 0.8, poseList: [], bounce: 0, shake: 0.008, viewList: [{rest: [0.5, 0.44, 1.12], push: 0.16}, {rest: [0.5, 0.44, 1.5], push: 0.2, roll: -0.05}], tall: [{rest: [0.79, 0.48, 1.03], push: 0.08}, {rest: [0.21, 0.48, 1.03], push: 0.08}]},
   // the last picture: the empty aisle, every furnace burning, with the name on the black floor
   floor: {...AISLE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.4], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.44, 1.1], push: 0.05}], tall: [{rest: [0.5, 0.47, 1.0], push: 0.04}]},
   // his portrait, filmed, so that it never stands still like a photo
@@ -32,14 +34,14 @@ const SHOT_DICT = {
   forge: {scene: "h3-tire", play: {path: [[0, 0.4], [1, 0.81], [1.5, 1.15], [4, 3.23]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.7, lamp: 0.5, shake: 0.009, lampFlash: 0.5, viewList: [{rest: [0.5, 1, 1.02], push: 0.06}, {rest: [0.48, 1, 1.1], push: 0.04}],
           tall: [{rest: [0.485, 1, 1.0], push: 0.03}, {rest: [0.48, 1, 1.05], push: 0.03}]},
   // the clip shows the bar go down with control: backwards it is the lift, up on the first two beats and down on the next two
-  pull: {scene: "h3-pull", tallScene: "h3-pull-tall", play: {path: [[0, 4.1], [2, 0.4], [2.6, 0.2], [4, 4.1]], paces: [0.5, 1]}, tallPlay: {path: [[0, 4.6], [2, 0.8], [2.6, 0.4], [4, 4.6]], paces: [0.5, 1]}, dust: 0.5, lamp: 0.4, shake: 0.007,
-         viewList: [{rest: [0.5, 0.5, 1.02], push: 0.06}, {rest: [0.5, 0.5, 1.1], push: 0.05, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.03}]},
+  pull: {scene: "h3-pull", tallScene: "h3-pull-tall", play: {path: [[0, 4.1], [2, 0.4], [2.6, 0.2], [4, 4.1]], paces: [0.5, 1]}, tallPlay: {path: [[0, 4.6], [2, 0.8], [2.6, 0.4], [4, 4.6]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.5, lamp: 0.4, shake: 0.007,
+         viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.12], push: 0.05}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
   // he holds it at the top, then opens his hands: the wheels hit the floor on the second beat
-  drop: {scene: "h3-drop", play: {path: [[0, 0.3], [2, 1.25], [4, 2.6]], isWhole: true}, dust: 0.8, lamp: 0.5, shake: 0.012, lampFlash: 0.6, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.42, 1.3], push: 0.08, roll: 0.03}],
-         tall: [{rest: [0.5, 0.5, 1.0], push: 0.05}, {rest: [0.5, 0.45, 1.12], push: 0.05, roll: 0.02}]},
+  drop: {scene: "h3-drop", play: {path: [[0, 0.3], [2, 1.25], [4, 2.6]], isWhole: true}, isTopHeld: true, dust: 0.8, lamp: 0.5, shake: 0.012, lampFlash: 0.6, viewList: [{rest: [0.5, 1, 1.02], push: 0.06}, {rest: [0.5, 1, 1.1], push: 0.05}],
+         tall: [{rest: [0.5, 1, 1.0], push: 0.03}, {rest: [0.5, 1, 1.05], push: 0.03}]},
   // his fingers open over the bar and close round it until the knuckles go white
   hands: {scene: "h3-hands", play: {path: [[0, 1.0], [1, 3.4]], isWhole: true, isSoft: true}, dust: 0.4, lamp: 0.4, shake: 0.004, viewList: [{rest: [0.5, 0.5, 1.04], push: 0.2}, {rest: [0.36, 0.5, 1.5], push: 0.12, roll: 0.02}],
-          tall: [{rest: [0.36, 0.5, 1.0], push: 0.12}, {rest: [0.64, 0.5, 1.0], push: 0.12, roll: 0.02}]},
+          tall: [{rest: [0.22, 0.5, 1.0], push: 0.04}, {rest: [0.78, 0.5, 1.0], push: 0.04}]},
   facealive: {scene: "h3-face", play: {path: [[0, 0], [1, 0.9]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.3, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.51, 1, 1.04], push: 0.1}, {rest: [0.51, 1, 1.4], push: 0.1}],
               tall: [{rest: [0.51, 1, 1.02], push: 0.06}, {rest: [0.51, 1, 1.2], push: 0.06}]},
   // he lowers his forehead and stares while we come closer
