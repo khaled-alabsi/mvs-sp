@@ -1,0 +1,67 @@
+// A sport film of real looking photos and short moving scenes: a small sturdy woman of about fifty has had a bad day. She ties her shoes and runs up through an
+// empty car park on a rainy evening, and at the end she stands on its roof with both arms up, when the sun comes out under the clouds.
+// The light tubes are the equalizer, in two pictures: inside the car park, where the deep sounds burn near us and the high ones far off, and on its ten decks
+// seen from outside, where the light climbs from the deep sounds in the middle.
+import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
+import {loadScenes} from "../kit/sportfilm-scene.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {ATHLETE_DICT, PLACE_LIST} from "../kit/parkdecks-pictures.js";
+import {SCENE_DICT} from "../kit/parkdecks-scenes.js";
+
+// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+const {lane: deck, rush, floor} = showLane({place: "deck-dark", lit: "deck-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.6});
+const {lane: tower} = showLane({place: "tower-dark", lit: "tower-lights", seats: [0.15, 0.88, 1], horizon: 0.12, vanish: 0.5, dust: 0.5, fog: 0.3, lamp: 0.7},
+                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.55, 1.3], push: 0.14, roll: 0.02}]}});
+const SHOT_DICT = {
+  deck, tower, rush: {...rush, way: 1.0}, floor,
+  run: showFront("h3-run"),
+  away: showAway("h3-away"),
+  legs: showFront("h3-legs", {shake: 0.009}),
+  // she pulls the laces of her shoe tight, then she stands up with closed fists
+  tying: showOnce("h3-laces", 0, 1.8, {shake: 0.001}),
+  rising: showOnce("h3-laces", 1.8, 4.7, {shake: 0.003}),
+  // her run gets slow, and the camera flies all the way round her
+  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  facealive: showFace("h3-face"),
+  facerage: showStare("h3-face"),
+  roaring: showRoar("h3-shout"),
+  winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+};
+
+export async function buildParkdecks({renderer, song}) {
+  const pictures = await loadPictures("parkdecks", PLACE_LIST, ATHLETE_DICT);
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("parkdecks", SCENE_DICT), airColour: [1, 0.86, 0.5], edgeColour: [0.5, 0.45, 0.32]});
+  const cutter = buildCutter(film.beatList), {fill} = cutter;
+
+  // The song's own turns, from its score and its loudness bar by bar. It has 194 beats a minute, so eight beats are 2.5 seconds
+  const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
+    again: 164.54, out: 174.43, end: 181.5});
+  fill(0, at.full, 99, ["deck:0"]);
+  fill(at.full, at.verse1, 8, ["tying", "tower", "rising", "run", "deck", "away", "legs", "tower"]);
+  // "I spilled my coffee, I missed my bus"
+  fill(at.verse1, at.out1, 8, ["facealive", "tower:0", "run", "away"]);
+  // "Get out! Get out! Out of the chair!"
+  fill(at.out1, at.chorus1, 8, ["facerage", "deck", "run", "legs"]);
+  fill(at.chorus1, at.verse2, 6, ["run:0", "tower", "roaring", "rush", "legs", "away", "deck", "run"]);
+  // "I ran till the voice in my head went still"
+  fill(at.verse2, at.out2, 8, ["away", "deck", "circle/12", "tower"]);
+  fill(at.out2, at.chorus2, 8, ["facerage", "rush", "legs", "deck"]);
+  fill(at.chorus2, at.solo, 6, ["roaring", "tower", "run", "rush", "away", "deck", "legs", "tower"]);
+  // the guitar alone in front: the tubes play it
+  fill(at.solo, at.high, 7, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
+  fill(at.high, at.breathe, 6, ["tower:1", "rush:1", "run", "deck:1", "legs", "tower:2", "away"]);
+  // "Breathe in, breathe out, shake it off", only bass and voice, and "Run!"
+  fill(at.breathe, at.go, 12, ["facealive", "tying"]);
+  fill(at.go, at.chorus3, 99, ["rising"]);
+  fill(at.chorus3, at.riff, 5, ["run:0", "tower", "roaring", "rush", "legs", "deck", "away", "tower"]);
+  fill(at.riff, at.last, 6, ["deck:0", "run", "rush", "tower", "legs"]);
+  fill(at.last, at.again, 5, ["away", "tower", "run", "rush", "deck", "legs"]);
+  fill(at.again, at.out, 4, ["roaring", "tower", "run", "rush", "legs", "deck", "away", "tower"]);
+  // on the roof, after the rain
+  fill(at.out, at.end, 99, ["rush/6", "winning"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
+
+  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.breathe, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3, at.last, at.again],
+                    stormList: [[at.chorus2, at.solo, 0.25], [at.high, at.breathe, 0.3], [at.chorus3, at.last, 0.4], [at.last, at.out, 0.5]]});
+}
