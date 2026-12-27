@@ -21,9 +21,9 @@ const SHOT_DICT = {
          viewList: [{rest: [0.5, 0.5, 1.05], push: 0.12}, {rest: [0.5, 0.66, 1.45], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.52, 1.03], push: 0.08}, {rest: [0.5, 0.64, 1.3], push: 0.08, roll: 0.03}]},
   guard: {place: "skin-guard", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.007, dust: 0.3, lamp: 0.6,
           viewList: [{rest: [0.5, 0.5, 1.05], push: 0.14}, {rest: [0.5, 0.6, 1.4], push: 0.12, roll: -0.04}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.08}, {rest: [0.5, 0.58, 1.25], push: 0.08, roll: -0.03}]},
-  // one glove raised, seen from behind
-  away: {place: "skin-away", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.006, dust: 0.3, lamp: 0.6,
-         viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.6, 1.3], push: 0.1, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1.0], push: 0.1}, {rest: [0.5, 0.58, 1.12], push: 0.08, roll: 0.02}]},
+  // one glove raised, seen from behind; the tall frame has a photo of its own, since glove and head side by side are too wide for it
+  away: {place: "skin-away", tallPlace: "skin-away-tall", horizon: 0.5, vanish: 0.5, poseList: [], bounce: 0, shake: 0.006, dust: 0.3, lamp: 0.6,
+         viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.6, 1.3], push: 0.1, roll: 0.03}], tall: [{rest: [0.52, 0.5, 1.0], push: 0.07}, {rest: [0.52, 0.6, 1.06], push: 0.06}]},
 
   // the moving scenes; the seconds are read off the clips
   // a glove lands before the lens on every second beat: left, left, right, and is back at her chin between two blows
