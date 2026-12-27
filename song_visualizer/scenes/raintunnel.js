@@ -60,23 +60,24 @@ export async function buildRaintunnel({renderer, song}) {
   const at = Object.fromEntries(Object.entries({full: 4.95, verse1: 19.79, shout1: 35.88, chorus1: 40.82, verse2: 64.33, shout2: 85.36, chorus2: 92.78, solo: 115.05, high: 122.47, bridge: 132.37, go: 138.56, chorus3: 144.74, last: 154.64,
     out: 169.48, end: 175.67}).map(([name, t]) => [name, findBeat(t)]));
   fill(0, at.full, 8, ["coast:0", "facealive"]);
-  fill(at.full, at.verse1, 6, ["rain", "tunnel", "front", "coast", "away", "tunnel"]);
+  // a running clip is over after 3 beats (rain, laughing), 4 (front) or 5 (away) where the song is fast: the picture changes before it starts again
+  fill(at.full, at.verse1, 6, ["rain/3", "tunnel", "front/4", "coast", "away/5"]);
   // "My shoes are wet and my knees are blue"
-  fill(at.verse1, at.shout1, 8, ["rain/4", "coast/4", "away/6", "swing/6", "front/6"]);
+  fill(at.verse1, at.shout1, 4, ["rain/3", "coast", "front", "away/5", "swing/6", "tunnel"]);
   // "Hey! Hey! Don't sit down!"
   fill(at.shout1, at.chorus1, 8, ["facerage", "coast:1"]);
-  fill(at.chorus1, at.verse2, 6, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel", "front", "rain"]);
-  fill(at.verse2, at.shout2, 8, ["rain/6", "facealive/4", "tunnel/6", "front/6", "circle/6", "away/6"]);
-  fill(at.shout2, at.chorus2, 8, ["facerage", "rush", "rain"]);
-  fill(at.chorus2, at.solo, 6, ["laughing", "tunnel", "front", "away", "rush", "rain", "tunnel", "front"]);
+  fill(at.chorus1, at.verse2, 5, ["front:0/4", "tunnel", "laughing/3", "rush", "away", "coast/4", "rain/3", "tunnel", "front/4"]);
+  fill(at.verse2, at.shout2, 6, ["rain/3", "facealive/4", "tunnel", "away/5", "coast", "front/4", "circle"]);
+  fill(at.shout2, at.chorus2, 3, ["facerage/6", "rush", "rain"]);
+  fill(at.chorus2, at.solo, 5, ["laughing/3", "tunnel", "front/4", "rush", "away", "coast/4", "rain/3", "tunnel/4", "laughing/3"]);
   // the guitar alone in front: the tunnel plays it
-  fill(at.solo, at.high, 6, ["tunnel:0", "rush", "front"]);
-  fill(at.high, at.bridge, 5, ["away", "tunnel:1", "rush:1", "tunnel:2", "front", "coast"]);
+  fill(at.solo, at.high, 5, ["tunnel:0", "front/4", "rush/3"]);
+  fill(at.high, at.bridge, 4, ["away/5", "tunnel:1", "front", "rush:1/3"]);
   // "Left foot, right foot", and "Go!"
   fill(at.bridge, at.go, 99, ["bent"]);
   fill(at.go, at.chorus3, 99, ["rising"]);
-  fill(at.chorus3, at.last, 5, ["front:0", "tunnel", "laughing", "rush", "away", "tunnel"]);
-  fill(at.last, at.out, 4, ["rush", "front", "tunnel", "laughing", "away", "tunnel", "front", "rain"]);
+  fill(at.chorus3, at.last, 4, ["front:0", "tunnel/5", "laughing/3", "rush"]);
+  fill(at.last, at.out, 3, ["away/5", "tunnel", "front/4", "rush", "laughing", "tunnel", "rain"]);
   fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
