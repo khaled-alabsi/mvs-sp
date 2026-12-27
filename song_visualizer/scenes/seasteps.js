@@ -1,0 +1,67 @@
+// A sport film of real looking photos and short moving scenes: a big heavy woman of about sixty-two marches in loud red boots from house to house down the street
+// of a fishing village, a little farther each day. In "Stomp! Stomp!" she bends over, breathes and goes on, and at sunrise she stands at the sea with both arms up.
+// The lights are the equalizer, in two pictures: the lamps over the house doors, where the deep sounds burn near us and the high ones far off, and the glowing
+// buoys on the bay, where the light climbs from the deep sounds in the middle.
+import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
+import {loadScenes} from "../kit/sportfilm-scene.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {ATHLETE_DICT, PLACE_LIST} from "../kit/seasteps-pictures.js";
+import {SCENE_DICT} from "../kit/seasteps-scenes.js";
+
+// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+const {lane: street, rush} = showLane({place: "lane-dark", lit: "lane-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
+const {lane: sea, floor} = showLane({place: "sea-dark", lit: "sea-lights", seats: [0.05, 0.85, 1], horizon: 0.85, vanish: 0.5, dust: 0.25, fog: 0.25, lamp: 0.7},
+                                    {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.5, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                            tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]},
+                                     floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
+const SHOT_DICT = {
+  street, sea, rush: {...rush, way: 0.7}, floor,
+  walk: showFront("h3-walk"),
+  away: showAway("h3-away"),
+  boots: showFront("h3-boots", {shake: 0.01}),
+  // she hangs over her knees and breathes, then she pushes herself up
+  bent: showOnce("h3-rest", 0, 1.9, {shake: 0.001, fog: 0.15}),
+  rising: showOnce("h3-rest", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
+  // her march gets slow, and the camera flies all the way round her
+  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  facealive: showFace("h3-face"),
+  facerage: showStare("h3-face"),
+  roaring: showRoar("h3-shout"),
+  winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+};
+
+export async function buildSeasteps({renderer, song}) {
+  const pictures = await loadPictures("seasteps", PLACE_LIST, ATHLETE_DICT);
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("seasteps", SCENE_DICT), airColour: [1, 0.82, 0.55], edgeColour: [0.48, 0.44, 0.48]});
+  const cutter = buildCutter(film.beatList), {fill} = cutter;
+
+  // The song's own turns, from its score and its loudness bar by bar. It has 193 beats a minute, so eight beats are 2.5 seconds
+  const at = findTurns(cutter, {full: 1.24, verse1: 19.9, stomp1: 39.79, chorus1: 49.74, riff: 64.66, verse2: 74.61, stomp2: 94.51, chorus2: 104.46, solo: 119.38, high: 129.33, gate: 139.27, sea: 149.22, chorus3: 151.71, last: 161.66, out: 171.61, end: 176.8});
+  fill(0, at.full, 99, ["street:0"]);
+  // boots on a wooden floor, faster and faster
+  fill(at.full, at.verse1, 8, ["boots", "street", "walk", "sea", "away", "boots", "rush"]);
+  // "On Monday morning I reached the gate, on Tuesday morning I reached house eight!"
+  fill(at.verse1, at.stomp1, 8, ["facealive", "street", "walk", "sea:1", "away", "boots", "street:1", "walk"]);
+  // "Stomp! Stomp! Hear me come!"
+  fill(at.stomp1, at.chorus1, 8, ["boots", "bent", "rising", "street:0"]);
+  fill(at.chorus1, at.riff, 6, ["roaring", "sea", "walk", "rush", "boots", "street", "away", "sea"]);
+  fill(at.riff, at.verse2, 6, ["walk", "street:0", "boots", "sea:0", "away"]);
+  // "My neighbour waves and he counts for me"
+  fill(at.verse2, at.stomp2, 8, ["facealive", "street", "circle/12", "sea", "boots", "walk", "street"]);
+  fill(at.stomp2, at.chorus2, 8, ["boots", "bent", "rising", "sea:0"]);
+  fill(at.chorus2, at.solo, 6, ["roaring", "street", "walk", "sea", "rush", "boots", "away", "street"]);
+  // the guitar alone in front: the lamps play it
+  fill(at.solo, at.high, 6, ["sea:0", "boots", "street:1", "walk", "rush"]);
+  fill(at.high, at.gate, 5, ["away", "sea:1", "boots", "rush:1", "walk", "street"]);
+  // "To the gate! To the tree! To the sea?", only stomps and voice, and "To the sea!"
+  fill(at.gate, at.sea, 8, ["boots", "facerage", "bent"]);
+  fill(at.sea, at.chorus3, 99, ["rising"]);
+  fill(at.chorus3, at.last, 5, ["walk:0", "sea", "roaring", "rush", "boots", "street"]);
+  fill(at.last, at.out, 4, ["away", "sea", "walk", "rush", "boots", "street", "roaring", "sea"]);
+  // she has reached the sea
+  fill(at.out, at.end, 99, ["winning"]);
+  fill(at.end, song.seconds + 1, 999, ["floor:0"]);
+
+  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.gate, at.sea]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.sea, at.chorus3, at.last],
+                    stormList: [[at.chorus2, at.solo, 0.25], [at.high, at.gate, 0.3], [at.chorus3, at.last, 0.4], [at.last, at.out, 0.5]]});
+}
