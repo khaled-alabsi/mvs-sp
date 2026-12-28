@@ -13,7 +13,8 @@ const {lane, rush, floor} = showLane({place: "bridge-dark", lit: "bridge-lights"
 const SHOT_DICT = {
   bridge: lane, rush, floor,
   hero: showLiving("h3-face"),
-  front: showFront("h3-front"),
+  // twelve heavy steps: a foot lands on every beat, on every second one where the song is quiet
+  front: showFront("h3-front", {play: {path: [[0, 0.1], [12, 4.45]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.4], push: 0.08}], tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.2], push: 0.07}]}),
   away: showAway("h3-away"),
   // he raises his fists, and so does the giant on the wall
   giant: showOnce("h3-shadow", 0.2, 3.4, {dust: 0.4, shake: 0.006, lamp: 0.4}),
