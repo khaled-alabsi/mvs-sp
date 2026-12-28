@@ -18,7 +18,9 @@ const SHOT_DICT = {
   hero: showLiving("h3-face"),
   // she waits in the dark, and the camera flies from her back to her face
   stand: showOnce("h3-stand", 4.7, 0.1, {shake: 0.001, fog: 0.15, dust: 0.2}),
-  climb: showFront("h3-climb"),
+  // the left pedal is down at second 0.19 and at 3.98, eight strokes: one stroke for each beat, one on every second beat where it is quiet
+  climb: showFront("h3-climb", {play: {path: [[0, 0.19], [8, 3.98]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.49, 1, 1.02], push: 0.05}, {rest: [0.49, 1, 1.4], push: 0.08}],
+                                tall: [{rest: [0.49, 1, 1.0], push: 0.05}, {rest: [0.49, 1, 1.2], push: 0.07}]}),
   away: showAway("h3-away"),
   legs: showAway("h3-legs", {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.5, 1.25], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
   facealive: showFace("h3-face"),
