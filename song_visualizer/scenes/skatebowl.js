@@ -35,8 +35,7 @@ const SHOT_DICT = {
   roaring: showRoar("h3-shout", {play: {path: [[0, 0.6], [7, 4.65]], paces: [0.5, 1]}, isTopHeld: true}),
   // she kneels and breathes, raises her head and looks at us, then stands up with both hands closed
   // a lamp flares behind her when she gets up, and her head leaves the picture after second 4
-  kneeling: showOnce("h3-up", 0, 1.45, {shake: 0.001, fog: 0.15}),
-  looking: showOnce("h3-up", 1.3, 2.7, {shake: 0.001, fog: 0.15}),
+  kneeling: showOnce("h3-up", 0, 2.7, {shake: 0.001, fog: 0.15}),
   rising: showOnce("h3-up", 2.5, 3.95, {isTopHeld: true, shake: 0.003}),
   winning: showOnce("h3-win", 0, 4.7, {tallScene: "h3-win-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
@@ -64,7 +63,7 @@ export async function buildSkatebowl({renderer, song}) {
   fill(at.solo, at.high, 4, ["bowl:0", "drop/6", "rush", "ride"]);
   fill(at.high, at.down, 3, ["bowl:1", "away", "lip", "carve", "bowl:2", "ride"]);
   // "Down again. Up again", only drums and voice
-  fill(at.down, at.up, 6, ["kneeling", "looking"]);
+  fill(at.down, at.up, 6, ["kneeling", "bowl:0"]);
   fill(at.up, at.again, 5, ["rising", "ride", "bowl", "away", "carve"]);
   fill(at.again, at.chorus3, 6, ["hero", "drop"]);
   fill(at.chorus3, at.last, 3, ["ride:0", "bowl", "roaring", "rush"]);
