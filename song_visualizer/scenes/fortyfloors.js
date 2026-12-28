@@ -3,7 +3,7 @@
 // In the breakdown ("They fixed it, you know" "When?" "A year ago") we see the closed lift and then her, bent over, who raises her head. At the end she is on the roof.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/fortyfloors-pictures.js";
 import {SCENE_DICT} from "../kit/fortyfloors-scenes.js";
 
@@ -16,7 +16,7 @@ const SHOT_DICT = {
          tall: [{rest: [0.5, 0.5, 1.12], push: 0.2, roll: 0.1}, {rest: [0.5, 0.5, 1.5], push: 0.3, roll: -0.14}]},
   // the name lies over the lower floors
   floor: {...floor, viewList: [{rest: [0.5, 0.5, 1.06], push: 0.05}], tall: [{rest: [0.5, 0.5, 1.02], push: 0.04}]},
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   lift: showPhoto("lift", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}]}),
   run: showFront("h3-run"),
   away: showAway("h3-away"),
@@ -43,7 +43,7 @@ export async function buildFortyfloors({renderer, song}) {
   fill(at.drop2, at.gap2, 4, ["well", "run", "away", "well", "hero", "run", "well"]);
   fill(at.gap2, at.verse1, 99, ["facealive"]);
   // "I tie my hair and I take the stairs"
-  fill(at.verse1, at.low1, 5, ["hero", "away", "well", "run", "facealive"]);
+  fill(at.verse1, at.low1, 5, ["run", "well", "away", "hero", "well"]);
   fill(at.low1, at.verse2, 8, ["lift", "facealive", "away"]);
   // "Floor nineteen and my legs are stone", then "Every step says left, every step says right"
   fill(at.verse2, at.low2, 5, ["run", "well", "away", "facealive", "well", "run", "hero", "away"]);
@@ -52,7 +52,7 @@ export async function buildFortyfloors({renderer, song}) {
   fill(at.low3, at.hit2, 99, ["bent"]);
   fill(at.hit2, at.low4, 99, ["well:0"]);
   fill(at.low4, at.drop3, 99, ["rising"]);
-  fill(at.drop3, at.gap3, 4, ["run", "well", "roaring", "away", "well", "run", "hero"]);
+  fill(at.drop3, at.gap3, 4, ["run", "well", "roaring", "away", "well", "run", "well"]);
   fill(at.gap3, at.drop4, 99, ["facerage"]);
   fill(at.drop4, at.ask, 4, ["well", "away", "run", "well", "roaring", "away", "run"]);
   // "They fixed it, you know" "When?" "A year ago"

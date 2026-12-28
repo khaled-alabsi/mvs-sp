@@ -3,7 +3,7 @@
 // ("And I'd get up and I'd give him more"). In the breakdown ("Was that good, coach?" Silence. "So I go again") he bows to the chair.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showFace, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showFace, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/lastchair-pictures.js";
 import {SCENE_DICT} from "../kit/lastchair-scenes.js";
 
@@ -14,7 +14,7 @@ const SHOT_DICT = {
   screens: {...WALL, poseList: [], bounce: 0, shake: 0.005, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.38, 0.58, 1.5], push: 0.1, slide: 0.14, roll: 0.03}, {rest: [0.62, 0.48, 1.3], push: 0.12, slide: -0.1, roll: -0.03}],
             tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.4, 0.55, 1.2], push: 0.08, slide: 0.14, roll: 0.02}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   chair: showPhoto("chair", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.56, 1.5], push: 0.12}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.55, 1.3], push: 0.1}]}),
   // two punches a second in the clip, nearly the song's beat: one on each beat
   punch: showOnce("h3-punch", 0, 4.6, {play: {from: 0.1, speed: 1.07, surge: 0}, dust: 0.6, lamp: 0.4, lampFlash: 0.3, shake: 0.01, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.5, 0.6, 1.3], push: 0.07, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.05}, {rest: [0.5, 0.55, 1.12], push: 0.05}]}),

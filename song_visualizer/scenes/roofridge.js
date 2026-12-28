@@ -4,7 +4,7 @@
 // time. That's how I fly") she stands still on the last edge.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/roofridge-pictures.js";
 import {SCENE_DICT} from "../kit/roofridge-scenes.js";
 
@@ -12,9 +12,10 @@ import {SCENE_DICT} from "../kit/roofridge-scenes.js";
 const {lane, rush, floor} = showLane({place: "ridge-dark", lit: "ridge-lights", seats: [0, 1, 1], depth: [0.7, 0.03], horizon: 0.5, vanish: 0.5, dust: 0.2, fog: 0.3, lamp: 0.6});
 const SHOT_DICT = {
   ridge: lane, rush, floor,
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   moon: showPhoto("moon", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.4], push: 0.12}], tall: [{rest: [0.5, 0.5, 1], push: 0.1}]}),
-  edge: showPhoto("edge", {shake: 0.001, fog: 0.25, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.22}], tall: [{rest: [0.5, 0.5, 1], push: 0.15}]}),
+  // she stands still on the last edge, and the camera flies from her face round to her back until the moon and the roofs are seen before her
+  edge: showOnce("h3-edge", 0.1, 4.7, {isTopHeld: true, shake: 0.001, fog: 0.25, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   front: showFront("h3-front"),
   away: showAway("h3-away"),
   // she flies on the first beats and lands on the third; the end of the clip, where she has left the picture, is not used

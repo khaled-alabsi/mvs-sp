@@ -3,7 +3,7 @@
 // it is loud. In the breakdown ("It's ringing now" "Let it ring. I'm busy") the phone shines alone on the floor, and the hill is dark.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/hilllights-pictures.js";
 import {SCENE_DICT} from "../kit/hilllights-scenes.js";
 
@@ -14,8 +14,9 @@ const SHOT_DICT = {
   hill: {...HILL, poseList: [], bounce: 0, shake: 0.004, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.13}, {rest: [0.4, 0.52, 1.4], push: 0.1, slide: 0.1, roll: 0.02}, {rest: [0.6, 0.55, 1.3], push: 0.1, slide: -0.1, roll: -0.03}],
          tall: [{rest: [0.5, 0.5, 1], push: 0.1}, {rest: [0.42, 0.52, 1.18], push: 0.08, slide: 0.13}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero"),
-  gate: showPhoto("gate", {viewList: [{rest: [0.5, 0.5, 1.0], push: 0.28}], tall: [{rest: [0.5, 0.5, 1], push: 0.2}]}),
+  hero: showLiving("h3-face"),
+  // the camera flies back from his face until the whole open gate and the hill behind it are seen
+  gate: showOnce("h3-gate", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   phone: showPhoto("phone", {shake: 0, dust: 0.2, viewList: [{rest: [0.5, 0.48, 1.03], push: 0.2}], tall: [{rest: [0.5, 0.48, 1], push: 0.14}]}),
   carry: showFront("h3-carry"),
   away: showAway("h3-away"),
@@ -49,7 +50,7 @@ export async function buildHilllights({renderer, song}) {
   fill(at.gap2, at.drop4, 99, ["facerage"]);
   fill(at.drop4, at.verse2, 4, ["press", "hill", "carry", "hill", "roaring", "press"]);
   // "Iron don't ask me where I have been"
-  fill(at.verse2, at.ring, 6, ["away", "hill", "facealive", "press", "hero", "carry"]);
+  fill(at.verse2, at.ring, 6, ["away", "hill", "facealive", "press/4", "hero", "carry"]);
   // "It's ringing now" "Let it ring" "I'm busy"
   fill(at.ring, at.alone, 99, ["phone"]);
   fill(at.alone, at.wake, 99, ["gate"]);

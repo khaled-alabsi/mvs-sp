@@ -3,7 +3,7 @@
 // cellar is dark. In the breakdown ("Who saw you?" "One man. The one in the mirror") he looks into his own eyes.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showFace, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showFace, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/bulbcellar-pictures.js";
 import {SCENE_DICT} from "../kit/bulbcellar-scenes.js";
 
@@ -14,7 +14,7 @@ const SHOT_DICT = {
   bulbs: {...WALL, poseList: [], bounce: 0, shake: 0.005, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.38, 0.58, 1.6], push: 0.1, slide: 0.14, roll: 0.04}, {rest: [0.62, 0.45, 1.35], push: 0.12, slide: -0.1, roll: -0.04}],
           tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.4, 0.55, 1.25], push: 0.08, slide: 0.14, roll: 0.03}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   // one swing takes four beats: forward and up on the first two, down between his legs on the next two; the clip goes on, so no swing is seen twice in a shot
   swing: showOnce("h3-swing", 0, 4.6, {play: {from: 0.1, speed: 0.82, surge: 0}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.56, 1.2], push: 0.05, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}),
   push: showOnce("h3-push", 0, 4.6, {play: {from: 0.1, speed: 1.08, surge: 0}, dust: 0.45, lamp: 0.4, shake: 0.006, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.5, 0.58, 1.3], push: 0.05, roll: -0.03}], tall: [{rest: [0.5, 0.51, 1], push: 0.04}]}),
@@ -45,7 +45,7 @@ export async function buildBulbcellar({renderer, song}) {
   fill(at.drop2, at.ask, 4, ["push", "bulbs", "swing", "hero", "bulbs", "swing", "roaring", "push"]);
   // "Who saw you?" "One man" "The one in the mirror"
   fill(at.ask, at.wake, 99, ["mirror"]);
-  fill(at.wake, at.drop3, 8, ["hero", "facerage"]);
+  fill(at.wake, at.drop3, 8, ["bulbs:0", "facerage"]);
   fill(at.drop3, at.gap3, 4, ["roaring", "bulbs", "swing", "bulbs", "push", "swing"]);
   fill(at.gap3, at.drop4, 99, ["facealive"]);
   fill(at.drop4, at.gap4, 4, ["swing", "bulbs", "push", "roaring", "bulbs", "swing"]);

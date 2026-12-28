@@ -3,7 +3,7 @@
 // In the breakdown ("What did they say?" "I don't know. I can't hear them from here") she rolls alone, and the whole track behind her is empty.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/backlane-pictures.js";
 import {SCENE_DICT} from "../kit/backlane-scenes.js";
 
@@ -11,8 +11,9 @@ import {SCENE_DICT} from "../kit/backlane-scenes.js";
 const {lane, rush, floor} = showLane({place: "lane-dark", lit: "lane-lights", seats: [0, 1, 1], depth: [0.65, 0.03, 2.2], horizon: 0.45, vanish: 0.5, dust: 0.2, fog: 0.2, lamp: 0.6});
 const SHOT_DICT = {
   lane, rush: {...rush, way: 1.1}, floor,
-  hero: showPhoto("hero"),
-  far: showPhoto("far", {shake: 0.001, fog: 0.25, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.22}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  hero: showLiving("h3-face"),
+  // she sits still, and the camera flies from her face round to her back until the whole empty track is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isTopHeld: true, shake: 0.001, fog: 0.25, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   race: showFront("h3-race"),
   back: showAway("h3-back", {viewList: [{rest: [0.5, 0.5, 1.02], push: 0.08}, {rest: [0.5, 0.56, 1.3], push: 0.07, roll: -0.03}]}),
   hands: showAway("h3-hands", {dust: 0.5, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.52, 1.3], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),

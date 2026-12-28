@@ -3,7 +3,7 @@
 // loud. In the breakdown ("That's all we have" "Then hold my coat. I'll lift the rack") the pegs are empty, and she lifts the whole rack.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showFace, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showFace, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/platewall-pictures.js";
 import {SCENE_DICT} from "../kit/platewall-scenes.js";
 
@@ -15,9 +15,10 @@ const SHOT_DICT = {
   plates: {...WALL, poseList: [], bounce: 0, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.15}, {rest: [0.36, 0.6, 1.7], push: 0.1, slide: 0.14, roll: 0.05}, {rest: [0.62, 0.46, 1.4], push: 0.12, slide: -0.1, roll: -0.05}],
            tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.4, 0.55, 1.25], push: 0.08, slide: 0.14, roll: 0.03}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   rack: showPhoto("rack", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}]}),
-  coat: showPhoto("coat", {shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}], tall: [{rest: [0.5, 0.5, 1], push: 0.08}]}),
+  // the clip shows her set the whole rack down: backwards she lifts it off the ground
+  coat: showOnce("h3-rack", 4.4, 0.1, {isSoft: false, shake: 0.004, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.1}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
   // the clip takes the iron down with control: backwards she stands up with it on the first two beats, and goes down again on the next two
   squat: showOnce("h3-squat", 3.6, 0.2, {play: SQUAT, tallScene: "h3-squat-tall", tallPlay: SQUAT, dust: 0.5, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.5, 0.5, 1.08], push: 0.04, roll: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0.03}]}),
   // both hands meet on the second beat

@@ -3,7 +3,7 @@
 // In the breakdown ("Where did you learn to be so gentle?" "Here") she winds the bandage round her fist and stands alone before the dark hall.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showFace, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showFace, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/velvetopera-pictures.js";
 import {SCENE_DICT} from "../kit/velvetopera-scenes.js";
 
@@ -14,7 +14,7 @@ const SHOT_DICT = {
   opera: {...HALL, poseList: [], bounce: 0, shake: 0.005, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.15}, {rest: [0.36, 0.58, 1.6], push: 0.1, slide: 0.14, roll: 0.04}, {rest: [0.63, 0.46, 1.4], push: 0.12, slide: -0.12, roll: -0.04}],
           tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.4, 0.55, 1.25], push: 0.08, slide: 0.14, roll: 0.03}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   // two blows a second in the clip, nearly the song's beat: one on each beat
   bag: showOnce("h3-bag", 0, 4.6, {play: {from: 0.1, speed: 1.11, surge: 0}, dust: 0.6, lamp: 0.4, lampFlash: 0.3, shake: 0.011, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.52, 0.6, 1.3], push: 0.07, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.05}, {rest: [0.52, 0.55, 1.1], push: 0.05}]}),
   shadow: showOnce("h3-shadow", 0, 4.6, {play: {from: 0.1, speed: 1.11, surge: 0}, dust: 0.45, lamp: 0.4, shake: 0.009, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.5, 0.6, 1.3], push: 0.07, roll: -0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.05}]}),
@@ -35,7 +35,7 @@ export async function buildVelvetopera({renderer, song}) {
     gap7: 157.61, drop8: 159.4, end: 170.15});
   fill(0, at.rise, 8, ["robe", "opera:0"]);
   fill(at.rise, at.drop1, 8, ["wrapping", "facerage"]);
-  fill(at.drop1, at.gap1, 4, ["bag", "opera", "shadow", "roaring", "opera", "bag", "hero"]);
+  fill(at.drop1, at.gap1, 4, ["bag", "opera", "shadow", "roaring", "opera", "bag", "shadow"]);
   fill(at.gap1, at.verse1, 99, ["facealive"]);
   // "Silk on my shoulders, tape on my hands"
   fill(at.verse1, at.gap2, 5, ["robe/8", "opera", "hero", "shadow", "facealive"]);
@@ -48,7 +48,7 @@ export async function buildVelvetopera({renderer, song}) {
   fill(at.drop4, at.ask, 4, ["bag", "opera", "shadow", "opera", "roaring", "bag", "opera"]);
   // "Mother came Sunday, she wrapped my wrist", then "Where did you learn to be so gentle?" "Here"
   fill(at.ask, at.here, 14, ["wrapping", "robe"]);
-  fill(at.here, at.wake, 10, ["hero:0", "facealive"]);
+  fill(at.here, at.wake, 10, ["opera:0", "facealive"]);
   fill(at.wake, at.drop5, 99, ["facerage"]);
   fill(at.drop5, at.gap5, 4, ["bag", "opera", "shadow", "roaring", "opera", "bag"]);
   fill(at.gap5, at.drop6, 99, ["facerage"]);

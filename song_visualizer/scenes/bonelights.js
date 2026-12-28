@@ -4,7 +4,7 @@
 // ("Maybe you should rest" "Maybe" "Not today") he stands upright in the empty hall.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/bonelights-pictures.js";
 import {SCENE_DICT} from "../kit/bonelights-scenes.js";
 
@@ -15,8 +15,9 @@ const SHOT_DICT = {
   bones: {...WALL, poseList: [], bounce: 0, shake: 0.005, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.36, 0.6, 1.7], push: 0.1, slide: 0.14, roll: 0.03}, {rest: [0.62, 0.48, 1.35], push: 0.12, slide: -0.1, roll: -0.04}],
           tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.4, 0.55, 1.25], push: 0.08, slide: 0.14, roll: 0.02}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero"),
-  far: showPhoto("far", {shake: 0.001, fog: 0.25, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.3}], tall: [{rest: [0.5, 0.5, 1], push: 0.2}]}),
+  hero: showLiving("h3-face"),
+  // he stands still, and the camera flies from his face round to his back until the whole hall is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isTopHeld: true, shake: 0.001, fog: 0.25, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   push: showFront("h3-push", {dust: 0.6}),
   away: showAway("h3-away", {dust: 0.6}),
   steps: showOnce("h3-steps", 0.1, 4.6, {shake: 0.002, dust: 0.25}),
