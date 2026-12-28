@@ -18,7 +18,7 @@ const SHOT_DICT = {
   // eight steps
   away: showAway("h3-away", {play: {path: [[0, 0.4], [8, 4.61]], paces: [0.5, 1]}, isTopHeld: true, light: 0.92, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.06}], tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.15], push: 0.05}]}),
   // he raises his fists, and so does the giant on the wall
-  giant: showOnce("h3-shadow", 0.2, 3.4, {dust: 0.4, shake: 0.006, lamp: 0.4}),
+  giant: showOnce("h3-shadow", 1.1, 3.6, {isSoft: false, isTopHeld: true, dust: 0.4, shake: 0.006, lamp: 0.2, light: 0.9, viewList: [{rest: [0.5, 1, 1.0], push: 0.05}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]}),
   // the camera flies back from his face until the giant behind him is seen whole
   wall: showOnce("h3-wall", 0.1, 4.7, {shake: 0.001, lamp: 0.4}),
   // the clip in which he lowers his head plays backwards: he sits bent, then raises his head to us
