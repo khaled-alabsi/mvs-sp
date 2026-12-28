@@ -295,7 +295,7 @@ const PART_LIST = [
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw"}), ...one({move: "throw"})]},
     {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "wide"}), ...buildCrowd(isTall, (rank) => ({move: "wide", late: rank * 0.5}))]}]},
   {at: 151.2, colours: "rose", lights: 1.4, shots: [
-    {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "reach"}), ...buildCrowd(isTall, (rank, file) => ({move: "reach", isTurned: (rank + file) % 2 === 1}))]},
+    {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "reach", high: 6.2}), ...buildCrowd(isTall, (rank, file) => ({move: "reach", isTurned: (rank + file) % 2 === 1}))]},
     {eye: "rise", lay: ({beat}) => buildCircle(16, 3.4, beat, () => ({move: "swing"}))},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "fold", isTurned: true}), ...one({move: "fold", isTurned: true})]},
     {eye: "low", beats: 4, lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, () => ({move: "whip"}))},
