@@ -23,7 +23,7 @@ const MOVE_DICT = {
   cross: {clip: "eva-chest", from: 2.333, to: 5.083, beats: 8, high: 1.5, foot: -0.13},      // only for the near views: this clip ends at her shins
   fold: {clip: "eva-chest", from: 0.375, to: 1.083, beats: 4, isBack: true, high: 1.5, foot: -0.13},
   swing: {clip: "eva-steps", from: 0.5, to: 4.458, beats: 8, foot: 0.055},
-  reach: {clip: "eva-steps", from: 1.583, to: 3.458, beats: 4, foot: 0.055},
+  reach: {clip: "eva-steps", from: 2.25, to: 3.25, beats: 4, isBack: true, foot: 0.055},      // before 2.25 her hand leaves the clip for some frames
   whip: {clip: "eva-steps", from: 3.375, to: 4.125, beats: 2, foot: 0.055},
 };
 
