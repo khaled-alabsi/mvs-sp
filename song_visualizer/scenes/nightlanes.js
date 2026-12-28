@@ -23,8 +23,8 @@ const SHOT_DICT = {
   swim: showFront("h3-swim", {play: {path: [[0, 0.0], [1, 0.67], [3, 2.1], [5, 3.17], [7, 4.6]], paces: [1, 2]}, ...LOW_VIEWS}),
   // from behind one stroke takes 1.4 seconds, and her hands strike the water on the same beats
   away: showAway("h3-away", {play: {path: [[0, 0.0], [1, 0.46], [3, 1.88], [5, 3.33], [7, 4.71]], paces: [1, 2]}, ...LOW_VIEWS}),
-  // she glides towards us with her arms wide, one long glide, so it only gets quicker with the music
-  under: showFront("h3-under", {shake: 0.003, dust: 0.5, play: {path: [[0, 0.3], [5, 3.3]], paces: [0.5, 1], isSoft: true}}),
+  // she glides towards us with her arms wide; from second 1.2 on her breath stands on her head like two ears, so a shot is three beats of what comes before
+  under: showFront("h3-under", {shake: 0.003, dust: 0.5, play: {path: [[0, 0], [3, 1.2]], paces: [0.7, 1], isSoft: true}}),
   // she hangs at the edge and breathes, then she raises her head and pulls the goggles down
   hanging: showOnce("h3-wall", 0, 2.6, {shake: 0.001, fog: 0.2}),
   staring: showOnce("h3-wall", 2.8, 4.75, {shake: 0.002, fog: 0.2}),
@@ -47,20 +47,20 @@ export async function buildNightlanes({renderer, song}) {
   fill(0, at.full, 5, ["pool:0", "facealive", "hall:0"]);
   fill(at.full, at.verse1, 5, ["swim/3", "pool", "away/3", "hall"]);
   // "I wrote a note that said I'm through"
-  fill(at.verse1, at.now1, 5, ["under", "pool", "swim/3", "hall:1", "facealive", "away/3", "rush", "swim/3"]);
+  fill(at.verse1, at.now1, 5, ["under/3", "pool", "swim/3", "hall:1", "facealive", "away/3", "rush/6", "swim/3"]);
   // "Not now! Not now! Can't you see?"
   fill(at.now1, at.chorus1, 5, ["hanging", "pool", "staring", "hall:0"]);
   fill(at.chorus1, at.verse2, 5, ["roaring", "hall", "swim/3", "rush", "away/3", "pool", "swim/3"]);
   // "I've said it now for eleven years"
-  fill(at.verse2, at.now2, 5, ["facealive", "under", "away/3", "rush", "hall", "swim/3", "pool"]);
+  fill(at.verse2, at.now2, 5, ["facealive", "under/3", "away/3", "rush", "hall", "swim/3", "pool"]);
   fill(at.now2, at.chorus2, 5, ["hanging", "hall:0", "staring", "pool"]);
-  fill(at.chorus2, at.solo, 5, ["roaring", "hall", "swim/3", "rush", "under", "away/3", "pool"]);
+  fill(at.chorus2, at.solo, 5, ["roaring", "hall", "swim/3", "rush/6", "under/3", "away/3", "pool"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 5, ["pool:0", "swim/3", "hall:0", "rush", "away/3", "under", "hall:1"]);
-  fill(at.high, at.monday, 4, ["away/3", "pool:1", "swim/3", "hall:2", "rush:1", "under"]);
+  fill(at.solo, at.high, 5, ["pool:0", "swim/3", "hall:0", "rush", "away/3", "under/3", "hall:1"]);
+  fill(at.high, at.monday, 4, ["away/3", "pool:1", "swim/3", "hall:2", "under/3", "rush:1"]);
   // "Monday? No! Tuesday? No!", only drums and voice, and "Go!"
   fill(at.monday, at.go, 5, ["hanging", "facerage"]);
-  fill(at.go, at.chorus3, 4, ["roaring", "hall:0", "swim/3", "rush", "pool", "away/3", "under", "hall"]);
+  fill(at.go, at.chorus3, 4, ["roaring", "hall:0", "swim/3", "rush", "pool", "away/3", "under/3", "hall"]);
   fill(at.chorus3, at.last, 3, ["swim:0", "hall", "away", "rush", "pool"]);
   fill(at.last, at.again, 3, ["roaring", "hall", "under", "pool"]);
   fill(at.again, at.out, 2, ["swim:0", "hall", "roaring", "rush", "away", "pool", "under", "hall"]);
