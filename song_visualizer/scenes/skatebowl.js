@@ -18,6 +18,9 @@ const SHOT_DICT = {
   // from the highest edge down the wall: the floor rushes up to us
   lip: {place: "lip", horizon: 0.95, vanish: 0.5, poseList: [], bounce: 0, travel: "along", way: 0.6, shake: 0.008, dust: 0.4, lamp: 0.7,
         viewList: [{rest: [0.5, 0.5, 1.03], push: 0.3}], tall: [{rest: [0.5, 0.5, 1], push: 0.22}]},
+  // the same bowl in the first sun, its lamps are off
+  morning: {place: "dawn", horizon: 0.66, vanish: 0.5, poseList: [], bounce: 0, shake: 0.002, dust: 0.2, lamp: 0, light: 0.9,
+            viewList: [{rest: [0.5, 0.5, 1.03], push: 0.12}], tall: [{rest: [0.5, 0.5, 1], push: 0.1}]},
   hero: showLiving("h3-face"),
   ride: showFront("h3-ride"),
   away: showAway("h3-away"),
@@ -64,7 +67,7 @@ export async function buildSkatebowl({renderer, song}) {
   fill(at.again, at.chorus3, 6, ["hero", "drop"]);
   fill(at.chorus3, at.last, 3, ["ride:0", "bowl", "roaring", "rush"]);
   fill(at.last, at.out, 2, ["carve", "bowl", "ride", "lip", "away", "bowl", "roaring", "rush"]);
-  fill(at.out, at.end, 99, ["circle/7", "bowl/3", "winning"]);
+  fill(at.out, at.end, 99, ["circle/7", "morning/3", "winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.down, at.up], [at.again, at.chorus3]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.up, at.chorus3, at.last],
