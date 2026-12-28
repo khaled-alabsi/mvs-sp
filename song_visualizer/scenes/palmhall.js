@@ -10,7 +10,7 @@ import {SCENE_DICT} from "../kit/palmhall-scenes.js";
 
 // Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
 const {lane: aisle, rush, floor} = showLane({place: "aisle-dark", lit: "aisle-lights", seats: [0, 1, 1], depth: [0.55, 0.03], horizon: 0.27, vanish: 0.5, dust: 0.3, fog: 0.12, lamp: 0.6});
-const {lane: dome} = showLane({place: "roof-dark", lit: "roof-lights", seats: [0.34, 0.88, 1], horizon: 0.5, vanish: 0.5, dust: 0.2, fog: 0.05, lamp: 0.7},
+const {lane: dome} = showLane({place: "roof-dark", lit: "roof-lights", seats: [0.34, 0.88, 1], curtain: 0.3, horizon: 0.5, vanish: 0.5, dust: 0.2, fog: 0.05, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.2, roll: 0.04}, {rest: [0.5, 0.5, 1.5], push: 0.24, roll: -0.05}, {rest: [0.45, 0.5, 1.25], push: 0.16, slide: 0.04, roll: 0.05}],
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.16}, {rest: [0.5, 0.5, 1.3], push: 0.2, roll: 0.04}]}});
 const SHOT_DICT = {

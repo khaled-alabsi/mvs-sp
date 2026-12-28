@@ -10,7 +10,7 @@ import {SCENE_DICT} from "../kit/quarrywall-scenes.js";
 
 // Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
 const {lane: track, rush, floor} = showLane({place: "track-dark", lit: "track-lights", seats: [0.2, 1, 1], depth: [0.6, 0.03], horizon: 0.46, vanish: 0.5, dust: 0.45, fog: 0.15, lamp: 0.6});
-const {lane: terraces} = showLane({place: "terraces-dark", lit: "terraces-lights", seats: [0.26, 0.73, 1], horizon: 0.2, vanish: 0.5, dust: 0.4, fog: 0.15, lamp: 0.7},
+const {lane: terraces} = showLane({place: "terraces-dark", lit: "terraces-lights", seats: [0.26, 0.73, 1], curtain: 0.3, horizon: 0.2, vanish: 0.5, dust: 0.4, fog: 0.15, lamp: 0.7},
                                   {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.5, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                           tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
