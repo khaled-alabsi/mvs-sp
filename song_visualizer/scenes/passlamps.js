@@ -48,7 +48,7 @@ export async function buildPasslamps({renderer, song}) {
   fill(at.verse1, at.drop2, 99, ["hero"]);
   // "Just give me one light at the next bend"
   fill(at.drop2, at.low2, 4, ["climb", "road", "legs", "mountain", "away", "rush", "climb"]);
-  fill(at.low2, at.drop3, 7, ["away", "facealive", "road", "legs", "mountain"]);
+  fill(at.low2, at.drop3, 7, ["away", "facealive", "road", "legs/6", "mountain"]);
   fill(at.drop3, at.low3, 4, ["roaring", "road", "climb", "mountain", "rush", "legs"]);
   fill(at.low3, at.drop4, 99, ["facerage"]);
   // "I count the yellow, I don't need to speak"

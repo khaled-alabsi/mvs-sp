@@ -306,7 +306,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("northlake", "a sport film of real looking photos and short moving scenes, a man runs alone at night over a frozen lake as black as glass, his steps land on the beat and the "
                              "northern lights play the song; on the loud parts the whole sky burns and his fist splits the ice"),
                ("shadowbridge", "a sport film of real looking photos and short moving scenes, a big heavy man gets up at night, ties his shoes and runs from his own giant black shadow under a "
-                                "long bridge, his steps land on the beat and the lamps on the pillars play the song; in the quiet part he walks through the first light, and the shadow is small"))
+                                "long bridge, his steps land on the beat and the lamps on the pillars play the song; in the quiet part he walks through the first light, and the shadow is small"),
+               ("passlamps", "a sport film of real looking photos and short moving scenes, a woman climbs a mountain pass on her bicycle at night, her pedal strokes land on the beat and the "
+                             "lamps along the road and on the mountain play the song; in the quiet part every lamp is dark and she stands under the stars"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
