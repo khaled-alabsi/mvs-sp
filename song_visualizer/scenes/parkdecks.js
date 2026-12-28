@@ -17,7 +17,8 @@ const SHOT_DICT = {
   deck, tower, rush: {...rush, way: 1.0}, floor,
   // two steps take 0.79 seconds of the clip: one step on each beat, two in the loud parts, where the clip is over after five beats
   run: showFront("h3-run", {play: {path: [[0, 0.6], [10, 4.56]], paces: [1, 2]}}),
-  away: showAway("h3-away"),
+  // seen from behind she takes shorter steps, one in 0.33 seconds of the clip: twelve steps lie on twelve beats, and on six in the loud parts
+  away: showAway("h3-away", {play: {path: [[0, 0.7], [12, 4.7]], paces: [1, 2]}}),
   legs: showFront("h3-legs", {shake: 0.009}),
   // she pulls the laces of her shoe tight, then she stands up with closed fists
   tying: showOnce("h3-laces", 0, 1.8, {shake: 0.001}),
