@@ -37,7 +37,7 @@ const SHOT_DICT = {
   // a lamp flares behind her when she gets up, and her head leaves the picture after second 4
   kneeling: showOnce("h3-up", 0, 2.7, {shake: 0.001, fog: 0.15}),
   rising: showOnce("h3-up", 2.5, 3.95, {isTopHeld: true, shake: 0.003}),
-  winning: showOnce("h3-win", 0, 4.7, {tallScene: "h3-win-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  winning: showOnce("h3-win", 0, 4.7, {isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
 export async function buildSkatebowl({renderer, song}) {
