@@ -25,7 +25,8 @@ const SHOT_DICT = {
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
-  roaring: showRoar("h3-shout"),
+  // the clip shows a maker's mark on her shorts below 82% of its height: every view keeps the upper 80% alone
+  roaring: showRoar("h3-shout", {isTopHeld: true, viewList: [{rest: [0.5, 1, 1.26], push: 0.08}], tall: [{rest: [0.5, 1, 1.26], push: 0.05}]}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
