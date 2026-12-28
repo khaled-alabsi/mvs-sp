@@ -18,8 +18,8 @@ const SHOT_DICT = {
   rush: {...LAKE, travel: "along", way: 0.9, poseList: [], bounce: 0, shake: 0.007, viewList: [{rest: [0.5, 0.46, 1.1], push: 0.16}, {rest: [0.5, 0.42, 1.35], push: 0.18, roll: -0.05}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.12}, {rest: [0.5, 0.46, 1.2], push: 0.12, roll: -0.04}]},
   // the last picture: the empty lake under a burning sky, with the name on the black ice
   floor: {...LAKE, poseList: [], bounce: 0, paintSpot: [2.0, 2.3, 1.5], tallPaintSpot: [2.15, 1.4, 1.05], paintGlow: 0.9, viewList: [{rest: [0.5, 0.46, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1.0], push: 0.04}]},
-  // his run gets slow, and the camera flies all the way round him
-  circle: {scene: "h3-circle", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  // his run gets slow, and the camera flies from his face round to his back
+  circle: {scene: "h3-round", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, light: 0.9, dust: 0.15, lamp: 0, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
   // he stands and waits, and the camera flies from his back to his face: the clip was filmed the other way round and plays backwards
   stand: {scene: "h3-wait", play: {path: [[0, 4.7], [1, 0.1]], isWhole: true, isSoft: true}, isTopHeld: true, dust: 0.25, fog: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.5, 1, 1.0], push: 0.03}]},
 
