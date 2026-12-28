@@ -13,10 +13,10 @@ const DANCERS = 46;                // the most that are seen at once
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts. A clip that shows her nearer has a `high` and a `foot` of its own,
 // `foot` below 0 when the clip ends above the floor
 const MOVE_DICT = {
-  groove: {clip: "eva-dances", from: 1.458, to: 2.125, beats: 2},
-  wide: {clip: "eva-dances", from: 0.708, to: 3.458, beats: 8},
-  small: {clip: "eva-dances", from: 3.417, to: 4.25, beats: 2},
-  sway: {clip: "eva-dances", from: 4.42, to: 5.1, beats: 4, isBack: true},
+  groove: {clip: "eva-arms", from: 3.083, to: 3.875, beats: 2, foot: 0.084},
+  wide: {clip: "eva-arms", from: 0.708, to: 3.583, beats: 8, foot: 0.1},
+  small: {clip: "eva-arms", from: 3.417, to: 4.125, beats: 2, foot: 0.08},
+  sway: {clip: "eva-arms", from: 4.42, to: 5.1, beats: 4, isBack: true, foot: 0.074},
   hips: {clip: "eva-kicks", from: 0.542, to: 2.458, beats: 4, foot: 0.095},
   throw: {clip: "eva-kicks", from: 2.625, to: 3.5, beats: 2, foot: 0.095},
   kick: {clip: "eva-kicks", from: 3.5, to: 5.1, beats: 8, isBack: true, foot: 0.095},      // the leg is up on the fourth beat
