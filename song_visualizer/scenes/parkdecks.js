@@ -41,7 +41,7 @@ export async function buildParkdecks({renderer, song}) {
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
   // The song's own turns, from its score and its loudness bar by bar. It has 194 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
-  const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
+  const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, still: 109.5, back: 117.5, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
     again: 164.54, out: 171.96, end: 176.9});      // the band stops at 173.5 and strikes twice more at 178; the song is over at 179
   fill(0, at.full, 99, ["deck:0"]);
   fill(at.full, at.verse1, 5, ["tying", "tower", "rising/4", "run", "deck", "away", "legs", "tower"]);
@@ -56,8 +56,11 @@ export async function buildParkdecks({renderer, song}) {
   fill(at.chorus2, at.solo, 4, ["roaring", "tower", "run", "rush", "deck", "away", "legs", "tower"]);
   // the guitar alone in front: the tubes play it
   fill(at.solo, at.high, 5, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
-  fill(at.high, at.breathe, 4, ["tower:1", "rush:1", "run", "deck:1", "legs", "tower:2", "away"]);
-  // "Breathe in, breathe out, shake it off", only bass and voice, and "Run!"
+  fill(at.high, at.still, 4, ["tower:1", "rush:1"]);
+  // the band falls silent and only the bass goes on: no lamp has anything to play, so she alone is in the picture
+  fill(at.still, at.back, 5, ["circle/8", "legs"]);
+  fill(at.back, at.breathe, 99, ["tower:2"]);
+  // "Breathe in, breathe out, shake it off", and "Run!"
   fill(at.breathe, at.go, 6, ["facealive", "tying"]);
   fill(at.go, at.chorus3, 99, ["rising"]);
   fill(at.chorus3, at.riff, 3, ["run:0", "tower", "roaring", "rush", "legs", "deck", "away", "tower"]);
@@ -68,6 +71,6 @@ export async function buildParkdecks({renderer, song}) {
   fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
-  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.breathe, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3, at.last, at.again],
-                    stormList: [[at.chorus2, at.solo, 0.25], [at.high, at.breathe, 0.3], [at.chorus3, at.last, 0.4], [at.last, at.out, 0.5]]});
+  return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.still, at.back], [at.breathe, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.back, at.go, at.chorus3, at.last, at.again],
+                    stormList: [[at.chorus2, at.solo, 0.25], [at.high, at.still, 0.3], [at.chorus3, at.last, 0.4], [at.last, at.out, 0.5]]});
 }
