@@ -4,7 +4,7 @@
 // the moon shines on the wet roofs, and she holds out her hand and feels no drop.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/stormroofs-pictures.js";
 import {SCENE_DICT} from "../kit/stormroofs-scenes.js";
 
@@ -16,8 +16,9 @@ const SHOT_DICT = {
           tall: [{rest: [0.5, 0.5, 1], push: 0.1}, {rest: [0.4, 0.56, 1.15], push: 0.08, slide: 0.14, roll: 0.03}]},
   rush: {...rush, viewList: [{rest: [0.5, 0.45, 1.1], push: 0.16}, {rest: [0.5, 0.42, 1.35], push: 0.18, roll: -0.05}], tall: [{rest: [0.5, 0.48, 1.03], push: 0.12}, {rest: [0.5, 0.46, 1.2], push: 0.12, roll: -0.04}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.08], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero", {dust: 0.5}),
-  edge: showPhoto("edge", {shake: 0.003, fog: 0.25, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.22}], tall: [{rest: [0.5, 0.5, 1], push: 0.15}]}),
+  hero: showLiving("h3-face", {dust: 0.5}),
+  // she stands still on the edge, and the camera flies from her face round to her back until the whole storm is seen before her
+  edge: showOnce("h3-edge", 0.1, 4.7, {isTopHeld: true, dust: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   front: showFront("h3-front"),
   away: showAway("h3-away"),
   // she hangs in the air on the first beat and lands on the second
