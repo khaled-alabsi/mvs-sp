@@ -54,7 +54,7 @@ export async function buildHilllights({renderer, song}) {
   // "It's ringing now" "Let it ring" "I'm busy"
   fill(at.ring, at.alone, 99, ["phone"]);
   fill(at.alone, at.wake, 99, ["gate"]);
-  fill(at.wake, at.drop5, 99, ["facerage"]);
+  fill(at.wake, at.drop5, 6, ["hill:0", "facerage"]);
   fill(at.drop5, at.gap3, 4, ["press", "hill", "roaring", "carry", "hill", "press"]);
   fill(at.gap3, at.drop6, 99, ["rising"]);
   fill(at.drop6, at.gap4, 3, ["roaring", "hill", "press/4", "carry/4", "hill", "away"]);

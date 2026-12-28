@@ -46,15 +46,15 @@ export async function buildRoadstones({renderer, song}) {
   fill(at.gap5, at.drop6, 99, ["facerage"]);
   fill(at.drop6, at.station, 4, ["roaring", "road", "carry", "rush"]);
   // "Bought one water and he gave me two"
-  fill(at.station, at.ask, 12, ["bottles", "facealive"]);
+  fill(at.station, at.ask, 8, ["bottles", "road:0", "facealive"]);
   // "The last sign had no number" "I wrote one on it"
-  fill(at.ask, at.drop7, 14, ["mark", "facerage"]);
+  fill(at.ask, at.drop7, 10, ["mark", "road:0/6", "facerage"]);
   fill(at.drop7, at.gap6, 4, ["roaring", "road", "carry", "rush", "away", "road"]);
   fill(at.gap6, at.drop8, 99, ["hero"]);
   fill(at.drop8, at.gap7, 4, ["carry", "road", "roaring", "rush", "away", "road"]);
   fill(at.gap7, at.drop9, 99, ["facerage"]);
   fill(at.drop9, at.low, 4, ["carry", "road"]);
-  fill(at.low, at.drop10, 12, ["far", "facealive"]);
+  fill(at.low, at.drop10, 10, ["far", "road:0/6", "facealive"]);
   fill(at.drop10, at.gap8, 4, ["roaring", "road", "carry", "rush", "away", "road"]);
   fill(at.gap8, at.drop11, 99, ["facerage"]);
   fill(at.drop11, at.wide, 4, ["carry", "road", "roaring", "rush", "road"]);

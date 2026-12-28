@@ -49,11 +49,11 @@ export async function buildRaisedroad({renderer, song}) {
   // "Cranes like giants asleep on their feet"
   fill(at.verse2, at.drop4, 8, ["cranes", "away", "far", "facealive"]);
   fill(at.drop4, at.gap3, 4, ["front", "bridge", "roaring", "leap", "bridge", "away"]);
-  fill(at.gap3, at.ask, 99, ["hero"]);
+  fill(at.gap3, at.ask, 8, ["cranes", "hero"]);
   // "You could have waited" "I did that once" "It took ten years"
-  fill(at.ask, at.drop5, 18, ["wait", "facealive"]);
+  fill(at.ask, at.drop5, 14, ["wait", "far", "facealive/8"]);
   fill(at.drop5, at.gap4, 4, ["roaring", "bridge", "front", "leap", "bridge", "away", "front", "bridge"]);
-  fill(at.gap4, at.drop6, 99, ["facerage"]);
+  fill(at.gap4, at.drop6, 6, ["cranes", "facerage"]);
   fill(at.drop6, at.sun, 3, ["leap/4", "bridge", "front/4", "roaring/4", "bridge", "away/4"]);
   fill(at.sun, at.last, 99, ["other"]);
   fill(at.last, at.end, 4, ["roaring", "front"]);

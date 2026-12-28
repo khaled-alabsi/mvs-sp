@@ -50,7 +50,7 @@ export async function buildPlatewall({renderer, song}) {
   fill(at.drop3, at.ask, 4, ["plates", "squat", "hero", "plates", "squat", "roaring"]);
   // "That's all we have" "Then hold my coat" "I'll lift the rack"
   fill(at.ask, at.lift, 99, ["rack"]);
-  fill(at.lift, at.drop4, 10, ["facerage", "coat"]);
+  fill(at.lift, at.drop4, 8, ["facerage", "plates:0/4", "coat"]);
   fill(at.drop4, at.gap4, 4, ["roaring", "plates", "squat", "chalk", "plates", "squat", "hero", "plates"]);
   fill(at.gap4, at.drop5, 99, ["facerage"]);
   fill(at.drop5, at.gap5, 4, ["squat", "plates", "roaring", "plates", "chalk"]);

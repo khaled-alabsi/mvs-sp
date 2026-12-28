@@ -39,24 +39,24 @@ export async function buildOldlane({renderer, song}) {
   fill(at.drop1, at.gap1, 4, ["front", "lane", "roaring", "rush", "away", "lane"]);
   fill(at.gap1, at.drop2, 99, ["lake"]);
   fill(at.drop2, at.gap2, 4, ["roaring", "lane", "front", "rush"]);
-  fill(at.gap2, at.drop3, 99, ["facerage"]);
+  fill(at.gap2, at.drop3, 6, ["lane:0", "facerage"]);
   // "Left at the baker, right at the lake"
   fill(at.drop3, at.gap3, 4, ["front", "lane", "lake/8", "rush", "away", "lane"]);
   fill(at.gap3, at.drop4, 99, ["facealive"]);
   fill(at.drop4, at.gap4, 4, ["roaring", "lane", "front", "away", "rush"]);
-  fill(at.gap4, at.drop5, 99, ["hero"]);
+  fill(at.gap4, at.drop5, 8, ["lane:0", "hero"]);
   fill(at.drop5, at.ask, 4, ["front", "lane", "roaring", "rush"]);
   // "How far did you go?" "Nobody counted" "Far"
-  fill(at.ask, at.drop6, 20, ["far", "facealive"]);
+  fill(at.ask, at.drop6, 14, ["far", "lake/8", "facealive/6"]);
   fill(at.drop6, at.gap5, 4, ["roaring", "lane", "front", "rush", "away", "lane", "lake/8", "front", "lane", "roaring", "rush", "away"]);
   fill(at.gap5, at.drop7, 99, ["facerage"]);
   fill(at.drop7, at.low, 4, ["front", "lane", "rush", "away", "roaring", "lane"]);
   fill(at.low, at.still, 8, ["lake", "away"]);
-  fill(at.still, at.drop8, 10, ["facealive", "lane:0", "facerage"]);
+  fill(at.still, at.drop8, 8, ["facealive", "lane:0/12", "facerage"]);
   fill(at.drop8, at.gap6, 4, ["roaring", "lane", "front", "rush", "away"]);
-  fill(at.gap6, at.drop9, 99, ["facerage"]);
+  fill(at.gap6, at.drop9, 6, ["lane:0", "facerage"]);
   fill(at.drop9, at.gap7, 3, ["front/4", "lane", "rush", "away/4", "lane", "roaring/4"]);
-  fill(at.gap7, at.last, 99, ["hero"]);
+  fill(at.gap7, at.last, 6, ["lane:0", "hero"]);
   fill(at.last, at.end, 4, ["roaring", "front"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 

@@ -45,11 +45,11 @@ export async function buildCoaldragon({renderer, song}) {
   // "Driver looks down with his coffee in hand / Lifts up two fingers, he understands"
   fill(at.drop4, at.ask, 4, ["front", "train", "driver/12", "roaring", "rush", "ahead", "train"]);
   // "He slowed down for the curve" "I didn't"
-  fill(at.ask, at.drop5, 20, ["far", "facerage"]);
+  fill(at.ask, at.drop5, 14, ["far", "train:0/10", "facerage/8"]);
   fill(at.drop5, at.gap4, 4, ["ahead", "train", "roaring", "rush", "ahead"]);
   fill(at.gap4, at.drop6, 99, ["facealive"]);
   fill(at.drop6, at.gap5, 4, ["roaring", "train", "ahead", "rush", "close", "train"]);
-  fill(at.gap5, at.drop7, 99, ["hero"]);
+  fill(at.gap5, at.drop7, 6, ["hero", "train:0"]);
   fill(at.drop7, at.gap6, 99, ["roaring"]);
   fill(at.gap6, at.drop8, 99, ["ahead"]);
   fill(at.drop8, at.gap7, 4, ["train", "ahead", "rush", "roaring", "train"]);

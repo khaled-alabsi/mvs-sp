@@ -47,13 +47,13 @@ export async function buildSaltcracks({renderer, song}) {
   fill(at.drop5, at.ask, 4, ["roaring", "salt", "front", "rush", "shadow", "salt"]);
   // "I left footprints" "Nobody followed" "Good"
   fill(at.ask, at.rise, 99, ["prints"]);
-  fill(at.rise, at.drop6, 10, ["facealive", "facerage"]);
+  fill(at.rise, at.drop6, 7, ["facealive", "salt:0", "facerage"]);
   fill(at.drop6, at.gap5, 4, ["roaring", "salt", "front", "rush", "wind", "salt"]);
   fill(at.gap5, at.drop7, 99, ["shadow"]);
   fill(at.drop7, at.gap6, 4, ["front", "salt", "roaring", "rush", "shadow", "salt"]);
   fill(at.gap6, at.drop8, 99, ["facerage"]);
   fill(at.drop8, at.low, 4, ["wind", "salt", "front"]);
-  fill(at.low, at.drop9, 10, ["far", "hero"]);
+  fill(at.low, at.drop9, 12, ["far", "hero"]);
   fill(at.drop9, at.gap7, 4, ["roaring", "salt", "front"]);
   fill(at.gap7, at.still, 4, ["rush", "shadow"]);
   fill(at.still, at.drop10, 99, ["facerage"]);

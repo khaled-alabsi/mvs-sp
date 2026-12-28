@@ -33,7 +33,7 @@ export async function buildRedthunder({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 152 beats a minute, so four beats are 1.58 seconds
   const at = findTurns(cutter, {hear: 4.74, rise: 12.63, drop1: 25.26, gap1: 36.32, drop2: 39.47, gap2: 48.95, drop3: 50.53, verse2: 61.58, gap3: 74.21, drop4: 77.37, ask: 88.42, drop5: 102.63, gap4: 112.11, drop6: 121.58, gap5: 142.11, drop7: 145.26, gap6: 162.63,
     drop8: 164.21, gap7: 167.37, end: 170.53});
-  fill(0, at.hear, 99, ["facealive"]);
+  fill(0, at.hear, 6, ["track:0", "facealive"]);
   // "Ground starts to talk before I can see"
   fill(at.hear, at.rise, 12, ["listen", "track:0"]);
   fill(at.rise, at.drop1, 8, ["dust", "track", "front", "facerage"]);
@@ -47,7 +47,7 @@ export async function buildRedthunder({renderer, song}) {
   fill(at.gap3, at.drop4, 99, ["facealive"]);
   fill(at.drop4, at.ask, 4, ["roaring", "track", "front", "rush", "storm", "track", "dust"]);
   // "They were gone" "But my legs" "Didn't know that"
-  fill(at.ask, at.drop5, 18, ["far", "facerage"]);
+  fill(at.ask, at.drop5, 14, ["far", "track:0", "facerage/8"]);
   fill(at.drop5, at.gap4, 4, ["front", "track", "roaring", "rush", "away", "track"]);
   fill(at.gap4, at.drop6, 8, ["listen", "track:0", "facerage"]);
   fill(at.drop6, at.gap5, 4, ["dust", "track", "front", "roaring", "rush", "storm", "track", "away", "rush", "front", "track"]);

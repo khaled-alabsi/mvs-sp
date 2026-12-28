@@ -50,7 +50,7 @@ export async function buildBonelights({renderer, song}) {
   fill(at.drop4, at.still, 4, ["push", "bones", "roaring", "away", "bones", "push", "hero"]);
   fill(at.still, at.ask, 8, ["cane", "facealive", "bones", "away"]);
   // "Maybe you should rest" "Maybe" "Not today"
-  fill(at.ask, at.drop5, 16, ["far", "facerage"]);
+  fill(at.ask, at.drop5, 14, ["far", "bones/14", "facerage/8"]);
   fill(at.drop5, at.gap4, 3, ["roaring", "bones", "push/4", "bones", "away/4", "push/4"]);
   fill(at.gap4, at.end, 99, ["cane"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);

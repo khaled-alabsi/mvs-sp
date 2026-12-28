@@ -52,7 +52,7 @@ export async function buildLastchair({renderer, song}) {
   // "Was that good, coach?" Silence "So I go again"
   fill(at.ask, at.one, 99, ["bowing"]);
   fill(at.one, at.again, 99, ["screens:0"]);
-  fill(at.again, at.drop5, 99, ["facerage"]);
+  fill(at.again, at.drop5, 6, ["facerage", "chair"]);
   fill(at.drop5, at.gap3, 4, ["punch", "screens", "kick", "roaring", "screens", "punch"]);
   fill(at.gap3, at.drop6, 99, ["facealive"]);
   fill(at.drop6, at.gap4, 3, ["screens", "punch/4", "kick/4", "screens", "roaring", "punch/4"]);

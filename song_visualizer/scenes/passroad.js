@@ -33,7 +33,7 @@ export async function buildPassroad({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 145.1 beats a minute, so four beats are 1.65 seconds
   const at = findTurns(cutter, {rise: 8.27, drop1: 16.54, verse1: 23.16, high: 33.08, drop2: 43.0, gap1: 52.93, drop3: 56.24, gap2: 62.85, drop4: 69.47, verse2: 76.09, ask: 90.97, drop5: 102.55, gap3: 109.17, drop6: 112.47, gap4: 119.09, drop7: 122.4, low: 129.01,
     drop8: 135.63, gap5: 148.86, drop9: 155.48, sun: 162.09, last: 168.71, end: 175.33});
-  fill(0, at.rise, 10, ["fork:0", "facealive"]);
+  fill(0, at.rise, 12, ["fork:0", "facealive"]);
   fill(at.rise, at.drop1, 8, ["road:0", "away", "facerage"]);
   fill(at.drop1, at.verse1, 4, ["climb", "road", "roaring", "rush"]);
   // "Home is ten minutes straight down the hill"
@@ -42,12 +42,12 @@ export async function buildPassroad({renderer, song}) {
   fill(at.drop2, at.gap1, 4, ["climb", "road", "roaring", "rush", "away", "road"]);
   fill(at.gap1, at.drop3, 99, ["facerage"]);
   fill(at.drop3, at.gap2, 4, ["climb", "road", "corner", "rush"]);
-  fill(at.gap2, at.drop4, 99, ["hero"]);
+  fill(at.gap2, at.drop4, 8, ["road:0", "hero"]);
   fill(at.drop4, at.verse2, 4, ["roaring", "road", "climb", "rush"]);
   // "Past the last house where the asphalt ends"
   fill(at.verse2, at.ask, 8, ["corner", "road", "away", "facealive", "climb"]);
   // "Your house was back there" "I know" "So was the old me"
-  fill(at.ask, at.drop5, 14, ["far", "facealive"]);
+  fill(at.ask, at.drop5, 12, ["far", "road:0/8", "facealive/8"]);
   fill(at.drop5, at.gap3, 4, ["roaring", "road", "climb", "rush", "away"]);
   fill(at.gap3, at.drop6, 99, ["facerage"]);
   fill(at.drop6, at.gap4, 4, ["climb", "road", "corner", "rush", "roaring"]);
@@ -55,7 +55,7 @@ export async function buildPassroad({renderer, song}) {
   fill(at.drop7, at.low, 4, ["road", "climb", "rush", "away", "road"]);
   fill(at.low, at.drop8, 8, ["corner", "facerage"]);
   fill(at.drop8, at.gap5, 4, ["roaring", "road", "climb", "rush", "away", "road", "corner", "climb", "road"]);
-  fill(at.gap5, at.drop9, 99, ["facerage"]);
+  fill(at.gap5, at.drop9, 8, ["road:0", "facerage"]);
   fill(at.drop9, at.sun, 3, ["climb/4", "road", "rush", "roaring/4", "road", "away/4"]);
   fill(at.sun, at.last, 99, ["top"]);
   fill(at.last, at.end, 4, ["roaring", "road", "climb", "rush"]);
