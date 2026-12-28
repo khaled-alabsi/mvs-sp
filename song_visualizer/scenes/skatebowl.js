@@ -24,14 +24,15 @@ const SHOT_DICT = {
   hero: showLiving("h3-face"),
   ride: showFront("h3-ride", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
   away: showAway("h3-away", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
-  carve: showFront("h3-carve", {shake: 0.009}),
+  carve: showFront("h3-carve", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}, shake: 0.009, isTopHeld: true}),
   // her ride gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.25, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // she leans forward on the edge and rides down the wall towards us
-  drop: showOnce("h3-edge", 1.2, 4.7, {dust: 0.4, shake: 0.006, lamp: 0.5}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
-  roaring: showRoar("h3-shout"),
+  // her head leaves the picture after second 3.5
+  drop: showOnce("h3-edge", 0.9, 3.4, {isTopHeld: true, dust: 0.4, shake: 0.006, lamp: 0.5}),
+  facealive: showFace("h3-face", {play: {path: [[0, 0], [1, 2.6]], isWhole: true, isSoft: true}}),
+  facerage: showStare("h3-face", {play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}}),
+  roaring: showRoar("h3-shout", {play: {path: [[0, 0.6], [7, 4.65]], paces: [0.5, 1]}, isTopHeld: true}),
   // she kneels and breathes, raises her head and looks at us, then stands up with both hands closed
   kneeling: showOnce("h3-up", 0, 1.2, {shake: 0.001, fog: 0.15}),
   looking: showOnce("h3-up", 1.2, 2.2, {shake: 0.001, fog: 0.15}),
