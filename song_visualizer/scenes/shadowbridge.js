@@ -22,8 +22,9 @@ const SHOT_DICT = {
   // the camera flies back from his face until the giant behind him is seen whole
   wall: showOnce("h3-wall", 0.1, 4.7, {isSoft: false, isTopHeld: true, light: 0.86, dust: 0.15, shake: 0.001, lamp: 0.05, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]}),
   // the clip in which he lowers his head plays backwards: he sits bent, then raises his head to us
-  sitting: showOnce("h3-sit", 4.7, 3.3, {shake: 0.001, fog: 0.15}),
-  waking: showOnce("h3-sit", 3.3, 0.1, {viewList: [{rest: [0.5, 0.56, 1.2], push: 0.14}], tall: [{rest: [0.5, 0.54, 1.08], push: 0.1}]}),
+  // on a tall screen the camera glides from him to the shadow at his side
+  sitting: showOnce("h3-sit", 4.7, 3.3, {shake: 0.001, fog: 0.15, tall: [{rest: [0.57, 0.5, 1.0], push: 0.03, slide: 0.08}]}),
+  waking: showOnce("h3-sit", 3.3, 0.1, {viewList: [{rest: [0.5, 0.56, 1.2], push: 0.14}], tall: [{rest: [0.57, 0.54, 1.0], push: 0.05}]}),
   // both ends of the lace are pulled tight on the second beat
   laces: showOnce("h3-laces", 0.4, 3.0, {play: {path: [[0, 0.4], [1, 1.25], [4, 3.0]], isWhole: true}, shake: 0.004, lamp: 0.2}),
   // his forehead sinks only a little, so each shot plays much of the clip
@@ -31,7 +32,7 @@ const SHOT_DICT = {
   facerage: showStare("h3-face", {isTopHeld: true, play: {path: [[0, 1.2], [1, 4.7]], isWhole: true, isSoft: true}, viewList: [{rest: [0.5, 1, 1.04], push: 0.25}], tall: [{rest: [0.5, 1, 1.0], push: 0.13}]}),
   // he shouts while he runs at us: fourteen steps
   roaring: showRoar("h3-roar", {play: {path: [[0, 0.17], [14, 4.33]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.1}, {rest: [0.5, 1, 1.3], push: 0.1}], tall: [{rest: [0.5, 1, 1.0], push: 0.06}, {rest: [0.5, 1, 1.15], push: 0.06}]}),
-  beside: showOnce("h3-beside", 0, 4.6, {isSoft: false, isTopHeld: true, light: 0.9, dust: 0.15, lamp: 0, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.57, 1, 1.0], push: 0.0}]}),
+  beside: showOnce("h3-beside", 0, 4.6, {isSoft: false, isTopHeld: true, light: 0.9, dust: 0.15, lamp: 0, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.04}], tall: [{rest: [0.55, 1, 1.0], push: 0.0}]}),
 };
 
 export async function buildShadowbridge({renderer, song}) {
