@@ -15,8 +15,8 @@ const {lane: tower} = showLane({place: "tower-dark", lit: "tower-lights", seats:
                                        tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.55, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   deck, tower, rush: {...rush, way: 1.0}, floor,
-  // two steps take 0.79 seconds of the clip: one step on each beat, two in the loud parts, where the clip is over after five beats
-  run: showFront("h3-run", {play: {path: [[0, 0.6], [10, 4.56]], paces: [1, 2]}}),
+  // one step takes 0.56 seconds of the clip: one step on each beat, two in the loud parts, where the clip is over after four beats
+  run: showFront("h3-run-2", {play: {path: [[0, 0.0], [1, 0.4], [8, 4.33]], paces: [1, 2]}}),
   // seen from behind she takes shorter steps, one in 0.33 seconds of the clip: twelve steps lie on twelve beats, and on six in the loud parts
   away: showAway("h3-away", {play: {path: [[0, 0.7], [12, 4.7]], paces: [1, 2]}}),
   // each splash of a foot lies on a beat, on every second one in the quiet parts
@@ -44,18 +44,18 @@ export async function buildParkdecks({renderer, song}) {
   const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, still: 109.5, back: 117.5, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
     again: 164.54, out: 171.96, end: 176.9});      // the band stops at 173.5 and strikes twice more at 178; the song is over at 179
   fill(0, at.full, 99, ["deck:0"]);
-  fill(at.full, at.verse1, 5, ["tying", "tower", "rising/4", "run", "deck", "away", "legs", "tower"]);
+  fill(at.full, at.verse1, 5, ["tying", "tower", "rising/4", "run/4", "deck", "away", "legs", "tower"]);
   // "I spilled my coffee, I missed my bus"
   fill(at.verse1, at.out1, 5, ["facealive", "tower:0", "run/4", "away"]);
   // "Get out! Get out! Out of the chair!"
-  fill(at.out1, at.chorus1, 5, ["facerage", "run", "deck", "legs"]);
+  fill(at.out1, at.chorus1, 5, ["facerage", "run/4", "deck", "legs"]);
   fill(at.chorus1, at.verse2, 4, ["run:0", "tower", "roaring", "rush", "away", "legs", "deck", "run"]);
   // "I ran till the voice in my head went still"
   fill(at.verse2, at.out2, 5, ["away", "deck", "circle/6", "tower"]);
   fill(at.out2, at.chorus2, 5, ["facerage", "rush", "legs/4", "deck"]);
   fill(at.chorus2, at.solo, 4, ["roaring", "tower", "run", "rush", "deck", "away", "legs", "tower"]);
   // the guitar alone in front: the tubes play it
-  fill(at.solo, at.high, 5, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
+  fill(at.solo, at.high, 5, ["deck:0", "run/4", "tower:0", "legs", "rush", "away"]);
   fill(at.high, at.still, 4, ["tower:1", "rush:1"]);
   // the band falls silent and only the bass goes on: no lamp has anything to play, so she alone is in the picture
   fill(at.still, at.back, 5, ["circle/8", "legs"]);

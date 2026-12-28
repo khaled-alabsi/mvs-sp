@@ -27,8 +27,9 @@ const SHOT_DICT = {
   staring: showOnce("h3-wall", 1.9, 4.7, {shake: 0.002, fog: 0.2}),
   // her glide gets slow, and the camera flies along her side
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,shake: 0.001, viewList: [{rest: [0.5, 0.5, 1], push: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0}]}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
+  // she lifts her chin, then she lowers it and stares at us; letters show on her suit below 94% of the clip's height: every view keeps the upper 90%
+  facealive: showFace("h3-face", {play: {path: [[0, 0.1], [1, 2.3]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.11], push: 0.05}], tall: [{rest: [0.5, 1, 1.11], push: 0.03}]}),
+  facerage: showStare("h3-face", {play: {path: [[0, 2.4], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.11], push: 0.08}], tall: [{rest: [0.5, 1, 1.11], push: 0.05}]}),
   // she shouts with her arms out, her hands strike the water on a beat, and she comes up shouting two beats later;
   // from the middle of the clip on, a row of little flags with signs on them hangs in its upper sixth: every view keeps what is below
   roaring: showRoar("h3-roar", {play: {path: [[0, 0.0], [1, 0.71], [3, 1.75], [5, 2.87]], paces: [0.5, 1]}, viewList: [{rest: [0.5, 0.35, 1.25], push: 0.08}], tall: [{rest: [0.5, 0.35, 1.25], push: 0.05}]}),
