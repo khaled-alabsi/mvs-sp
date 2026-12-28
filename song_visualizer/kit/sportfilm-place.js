@@ -26,10 +26,10 @@ function buildPaint(text) {
 export function buildPlace(viewUniforms) {
   const uniforms = {...viewUniforms, place: {value: null}, now: {value: 0}, travel: {value: 0}, way: {value: 0}, haste: {value: 0}, horizon: {value: 0.5}, vanish: {value: 0.5},
                     bars: {value: new Float32Array(BARS)}, hills: {value: new Float32Array(BARS)}, beams: {value: 0}, glow: {value: new THREE.Color(1, 0.42, 0.1)}, lamp: {value: 0}, light: {value: 1}, tint: {value: new THREE.Color(1, 1, 1)},
-                    lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, curtain: {value: 0}, stairs: {value: new THREE.Vector3(0, 0, 0)}, depth: {value: new THREE.Vector3(0, 0, 1)}, full: {value: 0},
+                    lit: {value: null}, seats: {value: new THREE.Vector3(0, 1, 0)}, isLanes: {value: false}, curtain: {value: 0}, stairs: {value: new THREE.Vector3(0, 0, 0)}, depth: {value: new THREE.Vector3(0, 0, 1)}, full: {value: 0}, loudness: {value: 0},
                     walker: {value: new THREE.Vector3(0.5, 0, 0)}, turned: {value: 0}, walkerBob: {value: 0},
                     foot: {value: new THREE.Vector4(0.5, 0.05, 0.1, 0)}, paintGlow: {value: 0.25}, paint: {value: buildPaint("PJ ABSI")}, paintAt: {value: new THREE.Vector4(1.15, 0.6, 0.6, 0)}};
-  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats, stairs, depth; uniform bool isLanes; uniform float curtain, full, paintGlow, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
+  const sheet = buildSheet(uniforms, `uniform sampler2D place, paint, lit; uniform vec3 seats, stairs, depth; uniform bool isLanes; uniform float curtain, full, loudness, paintGlow, now, way, haste, horizon, vanish, beams, lamp, light, bars[${BARS}], hills[${BARS}]; uniform int travel; uniform vec3 glow, tint;
     uniform vec4 foot, paintAt; uniform vec3 walker; uniform float turned, walkerBob; varying vec2 vAt; ${VIEW_GLSL}
     const float STEP_SHARE = 1.9;        // how much larger the ground grows until its second copy takes over
     vec3 readAlong(vec2 p) {
@@ -69,8 +69,11 @@ export function buildPlace(viewUniforms) {
         float place_ = clamp(log(off / depth.x) / log(depth.y / depth.x), 0.0, 0.999) * float(${BARS - 1});
         int near_ = int(floor(place_));
         float among = mix(bars[near_], bars[near_ + 1], fract(place_));
-        float burning = max(smoothstep(0.14, 0.55, among), full) * seats.z;
-        vec3 other = texture2D(lit, p).rgb;
+        vec3 other = texture2D(lit, p).rgb, still_ = texture2D(place, p).rgb, gain_ = other - still_;
+        // only what a lamp makes lighter, and a lamp of the dark photo itself, follows its own sound. The sky has another blue in the other photo, so it
+        // follows the whole music: with its own sound for each frame, square frames would hang in the air
+        float own_ = max(smoothstep(0.1, 0.3, max(gain_.r, max(gain_.g, gain_.b))), smoothstep(0.6, 0.8, max(still_.r, max(still_.g, still_.b))));
+        float burning = max(mix(smoothstep(0.1, 0.5, loudness), smoothstep(0.14, 0.55, among), own_), full) * seats.z;
         colour = mix(colour, other, burning);
         colour += max(vec3(0.0), other - 0.45) * burning * (0.4 + among);
       }
@@ -158,6 +161,7 @@ export function buildPlace(viewUniforms) {
     Object.entries({place: picture, now: t, travel: TRAVEL[travel], way, haste, horizon, vanish, beams: barList ? beams : 0, lamp, light, turned, walkerBob}).forEach(([name, value]) => { uniforms[name].value = value; });
     if (barList) {
       uniforms.bars.value.set(barList);
+      uniforms.loudness.value = barList.reduce((sum, bar) => sum + bar, 0) / barList.length;
       // the wide glow follows the sounds as soft hills: each point is what it and three neighbours on each side show
       uniforms.hills.value.set(barList.map((_, place) => HILL.reduce((sum, share, number) => sum + share * barList[Math.min(BARS - 1, Math.abs(place + number - 3))], 0)));
     }
