@@ -1,7 +1,7 @@
-// A sport film of real looking photos and short moving scenes: a short round man of about thirty with a yellow sweatband trains alone at night in an old glass
-// palm house. He looks around, sees that nobody is watching, and dances as badly as he likes. In "Do it bad, do it loud" he wobbles on one leg and stands, and in
-// the first sunlight he has both arms up. The lights are the equalizer, in two pictures: the arches of lamps over the long aisle, where the deep sounds burn near
-// us and the high ones far off, and the rings of lamps in the glass dome above him, where the deep sounds burn in the middle.
+// A sport film of real looking photos and short moving scenes: a trained young dancer with a yellow sweatband trains alone at night in an old glass
+// palm house. She looks around, sees that nobody is watching, and leaps as wildly as she likes. In "Do it bad, do it loud" she wobbles on one leg and stands, and in
+// the first sunlight she has both arms up. The lights are the equalizer, in two pictures: the arches of lamps over the long aisle, where the deep sounds burn near
+// us and the high ones far off, and the rings of lamps in the glass dome above her, where the deep sounds burn in the middle.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
@@ -15,21 +15,19 @@ const {lane: dome} = showLane({place: "roof-dark", lit: "roof-lights", seats: [0
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.16}, {rest: [0.5, 0.5, 1.3], push: 0.2, roll: 0.04}]}});
 const SHOT_DICT = {
   aisle, dome, rush: {...rush, way: 0.8}, floor,
-  run: showFront("h3-run"),
-  away: showAway("h3-away"),
-  dance: showFront("h3-dance"),
-  // he tips to one side, tips to the other and stands
-  wobbling: showOnce("h3-wobble", 0, 2.6, {isTopHeld: true, isSoft: false}),
-  standing: showOnce("h3-wobble", 2.6, 4.7, {isTopHeld: true, isSoft: false}),
-  // he sits and breathes, then he pushes himself up
-  sitting: showOnce("h3-rest", 0, 1.9, {shake: 0.001, fog: 0.15}),
-  rising: showOnce("h3-rest", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
-  // his run gets slow, and the camera flies all the way round him
-  circle: showOnce("h3-circle", 0.1, 3.7, {isTopHeld: true, isSoft: false, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
-  roaring: showRoar("h3-shout"),
-  winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  run: showFront("h3-sprint"),
+  away: showAway("h3-behind"),
+  dance: showFront("h3-leap"),
+  // she tips to one side, tips to the other and stands
+  wobbling: showOnce("h3-balance", 0, 2.6, {isTopHeld: true, isSoft: false}),
+  standing: showOnce("h3-balance", 2.6, 4.7, {isTopHeld: true, isSoft: false}),
+  // she hangs over her knees and breathes, then she pushes herself up
+  bent: showOnce("h3-breathe", 0, 1.9, {shake: 0.001, fog: 0.15}),
+  rising: showOnce("h3-breathe", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
+  facealive: showFace("h3-look"),
+  facerage: showStare("h3-look"),
+  roaring: showRoar("h3-cry"),
+  winning: showOnce("h3-win", 0, 4.7, {tallScene: "h3-win-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
 export async function buildPalmhall({renderer, song}) {
@@ -44,12 +42,12 @@ export async function buildPalmhall({renderer, song}) {
   fill(0, at.full, 99, ["aisle:0"]);
   fill(at.full, at.verse1, 4, ["run", "dome", "aisle", "away", "facealive", "rush"]);
   // "First day here and I hold it wrong", then "I look around and there's no one there!"
-  fill(at.verse1, at.lala1, 5, ["sitting", "aisle", "wobbling", "dome:1", "facealive", "run", "away"]);
+  fill(at.verse1, at.lala1, 5, ["bent", "aisle", "wobbling", "dome:1", "facealive", "run", "away"]);
   // "La la! Who cares? Not me!"
   fill(at.lala1, at.chorus1, 5, ["facerage", "dance", "dome", "standing"]);
   fill(at.chorus1, at.verse2, 4, ["dance:1", "aisle", "roaring", "rush", "run", "dome", "dance", "away"]);
   // "The big strong guy with the big strong arms is scared of me and my crooked charm"
-  fill(at.verse2, at.lala2, 5, ["facealive", "aisle:1", "away", "circle/6", "wobbling", "dome", "run"]);
+  fill(at.verse2, at.lala2, 5, ["facealive", "aisle:1", "away", "dome", "wobbling", "aisle", "run"]);
   fill(at.lala2, at.chorus2, 5, ["facerage", "dance", "aisle", "standing"]);
   fill(at.chorus2, at.solo, 4, ["roaring", "dome", "dance:1", "rush", "run", "aisle", "dance", "dome:1"]);
   // the guitar alone in front: the lamps play it
@@ -60,7 +58,7 @@ export async function buildPalmhall({renderer, song}) {
   fill(at.again, at.chorus3, 5, ["rising", "dance"]);
   fill(at.chorus3, at.last, 3, ["roaring", "dome", "run", "rush", "dance:1", "aisle"]);
   fill(at.last, at.out, 2, ["dome", "dance", "away", "rush", "roaring", "aisle"]);
-  // he has done it
+  // she has done it
   fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
