@@ -27,8 +27,8 @@ const SHOT_DICT = {
   // twelve quicker steps
   away: {scene: "h3-chase", play: {path: [[0, 0.17], [12, 4.59]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.4, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.35], push: 0.06}],
          tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.2], push: 0.05}]},
-  // his run gets slow, and the camera flies all the way round him
-  circle: {scene: "h3-circle", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
+  // his run gets slow, and the camera flies round him, from his face to his back
+  circle: {scene: "h3-round", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
   // he drops from the wall, lands on the third beat and sprints at us
   leap: {scene: "h3-vault", play: {path: [[0, 0.9], [2, 2.3], [3, 2.96], [4, 3.6]], isWhole: true}, dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
          tall: [{rest: [0.6, 0.5, 1.0], push: 0.04, slide: 0.12}, {rest: [0.61, 0.55, 1.08], push: 0.04, slide: 0.1, roll: 0.03}]},
@@ -46,7 +46,7 @@ const SHOT_DICT = {
 
 export async function buildGreenwave({renderer, song}) {
   const pictures = await loadPictures("greenwave", PLACE_LIST, ATHLETE_DICT);
-  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("greenwave", SCENE_DICT), airColour: [0.72, 0.95, 0.8], edgeColour: [0.3, 0.42, 0.36]});
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("greenwave", SCENE_DICT), glowFrom: 0.88, airColour: [0.72, 0.95, 0.8], edgeColour: [0.3, 0.42, 0.36]});
   const cutter = buildCutter(film.beatList), {findBeat, fill} = cutter;
 
   // 1. The song's own turns, from its measured parts. It has 140 beats a minute, so four beats are 1.7 seconds; it is loud and low by turns, seven seconds each
@@ -92,6 +92,6 @@ export async function buildGreenwave({renderer, song}) {
     const waking = 0.4 + 0.6 * smooth(0, 0.8, t), ending = 1 - smooth(song.seconds - 1.2, song.seconds - 0.1, t);
     // at the end all rows turn green one last time and stay so
     const green = t >= at.end ? smooth(at.end, at.end + 0.6, t) : quiet ? 0 : 1 - smooth(1.2, 2.4, sinceDrop);
-    film.show(t, now, cut, {storm, flash: Math.exp(-sinceDrop * 4.2) * 0.7, dim: waking * ending, slow: quiet, full: green, paint: t >= at.end ? smooth(at.end, at.end + 0.8, t) : 0});
+    film.show(t, now, cut, {storm, flash: Math.exp(-sinceDrop * 5) * 0.35, dim: waking * ending, slow: quiet, full: green, paint: t >= at.end ? smooth(at.end, at.end + 0.8, t) : 0});
   }};
 }
