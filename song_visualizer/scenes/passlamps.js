@@ -24,7 +24,8 @@ const SHOT_DICT = {
   // the left pedal is down at second 0.15, 1.54 and 4.63, eight strokes; a shot of four beats ends before the lamp that turns her jersey pink
   away: showAway("h3-away", {play: {path: [[0, 0.15], [2, 1.54], [8, 4.63]], paces: [0.5, 1]}, isTopHeld: true, light: 0.9, viewList: [{rest: [0.49, 1, 1.02], push: 0.08}, {rest: [0.49, 1, 1.3], push: 0.06}],
                              tall: [{rest: [0.49, 1, 1.0], push: 0.07}, {rest: [0.49, 1, 1.15], push: 0.05}]}),
-  legs: showAway("h3-legs", {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.5, 1.25], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
+  // three slow heavy strokes: a foot is down at second 0.2, 1.58, 2.92 and 4.17, on every second beat
+  legs: showAway("h3-legs", {play: {path: [[0, 0.2], [2, 1.58], [4, 2.92], [6, 4.17]], paces: [0.5, 1]}, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.5, 1.25], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   roaring: showRoar("h3-roar"),
