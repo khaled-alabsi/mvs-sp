@@ -24,8 +24,6 @@ const SHOT_DICT = {
   // she hangs over her knees and breathes, then she pushes herself up
   bent: showOnce("h3-rest", 0, 1.9, {shake: 0.001, fog: 0.15}),
   rising: showOnce("h3-rest", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
-  // her march gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // she breathes in, then she lowers her forehead and stares at us; every view keeps the upper 85% of the clip, a fold shows on her shirt below
   facealive: showFace("h3-face", {play: {path: [[0, 0.1], [1, 2.3]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.18], push: 0.05}], tall: [{rest: [0.5, 1, 1.18], push: 0.03}]}),
   facerage: showStare("h3-face", {play: {path: [[0, 2.4], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.18], push: 0.08}], tall: [{rest: [0.5, 1, 1.18], push: 0.05}]}),
@@ -51,7 +49,7 @@ export async function buildSeasteps({renderer, song}) {
   fill(at.chorus1, at.riff, 4, ["roaring", "sea", "walk", "rush", "boots/3", "street", "away", "sea"]);
   fill(at.riff, at.verse2, 4, ["walk", "street:0", "boots/3", "sea:0", "away"]);
   // "My neighbour waves and he counts for me"
-  fill(at.verse2, at.stomp2, 5, ["facealive", "street", "circle/6", "sea", "boots/3", "walk/4", "street"]);
+  fill(at.verse2, at.stomp2, 5, ["facealive", "street", "away/3", "sea", "boots/3", "walk/4", "street"]);
   fill(at.stomp2, at.chorus2, 5, ["boots/3", "bent", "rising", "sea:0"]);
   fill(at.chorus2, at.solo, 4, ["roaring", "street", "walk", "sea", "boots/3", "rush"]);
   // the guitar alone in front: the lamps play it
