@@ -11,7 +11,7 @@ import {SCENE_DICT} from "../kit/firehill-scenes.js";
 
 const {lane: road, rush, floor} = showLane({place: "road-dark", lit: "road-lights", seats: [0, 1, 1], depth: [0.77, 0.03], horizon: 0.55, vanish: 0.5, dust: 0.35, fog: 0.3, lamp: 0.6},
                                           {floor: {paintSpot: [2.0, 2.0, 1.0], tallPaintSpot: [2.15, 1.4, 0.95]}});      // no wider than this road
-const {lane: hill} = showLane({place: "hill-dark", lit: "hill-lights", seats: [0.08, 0.85, 1], horizon: 0.08, vanish: 0.5, dust: 0.4, fog: 0.35, lamp: 0.7},
+const {lane: hill} = showLane({place: "hill-dark", lit: "hill-lights", seats: [0.26, 0.72, 1], fan: 1.0, horizon: 0.26, vanish: 0.508, dust: 0.4, fog: 0.2, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.42, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
