@@ -3,7 +3,7 @@
 // The driver lifts two fingers. In the breakdown ("He slowed down for the curve" "I didn't") the whole train lies in its curve and she runs beside it.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/coaldragon-pictures.js";
 import {SCENE_DICT} from "../kit/coaldragon-scenes.js";
 
@@ -11,8 +11,9 @@ import {SCENE_DICT} from "../kit/coaldragon-scenes.js";
 const {lane, rush, floor} = showLane({place: "train-dark", lit: "train-lights", seats: [0, 1, 1], depth: [0.75, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.45, fog: 0.2, lamp: 0.6});
 const SHOT_DICT = {
   train: lane, rush, floor,
-  hero: showPhoto("hero"),
-  far: showPhoto("far", {shake: 0, dust: 0.2, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  hero: showLiving("h3-face"),
+  // her run gets slow, and the camera flies from her face round to her back until the whole glowing train is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0, dust: 0.2, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   front: showFront("h3-front"),
   away: showAway("h3-away"),
   close: showFront("h3-close", {dust: 0.6, shake: 0.009}),

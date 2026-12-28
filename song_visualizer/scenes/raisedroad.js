@@ -3,7 +3,7 @@
 // In the breakdown ("You could have waited" "I did that once" "It took ten years") he stands before the waiting lorries. At the end he is on the other side.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/raisedroad-pictures.js";
 import {SCENE_DICT} from "../kit/raisedroad-scenes.js";
 
@@ -14,8 +14,9 @@ const SHOT_DICT = {
   bridge: {...WALL, poseList: [], bounce: 0, shake: 0.006, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.4, 0.6, 1.6], push: 0.12, slide: 0.12, roll: 0.05}, {rest: [0.6, 0.48, 1.35], push: 0.14, slide: -0.1, roll: -0.05}],
            tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.42, 0.55, 1.25], push: 0.08, slide: 0.12, roll: 0.03}]},
   floor: {...floor, viewList: [{rest: [0.5, 0.45, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.48, 1], push: 0.04}]},
-  hero: showPhoto("hero", {fog: 0.25}),
-  far: showPhoto("far", {shake: 0, fog: 0.3, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  hero: showLiving("h3-face", {fog: 0.25}),
+  // his run gets slow, and the camera flies from his face round to his back until the whole harbour is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0, fog: 0.3, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   cranes: showPhoto("cranes", {shake: 0.003, fog: 0.3, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.2, roll: 0.08}], tall: [{rest: [0.5, 0.5, 1.03], push: 0.14, roll: 0.06}]}),
   front: showFront("h3-front"),
   away: showAway("h3-away"),

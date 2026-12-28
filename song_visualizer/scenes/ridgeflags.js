@@ -3,7 +3,7 @@
 // Until the breakdown she leans into the wind and every flag points against her. "Then I turned around / Same wind / Now it works for me": from there on she flies.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/ridgeflags-pictures.js";
 import {SCENE_DICT} from "../kit/ridgeflags-scenes.js";
 
@@ -11,8 +11,9 @@ import {SCENE_DICT} from "../kit/ridgeflags-scenes.js";
 const {lane, rush, floor} = showLane({place: "ridge-dark", lit: "ridge-lights", seats: [0, 1, 1], depth: [0.7, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.6, fog: 0.3, lamp: 0.6});
 const SHOT_DICT = {
   ridge: {...lane, shake: 0.007}, rush, floor,
-  hero: showPhoto("hero", {dust: 0.6}),
-  far: showPhoto("far", {shake: 0.002, dust: 0.5, fog: 0.3, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  hero: showLiving("h3-face", {dust: 0.6}),
+  // she stands firm in the storm, and the camera flies from her face round to her back until the whole ridge is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0.002, dust: 0.5, fog: 0.3, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // two steps a second in the clip, 2.53 beats a second in the song: a little faster, so a foot lands on every beat
   lean: showFront("h3-lean", {play: {from: 0, speed: 1.26, surge: 0}, dust: 0.8, shake: 0.011}),
   close: showFront("h3-close", {play: {from: 0, speed: 1.26, surge: 0}, dust: 0.8, shake: 0.011}),

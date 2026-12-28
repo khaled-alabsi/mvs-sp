@@ -3,7 +3,7 @@
 // In the breakdown ("Your house was back there" "I know" "So was the old me") we see the lit window far below. At the end she stands on the pass in the first sun.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/passroad-pictures.js";
 import {SCENE_DICT} from "../kit/passroad-scenes.js";
 
@@ -11,10 +11,11 @@ import {SCENE_DICT} from "../kit/passroad-scenes.js";
 const {lane, rush, floor} = showLane({place: "pass-dark", lit: "pass-lights", seats: [0, 1, 1], depth: [0.7, 0.03], horizon: 0.5, vanish: 0.5, dust: 0.4, fog: 0.2, lamp: 0.6});
 const SHOT_DICT = {
   road: lane, rush: {...rush, way: 0.7}, floor,
-  hero: showPhoto("hero"),
+  hero: showLiving("h3-face"),
   // the road home is on the right: the eye rests there and turns to the climb
   fork: showPhoto("fork", {shake: 0.001, viewList: [{rest: [0.54, 0.5, 1.12], push: 0.1, slide: -0.08}], tall: [{rest: [0.62, 0.5, 1], push: 0.08, slide: -0.24}]}),
-  far: showPhoto("far", {shake: 0, dust: 0.2, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  // her run gets slow, and the camera flies from her face round to her back until the whole mountain is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0, dust: 0.2, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   climb: showFront("h3-climb"),
   away: showAway("h3-away"),
   corner: showFront("h3-corner", {dust: 0.7, shake: 0.009}),

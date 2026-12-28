@@ -4,7 +4,7 @@
 // one line of prints. At the end she stands under the stars.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/saltcracks-pictures.js";
 import {SCENE_DICT} from "../kit/saltcracks-scenes.js";
 
@@ -12,9 +12,10 @@ import {SCENE_DICT} from "../kit/saltcracks-scenes.js";
 const {lane, rush, floor} = showLane({place: "salt-dark", lit: "salt-lights", seats: [0, 1, 1], depth: [0.75, 0.04], horizon: 0.52, vanish: 0.5, dust: 0.2, fog: 0.1, lamp: 0.6});
 const SHOT_DICT = {
   salt: lane, rush, floor,
-  hero: showPhoto("hero", {dust: 0.2}),
+  hero: showLiving("h3-face", {dust: 0.2}),
   prints: showPhoto("prints", {shake: 0, dust: 0.1, viewList: [{rest: [0.5, 0.48, 1.02], push: 0.22}], tall: [{rest: [0.5, 0.5, 1], push: 0.14}]}),
-  far: showPhoto("far", {shake: 0, dust: 0.1, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  // her run gets slow, and the camera flies from her face round to her back until the whole white plain is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0, dust: 0.1, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   front: showFront("h3-front", {dust: 0.3}),
   shadow: showAway("h3-shadow", {dust: 0.3}),
   wind: showFront("h3-wind", {dust: 0.7, shake: 0.009}),
@@ -41,7 +42,7 @@ export async function buildSaltcracks({renderer, song}) {
   fill(at.drop3, at.gap3, 4, ["roaring", "salt", "front", "rush", "wind", "salt"]);
   fill(at.gap3, at.drop4, 99, ["facerage"]);
   // "Salt on my lips and salt on my skin"
-  fill(at.drop4, at.gap4, 4, ["hero", "salt", "front", "rush", "shadow", "salt"]);
+  fill(at.drop4, at.gap4, 4, ["wind","salt", "front", "rush", "shadow", "salt"]);
   fill(at.gap4, at.drop5, 99, ["wind"]);
   fill(at.drop5, at.ask, 4, ["roaring", "salt", "front", "rush", "shadow", "salt"]);
   // "I left footprints" "Nobody followed" "Good"

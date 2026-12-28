@@ -4,7 +4,7 @@
 // he stands small on a hill far above the town.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/oldlane-pictures.js";
 import {SCENE_DICT} from "../kit/oldlane-scenes.js";
 
@@ -12,8 +12,9 @@ import {SCENE_DICT} from "../kit/oldlane-scenes.js";
 const {lane, rush, floor} = showLane({place: "lane-dark", lit: "lane-lights", seats: [0, 1, 1], depth: [0.7, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.15, fog: 0.2, lamp: 0.6});
 const SHOT_DICT = {
   lane, rush, floor,
-  hero: showPhoto("hero"),
-  far: showPhoto("far", {shake: 0, dust: 0.1, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  hero: showLiving("h3-face"),
+  // he stands on the hill, and the camera flies from his face round to his back until the whole town is seen below him
+  far: showOnce("h3-far", 0.1, 4.7, {isTopHeld: true, shake: 0, dust: 0.1, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   phone: showOnce("h3-phone", 0, 4.6),
   front: showFront("h3-front"),
   away: showAway("h3-away"),
@@ -50,7 +51,7 @@ export async function buildOldlane({renderer, song}) {
   fill(at.drop6, at.gap5, 4, ["roaring", "lane", "front", "rush", "away", "lane", "lake/8", "front", "lane", "roaring", "rush", "away"]);
   fill(at.gap5, at.drop7, 99, ["facerage"]);
   fill(at.drop7, at.low, 4, ["front", "lane", "rush", "away", "roaring", "lane"]);
-  fill(at.low, at.still, 8, ["lake", "hero"]);
+  fill(at.low, at.still, 8, ["lake", "away"]);
   fill(at.still, at.drop8, 10, ["facealive", "lane:0", "facerage"]);
   fill(at.drop8, at.gap6, 4, ["roaring", "lane", "front", "rush", "away"]);
   fill(at.gap6, at.drop9, 99, ["facerage"]);

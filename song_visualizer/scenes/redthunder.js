@@ -4,7 +4,7 @@
 // is empty and full of tracks, and he still runs.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/redthunder-pictures.js";
 import {SCENE_DICT} from "../kit/redthunder-scenes.js";
 
@@ -12,8 +12,9 @@ import {SCENE_DICT} from "../kit/redthunder-scenes.js";
 const {lane, rush, floor} = showLane({place: "track-dark", lit: "track-lights", seats: [0, 1, 1], depth: [0.7, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.6, fog: 0.25, lamp: 0.6});
 const SHOT_DICT = {
   track: lane, rush, floor,
-  hero: showPhoto("hero", {dust: 0.5}),
-  far: showPhoto("far", {shake: 0, dust: 0.1, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  hero: showLiving("h3-face", {dust: 0.5}),
+  // his run gets slow, and the camera flies from his face round to his back until the whole desert is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0, dust: 0.1, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   listen: showOnce("h3-listen", 0, 4.6, {dust: 0.4, shake: 0.004}),
   dust: showFront("h3-wall", {dust: 0.8, shake: 0.012, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}, {rest: [0.5, 0.55, 1.3], push: 0.16, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}]}),
   front: showFront("h3-front", {dust: 0.7, shake: 0.009}),

@@ -3,7 +3,7 @@
 // In the breakdown ("The last sign had no number" "I wrote one on it") he presses his chalk hand on an empty stone, and the print stays.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showPhoto, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showLiving, showOnce, showPhoto,showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/roadstones-pictures.js";
 import {SCENE_DICT} from "../kit/roadstones-scenes.js";
 
@@ -11,9 +11,10 @@ import {SCENE_DICT} from "../kit/roadstones-scenes.js";
 const {lane, rush, floor} = showLane({place: "stones-dark", lit: "stones-lights", seats: [0, 1, 1], depth: [0.7, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.1, fog: 0.35, lamp: 0.6});
 const SHOT_DICT = {
   road: lane, rush: {...rush, way: 0.6}, floor,
-  hero: showPhoto("hero", {fog: 0.25}),
+  hero: showLiving("h3-face", {fog: 0.25}),
   bottles: showPhoto("bottles", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.16}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}]}),
-  far: showPhoto("far", {shake: 0, fog: 0.3, dust: 0.05, viewList: [{rest: [0.5, 0.5, 1.0], push: 0.25}], tall: [{rest: [0.5, 0.5, 1], push: 0.16}]}),
+  // his walk gets slow, and the camera flies from his face round to his back until the whole road is seen
+  far: showOnce("h3-far", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0, fog: 0.3, dust: 0.05, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // two heavy steps a second in the clip, 2.45 beats a second in the song: a little faster, so a foot lands on every beat
   carry: showFront("h3-carry", {play: {from: 0, speed: 1.22, surge: 0}, shake: 0.01, dust: 0.15}),
   away: showAway("h3-away", {play: {from: 0, speed: 1.22, surge: 0}, shake: 0.009, dust: 0.15}),
