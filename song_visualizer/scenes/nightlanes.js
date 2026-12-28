@@ -49,7 +49,7 @@ export async function buildNightlanes({renderer, song}) {
   // "I've said it now for eleven years"
   fill(at.verse2, at.now2, 5, ["facealive", "pool", "away", "circle/7", "hall", "swim/3", "under"]);
   fill(at.now2, at.chorus2, 5, ["hanging", "hall:0", "staring", "pool"]);
-  fill(at.chorus2, at.solo, 5, ["roaring", "hall", "swim/3", "rush", "under", "pool", "away"]);
+  fill(at.chorus2, at.solo, 5, ["roaring", "hall", "swim/3", "rush", "under", "away", "pool"]);
   // the guitar alone in front: the lamps play it
   fill(at.solo, at.high, 5, ["pool:0", "swim/3", "hall:0", "rush", "away", "under", "hall:1"]);
   fill(at.high, at.monday, 4, ["away", "pool:1", "swim/3", "hall:2", "rush:1", "under"]);
