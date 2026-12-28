@@ -40,8 +40,9 @@ export async function buildStormroofs({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 142 beats a minute, so four beats are 1.7 seconds
   const at = findTurns(cutter, {voice: 6.76, drop1: 13.52, verse1: 27.04, drop2: 40.56, gap1: 50.7, drop3: 54.08, verse2: 67.61, drop4: 81.13, ask: 89.58, stopped: 94.65, drop5: 101.41, hit: 114.93, gap2: 125.07, drop6: 128.45, low: 141.97, gap3: 148.73,
     drop7: 155.49, gap4: 167.32, last: 169.01, end: 170.7});
-  fill(0, at.voice, 8, ["edge", "storm:0"]);
-  fill(at.voice, at.drop1, 8, ["facerage", "start"]);
+  // the band is silent until the first drop, so we see her and not the dark sky
+  fill(0, at.voice, 8, ["edge", "hero"]);
+  fill(at.voice, at.drop1, 8, ["start", "facerage"]);
   fill(at.drop1, at.verse1, 4, ["front:0", "storm", "jump", "away", "roaring", "storm", "rush", "front"]);
   // "Everyone ran to get home again, I ran too but the other way"
   fill(at.verse1, at.drop2, 6, ["away", "edge", "facealive", "front", "storm", "start"]);
@@ -59,7 +60,7 @@ export async function buildStormroofs({renderer, song}) {
   fill(at.gap2, at.drop6, 99, ["facerage"]);
   fill(at.drop6, at.low, 3, ["jump/4", "storm", "front", "rush", "roaring", "away", "storm"]);
   fill(at.low, at.gap3, 8, ["facealive", "away"]);
-  fill(at.gap3, at.drop7, 8, ["storm:1", "facerage"]);
+  fill(at.gap3, at.drop7, 8, ["edge", "facerage"]);
   fill(at.drop7, at.gap4, 3, ["roaring", "storm", "jump/4", "front", "rush", "storm", "away"]);
   fill(at.gap4, at.last, 99, ["start"]);
   fill(at.last, at.end, 99, ["roaring"]);
