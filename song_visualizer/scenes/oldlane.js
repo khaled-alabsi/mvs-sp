@@ -52,11 +52,11 @@ export async function buildOldlane({renderer, song}) {
   fill(at.gap5, at.drop7, 99, ["facerage"]);
   fill(at.drop7, at.low, 4, ["front", "lane", "rush", "away", "roaring", "lane"]);
   fill(at.low, at.still, 8, ["lake", "away"]);
-  fill(at.still, at.drop8, 8, ["facealive", "lane:0/12", "facerage"]);
+  fill(at.still, at.drop8, 8, ["facealive", "far/12", "facerage"]);
   fill(at.drop8, at.gap6, 4, ["roaring", "lane", "front", "rush", "away"]);
-  fill(at.gap6, at.drop9, 6, ["lane:0", "facerage"]);
+  fill(at.gap6, at.drop9, 6, ["lake", "facerage"]);
   fill(at.drop9, at.gap7, 3, ["front/4", "lane", "rush", "away/4", "lane", "roaring/4"]);
-  fill(at.gap7, at.last, 6, ["lane:0", "hero"]);
+  fill(at.gap7, at.last, 6, ["lake", "hero"]);
   fill(at.last, at.end, 4, ["roaring", "front"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 

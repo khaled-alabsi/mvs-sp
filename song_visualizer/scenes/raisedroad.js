@@ -37,7 +37,7 @@ export async function buildRaisedroad({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 145 beats a minute, so four beats are 1.66 seconds
   const at = findTurns(cutter, {go: 6.62, rise: 13.24, drop1: 19.86, gap1: 31.45, drop2: 33.1, verse1: 44.69, gap2: 57.93, drop3: 59.59, verse2: 72.83, drop4: 87.72, gap3: 105.93, ask: 112.55, drop5: 127.45, gap4: 148.97, drop6: 153.93, sun: 163.86, last: 172.14, end: 175.45});
   // "Red lights blinking, the road in the air"
-  fill(0, at.go, 99, ["bridge:0"]);
+  fill(0, at.go, 8, ["far", "bridge:0"]);
   fill(at.go, at.rise, 99, ["wait"]);
   fill(at.rise, at.drop1, 8, ["cranes", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["front", "bridge", "leap", "roaring", "bridge", "away"]);

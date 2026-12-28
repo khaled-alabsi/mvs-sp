@@ -56,7 +56,7 @@ export async function buildFortyfloors({renderer, song}) {
   fill(at.gap3, at.drop4, 99, ["facerage"]);
   fill(at.drop4, at.ask, 4, ["well", "away", "run", "well", "roaring", "away", "run"]);
   // "They fixed it, you know" "When?" "A year ago"
-  fill(at.ask, at.drop5, 8, ["lift", "well:0/4", "facerage"]);
+  fill(at.ask, at.drop5, 8, ["lift", "bent/4", "facerage"]);
   fill(at.drop5, at.gap4, 4, ["run", "well", "away", "roaring", "well", "run"]);
   fill(at.gap4, at.drop6, 99, ["rising"]);
   fill(at.drop6, at.gap5, 3, ["well", "run/4", "roaring", "well", "away/4", "run/4"]);

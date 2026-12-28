@@ -37,7 +37,7 @@ export async function buildPlatewall({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 128.3 beats a minute, so four beats are 1.9 seconds
   const at = findTurns(cutter, {rise: 9.35, drop1: 18.7, gap1: 31.8, verse1: 33.67, gap2: 46.76, drop2: 48.63, gap3: 61.73, drop3: 63.61, ask: 76.7, lift: 84.18, drop4: 93.53, gap4: 110.37, drop5: 112.24, gap5: 123.46, drop6: 127.2, low: 138.42, drop7: 144.04, gap6: 147.8,
     drop8: 151.52, gap7: 162.74, last: 166.48, end: 172.09});
-  fill(0, at.rise, 8, ["plates:0", "chalk/4", "grip"]);
+  fill(0, at.rise, 8, ["grip", "plates:0", "chalk/4"]);
   fill(at.rise, at.drop1, 8, ["facealive", "plates", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["squat", "plates", "roaring", "chalk", "plates", "hero"]);
   fill(at.gap1, at.verse1, 99, ["facealive"]);
@@ -55,7 +55,7 @@ export async function buildPlatewall({renderer, song}) {
   fill(at.gap4, at.drop5, 99, ["facerage"]);
   fill(at.drop5, at.gap5, 4, ["squat", "plates", "roaring", "plates", "chalk"]);
   fill(at.gap5, at.drop6, 99, ["grip"]);
-  fill(at.drop6, at.low, 4, ["plates", "squat", "chalk", "plates", "roaring"]);
+  fill(at.drop6, at.low, 4, ["squat", "plates", "chalk", "roaring", "plates"]);
   fill(at.low, at.drop7, 8, ["coat", "facerage"]);
   fill(at.drop7, at.gap6, 4, ["roaring", "plates"]);
   fill(at.gap6, at.drop8, 99, ["facerage"]);

@@ -33,7 +33,7 @@ export async function buildVelvetopera({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 134 beats a minute, so four beats are 1.8 seconds
   const at = findTurns(cutter, {rise: 7.16, drop1: 14.33, gap1: 26.87, verse1: 28.66, gap2: 41.19, drop2: 42.99, gap3: 55.52, drop3: 57.31, gap4: 69.85, drop4: 71.64, ask: 87.76, here: 100.3, wake: 109.25, drop5: 116.42, gap5: 127.16, drop6: 130.75, gap6: 141.49, drop7: 145.07,
     gap7: 157.61, drop8: 159.4, end: 170.15});
-  fill(0, at.rise, 8, ["robe", "opera:0"]);
+  fill(0, at.rise, 8, ["robe", "hero"]);
   fill(at.rise, at.drop1, 8, ["wrapping", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["bag", "opera", "shadow", "roaring", "opera", "bag", "shadow"]);
   fill(at.gap1, at.verse1, 99, ["facealive"]);

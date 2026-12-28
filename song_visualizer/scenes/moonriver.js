@@ -31,7 +31,7 @@ export async function buildMoonriver({renderer, song}) {
   // The song's own turns, from its loudness bar by bar. It has 130 beats a minute, so four beats are 1.85 seconds
   const at = findTurns(cutter, {drop1: 11.08, gap1: 22.15, verse1: 25.85, gap2: 36.92, drop2: 40.62, gap3: 51.69, drop3: 55.38, gap4: 66.46, verse2: 70.15, ask: 86.77, wake: 92.31, drop4: 99.69, gap5: 110.77, drop5: 114.46, low: 125.54, rise: 136.62, drop6: 144.0, gap6: 155.08,
     drop7: 158.77, sun: 169.85, end: 175.38});
-  fill(0, at.drop1, 8, ["far", "river:0", "facealive"]);
+  fill(0, at.drop1, 8, ["far", "facealive", "blade"]);
   fill(at.drop1, at.gap1, 4, ["reach", "river", "row/8", "blade", "roaring"]);
   fill(at.gap1, at.verse1, 99, ["facerage"]);
   // "Black flat water and one thin boat"
@@ -49,7 +49,7 @@ export async function buildMoonriver({renderer, song}) {
   fill(at.drop4, at.gap5, 4, ["reach", "river", "roaring", "row/8", "blade"]);
   fill(at.gap5, at.drop5, 99, ["facerage"]);
   fill(at.drop5, at.low, 4, ["row/8", "river", "reach", "blade", "river"]);
-  fill(at.low, at.rise, 8, ["far", "river", "facealive"]);
+  fill(at.low, at.rise, 8, ["far", "row", "facealive"]);
   fill(at.rise, at.drop6, 8, ["blade", "facerage"]);
   fill(at.drop6, at.gap6, 4, ["reach", "river", "row/8", "roaring", "river"]);
   fill(at.gap6, at.drop7, 99, ["hero"]);

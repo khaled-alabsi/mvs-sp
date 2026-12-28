@@ -50,7 +50,7 @@ export async function buildRidgeflags({renderer, song}) {
   fill(at.drop5, at.gap4, 4, ["lean", "ridge", "close", "rush", "roaring", "ridge"]);
   fill(at.gap4, at.drop6, 99, ["facerage"]);
   fill(at.drop6, at.wait, 99, ["roaring"]);
-  fill(at.wait, at.drop7, 6, ["ridge:0", "hero"]);
+  fill(at.wait, at.drop7, 6, ["lean", "hero"]);
   fill(at.drop7, at.turn, 4, ["close", "ridge", "lean", "rush", "roaring", "ridge"]);
   // "Then I turned around" "Same wind" "Now it works for me"
   fill(at.turn, at.back, 99, ["stand"]);

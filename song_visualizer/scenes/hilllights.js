@@ -38,7 +38,7 @@ export async function buildHilllights({renderer, song}) {
   const at = findTurns(cutter, {rise: 15.2, drop1: 30.41, gap1: 41.8, drop2: 45.6, verse1: 57.0, one: 60.81, low: 64.61, drop3: 76.01, gap2: 87.41, drop4: 91.21, verse2: 102.62, ring: 117.82, alone: 125.41, wake: 131.12, drop5: 136.81, gap3: 148.22, drop6: 152.02, gap4: 163.42,
     drop7: 167.22, end: 174.82});
   // "Friday night and the phone lies still, lights of the party up on the hill"
-  fill(0, at.rise, 8, ["hill:0", "sitting", "phone", "hill"]);
+  fill(0, at.rise, 8, ["gate", "phone", "sitting", "hill"]);
   fill(at.rise, at.drop1, 8, ["rising", "hill", "carry", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["press", "hill", "carry", "roaring", "hill", "away"]);
   fill(at.gap1, at.drop2, 99, ["facerage"]);
@@ -54,7 +54,7 @@ export async function buildHilllights({renderer, song}) {
   // "It's ringing now" "Let it ring" "I'm busy"
   fill(at.ring, at.alone, 99, ["phone"]);
   fill(at.alone, at.wake, 99, ["gate"]);
-  fill(at.wake, at.drop5, 6, ["hill:0", "facerage"]);
+  fill(at.wake, at.drop5, 6, ["sitting", "facerage"]);
   fill(at.drop5, at.gap3, 4, ["press", "hill", "roaring", "carry", "hill", "press"]);
   fill(at.gap3, at.drop6, 99, ["rising"]);
   fill(at.drop6, at.gap4, 3, ["roaring", "hill", "press/4", "carry/4", "hill", "away"]);

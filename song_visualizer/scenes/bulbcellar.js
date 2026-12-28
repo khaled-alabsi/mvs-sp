@@ -45,7 +45,7 @@ export async function buildBulbcellar({renderer, song}) {
   fill(at.drop2, at.ask, 4, ["push", "bulbs", "swing", "hero", "bulbs", "swing", "roaring", "push"]);
   // "Who saw you?" "One man" "The one in the mirror"
   fill(at.ask, at.wake, 99, ["mirror"]);
-  fill(at.wake, at.drop3, 8, ["bulbs:0", "facerage"]);
+  fill(at.wake, at.drop3, 8, ["push", "facerage"]);
   fill(at.drop3, at.gap3, 4, ["roaring", "bulbs", "swing", "bulbs", "push", "swing"]);
   fill(at.gap3, at.drop4, 99, ["facealive"]);
   fill(at.drop4, at.gap4, 4, ["swing", "bulbs", "push", "roaring", "bulbs", "swing"]);
