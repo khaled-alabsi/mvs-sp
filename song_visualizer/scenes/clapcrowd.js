@@ -208,7 +208,7 @@ function buildName(parent) {
 
 // ---- what is danced ----
 
-// Each part begins on a lift of the song. Its shots last 8 beats each and come one after the other; `lay` says who dances where, `eye` where the camera is.
+// Each part begins on a lift of the song. Its shots last 8 beats, or their own `beats`, and come one after the other; `lay` says who dances where, `eye` where the camera is.
 // In both: `beat` counts from the part's first beat, `inShot` from the shot's, `share` runs from 0 to 1 through the shot.
 const one = (own) => [{x: 0, z: 0, ...own}];
 const row = (count, gap, own = () => ({})) => Array.from({length: count}, (_, number) => ({x: (number - (count - 1) / 2) * gap, z: -Math.abs(number - (count - 1) / 2) * 0.45, ...own(number)}));
@@ -217,6 +217,9 @@ const trail = (count, step, colours, own = {}) => Array.from({length: count}, (_
   const age = count - number, colour = age % 2 ? colours.left : colours.right;
   return {x: 0, z: -0.02 * age, late: age * step, body: 0, rim: 0, ghost: 0.5 * (1 - (age - 1) / count), ghostColour: colour, mirror: 0.15, ...own};
 });
+
+// She stands behind the hall as a giant made of light, taller than the tubes, and dances what the others dance
+const giant = (colours, own) => ({x: 0, z: -11, high: 7.4, lift: 0.1, body: 1.3, rim: 0.8, ghost: 1.3, ghostColour: colours.high, mirror: 0.12, ...own});
 
 const EYES = {
   far: ({share, isTall}) => ({away: mix(7.4, 6.6, share) * (isTall ? 0.95 : 1), high: 1.15, look: 1.05, turn: mix(-0.10, 0.10, share)}),
@@ -253,12 +256,14 @@ const PART_LIST = [
     {eye: "whole", lay: ({share, colours}) => [...trail(6, 0.35, colours, {move: "wide", pace: 0.5, ghost: 0.12}), ...one({move: "wide", pace: 0.5, isSoft: true, body: 0.5 + share * 0.4, rim: 0.35 + share * 0.3, sparks: 0.6 * (1 - share)})]}]},
   {at: 59.1, colours: "acid", lights: 1.2, shots: [
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.85 : 1.7, (number) => ({move: "kick", isTurned: number === 1}))},
-    {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw"}), ...one({move: "throw"})]},
     {eye: "wide", lay: ({isTall}) => row(7, isTall ? 0.5 : 1.25, (number) => ({move: "small", isTurned: number % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]}]},
   {at: 74.79, colours: "rose", lights: 1.25, shots: [
-    {eye: "wide", lay: ({beat}) => buildCircle(8, 2.3, beat, () => ({move: "wide"}))},
-    {eye: "whole", lay: ({colours}) => [...trail(8, 0.18, colours, {move: "throw"}), ...one({move: "throw"})]},
+    {eye: "wide", lay: ({beat, colours}) => [giant(colours, {move: "wide"}), ...buildCircle(8, 2.3, beat, () => ({move: "wide"}))]},
+    {eye: "whole", beats: 4, lay: ({colours}) => [...trail(8, 0.18, colours, {move: "throw"}), ...one({move: "throw"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.18, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
     {eye: "rise", lay: ({beat}) => buildCircle(12, 3.0, beat, (number) => ({move: "wide", late: (number % 4) * 0.5}))},
     {eye: "low", lay: ({colours}) => [...trail(6, 0.3, colours, {move: "kick", isTurned: true}), ...one({move: "kick", isTurned: true})]}]},
   {at: 88.65, colours: "ice", lights: 0.35, shots: [
@@ -269,7 +274,8 @@ const PART_LIST = [
   {at: 103.41, colours: "fire", lights: 1.25, shots: [
     {eye: "low", lay: ({colours}) => [...trail(10, 0.18, colours, {move: "wide"}), ...one({move: "wide"})]},
     {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "kick", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
-    {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
+    {eye: "low", beats: 4, lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, (number) => ({move: "throw", isTurned: number === 2}))},
     {eye: "whole", lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, () => ({move: "wide"}))}]},
   {at: 118.17, colours: "white", lights: 0.4, shots: [     // with every four beats one more of her steps in
     {eye: "whole", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "whole", lay: ({beat, isTall}) => stepIn(beat, isTall)},
@@ -277,13 +283,16 @@ const PART_LIST = [
   {at: 132.95, colours: "fire", lights: 1.4, shots: [      // great moment 3: the crowd
     {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "wide"}))},
     {eye: "low", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "kick"}))},
-    {eye: "whole", lay: ({colours}) => [...trail(10, 0.2, colours, {move: "wide"}), ...one({move: "wide"})]},
-    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank) => ({move: "wide", late: rank * 0.5}))}]},
+    {eye: "whole", beats: 4, lay: ({colours}) => [...trail(10, 0.2, colours, {move: "wide"}), ...one({move: "wide"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw"}), ...one({move: "throw"})]},
+    {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "wide"}), ...buildCrowd(isTall, (rank) => ({move: "wide", late: rank * 0.5}))]}]},
   {at: 151.2, colours: "rose", lights: 1.4, shots: [
-    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank, file) => ({move: "throw", isTurned: (rank + file) % 2 === 1}))},
+    {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "kick"}), ...buildCrowd(isTall, (rank, file) => ({move: "throw", isTurned: (rank + file) % 2 === 1}))]},
     {eye: "rise", lay: ({beat}) => buildCircle(16, 3.4, beat, () => ({move: "wide"}))},
-    {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
-    {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "wide"}))}]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
+    {eye: "low", beats: 4, lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, () => ({move: "groove"}))},
+    {eye: "low", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "kick"}))},
+    {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "wide"}), ...buildCrowd(isTall, () => ({move: "wide"}))]}]},
   {at: 169.4, colours: "ice", lights: 0.25, shots: [
     {eye: "whole", lay: ({beat}) => one({move: "sway", pace: 0.5, isSoft: true, body: 0.06, rim: 1.0 * (1 - smooth(6, 11, beat))})}]},
 ];
@@ -305,7 +314,7 @@ function stepIn(beat, isTall) {
   return placeList.map(([x, z], number) => {
     const age = beat - number * 4;
     return {x: x * gap, z, move: "small", body: number ? smooth(0.5, 3, age) * 0.9 : 0.75, rim: number ? smooth(0, 2, age) : 1, sparks: number ? smooth(0, 0.4, age) * (1 - smooth(1.5, 4, age)) : 0,
-            whole: number ? smooth(-0.05, 0.1, age) : 1, isTurned: number % 2 === 1};
+            whole: number ? smooth(0, 0.5, age) : 1, isTurned: number % 2 === 1};
   });
 }
 
@@ -317,6 +326,15 @@ function buildCrowd(isTall, own) {
   });
 
   return list;
+}
+
+// The shot of a part that is seen `beat` beats after its start, and how far it has come; after the last one the first comes again
+function findShot(shotList, beat) {
+  const longList = shotList.map((shot) => shot.beats ?? 8);
+  let left = beat % longList.reduce((sum, long) => sum + long, 0);
+  const number = longList.findIndex((long) => (left -= long) < 0);
+
+  return {shot: shotList[number], share: 1 + left / longList[number]};
 }
 
 export async function buildClapcrowd({renderer, song}) {
@@ -331,7 +349,7 @@ export async function buildClapcrowd({renderer, song}) {
 
   const draw = (t, now) => {
     const beat = findBeatShare(beatList, t), part = partList[Math.max(0, partList.findLastIndex((entry) => entry.beat <= beat))], inPart = beat - part.beat;
-    const shotNumber = Math.floor(inPart / 8), shot = part.shots[shotNumber % part.shots.length], share = (inPart / 8) % 1, colours = COLOUR_DICT[part.colours];
+    const {shot, share} = findShot(part.shots, inPart), colours = COLOUR_DICT[part.colours];
     const kick = now.kick, isEnd = part === partList.at(-1), dark = isEnd ? 1 - smooth(2, 12, inPart) : 1;
 
     // the camera: it comes a little closer on each kick
