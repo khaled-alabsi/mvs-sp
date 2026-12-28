@@ -15,7 +15,8 @@ const {lane: tower} = showLane({place: "tower-dark", lit: "tower-lights", seats:
                                        tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.55, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   deck, tower, rush: {...rush, way: 1.0}, floor,
-  run: showFront("h3-run"),
+  // two steps take 0.79 seconds of the clip: one step on each beat, two in the loud parts, where the clip is over after five beats
+  run: showFront("h3-run", {play: {path: [[0, 0.6], [10, 4.56]], paces: [1, 2]}}),
   away: showAway("h3-away"),
   legs: showFront("h3-legs", {shake: 0.009}),
   // she pulls the laces of her shoe tight, then she stands up with closed fists
@@ -23,10 +24,12 @@ const SHOT_DICT = {
   rising: showOnce("h3-laces", 1.8, 4.7, {shake: 0.003}),
   // her run gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
+  // she looks at us without a smile, and from the third second on she smiles
+  facealive: showFace("h3-face", {play: {path: [[0, 2.5], [1, 4.7]], isWhole: true, isSoft: true}}),
+  facerage: showStare("h3-face", {play: {path: [[0, 0.6], [1, 2.4]], isWhole: true, isSoft: true}}),
+  // her steps get quicker through the clip, so each one is laid on its own beat;
   // the clip shows a maker's mark on her shorts below 82% of its height: every view keeps the upper 80% alone
-  roaring: showRoar("h3-shout", {isTopHeld: true, viewList: [{rest: [0.5, 1, 1.26], push: 0.08}], tall: [{rest: [0.5, 1, 1.26], push: 0.05}]}),
+  roaring: showRoar("h3-shout", {play: {path: [[0, 0.56], [1, 1.31], [2, 2.06], [3, 2.69], [4, 3.31], [5, 3.87], [6, 4.37]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.26], push: 0.08}], tall: [{rest: [0.5, 1, 1.26], push: 0.05}]}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
