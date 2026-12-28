@@ -27,7 +27,8 @@ const SHOT_DICT = {
   jump: showOnce("h3-jump", 1.9, 4.1, {isTopHeld: true, isSoft: false}),
   // his arms fly up on one beat and down on the next
   fall: showRoar("h3-fall", {play: {path: [[0, 0.8], [1, 1.46], [2, 2.42], [3, 3.1], [4, 3.9], [5, 4.6]], paces: [1, 1.5]}}),
-  splash: showOnce("h3-splash", 0, 3, {isSoft: false, shake: 0.008}),
+  // the water bursts up, and at the end his head comes out of it
+  splash: showOnce("h3-splash", 0.9, 4.1, {isSoft: false, shake: 0.008}),
   // he stands at the edge, and the camera flies from his back to his face
   circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
