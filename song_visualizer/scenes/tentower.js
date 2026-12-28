@@ -18,13 +18,15 @@ const {lane: stand} = showLane({place: "stand-dark", lit: "stand-lights", seats:
                                        tall: [{rest: [0.3, 0.5, 1], push: 0.12}, {rest: [0.3, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   pool, stand, floor,
-  climb: showFront("h3-climb"),
+  // a knee is up on every beat, in the loud parts three on two beats
+  climb: showFront("h3-climb", {play: {path: [[0, 0.58], [1, 1.46], [2, 2.27], [3, 3.08], [4, 3.9], [5, 4.65]], paces: [1, 1.5]}}),
   toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002}),
   shaking: showOnce("h3-shake", 0, 2.4, {isTopHeld: true, shake: 0.001}),
   daring: showOnce("h3-shake", 2.4, 4.7, {isTopHeld: true, shake: 0.001}),
   // he swings his arms and is gone behind the edge
-  jump: showOnce("h3-jump", 0.8, 3.6, {isTopHeld: true, isSoft: false}),
-  fall: showRoar("h3-fall"),
+  jump: showOnce("h3-jump", 1.9, 4.1, {isTopHeld: true, isSoft: false}),
+  // his arms fly up on one beat and down on the next
+  fall: showRoar("h3-fall", {play: {path: [[0, 0.8], [1, 1.46], [2, 2.42], [3, 3.1], [4, 3.9], [5, 4.6]], paces: [1, 1.5]}}),
   splash: showOnce("h3-splash", 0, 3, {isSoft: false, shake: 0.008}),
   // he stands at the edge, and the camera flies from his back to his face
   circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
@@ -43,25 +45,25 @@ export async function buildTentower({renderer, song}) {
                                chorus3: 132.37, last: 152.16, out: 168.25, end: 175.7});
   // a diving board that wobbles and hums
   fill(0, at.full, 99, ["pool:0"]);
-  fill(at.full, at.band, 4, ["climb", "stand"]);
-  fill(at.band, at.verse1, 4, ["climb:1", "pool:1", "facealive", "stand:1", "climb:0"]);
+  fill(at.full, at.band, 4, ["climb/3", "stand/99"]);
+  fill(at.band, at.verse1, 4, ["climb:1/3", "pool:1", "facealive", "stand:1", "climb:0"]);
   // "Ten metres up and the pool looks small", then "There's nothing under my two cold feet!"
   fill(at.verse1, at.count1, 5, ["pool:0", "shaking", "toes", "stand"]);
   // "Three! Two! Are you sure? Three! Two! Not at all!"
   fill(at.count1, at.chorus1, 4, ["facerage", "jump"]);
-  fill(at.chorus1, at.riff, 4, ["fall", "splash", "pool", "climb", "stand", "jump", "fall:1", "splash"]);
-  fill(at.riff, at.verse2, 4, ["stand:0", "climb"]);
+  fill(at.chorus1, at.riff, 4, ["fall/3", "splash", "pool/5", "climb/3", "stand/5", "jump", "fall:1/3", "splash/5"]);
+  fill(at.riff, at.verse2, 4, ["stand:0/5", "climb/3"]);
   // "I asked the brave how they feel inside, they said, my dear, we are terrified"
   fill(at.verse2, at.count2, 5, ["facealive", "pool:1", "circle/7"]);
   fill(at.count2, at.chorus2, 4, ["daring", "jump"]);
-  fill(at.chorus2, at.solo, 4, ["fall", "splash", "stand", "climb", "pool", "jump", "fall:1", "splash"]);
+  fill(at.chorus2, at.solo, 4, ["fall/3", "splash", "stand/5", "climb/3", "pool/5", "jump", "fall:1/3", "splash/5"]);
   // the guitar alone in front: the lamps play it
-  fill(at.solo, at.high, 4, ["stand:0", "climb", "pool:0", "stand:1"]);
+  fill(at.solo, at.high, 4, ["stand:0", "climb/3", "pool:0/5", "stand:1"]);
   fill(at.high, at.toe, 3, ["jump", "fall", "splash", "pool:1", "climb:1", "stand:2", "fall:1"]);
   // "One toe over, two toes over, close your eyes, open your eyes", only a guitar and the voice, and "Jump!"
   fill(at.toe, at.leap, 5, ["toes", "shaking", "facerage"]);
-  fill(at.leap, at.chorus3, 5, ["jump", "fall"]);
-  fill(at.chorus3, at.last, 3, ["splash", "pool", "climb", "stand", "jump", "fall", "splash", "pool:1", "stand:1"]);
+  fill(at.leap, at.chorus3, 4, ["jump", "fall/3", "splash/99"]);
+  fill(at.chorus3, at.last, 3, ["stand:2", "pool", "climb", "stand", "jump", "fall", "splash", "pool:1", "stand:1"]);
   fill(at.last, at.out, 3, ["climb", "pool", "jump", "fall", "splash", "stand", "climb:1", "pool:1"]);
   // he has done it
   fill(at.out, at.end, 99, ["splash/4", "winning"]);
