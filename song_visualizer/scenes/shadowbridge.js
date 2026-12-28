@@ -15,7 +15,8 @@ const SHOT_DICT = {
   hero: showLiving("h3-face"),
   // twelve heavy steps: a foot lands on every beat, on every second one where the song is quiet
   front: showFront("h3-front", {play: {path: [[0, 0.1], [12, 4.45]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.4], push: 0.08}], tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.2], push: 0.07}]}),
-  away: showAway("h3-away"),
+  // eight steps
+  away: showAway("h3-away", {play: {path: [[0, 0.4], [8, 4.61]], paces: [0.5, 1]}, isTopHeld: true, light: 0.92, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.06}], tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.15], push: 0.05}]}),
   // he raises his fists, and so does the giant on the wall
   giant: showOnce("h3-shadow", 0.2, 3.4, {dust: 0.4, shake: 0.006, lamp: 0.4}),
   // the camera flies back from his face until the giant behind him is seen whole
