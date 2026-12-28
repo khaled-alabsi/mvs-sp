@@ -310,7 +310,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("passlamps", "a sport film of real looking photos and short moving scenes, a woman climbs a mountain pass on her bicycle at night, her pedal strokes land on the beat and the "
                              "lamps along the road and on the mountain play the song; in the quiet part every lamp is dark and she stands under the stars"),
                ("skatebowl", "a sport film of real looking photos and short moving scenes, a broad woman learns to ride a skateboard in a concrete bowl at night, her rides land on the beat and "
-                             "the rows of lamps in its floor play the song; in the quiet part she kneels beside her board and gets up again"))
+                             "the rows of lamps in its floor play the song; in the quiet part she kneels beside her board and gets up again"),
+               ("firehill", "a sport film of real looking photos and short moving scenes, a round strong woman rides a heavy bicycle up a vineyard hill before sunrise, her pedal strokes land "
+                            "on the beat and the small fires between the vines play the song; where the road is too steep she pushes, and at the end she stands on top"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

@@ -20,7 +20,8 @@ const SHOT_DICT = {
   climb: showFront("h3-climb", {play: {path: [[0, 0.2], [6, 4.58]], paces: [0.5, 1]}}),
   // seen from behind she pedals slower, one turn in 1.88 seconds: five strokes lie on five beats
   away: showAway("h3-away", {play: {path: [[0, 0.05], [5, 4.74]], paces: [0.5, 1]}}),
-  legs: showFront("h3-legs", {shake: 0.009}),
+  // near by, one turn takes 2.83 seconds: a stroke on every second beat, and on each beat in the loud parts, where the clip is over after 3.3 beats
+  legs: showFront("h3-legs", {shake: 0.009, play: {path: [[0, 0], [6.6, 4.68]], paces: [1, 2]}}),
   // the road is too steep: she pushes the bicycle, then raises her head and stares at us
   pushing: showOnce("h3-push", 0, 2.4, {shake: 0.003, fog: 0.2}),
   staring: showOnce("h3-push", 2.4, 4.7, {shake: 0.003, fog: 0.2}),
@@ -41,24 +42,24 @@ export async function buildFirehill({renderer, song}) {
   const at = findTurns(cutter, {full: 1.16, verse1: 10.43, push1: 28.99, chorus1: 38.26, verse2: 56.81, push2: 75.36, chorus2: 84.64, solo: 103.19, high: 121.74, tree: 140.29, top: 144.93, chorus3: 149.57, last: 161.17,
     out: 172.75, end: 181.0});
   fill(0, at.full, 99, ["hill:0"]);
-  fill(at.full, at.verse1, 5, ["climb", "hill", "legs", "away"]);
+  fill(at.full, at.verse1, 5, ["climb", "hill", "legs/3", "away"]);
   // "There's a mountain here in a hill's disguise"
-  fill(at.verse1, at.push1, 5, ["hill:1", "climb", "road", "facealive", "away", "legs", "hill:2", "climb"]);
+  fill(at.verse1, at.push1, 5, ["hill:1", "climb", "road", "facealive", "away", "legs/3", "hill:2", "climb"]);
   // "Push! Push! Don't look up!"
   fill(at.push1, at.chorus1, 5, ["pushing", "road", "staring", "hill:0"]);
-  fill(at.chorus1, at.verse2, 5, ["climb:0", "hill", "roaring", "rush", "legs", "away", "hill", "climb"]);
+  fill(at.chorus1, at.verse2, 5, ["climb:0", "hill", "roaring", "rush", "legs/3", "away", "hill", "climb"]);
   // "I'm slow, I'm sweaty, I'm out of tune"
-  fill(at.verse2, at.push2, 5, ["facealive", "road", "climb", "circle/7", "hill", "legs", "away"]);
+  fill(at.verse2, at.push2, 5, ["facealive", "road", "climb", "circle/7", "legs/3", "hill"]);
   fill(at.push2, at.chorus2, 5, ["pushing", "hill:0", "staring", "road"]);
-  fill(at.chorus2, at.solo, 5, ["roaring", "hill", "climb", "rush", "legs", "hill", "away", "climb"]);
+  fill(at.chorus2, at.solo, 5, ["roaring", "hill", "climb", "rush", "legs/3", "hill", "away", "climb"]);
   // the guitar alone in front: the fires play it
-  fill(at.solo, at.high, 5, ["hill:0", "rush", "climb", "road:1", "legs", "hill:1", "away", "road", "climb", "hill:2"]);
-  fill(at.high, at.tree, 4, ["road", "hill:2", "rush:1", "climb", "away", "legs"]);
+  fill(at.solo, at.high, 5, ["hill:0", "rush", "climb", "road:1", "legs/3", "hill:1", "away", "road", "climb", "hill:2"]);
+  fill(at.high, at.tree, 4, ["road", "hill:2", "rush:1", "climb", "away", "legs/3"]);
   // "To the tree, to the sign, to the top!", only drums and voice
   fill(at.tree, at.top, 5, ["pushing", "facerage"]);
   fill(at.top, at.chorus3, 5, ["climb:0", "hill:0"]);
-  fill(at.chorus3, at.last, 4, ["roaring", "hill", "climb", "rush", "legs", "road"]);
-  fill(at.last, at.out, 3, ["hill", "climb", "rush", "away", "road", "legs", "hill", "climb"]);
+  fill(at.chorus3, at.last, 4, ["roaring", "hill", "climb", "legs/3", "rush", "road"]);
+  fill(at.last, at.out, 3, ["hill", "climb", "rush", "away", "road", "legs/3", "hill", "climb"]);
   // on top of the hill
   fill(at.out, at.end, 99, ["road/4", "winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
