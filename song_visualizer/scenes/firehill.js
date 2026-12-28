@@ -16,7 +16,8 @@ const {lane: hill} = showLane({place: "hill-dark", lit: "hill-lights", seats: [0
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   hill, road, rush: {...rush, way: 0.8}, floor,
-  climb: showFront("h3-climb"),
+  // one turn of her pedals takes 1.46 seconds of the clip: three turns lie on six beats, one foot down on each beat
+  climb: showFront("h3-climb", {play: {path: [[0, 0.2], [6, 4.58]], paces: [0.5, 1]}}),
   away: showAway("h3-away"),
   legs: showFront("h3-legs", {shake: 0.009}),
   // the road is too steep: she pushes the bicycle, then raises her head and stares at us
