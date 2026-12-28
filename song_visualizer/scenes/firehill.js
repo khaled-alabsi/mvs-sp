@@ -16,9 +16,9 @@ const {lane: hill} = showLane({place: "hill-dark", lit: "hill-lights", seats: [0
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   hill, road, rush: {...rush, way: 0.8}, floor,
-  climb: showFront("h3-climb", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
-  away: showAway("h3-away", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
-  legs: showFront("h3-legs", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}, shake: 0.009}),
+  climb: showFront("h3-climb"),
+  away: showAway("h3-away"),
+  legs: showFront("h3-legs", {shake: 0.009}),
   // the road is too steep: she pushes the bicycle, then raises her head and stares at us
   pushing: showOnce("h3-push", 0, 2.4, {shake: 0.003, fog: 0.2}),
   staring: showOnce("h3-push", 2.4, 4.7, {shake: 0.003, fog: 0.2}),
@@ -26,7 +26,7 @@ const SHOT_DICT = {
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face", {play: {path: [[0, 0], [1, 2.6]], isWhole: true, isSoft: true}}),
   facerage: showStare("h3-face", {play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}}),
-  roaring: showRoar("h3-shout", {play: {path: [[0, 0.6], [7, 4.65]], paces: [0.5, 1]}, isTopHeld: true}),
+  roaring: showRoar("h3-shout", {isTopHeld: true}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
