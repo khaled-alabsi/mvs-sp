@@ -19,7 +19,8 @@ const SHOT_DICT = {
   run: showFront("h3-run", {play: {path: [[0, 0.6], [10, 4.56]], paces: [1, 2]}}),
   // seen from behind she takes shorter steps, one in 0.33 seconds of the clip: twelve steps lie on twelve beats, and on six in the loud parts
   away: showAway("h3-away", {play: {path: [[0, 0.7], [12, 4.7]], paces: [1, 2]}}),
-  legs: showFront("h3-legs", {shake: 0.009}),
+  // each splash of a foot lies on a beat, on every second one in the quiet parts
+  legs: showFront("h3-legs", {shake: 0.009, play: {path: [[0, 1.125], [1, 1.875], [2, 2.625], [3, 3.375], [4, 4.0], [5, 4.75]], paces: [0.5, 1]}}),
   // she pulls the laces of her shoe tight, then she stands up with closed fists
   tying: showOnce("h3-laces", 0, 1.8, {shake: 0.001}),
   rising: showOnce("h3-laces", 1.8, 4.7, {shake: 0.003}),
@@ -45,13 +46,13 @@ export async function buildParkdecks({renderer, song}) {
   fill(0, at.full, 99, ["deck:0"]);
   fill(at.full, at.verse1, 5, ["tying", "tower", "rising", "run", "deck", "away", "legs", "tower"]);
   // "I spilled my coffee, I missed my bus"
-  fill(at.verse1, at.out1, 5, ["facealive", "tower:0", "run", "away"]);
+  fill(at.verse1, at.out1, 5, ["facealive", "tower:0", "run/4", "away"]);
   // "Get out! Get out! Out of the chair!"
   fill(at.out1, at.chorus1, 5, ["facerage", "run", "deck", "legs"]);
   fill(at.chorus1, at.verse2, 4, ["run:0", "tower", "roaring", "rush", "away", "legs", "deck", "run"]);
   // "I ran till the voice in my head went still"
   fill(at.verse2, at.out2, 5, ["away", "deck", "circle/6", "tower"]);
-  fill(at.out2, at.chorus2, 5, ["facerage", "rush", "legs", "deck"]);
+  fill(at.out2, at.chorus2, 5, ["facerage", "rush", "legs/4", "deck"]);
   fill(at.chorus2, at.solo, 4, ["roaring", "tower", "run", "rush", "deck", "away", "legs", "tower"]);
   // the guitar alone in front: the tubes play it
   fill(at.solo, at.high, 5, ["deck:0", "run", "tower:0", "legs", "rush", "away"]);
