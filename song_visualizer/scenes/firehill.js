@@ -9,7 +9,6 @@ import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce,
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/firehill-pictures.js";
 import {SCENE_DICT} from "../kit/firehill-scenes.js";
 
-// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
 const {lane: road, rush, floor} = showLane({place: "road-dark", lit: "road-lights", seats: [0, 1, 1], depth: [0.77, 0.03], horizon: 0.55, vanish: 0.5, dust: 0.35, fog: 0.3, lamp: 0.6});
 const {lane: hill} = showLane({place: "hill-dark", lit: "hill-lights", seats: [0.08, 0.85, 1], horizon: 0.08, vanish: 0.5, dust: 0.4, fog: 0.35, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.42, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
@@ -23,10 +22,10 @@ const SHOT_DICT = {
   // near by, one turn takes 2.83 seconds: a stroke on every second beat, and on each beat in the loud parts, where the clip is over after 3.3 beats
   legs: showFront("h3-legs", {shake: 0.009, play: {path: [[0, 0], [6.6, 4.68]], paces: [1, 2]}}),
   // the road is too steep: she pushes the bicycle, then raises her head and stares at us
-  pushing: showOnce("h3-push", 0, 2.4, {shake: 0.003, fog: 0.2}),
-  staring: showOnce("h3-push", 2.4, 4.7, {shake: 0.003, fog: 0.2}),
+  pushing: showOnce("h3-push", 0, 2.4, {isTopHeld: true, shake: 0.003, fog: 0.2, viewList: [{rest: [0.5, 1, 1], push: 0.05}], tall: [{rest: [0.48, 1, 1], push: 0.02}]}),
+  staring: showOnce("h3-push", 2.4, 4.7, {isTopHeld: true, shake: 0.003, fog: 0.2, viewList: [{rest: [0.5, 1, 1.12], push: 0.05}], tall: [{rest: [0.48, 1, 1], push: 0.02}]}),
   // her ride gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false, isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.46, 1, 1], push: 0}]}),
   facealive: showFace("h3-face", {play: {path: [[0, 0], [1, 2.6]], isWhole: true, isSoft: true}}),
   facerage: showStare("h3-face", {play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}}),
   roaring: showRoar("h3-shout", {play: {path: [[0, 0], [7, 4.7]], paces: [0.5, 1]}, isTopHeld: true}),
@@ -40,7 +39,7 @@ export async function buildFirehill({renderer, song}) {
 
   // The song's own turns, from its score and its loudness bar by bar. It has 207 beats a minute, and the film counts 103 of them, so four beats are 2.3 seconds
   const at = findTurns(cutter, {full: 1.16, verse1: 10.43, push1: 28.99, chorus1: 38.26, verse2: 56.81, push2: 75.36, chorus2: 84.64, solo: 103.19, high: 121.74, tree: 140.29, top: 144.93, chorus3: 149.57, last: 161.17,
-    out: 172.75, end: 181.0});
+    out: 171.6, end: 175.3});      // the music stops at 177 and the song is over at 179: the name on the road needs these last seconds
   fill(0, at.full, 99, ["hill:0"]);
   fill(at.full, at.verse1, 5, ["climb", "hill", "legs/3", "away"]);
   // "There's a mountain here in a hill's disguise"
@@ -61,7 +60,7 @@ export async function buildFirehill({renderer, song}) {
   fill(at.chorus3, at.last, 4, ["roaring", "hill", "climb", "legs/3", "rush", "road"]);
   fill(at.last, at.out, 3, ["hill", "climb", "rush", "away", "road", "legs/3", "hill", "climb"]);
   // on top of the hill
-  fill(at.out, at.end, 99, ["road/4", "winning"]);
+  fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.tree, at.top]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.top, at.chorus3, at.last],
