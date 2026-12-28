@@ -26,8 +26,9 @@ export const showLiving = (scene, {x = 0.5, ...own} = {}) => ({scene, play: {pat
 export const showRoar =(scene, {x = 0.5, ...own} = {}) => ({scene, play: {from: 0, speed: 0.9, surge: 0.5}, dust: 0.6, lamp: 0.4, lampFlash: 0.5, shake: 0.01,
   viewList: [{rest: [0.5, 0.52, 1.04], push: 0.1}, {rest: [x, 0.64, 1.45], push: 0.1, roll: 0.05}], tall: [{rest: [x, 0.52, 1.02], push: 0.06}, {rest: [x, 0.62, 1.25], push: 0.07, roll: 0.04}], ...own});
 
-// A clip that is played once from the first to the last beat of the shot, slowly: `from` and `to` in seconds; `to` before `from` runs it backwards
-export const showOnce = (scene, from, to, {x = 0.5, ...own} = {}) => ({scene, play: {path: [[0, from], [1, to]], isWhole: true, isSoft: true}, dust: 0.3, lamp: 0.3, shake: 0.002,
+// A clip that is played once from the first to the last beat of the shot, slowly: `from` and `to` in seconds; `to` before `from` runs it backwards.
+// `isSoft: false` for somebody who runs or jumps: soft, two positions of the legs lie over each other
+export const showOnce = (scene, from, to, {x = 0.5, isSoft = true, ...own} = {}) => ({scene, play: {path: [[0, from], [1, to]], isWhole: true, isSoft}, dust: 0.3, lamp: 0.3, shake: 0.002,
   viewList: [{rest: [0.5, 0.51, 1.02], push: 0.12}], tall: [{rest: [x, 0.5, 1], push: 0.07}], ...own});
 
 // A photo shown whole, a face or somebody who stands still

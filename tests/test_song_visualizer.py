@@ -243,6 +243,16 @@ def test_a_song_of_one_loudness_is_fast_throughout():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_clip_played_once_is_sharp_when_its_film_asks_for_it_defect():
+    # Defect: a film's `isSoft: false` was laid beside `play`, where nothing reads it, so a slow run still showed two leg positions over each other.
+    # Fix: `showOnce` lays the film's word into `play`; a film that says nothing gets the soft picture.
+    soft_list = _run_in_node("""
+        import {showOnce} from "./sportfilm-shots.js";
+        console.log(JSON.stringify([showOnce("clip", 0, 2, {isSoft: false}), showOnce("clip", 0, 2, {shake: 0.1}), showOnce("clip", 0, 2)].map((shot) => shot.play.isSoft)));""")
+    assert soft_list == [False, True, True]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
     # Defect: a boxer's film was drawn whole with 14 black shots, since her three still pictures were never packed and nothing said so.
     # Fix: the film names each shot whose picture or moving scene it does not have, and is not drawn.
