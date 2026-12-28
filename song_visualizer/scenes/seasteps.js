@@ -18,7 +18,7 @@ const SHOT_DICT = {
   street, sea, rush: {...rush, way: 0.7}, floor,
   // a boot lands on every beat; in the loud parts three steps fall on two beats, since a march at twice its speed looks like an old silent film
   walk: showFront("h3-walk", {play: {path: [[0, 0.5], [1, 1.25], [2, 1.92], [3, 2.5], [4, 3.17], [5, 3.83], [6, 4.42]], paces: [1, 1.5]}}),
-  away: showAway("h3-away"),
+  away: showAway("h3-away", {play: {path: [[0, 0.42], [1, 1.04], [2, 1.67], [3, 2.33], [4, 3.0], [5, 3.63], [6, 4.29]], paces: [1, 1.5]}}),
   // a boot stomps on every second beat, and in the loud parts on every beat
   boots: showFront("h3-boots", {shake: 0.01, play: {path: [[0, 0.6], [2, 1.92], [4, 3.33], [6, 4.75]], paces: [1, 2]}}),
   // she hangs over her knees and breathes, then she pushes herself up
@@ -41,9 +41,9 @@ export async function buildSeasteps({renderer, song}) {
   const at = findTurns(cutter, {full: 1.24, verse1: 19.9, stomp1: 39.79, chorus1: 49.74, riff: 64.66, verse2: 74.61, stomp2: 94.51, chorus2: 104.46, solo: 119.38, high: 129.33, gate: 139.27, sea: 149.22, chorus3: 151.71, last: 161.66, out: 171.61, end: 176.8});
   fill(0, at.full, 99, ["street:0"]);
   // boots on a wooden floor, faster and faster
-  fill(at.full, at.verse1, 5, ["boots/3", "street", "walk/4", "sea", "away", "boots/3", "rush"]);
+  fill(at.full, at.verse1, 5, ["boots/3", "street", "walk/4", "sea", "away/4", "boots/3", "rush"]);
   // "On Monday morning I reached the gate, on Tuesday morning I reached house eight!"
-  fill(at.verse1, at.stomp1, 5, ["facealive", "street", "walk/4", "sea:1", "away", "boots/3", "street:1"]);
+  fill(at.verse1, at.stomp1, 5, ["facealive", "street", "walk/4", "sea:1", "away/4", "boots/3", "street:1"]);
   // "Stomp! Stomp! Hear me come!"
   fill(at.stomp1, at.chorus1, 5, ["boots/3", "bent", "rising", "street:0"]);
   fill(at.chorus1, at.riff, 4, ["roaring", "sea", "walk", "rush", "boots/3", "street", "away", "sea"]);
