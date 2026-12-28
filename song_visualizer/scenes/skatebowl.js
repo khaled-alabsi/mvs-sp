@@ -22,8 +22,8 @@ const SHOT_DICT = {
   morning: {place: "dawn", horizon: 0.66, vanish: 0.5, poseList: [], bounce: 0, shake: 0.002, dust: 0.2, lamp: 0, light: 0.9,
             viewList: [{rest: [0.5, 0.5, 1.03], push: 0.12}], tall: [{rest: [0.5, 0.5, 1], push: 0.1}]},
   hero: showLiving("h3-face"),
-  ride: showFront("h3-ride"),
-  away: showAway("h3-away"),
+  ride: showFront("h3-ride", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
+  away: showAway("h3-away", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
   carve: showFront("h3-carve", {shake: 0.009}),
   // her ride gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.25, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
