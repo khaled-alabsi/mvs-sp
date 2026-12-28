@@ -10,7 +10,8 @@ const FRAME_HIGH = 2.32;           // how high the clip's whole frame is in the 
 const FOOT = 0.112;                // the share of the frame below her shoes, read off the clips
 const DANCERS = 46;                // the most that are seen at once
 
-// The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
+// The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts. A clip that shows her nearer has a `high` and a `foot` of its own,
+// `foot` below 0 when the clip ends above the floor
 const MOVE_DICT = {
   groove: {clip: "eva-dances", from: 1.458, to: 2.125, beats: 2},
   wide: {clip: "eva-dances", from: 0.708, to: 3.458, beats: 8},
@@ -342,7 +343,7 @@ export async function buildClapcrowd({renderer, song}) {
       const entry = danceList[number];
       if (!entry) return dancer.hide();
       const {move, late = 0, pace = 1, body = 1, rim = 1, ...own} = entry, step = MOVE_DICT[move];
-      return dancer.show({clip: danceDict[step.clip], second: findMoveTime(step, inPart * pace - late * pace), high: FRAME_HIGH, foot: FOOT, left: colours.left, right: colours.right, top: colours.top,
+      return dancer.show({clip: danceDict[step.clip], second: findMoveTime(step, inPart * pace - late * pace), high: step.high ?? FRAME_HIGH, foot: step.foot ?? FOOT, left: colours.left, right: colours.right, top: colours.top,
                           body: body * (0.72 + 0.4 * kick * part.lights) * dark, rim: rim * (0.5 + 0.2 * part.lights + 0.35 * kick) * (isEnd ? 1 : dark), seed: t, eye: stage.camera.position, ...own});
     });
 
