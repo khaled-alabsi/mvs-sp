@@ -22,7 +22,7 @@ const SHOT_DICT = {
   tying: showOnce("h3-laces", 0, 1.8, {shake: 0.001}),
   rising: showOnce("h3-laces", 1.8, 4.7, {shake: 0.003}),
   // her run gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   roaring: showRoar("h3-shout"),

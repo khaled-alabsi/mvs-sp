@@ -21,7 +21,7 @@ const SHOT_DICT = {
   // two young runners fall behind her, and she waves
   passing: showFront("h3-pass"),
   // her run gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   // she winks, then she lowers her forehead and stares
   facerage: showStare("h3-face"),

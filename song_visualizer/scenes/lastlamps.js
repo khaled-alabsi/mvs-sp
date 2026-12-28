@@ -21,7 +21,7 @@ const SHOT_DICT = {
   away: showAway("h3-away"),
   jumping: showFront("h3-jump", {isTopHeld: true, dust: 0.5, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.3], push: 0.07}], tall: [{rest: [0.5, 1, 1], push: 0.04}, {rest: [0.5, 1, 1.12], push: 0.05}]}),
   // her run gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   roaring: showRoar("h3-shout"),

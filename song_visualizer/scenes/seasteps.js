@@ -23,7 +23,7 @@ const SHOT_DICT = {
   bent: showOnce("h3-rest", 0, 1.9, {shake: 0.001, fog: 0.15}),
   rising: showOnce("h3-rest", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
   // her march gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   roaring: showRoar("h3-shout"),

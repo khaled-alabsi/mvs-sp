@@ -23,7 +23,7 @@ const SHOT_DICT = {
   away: showAway("h3-away"),
   carve: showFront("h3-carve", {shake: 0.009}),
   // her ride gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.25, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.25, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // she leans forward on the edge and rides down the wall towards us
   drop: showOnce("h3-edge", 1.2, 4.7, {dust: 0.4, shake: 0.006, lamp: 0.5}),
   facealive: showFace("h3-face"),

@@ -24,7 +24,7 @@ const SHOT_DICT = {
   hanging: showOnce("h3-wall", 0, 1.9, {shake: 0.001, fog: 0.2}),
   staring: showOnce("h3-wall", 1.9, 4.7, {shake: 0.002, fog: 0.2}),
   // her glide gets slow, and the camera flies along her side
-  circle: showOnce("h3-circle", 0.1, 4.7, {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1], push: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,shake: 0.001, viewList: [{rest: [0.5, 0.5, 1], push: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   roaring: showRoar("h3-roar"),
