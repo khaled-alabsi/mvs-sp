@@ -39,8 +39,8 @@ const SHOT_DICT = {
   // the clip in which he turns away, played backwards, so he turns round to us
   turn: {scene: "h3-steam",play: {path: [[0, 3.2], [0.35, 2.4], [0.7, 0.9], [1, 0.1]], isWhole: true, isSoft: true}, dust: 0.3, fog: 0.2, shake: 0.001, lamp: 0.3, viewList: [{rest: [0.53, 0.58, 1.08], push: 0.28}],
          tall: [{rest: [0.53, 0.56, 1.02], push: 0.24}]},
-  // he shouts while he runs at us
-  roaring: {scene: "h3-shout", play: {path: [[0, 0.125], [8, 4.125]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
+  // he shouts while he runs at us: eight steps, from the moment his fist is highest to the same fist four strides later
+  roaring: {scene: "h3-shout", play: {path: [[0, 0.667], [8, 4.208]], paces: [0.5, 1]}, isTopHeld: true, dust: 0.6, shake: 0.01, lampFlash: 0.5, lamp: 0.4, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
             tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.05}]},
 };
 
