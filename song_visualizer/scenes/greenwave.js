@@ -31,7 +31,7 @@ const SHOT_DICT = {
   circle: {scene: "h3-round", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
   // he drops from the wall, lands on the third beat and sprints at us
   leap: {scene: "h3-vault", play: {path: [[0, 0.9], [2, 2.3], [3, 2.96], [4, 3.6]], isWhole: true}, dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
-         tall: [{rest: [0.6, 0.5, 1.0], push: 0.04, slide: 0.12}, {rest: [0.61, 0.55, 1.08], push: 0.04, slide: 0.1, roll: 0.03}]},
+         tall: [{rest: [0.54, 0.5, 1.0], push: 0.04, slide: -0.03}, {rest: [0.54, 0.55, 1.08], push: 0.04, slide: -0.03, roll: 0.03}]},
   facealive: {scene: "h3-stare",play: {path: [[0, 0], [1, 2.2]], isWhole: true, isSoft: true}, dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.525, 0.63, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.525, 0.5, 1.0], push: 0.05}, {rest: [0.525, 0.58, 1.15], push: 0.06, roll: -0.02}]},
   // he lowers his forehead and stares
