@@ -246,7 +246,7 @@ const PART_LIST = [
     {eye: "round", lay: () => one({move: "wide", pace: 0.25, isSoft: true, body: 0, rim: 0.1, sparks: 1})},
     {eye: "near", lay: () => one({move: "wide", pace: 0.25, isSoft: true, body: 0, rim: 0.12, sparks: 1})},
     {eye: "round", lay: ({share}) => one({move: "wide", pace: 0.25, isSoft: true, body: share * 0.5, rim: 0.15 + share * 0.5, sparks: 1})},
-    {eye: "whole", lay: ({share, colours}) => [...trail(6, 0.35, colours, {move: "wide", pace: 0.5}), ...one({move: "wide", pace: 0.5, isSoft: true, body: 0.5 + share * 0.5, sparks: 1 - share})]}]},
+    {eye: "whole", lay: ({share, colours}) => [...trail(6, 0.35, colours, {move: "wide", pace: 0.5, ghost: 0.12}), ...one({move: "wide", pace: 0.5, isSoft: true, body: 0.5 + share * 0.4, rim: 0.35 + share * 0.3, sparks: 0.6 * (1 - share)})]}]},
   {at: 59.1, colours: "acid", lights: 1.2, shots: [
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.85 : 1.7, (number) => ({move: "wide", isTurned: number === 1}))},
     {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},

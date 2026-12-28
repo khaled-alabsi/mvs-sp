@@ -46,6 +46,10 @@ const FRAGMENT = `
     return mix(readOne(film, cell, p), readOne(nextFilm, nextCell, p), between) * inside.x * inside.y;
   }
   float cover(vec2 p) { return readFrame(p).a; }
+  float softCover(vec2 p) {
+    vec2 inside = smoothstep(step_ * 2.0, step_ * 26.0, p) * smoothstep(step_ * 2.0, step_ * 26.0, 1.0 - p);
+    return textureLod(film, vec2((cell.x + p.x) / grid.x, 1.0 - (cell.y + 1.0 - p.y) / grid.y), 4.0).a * inside.x * inside.y;
+  }
   void main() {
     vec2 p = vec2(mix(vAt.x, 1.0 - vAt.x, isTurned), vAt.y);
     vec4 seen = readFrame(p);
@@ -57,9 +61,10 @@ const FRAGMENT = `
     vec3 lit = seen.rgb * body * (vec3(0.55) + 0.45 * (leftLight * (1.0 - vAt.x) + rightLight * vAt.x) * 1.6);
     lit += (leftLight * left + rightLight * right + topLight * top * 0.7) * seen.a * rim * (0.45 + grey * 1.3);
     // a soft light that reaches further in, so that dark clothes keep the roundness of the body; the cloth's own folds show in it
+    // read from a small, soft copy of the outline whose points are wider than the steps between the readings, so that no stripes show
     float wideLeft = 0.0, wideRight = 0.0;
-    for (int n = 1; n <= 4; n++) { vec2 reach = near_ * (4.0 + 5.0 * float(n)); wideLeft += 1.0 - cover(p - reach); wideRight += 1.0 - cover(p + reach); }
-    lit += (leftLight * wideLeft + rightLight * wideRight) * 0.25 * seen.a * rim * solid * (0.05 + sqrt(max(grey, vec3(0.0))) * 0.55);
+    for (int n = 1; n <= 7; n++) { vec2 reach = near_ * (1.0 + 3.6 * float(n)); wideLeft += 1.0 - softCover(p - reach); wideRight += 1.0 - softCover(p + reach); }
+    lit += (leftLight * wideLeft + rightLight * wideRight) / 7.0 * seen.a * rim * solid * (0.05 + sqrt(max(grey, vec3(0.0))) * 0.55);
 
     // a copy made of light: its edge shines, its inside is thin
     float edge = seen.a * clamp(left + right + top * 0.5, 0.0, 1.0);
