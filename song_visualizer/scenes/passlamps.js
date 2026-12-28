@@ -32,8 +32,8 @@ const SHOT_DICT = {
   // her mouth is wide open from second 1 on, a knee comes up ten times until 4.63
   roaring: showRoar("h3-roar", {play: {path: [[0, 1.08], [10, 4.63]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
                                 tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.06}]}),
-  // the clip shows her lower her arms: backwards she throws them up over the valley
-  winning: showOnce("h3-top", 3.6, 0.1, {shake: 0.004, lamp: 0.5}),
+  // the clip shows her lower her arms: backwards she throws them up over the valley. The wide view is near enough to leave a mark on the bicycle's front tube out
+  winning: showOnce("h3-top", 2.9, 0.1, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.1], push: 0.03}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
 export async function buildPasslamps({renderer, song}) {
