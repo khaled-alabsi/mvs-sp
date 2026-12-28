@@ -172,6 +172,26 @@ def test_every_glow_is_laid_on_after_bad_pixels_are_repaired_defect():
         assert pass_list.index("new ShaderPass(REPAIR)") < pass_list.index("bloom"), f"{file.name} repairs after the glow"
 
 
+def _find_missing_sheets(table_path: Path) -> list[str]:
+    effect = table_path.name.removesuffix("-scenes.js")
+    scene_dict = json.loads(table_path.read_text(encoding="utf-8").split("SCENE_DICT = ")[1].rstrip(";\n"))
+    sheet_list = [f"{effect}-{name}-{number}.webp" for name, scene in scene_dict.items() for number in range(scene["sheets"])]
+
+    return [sheet for sheet in sheet_list if not (config.PLAYBOOK_ROOT / "song_visualizer" / "assets" / sheet).exists()]
+
+
+def test_every_filmed_scene_a_design_names_has_its_pictures_defect(tmp_path: Path):
+    # Defect: the full drawing of a dancing video failed at once, since its table still named a dance whose pictures had been replaced.
+    # Fix: the table names only scenes that are there, and this check reads every table.
+    table_list = sorted((config.PLAYBOOK_ROOT / "song_visualizer" / "kit").glob("*-scenes.js"))
+    assert table_list, "no table of filmed scenes was found"
+    assert [sheet for table_path in table_list for sheet in _find_missing_sheets(table_path)] == []
+
+    broken_table = tmp_path / "clapcrowd-scenes.js"
+    broken_table.write_text('export const SCENE_DICT = {\n  "gone": {"sheets": 2}\n};\n', encoding="utf-8")
+    assert _find_missing_sheets(broken_table) == ["clapcrowd-gone-0.webp", "clapcrowd-gone-1.webp"]
+
+
 def _run_in_node(script: str) -> object:
     finished = subprocess.run(args=["node", "--input-type=module", "-e", script],
                               capture_output=True,
