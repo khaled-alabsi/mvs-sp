@@ -18,7 +18,8 @@ const SHOT_DICT = {
   hill, road, rush: {...rush, way: 0.8}, floor,
   // one turn of her pedals takes 1.46 seconds of the clip: three turns lie on six beats, one foot down on each beat
   climb: showFront("h3-climb", {play: {path: [[0, 0.2], [6, 4.58]], paces: [0.5, 1]}}),
-  away: showAway("h3-away"),
+  // seen from behind she pedals slower, one turn in 1.88 seconds: five strokes lie on five beats
+  away: showAway("h3-away", {play: {path: [[0, 0.05], [5, 4.74]], paces: [0.5, 1]}}),
   legs: showFront("h3-legs", {shake: 0.009}),
   // the road is too steep: she pushes the bicycle, then raises her head and stares at us
   pushing: showOnce("h3-push", 0, 2.4, {shake: 0.003, fog: 0.2}),
