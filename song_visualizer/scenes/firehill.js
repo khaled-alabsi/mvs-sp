@@ -29,7 +29,7 @@ const SHOT_DICT = {
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face", {play: {path: [[0, 0], [1, 2.6]], isWhole: true, isSoft: true}}),
   facerage: showStare("h3-face", {play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}}),
-  roaring: showRoar("h3-shout", {isTopHeld: true}),
+  roaring: showRoar("h3-shout", {play: {path: [[0, 0], [7, 4.7]], paces: [0.5, 1]}, isTopHeld: true}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
