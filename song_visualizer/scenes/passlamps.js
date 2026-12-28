@@ -28,7 +28,9 @@ const SHOT_DICT = {
   legs: showAway("h3-legs", {play: {path: [[0, 0.2], [2, 1.58], [4, 2.92], [6, 4.17]], paces: [0.5, 1]}, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.5, 1.25], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
-  roaring: showRoar("h3-roar"),
+  // her mouth is wide open from second 1 on, a knee comes up ten times until 4.63
+  roaring: showRoar("h3-roar", {play: {path: [[0, 1.08], [10, 4.63]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
+                                tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.06}]}),
   // the clip shows her lower her arms: backwards she throws them up over the valley
   winning: showOnce("h3-top", 3.6, 0.1, {shake: 0.004, lamp: 0.5}),
 };
