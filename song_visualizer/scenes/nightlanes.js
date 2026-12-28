@@ -29,7 +29,9 @@ const SHOT_DICT = {
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,shake: 0.001, viewList: [{rest: [0.5, 0.5, 1], push: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
-  roaring: showRoar("h3-roar"),
+  // she shouts with her arms out, her hands strike the water on a beat, and she comes up shouting two beats later;
+  // from the middle of the clip on, a row of little flags with signs on them hangs in its upper sixth: every view keeps what is below
+  roaring: showRoar("h3-roar", {play: {path: [[0, 0.0], [1, 0.71], [3, 1.75], [5, 2.87]], paces: [0.5, 1]}, viewList: [{rest: [0.5, 0.35, 1.25], push: 0.08}], tall: [{rest: [0.5, 0.35, 1.25], push: 0.05}]}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
