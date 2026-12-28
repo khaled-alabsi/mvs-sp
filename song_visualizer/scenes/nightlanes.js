@@ -21,12 +21,11 @@ const SHOT_DICT = {
   swim: showFront("h3-swim", {play: {path: [[0, 0.0], [1, 0.67], [3, 2.1], [5, 3.17], [7, 4.6]], paces: [1, 2]}}),
   // from behind one stroke takes 1.4 seconds, and her hands strike the water on the same beats
   away: showAway("h3-away", {play: {path: [[0, 0.0], [1, 0.46], [3, 1.88], [5, 3.33], [7, 4.71]], paces: [1, 2]}}),
-  under: showFront("h3-under", {shake: 0.003, dust: 0.5}),
+  // she glides towards us with her arms wide, one long glide, so it only gets quicker with the music
+  under: showFront("h3-under", {shake: 0.003, dust: 0.5, play: {path: [[0, 0.3], [5, 3.3]], paces: [0.5, 1], isSoft: true}}),
   // she hangs at the edge and breathes, then she raises her head and pulls the goggles down
-  hanging: showOnce("h3-wall", 0, 1.9, {shake: 0.001, fog: 0.2}),
-  staring: showOnce("h3-wall", 1.9, 4.7, {shake: 0.002, fog: 0.2}),
-  // her glide gets slow, and the camera flies along her side
-  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,shake: 0.001, viewList: [{rest: [0.5, 0.5, 1], push: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0}]}),
+  hanging: showOnce("h3-wall", 0, 2.6, {shake: 0.001, fog: 0.2}),
+  staring: showOnce("h3-wall", 2.8, 4.75, {shake: 0.002, fog: 0.2}),
   // she lifts her chin, then she lowers it and stares at us; letters show on her suit below 94% of the clip's height: every view keeps the upper 90%
   facealive: showFace("h3-face", {play: {path: [[0, 0.1], [1, 2.3]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.11], push: 0.05}], tall: [{rest: [0.5, 1, 1.11], push: 0.03}]}),
   facerage: showStare("h3-face", {play: {path: [[0, 2.4], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.11], push: 0.08}], tall: [{rest: [0.5, 1, 1.11], push: 0.05}]}),
@@ -51,7 +50,7 @@ export async function buildNightlanes({renderer, song}) {
   fill(at.now1, at.chorus1, 5, ["hanging", "pool", "staring", "hall:0"]);
   fill(at.chorus1, at.verse2, 5, ["roaring", "hall", "swim/3", "rush", "away/3", "pool", "swim/3"]);
   // "I've said it now for eleven years"
-  fill(at.verse2, at.now2, 5, ["facealive", "pool", "away/3", "circle/7", "hall", "swim/3", "under"]);
+  fill(at.verse2, at.now2, 5, ["facealive", "under", "away/3", "rush", "hall", "swim/3", "pool"]);
   fill(at.now2, at.chorus2, 5, ["hanging", "hall:0", "staring", "pool"]);
   fill(at.chorus2, at.solo, 5, ["roaring", "hall", "swim/3", "rush", "under", "away/3", "pool"]);
   // the guitar alone in front: the lamps play it
