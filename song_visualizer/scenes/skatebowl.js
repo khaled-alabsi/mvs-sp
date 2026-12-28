@@ -34,9 +34,10 @@ const SHOT_DICT = {
   facerage: showStare("h3-face", {play: {path: [[0, 2.0], [1, 4.7]], isWhole: true, isSoft: true}}),
   roaring: showRoar("h3-shout", {play: {path: [[0, 0.6], [7, 4.65]], paces: [0.5, 1]}, isTopHeld: true}),
   // she kneels and breathes, raises her head and looks at us, then stands up with both hands closed
-  kneeling: showOnce("h3-up", 0, 1.2, {shake: 0.001, fog: 0.15}),
-  looking: showOnce("h3-up", 1.2, 2.2, {shake: 0.001, fog: 0.15}),
-  rising: showOnce("h3-up", 2.2, 4.6, {shake: 0.003}),
+  // a lamp flares behind her when she gets up, and her head leaves the picture after second 4
+  kneeling: showOnce("h3-up", 0, 1.45, {shake: 0.001, fog: 0.15}),
+  looking: showOnce("h3-up", 1.3, 2.7, {shake: 0.001, fog: 0.15}),
+  rising: showOnce("h3-up", 2.5, 3.95, {isTopHeld: true, shake: 0.003}),
   winning: showOnce("h3-win", 0, 4.7, {tallScene: "h3-win-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
