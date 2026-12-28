@@ -29,8 +29,8 @@ const SHOT_DICT = {
          tall: [{rest: [0.5, 1, 1.0], push: 0.07}, {rest: [0.5, 1, 1.2], push: 0.05}]},
   // his run gets slow, and the camera flies all the way round him
   circle: {scene: "h3-circle", play: {path: [[0, 0.1], [1, 4.7]], isWhole: true}, isTopHeld: true, dust: 0.15, lamp: 0.4, shake: 0.001, viewList: [{rest: [0.5, 1, 1.0], push: 0.02}], tall: [{rest: [0.5, 1, 1.0], push: 0.0}]},
-  // he swings over the wall, lands on the second beat and comes at us; after second 3.5 he runs out at the side, which a tall frame would cut
-  leap: {scene: "h3-vault",play: {path: [[0, 0.5], [1, 1.5], [2, 2.4], [4, 3.5]], isWhole: true}, light: 0.85, tint: [0.86, 0.93, 1.03], dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
+  // he drops from the wall, lands on the third beat and sprints at us
+  leap: {scene: "h3-vault", play: {path: [[0, 0.9], [2, 2.3], [3, 2.96], [4, 3.6]], isWhole: true}, dust: 0.5, fog: 0.2, lamp: 0.4, shake: 0.008, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.05}, {rest: [0.54, 0.6, 1.2], push: 0.05, roll: 0.03}],
          tall: [{rest: [0.6, 0.5, 1.0], push: 0.04, slide: 0.12}, {rest: [0.61, 0.55, 1.08], push: 0.04, slide: 0.1, roll: 0.03}]},
   facealive: {scene: "h3-stare",play: {path: [[0, 0], [1, 2.2]], isWhole: true, isSoft: true}, light: 1.2, tint: [0.92, 1.06, 1.06], dust: 0.2, shake: 0.002, lamp: 0.4, viewList: [{rest: [0.5, 0.51, 1.02], push: 0.06}, {rest: [0.565, 0.62, 1.35], push: 0.1, roll: -0.02}],
               tall: [{rest: [0.565, 0.5, 1.0], push: 0.05}, {rest: [0.565, 0.58, 1.15], push: 0.06, roll: -0.02}]},
