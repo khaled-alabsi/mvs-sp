@@ -63,7 +63,7 @@ export async function buildTentower({renderer, song}) {
   // "One toe over, two toes over, close your eyes, open your eyes", only a guitar and the voice, and "Jump!"
   fill(at.toe, at.leap, 5, ["toes", "shaking", "facerage"]);
   fill(at.leap, at.chorus3, 4, ["jump", "fall/3", "splash/99"]);
-  fill(at.chorus3, at.last, 3, ["stand:2", "pool", "climb", "stand", "jump", "fall", "splash", "pool:1", "stand:1"]);
+  fill(at.chorus3, at.last, 3, ["stand:2", "pool", "climb", "stand", "jump", "fall", "splash", "pool:1"]);
   fill(at.last, at.out, 3, ["climb", "pool", "jump", "fall", "splash", "stand", "climb:1", "pool:1"]);
   // he has done it
   fill(at.out, at.end, 99, ["splash/4", "winning"]);
