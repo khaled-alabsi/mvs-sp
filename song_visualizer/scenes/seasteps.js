@@ -16,7 +16,8 @@ const {lane: sea, floor} = showLane({place: "sea-dark", lit: "sea-lights", seats
                                      floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
 const SHOT_DICT = {
   street, sea, rush: {...rush, way: 0.7}, floor,
-  walk: showFront("h3-walk"),
+  // a boot lands on every beat; in the loud parts three steps fall on two beats, since a march at twice its speed looks like an old silent film
+  walk: showFront("h3-walk", {play: {path: [[0, 0.5], [1, 1.25], [2, 1.92], [3, 2.5], [4, 3.17], [5, 3.83], [6, 4.42]], paces: [1, 1.5]}}),
   away: showAway("h3-away"),
   boots: showFront("h3-boots", {shake: 0.01}),
   // she hangs over her knees and breathes, then she pushes herself up
@@ -39,15 +40,15 @@ export async function buildSeasteps({renderer, song}) {
   const at = findTurns(cutter, {full: 1.24, verse1: 19.9, stomp1: 39.79, chorus1: 49.74, riff: 64.66, verse2: 74.61, stomp2: 94.51, chorus2: 104.46, solo: 119.38, high: 129.33, gate: 139.27, sea: 149.22, chorus3: 151.71, last: 161.66, out: 171.61, end: 176.8});
   fill(0, at.full, 99, ["street:0"]);
   // boots on a wooden floor, faster and faster
-  fill(at.full, at.verse1, 5, ["boots", "street", "walk", "sea", "away", "boots", "rush"]);
+  fill(at.full, at.verse1, 5, ["boots", "street", "walk/4", "sea", "away", "boots", "rush"]);
   // "On Monday morning I reached the gate, on Tuesday morning I reached house eight!"
-  fill(at.verse1, at.stomp1, 5, ["facealive", "street", "walk", "sea:1", "away", "boots", "street:1", "walk"]);
+  fill(at.verse1, at.stomp1, 5, ["facealive", "street", "walk/4", "sea:1", "away", "boots", "walk/4", "street:1"]);
   // "Stomp! Stomp! Hear me come!"
   fill(at.stomp1, at.chorus1, 5, ["boots", "bent", "rising", "street:0"]);
   fill(at.chorus1, at.riff, 4, ["roaring", "sea", "walk", "rush", "boots", "street", "away", "sea"]);
   fill(at.riff, at.verse2, 4, ["walk", "street:0", "boots", "sea:0", "away"]);
   // "My neighbour waves and he counts for me"
-  fill(at.verse2, at.stomp2, 5, ["facealive", "street", "circle/6", "sea", "boots", "walk", "street"]);
+  fill(at.verse2, at.stomp2, 5, ["facealive", "street", "circle/6", "sea", "boots", "walk/4", "street"]);
   fill(at.stomp2, at.chorus2, 5, ["boots", "bent", "rising", "sea:0"]);
   fill(at.chorus2, at.solo, 4, ["roaring", "street", "walk", "sea", "rush", "boots", "away", "street"]);
   // the guitar alone in front: the lamps play it
