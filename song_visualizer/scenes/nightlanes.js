@@ -12,7 +12,7 @@ import {SCENE_DICT} from "../kit/nightlanes-scenes.js";
 const {lane: pool, rush, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 0.59, 1], isLanes: true, curtain: 0.22, horizon: 0.59, vanish: 0.5, dust: 0.3, fog: 0.25, lamp: 0.6},
                                            {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.42, 1.5], push: 0.18, roll: 0.03}, {rest: [0.44, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                                    tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.43, 1.3], push: 0.14, roll: 0.02}]}});
-const {lane: hall} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0.53, 0.76, 1], horizon: 0.42, vanish: 0.5, dust: 0.2, fog: 0.3, lamp: 0.7},
+const {lane: hall} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0.43, 0.76, 1], curtain: 0.3, horizon: 0.42, vanish: 0.5, dust: 0.2, fog: 0.3, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.58, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.57, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
