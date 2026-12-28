@@ -27,8 +27,8 @@ const SHOT_DICT = {
   rising: showOnce("h3-laces", 1.5, 2.65, {isTopHeld: true, shake: 0.003, viewList: [{rest: [0.5, 1, 1], push: 0.05}], tall: [{rest: [0.5, 1, 1], push: 0.03}]}),
   // her run gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
-  // she looks at us without a smile, and from the third second on she smiles
-  facealive: showFace("h3-face", {play: {path: [[0, 2.5], [1, 4.7]], isWhole: true, isSoft: true}}),
+  // she looks at us without a smile, and from the third second on she smiles; between the two she shakes her head, which doubles her eyes when it is played slowly
+  facealive: showFace("h3-face", {play: {path: [[0, 3.85], [1, 4.75]], isWhole: true, isSoft: true}}),
   facerage: showStare("h3-face", {play: {path: [[0, 0.6], [1, 2.4]], isWhole: true, isSoft: true}}),
   // her steps get quicker through the clip, so each one is laid on its own beat;
   // the clip shows a maker's mark on her shorts below 82% of its height: every view keeps the upper 80% alone
@@ -43,7 +43,7 @@ export async function buildParkdecks({renderer, song}) {
 
   // The song's own turns, from its score and its loudness bar by bar. It has 194 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
   const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
-    again: 164.54, out: 174.43, end: 181.5});
+    again: 164.54, out: 171.96, end: 176.9});      // the band stops at 173.5 and strikes twice more at 178; the song is over at 179
   fill(0, at.full, 99, ["deck:0"]);
   fill(at.full, at.verse1, 5, ["tying", "tower", "rising/4", "run", "deck", "away", "legs", "tower"]);
   // "I spilled my coffee, I missed my bus"
@@ -66,7 +66,7 @@ export async function buildParkdecks({renderer, song}) {
   fill(at.last, at.again, 3, ["away", "tower", "run", "rush", "deck", "legs"]);
   fill(at.again, at.out, 2, ["roaring", "tower", "run", "rush", "legs", "deck", "away", "tower"]);
   // on the roof, after the rain
-  fill(at.out, at.end, 99, ["rush/3", "winning"]);
+  fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
 
   return buildShow({song, film, cutter, at, end: at.end, quietList: [[at.breathe, at.go]], dropList: [at.full, at.chorus1, at.chorus2, at.high, at.go, at.chorus3, at.last, at.again],
