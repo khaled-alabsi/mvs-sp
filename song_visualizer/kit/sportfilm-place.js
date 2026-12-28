@@ -132,7 +132,7 @@ export function buildPlace(viewUniforms) {
         if (all(greaterThan(inPaint, vec2(0.0))) && all(lessThan(inPaint, vec2(1.0)))) {
           // bare asphalt under the letters, so the road's white line does not run through the name
           vec3 bare = texture2D(place, p + vec2(0.07, 0.0)).rgb * tint * light;
-          if (depth.x > 0.0) bare = mix(bare, texture2D(lit, p + vec2(0.07, 0.0)).rgb * tint * light, full);
+          if (depth.x > 0.0 || isLanes) bare = mix(bare, texture2D(lit, p + vec2(0.07, 0.0)).rgb * tint * light, full);
           colour = mix(colour, bare, paintAt.w * smoothstep(0.0, 0.12, inPaint.y) * smoothstep(1.0, 0.88, inPaint.y) * smoothstep(0.24, 0.16, abs(inPaint.x - 0.5)));
           float worn = smoothstep(0.25, 0.6, billow(inPaint * vec2(60.0, 22.0)) + 0.25);
           colour = mix(colour, vec3(0.8, 0.76, 0.7) * (paintGlow + bright * 1.4) * light, texture2D(paint, inPaint).r * worn * paintAt.w);

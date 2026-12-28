@@ -10,9 +10,11 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/skatebowl-pictures.js";
 import {SCENE_DICT} from "../kit/skatebowl-scenes.js";
 
 // Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
-const {lane, rush, floor} = showLane({place: "bowl-dark", lit: "bowl-lights", seats: [0, 0.66, 1], isLanes: true, horizon: 0.66, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6},
+const {lane, rush, floor} = showLane({place: "bowl-dark", lit: "bowl-lights", seats: [0, 0.66, 1], isLanes: true, curtain: 0.22, horizon: 0.66, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6},
                                      {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.42, 1.5], push: 0.18, roll: 0.03}, {rest: [0.44, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
-                                             tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.43, 1.3], push: 0.14, roll: 0.02}]}});
+                                             tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.43, 1.3], push: 0.14, roll: 0.02}]},
+                                      // the name lies in the front of the bowl, where the lamps stand far apart
+                                      floor: {paintSpot: [1.18, 1.0, 1.1], tallPaintSpot: [1.05, 0.7, 0.62]}});
 const SHOT_DICT = {
   bowl: lane, rush: {...rush, way: 1.0}, floor,
   // from the highest edge down the wall: the floor rushes up to us
@@ -26,7 +28,7 @@ const SHOT_DICT = {
   away: showAway("h3-away", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}}),
   carve: showFront("h3-carve", {play: {path: [[0, 0.1], [8, 4.7]], paces: [0.5, 1]}, shake: 0.009, isTopHeld: true}),
   // her ride gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.25, 4.7, {isSoft: false, isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  circle: showOnce("h3-circle", 0.25, 4.7, {isSoft: false, isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.46, 1, 1], push: 0}]}),
   // she leans forward on the edge and rides down the wall towards us
   // her head leaves the picture after second 3.5
   drop: showOnce("h3-edge", 0.9, 3.4, {isTopHeld: true, dust: 0.4, shake: 0.006, lamp: 0.5}),
@@ -35,14 +37,14 @@ const SHOT_DICT = {
   roaring: showRoar("h3-shout", {play: {path: [[0, 0.6], [7, 4.65]], paces: [0.5, 1]}, isTopHeld: true}),
   // she kneels and breathes, raises her head and looks at us, then stands up with both hands closed
   // a lamp flares behind her when she gets up, and her head leaves the picture after second 4
-  kneeling: showOnce("h3-up", 0, 2.7, {shake: 0.001, fog: 0.15}),
-  rising: showOnce("h3-up", 2.5, 3.95, {isTopHeld: true, shake: 0.003}),
-  winning: showOnce("h3-win", 0, 4.7, {isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  kneeling: showOnce("h3-up", 0, 2.7, {x: 0.53, shake: 0.001, light: 0.8, lamp: 0}),
+  rising: showOnce("h3-up", 2.5, 3.95, {x: 0.57, isTopHeld: true, shake: 0.003, light: 0.74, lamp: 0}),
+  winning: showOnce("h3-win", 0, 4.7, {tallScene: "h3-win-tall", isTopHeld: true, shake: 0.003, light: 0.78, lamp: 0, dust: 0.1, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
 export async function buildSkatebowl({renderer, song}) {
   const pictures = await loadPictures("skatebowl", PLACE_LIST, ATHLETE_DICT);
-  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("skatebowl", SCENE_DICT), airColour: [1, 0.86, 0.66], edgeColour: [0.5, 0.45, 0.38]});
+  const film = buildFilm({renderer, song, shotDict: SHOT_DICT, ...pictures, movingDict: await loadScenes("skatebowl", SCENE_DICT), glow: 0.26, glowFrom: 0.9, airColour: [1, 0.86, 0.66], edgeColour: [0.5, 0.45, 0.38]});
   const cutter = buildCutter(film.beatList), {fill} = cutter;
 
   // The song's own turns, from its score and its loudness bar by bar. It has 188 beats a minute, and the film counts 94 of them, so four beats are 2.6 seconds
