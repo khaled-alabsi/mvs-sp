@@ -1,4 +1,4 @@
-// A sport film of real looking photos and short moving scenes: a broad heavy man runs through an old town at night after his phone has died.
+// A sport film of real looking photos and short moving scenes: a strong man runs through an old town at night after his phone has died.
 // The iron lanterns on both walls of the lane are the equalizer: each pair is a sound, the deep ones near us, the high ones far off.
 // "One percent and the screen went black": every lantern goes out with the phone; they burn again as he runs. In the breakdown ("How far did you go?" "Far")
 // he stands small on a hill far above the town.

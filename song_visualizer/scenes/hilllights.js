@@ -1,4 +1,4 @@
-// A sport film of real looking photos and short moving scenes: on Friday night nobody called him, so a big young man carries iron in an old garage.
+// A sport film of real looking photos and short moving scenes: on Friday night nobody called him, so a strong young man carries iron in an old garage.
 // The party is on the hill: its house lights are the equalizer, each part of the hill is a sound, and its windows light up from the foot to the top as high as
 // it is loud. In the breakdown ("It's ringing now" "Let it ring. I'm busy") the phone shines alone on the floor, and the hill is dark.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";

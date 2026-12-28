@@ -1,4 +1,4 @@
-// A sport film of real looking photos and short moving scenes: an old man trains alone at night in a cellar, and nobody knows. He shuts his phone away first.
+// A sport film of real looking photos and short moving scenes: a strong man trains alone at night in a cellar, and nobody knows. He shuts his phone away first.
 // A wall of bare light bulbs is the equalizer: each row is a sound, and its bulbs burn from the floor upwards as high as it is loud. Without the music the
 // cellar is dark. In the breakdown ("Who saw you?" "One man. The one in the mirror") he looks into his own eyes.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";

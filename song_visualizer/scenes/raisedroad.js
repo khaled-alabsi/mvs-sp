@@ -1,4 +1,4 @@
-// A sport film of real looking photos and short moving scenes: the bridge of an old harbour is up, everybody waits, and a man of fifty-six runs round.
+// A sport film of real looking photos and short moving scenes: the bridge of an old harbour is up, everybody waits, and a tall runner takes the long way round.
 // The road that stands upright in the air is the equalizer: rows of red lamps on it, each column is a sound and burns from below as high as it is loud.
 // In the breakdown ("You could have waited" "I did that once" "It took ten years") he stands before the waiting lorries. At the end he is on the other side.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
