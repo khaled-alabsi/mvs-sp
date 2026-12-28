@@ -72,7 +72,7 @@ export function buildPlace(viewUniforms) {
         vec3 other = texture2D(lit, p).rgb, still_ = texture2D(place, p).rgb, gain_ = other - still_;
         // only what a lamp makes lighter, and a lamp of the dark photo itself, follows its own sound. The sky has another blue in the other photo, so it
         // follows the whole music: with its own sound for each frame, square frames would hang in the air
-        float own_ = max(smoothstep(0.1, 0.3, max(gain_.r, max(gain_.g, gain_.b))), smoothstep(0.6, 0.8, max(still_.r, max(still_.g, still_.b))));
+        float own_ = max(smoothstep(0.0, 0.05, max(gain_.r, max(gain_.g, gain_.b))), smoothstep(0.6, 0.8, max(still_.r, max(still_.g, still_.b))));
         float burning = max(mix(smoothstep(0.1, 0.5, loudness), smoothstep(0.14, 0.55, among), own_), full) * seats.z;
         colour = mix(colour, other, burning);
         colour += max(vec3(0.0), other - 0.45) * burning * (0.4 + among);
