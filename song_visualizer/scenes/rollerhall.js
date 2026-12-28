@@ -11,7 +11,6 @@ import {SCENE_DICT} from "../kit/rollerhall-scenes.js";
 const {lane, rush, floor} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0, 1, 1], depth: [0.75, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.5, fog: 0.15, lamp: 0.6});
 const SHOT_DICT = {
   hall: lane, rush, floor,
-  hero: showPhoto("hero"),
   gloves: showPhoto("gloves", {shake: 0.001, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.18}], tall: [{rest: [0.5, 0.5, 1], push: 0.12}]}),
   // a swing of the clip takes about one and a half seconds, four beats 1.67: played a little slower, the iron ball is up on every fourth beat
   swing: {scene: "h3-swing", play: {from: 0, speed: 0.9, surge: 0}, dust: 0.5, lamp: 0.4, shake: 0.007, viewList: [{rest: [0.5, 0.5, 1.02], push: 0.05}, {rest: [0.5, 0.52, 1.12], push: 0.05, roll: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]},
@@ -33,19 +32,19 @@ export async function buildRollerhall({renderer, song}) {
   const at = findTurns(cutter, {rise: 6.67, drop1: 15.0, gap1: 26.67, drop2: 28.33, verse1: 38.33, drop3: 55.0, gap2: 66.67, drop4: 68.33, gap3: 78.33, ask: 83.33, drop5: 95.0, verse2: 105.0, drop6: 120.0, sun: 141.67, gap4: 150.0, drop7: 153.33, end: 175.0});
   // "Ten hours of boxes, ten hours of steel"
   fill(0, at.rise, 99, ["gloves"]);
-  fill(at.rise, at.drop1, 10, ["wipe", "facerage"]);
+  fill(at.rise, at.drop1, 7, ["wipe", "hall:0", "facerage"]);
   fill(at.drop1, at.gap1, 4, ["swing/8", "hall", "roaring", "press", "hall", "rush"]);
   fill(at.gap1, at.drop2, 99, ["facerage"]);
   fill(at.drop2, at.verse1, 4, ["roaring", "hall", "swing/8", "rush", "press"]);
-  fill(at.verse1, at.drop3, 8, ["hall:0", "press", "hero", "swing", "facealive"]);
+  fill(at.verse1, at.drop3, 8, ["hall:0", "press", "facealive", "swing", "hall:1"]);
   fill(at.drop3, at.gap2, 4, ["swing/8", "hall", "press", "roaring", "rush", "hall"]);
   fill(at.gap2, at.drop4, 99, ["facerage"]);
   fill(at.drop4, at.gap3, 4, ["roaring", "hall", "swing/8", "press", "rush"]);
   fill(at.gap3, at.ask, 99, ["press"]);
   // "Aren't you tired?" "They got the tired one" "This one's me"
-  fill(at.ask, at.drop5, 14, ["gloves", "facealive"]);
+  fill(at.ask, at.drop5, 7, ["gloves", "hall:0", "facealive", "hall:1"]);
   fill(at.drop5, at.verse2, 4, ["roaring", "hall", "swing/8", "rush", "press"]);
-  fill(at.verse2, at.drop6, 8, ["hall", "swing", "facerage", "press", "hero"]);
+  fill(at.verse2, at.drop6, 8, ["hall", "swing", "facerage", "press", "hall:1"]);
   fill(at.drop6, at.sun, 4, ["swing/8", "hall", "roaring", "press", "rush", "hall", "swing/8", "roaring", "hall", "press"]);
   // "Sun coming up on the factory wall"
   fill(at.sun, at.gap4, 99, ["gate"]);
