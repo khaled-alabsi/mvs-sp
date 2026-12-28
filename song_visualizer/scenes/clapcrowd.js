@@ -25,6 +25,9 @@ const MOVE_DICT = {
   swing: {clip: "eva-steps", from: 0.5, to: 4.458, beats: 8, foot: 0.055},
   reach: {clip: "eva-steps", from: 2.25, to: 3.25, beats: 4, isBack: true, foot: 0.055},      // before 2.25 her hand leaves the clip for some frames
   whip: {clip: "eva-steps", from: 3.375, to: 4.125, beats: 2, foot: 0.055},
+  open: {clip: "eva-hips", from: 2.75, to: 3.5, beats: 2, foot: 0.11},
+  duck: {clip: "eva-hips", from: 0.5, to: 1.25, beats: 4, isBack: true, foot: 0.075},
+  head: {clip: "eva-hips", from: 3.958, to: 4.625, beats: 4, isBack: true, foot: 0.11},
 };
 
 // left light, right light, light from above, the tubes from low to high, the haze
@@ -241,13 +244,13 @@ const PART_LIST = [
     {eye: "far", lay: () => one({move: "sway", body: 0.05, rim: 0.9})},
     {eye: "whole", lay: () => one({move: "sway", body: 0.12, rim: 1.1})}]},
   {at: 7.41, colours: "ice", lights: 0.5, shots: [
-    {eye: "whole", lay: () => one({move: "small", body: 0.7})},
+    {eye: "whole", lay: () => one({move: "open", body: 0.7})},
     {eye: "low", lay: () => one({move: "hips", body: 0.7})}]},
   {at: 14.79, colours: "acid", lights: 0.6, shots: [
     {eye: "near", lay: () => one({move: "throw"})},
     {eye: "round", lay: () => one({move: "wide"})}]},
   {at: 22.18, colours: "acid", lights: 0.7, shots: [
-    {eye: "whole", lay: ({colours}) => [...trail(5, 0.16, colours, {move: "groove"}), ...one({move: "groove"})]},
+    {eye: "whole", lay: ({colours}) => [...trail(5, 0.16, colours, {move: "duck"}), ...one({move: "duck"})]},
     {eye: "whole", lay: ({colours}) => [...trail(7, 0.22, colours, {move: "kick"}), ...one({move: "kick"})]}]},
   {at: 29.56, colours: "rose", lights: 1.15, shots: [      // great moment 1: five who dance one beat apart
     {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "wide", late: Math.abs(number - 2)}))},
@@ -274,7 +277,7 @@ const PART_LIST = [
   {at: 88.65, colours: "ice", lights: 0.35, shots: [
     {eye: "near", lay: () => one({move: "cross", body: 0.6, rim: 1.1})},
     {eye: "whole", lay: () => one({move: "hips", pace: 0.5, isSoft: true, body: 0.45, rim: 1.1})},
-    {eye: "round", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "small"}), ...one({move: "small", body: 0.7})]},
+    {eye: "round", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "head"}), ...one({move: "head", body: 0.7})]},
     {eye: "low", lay: () => one({move: "groove", body: 0.9})}]},
   {at: 103.41, colours: "fire", lights: 1.25, shots: [
     {eye: "low", lay: ({colours}) => [...trail(10, 0.18, colours, {move: "swing"}), ...one({move: "swing"})]},
