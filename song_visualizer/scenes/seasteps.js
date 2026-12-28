@@ -26,8 +26,9 @@ const SHOT_DICT = {
   rising: showOnce("h3-rest", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
   // her march gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
+  // she breathes in, then she lowers her forehead and stares at us; every view keeps the upper 85% of the clip, a fold shows on her shirt below
+  facealive: showFace("h3-face", {play: {path: [[0, 0.1], [1, 2.3]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.18], push: 0.05}], tall: [{rest: [0.5, 1, 1.18], push: 0.03}]}),
+  facerage: showStare("h3-face", {play: {path: [[0, 2.4], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.18], push: 0.08}], tall: [{rest: [0.5, 1, 1.18], push: 0.05}]}),
   // she marches while she shouts: a fist is up on every beat, and in the loud parts on every half beat too
   roaring: showRoar("h3-shout", {play: {path: [[0, 1.21], [1, 1.58], [2, 1.96], [3, 2.33], [4, 2.75], [5, 3.21], [6, 3.58], [7, 3.96], [8, 4.33]], paces: [1, 2]}}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),

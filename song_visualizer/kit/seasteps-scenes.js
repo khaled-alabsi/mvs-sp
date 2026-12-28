@@ -2,5 +2,6 @@
 export const SCENE_DICT = {
   "h3-walk": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
   "h3-boots": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
-  "h3-shout": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]}
+  "h3-shout": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-face": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]}
 };
