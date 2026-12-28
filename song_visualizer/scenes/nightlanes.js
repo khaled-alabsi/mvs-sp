@@ -9,18 +9,20 @@ import {ATHLETE_DICT, PLACE_LIST} from "../kit/nightlanes-pictures.js";
 import {SCENE_DICT} from "../kit/nightlanes-scenes.js";
 
 // Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
-const {lane: pool, rush, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 0.59, 1], isLanes: true, curtain: 0.22, horizon: 0.59, vanish: 0.5, dust: 0.3, fog: 0.25, lamp: 0.6},
+const {lane: pool, rush, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 0.59, 1], isLanes: true, curtain: 0.22, horizon: 0.59, vanish: 0.5, dust: 0.3, fog: 0.12, lamp: 1.1},
                                            {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.16}, {rest: [0.5, 0.42, 1.5], push: 0.18, roll: 0.03}, {rest: [0.44, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                                    tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.43, 1.3], push: 0.14, roll: 0.02}]}});
-const {lane: hall} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0.43, 0.76, 1], curtain: 0.3, horizon: 0.42, vanish: 0.5, dust: 0.2, fog: 0.3, lamp: 0.7},
+const {lane: hall} = showLane({place: "hall-dark", lit: "hall-lights", seats: [0.43, 0.76, 1], curtain: 0.3, horizon: 0.42, vanish: 0.5, dust: 0.2, fog: 0.12, lamp: 1.1},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.58, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.57, 1.3], push: 0.14, roll: 0.02}]}});
+// a swimmer lies low in the picture: the kit's close view looks at a runner's upper body and would cut her off at the lower edge
+const LOW_VIEWS = {viewList: [{rest: [0.5, 0.48, 1.04], push: 0.06}, {rest: [0.5, 0.33, 1.4], push: 0.08, roll: 0.02}], tall: [{rest: [0.5, 0.5, 1], push: 0.05}, {rest: [0.5, 0.36, 1.2], push: 0.06, roll: 0.02}]};
 const SHOT_DICT = {
   pool, hall, rush: {...rush, way: 0.9}, floor,
   // one stroke takes 2.5 seconds of the clip: her hands strike the water on a beat, two beats later she comes up, and in the loud parts one beat later
-  swim: showFront("h3-swim", {play: {path: [[0, 0.0], [1, 0.67], [3, 2.1], [5, 3.17], [7, 4.6]], paces: [1, 2]}}),
+  swim: showFront("h3-swim", {play: {path: [[0, 0.0], [1, 0.67], [3, 2.1], [5, 3.17], [7, 4.6]], paces: [1, 2]}, ...LOW_VIEWS}),
   // from behind one stroke takes 1.4 seconds, and her hands strike the water on the same beats
-  away: showAway("h3-away", {play: {path: [[0, 0.0], [1, 0.46], [3, 1.88], [5, 3.33], [7, 4.71]], paces: [1, 2]}}),
+  away: showAway("h3-away", {play: {path: [[0, 0.0], [1, 0.46], [3, 1.88], [5, 3.33], [7, 4.71]], paces: [1, 2]}, ...LOW_VIEWS}),
   // she glides towards us with her arms wide, one long glide, so it only gets quicker with the music
   under: showFront("h3-under", {shake: 0.003, dust: 0.5, play: {path: [[0, 0.3], [5, 3.3]], paces: [0.5, 1], isSoft: true}}),
   // she hangs at the edge and breathes, then she raises her head and pulls the goggles down
