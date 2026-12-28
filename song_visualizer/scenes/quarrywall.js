@@ -39,10 +39,10 @@ export async function buildQuarrywall({renderer, song}) {
   // The song's own turns, from its score and its loudness bar by bar. It has 193 beats a minute, and the film counts 97 of them, so four beats are 2.5 seconds
   const at = findTurns(cutter, {bass: 3.73, full: 7.46, verse1: 21.14, hey1: 31.09, chorus1: 36.06, riff: 55.96, verse2: 60.93, hey2: 70.88, chorus2: 75.85, solo: 95.75, calm: 113.16, high: 120.62,
                                stand: 135.54, go: 143.01, chorus3: 145.49, last: 157.93, out: 167.88, end: 172.85});
-  // two hands that clap, then a bouncing bass guitar
-  fill(0, at.bass, 99, ["terraces:0"]);
-  fill(at.bass, at.full, 99, ["track:0"]);
-  fill(at.full, at.verse1, 4, ["rush", "down", "terraces", "track:1", "facealive", "terraces:1"]);
+  // two hands that clap, then a bouncing bass guitar: too quiet for the lamps, so he sits at the wall and looks up
+  fill(0, at.bass, 99, ["down"]);
+  fill(at.bass, at.full, 99, ["looking"]);
+  fill(at.full, at.verse1, 4, ["rush", "terraces", "facealive", "track:1", "rush:1", "terraces:1"]);
   // "You're sitting there with your head in your hands"
   fill(at.verse1, at.hey1, 4, ["down", "track", "looking", "terraces"]);
   // "Hey, you! Take my hand!"
