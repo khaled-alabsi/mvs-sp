@@ -8,7 +8,7 @@ import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce,
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/parkdecks-pictures.js";
 import {SCENE_DICT} from "../kit/parkdecks-scenes.js";
 
-// Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
+// Where things lie, in shares of the picture, read off the finished pictures
 const {lane: deck, rush, floor} = showLane({place: "deck-dark", lit: "deck-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.45, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.6});
 const {lane: tower} = showLane({place: "tower-dark", lit: "tower-lights", seats: [0.32, 0.75, 1], horizon: 0.26, vanish: 0.5, dust: 0.5, fog: 0.3, lamp: 0.7},
                                {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.55, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
@@ -21,9 +21,10 @@ const SHOT_DICT = {
   away: showAway("h3-away", {play: {path: [[0, 0.7], [12, 4.7]], paces: [1, 2]}}),
   // each splash of a foot lies on a beat, on every second one in the quiet parts
   legs: showFront("h3-legs", {shake: 0.009, play: {path: [[0, 1.125], [1, 1.875], [2, 2.625], [3, 3.375], [4, 4.0], [5, 4.75]], paces: [0.5, 1]}}),
-  // she pulls the laces of her shoe tight, then she stands up with closed fists
-  tying: showOnce("h3-laces", 0, 1.8, {shake: 0.001}),
-  rising: showOnce("h3-laces", 1.8, 4.7, {shake: 0.003}),
+  // she pulls the laces of her shoe tight, then she puts her hands on her knees and gets up;
+  // after 2.7 seconds of the clip her head leaves the picture and a maker's mark shows on her shorts
+  tying: showOnce("h3-laces", 0, 1.5, {shake: 0.001}),
+  rising: showOnce("h3-laces", 1.5, 2.65, {isTopHeld: true, shake: 0.003, viewList: [{rest: [0.5, 1, 1], push: 0.05}], tall: [{rest: [0.5, 1, 1], push: 0.03}]}),
   // her run gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // she looks at us without a smile, and from the third second on she smiles
@@ -44,7 +45,7 @@ export async function buildParkdecks({renderer, song}) {
   const at = findTurns(cutter, {full: 1.24, verse1: 21.03, out1: 30.93, chorus1: 40.82, verse2: 55.67, out2: 65.57, chorus2: 75.46, solo: 90.31, high: 105.15, breathe: 120.0, go: 127.42, chorus3: 129.9, riff: 144.74, last: 154.64,
     again: 164.54, out: 174.43, end: 181.5});
   fill(0, at.full, 99, ["deck:0"]);
-  fill(at.full, at.verse1, 5, ["tying", "tower", "rising", "run", "deck", "away", "legs", "tower"]);
+  fill(at.full, at.verse1, 5, ["tying", "tower", "rising/4", "run", "deck", "away", "legs", "tower"]);
   // "I spilled my coffee, I missed my bus"
   fill(at.verse1, at.out1, 5, ["facealive", "tower:0", "run/4", "away"]);
   // "Get out! Get out! Out of the chair!"
