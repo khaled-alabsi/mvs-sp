@@ -8,9 +8,9 @@ import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce,
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/seasteps-pictures.js";
 import {SCENE_DICT} from "../kit/seasteps-scenes.js";
 
-// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+// Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
 const {lane: street, rush} = showLane({place: "lane-dark", lit: "lane-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
-const {lane: sea, floor} = showLane({place: "sea-dark", lit: "sea-lights", seats: [0.05, 0.85, 1], horizon: 0.85, vanish: 0.5, dust: 0.25, fog: 0.25, lamp: 0.7},
+const {lane: sea, floor} = showLane({place: "sea-dark", lit: "sea-lights", seats: [0.12, 0.7, 1], horizon: 0.6, vanish: 0.5, dust: 0.25, fog: 0.25, lamp: 0.7},
                                     {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.5, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                             tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]},
                                      floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});

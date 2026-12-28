@@ -8,9 +8,9 @@ import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce,
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/lastlamps-pictures.js";
 import {SCENE_DICT} from "../kit/lastlamps-scenes.js";
 
-// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
+// Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
 const {lane: street, rush} = showLane({place: "street-dark", lit: "street-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.4, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
-const {lane: square, floor} = showLane({place: "square-dark", lit: "square-lights", seats: [0.3, 0.98, 1], horizon: 0.25, vanish: 0.5, dust: 0.35, fog: 0.15, lamp: 0.7},
+const {lane: square, floor} = showLane({place: "square-dark", lit: "square-lights", seats: [0.43, 0.96, 1], horizon: 0.36, vanish: 0.5, dust: 0.35, fog: 0.15, lamp: 0.7},
                                        {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.62, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.58, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                                tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.6, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {

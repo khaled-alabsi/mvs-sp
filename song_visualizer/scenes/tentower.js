@@ -8,14 +8,14 @@ import {buildShow, findTurns, showFace, showFront, showLane, showOnce, showRoar,
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/tentower-pictures.js";
 import {SCENE_DICT} from "../kit/tentower-scenes.js";
 
-// Where things lie, in shares of the picture, and the clips' seconds are guesses until the pictures and clips are here
-const {lane: pool} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0, 1, 1], horizon: 0.5, vanish: 0.5, dust: 0.15, fog: 0.05, lamp: 0.7},
+// Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here. The name lies on the water
+const {lane: pool, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0.05, 0.62, 1], horizon: 0.62, vanish: 0.5, dust: 0.15, fog: 0.05, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.22}, {rest: [0.5, 0.5, 1.5], push: 0.26, roll: 0.04}, {rest: [0.44, 0.5, 1.25], push: 0.16, slide: 0.05, roll: -0.04}],
-                                      tall: [{rest: [0.5, 0.5, 1], push: 0.18}, {rest: [0.5, 0.5, 1.3], push: 0.2, roll: 0.03}]}});
-const {lane: stand, floor} = showLane({place: "stand-dark", lit: "stand-lights", seats: [0.1, 1, 1], horizon: 0.85, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.7},
-                                      {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.5, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
-                                              tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]},
-                                       floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
+                                      tall: [{rest: [0.5, 0.5, 1], push: 0.18}, {rest: [0.5, 0.5, 1.3], push: 0.2, roll: 0.03}]},
+                               floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
+const {lane: stand} = showLane({place: "stand-dark", lit: "stand-lights", seats: [0.23, 0.6, 1], horizon: 0.35, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.7},
+                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.36, 0.45, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
+                                       tall: [{rest: [0.3, 0.5, 1], push: 0.12}, {rest: [0.3, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   pool, stand, floor,
   climb: showFront("h3-climb"),
