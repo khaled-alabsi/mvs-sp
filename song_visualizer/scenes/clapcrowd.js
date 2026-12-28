@@ -20,6 +20,8 @@ const MOVE_DICT = {
   hips: {clip: "eva-kicks", from: 0.542, to: 2.458, beats: 4, foot: 0.095},
   throw: {clip: "eva-kicks", from: 2.625, to: 3.5, beats: 2, foot: 0.095},
   kick: {clip: "eva-kicks", from: 3.5, to: 5.1, beats: 8, isBack: true, foot: 0.095},      // the leg is up on the fourth beat
+  cross: {clip: "eva-chest", from: 2.333, to: 5.083, beats: 8, high: 1.5, foot: -0.13},      // only for the near views: this clip ends at her shins
+  fold: {clip: "eva-chest", from: 0.375, to: 1.083, beats: 4, isBack: true, high: 1.5, foot: -0.13},
 };
 
 // left light, right light, light from above, the tubes from low to high, the haze
@@ -256,7 +258,7 @@ const PART_LIST = [
     {eye: "whole", lay: ({share, colours}) => [...trail(6, 0.35, colours, {move: "wide", pace: 0.5, ghost: 0.12}), ...one({move: "wide", pace: 0.5, isSoft: true, body: 0.5 + share * 0.4, rim: 0.35 + share * 0.3, sparks: 0.6 * (1 - share)})]}]},
   {at: 59.1, colours: "acid", lights: 1.2, shots: [
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.85 : 1.7, (number) => ({move: "kick", isTurned: number === 1}))},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "fold"}), ...one({move: "fold"})]},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw"}), ...one({move: "throw"})]},
     {eye: "wide", lay: ({isTall}) => row(7, isTall ? 0.5 : 1.25, (number) => ({move: "small", isTurned: number % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]}]},
@@ -267,7 +269,7 @@ const PART_LIST = [
     {eye: "rise", lay: ({beat}) => buildCircle(12, 3.0, beat, (number) => ({move: "wide", late: (number % 4) * 0.5}))},
     {eye: "low", lay: ({colours}) => [...trail(6, 0.3, colours, {move: "kick", isTurned: true}), ...one({move: "kick", isTurned: true})]}]},
   {at: 88.65, colours: "ice", lights: 0.35, shots: [
-    {eye: "near", lay: () => one({move: "sway", body: 0.25, rim: 1.2})},
+    {eye: "near", lay: () => one({move: "cross", body: 0.6, rim: 1.1})},
     {eye: "whole", lay: () => one({move: "hips", pace: 0.5, isSoft: true, body: 0.45, rim: 1.1})},
     {eye: "round", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "small"}), ...one({move: "small", body: 0.7})]},
     {eye: "low", lay: () => one({move: "groove", body: 0.9})}]},
@@ -289,7 +291,7 @@ const PART_LIST = [
   {at: 151.2, colours: "rose", lights: 1.4, shots: [
     {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "kick"}), ...buildCrowd(isTall, (rank, file) => ({move: "throw", isTurned: (rank + file) % 2 === 1}))]},
     {eye: "rise", lay: ({beat}) => buildCircle(16, 3.4, beat, () => ({move: "wide"}))},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "fold", isTurned: true}), ...one({move: "fold", isTurned: true})]},
     {eye: "low", beats: 4, lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, () => ({move: "groove"}))},
     {eye: "low", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "kick"}))},
     {eye: "wide", lay: ({isTall, colours}) => [giant(colours, {move: "wide"}), ...buildCrowd(isTall, () => ({move: "wide"}))]}]},
