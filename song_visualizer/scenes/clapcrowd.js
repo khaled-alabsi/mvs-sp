@@ -17,6 +17,9 @@ const MOVE_DICT = {
   wide: {clip: "eva-dances", from: 0.708, to: 3.458, beats: 8},
   small: {clip: "eva-dances", from: 3.417, to: 4.25, beats: 2},
   sway: {clip: "eva-dances", from: 4.42, to: 5.1, beats: 4, isBack: true},
+  hips: {clip: "eva-kicks", from: 0.542, to: 2.458, beats: 4, foot: 0.095},
+  throw: {clip: "eva-kicks", from: 2.625, to: 3.5, beats: 2, foot: 0.095},
+  kick: {clip: "eva-kicks", from: 3.5, to: 5.1, beats: 8, isBack: true, foot: 0.095},      // the leg is up on the fourth beat
 };
 
 // left light, right light, light from above, the tubes from low to high, the haze
@@ -231,53 +234,53 @@ const PART_LIST = [
     {eye: "whole", lay: () => one({move: "sway", body: 0.12, rim: 1.1})}]},
   {at: 7.41, colours: "ice", lights: 0.5, shots: [
     {eye: "whole", lay: () => one({move: "small", body: 0.7})},
-    {eye: "low", lay: () => one({move: "small", body: 0.7, isTurned: true})}]},
+    {eye: "low", lay: () => one({move: "hips", body: 0.7})}]},
   {at: 14.79, colours: "acid", lights: 0.6, shots: [
-    {eye: "near", lay: () => one({move: "groove"})},
+    {eye: "near", lay: () => one({move: "throw"})},
     {eye: "round", lay: () => one({move: "wide"})}]},
   {at: 22.18, colours: "acid", lights: 0.7, shots: [
     {eye: "whole", lay: ({colours}) => [...trail(5, 0.16, colours, {move: "groove"}), ...one({move: "groove"})]},
-    {eye: "near", lay: ({colours}) => [...trail(7, 0.16, colours, {move: "groove", isTurned: true}), ...one({move: "groove", isTurned: true})]}]},
+    {eye: "whole", lay: ({colours}) => [...trail(7, 0.22, colours, {move: "kick"}), ...one({move: "kick"})]}]},
   {at: 29.56, colours: "rose", lights: 1.15, shots: [      // great moment 1: five who dance one beat apart
     {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "wide", late: Math.abs(number - 2)}))},
     {eye: "whole", lay: ({colours}) => [...trail(6, 0.2, colours, {move: "wide"}), ...one({move: "wide"})]},
     {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, (number) => ({move: "groove", isTurned: number % 2 === 1}))},
-    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "wide", late: number * 0.5, isTurned: number > 2}))}]},
+    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "throw", late: number * 0.25, isTurned: number > 2}))}]},
   {at: 44.33, colours: "white", lights: 0.3, shots: [      // great moment 2: time nearly stands still, and she is made of sparks
     {eye: "round", lay: () => one({move: "wide", pace: 0.25, isSoft: true, body: 0, rim: 0.1, sparks: 1})},
-    {eye: "near", lay: () => one({move: "wide", pace: 0.25, isSoft: true, body: 0, rim: 0.12, sparks: 1})},
+    {eye: "whole", lay: () => one({move: "kick", pace: 0.5, isSoft: true, body: 0, rim: 0.12, sparks: 1})},
     {eye: "round", lay: ({share}) => one({move: "wide", pace: 0.25, isSoft: true, body: share * 0.5, rim: 0.15 + share * 0.5, sparks: 1})},
     {eye: "whole", lay: ({share, colours}) => [...trail(6, 0.35, colours, {move: "wide", pace: 0.5, ghost: 0.12}), ...one({move: "wide", pace: 0.5, isSoft: true, body: 0.5 + share * 0.4, rim: 0.35 + share * 0.3, sparks: 0.6 * (1 - share)})]}]},
   {at: 59.1, colours: "acid", lights: 1.2, shots: [
-    {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.85 : 1.7, (number) => ({move: "wide", isTurned: number === 1}))},
+    {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.85 : 1.7, (number) => ({move: "kick", isTurned: number === 1}))},
     {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
     {eye: "wide", lay: ({isTall}) => row(7, isTall ? 0.5 : 1.25, (number) => ({move: "small", isTurned: number % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]}]},
   {at: 74.79, colours: "rose", lights: 1.25, shots: [
     {eye: "wide", lay: ({beat}) => buildCircle(8, 2.3, beat, () => ({move: "wide"}))},
-    {eye: "whole", lay: ({colours}) => [...trail(8, 0.5, colours, {move: "wide"}), ...one({move: "wide"})]},
+    {eye: "whole", lay: ({colours}) => [...trail(8, 0.18, colours, {move: "throw"}), ...one({move: "throw"})]},
     {eye: "rise", lay: ({beat}) => buildCircle(12, 3.0, beat, (number) => ({move: "wide", late: (number % 4) * 0.5}))},
-    {eye: "near", lay: () => one({move: "groove"})}]},
+    {eye: "low", lay: ({colours}) => [...trail(6, 0.3, colours, {move: "kick", isTurned: true}), ...one({move: "kick", isTurned: true})]}]},
   {at: 88.65, colours: "ice", lights: 0.35, shots: [
     {eye: "near", lay: () => one({move: "sway", body: 0.25, rim: 1.2})},
-    {eye: "whole", lay: () => one({move: "small", pace: 0.5, isSoft: true, body: 0.45, rim: 1.1})},
+    {eye: "whole", lay: () => one({move: "hips", pace: 0.5, isSoft: true, body: 0.45, rim: 1.1})},
     {eye: "round", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "small"}), ...one({move: "small", body: 0.7})]},
     {eye: "low", lay: () => one({move: "groove", body: 0.9})}]},
   {at: 103.41, colours: "fire", lights: 1.25, shots: [
     {eye: "low", lay: ({colours}) => [...trail(10, 0.18, colours, {move: "wide"}), ...one({move: "wide"})]},
-    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "wide", late: Math.abs(number - 2) * 0.5, isTurned: number % 2 === 1}))},
-    {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove", isTurned: true}), ...one({move: "groove", isTurned: true})]},
+    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.62 : 1.45, (number) => ({move: "kick", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
+    {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
     {eye: "whole", lay: ({isTall}) => row(3, isTall ? 0.8 : 1.5, () => ({move: "wide"}))}]},
   {at: 118.17, colours: "white", lights: 0.4, shots: [     // with every four beats one more of her steps in
     {eye: "whole", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "whole", lay: ({beat, isTall}) => stepIn(beat, isTall)},
     {eye: "wide", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "wide", lay: ({beat, isTall}) => stepIn(beat, isTall)}]},
   {at: 132.95, colours: "fire", lights: 1.4, shots: [      // great moment 3: the crowd
     {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "wide"}))},
-    {eye: "low", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "groove"}))},
+    {eye: "low", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "kick"}))},
     {eye: "whole", lay: ({colours}) => [...trail(10, 0.2, colours, {move: "wide"}), ...one({move: "wide"})]},
     {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank) => ({move: "wide", late: rank * 0.5}))}]},
   {at: 151.2, colours: "rose", lights: 1.4, shots: [
-    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank, file) => ({move: "groove", isTurned: (rank + file) % 2 === 1}))},
+    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank, file) => ({move: "throw", isTurned: (rank + file) % 2 === 1}))},
     {eye: "rise", lay: ({beat}) => buildCircle(16, 3.4, beat, () => ({move: "wide"}))},
     {eye: "near", lay: ({colours}) => [...trail(8, 0.13, colours, {move: "groove"}), ...one({move: "groove"})]},
     {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, () => ({move: "wide"}))}]},
