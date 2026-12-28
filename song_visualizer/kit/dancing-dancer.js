@@ -1,0 +1,137 @@
+// A real-looking dancer cut out of a filmed clip, who stands in a 3D place: lit at the edges by its lights, mirrored in its floor, copied as often as wanted, or
+// changed into a trail of light or a body of sparks. The clips come from media-vibe-studio's pack_moving_scenes.py with `cut_out`.
+import * as THREE from "three";
+import {clamp} from "./song.js";
+
+async function loadSheet(effect, name, number) {
+  const sheet = await new THREE.TextureLoader().loadAsync(new URL(`../assets/${effect}-${name}-${number}.webp`, import.meta.url).href);
+  sheet.colorSpace = THREE.SRGBColorSpace;
+  sheet.minFilter = THREE.LinearMipmapLinearFilter;      // a dancer far away is only some pixels high, and would flicker without it
+  sheet.anisotropy = 4;
+
+  return sheet;
+}
+
+// `sceneDict` is what pack_moving_scenes.py wrote: {name: {frames, fps, columns, rows, sheets, size}}. All sheets stay on the card, since a crowd shows them at once
+export async function loadDances(effect, sceneDict) {
+  const entryList = await Promise.all(Object.entries(sceneDict).map(async ([name, scene]) =>
+    [name, {...scene, sheetList: await Promise.all(Array.from({length: scene.sheets}, (_, number) => loadSheet(effect, name, number)))}]));
+
+  return Object.fromEntries(entryList);
+}
+
+// The second of the clip that is seen `beats` beats after a move began.
+//   from, to    the part of the clip that is the move
+//   beats       so many beats of the song it lasts, there and back when `isBack`
+//   isBack      it runs to its end and back again, for a move whose last pose is not its first
+export function findMoveTime({from, to, beats: long, isBack = false}, beats) {
+  const share = (((beats % long) + long) % long) / long;
+
+  return from + (to - from) * (isBack ? 1 - Math.abs(2 * share - 1) : share);
+}
+
+const VERTEX = "varying vec2 vAt; varying float vHigh; void main() { vAt = uv; vHigh = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
+const FRAGMENT = `
+  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid;
+  uniform vec3 leftLight, rightLight, topLight, ghostColour; varying vec2 vAt; varying float vHigh;
+  float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec4 readOne(sampler2D one, vec2 place_, vec2 p) {
+    vec4 colour = texture2D(one, vec2((place_.x + p.x) / grid.x, 1.0 - (place_.y + 1.0 - p.y) / grid.y), blur);
+    return vec4(colour.rgb * colour.a, colour.a);
+  }
+  // Outside of its own frame there is nothing, so no neighbour in the sheet shines in
+  vec4 readFrame(vec2 p) {
+    // and a hand that leaves the clip fades out there, for a straight cut would show the frame
+    vec2 inside = smoothstep(step_ * 2.0, step_ * 26.0, p) * smoothstep(step_ * 2.0, step_ * 26.0, 1.0 - p);
+    return mix(readOne(film, cell, p), readOne(nextFilm, nextCell, p), between) * inside.x * inside.y;
+  }
+  float cover(vec2 p) { return readFrame(p).a; }
+  void main() {
+    vec2 p = vec2(mix(vAt.x, 1.0 - vAt.x, isTurned), vAt.y);
+    vec4 seen = readFrame(p);
+    float side = mix(1.0, -1.0, isTurned);
+    // light from a side falls on the part of the body behind which, on that side, there is nothing: a thin bright line and a soft one within it
+    vec2 near_ = vec2(step_.x * 3.0 * side, 0.0), far_ = near_ * 3.0, up = vec2(0.0, step_.y * 4.0);
+    float left = 0.6 * (1.0 - cover(p - near_)) + 0.4 * (1.0 - cover(p - far_)), right = 0.6 * (1.0 - cover(p + near_)) + 0.4 * (1.0 - cover(p + far_)), top = 1.0 - cover(p + up);
+    vec3 grey = vec3(dot(seen.rgb, vec3(0.3, 0.59, 0.11)));
+    vec3 lit = seen.rgb * body * (vec3(0.55) + 0.45 * (leftLight * (1.0 - vAt.x) + rightLight * vAt.x) * 1.6);
+    lit += (leftLight * left + rightLight * right + topLight * top * 0.7) * seen.a * rim * (0.45 + grey * 1.3);
+
+    // a copy made of light: its edge shines, its inside is thin
+    float edge = seen.a * clamp(left + right + top * 0.5, 0.0, 1.0);
+    lit += ghostColour * ghost * (edge * 0.9 + seen.a * 0.13 + grey * 0.35);
+
+    // sparks sit on the edge and a little inside, each comes and goes by itself
+    if (sparks > 0.001) {
+      vec2 field = p / step_ / 7.0, spot = floor(field);
+      float one = chance(spot), beatHere = fract(one * 7.0 + seed * (0.6 + one)), shape = smoothstep(0.42, 0.05, length(fract(field) - 0.5 - 0.25 * (vec2(chance(spot + 3.1), chance(spot + 7.7)) - 0.5)));
+      float wanted = clamp(edge * 1.6 + seen.a * 0.10, 0.0, 1.0);
+      lit += mix(leftLight, rightLight, one) * shape * step(1.0 - wanted, one) * (1.0 - beatHere) * 5.0 * sparks;
+    }
+    float shown = whole * exp(-fade * vHigh);
+    gl_FragColor = vec4(lit * shown, seen.a * solid * shown);
+  }`;
+
+const BLACK = [0, 0, 0];
+
+// One dancer and her mirror image in the floor at height 0. `order` is the drawing order of the dancer; the mirror image is drawn before the floor, at order 1.
+export function buildDancer(parent, {order = 3} = {}) {
+  const geometry = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const buildBody = (renderOrder) => {
+    const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
+                      step_: {value: new THREE.Vector2()}, between: {value: 0}, isTurned: {value: 0}, body: {value: 1}, rim: {value: 1}, ghost: {value: 0}, sparks: {value: 0}, fade: {value: 0},
+                      blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
+                      ghostColour: {value: new THREE.Color()}};
+    const material = new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+                                               blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor});
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = renderOrder;
+    mesh.frustumCulled = false;
+    parent.add(mesh);
+    return mesh;
+  };
+  const standing = buildBody(order), mirrored = buildBody(1);
+  const layFrame = (uniforms, clip, frame, filmPlace, cellPlace) => {
+    const aSheet = clip.columns * clip.rows, inSheet = frame % aSheet;
+    uniforms[filmPlace].value = clip.sheetList[Math.floor(frame / aSheet)];
+    uniforms[cellPlace].value.set(inSheet % clip.columns, Math.floor(inSheet / clip.columns));
+  };
+
+  return {
+    hide() { standing.visible = false; mirrored.visible = false; },
+    // `clip` from loadDances and the `second` of it. `x`, `z`: where she stands; `lift`: how high above the floor. `high`: how high the clip's whole frame is in the world,
+    // `foot`: the share of the frame below her shoes. `body`: how much of the filmed picture is seen (0 leaves an outline), `rim`: the light on her edges,
+    // `ghost`: a copy of light, `sparks`: a body of sparks. `eye`: the camera, to which she always turns
+    show({clip, second, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, left = BLACK, right = BLACK,
+          top = BLACK, mirror = 0.4, whole = 1, seed = 0, eye}) {
+      const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1];
+      for (const mesh of [standing, mirrored]) {
+        const isMirror = mesh === mirrored, {uniforms} = mesh.material;
+        mesh.visible = whole > 0.002 && (!isMirror || mirror > 0.002);
+        if (!mesh.visible) continue;
+        layFrame(uniforms, clip, frame, "film", "cell");
+        layFrame(uniforms, clip, Math.min(frame + 1, clip.frames - 1), "nextFilm", "nextCell");
+        uniforms.between.value = isSoft ? place - frame : 0;
+        uniforms.grid.value.set(clip.columns, clip.rows);
+        uniforms.step_.value.set(1 / clip.size[0], 1 / clip.size[1]);
+        uniforms.isTurned.value = isTurned ? 1 : 0;
+        uniforms.body.value = body;
+        uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks;      // a dark body too hides what is behind it; a copy of light and a body of sparks do not
+        uniforms.rim.value = rim;
+        uniforms.ghost.value = ghost;
+        uniforms.sparks.value = sparks;
+        uniforms.seed.value = seed;
+        uniforms.leftLight.value.setRGB(...left);
+        uniforms.rightLight.value.setRGB(...right);
+        uniforms.topLight.value.setRGB(...top);
+        uniforms.ghostColour.value.setRGB(...ghostColour);
+        uniforms.whole.value = whole * (isMirror ? mirror : 1);
+        uniforms.fade.value = isMirror ? 1.6 : 0;             // the mirror image gets weaker with its height
+        uniforms.blur.value = isMirror ? 1.6 : -0.4;          // and it is a little soft, as in a wet floor
+        mesh.position.set(x, (isMirror ? 1 : -1) * foot * high + (isMirror ? -lift : lift), z);
+        mesh.scale.set(wide, isMirror ? -high : high, 1);
+        mesh.rotation.y = Math.atan2(eye.x - x, eye.z - z);
+      }
+    },
+  };
+}
