@@ -17,7 +17,7 @@ const SHOT_DICT = {
              tall: [{rest: [0.5, 0.5, 1], push: 0.1}, {rest: [0.42, 0.5, 1.15], push: 0.08, slide: 0.12}]},
   hero: showLiving("h3-face", {isTopHeld: true, viewList: [{rest: [0.5, 1, 1.0], push: 0.1}], tall: [{rest: [0.5, 1, 1.0], push: 0.07}]}),
   // she waits in the dark, and the camera flies from her back to her face
-  stand: showOnce("h3-stand", 4.7, 0.1, {shake: 0.001, fog: 0.15, dust: 0.2}),
+  stand: showOnce("h3-stand-calm", 4.7, 0.1, {isTopHeld: true, shake: 0.001, fog: 0.1, dust: 0.15, lamp: 0, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // the left pedal is down at second 0.19 and at 3.98, eight strokes: one stroke for each beat, one on every second beat where it is quiet
   climb: showFront("h3-climb", {play: {path: [[0, 0.19], [8, 3.98]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.49, 1, 1.02], push: 0.05}, {rest: [0.49, 1, 1.4], push: 0.08}],
                                 tall: [{rest: [0.49, 1, 1.0], push: 0.05}, {rest: [0.49, 1, 1.2], push: 0.07}]}),
@@ -33,7 +33,7 @@ const SHOT_DICT = {
   roaring: showRoar("h3-roar", {play: {path: [[0, 1.08], [10, 4.63]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
                                 tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.06}]}),
   // the clip shows her lower her arms: backwards she throws them up over the valley. The wide view is near enough to leave a mark on the bicycle's front tube out
-  winning: showOnce("h3-top", 2.9, 0.1, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.1], push: 0.03}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  winning: showOnce("h3-top", 2.9, 0.1, {isTopHeld: true, shake: 0.002, lamp: 0.3, viewList: [{rest: [0.5, 1, 1.1], push: 0.03}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
 export async function buildPasslamps({renderer, song}) {
