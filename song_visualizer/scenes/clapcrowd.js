@@ -7,15 +7,15 @@ import {clamp, findBeatShare, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 
 const FRAME_HIGH = 2.32;           // how high the clip's whole frame is in the hall, so that she is about 1.75 high
-const FOOT = 0.105;                // the share of the frame below her shoes, read off the clips
+const FOOT = 0.112;                // the share of the frame below her shoes, read off the clips
 const DANCERS = 46;                // the most that are seen at once
 
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
 const MOVE_DICT = {
-  groove: {clip: "grandma-dances", from: 0.62, to: 1.38, beats: 2},
-  wide: {clip: "grandma-dances", from: 0.88, to: 2.92, beats: 4},
-  small: {clip: "grandma-dances", from: 3.21, to: 3.96, beats: 2},
-  sway: {clip: "grandma-dances", from: 3.96, to: 4.75, beats: 4, isBack: true},
+  groove: {clip: "eva-dances", from: 1.458, to: 2.125, beats: 2},
+  wide: {clip: "eva-dances", from: 0.708, to: 3.458, beats: 8},
+  small: {clip: "eva-dances", from: 3.417, to: 4.25, beats: 2},
+  sway: {clip: "eva-dances", from: 4.42, to: 5.1, beats: 4, isBack: true},
 };
 
 // left light, right light, light from above, the tubes from low to high, the haze

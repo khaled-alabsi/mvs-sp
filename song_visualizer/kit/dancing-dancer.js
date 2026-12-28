@@ -56,6 +56,10 @@ const FRAGMENT = `
     vec3 grey = vec3(dot(seen.rgb, vec3(0.3, 0.59, 0.11)));
     vec3 lit = seen.rgb * body * (vec3(0.55) + 0.45 * (leftLight * (1.0 - vAt.x) + rightLight * vAt.x) * 1.6);
     lit += (leftLight * left + rightLight * right + topLight * top * 0.7) * seen.a * rim * (0.45 + grey * 1.3);
+    // a soft light that reaches further in, so that dark clothes keep the roundness of the body; the cloth's own folds show in it
+    float wideLeft = 0.0, wideRight = 0.0;
+    for (int n = 1; n <= 4; n++) { vec2 reach = near_ * (4.0 + 5.0 * float(n)); wideLeft += 1.0 - cover(p - reach); wideRight += 1.0 - cover(p + reach); }
+    lit += (leftLight * wideLeft + rightLight * wideRight) * 0.25 * seen.a * rim * solid * (0.05 + sqrt(max(grey, vec3(0.0))) * 0.55);
 
     // a copy made of light: its edge shines, its inside is thin
     float edge = seen.a * clamp(left + right + top * 0.5, 0.0, 1.0);
