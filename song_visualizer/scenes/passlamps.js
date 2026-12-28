@@ -15,7 +15,7 @@ const SHOT_DICT = {
   mountain: {place: "mountain-dark", lit: "mountain-lights", seats: [0.05, 0.92, 1], horizon: 0.1, vanish: 0.5, poseList: [], bounce: 0, shake: 0.004, dust: 0.2, fog: 0.2, lamp: 0.6,
              viewList: [{rest: [0.5, 0.5, 1.02], push: 0.12}, {rest: [0.42, 0.5, 1.35], push: 0.1, slide: 0.08, roll: 0.02}, {rest: [0.58, 0.56, 1.3], push: 0.1, slide: -0.08, roll: -0.02}],
              tall: [{rest: [0.5, 0.5, 1], push: 0.1}, {rest: [0.42, 0.5, 1.15], push: 0.08, slide: 0.12}]},
-  hero: showLiving("h3-face"),
+  hero: showLiving("h3-face", {isTopHeld: true, viewList: [{rest: [0.5, 1, 1.0], push: 0.1}], tall: [{rest: [0.5, 1, 1.0], push: 0.07}]}),
   // she waits in the dark, and the camera flies from her back to her face
   stand: showOnce("h3-stand", 4.7, 0.1, {shake: 0.001, fog: 0.15, dust: 0.2}),
   // the left pedal is down at second 0.19 and at 3.98, eight strokes: one stroke for each beat, one on every second beat where it is quiet
@@ -26,8 +26,9 @@ const SHOT_DICT = {
                              tall: [{rest: [0.49, 1, 1.0], push: 0.07}, {rest: [0.49, 1, 1.15], push: 0.05}]}),
   // three slow heavy strokes: a foot is down at second 0.2, 1.58, 2.92 and 4.17, on every second beat
   legs: showAway("h3-legs", {play: {path: [[0, 0.2], [2, 1.58], [4, 2.92], [6, 4.17]], paces: [0.5, 1]}, viewList: [{rest: [0.5, 0.5, 1.03], push: 0.08}, {rest: [0.5, 0.5, 1.25], push: 0.08, roll: 0.03}], tall: [{rest: [0.5, 0.5, 1], push: 0.06}]}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
+  // her forehead sinks slowly, so each shot plays much of the clip
+  facealive: showFace("h3-face", {isTopHeld: true, play: {path: [[0, 0], [1, 3.2]], isWhole: true, isSoft: true}, viewList: [{rest: [0.5, 1, 1.02], push: 0.12}, {rest: [0.5, 1, 1.3], push: 0.12}], tall: [{rest: [0.5, 1, 1.0], push: 0.08}, {rest: [0.5, 1, 1.12], push: 0.08}]}),
+  facerage: showStare("h3-face", {isTopHeld: true, play: {path: [[0, 1.2], [1, 4.7]], isWhole: true, isSoft: true}, viewList: [{rest: [0.5, 1, 1.04], push: 0.25}], tall: [{rest: [0.5, 1, 1.0], push: 0.13}]}),
   // her mouth is wide open from second 1 on, a knee comes up ten times until 4.63
   roaring: showRoar("h3-roar", {play: {path: [[0, 1.08], [10, 4.63]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.08}, {rest: [0.5, 1, 1.3], push: 0.08}],
                                 tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.15], push: 0.06}]}),
@@ -65,7 +66,7 @@ export async function buildPasslamps({renderer, song}) {
   fill(at.low5, at.drop6, 99, ["away"]);
   fill(at.drop6, at.low6, 3, ["mountain", "climb", "road", "roaring", "legs", "rush", "away"]);
   fill(at.low6, at.dark, 8, ["facealive", "climb"]);
-  fill(at.dark, at.drop7, 99, ["facerage"]);
+  fill(at.dark, at.drop7, 6, ["mountain:0", "facerage"]);
   fill(at.drop7, at.low7, 3, ["roaring", "mountain", "climb", "road", "legs", "rush"]);
   fill(at.low7, at.drop8, 99, ["away"]);
   fill(at.drop8, at.win, 3, ["climb", "mountain", "roaring", "rush", "legs"]);
