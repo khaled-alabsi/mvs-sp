@@ -22,17 +22,16 @@ const SHOT_DICT = {
   // each splash of a foot lies on a beat, on every second one in the quiet parts
   legs: showFront("h3-legs", {shake: 0.009, play: {path: [[0, 1.125], [1, 1.875], [2, 2.625], [3, 3.375], [4, 4.0], [5, 4.75]], paces: [0.5, 1]}}),
   // she pulls the laces of her shoe tight, then she puts her hands on her knees and gets up;
-  // after 2.7 seconds of the clip her head leaves the picture and a maker's mark shows on her shorts
-  tying: showOnce("h3-laces", 0, 1.5, {shake: 0.001}),
-  rising: showOnce("h3-laces", 1.5, 2.65, {isTopHeld: true, shake: 0.003, viewList: [{rest: [0.5, 1, 1], push: 0.05}], tall: [{rest: [0.5, 1, 1], push: 0.03}]}),
+  // the camera rises with her, and her hair touches the upper edge on the way: the view keeps the top of the clip
+  tying: showOnce("h3-laces-2", 0, 1.6, {shake: 0.001}),
+  rising: showOnce("h3-laces-2", 1.6, 4.7, {isTopHeld: true, shake: 0.003, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // her run gets slow, and the camera flies all the way round her
   circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // she looks at us without a smile, and from the third second on she smiles; between the two she shakes her head, which doubles her eyes when it is played slowly
   facealive: showFace("h3-face", {play: {path: [[0, 3.85], [1, 4.75]], isWhole: true, isSoft: true}}),
   facerage: showStare("h3-face", {play: {path: [[0, 0.6], [1, 2.4]], isWhole: true, isSoft: true}}),
-  // her steps get quicker through the clip, so each one is laid on its own beat;
-  // the clip shows a maker's mark on her shorts below 82% of its height: every view keeps the upper 80% alone
-  roaring: showRoar("h3-shout", {play: {path: [[0, 0.56], [1, 1.31], [2, 2.06], [3, 2.69], [4, 3.31], [5, 3.87], [6, 4.37]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.26], push: 0.08}], tall: [{rest: [0.5, 1, 1.26], push: 0.05}]}),
+  // she shouts while she runs: her steps get quicker through the clip, so each one is laid on its own half beat, on a whole one in the quiet parts
+  roaring: showRoar("h3-shout-2", {play: {path: [[0, 0.52], [1, 1.02], [2, 1.52], [3, 2.02], [4, 2.52], [5, 3.0], [6, 3.46], [7, 3.88], [8, 4.33]], paces: [1, 2]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.06], push: 0.1}], tall: [{rest: [0.5, 1, 1.02], push: 0.05}]}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
