@@ -10,14 +10,15 @@ import {SCENE_DICT} from "../kit/seasteps-scenes.js";
 
 // Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
 const {lane: street, rush} = showLane({place: "lane-dark", lit: "lane-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
-const {lane: sea, floor} = showLane({place: "sea-dark", lit: "sea-lights", seats: [0.12, 0.7, 1], horizon: 0.6, vanish: 0.5, dust: 0.25, fog: 0.25, lamp: 0.7},
+const {lane: sea, floor} = showLane({place: "sea-dark", lit: "sea-lights", seats: [0.12, 0.7, 1], curtain: 0.3, horizon: 0.6, vanish: 0.5, dust: 0.25, fog: 0.25, lamp: 0.7},
                                     {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.55, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.5, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                             tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]},
-                                     floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
+                                     floor: {paintGlow: 0.35, paintSpot: [1.3, 1.2, 0.9], viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
 const SHOT_DICT = {
   street, sea, rush: {...rush, way: 0.7}, floor,
   // a boot lands on every beat; in the loud parts three steps fall on two beats, since a march at twice its speed looks like an old silent film
-  walk: showFront("h3-walk", {play: {path: [[0, 0.5], [1, 1.25], [2, 1.92], [3, 2.5], [4, 3.17], [5, 3.83], [6, 4.42]], paces: [1, 1.5]}}),
+  walk: showFront("h3-walk", {play: {path: [[0, 0.5], [1, 1.25], [2, 1.92], [3, 2.5], [4, 3.17], [5, 3.83], [6, 4.42]], paces: [1, 1.5]}, isTopHeld: true,      // her hair comes near the upper edge as she walks
+                                viewList: [{rest: [0.5, 1, 1.01], push: 0.03}, {rest: [0.5, 1, 1.3], push: 0.04}], tall: [{rest: [0.5, 1, 1], push: 0.03}, {rest: [0.5, 1, 1.15], push: 0.04}]}),
   away: showAway("h3-away", {play: {path: [[0, 0.42], [1, 1.04], [2, 1.67], [3, 2.33], [4, 3.0], [5, 3.63], [6, 4.29]], paces: [1, 1.5]}}),
   // a boot stomps on every second beat, and in the loud parts on every beat
   boots: showFront("h3-boots", {shake: 0.01, play: {path: [[0, 0.6], [2, 1.92], [4, 3.33], [6, 4.75]], paces: [1, 2]}}),
