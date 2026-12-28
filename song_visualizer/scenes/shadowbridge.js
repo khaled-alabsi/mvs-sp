@@ -12,7 +12,7 @@ import {SCENE_DICT} from "../kit/shadowbridge-scenes.js";
 const {lane, rush, floor} = showLane({place: "bridge-dark", lit: "bridge-lights", seats: [0, 1, 1], depth: [0.75, 0.03], horizon: 0.42, vanish: 0.5, dust: 0.35, fog: 0.25, lamp: 0.6});
 const SHOT_DICT = {
   bridge: lane, rush, floor,
-  hero: showLiving("h3-face"),
+  hero: showLiving("h3-face", {isTopHeld: true, viewList: [{rest: [0.5, 1, 1.0], push: 0.1}], tall: [{rest: [0.5, 1, 1.0], push: 0.07}]}),
   // twelve heavy steps: a foot lands on every beat, on every second one where the song is quiet
   front: showFront("h3-front", {play: {path: [[0, 0.1], [12, 4.45]], paces: [0.5, 1]}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.4], push: 0.08}], tall: [{rest: [0.5, 1, 1.0], push: 0.05}, {rest: [0.5, 1, 1.2], push: 0.07}]}),
   // eight steps
@@ -25,9 +25,10 @@ const SHOT_DICT = {
   sitting: showOnce("h3-sit", 4.7, 3.3, {shake: 0.001, fog: 0.15}),
   waking: showOnce("h3-sit", 3.3, 0.1, {viewList: [{rest: [0.5, 0.56, 1.2], push: 0.14}], tall: [{rest: [0.5, 0.54, 1.08], push: 0.1}]}),
   // both ends of the lace are pulled tight on the second beat
-  laces: showOnce("h3-laces", 0.2, 3.0, {play: {path: [[0, 0.2], [1, 1.2], [4, 3.0]], isWhole: true}, shake: 0.004}),
-  facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
+  laces: showOnce("h3-laces", 0.4, 3.0, {play: {path: [[0, 0.4], [1, 1.25], [4, 3.0]], isWhole: true}, shake: 0.004, lamp: 0.2}),
+  // his forehead sinks only a little, so each shot plays much of the clip
+  facealive: showFace("h3-face", {isTopHeld: true, play: {path: [[0, 0], [1, 3.2]], isWhole: true, isSoft: true}, viewList: [{rest: [0.5, 1, 1.02], push: 0.12}, {rest: [0.5, 1, 1.3], push: 0.12}], tall: [{rest: [0.5, 1, 1.0], push: 0.08}, {rest: [0.5, 1, 1.12], push: 0.08}]}),
+  facerage: showStare("h3-face", {isTopHeld: true, play: {path: [[0, 1.2], [1, 4.7]], isWhole: true, isSoft: true}, viewList: [{rest: [0.5, 1, 1.04], push: 0.25}], tall: [{rest: [0.5, 1, 1.0], push: 0.13}]}),
   roaring: showRoar("h3-roar"),
   beside: showOnce("h3-beside", 0, 4.6, {dust: 0.25, fog: 0.1, shake: 0.001}),
 };
