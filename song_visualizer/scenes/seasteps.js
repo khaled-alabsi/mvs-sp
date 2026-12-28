@@ -22,8 +22,8 @@ const SHOT_DICT = {
   // a boot stomps on every second beat, and in the loud parts on every beat
   boots: showFront("h3-boots", {shake: 0.01, play: {path: [[0, 0.6], [2, 1.92], [4, 3.33], [6, 4.75]], paces: [1, 2]}}),
   // she hangs over her knees and breathes, then she pushes herself up
-  bent: showOnce("h3-rest", 0, 1.9, {shake: 0.001, fog: 0.15}),
-  rising: showOnce("h3-rest", 1.9, 4.7, {shake: 0.003, fog: 0.15}),
+  bent: showOnce("h3-rest", 0, 2.4, {shake: 0.001, fog: 0.15}),
+  rising: showOnce("h3-rest", 2.4, 4.75, {shake: 0.003, fog: 0.15}),
   // she breathes in, then she lowers her forehead and stares at us; every view keeps the upper 85% of the clip, a fold shows on her shirt below
   facealive: showFace("h3-face", {play: {path: [[0, 0.1], [1, 2.3]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.18], push: 0.05}], tall: [{rest: [0.5, 1, 1.18], push: 0.03}]}),
   facerage: showStare("h3-face", {play: {path: [[0, 2.4], [1, 4.7]], isWhole: true, isSoft: true}, isTopHeld: true, viewList: [{rest: [0.5, 1, 1.18], push: 0.08}], tall: [{rest: [0.5, 1, 1.18], push: 0.05}]}),

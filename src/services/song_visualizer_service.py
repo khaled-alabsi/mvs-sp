@@ -317,6 +317,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                              "land on the beat and the light tubes play the song; at the end she stands on the roof with both arms up, when the sun comes out"),
                ("nightlanes", "a sport film of real looking photos and short moving scenes, a big strong swimmer is alone in an old swimming hall at night, her strokes land on the beat and "
                               "the lamps on the floor of the pool play the song; she hangs at the edge and goes on, and at the end she stands in the first morning light"),
+               ("seasteps", "a sport film of real looking photos and short moving scenes, a big heavy woman marches in loud red boots down the street of a fishing village, a boot lands on every "
+                            "beat and the lamps over the doors play the song; she stops to breathe once, and at the end she stands at the sea at sunrise"),
                ("clapcrowd", "a dancing video, a woman in black dances on the beat in a dark hall of light tubes that play the song, her moves are looped, multiplied and drawn in light; in "
                              "the breakdown she is made of sparks, and at the end a whole crowd of her dances as one"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
