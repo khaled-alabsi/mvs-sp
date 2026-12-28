@@ -54,7 +54,7 @@ export async function buildShadowbridge({renderer, song}) {
   fill(at.drop5, at.still, 4, ["rush", "front", "bridge", "facerage", "away", "bridge"]);
   // "Is he still behind you?" "No" "He's walking beside me now"
   fill(at.still, at.ask, 99, ["wall"]);
-  fill(at.ask, at.drop6, 16, ["beside", "facealive"]);
+  fill(at.ask, at.drop6, 16, ["beside", "facealive/8", "away/8"]);
   fill(at.drop6, at.drop7, 4, ["front:0", "bridge", "roaring", "rush", "giant/6", "away", "bridge"]);
   fill(at.drop7, at.gap, 3, ["roaring", "bridge", "front", "rush", "away", "bridge"]);
   fill(at.gap, at.drop8, 99, ["facerage"]);
