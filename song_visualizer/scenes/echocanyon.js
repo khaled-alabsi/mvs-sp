@@ -18,8 +18,9 @@ const CURTAINS = 5;
 const MOVE_DICT = {
   clap: {clip: "eva-clap", from: 3.50, to: 4.21, beats: 2},                    // both arms thrown wide to the side, then folded before the chest
   squat: {clip: "eva-clap", from: 0.71, to: 1.25, beats: 2, isBack: true},     // deep in the knees with the arms wide on the beat, then up to stand
-  reach: {clip: "eva-low", from: 0.4, to: 2.2, beats: 4},
-  sway: {clip: "eva-low", from: 2.4, to: 4.2, beats: 4},
+  reach: {clip: "eva-low", from: 0.33, to: 1.42, beats: 4, isBack: true},      // low on one knee with an arm stretched to the side, then the arms fall
+  wings: {clip: "eva-low", from: 2.25, to: 2.83, beats: 2, isBack: true},      // arms wide like wings, then both hands up beside the head
+  sway: {clip: "eva-low", from: 2.83, to: 3.62, beats: 4, isBack: true},       // knees soft, one hand before the mouth, the body sways
   rock: {clip: "eva-push", from: 1.2, to: 2.6, beats: 4},
   push: {clip: "eva-push", from: 2.8, to: 4.2, beats: 4},
   drift: {clip: "eva-waves", from: 1.5, to: 3.3, beats: 4},
