@@ -25,13 +25,13 @@ const MOVE_DICT = {
   knee: {clip: "eva-knee", from: 1.54, to: 2.46, beats: 4, isBack: true},
   throw: {clip: "eva-knee", from: 3.17, to: 4.21, beats: 4, isBack: true},
   whirl: {clip: "eva-turn", from: 0.25, to: 1.21, beats: 4, isBack: true},
-  open: {clip: "eva-open", from: 0.17, to: 0.96, beats: 4, isBack: true},
-  lift: {clip: "eva-open", from: 2.25, to: 2.79, beats: 2},
+  open: {clip: "eva-open", from: 3.71, to: 4.79, beats: 4, isBack: true},
+  lift: {clip: "eva-open", from: 0.96, to: 1.92, beats: 4, isBack: true},
   hips: {clip: "eva-hips", from: 0.12, to: 1.08, beats: 4, isBack: true},
   toss: {clip: "eva-hips", from: 2.08, to: 3.08, beats: 4, isBack: true},
   bounce: {clip: "eva-sway", from: 1.50, to: 2.50, beats: 4, isBack: true},
   side: {clip: "eva-sway", from: 2.71, to: 3.71, beats: 4, isBack: true},
-  // the seconds of the next five are guesses until their clips are filmed and measured
+  // the seconds below are guesses until their clips are filmed and measured
   strut: {clip: "eva-stroll", from: 0.4, to: 1.4, beats: 4, isBack: true},
   step: {clip: "eva-stroll", from: 2.6, to: 3.4, beats: 2},
   roll: {clip: "eva-arms", from: 0.4, to: 1.2, beats: 4, isBack: true},
