@@ -5,15 +5,16 @@
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {buildShow, findTurns, showAway, showFace, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {LAMP_DICT} from "../kit/tentower-lamps.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/tentower-pictures.js";
 import {SCENE_DICT} from "../kit/tentower-scenes.js";
 
 // Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here. The name lies on the water
-const {lane: pool, floor} = showLane({place: "pool-dark", lit: "pool-lights", seats: [0.05, 0.62, 1], horizon: 0.62, vanish: 0.5, dust: 0.15, fog: 0.05, lamp: 0.7},
+const {lane: pool, floor} = showLane({place: "pool-dark", lit: "pool-lights", lamps: LAMP_DICT["pool-lights"], fan: 0.82, seats: [0.05, 0.55, 1], horizon: 0.62, vanish: 0.5, dust: 0.15, fog: 0.05, lamp: 0.7},
                               {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.22}, {rest: [0.5, 0.5, 1.5], push: 0.26, roll: 0.04}, {rest: [0.44, 0.5, 1.25], push: 0.16, slide: 0.05, roll: -0.04}],
                                       tall: [{rest: [0.5, 0.5, 1], push: 0.18}, {rest: [0.5, 0.5, 1.3], push: 0.2, roll: 0.03}]},
                                floor: {viewList: [{rest: [0.5, 0.5, 1.05], push: 0.05}], tall: [{rest: [0.5, 0.5, 1], push: 0.04}]}});
-const {lane: stand} = showLane({place: "stand-dark", lit: "stand-lights", seats: [0.23, 0.6, 1], horizon: 0.35, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.7},
+const {lane: stand} = showLane({place: "stand-dark", lit: "stand-lights", lamps: LAMP_DICT["stand-lights"], seats: [0.23, 0.6, 1], horizon: 0.35, vanish: 0.5, dust: 0.25, fog: 0.15, lamp: 0.7},
                                {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.36, 0.45, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.45, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                        tall: [{rest: [0.3, 0.5, 1], push: 0.12}, {rest: [0.3, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
@@ -21,8 +22,6 @@ const SHOT_DICT = {
   // from behind, up the stairs: a foot is lifted highest on every beat, in the loud parts three on two beats
   climb: showAway("h3-rise", {play: {path: [[0, 0.54], [1, 1.27], [2, 1.96], [3, 2.58], [4, 3.25], [5, 3.96], [6, 4.62]], paces: [1, 1.5]}, isTopHeld: true, shake: 0.002,
                               viewList: [{rest: [0.5, 1, 1], push: 0.02}, {rest: [0.5, 1, 1.18], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
-  // the tall picture has room for one foot and the pool beside it
-  toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002, x: 0.3}),
   shaking: showOnce("h3-shake", 0, 2.4, {isTopHeld: true, shake: 0.001}),
   daring: showOnce("h3-shake", 2.7, 4.8, {isTopHeld: true, shake: 0.001}),
   // he swings his arms and is gone behind the edge
@@ -51,7 +50,7 @@ export async function buildTentower({renderer, song}) {
   fill(at.full, at.band, 4, ["climb/3", "stand/99"]);
   fill(at.band, at.verse1, 4, ["climb:1/3", "pool:1", "facealive", "stand:1", "climb:0"]);
   // "Ten metres up and the pool looks small", then "There's nothing under my two cold feet!"
-  fill(at.verse1, at.count1, 5, ["pool:0", "shaking", "toes", "stand"]);
+  fill(at.verse1, at.count1, 5, ["pool:0", "shaking", "facealive", "stand"]);
   // "Three! Two! Are you sure? Three! Two! Not at all!"
   fill(at.count1, at.chorus1, 4, ["facerage", "jump"]);
   fill(at.chorus1, at.riff, 4, ["fall/3", "splash", "pool/5", "climb/3", "stand/5", "jump", "fall:1/3", "splash/5"]);
@@ -64,7 +63,7 @@ export async function buildTentower({renderer, song}) {
   fill(at.solo, at.high, 4, ["stand:0", "climb/3", "pool:0/5", "stand:1"]);
   fill(at.high, at.toe, 3, ["jump", "fall", "splash", "pool:1", "climb:1", "stand:2", "fall:1"]);
   // "One toe over, two toes over, close your eyes, open your eyes", only a guitar and the voice, and "Jump!"
-  fill(at.toe, at.leap, 5, ["toes", "shaking", "facerage"]);
+  fill(at.toe, at.leap, 5, ["circle", "shaking", "facerage"]);
   fill(at.leap, at.chorus3, 4, ["jump", "fall/3", "splash/99"]);
   fill(at.chorus3, at.last, 3, ["stand:2", "pool", "climb", "stand", "jump", "fall", "splash", "pool:1"]);
   fill(at.last, at.out, 3, ["pool", "jump", "fall", "splash", "stand", "climb:1"]);

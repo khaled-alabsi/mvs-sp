@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import {buildAir} from "./sportfilm-air.js";
 import {buildAthlete} from "./sportfilm-athlete.js";
+import {buildLampLight} from "./sportfilm-lamps.js";
 import {BARS, buildPlace} from "./sportfilm-place.js";
 import {buildMovingScene, findSceneTime} from "./sportfilm-scene.js";
 import {PICTURE_SHAPE, buildViewUniforms} from "./sportfilm-view.js";
@@ -76,6 +77,7 @@ function readBeams(song, t) {
 //   viewList                          the views to choose from, each {rest: [x, y, closeness], push, slide, roll}; `tall` in its place for a tall frame
 //   dust, fog, sand, beams, light     how much of each is in the air
 //   lit, seats                        the same photo with a light on every seat, and [lowest row, highest row, how much they shine]: the seats are the equalizer
+//   lamps                             the lamps `lit` shows, from find_lamps.py: each one burns whole with its own sound. Give it whenever the lights are single lamps
 //   curtain                           the lights are a sky: how softly each part of it fades out upwards, in shares of its height (0.3 for northern lights)
 //   fan                               the lights lie in rows up a hill that would meet in a point over `vanish`, so high above the picture's bottom: each sound climbs its own rows
 //   isLanes                           the lights are the lines of a track that run to one point: each line is a sound, and its light shoots towards us
@@ -105,6 +107,7 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
   stage.scene.add(place, moving, athlete, air);
   const beatList = song.buildPulse().map((beat) => beat.t), fastList = song.findFastBeats();
   const poseDict = Object.fromEntries(Object.entries(shotDict).map(([name, shot]) => [name, ((isTall ? shot.tallPoseList : null) ?? shot.poseList ?? []).map((pose) => ({...pose, ...bodyDict[pose.name], size: (pose.size ?? 1) * (isTall ? shot.tallSize ?? 1 : 1)}))]));
+  const lampDict = Object.fromEntries(Object.entries(shotDict).filter(([, shot]) => shot.lamps).map(([name, shot]) => [name, buildLampLight(shot.lamps, shot)]));
 
   // `cut`: {name, from, to, view, storm, light}; `extra` is what the scene adds at this moment
   return {isTall, beatList, show(t, now, cut, {flash = 0, paint = 0, dim = 1, storm = 0, slow = 0, full = 0} = {}) {
@@ -139,7 +142,9 @@ export function buildFilm({renderer, song, shotDict, placeDict, bodyDict, moving
     const paced = play.paces ? countPacedBeats(fastList, fromBeat, passed, play.paces) : {count: passed, pace: 1};
     moving.show({scene, second: scene ? findSceneTime(play, paced.count, filmTime - cut.from, Math.max(1, nextBeat - fromBeat)) : 0, isSoft: play.isSoft || paced.pace < 1, light: lit, kick: strike * (shot.lamp ?? 1), tint: shot.tint});
     place.visible = !scene;
-    if (!scene) place.show({picture: placeDict[(isTall ? shot.tallPlace : null) ?? shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], seats: shot.seats, isLanes: shot.isLanes, curtain: shot.curtain, fan: shot.fan, stairs: shot.stairs, depth: shot.depth, full, barList: shot.beams || shot.seats ? readBeams(song, t) : null, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
+    const barList = !scene && (shot.beams || shot.seats) ? readBeams(song, t) : null, lampLight = scene ? null : lampDict[cut.name];
+    if (lampLight) lampLight.show(barList, full);
+    if (!scene) place.show({picture: placeDict[(isTall ? shot.tallPlace : null) ?? shot.place], t, ...going, walker: shot.walker, turned, walkerBob: shot.walker ? lift : 0, litPicture: placeDict[shot.lit], lampLight: lampLight?.picture, seats: shot.seats, isLanes: shot.isLanes, curtain: shot.curtain, fan: shot.fan, stairs: shot.stairs, depth: shot.depth, full, barList, beams: (shot.beams ?? 0) * dim, lamp: strike * (shot.lamp ?? 1), light: lit, foot: shot.spot ? [...shot.spot, shot.shadeWide ?? 0.12] : null,
                 shade: (shot.shade ?? 0) * (1 - lift * 14), paint, paintSpot: (isTall ? shot.tallPaintSpot : null) ?? shot.paintSpot, paintGlow: shot.paintGlow});
     athlete.show({pose, before, since: Math.min(sinceBeats * step, 9), way: POSE_SMEAR[going.travel], spot: shot.spot ?? [0.5, 0.5], bob: lift, lean: (shot.lean ?? 0) * Math.sin(Math.PI * 2 * beatShare / 2), breath: (shot.breath ?? 0.3) * (0.5 - 0.5 * Math.cos(t * 2.4)),
                   edge: 0.18 + strike * 1.25 + storm * 0.4, light: lit * (shot.bodyLight ?? 1)});

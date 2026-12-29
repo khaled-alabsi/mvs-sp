@@ -273,6 +273,30 @@ def test_a_clip_played_once_is_sharp_when_its_film_asks_for_it_defect():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_each_lamp_of_a_place_burns_whole_with_its_own_sound_defect():
+    # Defect: the light of the song lay in straight stripes over a swimming pool, so a stripe's edge cut lamps into a lit half and a dark one.
+    # Fix: a point on a lamp takes all its light from that lamp, whose one sound lights it whole or leaves it dark.
+    lamps_path = config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "sportfilm-lamps.js"
+    lamps_text = lamps_path.read_text(encoding="utf-8").replace('import * as THREE from "three";', "const THREE = {DataTexture: class { constructor(light) { this.light = light; } }};")
+    loud_list, silent_list = _run_in_node(lamps_text + """
+        // each lamp is as wide as two sounds; the third sound, the one of the first lamp's middle, is the only loud one
+        const lampList = [[0.35, 0.5, 0.05, 0.08], [0.6, 0.5, 0.05, 0.08]];
+        const {picture, show} = buildLampLight(lampList, {seats: [0, 1]});
+        show([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+        const listLights = ([x, y, halfWide, halfHigh]) => {
+          const lightSet = new Set();
+          for (let point = 0; point < WIDE * HIGH; point++) {
+            const across = ((point % WIDE) + 0.5) / WIDE, up = (Math.floor(point / WIDE) + 0.5) / HIGH;
+            if (Math.hypot((across - x) / halfWide, (up - y) / halfHigh) <= 1) lightSet.add(picture.light[point * 4]);
+          }
+          return [...lightSet];
+        };
+        console.log(JSON.stringify(lampList.map(listLights)));""")
+    assert loud_list == [255]
+    assert silent_list == [0]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
     # Defect: a boxer's film was drawn whole with 14 black shots, since her three still pictures were never packed and nothing said so.
     # Fix: the film names each shot whose picture or moving scene it does not have, and is not drawn.
