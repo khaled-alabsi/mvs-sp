@@ -340,7 +340,7 @@ const PART_LIST = [
     {eye: "whole", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "swing", late: number * 0.5}))}]},
   {from: 208, colours: "white", lights: 0.2, sheet: 0, shots: [      // great moment 2: time nearly stands still, and she is made of level lines of laser light
     {eye: "round", lay: () => one({move: "kick", pace: 0.25, isSoft: true, body: 0.0, rim: 0.08, slices: 1})},
-    {eye: "near", lay: ({share}) => one({move: "hair", pace: 0.25, isSoft: true, body: share * 0.25, rim: 0.1 + share * 0.3, slices: 1 - share * 0.4})}]},
+    {eye: "near", lay: ({share}) => one({move: "hair", pace: 0.25, late: 4, isSoft: true, body: share * 0.25, rim: 0.1 + share * 0.3, slices: 1 - share * 0.4})}]},
   {from: 224, colours: "ember", lights: 1.3, sheet: 0.95, sheetHigh: 2.35, shots: [
     {eye: "low", lay: ({isTall}) => file(isTall ? 6 : 6, (number) => ({move: "knee", x: number % 2 ? 0.42 : -0.42, late: number * 0.5}))},
     {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: "lean", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},

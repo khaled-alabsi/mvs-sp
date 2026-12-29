@@ -97,8 +97,10 @@ const FRAGMENT = `
 
     // a body cut into thin level lines of laser light that climb; each line bends a little with the folds of the cloth, so the body stays round
     if (slices > 0.001) {
-      float line = p.y / step_.y / 15.0 - seed * 0.8 + grey.r * 0.9, near = abs(fract(line) - 0.5), fine = fwidth(line);
-      lit += mix(leftLight, rightLight, 0.5 + 0.5 * sin(floor(line) * 1.7)) * smoothstep(0.10 + fine, 0.10 - fine, near) * seen.a * (0.55 + grey * 1.6 + edge * 1.2) * slices * 1.5;
+      float line = p.y / step_.y / 10.0 - seed * 0.8 + grey.r * 1.3, near = abs(fract(line) - 0.5), fine = fwidth(line);
+      // the shadows of the face and of the folds stay dark in the lines, whatever the clothes are made of
+      float shape = smoothstep(0.10, 0.75, grey.r), thick = 0.05 + 0.13 * shape;
+      lit += mix(leftLight, rightLight, 0.5 + 0.5 * sin(floor(line) * 1.7)) * smoothstep(thick + fine, thick - fine, near) * seen.a * (0.12 + shape * 1.25 + edge * 0.7) * slices * 1.4;
     }
     // one laser line that runs round the body at a height
     if (scan > 0.001) {
