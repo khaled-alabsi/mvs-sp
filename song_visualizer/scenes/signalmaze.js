@@ -115,14 +115,14 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 }
 `;
 
-// The eye looks up and to the left of the goal, into the shell, and comes close to it, or half the picture would be empty mist
+// The eye looks far up and to the left of the goal, into the shell, and comes close to it: with the goal in the middle half the picture is empty mist
 const GAZE_LIST = [[-0.23, 0.18], [-0.28, 0.15], [-0.21, 0.21], [-0.26, 0.18], [-0.24, 0.15]];
 
 export function buildSignalmaze(parts) {
   const {x: width, y: height} = parts.renderer.getSize(new THREE.Vector2()), isTall = height > width;
-  const worlds = CIRCLES[parts.study ?? "b12"].map((world, place) => ({...world, sideways: GAZE_LIST[place][0], lift: GAZE_LIST[place][1] + (isTall ? 0.26 : 0.06), lens: isTall ? 0.85 : 0.74}));
+  const worlds = CIRCLES[parts.study ?? "b12"].map((world, place) => ({...world, sideways: GAZE_LIST[place][0], lift: GAZE_LIST[place][1] + (isTall ? 0.38 : 0.26), lens: isTall ? 0.74 : 0.60}));
   return buildFoldScene({...parts, study: null}, {
-    worlds, hours: HOURS, pace: 1.4, hasWholeBodies: true, numbers: ["tuned", "glassy", "flooded", "lost"], glsl: MAZE,
+    worlds, hours: HOURS, pace: 2, hasWholeBodies: true, numbers: ["tuned", "glassy", "flooded", "lost"], glsl: MAZE,
     steer: ({over, woken}) => ({tuned: over[0], glassy: over[1], flooded: over[2], lost: 1 - woken}),
   });
 }
