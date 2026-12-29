@@ -87,7 +87,9 @@ const FRAGMENT = `
     // read from a small, soft copy of the outline whose points are wider than the steps between the readings, so that no stripes show
     float wideLeft = 0.0, wideRight = 0.0;
     for (int n = 1; n <= 7; n++) { vec2 reach = near_ * (1.0 + 3.6 * float(n)); wideLeft += 1.0 - softCover(p - reach); wideRight += 1.0 - softCover(p + reach); }
-    lit += (leftLight * wideLeft + rightLight * wideRight) / 7.0 * seen.a * rim * solid * (0.05 + sqrt(max(grey, vec3(0.0))) * 0.55);
+    // and it takes on the colour of the cloth: a narrow leg lies in it from both sides, and red trousers would turn grey in a blue light
+    vec3 cloth = mix(vec3(1.0), min((seen.rgb + 0.03) / (grey + 0.03), vec3(2.2)), 0.8);
+    lit += (leftLight * wideLeft + rightLight * wideRight + 0.25 * (leftLight.g + rightLight.b) * (wideLeft + wideRight)) / 7.0 * cloth * seen.a * rim * solid * (0.05 + sqrt(max(grey, vec3(0.0))) * 0.55) * 0.8;
 
     // a copy made of light: its edge shines, its inside is thin
     float edge = seen.a * clamp(left + right + top * 0.5, 0.0, 1.0);
