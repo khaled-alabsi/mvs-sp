@@ -20,8 +20,8 @@ const PIVOT = new THREE.Vector3(10.6, 2.6, -4.2), ARM_LONG = 9.4;
 
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
 const MOVE_DICT = {
-  point: {clip: "eva-point", from: 0.4, to: 2.4, beats: 4},
-  spin: {clip: "eva-point", from: 2.6, to: 4.4, beats: 4},
+  point: {clip: "eva-point", from: 0.46, to: 1.50, beats: 4, isBack: true},
+  spin: {clip: "eva-point", from: 3.29, to: 4.25, beats: 4, isBack: true},
   knee: {clip: "eva-knee", from: 0.12, to: 0.83, beats: 4, isBack: true},
   throw: {clip: "eva-knee", from: 2.38, to: 3.12, beats: 2},
   whirl: {clip: "eva-turn", from: 0.4, to: 2.2, beats: 4},
