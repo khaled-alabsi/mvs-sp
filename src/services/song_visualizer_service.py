@@ -322,7 +322,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("tentower", "a sport film of real looking photos and short moving scenes, a man of about fifty climbs a ten metre diving tower in the evening, is afraid and jumps all the same, "
                             "on the beat; the lamps in the pool and on the grandstand play the song, and at the end he stands in the water with both arms up"),
                ("clapcrowd", "a dancing video, a woman in black dances on the beat in a dark hall of light tubes that play the song, her moves are looped, multiplied and drawn in light; in "
-                             "the breakdown she is made of sparks, and at the end a whole crowd of her dances as one"))
+                             "the breakdown she is made of sparks, and at the end a whole crowd of her dances as one"),
+               ("laserflood", "a dancing video, a woman in orange, silver and yellow clothes dances on the beat in a flooded concrete basement; two banks of laser beams play the song, on a drop a "
+                              "flat sheet of laser light spreads over her like liquid, and in the breakdown she is made of level lines of light"))
 SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long

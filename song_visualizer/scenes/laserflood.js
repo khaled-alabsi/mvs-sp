@@ -24,8 +24,8 @@ const MOVE_DICT = {
   swing: {clip: "eva-stance", from: 0.17, to: 0.96, beats: 4, isBack: true},
   low: {clip: "eva-stance", from: 2.25, to: 2.79, beats: 2},
   sway: {clip: "eva-stance", from: 4.04, to: 4.92, beats: 2},
-  lean: {clip: "eva-cross", from: 0.3, to: 1.9, beats: 4},
-  wide: {clip: "eva-cross", from: 1.9, to: 3.5, beats: 4},
+  lean: {clip: "eva-cross", from: 0.12, to: 0.83, beats: 4, isBack: true},
+  wide: {clip: "eva-cross", from: 2.67, to: 3.29, beats: 2},
   hair: {clip: "eva-near", from: 0.67, to: 2.38, beats: 4, high: 1.67, foot: -0.17},
   arms: {clip: "eva-near", from: 2.75, to: 3.38, beats: 2, high: 1.67, foot: -0.17},
 };
