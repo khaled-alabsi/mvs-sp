@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {buildDancer, findMoveSize, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
 import {buildCircle, buildCrowd, change, file, findShot, one, readAt, row, trail} from "../kit/dancing-plan.js";
-import {ADDED, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
+import {ADDED, buildFootShade, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
 import {SCENE_DICT} from "../kit/firering-scenes.js";
 import {buildRandom, clamp, findBeatShare, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -249,23 +249,6 @@ function buildPerfume(parent, lights) {
   return {show(power) { strength.value = power; }};
 }
 
-// A soft dark place under each dancer, so that she stands on the stones
-function buildFootShade(parent) {
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 0.75).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({transparent: true, depthWrite: false, depthTest: false,
-    vertexShader: "varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }",
-    fragmentShader: "varying vec2 vAt; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.72 * pow(max(0.0, 1.0 - length(vAt)), 1.3)); }"}), DANCERS);
-  const place = new THREE.Matrix4();
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1.5;
-  parent.add(mesh);
-
-  return {show(list) {
-    list.forEach(({x, z}, number) => mesh.setMatrixAt(number, place.makeTranslation(x, 0.004, z)));
-    mesh.count = list.length;
-    mesh.instanceMatrix.needsUpdate = true;
-  }};
-}
-
 // ---- what is danced ----
 
 // One in the middle, then one more beside or behind her with each four beats
@@ -369,7 +352,7 @@ export async function buildFirering({renderer, song}) {
   buildStones(stage.scene, lights, stonePicture);
   buildFlames(stage.scene, lights, {count: FAR_JETS, ringName: "farJets", radius: FAR_RING, most: 6, order: 2.0, layers: 2});
   buildFlames(stage.scene, lights, {count: JETS, ringName: "jets", radius: 0, most: 4, order: 2.3, layers: 3});
-  const embers = buildEmbers(stage.scene, lights), perfume = buildPerfume(stage.scene, lights), footShade = buildFootShade(stage.scene), name = buildGroundName(stage.scene, {colour: "#ffd9a8"});
+  const embers = buildEmbers(stage.scene, lights), perfume = buildPerfume(stage.scene, lights), footShade = buildFootShade(stage.scene, DANCERS), name = buildGroundName(stage.scene, {colour: "#ffd9a8"});
   const dancerList = Array.from({length: DANCERS}, () => buildDancer(stage.scene));
   const beatList = song.buildPulse().map((beat) => beat.t);
   const {isTall} = stage;

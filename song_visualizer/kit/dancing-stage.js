@@ -21,6 +21,23 @@ export async function loadSurface(effect, name) {
   return picture;
 }
 
+// A soft dark place under each of `most` dancers, so that she stands on the ground
+export function buildFootShade(parent, most) {
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 0.75).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: "varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec2 vAt; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.72 * pow(max(0.0, 1.0 - length(vAt)), 1.3)); }"}), most);
+  const place = new THREE.Matrix4();
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1.5;
+  parent.add(mesh);
+
+  return {show(list) {      // [{x, z, size}], `size` 1 for a dancer of her own height
+    list.forEach(({x, z, size = 1}, number) => mesh.setMatrixAt(number, place.makeScale(size, 1, size).setPosition(x, 0.004, z)));
+    mesh.count = list.length;
+    mesh.instanceMatrix.needsUpdate = true;
+  }};
+}
+
 // The artist's name, small on the ground before the dancer; it is seen once its material's `opacity` is set
 export function buildGroundName(parent, {wide = 1.5, z = 0.95, order = 2.6, colour = "#fff"} = {}) {
   const canvas = Object.assign(document.createElement("canvas"), {width: 1024, height: 256}), pen = canvas.getContext("2d");
