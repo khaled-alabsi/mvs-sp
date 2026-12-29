@@ -15,11 +15,10 @@ const COLUMN_SIDES = [-7.6, -3.7, 3.7, 7.6], COLUMN_DEPTHS = [2.6, -2.2, -7.0, -
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts; `foot` is the share of the frame below her shoes
 const MOVE_DICT = {
   run: {clip: "eva-run", from: 1.33, to: 2.08, beats: 4, isBack: true},
-  spin: {clip: "eva-run", from: 0.79, to: 2.04, beats: 4},
+  spin: {clip: "eva-run", from: 1.05, to: 2.04, beats: 2},                              // the face breaks at 0.92 to 1.0, and from 4.38 to 4.75
   kick: {clip: "eva-run", from: 2.17, to: 2.92, beats: 2},
-  whip: {clip: "eva-run", from: 4.29, to: 5.00, beats: 4, isBack: true},
-  knee: {clip: "eva-knees", from: 0.4, to: 1.8, beats: 4},
-  heel: {clip: "eva-knees", from: 1.9, to: 3.1, beats: 4},
+  knee: {clip: "eva-knees", from: 0.12, to: 0.83, beats: 4, isBack: true},               // the face breaks between 0.9 and 1.4
+  heel: {clip: "eva-knees", from: 2.38, to: 3.12, beats: 2},
   hop: {clip: "eva-jump", from: 0.6, to: 1.8, beats: 4},
   step: {clip: "eva-jump", from: 1.8, to: 3.4, beats: 4},
   swing: {clip: "eva-stance", from: 0.2, to: 1.1, beats: 4},
