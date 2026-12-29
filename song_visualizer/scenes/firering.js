@@ -22,8 +22,8 @@ const MOVE_DICT = {
   bend: {clip: "eva-open", from: 2.2, to: 4.0, beats: 4},
   wave: {clip: "eva-hop", from: 1.92, to: 2.79, beats: 4, isBack: true},       // a hop on one foot with both arms up, then a lean with a hand on the hair
   arms: {clip: "eva-hop", from: 3.75, to: 4.58, beats: 4, isBack: true},       // both hands in the hair, the knees bend
-  swing: {clip: "eva-near", from: 0.4, to: 2.2, beats: 4},
-  hips: {clip: "eva-near", from: 2.2, to: 4.0, beats: 4},
+  swing: {clip: "eva-near", from: 0.83, to: 1.54, beats: 4, isBack: true},     // a hand on the belt, the other arm swings up
+  hips: {clip: "eva-near", from: 3.25, to: 4.17, beats: 4, isBack: true},      // both fists beside the head, a heel to the back, then she looks at us
   step: {clip: "eva-step", from: 0.29, to: 1.17, beats: 4, isBack: true},      // a foot far to the side, a hand on the hip
   duck: {clip: "eva-step", from: 1.42, to: 2.17, beats: 4, isBack: true},      // from crossed hands into a wide squat with both arms open
 };
