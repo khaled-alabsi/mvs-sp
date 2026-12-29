@@ -31,9 +31,9 @@ const MOVE_DICT = {
   toss: {clip: "eva-hips", from: 2.08, to: 3.08, beats: 4, isBack: true},
   bounce: {clip: "eva-sway", from: 1.50, to: 2.50, beats: 4, isBack: true},
   side: {clip: "eva-sway", from: 2.71, to: 3.71, beats: 4, isBack: true},
+  strut: {clip: "eva-stroll", from: 1.79, to: 2.92, beats: 4, isBack: true},
+  step: {clip: "eva-stroll", from: 3.46, to: 4.58, beats: 4, isBack: true},
   // the seconds below are guesses until their clips are filmed and measured
-  strut: {clip: "eva-stroll", from: 0.4, to: 1.4, beats: 4, isBack: true},
-  step: {clip: "eva-stroll", from: 2.6, to: 3.4, beats: 2},
   roll: {clip: "eva-arms", from: 0.4, to: 1.2, beats: 4, isBack: true},
   archer: {clip: "eva-arms", from: 2.6, to: 3.4, beats: 2},
   solo: {clip: "eva-solo", from: 0.12, to: 13.5, beats: 28},                   // the long solo, filmed in one take
