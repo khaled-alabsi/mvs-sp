@@ -21,8 +21,10 @@ const MOVE_DICT = {
   reach: {clip: "eva-whirl", from: 2.2, to: 4.0, beats: 4},
   open: {clip: "eva-open", from: 0.4, to: 2.2, beats: 4},
   bend: {clip: "eva-open", from: 2.2, to: 4.0, beats: 4},
-  wave: {clip: "eva-wave", from: 0.4, to: 2.2, beats: 4},
-  arms: {clip: "eva-wave", from: 2.2, to: 4.0, beats: 4},
+  wave: {clip: "eva-hop", from: 0.4, to: 2.2, beats: 4},
+  arms: {clip: "eva-hop", from: 2.2, to: 4.0, beats: 4},
+  swing: {clip: "eva-near", from: 0.4, to: 2.2, beats: 4},
+  hips: {clip: "eva-near", from: 2.2, to: 4.0, beats: 4},
   step: {clip: "eva-step", from: 0.4, to: 2.2, beats: 4},
   duck: {clip: "eva-step", from: 2.2, to: 4.0, beats: 4},
 };
@@ -312,7 +314,7 @@ const PART_LIST = [
     {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "wave", late: number * 0.5, isTurned: number > 2}))}]},
   {from: 96, colours: "rose", fire: 1.0, far: 0.7, ring: 3.6, scent: 0.5, shots: [
     {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "turn"}), ...one({move: "turn"})]},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "arms"}), ...one({move: "arms"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "hips"}), ...one({move: "hips"})]},
     {eye: "low", beats: 4, lay: ({colours}) => [...trail(7, 0.18, colours, {move: "leg"}), ...one({move: "leg"})]},
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: number ? "step" : "open", isTurned: number === 1}))},
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.2, beat, (number) => ({move: SHOW[number % 3]}))}]},
@@ -325,13 +327,13 @@ const PART_LIST = [
   {from: 160, colours: "violet", fire: 1.1, far: 0.9, ring: 4.4, shots: [
     {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "leg", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},                       // other clothes on every beat
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "wave"}), ...one({move: "wave"})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "swing"}), ...one({move: "swing"})]},
     {eye: "low", lay: ({isTall}) => file(6, (number) => ({move: "whirl", x: number % 2 ? 0.55 : -0.55, isTurned: number % 2 === 1}))},
     {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "step", late: number * 0.5}))}]},
   {from: 192, colours: "ember", fire: 1.15, far: 1.0, ring: 4.0, shots: [      // the guitar solo
     {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "whirl", isTurned: true}), ...one({move: "whirl", isTurned: true})]},
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.3, -beat, (number) => ({move: CHANGE[number % 3], late: (number % 3) * 0.5}))},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "arms", isTurned: true}), ...one({move: "arms", isTurned: true})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "hips", isTurned: true}), ...one({move: "hips", isTurned: true})]},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(CHANGE, beat, 1), isTurned: true})},
     {eye: "rise", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: SHOW[number], isTurned: number === 2}))}]},
   {from: 224, colours: "gold", fire: 1.05, far: 0.8, ring: 3.8, shots: [
@@ -343,7 +345,7 @@ const PART_LIST = [
   {from: 256, colours: "rose", fire: 1.2, far: 1.1, ring: 4.6, shots: [
     {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: SHOW[number % 3]}))},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "wave", isTurned: true}), ...one({move: "wave", isTurned: true})]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "swing", isTurned: true}), ...one({move: "swing", isTurned: true})]},
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.4, beat, (number) => ({move: "whirl", late: (number % 3) * 0.5}))},
     {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "turn"}), ...one({move: "turn"})]}]},
   {from: 288, colours: "ember", fire: 1.3, far: 1.3, ring: 8.6, shots: [      // great moment 3: the crowd inside a ring as wide as the place
