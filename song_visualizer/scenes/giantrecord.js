@@ -35,8 +35,9 @@ const MOVE_DICT = {
   step: {clip: "eva-stroll", from: 3.46, to: 4.58, beats: 4, isBack: true},
   roll: {clip: "eva-arms", from: 1.00, to: 2.04, beats: 4, isBack: true},
   archer: {clip: "eva-arms", from: 3.50, to: 4.29, beats: 4, isBack: true},
-  // the seconds below are guesses until the clip is filmed and measured
-  solo: {clip: "eva-solo", from: 0.12, to: 13.5, beats: 28},                   // the long solo, filmed in one take
+  solo: {clip: "eva-solo", from: 0.20, to: 13.59, beats: 28,                   // the long solo, filmed in one take: [beat, second of the clip] for each strong point
+         onBeat: [[0.5, 0.46], [1, 0.67], [2, 1.17], [2.5, 1.42], [4, 2.08], [6, 2.92], [8.5, 4.00], [10, 4.67], [11, 5.21], [12, 5.83], [13, 6.33], [15, 7.17], [16, 7.67],
+                  [18, 8.67], [19, 9.17], [20, 9.67], [21, 10.08], [22, 10.71], [23, 11.17], [24.5, 11.92], [27, 13.08]]},
 };
 
 // `lamp`: the light from the left, `window`: the light from the right, `low`, `high`: the tops of the rings from the label to the edge
@@ -298,7 +299,7 @@ const EYES = {
   wide: ({share, isTall}) => ({away: mix(7.2, 6.3, share) * (isTall ? 1.22 : 1), high: mix(0.7, 1.5, share), look: 1.35, turn: mix(0.22, -0.22, share)}),
   rise: ({share, isTall}) => ({away: isTall ? mix(7.6, 9.4, share) : mix(6.2, 8.6, share), high: mix(0.5, 4.4, smooth(0, 1, share)), look: mix(1.15, 0.6, share), turn: mix(-0.2, 0.3, share)}),
   ride: ({share, isTall}) => ({away: mix(isTall ? 12.5 : 11.5, isTall ? 7.6 : 6.2, smooth(0, 1, share)), high: mix(0.75, 0.9, share), look: mix(1.5, 1.05, share), turn: mix(0.55, 0.0, smooth(0, 1, share))}),      // over the grooves towards her
-  solo: ({share, isTall}) => ({away: mix(4.8, 4.1, smooth(0, 1, share)) * (isTall ? 1.12 : 1), high: mix(1.35, 0.5, share), look: 1.04, turn: mix(0.6, -0.6, smooth(0, 1, share))}),      // one slow way round her, sinking
+  solo: ({share, isTall}) => ({away: isTall ? mix(5.4, 4.6, smooth(0, 1, share)) : mix(4.2, 3.55, smooth(0, 1, share)), high: mix(1.35, 0.5, share), look: 1.04, turn: mix(0.6, -0.6, smooth(0, 1, share))}),      // one slow way round her, sinking
   ball: ({share, isTall}) => ({away: 4.6 * Math.pow(0.62 / 4.6, share) * (isTall ? mix(1.12, 1, share) : 1), high: mix(1.2, BALL.y, smooth(0, 0.85, share)), look: mix(1.6, BALL.y, smooth(0, 0.5, share)), turn: mix(0.4, 0, smooth(0, 1, share))}),      // up into the mirror ball
   back: ({share, isTall}) => ({away: mix(24, 10.5, share) * (isTall ? 1.15 : 1), high: mix(7.5, 3.2, share), look: 0.9, turn: mix(-0.7, -0.25, share)}),      // seen through the opening, ends where `above` begins
   above: ({share, isTall}) => ({away: mix(10.5, 14.5, share) * (isTall ? 1.15 : 1), high: mix(3.2, 6.8, smooth(0, 1, share)), look: mix(0.9, 0.2, share), turn: mix(-0.25, 0.35, share)}),
