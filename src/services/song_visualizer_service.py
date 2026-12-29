@@ -271,6 +271,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                              "in loud parts the honey floods all, melts away from the bare amber or is pulled into threads"),
                ("wellstairs", "a dive without end down a well of winding stairs, stairs wind round every body of black wet stone, water falls from step to step and the lip of each step plays the song, whirls "
                               "of water lead from well to well; in loud parts the water pours over all, it freezes to ice or light runs down the steps"),
+               ("moonglass", "a dive without end through a night of round old mirrors in silver frames, each holds a moon of its own that plays the song, a great mirror with beads leads from night to night, "
+                             "one more moon ahead comes nearer; in loud parts a shadow crosses all moons, they come so near that they fill their glass or the glass turns to water"),
                ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
                               "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"),
                ("fireseams", "a dive without end between rings sewn from dark silk and canvas, a storm of fire behind them shines through threads and stitches; "

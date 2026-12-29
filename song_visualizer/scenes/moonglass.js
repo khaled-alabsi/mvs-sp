@@ -21,27 +21,40 @@ const float MANY = 2.7;            // so many large mirrors on the length of one
 const float SMALLER = 2.8;         // the mirrors in the gaps are so much smaller
 const float GLASS = 0.82;          // where the glass ends and the frame begins
 
-struct Mirror { vec3 off; float far, name; };
+struct Mirror { vec3 off; float far, name, tall; };      // \`tall\`: how high its frame stands, 1 for a large one
 
-// Balls that stand in the room like the atoms of a crystal: where the skin of a body cuts one, it leaves a circle, large or small, on every kind of body and with no seam
-Mirror nearest(vec3 p, float seed) {
+// Balls that stand in the room like the atoms of a crystal: where the skin of a body, itself a ball round \`heart\` with the radius \`reach_\`, cuts one, it leaves a true circle,
+// large or small, with no seam. \`far\` is 1 on that circle. A ball that is hardly touched leaves no mirror
+Mirror cutBall(vec3 p, vec3 at, float radius, float name, vec3 heart, float reach_) {
+  float aside = (length(at - heart) - reach_) / radius, left_ = 1.0 - aside * aside;
+  if (left_ < 0.42) return Mirror(vec3(0.0), 9.0, name, 1.0);
+  vec3 out_ = normalize(at - heart), off = (p - at) / radius;
+  off = (off - out_ * dot(off, out_)) / sqrt(left_);
+  return Mirror(off, length(off), name, 1.0);
+}
+Mirror nearest(vec3 p, float seed, vec3 heart, float reach_) {
   vec3 one = floor(p) + 0.5, two = floor(p + 0.5);
   float nameOne = chance2(one.xy + one.z * 17.0 + seed), nameTwo = chance2(two.yz + two.x * 23.0 + seed + 61.0);
-  vec3 offOne = (p - one) / (0.33 + 0.10 * nameOne), offTwo = (p - two) / (0.33 + 0.10 * nameTwo);
-  float farOne = length(offOne), farTwo = length(offTwo);
-  if (farOne < farTwo) return Mirror(offOne, farOne, nameOne);
-  return Mirror(offTwo, farTwo, nameTwo);
+  Mirror first_ = cutBall(p, one, 0.33 + 0.10 * nameOne, nameOne, heart, reach_), second_ = cutBall(p, two, 0.33 + 0.10 * nameTwo, nameTwo, heart, reach_);
+  if (first_.far < second_.far) return first_;
+  return second_;
 }
 const mat3 ASKEW = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60);
+// All bodies here are balls: what stands on their skin is reckoned on the smooth ball, or the depth of the frame would bend the frame's own edge
 Mirror mirrorAt(vec3 on, float number) {
-  vec3 p = ASKEW * on * MANY + number * 3.0;
-  Mirror large = nearest(p, 0.0);
+  vec3 heart = vec3(number * 3.0), p = ASKEW * normalize(on) * MANY + heart;
+  Mirror large = nearest(p, 0.0, heart, MANY);
   if (large.far < 1.12) return large;
-  vec3 q = p * SMALLER + 0.37;
-  Mirror small_ = nearest(q, 200.0);
+  vec3 heartOf = heart * SMALLER + 0.37, q = p * SMALLER + 0.37, one = floor(q) + 0.5, two = floor(q + 0.5);
+  float nameOne = chance2(one.xy + one.z * 17.0 + 200.0), nameTwo = chance2(two.yz + two.x * 23.0 + 261.0);
+  // Two neighbours stand 0.866 apart: with their frames they stay under that together
+  Mirror small_ = cutBall(q, one, 0.24 + 0.11 * nameOne, nameOne, heartOf, MANY * SMALLER), other = cutBall(q, two, 0.24 + 0.11 * nameTwo, nameTwo, heartOf, MANY * SMALLER);
+  vec3 middle = one;
+  if (other.far < small_.far) { small_ = other; middle = two; }
   // A small one stands only where it touches no large one
-  vec3 middle = (q - small_.off * (0.33 + 0.10 * small_.name) - 0.37) / SMALLER;
-  if (small_.far > 1.12 || nearest(middle, 0.0).far < 1.44) return Mirror(large.off, 9.0, 0.0);
+  middle = heart + normalize(middle - heartOf) * MANY;
+  if (small_.far > 1.12 || fract(small_.name * 13.7) < 0.33 || nearest(middle, 0.0, heart, MANY).far < 1.55) return Mirror(vec3(0.0), 9.0, 0.0, 1.0);
+  small_.tall = 0.36;
   small_.name = fract(small_.name * 7.3 + 0.11);
   return small_;
 }
@@ -49,8 +62,8 @@ Mirror mirrorAt(vec3 on, float number) {
 // The frame stands highest, the glass a little below it, the lacquer between them deepest
 float relief(vec3 on, float number) {
   Mirror m = mirrorAt(on, number);
-  float frame = smoothstep(GLASS - 0.05, GLASS + 0.05, m.far) * smoothstep(1.06, 0.95, m.far), outside = smoothstep(0.96, 1.10, m.far);
-  return 0.024 * (1.0 - frame) + 0.020 * outside + 0.0016 * flood * (1.0 - outside) * (0.5 + 0.5 * sin(m.far * 34.0 - time * 7.0));
+  float frame = smoothstep(GLASS - 0.10, GLASS + 0.06, m.far) * smoothstep(1.12, 0.92, m.far), outside = smoothstep(0.92, 1.12, m.far);
+  return 0.030 - m.tall * (0.030 * frame + 0.009 * (1.0 - outside)) * (1.0 - 0.3 * frame) + 0.0016 * flood * (1.0 - outside) * (0.5 + 0.5 * sin(m.far * 34.0 - time * 7.0));
 }
 
 vec3 mistOf(vec3 rd) {
@@ -88,11 +101,11 @@ vec3 glassOf(vec3 off, float name, float light) {
   vec3 face = moonFace(at / wide, min(far, 1.0), name, colour) * (0.22 + 1.05 * light);
   // The shadow leaves a dark disc, dull copper at its edge, with a ring of fire that beats
   float ring = exp(-pow((far - 1.0) * 13.0, 2.0)) + 0.35 * exp(-abs(far - 1.0) * 5.0);
-  face = mix(face, colour * vec3(0.20, 0.075, 0.035) * (0.25 + 0.8 * far * far), eclipse);
+  face = mix(face, colour * vec3(0.20, 0.075, 0.035) * (0.05 + 0.9 * pow(min(far, 1.0), 7.0)), eclipse);
   seen_ = mix(seen_, face, edge) + colour * ring * eclipse * (0.35 + 1.25 * light);
   seen_ = mix(seen_, tints[2] * (0.03 + 0.22 * light) + tints[0], cloud * 0.72);
   // Old glass: its silver is gone in spots, most at the rim
-  float blind = smoothstep(0.80, 0.92, soft(off * 6.0 + name * 60.0) + 0.24 * smoothstep(0.55, 0.85, length(off)));
+  float blind = (1.0 - 0.9 * near_) * smoothstep(0.92, 1.12, soft(off * 9.0 + name * 60.0) + 0.30 * smoothstep(0.55, 0.85, length(off)));
   return mix(seen_, tints[0] * 0.8 + vec3(0.010, 0.009, 0.008), blind * 0.8);
 }
 
@@ -146,6 +159,7 @@ vec3 matter(Spot s) {
   colour = mix(far_, colour, smoothstep(0.0, 0.7, s.fine));
   colour = veined(s, colour, tints[2] * 0.7, tints[1], 9.0);
   colour += tints[2] * (0.015 + 0.34 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour *= 1.25;
   return colour / (1.0 + 0.22 * max(colour.r, max(colour.g, colour.b)));
 }
 
@@ -188,7 +202,7 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 const GAZE_LIST = [[-0.24, 0.16], [-0.26, 0.13], [-0.23, 0.17], [-0.26, 0.15], [-0.24, 0.13]];
 
 // The nights in the order one falls through them
-const WORLD_LIST = ["b0", "26", "30", "b4", "21"];
+const WORLD_LIST = ["b0", "2", "30", "b4", "21"];
 
 // `parts.study` names one circle of kit/foldworld-circles.js to be seen alone, with no gate
 export function buildMoonglass(parts) {
