@@ -22,8 +22,8 @@ const PIVOT = new THREE.Vector3(10.6, 2.6, -4.2), ARM_LONG = 9.4;
 const MOVE_DICT = {
   point: {clip: "eva-point", from: 0.46, to: 1.50, beats: 4, isBack: true},
   spin: {clip: "eva-point", from: 3.29, to: 4.25, beats: 4, isBack: true},
-  knee: {clip: "eva-knee", from: 0.12, to: 0.83, beats: 4, isBack: true},
-  throw: {clip: "eva-knee", from: 2.38, to: 3.12, beats: 2},
+  knee: {clip: "eva-knee", from: 1.54, to: 2.46, beats: 4, isBack: true},
+  throw: {clip: "eva-knee", from: 3.17, to: 4.21, beats: 4, isBack: true},
   whirl: {clip: "eva-turn", from: 0.4, to: 2.2, beats: 4},
   open: {clip: "eva-open", from: 0.17, to: 0.96, beats: 4, isBack: true},
   lift: {clip: "eva-open", from: 2.25, to: 2.79, beats: 2},
