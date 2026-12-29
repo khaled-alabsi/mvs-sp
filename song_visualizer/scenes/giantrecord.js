@@ -359,9 +359,9 @@ const PART_LIST = [
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "hips", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
     {eye: "round", lay: ({isTall}) => row(isTall ? 2 : 3, isTall ? 0.85 : 1.6, (number) => ({move: LAST[number]}))}]},
   {from: 341, colours: "amber", rings: (beat) => 0.4 * (1 - smooth(0, 2, beat)), arm: (beat) => 1.6 * smooth(0, 2, beat), spin: (beat) => 1 - smooth(0, 3, beat), shots: [
-    {eye: "whole", beats: 99, lay: () => one({move: "open", pace: 0.5, isSoft: true, body: 0.8})}]},
+    {eye: "whole", beats: 99, lay: () => one({move: "open", body: 0.8})}]},
 ];
-const LAST_BEAT = 341;
+const LAST_BEAT = 341, NAME_BEAT = 333;      // the song ends a second and a half after the last beat: the name lies there four seconds before it, so it can be read
 
 // `parts.study` names one circle of kit/foldworld-circles.js: the world in the mirror ball is then seen alone
 export async function buildGiantrecord(parts) {
@@ -437,7 +437,9 @@ export async function buildGiantrecord(parts) {
     else dive.showBall(t, stage.camera, BALL, BALL_SIZE, {...glow, turn: t * 0.35});
 
     // 5. the picture
-    name.material.opacity = isEnd ? smooth(0, 1, inPart) * 0.9 * dark : 0;
+    name.material.opacity = smooth(NAME_BEAT, NAME_BEAT + 1.5, beat) * 0.9 * dark;
+    name.rotation.y = view.turn;       // it lies before the camera, also while the camera goes round
+    name.scale.setScalar(isTall ? 1 : 0.78);       // nearer to her feet in the wide picture, whose lower edge would cut it
     stage.render(t, rise > 1 ? kick * 0.10 : 0);
   };
 

@@ -70,5 +70,5 @@ export function readMirrorWorld(renderer, circle = "30") {
   const {x: width, y: height} = renderer.getSize(new THREE.Vector2()), isTall = height > width;
   const worlds = CIRCLES[circle].map((world, place) => ({...world, sideways: (isTall ? 0.10 : 0.24) + 0.03 * (place % 3), lift: 0.18 - 0.03 * (place % 2), lens: isTall ? 0.60 : 0.50}));
 
-  return {worlds, hours: HOURS, pace: 2.4, hasWholeBodies: true, hasNoPlate: true, numbers: [], glsl: MIRRORS, steer: () => ({})};
+  return {worlds, hours: HOURS, pace: 6.5, hasWholeBodies: true, hasNoPlate: true, numbers: [], glsl: MIRRORS, steer: () => ({})};
 }
