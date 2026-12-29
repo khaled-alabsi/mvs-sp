@@ -1,7 +1,7 @@
 // Perfume of Fire: a dancer in a ring of fire between old standing stones at night. The ring is a tube of flames that plays the song: each flame stands as high as its own
 // sound is loud. Metal salts colour the fire, as they do in real flames, and a ribbon of perfumed smoke winds up around her.
 import * as THREE from "three";
-import {buildDancer, findMoveTime, loadDances} from "../kit/dancing-dancer.js";
+import {buildDancer, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
 import {buildCircle, buildCrowd, change, file, findShot, one, readAt, row, trail} from "../kit/dancing-plan.js";
 import {ADDED, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
 import {SCENE_DICT} from "../kit/firering-scenes.js";
@@ -412,7 +412,7 @@ export async function buildFirering({renderer, song}) {
       const entry = danceList[number];
       if (!entry) return dancer.hide();
       const {move, late = 0, pace = 1, body = 1, rim = 1, ...own} = entry, step = MOVE_DICT[move];
-      return dancer.show({clip: danceDict[step.clip], second: findMoveTime(step, inPart * pace - late * pace), high: step.high ?? FRAME_HIGH, foot: step.foot ?? 0.07, left, right, top: colours.tip,
+      return dancer.show({clip: danceDict[step.clip], ...findMoveStep(step, inPart * pace - late * pace), high: step.high ?? FRAME_HIGH, foot: step.foot ?? 0.07, left, right, top: colours.tip,
                           body: body * (0.50 + 0.20 * Math.min(1.2, fire) + 0.26 * kick * fire) * dark, rim: rim * (0.40 + 0.30 * fire + 0.25 * kick) * dark, mirror: 0, seed: t, eye: stage.camera.position, ...own});
     });
     footShade.show(danceList.filter(({ghost = 0, sparks = 0}) => !ghost && sparks < 0.5));

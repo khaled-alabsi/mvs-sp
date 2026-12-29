@@ -30,6 +30,17 @@ export function findMoveTime({from, to, beats: long, isBack = false}, beats) {
   return from + (to - from) * (isBack ? 1 - Math.abs(2 * share - 1) : share);
 }
 
+const SEAM_SECONDS = 0.12;           // of the clip: so long the end of a move dissolves into its beginning, about three of its frames
+
+// The same second, and for a move that starts again from its beginning the way into it: in its last frames the ones before its first come in, so that the pose does not jump.
+// Give all three to `show`.
+export function findMoveStep(move, beats) {
+  const second = findMoveTime(move, beats), long = move.to - move.from;
+  const seam = move.isBack || move.from < SEAM_SECONDS ? 0 : clamp(1 - (move.to - second) / SEAM_SECONDS, 0, 1);
+
+  return {second, seam, seamSecond: second - long};
+}
+
 const VERTEX = "varying vec2 vAt; varying float vHigh; void main() { vAt = uv; vHigh = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const FRAGMENT = `
   uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash;
@@ -125,7 +136,8 @@ export function buildDancer(parent, {order = 3} = {}) {
     // `foot`: the share of the frame below her shoes. `body`: how much of the filmed picture is seen (0 leaves an outline), `rim`: the light on her edges,
     // `ghost`: a copy of light, `sparks`: a body of sparks, `slices`: a body of level laser lines, `scan`: one line in `ghostColour` that lies round her at `scanAt` above the
     // floor, `flash`: what light cloth throws back. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
-    show({clip, second, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
+    // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep
+    show({clip, second, seam = 0, seamSecond = 0, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
           scan = 0, scanAt = 0, flash = 0, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1];
@@ -134,8 +146,9 @@ export function buildDancer(parent, {order = 3} = {}) {
         mesh.visible = whole > 0.002 && (!isMirror || mirror > 0.002);
         if (!mesh.visible) continue;
         layFrame(uniforms, clip, frame, "film", "cell");
-        layFrame(uniforms, clip, Math.min(frame + 1, clip.frames - 1), "nextFilm", "nextCell");
-        uniforms.between.value = isSoft ? place - frame : 0;
+        const mixedFrame = seam > 0 ? Math.floor(clamp(seamSecond * clip.fps + 1e-3, 0, clip.frames - 1)) : Math.min(frame + 1, clip.frames - 1);
+        layFrame(uniforms, clip, mixedFrame, "nextFilm", "nextCell");
+        uniforms.between.value = seam > 0 ? seam : isSoft ? place - frame : 0;
         uniforms.grid.value.set(clip.columns, clip.rows);
         uniforms.step_.value.set(1 / clip.size[0], 1 / clip.size[1]);
         uniforms.isTurned.value = isTurned ? 1 : 0;

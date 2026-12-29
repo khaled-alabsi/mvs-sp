@@ -2,7 +2,7 @@
 // head. On a drop a flat sheet of laser light spreads above the dancers like a ceiling of liquid, and she changes her clothes on the beat.
 import * as THREE from "three";
 import {buildCircle, buildCrowd, change, file, findShot, findUpAndDown, one, readAt, row, trail} from "../kit/dancing-plan.js";
-import {buildDancer, findMoveTime, loadDances} from "../kit/dancing-dancer.js";
+import {buildDancer, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
 import {ADDED, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
 import {SCENE_DICT} from "../kit/laserflood-scenes.js";
 import {clamp, findBeatShare, mix, smooth} from "../kit/song.js";
@@ -15,10 +15,10 @@ const COLUMN_SIDES = [-7.6, -3.7, 3.7, 7.6], COLUMN_DEPTHS = [2.6, -2.2, -7.0, -
 
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts; `foot` is the share of the frame below her shoes
 const MOVE_DICT = {
-  run: {clip: "eva-run", from: 1.6, to: 3.2, beats: 4},
-  spin: {clip: "eva-run", from: 0.7, to: 1.7, beats: 4},
-  kick: {clip: "eva-run", from: 2.2, to: 3.6, beats: 4},
-  whip: {clip: "eva-run", from: 3.4, to: 4.6, beats: 4, isBack: true},
+  run: {clip: "eva-run", from: 1.33, to: 2.08, beats: 4, isBack: true},
+  spin: {clip: "eva-run", from: 0.79, to: 2.04, beats: 4},
+  kick: {clip: "eva-run", from: 2.17, to: 2.92, beats: 2},
+  whip: {clip: "eva-run", from: 4.29, to: 5.00, beats: 4, isBack: true},
   knee: {clip: "eva-knees", from: 0.4, to: 1.8, beats: 4},
   heel: {clip: "eva-knees", from: 1.9, to: 3.1, beats: 4},
   hop: {clip: "eva-jump", from: 0.6, to: 1.8, beats: 4},
@@ -423,7 +423,7 @@ export async function buildLaserflood({renderer, song}) {
       if (!entry) return dancer.hide();
       const {move, late = 0, pace = 1, body = 1, rim = 1, flash = 0.22, scan = 0, scanAt = 0, ghostColour, ...own} = entry, step = MOVE_DICT[move];
       const isInSheet = sheetPower > 0.02 && sheetHigh < 1.95;
-      return dancer.show({clip: danceDict[step.clip], second: findMoveTime(step, inPart * pace - late * pace), high: step.high ?? FRAME_HIGH, foot: step.foot ?? 0.07, left: colours.left, right: colours.right,
+      return dancer.show({clip: danceDict[step.clip], ...findMoveStep(step, inPart * pace - late * pace), high: step.high ?? FRAME_HIGH, foot: step.foot ?? 0.07, left: colours.left, right: colours.right,
                           top: colours.sheet.map((value) => value * (0.35 + sheetPower)), body: body * (0.66 + 0.34 * kick * Math.min(1.2, part.lights)) * dark, rim: rim * (0.42 + 0.22 * part.lights + 0.32 * kick) * (isEnd ? 1 : dark),
                           flash: flash * now.snare * Math.min(1, part.lights + 0.2) * 1.6 * dark, scan: isInSheet ? sheetPower : scan * dark, scanAt: isInSheet ? sheetHigh : scanAt, ghostColour: ghostColour ?? colours.sheet,
                           mirror: 0, seed: t, eye: stage.camera.position, ...own});
