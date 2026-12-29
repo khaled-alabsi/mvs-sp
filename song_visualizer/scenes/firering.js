@@ -16,7 +16,7 @@ const FAR_RING = 11, STONES = 15, STONE_RING = 14.5;
 const MOVE_DICT = {
   turn: {clip: "eva-turn", from: 3.46, to: 4.33, beats: 4, isBack: true},      // from the front: both arms out, then down into a deep lunge
   leg: {clip: "eva-turn", from: 1.92, to: 2.46, beats: 2, isBack: true},       // from behind: one leg high, the red skirt after it
-  whirl: {clip: "eva-whirl", from: 1.92, to: 2.50, beats: 2, isBack: true},    // out of a turn with flying hair, an arm up and down again; before 1.9 the hair hides her whole head
+  whirl: {clip: "eva-whirl", from: 2.04, to: 2.50, beats: 2, isBack: true},    // hair still flying from a turn, an arm up and down again; before 2.0 the hair hides her head or breaks her face
   reach: {clip: "eva-whirl", from: 2.46, to: 3.42, beats: 4, isBack: true},    // one arm rises to the side and over the head, the skirt stands wide
   open: {clip: "eva-open", from: 1.17, to: 2, beats: 4, isBack: true},         // both arms wide, then one rises over her head
   bend: {clip: "eva-open", from: 0.21, to: 0.9, beats: 4, isBack: true},       // low with both hands under her chin, then up with open arms
