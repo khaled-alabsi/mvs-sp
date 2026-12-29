@@ -26,8 +26,8 @@ const MOVE_DICT = {
   drift: {clip: "eva-waves", from: 0.17, to: 0.67, beats: 2, isBack: true},    // a light step to the front while both arms float out to the sides
   snap: {clip: "eva-waves", from: 1.75, to: 2.33, beats: 2},                   // hips from side to side, a hand snaps up on each beat
   spin: {clip: "eva-waves", from: 3.75, to: 4.38, beats: 4, isBack: true},     // out of a turn: arms and a leg fly wide, the hair after them; an arm leaves the picture from 4.42
-  fold: {clip: "eva-near", from: 0.4, to: 2.2, beats: 4},
-  lean: {clip: "eva-near", from: 2.4, to: 4.2, beats: 4},
+  fold: {clip: "eva-near", from: 0.42, to: 1.0, beats: 2, isBack: true},
+  lean: {clip: "eva-near", from: 2.42, to: 3.38, beats: 4, isBack: true},
   stamp: {clip: "eva-stamp", from: 0.4, to: 1.2, beats: 4, isBack: true},
   toss: {clip: "eva-stamp", from: 2.6, to: 3.4, beats: 4, isBack: true},
   lunge: {clip: "eva-throw", from: 0.4, to: 1.2, beats: 4, isBack: true},
