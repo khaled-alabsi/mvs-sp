@@ -297,6 +297,17 @@ def test_each_lamp_of_a_place_burns_whole_with_its_own_sound_defect():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_long_dance_reaches_each_strong_point_on_its_beat():
+    dancer_path = config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "dancing-dancer.js"
+    dancer_text = dancer_path.read_text(encoding="utf-8").replace('import * as THREE from "three";', "")
+    second_list, seam = _run_in_node(dancer_text + """
+        const solo = {from: 1, to: 9, beats: 16, onBeat: [[4, 2.5], [8, 5]]};
+        console.log(JSON.stringify([[0, 2, 4, 6, 8, 12].map((beat) => findMoveTime(solo, beat)), findMoveStep(solo, 15.99).seam]));""")
+    assert second_list == [1, 1.75, 2.5, 3.75, 5, 7]
+    assert seam == 0, "the end of a dance that is shown once dissolves into its beginning"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
     # Defect: a boxer's film was drawn whole with 14 black shots, since her three still pictures were never packed and nothing said so.
     # Fix: the film names each shot whose picture or moving scene it does not have, and is not drawn.

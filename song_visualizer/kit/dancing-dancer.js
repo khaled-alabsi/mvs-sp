@@ -24,8 +24,14 @@ export async function loadDances(effect, sceneDict) {
 //   from, to    the part of the clip that is the move
 //   beats       so many beats of the song it lasts, there and back when `isBack`
 //   isBack      it runs to its end and back again, for a move whose last pose is not its first
-export function findMoveTime({from, to, beats: long, isBack = false}, beats) {
-  const share = (((beats % long) + long) % long) / long;
+//   onBeat      for a long dance: [[beat, second of the clip], ...], the moments that shall lie on a beat (match_dance_to_song.py finds them). Between two of them the clip
+//               runs evenly; its pace changes only at these moments, in which she nearly stands still, so that nobody sees it
+export function findMoveTime({from, to, beats: long, isBack = false, onBeat = null}, beats) {
+  const into = ((beats % long) + long) % long, share = into / long;
+  if (onBeat) {
+    const stopList = [[0, from], ...onBeat, [long, to]], next = Math.max(1, stopList.findIndex(([beat]) => beat > into)), [firstBeat, first] = stopList[next - 1], [lastBeat, last] = stopList[next];
+    return first + (last - first) * clamp((into - firstBeat) / (lastBeat - firstBeat));
+  }
 
   return from + (to - from) * (isBack ? 1 - Math.abs(2 * share - 1) : share);
 }
@@ -42,7 +48,7 @@ const SEAM_SECONDS =0.12;           // of the clip: so long the end of a move di
 // Give all three to `show`.
 export function findMoveStep(move, beats) {
   const second = findMoveTime(move, beats), long = move.to - move.from;
-  const seam = move.isBack || move.from < SEAM_SECONDS ? 0 : clamp(1 - (move.to - second) / SEAM_SECONDS, 0, 1);
+  const seam = move.isBack || move.onBeat || move.from < SEAM_SECONDS ? 0 : clamp(1 - (move.to - second) / SEAM_SECONDS, 0, 1);
 
   return {second, seam, seamSecond: second - long};
 }
