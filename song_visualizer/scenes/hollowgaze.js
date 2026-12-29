@@ -17,7 +17,7 @@ const HOURS = [
 
 const GAZE = `
 const float MANY = 3.0;            // so many lenses from the middle of a side of a body to its edge
-const float WIDE = 0.40;           // a lens, measured in the width of its cell
+const float WIDE = 0.36;          // a lens, measured in the width of its cell
 const float DEEP = 1.25;           // how deep a room is, measured in the same way
 
 // A place on a body told flat, on the side of the body that \`by\` lies on; third: which side
@@ -83,8 +83,8 @@ vec3 matter(Spot s) {
   go *= 0.16 / max(s.seen, 0.25);
   go /= max(1.0, length(go) / 2.2);
 
-  float note = bands[int(floor(name * 63.0))], awake = mix(step(0.90, fract(name * 13.0)), 1.0, 1.0 - hush_);
-  float loud = min((0.10 + 1.5 * note * note + 0.45 * s.wave) * awake + 0.9 * staring * (0.6 + 0.6 * beat), 1.6);
+  float note = bands[int(floor(name * 63.0))], awake = mix(0.35 + 1.4 * step(0.80, fract(name * 13.0)), 1.0, 1.0 - hush_);
+  float loud = min((0.10 + 0.16 * hush_ + 1.5 * note * note + 0.45 * s.wave) * awake + 0.9 * staring * (0.6 + 0.6 * beat), 1.6);
   if (storm > 0.01) {
     float row = floor(at.y * 9.0 + time * 7.0), bar = chance2(vec2(row, floor(time * 5.0) + lens_.x * 3.0));
     loud = mix(loud, 0.10 + 1.5 * bar * bar * (0.5 + 0.5 * high), storm);
@@ -95,7 +95,10 @@ vec3 matter(Spot s) {
   float grain = soft(on * 60.0 + number * 7.0), rim = exp(-pow((far - 1.12) * 8.0, 2.0)) * lens_.w, shine = max(dot(r, sun), 0.0);
   vec3 colour = vec3(0.010, 0.010, 0.013) * (0.5 + 1.6 * s.key) * (0.6 + 0.8 * grain) + sky(r) * (0.10 + 0.9 * pow(away, 3.0)) * s.open_;
   colour += filmOf(0.6 * s.seen + 0.18 * number + 0.2 * soft(on * 2.0)) * (0.12 * pow(away, 4.0) + 0.05 * s.key * pow(shine, 6.0)) * s.open_;
-  colour += light * exp(-max(far - 1.0, 0.0) * 3.2) * (0.02 + 0.16 * loud) * (0.4 + 0.6 * s.open_) * lens_.w;
+  // The glow ends before the seam of the cell, or the seams show as squares of light
+  vec2 off = abs(at.xy - lens_.xy);
+  float inside = smoothstep(0.43, 0.30, max(off.x, off.y));
+  colour += light * exp(-max(far - 1.0, 0.0) * 3.2) * (0.02 + 0.16 * loud) * (0.4 + 0.6 * s.open_) * lens_.w * inside;
   // The rim: a ring of dark metal
   colour += rim * (filmOf(0.5 * s.seen + 0.3 * name + 0.1 * number) * (0.05 + 0.40 * s.key) + tints[1] * pow(shine, 40.0) * 0.8 + light * 0.22 * loud);
   // Smoke: the soot lets the rooms through
@@ -116,6 +119,9 @@ vec3 matter(Spot s) {
   vec2 turned = -go * 0.32 / max(1.0, length(go) * 0.32 / 0.38);
   float open_ = 0.30 + 0.16 * note + 0.22 * staring, look = length(in_ - turned);
   float ring = exp(-pow((look - open_) * mix(9.0, 6.0, staring), 2.0)), hole = smoothstep(open_, open_ * 0.55, look);
+  // Fine threads run through the ring from its dark middle outwards, as in an iris: without them the lens looks like a loudspeaker
+  float round_ = atan(in_.y - turned.y, in_.x - turned.x), thread = 0.5 + 0.25 * sin(round_ * 23.0 + name * 40.0 + look * 5.0) + 0.25 * sin(round_ * 37.0 - name * 90.0);
+  ring *= mix(1.0, 0.25 + 1.15 * thread, smoothstep(0.1, 0.5, s.fine));
   vec3 milk = (tints[1] * 0.05 + light * 0.05) * (0.4 + 0.6 * s.open_) * (1.0 - 0.6 * far) + mix(light, vec3(1.0), 0.30 * loud) * ring * (0.10 + 1.7 * loud) * (1.0 - 0.8 * hole);
   vec3 room = roomAt(in_, go * 1.3, light, other, loud, name);
   vec3 lens3 = mix(milk, room + ring * light * 0.10 * loud, near * (1.0 - 0.75 * staring));
@@ -141,7 +147,7 @@ const GAZE_LIST = [[-0.42, 0.24], [-0.45, 0.20], [-0.40, 0.26], [-0.44, 0.24], [
 
 export function buildHollowgaze(parts) {
   const {x: width, y: height} = parts.renderer.getSize(new THREE.Vector2()), isTall = height > width;
-  const worlds = CIRCLES[parts.study || "b4"].map((world, place) => ({...world, sideways: GAZE_LIST[place][0], lift: GAZE_LIST[place][1] + (isTall ? 0.12 : 0), lens: isTall ? 0.72 : 0.60}));
+  const worlds = CIRCLES[parts.study || "b4"].map((world, place) => ({...world, sideways: GAZE_LIST[place][0] - (isTall ? 0 : 0.10), lift: GAZE_LIST[place][1] - (isTall ? 0.06 : 0), lens: isTall ? 0.62 : 0.47}));
   return buildFoldScene({...parts, study: null}, {
     worlds, hours: HOURS, pace: 2, hasWholeBodies: true, numbers: ["staring", "smoky", "storm", "hush_"], glsl: GAZE,
     steer: ({over, woken}) => ({staring: over[0], smoky: over[1], storm: over[2], hush_: 1 - woken}),
