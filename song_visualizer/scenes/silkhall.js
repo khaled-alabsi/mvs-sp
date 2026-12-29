@@ -4,6 +4,9 @@ import * as THREE from "three";
 import {buildDancer, findMoveSize, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
 import {buildCircle, buildCrowd, file, findShot, one, readAt, row, trail} from "../kit/dancing-plan.js";
 import {ADDED, buildFootShade, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
+import {buildDive} from "../kit/dancing-dive.js";
+import {buildFoldScene} from "../kit/foldworld-scene.js";
+import {readBubbleWorld} from "../kit/silkhall-dive.js";
 import {SCENE_DICT} from "../kit/silkhall-scenes.js";
 import {buildRandom, clamp, findBeatShare, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -215,6 +218,7 @@ const EYES = {
   far: ({share, isTall}) => ({away: mix(9.0, 7.4, share) * (isTall ? 0.95 : 1), high: mix(1.7, 1.3, share), look: 2.1, turn: mix(-0.22, 0.06, share)}),
   whole: ({share, isTall}) => ({away: mix(4.8, 4.3, share) * (isTall ? 1.12 : 1), high: 1.0, look: 1.08, turn: mix(0.20, -0.12, share)}),
   near: ({share, isTall}) => ({away: mix(2.9, 2.6, share) * (isTall ? 1.12 : 1), high: 1.34, look: 1.30, turn: mix(-0.18, 0.12, share)}),
+  breath: ({share, isTall}) => ({away: mix(2.5, 2.3, share) * (isTall ? 1.12 : 1), high: 1.42, look: 1.40, turn: mix(-0.10, 0.04, share)}),
   low: ({share, isTall}) => ({away: mix(4.7, 4.1, share) * (isTall ? 1.2 : 1), high: 0.30, look: 1.35, turn: mix(-0.26, 0.10, share)}),
   round: ({share, isTall}) => ({away: isTall ? 5.0 : 4.6, high: mix(0.6, 1.7, share), look: 1.08, turn: mix(-0.80, 0.80, share)}),
   wide: ({share, isTall}) => ({away: mix(7.4, 6.5, share) * (isTall ? 1.05 : 1), high: mix(0.8, 1.4, share), look: 1.7, turn: mix(0.22, -0.22, share)}),
@@ -248,16 +252,16 @@ const PART_LIST = [
     {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: "spin", late: number * 0.5}))},
     {eye: "wide", lay: ({isTall}) => file(6, (number) => ({move: "bend", x: number % 2 ? 0.6 : -0.6, isTurned: number % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(7, 0.24, colours, {move: "skirt"}), ...one({move: "skirt"})]}]},
-  {from: 136, colours: "rose", air: 0.45, shots: [{eye: "near", lay: () => one({move: "face", pace: 0.5, isSoft: true})}]},
+  {from: 136, colours: "rose", air: 0.45, shots: [{eye: "near", lay: () => one({move: "crown", pace: 0.5, isSoft: true})}]},
   {from: 144, colours: "rose", air: 1.2, shots: [
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.05 : 2.3, -beat, (number) => ({move: SECOND[number % 3], late: number % 2}))},
     {eye: "whole", lay: ({colours}) => [...trail(7, 0.18, colours, {move: "low", isTurned: true}), ...one({move: "low", isTurned: true})]},
     {eye: "round", lay: ({colours}) => [...trail(6, 0.3, colours, {move: "lift"}), ...one({move: "lift"})]},
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.5, (number) => ({move: "sweep", late: Math.abs(number - 2) * 0.5}))}]},
-  {from: 176, colours: "storm", air: (beat) => 0.18 + 0.30 * smooth(20, 32, beat), beams: 0.35, shots: [      // great moment 2: no bass, time nearly stands, and she is made of threads
-    {eye: "round", beats: 12, lay: () => one({...THREADS, move: "fly", body: 0, rim: 0.12, threads: 1})},
-    {eye: "near", beats: 8, lay: () => one({...THREADS, move: "wide", body: 0.04, rim: 0.15, threads: 1})},
-    {eye: "low", beats: 12, lay: ({beat}) => one({...THREADS, move: "crown", body: 0.8 * smooth(24, 32, beat), rim: 0.15 + 0.6 * smooth(24, 32, beat), threads: 1 - 0.9 * smooth(24, 32, beat)})}]},
+  {from: 176, colours: "storm", air: 0.18, beams: 0.35, shots: [      // great moment 2: no bass, time nearly stands, and she is made of threads. Then she breathes out the bubble (BUBBLE)
+    {eye: "round", beats: 8, lay: () => one({...THREADS, move: "fly", body: 0, rim: 0.12, threads: 1})},
+    {eye: "breath", beats: 6, lay: ({beat}) => one({...THREADS, move: "face", body: 0.75 * smooth(8, 9.5, beat), rim: 0.5, threads: 1 - 0.9 * smooth(8, 9.5, beat)})},
+    {eye: "breath", beats: 18, lay: () => []}]},
   {from: 208, colours: "noon", air: 1.0, guitar: 1, shots: [      // the wah guitar solo runs through the lengths as a wave
     {eye: "solo", beats: 24, lay: () => one({move: "solo"})},      // and it is hers: one dance without a loop and without a cut
     {eye: "wide", beats: 8, lay: ({colours}) => [...trail(8, 0.28, colours, {move: "drift"}), ...one({move: "drift"})]}]},
@@ -274,7 +278,27 @@ const PART_LIST = [
   {from: 304, colours: "dawn", air: (beat) => 0.6 * (1 - smooth(6, 13, beat)), shots: [{eye: "far", beats: 99, lay: () => one({move: "sway", pace: 0.5, isSoft: true, body: 0.9})}]},
 ];
 
-export async function buildSilkhall({renderer, song}) {
+// `parts.study` names one circle of kit/foldworld-circles.js: the world in the bubble is then seen alone
+// The bubble with a world in it, in beats of the song: she breathes it out, it floats to the camera, one is inside, and it bursts on the first beat of the guitar solo
+const BUBBLE = {born: 185.5, inside: 190, burst: 208, gone: 209.2}, MOUTH = new THREE.Vector3(0.02, 1.50, 0.34);
+
+function showBubble(dive, camera, t, beat, glow) {
+  if (beat < BUBBLE.born || beat >= BUBBLE.gone) return dive.hide();
+  if (beat >= BUBBLE.burst) return dive.showBurst(t, (beat - BUBBLE.burst) / (BUBBLE.gone - BUBBLE.burst), glow);
+  if (beat >= BUBBLE.inside) return dive.showWorld(t, 0, glow);
+
+  // First it swells before her lips, then it comes loose and floats to the camera, faster the nearer it is
+  const age = (beat - BUBBLE.born) / (BUBBLE.inside - BUBBLE.born), loose = smooth(0.28, 1, age), size = 0.012 + 0.10 * smooth(0, 0.32, age) + 0.16 * loose;
+  const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), at = camera.position.clone().addScaledVector(ahead, size * 1.04).lerp(MOUTH, 1 - loose);
+  at.x += 0.05 * Math.sin(t * 2.1) * loose * (1 - loose) * 4;
+  at.y += 0.07 * Math.sin(t * 1.6) * loose * (1 - loose) * 4;
+
+  return dive.showBall(t, camera, at, size, {...glow, mirrors: 0, film: 1 - smooth(0.75, 1, loose), turn: t * 0.6});
+}
+
+export async function buildSilkhall(parts) {
+  const {renderer, song} = parts;
+  if (parts.study) return buildFoldScene({...parts, study: null}, readBubbleWorld(renderer, parts.study));
   const stage = buildStage(renderer, {fov: 35, glow: 0.12, glowRadius: 0.5, glowFrom: 1.0, tallWider: 1});
   const [danceDict, hallPicture, stonePicture] = await Promise.all([loadDances("silkhall", SCENE_DICT), loadSurface("silkhall", "hall"), loadSurface("silkhall", "stone")]);
   const lights = buildLights(), tall = renderer.getSize(new THREE.Vector2()).y;
@@ -283,7 +307,7 @@ export async function buildSilkhall({renderer, song}) {
   buildSilk(stage.scene, lights);
   buildBeams(stage.scene, lights);
   const motes = buildMotes(stage.scene, lights), footShade = buildFootShade(stage.scene, DANCERS), name = buildGroundName(stage.scene, {colour: "#4a2c1c"});
-  const dancerList = Array.from({length: DANCERS}, () => buildDancer(stage.scene));
+  const dancerList = Array.from({length: DANCERS}, () => buildDancer(stage.scene)), dive = buildDive(stage.scene, parts, readBubbleWorld(renderer));
   const beatList = song.buildPulse().map((beat) => beat.t);
   const {isTall} = stage;
 
@@ -330,7 +354,10 @@ export async function buildSilkhall({renderer, song}) {
     });
     footShade.show(danceList.filter(({ghost = 0}) => !ghost));
 
-    // 4. the picture
+    // 4. the bubble she breathes out, and the world in it
+    showBubble(dive, stage.camera, t, beat, {light: colours.sun.map((value) => value * 0.9 + 0.25), edge: [0.85 + 0.3 * kick, 0.92 + 0.3 * kick, 1.05 + 0.3 * kick], dim: dark});
+
+    // 5. the picture
     name.material.opacity = isEnd ? smooth(2, 5, inPart) * 0.8 * dark : 0;
     stage.render(t, 0);
   };
