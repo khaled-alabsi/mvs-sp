@@ -78,8 +78,7 @@ def test_a_video_shot_is_a_job_that_answers_at_once_and_ends_in_the_models_clip_
                                          "seed": "21", "negative_prompt": "blurry"})
         finished = model_endpoint_client.get_json(endpoint=endpoint, path=f"videos/{created['id']}?wait=1")
         clip = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"videos/{created['id']}/content")
-        second_fetch = kinds._find_refusal(
-            lambda: model_endpoint_client.get_bytes(endpoint=endpoint, path=f"videos/{created['id']}/content"))
+        second_clip = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"videos/{created['id']}/content")
     harness.check("the job answered at once with an id, the model, its length and its size",
                   created["object"] == "video" and created["model"] == VACE and created["seconds"] == "3"
                   and created["size"] == "480x832" and finished["status"] == "completed", str((created, finished)))
@@ -90,7 +89,7 @@ def test_a_video_shot_is_a_job_that_answers_at_once_and_ends_in_the_models_clip_
                   (shot.seconds, shot.width, shot.height, shot.seed, shot.negative_prompt, shot.model_path)
                   == (3.0, 480, 832, 21, "blurry", None), str(shot))
     harness.check("the model ran with the lock held", maker.lock_state_list == [True], str(maker.lock_state_list))
-    harness.check("a clip is fetched once", second_fetch is not None and second_fetch.status == 404, str(second_fetch))
+    harness.check("the clip can be fetched again", second_clip == clip, str(second_clip))
 
 
 def test_a_shot_that_names_a_file_of_weights_passes_it_to_the_model_and_a_path_that_is_not_there_is_refused():

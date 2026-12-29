@@ -1,12 +1,12 @@
 """The music maker's own process for ACE Music V1 Flash: it starts the `acemusic` program's service on the weights of the
-models folder, has it make one piece of instrumental music from a description, writes it as a WAV, and stops the service, so
-the model's memory is freed when the piece is done.
+models folder, has it make one piece of music from a description, sung when it gets lyrics, writes it as a WAV, and stops the
+service, so the model's memory is freed when the piece is done.
 
 It runs with the server's own Python and imports only the standard library: the `acemusic` program keeps its own
 environment. It is started by `music_generation_service` for each piece.
 
     python model_server/acemusic_entry.py --acemusic <the acemusic program> --models <folder with lm-int4, dit, decoder> \
-        --description "calm piano" --seconds 30 --output music.wav"""
+        --description "calm piano" --seconds 30 [--lyrics-file words.txt] [--seed 7] [--score-output song.abc] --output music.wav"""
 
 from __future__ import annotations
 
@@ -17,18 +17,22 @@ import subprocess
 import sys
 from pathlib import Path
 
-SEED = 7                                      # the same description and length make the same music
+DEFAULT_SEED = 7                              # with no seed asked, the same description and length make the same music
+PRECISION = "int4"                            # the language model's files are the 4-bit ones (`lm-int4`)
 LOCAL_HOST = "127.0.0.1"                      # the service listens on this machine only
 # what ACE Music's lyrics take for music with no voice (bench-lab's run_acemusic_pc.ps1 gave it for the instrumentals)
 INSTRUMENTAL_LYRICS = "[Instrumental]"
 
 
 def _parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Make instrumental music from a description with ACE Music V1 Flash.")
+    parser = argparse.ArgumentParser(description="Make music from a description with ACE Music V1 Flash.")
     parser.add_argument("--acemusic", required=True, help="the `acemusic` program")
     parser.add_argument("--models", required=True, help="the folder that holds its weights: lm-int4, dit and decoder")
     parser.add_argument("--description", required=True, help="the music's style and mood")
     parser.add_argument("--seconds", type=float, required=True, help="how long the music lasts")
+    parser.add_argument("--lyrics-file", default="", help="a UTF-8 file of the words with their section tags; without it the music is instrumental")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="the start number")
+    parser.add_argument("--score-output", default="", help="where the song's score is written as ABC text; without it none is made")
     parser.add_argument("--output", required=True, help="where the WAV is written")
 
     return parser.parse_args()
@@ -46,7 +50,8 @@ def _find_free_port() -> int:
 def _run_acemusic(command: list[str],
                   environment: dict[str, str]) -> subprocess.CompletedProcess:
 
-    return subprocess.run(command, env=environment, capture_output=True, text=True, check=False)
+    # UTF-8 whatever the system's own code page is: the program prints the song's words, which may hold any letter
+    return subprocess.run(command, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
 
 
 def _find_last_line(finished: subprocess.CompletedProcess) -> str:
@@ -62,7 +67,7 @@ def main() -> int:
     environment = {**os.environ, "ACEMUSIC_HOST": f"http://{LOCAL_HOST}:{port}"}
 
     # 1. start the service on the models folder's weights, with its song library in the work folder
-    start_command = [args.acemusic, "service", "start", "--quiet", "--port", str(port), "--models", args.models,
+    start_command = [args.acemusic, "service", "start", "--quiet", "--port", str(port), "--precision", PRECISION, "--models", args.models,
                      "--out", str(Path(args.output).parent)]
     started = _run_acemusic(command=start_command, environment=environment)
     if started.returncode != 0:
@@ -71,8 +76,10 @@ def main() -> int:
         return 1
 
     # 2. make the piece, then stop the service whatever happened, which frees the model's memory
-    run_command = [args.acemusic, "run", "--quiet", "--json", "--lyrics", INSTRUMENTAL_LYRICS, "--duration",
-                   f"{args.seconds:g}", "--seed", str(SEED), "--format", "wav", "-o", args.output, args.description]
+    word_options = ["--lyrics-file", args.lyrics_file] if args.lyrics_file else ["--lyrics", INSTRUMENTAL_LYRICS]
+    score_options = ["--abc", "--score-output", args.score_output] if args.score_output else []
+    run_command = [args.acemusic, "run", "--quiet", "--json", *word_options, "--duration", f"{args.seconds:g}",
+                   "--seed", str(args.seed), *score_options, "--format", "wav", "-o", args.output, args.description]
     try:
         made = _run_acemusic(command=run_command, environment=environment)
     finally:

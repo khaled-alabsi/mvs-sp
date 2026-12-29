@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import threading
+import time
 import traceback
 import uuid
 from dataclasses import dataclass, field
@@ -17,22 +18,28 @@ from typing import Callable
 from models.model_endpoint import MultipartFileSpec
 from models.song_video_request import SongVideoRequest
 from models.video_shot_request import VideoShotRequest
+from services import keep_awake_service
 
 IN_PROGRESS = "in_progress"
 COMPLETED = "completed"
 FAILED = "failed"
+KEPT_S = 86400                                                # an ended job nobody deleted is kept for a day
 
 
 @dataclass
 class VideoJobState:
     job_id: str
     model: str                                                # the presenter or video model that makes the clip
-    work_dir: TemporaryDirectory                              # the inputs and the clip, until the clip is taken
+    work_dir: TemporaryDirectory                              # the inputs and the clip, until the job is deleted
     status: str = IN_PROGRESS
     error: str = ""                                           # why the job failed
     clip_path: Path | None = None
     seconds: float | None = None                              # a video shot's length; None for a presenter's clip
     size: str = ""                                            # a shot's or a song video's size as `480x832`; empty for a presenter's clip
+    waiting_for: str = "another video or model works now"     # why the job has not begun, in plain words; empty once it has
+    created_at: float = field(default_factory=time.time)
+    started_at: float | None = None                           # when its own work began
+    ended_at: float | None = None
     is_over: threading.Event = field(default_factory=threading.Event)   # set when the job completed or failed
 
 
@@ -61,17 +68,21 @@ class VideoJobRegistry:
 
         clip_path = Path(job.work_dir.name) / "clip.mp4"
         try:
-            with lock:
+            with keep_awake_service.keep_awake(), lock:
+                job.waiting_for = ""
+                job.started_at = time.time()
                 make(clip_path)
             if not clip_path.is_file():
                 raise FileNotFoundError("the model ended without writing the clip")
             job.clip_path = clip_path
+            job.ended_at = time.time()
             job.status = COMPLETED
         except Exception as failure:  # noqa: BLE001
             # the one place a clip's failure ends: the caller asks for the job and reads the reason, and the trace goes to
             # the server's own log
             self.log(traceback.format_exc())
             job.error = f"{type(failure).__name__}: {failure}"
+            job.ended_at = time.time()
             job.status = FAILED
         finally:
             job.is_over.set()
@@ -80,6 +91,7 @@ class VideoJobRegistry:
                job: VideoJobState,
                make: Callable[[Path], None],
                lock: threading.Lock) -> VideoJobState:
+        self._drop_old_jobs()
         with self._dict_lock:
             self._job_dict[job.job_id] = job
         threading.Thread(target=self._run, kwargs={"job": job, "make": make, "lock": lock}, daemon=True).start()
@@ -139,15 +151,23 @@ class VideoJobRegistry:
         with self._dict_lock:
             return self._job_dict.get(job_id)
 
-    def take_clip(self,
-                  job: VideoJobState) -> bytes:
-        """Give me the clip of a completed job and free its files: a clip is fetched once."""
+    def delete_job(self,
+                   job: VideoJobState) -> bool:
+        """Forget the job and free its files; say False for a clip still being made, which stays."""
 
+        if job.status == IN_PROGRESS:
+            return False
         with self._dict_lock:
-            was_waiting = self._job_dict.pop(job.job_id, None) is not None
-        if not was_waiting:
-            raise KeyError(job.job_id)          # another request took this clip a moment ago
-        content = job.clip_path.read_bytes()
+            self._job_dict.pop(job.job_id, None)
         job.work_dir.cleanup()
 
-        return content
+        return True
+
+    def _drop_old_jobs(self) -> None:
+        """Forget the ended jobs nobody deleted for a day: many a caller fetches its clip and says no more."""
+
+        with self._dict_lock:
+            old_list = [job for job in self._job_dict.values()
+                        if job.ended_at is not None and time.time() - job.ended_at > KEPT_S]
+        for job in old_list:
+            self.delete_job(job=job)

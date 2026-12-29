@@ -31,17 +31,21 @@ import sys
 import tempfile
 from pathlib import Path
 
-import numpy as np
 import soundfile
 
 import config  # first: it points the Hugging Face cache at the repository's models folder
 from models.music_job import MusicJobSpec
+from models.music_request import MadeMusicResult
+from models.music_request import MusicRequest
+from models.server_model_errors import GraphicsCardBusyError
 from models.server_model_errors import MusicNotMadeError
 from models.server_model_spec import ServerModelSpec
+from services import graphics_card_service
 from services import models_folder_service
 
 __all__ = ["ACE_MUSIC_MODEL", "ACE_STEP_MODEL", "HEARTMULA_MODEL", "MAGENTA_MODEL", "MAX_SECONDS_DICT", "MUSIC_MODEL_LIST",
-           "STABLE_AUDIO_MEDIUM_MODEL", "STABLE_AUDIO_SMALL_MODEL", "find_unavailable_reason", "make_music"]
+           "STABLE_AUDIO_MEDIUM_MODEL", "STABLE_AUDIO_SMALL_MODEL", "check_request", "find_busy_reason",
+           "find_unavailable_reason", "make_music"]
 
 ACE_STEP_MODEL = ServerModelSpec(
     kind="music", name="ace-step-1.5", repository="ACE-Step/Ace-Step1.5",
@@ -96,8 +100,8 @@ ACE_MUSIC_MODEL = ServerModelSpec(
     # the files `acemusic download` picked on the owner's PC for its 8 GB card: the language model at 4 bits, the music
     # model and its decoder (8.6 GB)
     file_patterns=("lm-int4/*", "dit/*", "decoder/*"),
-    does="Makes songs and instrumental music from a description (here instrumental, up to 75 seconds); on the owner's PC "
-         "with an RTX 3070 Ti 8 GB a 30 s instrumental took 12.1 s and a 75 s sung song 33.2 s",
+    does="Makes songs with the words you give it, and instrumental music, from a description, up to 10 minutes; on the owner's "
+         "PC with an RTX 3070 Ti 8 GB a 30 s instrumental took 12.1 s and a 75 s sung song 33.2 s",
     full_name="ACE Music V1 Flash (language model at 4 bits)", maker="ACE Music",
     licence="ACE Music v1 Flash Community License", conditions=ACE_MUSIC_CONDITIONS,
     credit_line="ACE Music (https://acemusic.ai)",
@@ -108,10 +112,11 @@ MUSIC_MODEL_LIST = [STABLE_AUDIO_SMALL_MODEL, ACE_STEP_MODEL, MAGENTA_MODEL, HEA
                     ACE_MUSIC_MODEL]
 
 # the longest piece this server makes with each model: ACE-Step's own limit is 10 minutes, but only a 10 second piece has been
-# measured here, and a video loops its music under its voice; ACE Music's is the longest piece made on the owner's PC (bench-lab
-# experiments/music-models: a 75 s song), its program's own limit being 600 s; the others are the limits their cards give
+# measured here, and a video loops its music under its voice; ACE Music's is the limit its program names (`acemusic run --help`:
+# "Seconds, capped at 600"); the others are the limits their cards give
 MAX_SECONDS_DICT = {ACE_STEP_MODEL.name: 30, MAGENTA_MODEL.name: 30, HEARTMULA_MODEL.name: 240,
-                    STABLE_AUDIO_SMALL_MODEL.name: 120, STABLE_AUDIO_MEDIUM_MODEL.name: 380, ACE_MUSIC_MODEL.name: 75}
+                    STABLE_AUDIO_SMALL_MODEL.name: 120, STABLE_AUDIO_MEDIUM_MODEL.name: 380, ACE_MUSIC_MODEL.name: 600}
+SINGING_MODEL_LIST = [ACE_MUSIC_MODEL.name]   # the models that take lyrics, a seed and a score's wish here
 MIN_SECONDS = 10.0                            # ACE-Step makes 10 seconds at the least; a shorter piece is made at 10 and cut
 ACE_STEP_ENTRY_PATH = config.PLAYBOOK_ROOT / "model_server" / "acestep_entry.py"
 STABLE_AUDIO_ENTRY_PATH = config.PLAYBOOK_ROOT / "model_server" / "stable_audio_entry.py"
@@ -202,7 +207,9 @@ def _run_music_program(command: list[str],
     """Run a music model's own program in `work_folder` and wait for it."""
 
     try:
-        return subprocess.run(command, env=environment, cwd=work_folder, capture_output=True, text=True, timeout=MUSIC_TIMEOUT_S)
+        # UTF-8 whatever the system's own code page is: a song's words may hold any letter
+        return subprocess.run(command, env=environment, cwd=work_folder, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=MUSIC_TIMEOUT_S)
     except subprocess.TimeoutExpired as late:
         raise MusicNotMadeError(f"the music program ran for more than {MUSIC_TIMEOUT_S} s and was stopped") from late
 
@@ -299,29 +306,47 @@ def _build_stable_audio_job(model: str,
                         environment=_build_hub_environment(model=stable_audio_model))
 
 
-def _build_ace_music_job(description: str,
-                         seconds: float,
+def _find_ace_music_models_dir() -> Path:
+    """Give me the folder of ACE Music's files: the one the settings name, or the models folder's."""
+
+    own_dir = config.settings.music.ace_music.models_dir
+
+    return Path(own_dir) if own_dir else _find_checkpoint_dir(repository=ACE_MUSIC_MODEL.repository,
+                                                              file_patterns=ACE_MUSIC_MODEL.file_patterns)
+
+
+def _build_ace_music_job(request: MusicRequest,
                          work_folder: Path) -> MusicJobSpec:
     """Give me the run of ACE Music V1 Flash: this program's entry script, which starts the `acemusic` program's service on
-    the weights of the models folder, makes the piece and stops the service."""
+    its files, makes the piece, sung when the request has lyrics, and stops the service."""
 
-    program, _ = _find_program_settings(model=ACE_MUSIC_MODEL.name)
-    models_dir = _find_checkpoint_dir(repository=ACE_MUSIC_MODEL.repository, file_patterns=ACE_MUSIC_MODEL.file_patterns)
+    settings = config.settings.music.ace_music
     output_path = work_folder / "music.wav"
     # the entry script needs only the standard library, so the server's own Python runs it
-    command = [sys.executable, str(ACE_MUSIC_ENTRY_PATH), "--acemusic", str(Path(program.directory) / ACE_MUSIC_PROGRAM_NAME),
-               "--models", str(models_dir), "--description", description, "--seconds", f"{seconds:g}",
-               "--output", str(output_path)]
+    command = [sys.executable, str(ACE_MUSIC_ENTRY_PATH), "--acemusic", str(Path(settings.directory) / ACE_MUSIC_PROGRAM_NAME),
+               "--models", str(_find_ace_music_models_dir()), "--description", request.description,
+               "--seconds", f"{request.seconds:g}"]
+    if request.lyrics.strip():
+        lyrics_path = work_folder / "lyrics.txt"
+        lyrics_path.write_text(request.lyrics, encoding="utf-8")
+        command += ["--lyrics-file", str(lyrics_path)]
+    if request.seed is not None:
+        command += ["--seed", str(request.seed)]
+    score_path = work_folder / "music.abc" if request.has_score else None
+    if score_path is not None:
+        command += ["--score-output", str(score_path)]
+    # the program sees only the card the settings name, numbered as nvidia-smi numbers it
+    card_environment = {"CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": settings.card} if settings.card else {}
 
-    return MusicJobSpec(command=command, output_path=output_path, environment={})
+    return MusicJobSpec(command=[*command, "--output", str(output_path)], output_path=output_path,
+                        environment=card_environment, score_path=score_path)
 
 
-def _build_job(model: str,
-               description: str,
-               seconds: float,
+def _build_job(request: MusicRequest,
                work_folder: Path) -> MusicJobSpec:
+    model, description, seconds = request.model, request.description, request.seconds
     if model == ACE_MUSIC_MODEL.name:
-        return _build_ace_music_job(description=description, seconds=seconds, work_folder=work_folder)
+        return _build_ace_music_job(request=request, work_folder=work_folder)
     if model == ACE_STEP_MODEL.name:
         return _build_ace_step_job(description=description, seconds=seconds, work_folder=work_folder)
     if model == MAGENTA_MODEL.name:
@@ -344,19 +369,45 @@ def _find_sound_path(job: MusicJobSpec,
     return sound_list[-1] if sound_list else None
 
 
-def make_music(model: str,
-               description: str,
-               seconds: float) -> tuple[np.ndarray, int]:
-    """Give me `seconds` of new music that fits `description`, made by `model`, as samples of shape (count, channels) and their
-    sample rate; ValueError when `model` is not a music model, `description` is empty or `seconds` is not above 0 and at
-    most the model's longest, MusicNotMadeError when the program is not set up, fails or writes no sound."""
+def check_request(request: MusicRequest) -> None:
+    """Refuse a request no program needs to start for: ValueError when its model is no music model or cannot do what is asked,
+    its description is empty, or its length is not above 0 and at most the model's longest."""
 
+    model, seconds = request.model, request.seconds
     if model not in MAX_SECONDS_DICT:
         raise ValueError(f"no music model {model!r}: the music models are {sorted(MAX_SECONDS_DICT)}")
-    if not description.strip():
+    if not request.description.strip():
         raise ValueError("the description of the music is empty")
     if not 0 < seconds <= MAX_SECONDS_DICT[model]:
         raise ValueError(f"seconds must be above 0 and at most {MAX_SECONDS_DICT[model]:g} for {model}, not {seconds:g}")
+    if model not in SINGING_MODEL_LIST and (request.lyrics.strip() or request.seed is not None):
+        raise ValueError(f"{model} takes no `lyrics` and no `seed`: send them to {', '.join(SINGING_MODEL_LIST)}")
+
+
+def find_busy_reason(model: str) -> str | None:
+    """Give me why the graphics card cannot take `model` now, in plain words, or None when it can or the settings ask for no
+    look at it."""
+
+    settings = config.settings.music.ace_music
+    if model != ACE_MUSIC_MODEL.name or not settings.card or not settings.needed_free_mib:
+        return None
+    free_mib = graphics_card_service.read_free_memory_mib(card=settings.card)
+    if free_mib >= settings.needed_free_mib:
+        return None
+
+    return (f"the graphics card is in use: {free_mib / 1024:.1f} GB of it are free and the song needs "
+            f"{settings.needed_free_mib / 1024:.1f} GB")
+
+
+def make_music(request: MusicRequest) -> MadeMusicResult:
+    """Give me the music `request` asks for; ValueError when it asks for something the model cannot make, GraphicsCardBusyError
+    when the model's card is in use, MusicNotMadeError when the program is not set up, fails or writes no sound."""
+
+    check_request(request=request)
+    model, seconds = request.model, request.seconds
+    busy_reason = find_busy_reason(model=model)
+    if busy_reason is not None:
+        raise GraphicsCardBusyError(busy_reason)
     program, setting_name = _find_program_settings(model=model)
     if not program.directory:
         raise MusicNotMadeError(f"{model} has no program on this machine: name its folder in `{setting_name}` in "
@@ -364,7 +415,7 @@ def make_music(model: str,
     environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
     with tempfile.TemporaryDirectory() as work_name:
         work_folder = Path(work_name)
-        job = _build_job(model=model, description=description, seconds=seconds, work_folder=work_folder)
+        job = _build_job(request=request, work_folder=work_folder)
         finished = _run_music_program(command=job.command, environment={**environment, **job.environment},
                                       work_folder=work_folder)
         if finished.returncode != 0:
@@ -376,5 +427,7 @@ def make_music(model: str,
         if sound_path is None:
             raise MusicNotMadeError(f"{model}'s program ended and wrote no sound")
         samples, rate = soundfile.read(file=sound_path, dtype="float32", always_2d=True)
+        has_written_score = job.score_path is not None and job.score_path.is_file()
+        score = job.score_path.read_text(encoding="utf-8") if has_written_score else ""
 
-    return samples[:int(seconds * rate)], int(rate)
+    return MadeMusicResult(samples=samples[:int(seconds * rate)], sample_rate=int(rate), score=score)

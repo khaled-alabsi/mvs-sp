@@ -15,6 +15,7 @@ from model_server import idle_unloader
 from model_server import memory_check
 from model_server import model_residency
 from model_server.host_handles import HostHandles
+from model_server.music_job_registry import MusicJobRegistry
 from model_server.route_reply import RouteReply
 from model_server.route_request import RouteRequest
 from model_server.video_job_registry import VideoJobRegistry
@@ -154,6 +155,9 @@ class ModelRequestHandler(BaseHTTPRequestHandler):
     def do_PATCH(self) -> None:
         self._answer(method="PATCH")
 
+    def do_DELETE(self) -> None:
+        self._answer(method="DELETE")
+
     def log_message(self,
                     format: str,
                     *args) -> None:
@@ -186,7 +190,8 @@ class ModelServer(ThreadingHTTPServer):
 def _build_route_dict(handles: HostHandles,
                       device: HostDeviceSpec,
                       model_lock: threading.Lock,
-                      registry: VideoJobRegistry | None) -> dict[tuple[str, str], RouteFunction]:
+                      registry: VideoJobRegistry | None,
+                      music_registry: MusicJobRegistry | None) -> dict[tuple[str, str], RouteFunction]:
     """Give me the routes of the kinds `handles` serves, and the model list."""
 
     route_dict: dict[tuple[str, str], RouteFunction] = {
@@ -240,9 +245,13 @@ def _build_route_dict(handles: HostHandles,
         route_dict[("POST", SVG_PATH)] = functools.partial(
             endpoint_replies.build_svg_reply, model_name=handles.svg_drawing_model_name,
             missing_model_name_list=handles.missing_model_name_list, draw_svg=handles.draw_svg, model_lock=model_lock)
-    if handles.make_music is not None:
+    if music_registry is not None:
         route_dict[("POST", MUSIC_PATH)] = functools.partial(endpoint_replies.build_music_reply, handles=handles,
-                                                             model_lock=model_lock)
+                                                             model_lock=model_lock, registry=music_registry)
+        route_dict[("GET", endpoint_replies.MUSIC_JOBS_PREFIX)] = functools.partial(endpoint_replies.build_music_job_reply,
+                                                                                    registry=music_registry)
+        route_dict[("DELETE", endpoint_replies.MUSIC_JOBS_PREFIX)] = functools.partial(
+            endpoint_replies.build_music_job_delete_reply, registry=music_registry)
     if handles.split_voice is not None:
         route_dict[("POST", SEPARATIONS_PATH)] = functools.partial(
             endpoint_replies.build_voice_split_reply, model_name=handles.audio_separation_model_name,
@@ -252,6 +261,7 @@ def _build_route_dict(handles: HostHandles,
         route_dict[("POST", VIDEOS_PATH)] = functools.partial(endpoint_replies.build_video_create_reply, registry=registry,
                                                               handles=handles)
         route_dict[("GET", VIDEOS_PREFIX)] = functools.partial(endpoint_replies.build_video_reply, registry=registry)
+        route_dict[("DELETE", VIDEOS_PREFIX)] = functools.partial(endpoint_replies.build_video_delete_reply, registry=registry)
 
     return route_dict
 
@@ -268,9 +278,16 @@ def build_model_server(host: str,
     registry = (VideoJobRegistry(make_clip=handles.make_clip, model_lock=model_lock, make_video=handles.make_video,
                                  make_song_video=handles.make_song_video)
                 if has_video_jobs else None)
-    route_dict = _build_route_dict(handles=handles, device=device, model_lock=model_lock, registry=registry)
+    # a song's video and a song are made one after the other: both can need the same card
+    music_lock_list = [registry.song_lock, model_lock] if registry is not None else [model_lock]
+    music_registry = (MusicJobRegistry(make_music=handles.make_music, lock_list=music_lock_list,
+                                       find_busy_reason=handles.find_music_busy_reason)
+                      if handles.make_music is not None else None)
+    route_dict = _build_route_dict(handles=handles, device=device, model_lock=model_lock, registry=registry,
+                                   music_registry=music_registry)
     server = ModelServer(address=(host, port), route_dict=route_dict, model_lock=model_lock, handles=handles)
-    if registry is not None:
-        registry.log = lambda line: server.log(line)          # a failed job's trace goes where the server's own do
+    for job_registry in (registry, music_registry):
+        if job_registry is not None:
+            job_registry.log = lambda line: server.log(line)  # a failed job's trace goes where the server's own do
 
     return server

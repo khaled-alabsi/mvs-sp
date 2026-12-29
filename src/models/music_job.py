@@ -11,3 +11,4 @@ class MusicJobSpec:
     command: list[str]
     output_path: Path | None                                  # where the program writes its sound; None: it picks the file's name
     environment: dict[str, str]                               # variables the program gets besides the server's own
+    score_path: Path | None = None                            # where the program writes the song's score; None: none is asked for

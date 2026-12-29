@@ -28,6 +28,8 @@ from model_server.model_residency import SERVER_CONTROL
 from model_server.multipart_form import MultipartFormRefusedError
 from model_server.multipart_form import MultipartFormResult
 from model_server.multipart_form import read_multipart_form
+from model_server.music_job_registry import MusicJobRegistry
+from model_server.music_job_registry import MusicJobState
 from model_server.route_reply import RouteReply
 from model_server.route_request import RouteRequest
 from model_server.video_job_registry import COMPLETED
@@ -35,8 +37,10 @@ from model_server.video_job_registry import FAILED
 from model_server.video_job_registry import VideoJobRegistry
 from model_server.video_job_registry import VideoJobState
 from models.host_device import HostDeviceSpec
+from models.music_request import MusicRequest
 from models.picture_request import PictureRequest
 from models.picture_request_errors import PictureRequestRefusedError
+from models.server_model_errors import GraphicsCardBusyError
 from models.speech_request import SpeechRequest
 from models.speech_request_errors import SpeechRequestRefusedError
 from models.video_shot_request import VideoShotRequest
@@ -50,7 +54,8 @@ JSON_TYPE = "application/json"
 MODELS_PATH = "/v1/models"
 OWNER_NAME = "mvs-sp"                                         # `owned_by` of every model this server lists
 VIDEOS_PREFIX = "/v1/videos/"                                 # the path of one job: `/v1/videos/<id>`, `/v1/videos/<id>/content`
-SETUP_COMMAND = "mvs-sp setup-model-server"                   # the command that installs a model this machine lacks
+MUSIC_JOBS_PREFIX = "/v1/audio/music/"                        # the path of one song's job, `/content` and `/score` below it
+SETUP_COMMAND = "mvs-sp setup-model-server"                 # the command that installs a model this machine lacks
 CUTOUT_OUTPUT = "cutout"                                      # the background remover's answer: the picture with its background clear
 MASK_OUTPUT = "mask"                                          # or the singer's mask, white where she is
 
@@ -729,9 +734,8 @@ def build_svg_reply(request: RouteRequest,
 
 
 def _read_music_request(body: dict,
-                        model_name: str) -> tuple[str, str, float]:
-    """Give me the model, the description and the seconds a `POST /v1/audio/music` body asks for; ValueError saying what
-    is wrong."""
+                        model_name: str) -> MusicRequest:
+    """Give me the music a `POST /v1/audio/music` body asks for; ValueError saying what is wrong."""
 
     description = body.get("input")
     if not isinstance(description, str) or not description.strip():
@@ -739,24 +743,87 @@ def _read_music_request(body: dict,
     seconds = body.get("seconds")
     if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
         raise ValueError("the request needs `seconds`: how long the music lasts, a number")
+    lyrics = body.get("lyrics") or ""
+    if not isinstance(lyrics, str):
+        raise ValueError("`lyrics` must be text: the words with their section tags")
+    seed = body.get("seed")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int) or seed < 0):
+        raise ValueError(f"`seed` must be a whole number, 0 or more, not {seed!r}")
 
-    return str(body.get("model") or model_name), description, float(seconds)
+    return MusicRequest(model=str(body.get("model") or model_name), description=description, seconds=float(seconds),
+                        lyrics=lyrics, seed=seed, has_score=body.get("score") is True)
+
+
+def _build_music_job_reply(job: MusicJobState) -> RouteReply:
+    body = {"id": job.job_id, "object": "audio.music", "model": job.request.model, "status": job.status,
+            "seconds": f"{job.request.seconds:g}", "created_at": int(job.created_at),
+            "started_at": int(job.started_at) if job.started_at is not None else None, "has_score": job.has_score}
+    if job.waiting_for:
+        body["waiting_for"] = job.waiting_for
+    if job.status == FAILED:
+        body["error"] = {"message": job.error, "type": "server_error"}
+
+    return _build_json_reply(body)
+
+
+def build_music_job_reply(request: RouteRequest,
+                          registry: MusicJobRegistry) -> RouteReply:
+    """Give me the answer of `GET /v1/audio/music/{id}` (the job), of `/content` below it (the finished song as a WAV) or of
+    `/score` (its score as ABC text)."""
+
+    job_id, _, tail = request.path[len(MUSIC_JOBS_PREFIX):].partition("/")
+    job = registry.find_job(job_id=job_id)
+    if job is None:
+        return build_error_reply(status=404, error_type="not_found", message=f"no music job {job_id!r}")
+    if not tail:
+        return _build_music_job_reply(job=job)
+    if tail not in ("content", "score"):
+        return build_error_reply(status=404, error_type="not_found", message=f"{request.path} is not served")
+    if job.status != COMPLETED:
+        return build_error_reply(status=409, error_type="invalid_request_error",
+                                 message=f"the music job {job_id!r} is {job.status}: it has no song to fetch")
+    if tail == "content":
+        return RouteReply(status=200, content_type="audio/wav", body=job.find_song_path().read_bytes())
+    if not job.has_score:
+        return build_error_reply(status=404, error_type="not_found",
+                                 message=f"the music job {job_id!r} has no score: ask for one with `score`")
+
+    return RouteReply(status=200, content_type="text/plain; charset=utf-8", body=job.find_score_path().read_bytes())
+
+
+def build_music_job_delete_reply(request: RouteRequest,
+                                 registry: MusicJobRegistry) -> RouteReply:
+    """Forget the music job `DELETE /v1/audio/music/{id}` names and free its files; a job still waiting never starts."""
+
+    job_id = request.path[len(MUSIC_JOBS_PREFIX):]
+    job = registry.find_job(job_id=job_id)
+    if job is None:
+        return build_error_reply(status=404, error_type="not_found", message=f"no music job {job_id!r}")
+    if not registry.delete_job(job=job):
+        return build_error_reply(status=409, error_type="invalid_request_error",
+                                 message=f"the music job {job_id!r} is being made now: delete it once it ended")
+
+    return _build_json_reply({"id": job_id, "object": "audio.music", "deleted": True})
 
 
 def build_music_reply(request: RouteRequest,
                       handles: HostHandles,
-                      model_lock: threading.Lock) -> RouteReply:
+                      model_lock: threading.Lock,
+                      registry: MusicJobRegistry) -> RouteReply:
     """Give me the WAV of the new music a `POST /v1/audio/music` body `{"model", "input", "seconds"}` asks for, made by
     `handles.make_music` while no other request holds a model (the model is the first music model when the body names
-    none); a body that is not JSON, has no description, or asks for a length the maker refuses is refused with its
-    reason, an unknown model is HTTP 404, a model this machine cannot run is HTTP 503 `model_not_available` with the reason
-    and a model it has not installed is HTTP 503 `model_not_installed`."""
+    none). A model that sings also takes `lyrics`, `seed` and `score`. With `"background": true` the answer comes at once and is a
+    job, which waits for its turn and for the graphics card. A body that is not JSON, has no description, or asks for something
+    the maker refuses is refused with its reason, an unknown model is HTTP 404, a model this machine cannot run is HTTP 503
+    `model_not_available` with the reason, a model it has not installed is HTTP 503 `model_not_installed` and a model whose
+    card is in use is HTTP 503 `card_busy`."""
 
     try:
         body = _parse_json_object(request_body=request.body)
-        model, description, seconds = _read_music_request(body=body, model_name=handles.music_model_name_list[0])
+        music = _read_music_request(body=body, model_name=handles.music_model_name_list[0])
     except ValueError as refused:
         return _build_bad_request_reply(message=str(refused))
+    model = music.model
     if model not in handles.music_model_name_list:
         return build_error_reply(status=404, error_type="model_not_found",
                                  message=f"no model {model!r}: the music models are {handles.music_model_name_list}")
@@ -767,19 +834,28 @@ def build_music_reply(request: RouteRequest,
     if model in handles.missing_model_name_list:
         return build_missing_model_reply(kind="music", model=model)
     try:
+        if handles.check_music is not None:
+            handles.check_music(music)
+        if body.get("background") is True:
+            return _build_music_job_reply(job=registry.start_job(request=music))
         with model_lock:
-            samples, sample_rate = handles.make_music(model, description, seconds)
+            made = handles.make_music(music)
     except ValueError as refused:
         # the maker refuses a length out of its range with a ValueError whose message says so
         return _build_bad_request_reply(message=str(refused))
+    except GraphicsCardBusyError as busy:
+        return build_error_reply(status=503, error_type="card_busy", message=str(busy))
     buffer = io.BytesIO()
-    soundfile.write(file=buffer, data=samples, samplerate=sample_rate, format="WAV", subtype="PCM_16")
+    soundfile.write(file=buffer, data=made.samples, samplerate=made.sample_rate, format="WAV", subtype="PCM_16")
 
     return RouteReply(status=200, content_type="audio/wav", body=buffer.getvalue())
 
 
 def _build_job_reply(job: VideoJobState) -> RouteReply:
-    body = {"id": job.job_id, "object": "video", "model": job.model, "status": job.status}
+    body = {"id": job.job_id, "object": "video", "model": job.model, "status": job.status, "created_at": int(job.created_at),
+            "started_at": int(job.started_at) if job.started_at is not None else None}
+    if job.waiting_for and job.status not in (COMPLETED, FAILED):
+        body["waiting_for"] = job.waiting_for
     if job.seconds is not None:
         body["seconds"] = f"{job.seconds:g}"
     if job.size:
@@ -901,10 +977,25 @@ def build_video_create_reply(request: RouteRequest,
     return _build_job_reply(job=job)
 
 
+def build_video_delete_reply(request: RouteRequest,
+                             registry: VideoJobRegistry) -> RouteReply:
+    """Forget the video job `DELETE /v1/videos/{id}` names and free its files."""
+
+    job_id = request.path[len(VIDEOS_PREFIX):]
+    job = registry.find_job(job_id=job_id)
+    if job is None:
+        return build_error_reply(status=404, error_type="not_found", message=f"no video job {job_id!r}")
+    if not registry.delete_job(job=job):
+        return build_error_reply(status=409, error_type="invalid_request_error",
+                                 message=f"the video job {job_id!r} is being made now: delete it once it ended")
+
+    return _build_json_reply({"id": job_id, "object": "video", "deleted": True})
+
+
 def build_video_reply(request: RouteRequest,
                       registry: VideoJobRegistry) -> RouteReply:
     """Give me the answer of `GET /v1/videos/{id}` (the job, after it has ended when the query says `wait=1`) or of
-    `GET /v1/videos/{id}/content` (the clip of a completed job, which is fetched once)."""
+    `GET /v1/videos/{id}/content` (the clip of a completed job, which stays until the job is deleted or a day has passed)."""
 
     job_id, _, tail = request.path[len(VIDEOS_PREFIX):].partition("/")
     job = registry.find_job(job_id=job_id)
@@ -915,12 +1006,7 @@ def build_video_reply(request: RouteRequest,
             return build_error_reply(status=409, error_type="invalid_request_error",
                                      message=f"the video job {job_id!r} is {job.status}: it has no clip to fetch")
 
-        try:
-            clip = registry.take_clip(job=job)
-        except KeyError:
-            return build_error_reply(status=404, error_type="not_found", message=f"the clip of the video job {job_id!r} was already fetched")
-
-        return RouteReply(status=200, content_type="video/mp4", body=clip)
+        return RouteReply(status=200, content_type="video/mp4", body=job.clip_path.read_bytes())
     if tail:
         return build_error_reply(status=404, error_type="not_found", message=f"{request.path} is not served")
     if "wait=1" in request.query.split("&"):

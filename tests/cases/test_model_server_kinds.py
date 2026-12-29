@@ -5,9 +5,13 @@ stand-in: no model is loaded."""
 from __future__ import annotations
 
 import base64
+import http.client
 import io
 import json
 import sys
+import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -29,8 +33,11 @@ from models.host_device import HostDeviceSpec
 from models.model_endpoint import ModelEndpointSpec
 from models.model_endpoint import MultipartFileSpec
 from models.model_endpoint_errors import ModelEndpointError
+from models.music_request import MadeMusicResult
+from models.music_request import MusicRequest
 from models.picture_request import PictureRequest
 from models.picture_request_errors import PictureRequestRefusedError
+from models.server_model_errors import GraphicsCardBusyError
 from models.transcription_errors import TranscriptionRefusedError
 from services import image_generation_service
 from services import music_generation_service
@@ -602,21 +609,36 @@ def test_the_svg_route_refuses_a_form_with_no_picture_a_file_that_is_no_picture_
 # ---------------------------------------------------------------- music
 
 
+def _send_delete(server: http_server.ModelServer,
+                 path: str) -> tuple[int, bool]:
+    """Send a DELETE and give me the status and whether the answer says it is deleted."""
+
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+    try:
+        connection.request("DELETE", path)
+        answer = connection.getresponse()
+
+        return answer.status, json.loads(answer.read()).get("deleted", False)
+    finally:
+        connection.close()
+
+
 class _StandInMusicMaker:
     """Gives a quiet tone as long as asked, at 32,000 samples a second; keeps each call; refuses past 30 s as the real one does."""
 
     def __init__(self) -> None:
+        self.request_list: list[MusicRequest] = []
         self.call_list: list[tuple[str, str, float]] = []
 
     def __call__(self,
-                 model: str,
-                 description: str,
-                 seconds: float) -> tuple[np.ndarray, int]:
-        self.call_list.append((model, description, seconds))
-        if seconds > 30:
-            raise ValueError(f"seconds must be above 0 and at most 30, not {seconds:g}")
+                 request: MusicRequest) -> MadeMusicResult:
+        self.request_list.append(request)
+        self.call_list.append((request.model, request.description, request.seconds))
+        if request.seconds > 30:
+            raise ValueError(f"seconds must be above 0 and at most 30, not {request.seconds:g}")
+        samples = np.full(int(request.seconds * 32000), 0.1, dtype=np.float32)
 
-        return np.full(int(seconds * 32000), 0.1, dtype=np.float32), 32000
+        return MadeMusicResult(samples=samples, sample_rate=32000, score="X:1\nK:C\n" if request.has_score else "")
 
 
 def test_a_music_request_comes_back_as_a_wav_of_the_length_asked_for_made_by_the_maker():
@@ -669,6 +691,106 @@ def test_the_music_route_refuses_no_description_no_length_a_length_too_long_an_u
                       and wanted in str(refused), str(refused))
     harness.check("the missing music maker is not listed", "ace-step-1.5" not in [m["id"] for m in listed["data"]],
                   str(listed))
+
+
+SONG_BODY = {"model": "singer", "input": "fast punk rock", "seconds": 2, "lyrics": "[Verse]\nÜber den Zaun", "seed": 41, "score": True,
+             "background": True}
+
+
+def _build_song_server(maker: Callable[[MusicRequest], MadeMusicResult],
+                       find_busy_reason: Callable[[str], str | None] | None = None) -> http_server.ModelServer:
+    return _build_server(HostHandles(music_model_name_list=["singer"], make_music=maker, find_music_busy_reason=find_busy_reason))
+
+
+def _wait_for_status(endpoint: ModelEndpointSpec,
+                     job_id: str,
+                     wanted_list: list[str]) -> dict:
+    """Ask for the job until its status is one of `wanted_list` (a queued one also says why it waits), at most 10 seconds, and
+    give me its last answer."""
+
+    end = time.monotonic() + 10
+    while True:
+        job = model_endpoint_client.get_json(endpoint=endpoint, path=f"audio/music/{job_id}")
+        is_reached = job["status"] in wanted_list and (job["status"] != "queued" or "waiting_for" in job)
+        if is_reached or time.monotonic() > end:
+            return job
+
+
+def test_a_song_asked_for_in_the_background_is_a_job_that_keeps_its_song_and_its_score_until_it_is_deleted():
+    maker = _StandInMusicMaker()
+    server = _build_song_server(maker=maker)
+    with model_server_fakes.serving(server):
+        endpoint = _build_endpoint(server)
+        created = model_endpoint_client.send_json(endpoint=endpoint, path="audio/music", body=SONG_BODY)
+        job_path = f"audio/music/{created['id']}"
+        finished = _wait_for_status(endpoint=endpoint, job_id=created["id"], wanted_list=["completed", "failed"])
+        first_bytes = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"{job_path}/content")
+        second_bytes = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"{job_path}/content")
+        score = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"{job_path}/score")
+        deleted = _send_delete(server=server, path=f"/v1/{job_path}")
+        after_delete = _find_refusal(lambda: model_endpoint_client.get_json(endpoint=endpoint, path=job_path))
+    samples, rate = soundfile.read(io.BytesIO(first_bytes))
+    harness.check("the answer is a job at once, and it ends completed", created["object"] == "audio.music"
+                  and finished["status"] == "completed" and finished["has_score"] is True, str((created, finished)))
+    harness.check("the song is a WAV as long as asked, and stays after it was fetched",
+                  len(samples) == 2 * rate and first_bytes == second_bytes, str(len(samples)))
+    harness.check("the score is the one the model wrote", score == b"X:1\nK:C\n", str(score))
+    harness.check("the maker got the words, the seed and the wish for a score",
+                  [(request.lyrics, request.seed, request.has_score) for request in maker.request_list]
+                  == [("[Verse]\nÜber den Zaun", 41, True)], str(maker.request_list))
+    harness.check("a deleted song is gone", deleted == (200, True) and after_delete is not None and after_delete.status == 404,
+                  str((deleted, after_delete)))
+
+
+def test_a_song_waits_while_its_graphics_card_is_in_use_and_holds_no_other_model_up():
+    maker = _StandInMusicMaker()
+    is_free = threading.Event()
+    server = _build_song_server(maker=maker, find_busy_reason=lambda model: None if is_free.is_set() else "the graphics card is in use")
+    with model_server_fakes.serving(server):
+        endpoint = _build_endpoint(server)
+        created = model_endpoint_client.send_json(endpoint=endpoint, path="audio/music", body=SONG_BODY)
+        waiting = _wait_for_status(endpoint=endpoint, job_id=created["id"], wanted_list=["queued"])
+        is_lock_free = server.model_lock.acquire(timeout=5)
+        if is_lock_free:
+            server.model_lock.release()
+        call_count = len(maker.request_list)
+        deleted = _send_delete(server=server, path=f"/v1/audio/music/{created['id']}")
+        is_free.set()
+        second = model_endpoint_client.send_json(endpoint=endpoint, path="audio/music", body=SONG_BODY)
+        finished = _wait_for_status(endpoint=endpoint, job_id=second["id"], wanted_list=["completed", "failed"])
+    harness.check("the job says why it waits", waiting["status"] == "queued"
+                  and waiting.get("waiting_for") == "the graphics card is in use", str(waiting))
+    harness.check("a waiting song leaves the server's other models free and starts nothing", is_lock_free and call_count == 0,
+                  str((is_lock_free, call_count)))
+    harness.check("a waiting song that is deleted never starts, and one asked for on a free card is made",
+                  deleted == (200, True) and finished["status"] == "completed" and len(maker.request_list) == 1,
+                  str((deleted, finished, len(maker.request_list))))
+
+
+def test_a_song_that_fails_says_why_and_a_wrong_request_is_refused_before_it_becomes_a_job():
+    server = _build_song_server(maker=_StandInMusicMaker())
+    with model_server_fakes.serving(server):
+        endpoint = _build_endpoint(server)
+        created = model_endpoint_client.send_json(endpoint=endpoint, path="audio/music", body={**SONG_BODY, "seconds": 31})
+        failed = _wait_for_status(endpoint=endpoint, job_id=created["id"], wanted_list=["completed", "failed"])
+        no_song = _find_refusal(lambda: model_endpoint_client.get_bytes(endpoint=endpoint, path=f"audio/music/{created['id']}/content"))
+        bad_seed = _find_refusal(lambda: model_endpoint_client.send_json(endpoint=endpoint, path="audio/music",
+                                                                         body={**SONG_BODY, "seed": -1}))
+    harness.check("the failed job holds the reason", failed["status"] == "failed" and "at most 30" in failed["error"]["message"], str(failed))
+    harness.check("it has no song to fetch: HTTP 409", no_song is not None and no_song.status == 409, str(no_song))
+    harness.check("a seed below 0 is HTTP 400", bad_seed is not None and bad_seed.status == 400 and "`seed`" in str(bad_seed), str(bad_seed))
+
+
+def test_a_direct_song_request_on_a_card_in_use_is_http_503_card_busy():
+    def refuse_music(request: MusicRequest) -> MadeMusicResult:
+        raise GraphicsCardBusyError("the graphics card is in use: 1.0 GB of it are free")
+
+    server = _build_song_server(maker=refuse_music)
+    with model_server_fakes.serving(server):
+        endpoint = _build_endpoint(server)
+        refused = _find_refusal(lambda: model_endpoint_client.send_json_for_bytes(endpoint=endpoint, path="audio/music",
+                                                                                  body={**SONG_BODY, "background": False}))
+    harness.check("it is HTTP 503 with the reason", refused is not None and refused.status == 503 and "is in use" in str(refused), str(refused))
 
 
 def test_a_music_model_this_machine_cannot_run_is_refused_with_the_reason_and_listed_as_not_available():
@@ -761,7 +883,9 @@ def test_the_video_job_is_made_while_the_model_lock_is_held_and_its_clip_is_fetc
                                                        file_dict={"input_reference": face, "audio": voice})
         finished = model_endpoint_client.get_json(endpoint=endpoint, path=f"videos/{created['id']}?wait=1")
         clip = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"videos/{created['id']}/content")
-        second_fetch = _find_refusal(lambda: model_endpoint_client.get_bytes(endpoint=endpoint,
+        second_clip = model_endpoint_client.get_bytes(endpoint=endpoint, path=f"videos/{created['id']}/content")
+        deleted = _send_delete(server=server, path=f"/v1/videos/{created['id']}")
+        after_delete = _find_refusal(lambda: model_endpoint_client.get_bytes(endpoint=endpoint,
                                                                              path=f"videos/{created['id']}/content"))
         no_audio = _find_refusal(lambda: model_endpoint_client.send_multipart(
             endpoint=endpoint, path="videos", field_dict={"model": "flashhead"}, file_dict={"input_reference": face}))
@@ -770,8 +894,9 @@ def test_the_video_job_is_made_while_the_model_lock_is_held_and_its_clip_is_fetc
                   created["object"] == "video" and finished["status"] == "completed", str((created, finished)))
     harness.check("the clip is the model's file", clip == b"CLIP:F|V", str(clip))
     harness.check("the model ran with the lock held", lock_state_list == [True], str(lock_state_list))
-    harness.check("a clip is fetched once: the second fetch is HTTP 404", second_fetch is not None and second_fetch.status == 404,
-                  str(second_fetch))
+    harness.check("the clip stays after it was fetched, so a broken download loses nothing", second_clip == clip, str(second_clip))
+    harness.check("a deleted job is gone", deleted == (200, True) and after_delete is not None and after_delete.status == 404,
+                  str((deleted, after_delete)))
     harness.check("a request with no `audio` is HTTP 400 naming the part", no_audio is not None and no_audio.status == 400
                   and "'audio'" in str(no_audio), str(no_audio))
     harness.check("an unknown job is HTTP 404", unknown is not None and unknown.status == 404, str(unknown))

@@ -20,8 +20,13 @@ from support import harness
 
 import config
 from models.music_job import MusicJobSpec
+from models.music_request import MadeMusicResult
+from models.music_request import MusicRequest
+from models.server_model_errors import GraphicsCardBusyError
 from models.server_model_errors import MusicNotMadeError
+from services import graphics_card_service
 from services import music_generation_service
+from services import server_model_service
 
 SAMPLE_RATE = 48000
 ACE_STEP = music_generation_service.ACE_STEP_MODEL.name
@@ -105,7 +110,7 @@ class _Seams:
         program_settings = config.MusicProgramSettings(directory=directory, python=python)
         config.settings.music = config.MusicSettings(ace_step=program_settings, magenta_rt=program_settings,
                                                      heartmula=program_settings, stable_audio=program_settings,
-                                                     ace_music=program_settings)
+                                                     ace_music=config.AceMusicSettings(directory=directory))
         music_generation_service._run_music_program = program
         music_generation_service._find_checkpoint_dir = self._find_weights
         music_generation_service._build_hub_environment = lambda model: {"HF_HUB_CACHE": str(self.weights_root)}
@@ -139,11 +144,11 @@ def _make(model: str,
     program = program or _StandInProgram()
     seams = _Seams(program=program)
     try:
-        samples, rate = music_generation_service.make_music(model=model, description=description, seconds=seconds)
+        made = music_generation_service.make_music(MusicRequest(model=model, description=description, seconds=seconds))
     finally:
         seams.restore()
 
-    return program, seams, samples, rate
+    return program, seams, made.samples, made.sample_rate
 
 
 def test_a_music_request_that_names_no_model_is_made_by_stable_audio_small_not_by_ace_step_defect():
@@ -186,7 +191,7 @@ def test_the_python_of_a_programs_environment_is_found_in_its_folder_when_the_se
     program = _StandInProgram()
     seams = _Seams(program=program, directory="/models/ace-step", python="")
     try:
-        music_generation_service.make_music(model=ACE_STEP, description="calm piano", seconds=10)
+        music_generation_service.make_music(MusicRequest(model=ACE_STEP, description="calm piano", seconds=10))
     finally:
         seams.restore()
     harness.check("the Python is the one in the folder's own `.venv`",
@@ -261,6 +266,91 @@ def test_ace_music_is_run_by_its_entry_script_on_the_acemusic_program_and_the_we
     harness.check("the music comes back as long as asked", len(samples) == 45 * rate, str(len(samples)))
 
 
+class _SingingProgram(_StandInProgram):
+    """Stands in for the entry script of a sung song: it also reads the words it was given and writes a score."""
+
+    def __call__(self,
+                 command: list[str],
+                 environment: dict[str, str],
+                 work_folder: Path) -> SimpleNamespace:
+        self.words = Path(command[command.index("--lyrics-file") + 1]).read_text(encoding="utf-8")
+        Path(command[command.index("--score-output") + 1]).write_text("X:1\nQ:1/4=185\n", encoding="utf-8")
+
+        return super().__call__(command=command, environment=environment, work_folder=work_folder)
+
+
+def _sing(card: str = "",
+          needed_free_mib: int = 0,
+          free_mib: int = 0,
+          models_dir: str = "") -> tuple[_SingingProgram, MadeMusicResult]:
+    """Make one sung song with ACE Music on a stand-in, on a card with `free_mib` free: give me the program and the song."""
+
+    program = _SingingProgram()
+    seams = _Seams(program=program)
+    saved_reader = graphics_card_service.read_free_memory_mib
+    graphics_card_service.read_free_memory_mib = lambda card: free_mib
+    config.settings.music.ace_music = config.AceMusicSettings(directory="/models/program", card=card,
+                                                              needed_free_mib=needed_free_mib, models_dir=models_dir)
+    try:
+        song = music_generation_service.make_music(MusicRequest(model=ACE_MUSIC, description="fast punk rock", seconds=180,
+                                                                lyrics="[Verse]\nÜber den Zaun", seed=2509, has_score=True))
+    finally:
+        graphics_card_service.read_free_memory_mib = saved_reader
+        seams.restore()
+
+    return program, song
+
+
+def test_ace_music_sings_the_words_it_is_given_with_the_seed_asked_and_gives_the_score_back():
+    program, song = _sing()
+    command = program.command_list[0]
+    harness.check("the words reach the program letter for letter", program.words == "[Verse]\nÜber den Zaun", program.words)
+    harness.check("the seed is the one asked for", command[command.index("--seed") + 1] == "2509", str(command))
+    harness.check("a song of 180 seconds comes back whole, with its score",
+                  len(song.samples) == 180 * song.sample_rate and song.score == "X:1\nQ:1/4=185\n", str((len(song.samples), song.score)))
+
+
+def test_ace_music_runs_on_the_card_and_with_the_files_the_settings_name():
+    program, _ = _sing(card="1", needed_free_mib=10700, free_mib=11700, models_dir="/own/acemusic")
+    command, environment = program.command_list[0], program.environment_list[0]
+    harness.check("the program sees only the card named, numbered as nvidia-smi does",
+                  (environment["CUDA_VISIBLE_DEVICES"], environment["CUDA_DEVICE_ORDER"]) == ("1", "PCI_BUS_ID"), str(environment.get("CUDA_VISIBLE_DEVICES")))
+    harness.check("the files are read from the folder named", command[command.index("--models") + 1] == str(Path("/own/acemusic")), str(command))
+
+
+def test_a_song_is_not_started_on_a_card_with_too_little_free_memory():
+    try:
+        _sing(card="1", needed_free_mib=10700, free_mib=2048)
+        harness.check("the song is refused", False, "it was made")
+    except GraphicsCardBusyError as busy:
+        harness.check("the reason says what is free and what the song needs", "2.0 GB" in str(busy) and "10.4 GB" in str(busy), str(busy))
+
+
+def test_words_or_a_seed_sent_to_a_model_that_does_not_sing_are_refused_and_never_dropped():
+    for request in (MusicRequest(model=ACE_STEP, description="calm piano", seconds=5, lyrics="la la"),
+                    MusicRequest(model=ACE_STEP, description="calm piano", seconds=5, seed=3)):
+        try:
+            music_generation_service.check_request(request=request)
+            harness.check("the request is refused", False, str(request))
+        except ValueError as refused:
+            harness.check("the refusal names the model that sings", ACE_MUSIC in str(refused), str(refused))
+
+
+def test_ace_music_counts_as_installed_when_the_folder_the_settings_name_holds_its_files():
+    folder = Path(tempfile.mkdtemp())
+    saved = config.settings.music
+    config.settings.music = config.MusicSettings(ace_music=config.AceMusicSettings(directory="/p", models_dir=str(folder)))
+    try:
+        is_empty_folder_enough = server_model_service._is_model_on_disk(music_generation_service.ACE_MUSIC_MODEL)
+        for name in ("lm-int4", "dit", "decoder"):
+            (folder / name).mkdir()
+        is_installed = server_model_service._is_model_on_disk(music_generation_service.ACE_MUSIC_MODEL)
+    finally:
+        config.settings.music = saved
+    harness.check("only a folder with all three parts counts", (is_empty_folder_enough, is_installed) == (False, True),
+                  str((is_empty_folder_enough, is_installed)))
+
+
 def _load_acemusic_entry():
     spec = importlib.util.spec_from_file_location("acemusic_entry", music_generation_service.ACE_MUSIC_ENTRY_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -286,7 +376,8 @@ def _write_stand_in_acemusic(folder: Path) -> Path:
     return program_path
 
 
-def _run_acemusic_entry(folder: Path) -> tuple[int, list[dict], Path]:
+def _run_acemusic_entry(folder: Path,
+                        extra_argument_list: list[str] | None = None) -> tuple[int, list[dict], Path]:
     """Run the ACE Music entry script on a stand-in `acemusic` in `folder`: give me its exit code, the stand-in's calls in
     order and the file it was asked to write."""
 
@@ -295,7 +386,7 @@ def _run_acemusic_entry(folder: Path) -> tuple[int, list[dict], Path]:
     output_path = folder / "music.wav"
     saved_argv = sys.argv
     sys.argv = ["acemusic_entry.py", "--acemusic", str(program_path), "--models", str(folder / "weights"),
-                "--description", "calm piano", "--seconds", "30", "--output", str(output_path)]
+                "--description", "calm piano", "--seconds", "30", "--output", str(output_path), *(extra_argument_list or [])]
     try:
         exit_code = entry.main()
     finally:
@@ -327,6 +418,20 @@ def test_the_ace_music_entry_starts_the_service_on_the_models_folder_makes_the_p
                   str(run_arguments))
 
 
+def test_the_ace_music_entry_passes_the_words_the_seed_and_the_scores_place_on_to_the_program():
+    folder = Path(tempfile.mkdtemp())
+    _, call_list, _ = _run_acemusic_entry(folder=folder, extra_argument_list=["--lyrics-file", "words.txt", "--seed", "2509",
+                                                                              "--score-output", "song.abc"])
+    start_arguments, run_arguments = call_list[0]["arguments"], call_list[1]["arguments"]
+    harness.check("the service starts with the 4-bit files, the only ones here",
+                  start_arguments[start_arguments.index("--precision") + 1] == "int4", str(start_arguments))
+    harness.check("the song gets its words from the file, its seed and its score, and is not called instrumental",
+                  run_arguments[run_arguments.index("--lyrics-file") + 1] == "words.txt"
+                  and run_arguments[run_arguments.index("--seed") + 1] == "2509" and "--abc" in run_arguments
+                  and run_arguments[run_arguments.index("--score-output") + 1] == "song.abc" and "--lyrics" not in run_arguments,
+                  str(run_arguments))
+
+
 def test_the_ace_music_entry_stops_the_service_when_the_piece_fails_and_ends_with_an_error():
     folder = Path(tempfile.mkdtemp())
     (folder / "fail-run").write_text("", encoding="utf-8")
@@ -339,10 +444,10 @@ def test_a_music_job_says_the_command_and_where_the_program_writes_its_sound_and
     seams = _Seams(program=_StandInProgram())
     try:
         work_folder = Path(tempfile.mkdtemp())
-        stable_job = music_generation_service._build_job(model=STABLE_SMALL, description="calm piano", seconds=30,
-                                                         work_folder=work_folder)
-        magenta_job = music_generation_service._build_job(model=MAGENTA, description="calm piano", seconds=30,
-                                                          work_folder=work_folder)
+        stable_request = MusicRequest(model=STABLE_SMALL, description="calm piano", seconds=30)
+        stable_job = music_generation_service._build_job(request=stable_request, work_folder=work_folder)
+        magenta_request = MusicRequest(model=MAGENTA, description="calm piano", seconds=30)
+        magenta_job = music_generation_service._build_job(request=magenta_request, work_folder=work_folder)
     finally:
         seams.restore()
     harness.check("the job is a MusicJobSpec", isinstance(stable_job, MusicJobSpec) and isinstance(magenta_job, MusicJobSpec),
@@ -364,7 +469,7 @@ def test_a_request_the_model_cannot_make_is_refused_before_its_program_starts():
                                                           ("a model that makes no music", "musicgen-small", "calm piano", 5,
                                                            "'musicgen-small'")):
             try:
-                music_generation_service.make_music(model=model, description=description, seconds=seconds)
+                music_generation_service.make_music(MusicRequest(model=model, description=description, seconds=seconds))
                 harness.check(f"{name} is refused", False, "it was made")
             except ValueError as refused:
                 harness.check(f"{name} is refused saying {wanted!r}", wanted in str(refused), str(refused))
@@ -379,7 +484,7 @@ def test_a_model_with_no_program_folder_in_the_settings_is_told_which_setting_to
     program = _StandInProgram()
     seams = _Seams(program=program, directory="")
     try:
-        music_generation_service.make_music(model=HEARTMULA, description="calm piano", seconds=5)
+        music_generation_service.make_music(MusicRequest(model=HEARTMULA, description="calm piano", seconds=5))
         harness.check("the request is refused", False, "it was made")
     except MusicNotMadeError as refused:
         harness.check("the message names the setting", "music.heartmula.directory" in str(refused), str(refused))
@@ -396,7 +501,7 @@ def test_a_program_that_fails_or_writes_no_sound_is_a_music_not_made_error_with_
                                    "wrote no sound")):
         seams = _Seams(program=program)
         try:
-            music_generation_service.make_music(model=ACE_STEP, description="calm piano", seconds=5)
+            music_generation_service.make_music(MusicRequest(model=ACE_STEP, description="calm piano", seconds=5))
             harness.check(f"{name} is refused", False, "it was made")
         except MusicNotMadeError as refused:
             harness.check(f"{name} says {wanted!r}", wanted in str(refused), str(refused))
@@ -409,7 +514,7 @@ def test_a_model_this_machine_cannot_run_says_why_in_plain_words_and_one_it_can_
     saved = config.settings.music
     config.settings.music = config.MusicSettings(ace_step=program_settings, magenta_rt=program_settings,
                                                  heartmula=program_settings, stable_audio=program_settings,
-                                                 ace_music=program_settings)
+                                                 ace_music=config.AceMusicSettings(directory="/models/program"))
     try:
         reason = {(model, backend): music_generation_service.find_unavailable_reason(model=model, backend=backend)
                   for model in music_generation_service.MAX_SECONDS_DICT for backend in ("mlx", "cuda", "cpu")}

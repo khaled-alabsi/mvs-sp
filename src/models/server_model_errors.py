@@ -13,6 +13,14 @@ class MusicNotMadeError(RuntimeError):
     or it wrote no sound. The model server answers it HTTP 500 with this message."""
 
 
+class GraphicsCardBusyError(RuntimeError):
+    """The graphics card a model needs is in use by other work. The model server answers it HTTP 503 `card_busy`."""
+
+
+class GraphicsCardNotReadError(RuntimeError):
+    """nvidia-smi gave no free memory for the card the settings name: the wrong number, or no NVIDIA driver."""
+
+
 class SvgNotMadeError(RuntimeError):
     """Unlimited SVG gave no drawing: its script ended without writing one, ran out of time, or wrote a drawing cut off
     before its end. The model server answers it HTTP 500 with this message."""

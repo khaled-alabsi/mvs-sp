@@ -17,6 +17,7 @@ import importlib
 import importlib.util
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
 import config
 from models.image_model_spec import ImageModelSpec
@@ -91,6 +92,11 @@ def _list_repositories(model: ServerModelSpec) -> list[tuple[str, tuple[str, ...
 
 
 def _is_model_on_disk(model: ServerModelSpec) -> bool:
+    if model.name == music_generation_service.ACE_MUSIC_MODEL.name and config.settings.music.ace_music.models_dir:
+        # the `acemusic` program downloaded its files itself, into the folder the settings name
+        own_dir = Path(config.settings.music.ace_music.models_dir)
+
+        return all((own_dir / pattern.split("/")[0]).is_dir() for pattern in model.file_patterns)
     if importlib.util.find_spec("huggingface_hub") is None:  # a machine set up with no model package holds no model
         return False
     repository_list = _list_repositories(model=model)

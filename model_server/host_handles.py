@@ -16,6 +16,8 @@ from model_server.idle_unloader import IdlePolicy
 from model_server.idle_unloader import ModelUseClock
 from model_server.memory_check import MemoryReading
 from model_server.model_residency import ModelResidencySpec
+from models.music_request import MadeMusicResult
+from models.music_request import MusicRequest
 from models.picture_request import PictureRequest
 from models.song_video_request import SongVideoRequest
 from models.speech_request import SpeechRequest
@@ -54,7 +56,9 @@ class HostHandles:
     svg_drawing_model_name: str = ""                                           # what `GET /v1/models` calls the SVG drawer
     draw_svg: Callable[[bytes], str] | None = None                             # a picture's bytes to its SVG drawing's text
     music_model_name_list: list[str] = field(default_factory=list)            # the music models, the first is the request's default
-    make_music: Callable[[str, str, float], tuple[np.ndarray, int]] | None = None   # model, description, seconds to samples, rate
+    make_music: Callable[[MusicRequest], MadeMusicResult] | None = None       # a request to its music
+    check_music: Callable[[MusicRequest], None] | None = None                  # refuses a request nothing needs to start for (ValueError)
+    find_music_busy_reason: Callable[[str], str | None] | None = None         # a music model to why its card is in use, or None
     # a model's id to why this machine cannot run it, in plain words, or None when it can (a model not installed is not asked)
     find_unavailable_reason: Callable[[str], str | None] | None = None
     missing_model_name_list: list[str] = field(default_factory=list)          # models it serves that this machine lacks

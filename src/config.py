@@ -189,6 +189,16 @@ class MusicProgramSettings(_Overlayable):
     python: str = ""                                          # the Python of its environment; empty: `<directory>/.venv/bin/python`
 
 
+class AceMusicSettings(MusicProgramSettings):
+    """Where ACE Music V1 Flash's program and its files are, and which graphics card it uses."""
+
+    # the folder that holds `lm-int4`, `dit` and `decoder` where the `acemusic` program downloaded them itself; empty: the models folder
+    models_dir: str = ""
+    card: str = ""                                            # the NVIDIA card's number, as nvidia-smi counts; empty: the program picks one
+    # a song starts only while that card has this much memory free; 0: started unchecked. ACE Music holds 11.9 GB of a 12 GB card
+    needed_free_mib: int = Field(default=0, ge=0)
+
+
 class MusicSettings(_Overlayable):
     """The programs of the music models `POST /v1/audio/music` takes in its `model`."""
 
@@ -198,7 +208,7 @@ class MusicSettings(_Overlayable):
     stable_audio: MusicProgramSettings = Field(default_factory=MusicProgramSettings)    # `stable_audio_3`
     # ACE Music V1 Flash: the folder that holds the `acemusic` program (`~/.local/bin` after its one-line install), which
     # keeps its own Python environment, so `python` is not used
-    ace_music: MusicProgramSettings = Field(default_factory=MusicProgramSettings)
+    ace_music: AceMusicSettings = Field(default_factory=AceMusicSettings)
 
 
 class VideoModelSettings(_Overlayable):
