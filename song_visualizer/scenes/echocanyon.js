@@ -35,7 +35,9 @@ const MOVE_DICT = {
   // she hops away from the camera in this clip, so each of its moves has a size of its own
   kick: {clip: "eva-kicks", from: 0.92, to: 2.0, beats: 4, isBack: true, high: 2.97, foot: 0.145},      // one leg flies back, a hop with flying hair, and back again
   hop: {clip: "eva-kicks", from: 2.12, to: 2.83, beats: 2, high: 3.15, foot: 0.160},                    // light hops with both hands before her chin
-  solo: {clip: "eva-solo", from: 0, to: 13.6, beats: 32},                      // the long solo, filmed in one take
+  solo: {clip: "eva-solo", from: 0.01, to: 14.57, beats: 32,                   // the long solo, filmed in one take: [beat, second of the clip] for each strong point
+         onBeat: [[1, 0.46], [1.5, 0.71], [2, 0.92], [4, 1.83], [5, 2.25], [6, 2.75], [6.5, 3.00], [8, 3.67], [10, 4.46], [11, 4.92], [12, 5.33], [14, 6.38], [16, 7.21], [18, 8.17],
+                  [19, 8.67], [20.5, 9.38], [22, 9.92], [23.5, 10.67], [24, 10.92], [26, 11.88], [27, 12.38], [28, 12.75], [28.5, 13.00], [30, 13.67], [31, 14.12]]},
 };
 
 // `low`, `high`: the glow of the deepest and of the highest layer; `sand`: the light on falling sand; `night`: the air and the sky
@@ -315,8 +317,8 @@ const PART_LIST = [
     {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "spin"}), ...one({move: "spin"})]},
     {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["toss", "spin"], isTall)},
     {eye: "near", beats: 99, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "lean", isTurned: true}), ...one({move: "lean", isTurned: true})]}]},
-  {from: 192, colours: "gold", glow: 1.2, shots: [{eye: "solo", beats: 32, lay: () => one({move: "solo"})}]},      // the guitar solo is hers: one dance without a loop and without a cut
-  {from: 224, colours: "agate", glow: 1.15, shots: [
+  {from: 192, colours: "agate", glow: 1.2, shots: [{eye: "solo", beats: 32, lay: () => one({move: "solo"})}]},      // the guitar solo is hers: one dance without a loop and without a cut
+  {from: 224, colours: "gold", glow: 1.15, shots: [
     {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["rock", "squat"], isTall)},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "wings", isTurned: true}), ...one({move: "wings", isTurned: true})]},
     {eye: "low", beats: 99, lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: ["squat", "rock", "snap"][number], isTurned: number === 0}))}]},
