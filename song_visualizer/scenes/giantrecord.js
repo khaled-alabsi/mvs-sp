@@ -24,7 +24,7 @@ const MOVE_DICT = {
   spin: {clip: "eva-point", from: 3.29, to: 4.25, beats: 4, isBack: true},
   knee: {clip: "eva-knee", from: 1.54, to: 2.46, beats: 4, isBack: true},
   throw: {clip: "eva-knee", from: 3.17, to: 4.21, beats: 4, isBack: true},
-  whirl: {clip: "eva-turn", from: 0.4, to: 2.2, beats: 4},
+  whirl: {clip: "eva-turn", from: 0.25, to: 1.21, beats: 4, isBack: true},
   open: {clip: "eva-open", from: 0.17, to: 0.96, beats: 4, isBack: true},
   lift: {clip: "eva-open", from: 2.25, to: 2.79, beats: 2},
   hips: {clip: "eva-hips", from: 0.12, to: 1.08, beats: 4, isBack: true},
