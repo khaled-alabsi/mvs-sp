@@ -265,6 +265,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                               "small lit room with nobody in it; in loud parts all of them stare at once, the soot turns to smoke or a storm of bars runs over them"),
                ("quiltcell", "a dive without end through padded cells of black quilted leather, each cushion swells to its own sound over cold light in the seams, round air vents lead from cell to cell; "
                              "in loud parts all cushions swell until the seams close, the leather turns thin with something walking behind it or the seams tear open"),
+               ("screwsteel", "a dive without end through a machine of turned steel screws in a rifled barrel, pieces of light run along each thread and play the song, coils of wire lead from part to part; "
+                              "in loud parts the threads open wide, the steel glows red hot or turns to chrome with rings of light racing over it"),
                ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
                               "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"),
                ("fireseams", "a dive without end between rings sewn from dark silk and canvas, a storm of fire behind them shines through threads and stitches; "
