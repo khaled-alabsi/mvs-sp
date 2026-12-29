@@ -420,6 +420,21 @@ def test_a_long_dance_reaches_each_strong_point_on_its_beat():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_dancer_who_steps_to_the_camera_keeps_her_shoes_on_the_floor_defect():
+    # Defect: at the end of a 15 s dance her boots were sunk in the sand up to the ankles, since one height of the shoes stood for the whole clip.
+    # Fix: the clip's record holds that height at every half second, and she is set on the floor by the one of this moment.
+    dancer_path = config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "dancing-dancer.js"
+    dancer_text = dancer_path.read_text(encoding="utf-8").replace('import * as THREE from "three";', "")
+    measured_list, single, own = _run_in_node(dancer_text + """
+        const {foot} = findMoveSize({}, {tall: 0.7, foot: 0.09, feet: [0.1, 0.08, 0.04]});
+        console.log(JSON.stringify([[0, 0.25, 0.5, 1, 9].map((second) => findFoot(foot, second)), findFoot(findMoveSize({}, {foot: 0.09}).foot, 1),
+                                    findFoot(findMoveSize({foot: 0.02}, {feet: [0.1]}).foot, 1)]));""")
+    assert measured_list == pytest.approx([0.1, 0.09, 0.08, 0.04, 0.04])
+    assert single == 0.09, "a clip packed before stands as it stood"
+    assert own == 0.02, "a move that names its own height keeps it"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_sport_film_names_the_shots_whose_picture_is_not_packed_defect():
     # Defect: a boxer's film was drawn whole with 14 black shots, since her three still pictures were never packed and nothing said so.
     # Fix: the film names each shot whose picture or moving scene it does not have, and is not drawn.

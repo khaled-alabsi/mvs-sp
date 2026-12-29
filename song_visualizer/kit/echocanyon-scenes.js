@@ -1,12 +1,12 @@
 // Written by media-vibe-studio's scripts/song-videos/pack_moving_scenes.py: the film's moving scenes, and how their frames lie in the sheets
 export const SCENE_DICT = {
-  "eva-clap": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.651, "foot": 0.079},
-  "eva-low": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.698, "foot": 0.04},
-  "eva-push": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.734, "foot": 0.08},
-  "eva-waves": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.706, "foot": 0.078},
-  "eva-near": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.807, "foot": 0.086},
-  "eva-stamp": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.069},
-  "eva-throw": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.632, "foot": 0.074},
-  "eva-kicks": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.586, "foot": 0.144},
-  "eva-solo": {"frames": 362, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 13, "size": [576, 1024], "tall": 0.689, "foot": 0.057}
+  "eva-clap": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.651, "foot": 0.079, "feet": [0.086, 0.083, 0.057, 0.057, 0.063, 0.109, 0.12, 0.121, 0.118, 0.113, 0.066]},
+  "eva-low": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.698, "foot": 0.04, "feet": [0.046, 0.046, 0.048, 0.046, 0.045, 0.045, 0.044, 0.041, 0.039, 0.037, 0.037]},
+  "eva-push": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.734, "foot": 0.08, "feet": [0.099, 0.099, 0.099, 0.09, 0.088, 0.086, 0.082, 0.08, 0.078, 0.071, 0.069]},
+  "eva-waves": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.706, "foot": 0.078, "feet": [0.147, 0.088, 0.088, 0.069, 0.069, 0.07, 0.076, 0.076, 0.121, 0.078, 0.078]},
+  "eva-near": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.807, "foot": 0.086, "feet": [0.08, 0.081, 0.082, 0.084, 0.086, 0.088, 0.091, 0.092, 0.089, 0.088, 0.088]},
+  "eva-stamp": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.069, "feet": [0.069, 0.069, 0.071, 0.078, 0.085, 0.088, 0.086, 0.086, 0.065, 0.065, 0.065]},
+  "eva-throw": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.632, "foot": 0.074, "feet": [0.074, 0.057, 0.054, 0.054, 0.076, 0.09, 0.102, 0.109, 0.117, 0.123, 0.128]},
+  "eva-kicks": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.586, "foot": 0.144, "feet": [0.057, 0.057, 0.101, 0.133, 0.149, 0.157, 0.179, 0.205, 0.205, 0.215, 0.219]},
+  "eva-solo": {"frames": 362, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 13, "size": [576, 1024], "tall": 0.689, "foot": 0.057, "feet": [0.074, 0.074, 0.072, 0.065, 0.064, 0.058, 0.058, 0.057, 0.054, 0.054, 0.059, 0.059, 0.06, 0.059, 0.059, 0.069, 0.072, 0.071, 0.06, 0.051, 0.051, 0.051, 0.059, 0.059, 0.058, 0.058, 0.054, 0.029, 0.015, 0.015, 0.02]}
 };

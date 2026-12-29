@@ -280,7 +280,7 @@ const EYES = {
   wide: ({share, isTall}) => ({away: mix(7.0, 6.1, share) * (isTall ? 1.05 : 1), high: mix(0.6, 1.2, share), look: 1.45, turn: mix(0.20, -0.20, share)}),
   meal: ({share, isTall}) => ({away: (isTall ? 6.6 : 5.6) - 0.5 * share, high: 0.55, look: 1.45, turn: mix(-0.22, 0.22, share)}),
   rise: ({share, isTall}) => ({away: mix(5.2, 7.6, share) * (isTall ? 1.05 : 1), high: mix(0.5, 3.4, smooth(0, 1, share)), look: mix(1.15, 0.8, share), turn: mix(-0.2, 0.2, share)}),
-  solo: ({share, isTall}) => ({away: mix(5.0, 4.2, smooth(0, 1, share)) * (isTall ? 1.1 : 1), high: mix(0.45, 1.25, share), look: 1.08, turn: mix(-0.55, 0.55, smooth(0, 1, share))}),      // one slow way round her
+  solo: ({share, isTall}) => ({away: mix(4.3, 3.2, smooth(0, 1, share)) * (isTall ? 1.3 : 1), high: mix(0.45, 1.25, share), look: mix(1.10, 0.98, share), turn: mix(-0.65, 0.65, smooth(0, 1, share))}),      // one slow way round her
   climb: ({share, isTall}) => ({away: mix(5.8, 9.9, share) * (isTall ? 1.05 : 1), high: mix(0.35, 0.5, share), look: mix(1.3, isTall ? 3.4 : 2.7, smooth(0, 0.9, share)), turn: mix(-0.14, 0.10, share)}),
   giant: ({share, isTall}) => ({away: mix(10.1, 9.7, share) * (isTall ? 1.02 : 1), high: 0.5, look: isTall ? 3.4 : 2.7, turn: mix(-0.13, 0.13, share)}),
 };

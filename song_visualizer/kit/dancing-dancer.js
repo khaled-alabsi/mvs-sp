@@ -38,8 +38,18 @@ export function findMoveTime({from, to, beats: long, isBack = false, onBeat = nu
 
 // How high the clip's whole frame stands in the place and which share of it lies below her shoes, so that she is `metres` tall in every clip.
 // The packer measured both; a move from a near view, which ends above her shoes, names its own `high` and `foot`.
+// `foot` is a list for a clip measured at every half second: she steps to the camera and away from it, and her shoes stay on the floor.
 export function findMoveSize(move, clip, metres = 1.75) {
-  return {high: move.high ?? metres / (clip.tall ?? 0.72), foot: move.foot ?? clip.foot ?? 0.07};
+  return {high: move.high ?? metres / (clip.tall ?? 0.72), foot: move.foot ?? clip.feet ?? clip.foot ?? 0.07};
+}
+
+const FEET_SECONDS = 0.5;           // of the clip, between two values of such a list; the same in find_dance_loops.py
+
+export function findFoot(foot, second) {
+  if (!Array.isArray(foot)) return foot;
+  const place = clamp(second / FEET_SECONDS, 0, foot.length - 1), before = Math.floor(place), after = Math.min(before + 1, foot.length - 1);
+
+  return foot[before] + (foot[after] - foot[before]) * (place - before);
 }
 
 const SEAM_SECONDS =0.12;           // of the clip: so long the end of a move dissolves into its beginning, about three of its frames
@@ -185,7 +195,7 @@ export function buildDancer(parent, {order = 3} = {}) {
     show({clip, second, seam = 0, seamSecond = 0, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
           scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, eye}) {
-      const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1];
+      const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1], below = findFoot(foot, second);
       for (const mesh of [standing, mirrored]) {
         const isMirror = mesh === mirrored, {uniforms} = mesh.material;
         mesh.visible = whole > 0.002 && (!isMirror || mirror > 0.002);
@@ -201,7 +211,7 @@ export function buildDancer(parent, {order = 3} = {}) {
         uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks - (0.45 * slices + 0.35 * sand + 0.8 * missing * mirrors + 0.55 * threads) * (1 - sparks);      // a dark body too hides what is behind it; one of light, sparks or sand does not
         uniforms.slices.value = slices;
         uniforms.scan.value = scan;
-        uniforms.scanHigh.value = foot + (scanAt - lift) / high;
+        uniforms.scanHigh.value = below + (scanAt - lift) / high;
         uniforms.flash.value = flash;
         uniforms.sand.value = sand;
         uniforms.mirrors.value = mirrors;
@@ -218,7 +228,7 @@ export function buildDancer(parent, {order = 3} = {}) {
         uniforms.whole.value = whole * (isMirror ? mirror : 1);
         uniforms.fade.value = isMirror ? 1.6 : 0;             // the mirror image gets weaker with its height
         uniforms.blur.value = isMirror ? 1.6 : -0.4;          // and it is a little soft, as in a wet floor
-        mesh.position.set(x, (isMirror ? 1 : -1) * foot * high + (isMirror ? -lift : lift), z);
+        mesh.position.set(x, (isMirror ? 1 : -1) * below * high + (isMirror ? -lift : lift), z);
         mesh.scale.set(wide, isMirror ? -high : high, 1);
         mesh.rotation.y = Math.atan2(eye.x - x, eye.z - z);
       }
