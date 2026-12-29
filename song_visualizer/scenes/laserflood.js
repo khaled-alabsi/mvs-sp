@@ -31,7 +31,7 @@ const MOVE_DICT = {
 
 // the beams of the low sounds, those of the high ones, the sheet of light, the smoke
 const COLOUR_DICT = {
-  acid: {left: [0.42, 1.5, 0.05], right: [1.45, 0.10, 0.95], sheet: [0.30, 1.25, 0.16], haze: [0.05, 0.075, 0.03]},
+  acid: {left: [0.42, 1.5, 0.05], right: [1.45, 0.10, 0.95], sheet: [0.30, 1.25, 0.16], haze: [0.026, 0.040, 0.018]},
   sea: {left: [0.04, 0.85, 1.4], right: [0.35, 0.22, 1.7], sheet: [0.05, 0.70, 1.25], haze: [0.015, 0.045, 0.09]},
   ember: {left: [1.6, 0.42, 0.02], right: [1.45, 0.05, 0.16], sheet: [1.45, 0.30, 0.03], haze: [0.055, 0.02, 0.012]},
   poison: {left: [1.35, 1.15, 0.02], right: [0.10, 0.45, 1.6], sheet: [0.95, 1.15, 0.08], haze: [0.06, 0.055, 0.03]},
@@ -161,14 +161,19 @@ function buildBeams(parent) {
 
   return {
     show(song, t, beat, colours, {strength, open = 1}) {
+      const levelList = Array.from({length: count}, (_, number) => {
+        const inBank = (number % BEAMS) / (BEAMS - 1), pitch = number < BEAMS ? inBank * 0.5 : 0.42 + inBank * 0.58;
+        return Math.max(song.bandAt(t, pitch), song.bandAt(t - 0.06, pitch) * 0.8);
+      });
       for (let number = 0; number < count; number += 1) {
-        const bank = number < BEAMS ? 0 : 1, inBank = (number % BEAMS) / (BEAMS - 1), side = bank ? 1 : -1, start = bank ? RIGHT_BANK : LEFT_BANK;
-        const pitch = bank ? 0.42 + inBank * 0.58 : inBank * 0.5, level = Math.max(song.bandAt(t, pitch), song.bandAt(t - 0.06, pitch) * 0.8);
+        const bank = number < BEAMS ? 0 : 1, inBank = (number % BEAMS) / (BEAMS - 1), side = bank ? 1 : -1, start = bank ? RIGHT_BANK : LEFT_BANK, level = levelList[number];
+        // measured against the loudest beam of its bank, so that in a loud part too only some of them burn
+        const loudest = Math.max(0.05, ...levelList.slice(bank * BEAMS, (bank + 1) * BEAMS));
         const sweep = Math.sin((beat * Math.PI) / 8 + bank * 1.3) * 1.6;
         from.setXYZ(number, start[0] + (inBank - 0.5) * 0.9, start[1], start[2]);
         // a bank's beams open like a fan across the whole basement, and cross those of the other bank
         to.setXYZ(number, -side * (mix(-5.5, 11.5, inBank) * open + sweep), 1.7 + level * 4.6 + Math.sin(inBank * 5 + (beat * Math.PI) / 4) * 0.35 * open, 6.5);
-        look.setXY(number, strength * (0.035 + Math.pow(level, 1.5) * 1.35), bank);
+        look.setXY(number, strength * (0.03 + Math.pow(level / loudest, 3) * Math.min(1, level * 1.3) * 1.25), bank);
       }
       for (const attribute of [from, to, look]) attribute.needsUpdate = true;
       uniforms.left.value.setRGB(...colours.left);
@@ -358,6 +363,7 @@ const EYES = {
 const SHOW = ["knee", "kick", "wide"], CHANGE = ["hop", "run", "lean"];      // each name in the row is a step in other clothes: orange, silver, yellow
 
 // `lights`: the beams; `sheet`: how strong the sheet of light is, or a function of the beat; `sheetHigh`: how high it lies
+// (a tall picture is too narrow for five beside each other, so it gets rows of three and smaller circles)
 const PART_LIST = [
   {from: 0, colours: "sea", lights: 0.25, shots: [
     {eye: "far", lay: () => one({move: "low", body: 0.02, rim: 0.55})},
@@ -375,10 +381,10 @@ const PART_LIST = [
     {eye: "whole", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "wide", lay: ({beat, isTall}) => stepIn(beat, isTall)},
     {eye: "low", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "wide", lay: ({beat, isTall}) => stepIn(beat, isTall)}]},
   {from: 96, colours: "acid", lights: 1.15, sheet: (beat) => 1.1 * smooth(-0.1, 0.4, beat), sheetHigh: (beat) => mix(0.1, 2.35, 1 - Math.pow(1 - clamp(beat / 3), 3)), shots: [      // great moment 1: the sheet of light rises over five of her
-    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.66 : 1.4, (number) => ({move: SHOW[(number + 1) % 3], late: Math.abs(number - 2)}))},
+    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: SHOW[(number + 1) % 3], late: Math.abs(number - 2)}))},
     {eye: "low", lay: ({colours}) => [...trail(6, 0.2, colours, {move: "kick"}), ...one({move: "kick"})]},
     {eye: "whole", lay: ({beat}) => one({move: change(CHANGE, beat, 2), flash: 0.5})},
-    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.66 : 1.4, (number) => ({move: SHOW[number % 3], late: number * 0.5, isTurned: number > 2}))}]},
+    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: SHOW[number % 3], late: number * 0.5, isTurned: number > 2}))}]},
   {from: 128, colours: "ember", lights: 1.1, sheet: 0.5, sheetHigh: 2.5, shots: [
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: number ? "lean" : "knee", isTurned: number === 1}))},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.14, colours, {move: "hair"}), ...one({move: "hair"})]},
@@ -387,7 +393,7 @@ const PART_LIST = [
     {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "spin"}), ...one({move: "spin"})]}]},
   {from: 160, colours: "acid", lights: 1.25, sheet: 0.9, sheetHigh: 2.3, shots: [
     {eye: "whole", lay: ({beat}) => one({move: change(SHOW, beat, 1), flash: 0.6})},                      // other clothes on every beat
-    {eye: "wide", lay: ({beat}) => buildCircle(9, 2.3, beat, (number) => ({move: SHOW[number % 3]}))},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.3, beat, (number) => ({move: SHOW[number % 3]}))},
     {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: CHANGE[number], isTurned: number === 0}))},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "arms", isTurned: true}), ...one({move: "arms", isTurned: true})]},
     {eye: "low", beats: 4, lay: ({colours}) => [...trail(8, 0.16, colours, {move: "kick", isTurned: true}), ...one({move: "kick", isTurned: true})]}]},
@@ -399,27 +405,27 @@ const PART_LIST = [
     {eye: "near", lay: ({share}) => one({move: "hair", pace: 0.25, isSoft: true, body: share * 0.25, rim: 0.1 + share * 0.3, slices: 1 - share * 0.4})}]},
   {from: 224, colours: "ember", lights: 1.3, sheet: 0.95, sheetHigh: 2.35, shots: [
     {eye: "low", lay: ({isTall}) => file(isTall ? 6 : 6, (number) => ({move: "knee", x: number % 2 ? 0.42 : -0.42, late: number * 0.5}))},
-    {eye: "wide", lay: ({isTall}) => row(5, isTall ? 0.66 : 1.4, (number) => ({move: "lean", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
+    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: "lean", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "hair", isTurned: true}), ...one({move: "hair", isTurned: true})]},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(CHANGE, beat, 1), flash: 0.6})},
     {eye: "low", lay: ({colours}) => [...trail(8, 0.2, colours, {move: "run"}), ...one({move: "run"})]}]},
   {from: 256, colours: "sea", lights: 1.25, sheet: 0.8, sheetHigh: 2.45, shots: [
-    {eye: "wide", lay: ({beat}) => buildCircle(9, 2.4, beat, (number) => ({move: CHANGE[number % 3], late: (number % 3) * 0.5}))},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.4, beat, (number) => ({move: CHANGE[number % 3], late: (number % 3) * 0.5}))},
     {eye: "whole", lay: ({colours}) => [...trail(7, 0.22, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]},
-    {eye: "low", lay: ({isTall}) => row(5, isTall ? 0.66 : 1.4, (number) => ({move: "swing", late: number * 0.25}))},
+    {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: "swing", late: number * 0.25}))},
     {eye: "round", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: "hop", isTurned: number === 1}))}]},
   {from: 288, colours: "acid", lights: 1.35, sheet: 1.05, sheetHigh: (beat) => 2.25 + 0.25 * Math.sin((beat * Math.PI) / 8), shots: [
-    {eye: "rise", lay: ({isTall}) => row(7, isTall ? 0.62 : 1.15, (number) => ({move: SHOW[number % 3], late: Math.abs(number - 3) * 0.5}))},
+    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 7, isTall ? 0.9 : 1.15, (number) => ({move: SHOW[number % 3], late: Math.abs(number - 3) * 0.5}))},
     {eye: "low", lay: ({isTall}) => file(isTall ? 6 : 6, (number) => ({move: "run", x: number % 2 ? 0.45 : -0.45, isTurned: number % 2 === 1}))},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1), flash: 0.6, isTurned: true})},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "arms"}), ...one({move: "arms"})]},
-    {eye: "wide", lay: ({beat}) => buildCircle(9, 2.3, -beat, (number) => ({move: ["heel", "kick", "lean"][number % 3]}))}]},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.3, -beat, (number) => ({move: ["heel", "kick", "lean"][number % 3]}))}]},
   {from: 320, colours: "sea", lights: 0.25, sheet: (beat) => 0.75 * smooth(0, 6, beat), sheetHigh: 0.42, shots: [      // alone, and she wades in a sea of light
     {eye: "round", lay: () => one({move: "swing", pace: 0.5, isSoft: true, body: 0.4, rim: 0.7})},
     {eye: "whole", lay: () => one({move: "low", body: 0.55, rim: 0.7})},
     {eye: "near", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "hair", ghost: 0.16}), ...one({move: "hair", body: 0.7})]},
     {eye: "far", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: ["heel", "low", "swing"][number], body: 0.7, whole: number === 1 ? 1 : 0.999}))}]},
-  {from: 352, colours: "acid", lights: 1.45, sheet: 1.2, sheetHigh: 2.3, shots: [      // great moment 3: the crowd
+  {from: 352, colours: "acid", lights: 1.45, sheet: 0.95, sheetHigh: 2.3, shots: [      // great moment 3: the crowd
     {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: SHOW[(rank + place) % 3]}))},
     {eye: "low", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: CHANGE[(rank + place) % 3]}))},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(CHANGE, beat, 1), flash: 0.7})},
@@ -472,7 +478,8 @@ export async function buildLaserflood({renderer, song}) {
     lights.right.value.setRGB(...colours.right);
     lights.sheet.value.setRGB(...colours.sheet);
     lights.haze.value.setRGB(...colours.haze.map((value) => value * (0.35 + part.lights * 0.75)));
-    lights.level.value.set((0.25 + lowLoud * 1.5) * (0.25 + part.lights), (0.25 + highLoud * 1.5) * (0.25 + part.lights));
+    const roomLight = 0.25 + Math.min(part.lights, 0.75);
+    lights.level.value.set((0.25 + lowLoud * 1.2) * roomLight, (0.25 + highLoud * 1.2) * roomLight);
     lights.sheetHigh.value = sheetHigh;
     lights.sheetPower.value = sheetPower;
     lights.strobe.value = part.lights > 0.45 ? now.snare * 0.42 * Math.min(1, part.lights) : 0;
