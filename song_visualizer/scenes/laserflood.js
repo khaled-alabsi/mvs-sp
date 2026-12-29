@@ -1,7 +1,9 @@
 // Acid Basement: a dancer in a flooded concrete basement. Two banks of laser beams, one for the low sounds and one for the high ones, play the song and fight over her
 // head. On a drop a flat sheet of laser light spreads above the dancers like a ceiling of liquid, and she changes her clothes on the beat.
 import * as THREE from "three";
+import {buildCircle, buildCrowd, change, file, findShot, findUpAndDown, one, readAt, row, trail} from "../kit/dancing-plan.js";
 import {buildDancer, findMoveTime, loadDances} from "../kit/dancing-dancer.js";
+import {ADDED, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
 import {SCENE_DICT} from "../kit/laserflood-scenes.js";
 import {clamp, findBeatShare, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -38,22 +40,7 @@ const COLOUR_DICT = {
   white: {left: [1.05, 1.15, 1.2], right: [0.85, 0.95, 1.3], sheet: [0.75, 0.95, 1.15], haze: [0.04, 0.047, 0.06]},
 };
 
-const ADDED = {transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide};
-const NOISE = `
-  float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(chance(i), chance(i + vec2(1.0, 0.0)), f.x), mix(chance(i + vec2(0.0, 1.0)), chance(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float cloud(vec2 p) { return grain(p) * 0.55 + grain(p * 2.1 + 7.0) * 0.3 + grain(p * 4.3 + 3.0) * 0.15; }`;
 const LEFT_BANK = [-6.0, 1.0, -13.5], RIGHT_BANK = [6.0, 1.0, -13.5];
-
-async function loadPicture(name, isTiled = true) {
-  const picture = await new THREE.TextureLoader().loadAsync(new URL(`../assets/laserflood-${name}.webp`, import.meta.url).href);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  picture.anisotropy = 8;
-  if (isTiled) picture.wrapS = picture.wrapT = THREE.MirroredRepeatWrapping;
-
-  return picture;
-}
 
 // What lights the basement; every surface and the water read the same values
 function buildLights() {
@@ -286,59 +273,12 @@ function buildWater(stage, renderer, lights) {
   };
 }
 
-// The artist's name, small on the water in the last seconds
-function buildName(parent) {
-  const canvas = Object.assign(document.createElement("canvas"), {width: 1024, height: 256}), pen = canvas.getContext("2d");
-  pen.font = "600 150px Helvetica, Arial, sans-serif";
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillStyle = "#fff";
-  pen.letterSpacing = "30px";
-  pen.fillText("PJ ABSI", 527, 132);
-  const picture = new THREE.CanvasTexture(canvas);
-  picture.anisotropy = 8;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375).rotateX(-Math.PI / 2).translate(0, 0.006, 0.95), new THREE.MeshBasicMaterial({map: picture, transparent: true, depthWrite: false, opacity: 0}));
-  mesh.renderOrder = 2.6;
-  parent.add(mesh);
-
-  return mesh;
-}
-
 // ---- what is danced ----
 
 // Each part begins on a beat of the song. Its shots last 8 beats, or their own `beats`, and come one after the other; `lay` says who dances where, `eye` where the camera is.
 // In both: `beat` counts from the part's first beat, `inShot` from the shot's, `share` runs from 0 to 1 through the shot.
-const one = (own) => [{x: 0, z: 0, ...own}];
-const row = (count, gap, own = () => ({})) => Array.from({length: count}, (_, number) => ({x: (number - (count - 1) / 2) * gap, z: -Math.abs(number - (count - 1) / 2) * 0.45, ...own(number)}));
-// Older pictures of her that stay in the air as light, the oldest the weakest
-const trail = (count, step, colours, own = {}) => Array.from({length: count}, (_, number) => {
-  const age = count - number, colour = age % 2 ? colours.left : colours.right;
-  return {x: 0, z: -0.02 * age, late: age * step, body: 0, rim: 0, ghost: 0.42 * (1 - (age - 1) / count), ghostColour: colour, ...own};
-});
-// The same step in the next clothes with every `beats` beats
-const change = (nameList, beat, beats) => nameList[Math.floor(beat / beats) % nameList.length];
-// One behind the other between the columns, each a little later: the dance runs away into the dark
-const file = (count, own) => Array.from({length: count}, (_, number) => ({x: 0, z: 0.3 - number * 1.75, late: number * 0.5, body: 1 - number * 0.07, ...own(number)}));
-
 // Rows of dancers that fill the basement, none of them inside a column
-function buildCrowd(isTall, own) {
-  const list = [], countList = isTall ? [3, 4, 5, 6, 7] : [5, 6, 7, 8, 9], gap = isTall ? 0.95 : 1.42;
-  countList.forEach((count, rank) => {
-    for (let place = 0; place < count; place += 1) list.push({x: (place - (count - 1) / 2) * gap, z: 0.5 - rank * 1.25, body: 1 - rank * 0.08, ...own(rank, place)});
-  });
-
-  return list.filter(({x, z}) => !COLUMN_DEPTHS.some((depth) => Math.abs(depth - z) < 0.55 && COLUMN_SIDES.some((side) => Math.abs(side - x) < 0.75)));
-}
-
-// A circle of dancers round the middle, which turns by a quarter each four beats
-function buildCircle(count, radius, beat, own) {
-  const turn = (beat / 16) * Math.PI;
-
-  return Array.from({length: count}, (_, number) => {
-    const at = turn + (number / count) * Math.PI * 2;
-    return {x: Math.sin(at) * radius, z: Math.cos(at) * radius * 0.8 - 1.2, ...own(number)};
-  });
-}
+const crowd = (isTall, own) => buildCrowd(isTall, own, (x, z) => !COLUMN_DEPTHS.some((depth) => Math.abs(depth - z) < 0.55 && COLUMN_SIDES.some((side) => Math.abs(side - x) < 0.75)));
 
 // One in the middle, then one more beside or behind her with each four beats; the laser line draws each new one from the water up
 function stepIn(beat, isTall) {
@@ -426,43 +366,27 @@ const PART_LIST = [
     {eye: "near", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "hair", ghost: 0.16}), ...one({move: "hair", body: 0.7})]},
     {eye: "far", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: ["heel", "low", "swing"][number], body: 0.7, whole: number === 1 ? 1 : 0.999}))}]},
   {from: 352, colours: "acid", lights: 1.45, sheet: 0.95, sheetHigh: 2.3, shots: [      // great moment 3: the crowd
-    {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: SHOW[(rank + place) % 3]}))},
-    {eye: "low", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: CHANGE[(rank + place) % 3]}))},
+    {eye: "rise", lay: ({isTall}) => crowd(isTall, (rank, place) => ({move: SHOW[(rank + place) % 3]}))},
+    {eye: "low", lay: ({isTall}) => crowd(isTall, (rank, place) => ({move: CHANGE[(rank + place) % 3]}))},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(CHANGE, beat, 1), flash: 0.7})},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.13, colours, {move: "hair"}), ...one({move: "hair"})]},
-    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank) => ({move: "swing", late: rank * 0.5}))}]},
+    {eye: "wide", lay: ({isTall}) => crowd(isTall, (rank) => ({move: "swing", late: rank * 0.5}))}]},
   {from: 384, colours: "ember", lights: 1.45, sheet: 1.1, sheetHigh: 2.35, shots: [
-    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: "knee", isTurned: (rank + place) % 2 === 1}))},
+    {eye: "wide", lay: ({isTall}) => crowd(isTall, (rank, place) => ({move: "knee", isTurned: (rank + place) % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(9, 0.18, colours, {move: "kick"}), ...one({move: "kick"})]},
-    {eye: "rise", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: SHOW[(rank + place) % 3], late: rank * 0.5}))},
-    {eye: "wide", lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: CHANGE[place % 3]}))}]},
+    {eye: "rise", lay: ({isTall}) => crowd(isTall, (rank, place) => ({move: SHOW[(rank + place) % 3], late: rank * 0.5}))},
+    {eye: "wide", lay: ({isTall}) => crowd(isTall, (rank, place) => ({move: CHANGE[place % 3]}))}]},
   {from: 416, colours: "sea", lights: 0.2, sheet: 0, shots: [
     {eye: "whole", beats: 16, lay: ({beat}) => one({move: "low", pace: 0.5, isSoft: true, body: 0.08, rim: 0.9 * (1 - smooth(6, 10, beat))})}]},
 ];
 
-// 0 at both ends and 1 in the middle
-function findUpAndDown(share) {
-  return 0.5 - 0.5 * Math.cos(share * Math.PI * 2);
-}
-
-// The shot of a part that is seen `beat` beats after its start, how many beats it has run, and how far it has come; after the last one the first comes again
-function findShot(shotList, beat) {
-  const longList = shotList.map((shot) => shot.beats ?? 8);
-  let left = beat % longList.reduce((sum, long) => sum + long, 0);
-  const number = longList.findIndex((long) => (left -= long) < 0);
-
-  return {shot: shotList[number], inShot: longList[number] + left, share: 1 + left / longList[number]};
-}
-
-const readAt = (value, beat, otherwise) => (typeof value === "function" ? value(beat) : value ?? otherwise);
-
 export async function buildLaserflood({renderer, song}) {
   const stage = buildStage(renderer, {fov: 35, glow: 0.20, glowRadius: 0.45, glowFrom: 0.85, tallWider: 1});
-  const [danceDict, wallPicture, columnPicture] = await Promise.all([loadDances("laserflood", SCENE_DICT), loadPicture("wall"), loadPicture("column")]);
+  const [danceDict, wallPicture, columnPicture] = await Promise.all([loadDances("laserflood", SCENE_DICT), loadSurface("laserflood", "wall"), loadSurface("laserflood", "column")]);
   const lights = buildLights();
   buildRoom(stage.scene, lights, wallPicture, columnPicture);
   buildSmoke(stage.scene, lights);
-  const beams = buildBeams(stage.scene), sheet = buildSheet(stage.scene, lights), water = buildWater(stage, renderer, lights), name = buildName(stage.scene);
+  const beams = buildBeams(stage.scene), sheet = buildSheet(stage.scene, lights), water = buildWater(stage, renderer, lights), name = buildGroundName(stage.scene);
   const dancerList = Array.from({length: DANCERS}, () => buildDancer(stage.scene));
   const beatList = song.buildPulse().map((beat) => beat.t);
   const {isTall} = stage;
