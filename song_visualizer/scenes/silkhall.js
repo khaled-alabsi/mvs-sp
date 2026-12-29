@@ -2,7 +2,7 @@
 // sound is loud, and the sun shines through it. In the breakdown she is made of silk threads, and at the last climax the lengths come loose and fly in a ring round a crowd.
 import * as THREE from "three";
 import {buildDancer, findMoveSize, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
-import {buildCircle, buildCrowd, change, file, findShot, one, readAt, row, trail} from "../kit/dancing-plan.js";
+import {buildCircle, buildCrowd, file, findShot, one, readAt, row, trail} from "../kit/dancing-plan.js";
 import {ADDED, buildFootShade, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
 import {SCENE_DICT} from "../kit/silkhall-scenes.js";
 import {buildRandom, clamp, findBeatShare, mix, smooth} from "../kit/song.js";
@@ -26,6 +26,11 @@ const MOVE_DICT = {
   turn: {clip: "eva-crown", from: 2.0, to: 4.0, beats: 4},
   wide: {clip: "eva-close", from: 0.67, to: 2.38, beats: 4},
   face: {clip: "eva-close", from: 2.75, to: 3.38, beats: 2},
+  float: {clip: "eva-float", from: 0.4, to: 1.4, beats: 4, isBack: true},
+  drift: {clip: "eva-float", from: 2.5, to: 3.5, beats: 4, isBack: true},
+  swing: {clip: "eva-swing", from: 0.4, to: 1.4, beats: 4, isBack: true},
+  sweep: {clip: "eva-swing", from: 2.5, to: 3.5, beats: 4, isBack: true},
+  solo: {clip: "eva-solo", from: 0, to: 13.6, beats: 24},                      // the long solo, filmed in one take
 };
 
 // `sun`: the low light from the left, `sky`: the light from the right, `low`, `high`: the silk from the middle of the hall to its sides
@@ -190,16 +195,18 @@ function buildSilk(parent, lights) {
 
 // ---- what is danced ----
 
-const SHOW = ["skirt", "sway", "spin"], CHANGE = ["leap", "turn", "lift"], NEAR = ["wide", "face"];      // each name in a row is a step in other clothes
+// The moves of one part of the song, danced side by side. No move comes in more than three parts (check_dance_plan.mjs counts them)
+const FIRST = ["turn", "lift", "swing"], SECOND = ["low", "sweep", "lift"], FULL = ["skirt", "low", "lift", "sweep", "drift", "bend"];
+const COME = ["float", "swing", "spin", "swing", "float"], COME_AGAIN = ["bend", "float", "swing", "float", "bend"];
 
 const THREADS = {pace: 0.25, isSoft: true, left: [1.5, 0.95, 0.70], right: [0.75, 1.05, 1.7]};           // peach and light blue threads, in slow time
 
 // One more dancer with every four beats, on the other side each time
-const stepIn = (beat, isTall) => {
+const stepIn = (beat, isTall, moveList) => {
   const placeList = [[0, 0], [-1, -0.5], [1, -0.5], [-0.5, -1.6], [0.5, -1.6]], gap = isTall ? 0.72 : 1.35;
   return placeList.map(([x, z], number) => {
     const age = beat - number * 4 + 4;
-    return {x: x * gap, z, move: [...SHOW, ...CHANGE][number], body: smooth(0, 2.5, age), rim: smooth(0, 1.5, age), whole: smooth(0, 1.2, age), isTurned: number % 2 === 1};
+    return {x: x * gap, z, move: moveList[number], body: smooth(0, 2.5, age), rim: smooth(0, 1.5, age), whole: smooth(0, 1.2, age), isTurned: number % 2 === 1};
   });
 };
 
@@ -211,6 +218,7 @@ const EYES = {
   low: ({share, isTall}) => ({away: mix(4.7, 4.1, share) * (isTall ? 1.2 : 1), high: 0.30, look: 1.35, turn: mix(-0.26, 0.10, share)}),
   round: ({share, isTall}) => ({away: isTall ? 5.0 : 4.6, high: mix(0.6, 1.7, share), look: 1.08, turn: mix(-0.80, 0.80, share)}),
   wide: ({share, isTall}) => ({away: mix(7.4, 6.5, share) * (isTall ? 1.05 : 1), high: mix(0.8, 1.4, share), look: 1.7, turn: mix(0.22, -0.22, share)}),
+  solo: ({share, isTall}) => ({away: mix(4.4, 5.2, smooth(0, 1, share)) * (isTall ? 1.12 : 1), high: mix(0.5, 1.5, share), look: 1.12, turn: mix(-0.6, 0.6, smooth(0, 1, share))}),      // one slow way round her, rising
   rise: ({share, isTall}) => ({away: mix(5.4, 9.0, share) * (isTall ? 1.05 : 1), high: mix(0.5, 3.6, smooth(0, 1, share)), look: mix(1.2, 1.7, share), turn: mix(-0.2, 0.3, share)}),
   crowd: ({share, isTall}) => ({away: mix(8.6, 10.2, share) * (isTall ? 1.08 : 1), high: mix(1.2, 3.2, smooth(0, 1, share)), look: mix(1.9, 2.1, share), turn: mix(-0.35, 0.35, share)}),
 };
@@ -226,44 +234,41 @@ const PART_LIST = [
     {eye: "wide", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: "skirt", late: number, isTurned: number === 2}))}]},
   {from: 32, colours: "gold", air: 0.6, shots: [
     {eye: "round", lay: ({colours}) => [...trail(5, 0.35, colours, {move: "spin"}), ...one({move: "spin"})]},
-    {eye: "low", lay: ({beat}) => one({move: change(SHOW, beat, 4)})},
+    {eye: "low", lay: () => one({move: "float"})},
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.8, (number) => ({move: number ? "crown" : "sway", isTurned: number === 1}))},
-    {eye: "near", lay: ({beat}) => one({move: change(NEAR, beat, 4)})}]},
-  {from: 64, colours: "rose", air: (beat) => 0.4 * (1 - smooth(8, 12, beat)), shots: [{eye: "wide", beats: 16, lay: ({beat, isTall}) => stepIn(beat * 1.6, isTall).map((entry) => ({...entry, pace: 1 - 0.7 * smooth(11, 13, beat)}))}]},
+    {eye: "near", lay: () => one({move: "face"})}]},
+  {from: 64, colours: "rose", air: (beat) => 0.4 * (1 - smooth(8, 12, beat)), shots: [{eye: "wide", beats: 16, lay: ({beat, isTall}) => stepIn(beat * 1.6, isTall, COME).map((entry) => ({...entry, pace: 1 - 0.7 * smooth(11, 13, beat)}))}]},
   {from: 80, colours: "gold", air: 1.25, shots: [      // great moment 1: the first drop blows every length up like a sail
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.5, (number) => ({move: "fly", late: Math.abs(number - 2)}))},
     {eye: "low", beats: 4, lay: ({colours}) => [...trail(7, 0.24, colours, {move: "leap"}), ...one({move: "leap"})]},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(6, 0.2, colours, {move: "wide"}), ...one({move: "wide"})]},
-    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.05 : 2.3, beat, (number) => ({move: SHOW[number % 3]}))},
-    {eye: "whole", lay: ({beat}) => one({move: change(CHANGE, beat, 2)})}]},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.05 : 2.3, beat, (number) => ({move: FIRST[number % 3]}))},
+    {eye: "whole", lay: () => one({move: "turn"})}]},
   {from: 112, colours: "noon", air: 1.1, shots: [
     {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: "spin", late: number * 0.5}))},
-    {eye: "wide", lay: ({isTall}) => file(6, (number) => ({move: "sway", x: number % 2 ? 0.6 : -0.6, isTurned: number % 2 === 1}))},
+    {eye: "wide", lay: ({isTall}) => file(6, (number) => ({move: "bend", x: number % 2 ? 0.6 : -0.6, isTurned: number % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(7, 0.24, colours, {move: "skirt"}), ...one({move: "skirt"})]}]},
   {from: 136, colours: "rose", air: 0.45, shots: [{eye: "near", lay: () => one({move: "face", pace: 0.5, isSoft: true})}]},
   {from: 144, colours: "rose", air: 1.2, shots: [
-    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.05 : 2.3, -beat, (number) => ({move: CHANGE[number % 3], late: number % 2}))},
-    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.18, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.05 : 2.3, -beat, (number) => ({move: SECOND[number % 3], late: number % 2}))},
+    {eye: "whole", lay: ({colours}) => [...trail(7, 0.18, colours, {move: "low", isTurned: true}), ...one({move: "low", isTurned: true})]},
     {eye: "round", lay: ({colours}) => [...trail(6, 0.3, colours, {move: "lift"}), ...one({move: "lift"})]},
-    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.5, (number) => ({move: SHOW[number % 3], late: Math.abs(number - 2) * 0.5}))}]},
+    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.5, (number) => ({move: "sweep", late: Math.abs(number - 2) * 0.5}))}]},
   {from: 176, colours: "storm", air: (beat) => 0.18 + 0.30 * smooth(20, 32, beat), beams: 0.35, shots: [      // great moment 2: no bass, time nearly stands, and she is made of threads
     {eye: "round", beats: 12, lay: () => one({...THREADS, move: "fly", body: 0, rim: 0.12, threads: 1})},
     {eye: "near", beats: 8, lay: () => one({...THREADS, move: "wide", body: 0.04, rim: 0.15, threads: 1})},
     {eye: "low", beats: 12, lay: ({beat}) => one({...THREADS, move: "crown", body: 0.8 * smooth(24, 32, beat), rim: 0.15 + 0.6 * smooth(24, 32, beat), threads: 1 - 0.9 * smooth(24, 32, beat)})}]},
   {from: 208, colours: "noon", air: 1.0, guitar: 1, shots: [      // the wah guitar solo runs through the lengths as a wave
-    {eye: "wide", lay: ({colours}) => [...trail(8, 0.28, colours, {move: "skirt"}), ...one({move: "skirt"})]},
-    {eye: "low", lay: ({beat}) => one({move: change(CHANGE, beat, 2)})},
-    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: SHOW[number], isTurned: number === 0}))},
-    {eye: "near", lay: ({colours}) => [...trail(7, 0.18, colours, {move: "wide"}), ...one({move: "wide"})]}]},
+    {eye: "solo", beats: 24, lay: () => one({move: "solo"})},      // and it is hers: one dance without a loop and without a cut
+    {eye: "wide", beats: 8, lay: ({colours}) => [...trail(8, 0.28, colours, {move: "drift"}), ...one({move: "drift"})]}]},
   {from: 240, colours: "gold", air: 1.2, shots: [
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.5, (number) => ({move: "leap", late: Math.abs(number - 2)}))},
-    {eye: "whole", lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
-    {eye: "wide", lay: ({beat, isTall}) => stepIn(beat - 16 + 6, isTall)},
-    {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "spin", isTurned: true}), ...one({move: "spin", isTurned: true})]}]},
+    {eye: "whole", lay: () => one({move: "turn"})},
+    {eye: "wide", lay: ({beat, isTall}) => stepIn(beat - 16 + 6, isTall, COME_AGAIN)},
+    {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "leap", isTurned: true}), ...one({move: "leap", isTurned: true})]}]},
   {from: 272, colours: "rose", air: 1.3, loose: (beat) => smooth(0, 5, beat) * (1 - smooth(19, 24, beat)), shots: [      // great moment 3: the lengths fly in a ring round a whole crowd
-    {eye: "crowd", beats: 12, lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: [...SHOW, ...CHANGE][(rank + place) % 6], late: rank * 0.5}))},
-    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
+    {eye: "crowd", beats: 12, lay: ({isTall}) => buildCrowd(isTall, (rank, place) => ({move: FULL[(rank + place) % 6], late: rank * 0.5}))},
+    {eye: "whole", beats: 4, lay: () => one({move: "skirt"})},
     {eye: "crowd", beats: 8, lay: ({isTall}) => buildCrowd(isTall, (rank) => ({move: "fly", late: rank * 0.5}))}]},
   {from: 296, colours: "dawn", air: 0.35, shots: [{eye: "near", lay: () => one({move: "face", pace: 0.5, isSoft: true})}]},
   {from: 304, colours: "dawn", air: (beat) => 0.6 * (1 - smooth(6, 13, beat)), shots: [{eye: "far", beats: 99, lay: () => one({move: "sway", pace: 0.5, isSoft: true, body: 0.9})}]},
