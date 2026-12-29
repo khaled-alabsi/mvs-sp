@@ -27,6 +27,7 @@ INSTRUMENTAL_LYRICS = "[Instrumental]"
 LOADING = "warming"                           # the service's own word while it loads the model
 LOADING_TIMEOUT_S = 1200                      # below the server's own limit for a piece, which would leave the service running
 LOOK_EVERY_S = 5.0
+MISSED_LIMIT = 6                              # unanswered questions in a row after which the service counts as gone
 
 
 def _parse_arguments() -> argparse.Namespace:
@@ -81,15 +82,21 @@ def _read_readiness(program: str,
 def _wait_for_loading_service(program: str,
                               environment: dict[str, str]) -> bool:
     """Tell me whether the service runs after all once its loading has ended. `service start` gives up on a service that answers
-    slowly: with the weights on a drive another job kept busy, it took its own loading service for another program's."""
+    slowly: with the weights on a drive another job kept busy, it took its own loading service for another program's. Such a
+    service also leaves a question unanswered now and then, so it counts as gone only after `MISSED_LIMIT` of them in a row."""
 
     deadline = time.monotonic() + LOADING_TIMEOUT_S
-    readiness = _read_readiness(program=program, environment=environment)
-    while readiness == LOADING and time.monotonic() < deadline:
-        time.sleep(LOOK_EVERY_S)
+    missed_count = 0
+    while time.monotonic() < deadline:
         readiness = _read_readiness(program=program, environment=environment)
+        if readiness not in ("", LOADING):
+            return True
+        missed_count = 0 if readiness == LOADING else missed_count + 1
+        if missed_count == MISSED_LIMIT:
+            return False
+        time.sleep(LOOK_EVERY_S)
 
-    return readiness not in ("", LOADING)
+    return False
 
 
 def main() -> int:

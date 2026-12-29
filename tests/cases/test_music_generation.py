@@ -450,10 +450,10 @@ def test_the_ace_music_entry_stops_the_service_when_the_piece_fails_and_ends_wit
 
 def test_a_service_that_loads_slowly_is_waited_for_and_makes_the_piece_defect():
     folder = Path(tempfile.mkdtemp())
-    (folder / "readiness.txt").write_text("warming warming ready", encoding="utf-8")
+    (folder / "readiness.txt").write_text("warming gone ready", encoding="utf-8")
     exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
     word_list = [call["arguments"][0] for call in call_list]
-    harness.check("the piece is made once the loading has ended, and the service is stopped",
+    harness.check("the piece is made once the loading has ended, also when one question got no answer, and the service is stopped",
                   exit_code == 0 and output_path.is_file() and word_list == ["service", "ps", "ps", "ps", "run", "service"], str((exit_code, word_list)))
 
 
