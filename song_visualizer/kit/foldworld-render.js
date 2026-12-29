@@ -1,5 +1,6 @@
 // Draws a folded world of the kit `foldworld` in strips into its own target, so that no single draw call runs long on a large picture, and lays it on the stage that
-// gives it glow and grain. `look` holds the effect's own GLSL (relief, matter, sky, over) and the names of its own numbers.
+// gives it glow and grain. `look` holds the effect's own GLSL (relief, matter, sky, over) and the names of its own numbers; `hasWholeBodies: true` lets the eye look
+// through the thin scraps which the folds of some worlds tear off the bodies.
 import * as THREE from "three";
 import {buildStage} from "./stage.js";
 import {FOLD_FORMS, FOLD_MAIN} from "./foldworld-forms.js";
@@ -36,7 +37,7 @@ export function buildFoldPicture(renderer, look) {
   const marcher = new THREE.Scene();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false, vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `${FOLD_FORMS}${own}${FOLD_MAIN}\n${look.glsl}`,
+    fragmentShader: `${look.hasWholeBodies ? "#define WHOLE_BODIES\n" : ""}${FOLD_FORMS}${own}${FOLD_MAIN}\n${look.glsl}`,
   }));
   quad.frustumCulled = false;
   marcher.add(quad);

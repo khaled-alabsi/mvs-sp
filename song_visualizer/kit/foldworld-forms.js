@@ -83,8 +83,8 @@ vec3 normalAt(vec3 p, float e, float pixel) {
   vec2 k = vec2(1.0, -1.0);
   return normalize(k.xyy * map(p + k.xyy * e, pixel) + k.yyx * map(p + k.yyx * e, pixel) + k.yxy * map(p + k.yxy * e, pixel) + k.xxx * map(p + k.xxx * e, pixel) + 1e-9);
 }
-float march(vec3 ro, vec3 rd, float pixel, float far) {
-  float t = 0.01;
+float march(vec3 ro, vec3 rd, float pixel, float from, float far) {
+  float t = from;
   for (int i = 0; i < 130; i++) {
     float d = map(ro + rd * t, t * pixel);
     if (d < t * pixel * 0.5) return t;
@@ -93,6 +93,27 @@ float march(vec3 ro, vec3 rd, float pixel, float far) {
   }
   return t;
 }
+#ifdef WHOLE_BODIES
+// The folds tear thin scraps off the bodies: they have a surface and nothing behind it. A look that meets one goes on to what lies behind
+bool isScrap(vec3 p, float e) {
+  vec3 n = normalAt(p, max(e * 0.8, 3e-4), e);
+  map(p, e);
+  if (thing > 1.5) return false;
+  float reach = thick, found = 0.0;
+  vec3 side = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), up = cross(n, side), under = p - n * 0.22 * reach;
+  for (int i = 0; i < 4; i++) found += map(under + (i == 0 ? side : i == 1 ? -side : i == 2 ? up : -up) * 0.2 * reach, 0.02 * reach) < 0.0 ? 0.25 : 0.0;
+  thick = reach;
+  return found < 0.6;
+}
+float marchWhole(vec3 ro, vec3 rd, float pixel, float far) {
+  float t = march(ro, rd, pixel, 0.01, far);
+  for (int i = 0; i < 6; i++) {
+    if (t < 0.0 || !isScrap(ro + rd * t, t * pixel)) return t;
+    t = march(ro, rd, pixel, t + max(0.12 * thick, 6.0 * t * pixel), far);
+  }
+  return -1.0;
+}
+#endif
 float shadowAt(vec3 p, vec3 n, float reach, float e) {
   float go = 0.05 * reach, lit = 1.0;
   for (int i = 0; i < 12; i++) {
@@ -134,7 +155,11 @@ void main() {
   vec2 off = fract(time * vec2(1331.7, 977.3)) - 0.5, at = (2.0 * (gl_FragCoord.xy + off * 0.9) - size) / size.y;
   float pixel = 2.0 * lens / size.y;
   vec3 rd = normalize(turn * vec3(at * lens, 1.0)), behind = sky(rd), colour = behind;
-  float t = march(eye, rd, pixel, 4.0);
+#ifdef WHOLE_BODIES
+  float t = marchWhole(eye, rd, pixel, 4.0);
+#else
+  float t = march(eye, rd, pixel, 0.01, 4.0);
+#endif
   if (t > 0.0) {
     Spot s;
     float e = t * pixel;
