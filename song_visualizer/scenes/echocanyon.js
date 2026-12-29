@@ -34,6 +34,7 @@ const MOVE_DICT = {
   throw: {clip: "eva-throw", from: 2.6, to: 3.4, beats: 4, isBack: true},
   kick: {clip: "eva-kicks", from: 0.4, to: 1.2, beats: 4, isBack: true},
   hop: {clip: "eva-kicks", from: 2.6, to: 3.4, beats: 4, isBack: true},
+  solo: {clip: "eva-solo", from: 0, to: 13.6, beats: 32},                      // the long solo, filmed in one take
 };
 
 // `low`, `high`: the glow of the deepest and of the highest layer; `sand`: the light on falling sand; `night`: the air and the sky
@@ -276,6 +277,7 @@ const EYES = {
   wide: ({share, isTall}) => ({away: mix(7.0, 6.1, share) * (isTall ? 1.05 : 1), high: mix(0.6, 1.2, share), look: 1.45, turn: mix(0.20, -0.20, share)}),
   meal: ({share, isTall}) => ({away: (isTall ? 6.6 : 5.6) - 0.5 * share, high: 0.55, look: 1.45, turn: mix(-0.22, 0.22, share)}),
   rise: ({share, isTall}) => ({away: mix(5.2, 7.6, share) * (isTall ? 1.05 : 1), high: mix(0.5, 3.4, smooth(0, 1, share)), look: mix(1.15, 0.8, share), turn: mix(-0.2, 0.2, share)}),
+  solo: ({share, isTall}) => ({away: mix(5.0, 4.2, smooth(0, 1, share)) * (isTall ? 1.1 : 1), high: mix(0.45, 1.25, share), look: 1.08, turn: mix(-0.55, 0.55, smooth(0, 1, share))}),      // one slow way round her
   climb: ({share, isTall}) => ({away: mix(5.8, 9.9, share) * (isTall ? 1.05 : 1), high: mix(0.35, 0.5, share), look: mix(1.3, isTall ? 3.4 : 2.7, smooth(0, 0.9, share)), turn: mix(-0.14, 0.10, share)}),
   giant: ({share, isTall}) => ({away: mix(10.1, 9.7, share) * (isTall ? 1.02 : 1), high: 0.5, look: isTall ? 3.4 : 2.7, turn: mix(-0.13, 0.13, share)}),
 };
@@ -312,11 +314,7 @@ const PART_LIST = [
     {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "spin"}), ...one({move: "spin"})]},
     {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["toss", "spin"], isTall)},
     {eye: "near", beats: 99, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "lean", isTurned: true}), ...one({move: "lean", isTurned: true})]}]},
-  {from: 192, colours: "gold", glow: 1.2, shots: [      // the guitar solo
-    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: STORM[number % 3], late: Math.abs(number - 2)}))},
-    {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
-    {eye: "whole", lay: ({beat}) => one({move: change(STORM, beat, 1), isTurned: true})},
-    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.3, -beat, (number) => ({move: STORM[number % 3], late: (number % 3) * 0.5}))}]},
+  {from: 192, colours: "gold", glow: 1.2, shots: [{eye: "solo", beats: 32, lay: () => one({move: "solo"})}]},      // the guitar solo is hers: one dance without a loop and without a cut
   {from: 224, colours: "agate", glow: 1.15, shots: [
     {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["rock", "squat"], isTall)},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "wings", isTurned: true}), ...one({move: "wings", isTurned: true})]},
