@@ -94,7 +94,7 @@ vec3 matter(Spot s) {
   float number = level, away = 1.0 - s.seen, coat = coatOf(on * 3.4, number), edge = coat * (1.0 - coat) * 4.0, note = softNoteOf((soft(on * 2.72 + number * 5.0 + 9.0) - 0.15) * 1.4) + 0.25 * s.wave;
 
   // Bare amber: the light comes from inside, and its polished skin shines
-  vec3 amber = amberOf(on * 3.4 - s.rd * 0.5 * s.seen, s.seen, min(note, 1.3) + 0.10 * hush_ + 0.35 * clear, number);
+  vec3 amber = amberOf(on * 3.4 - s.rd * 0.5 * s.seen, s.seen, min(note, 1.3) + 0.38 * hush_ + 0.35 * clear, number);
   amber += caveOf(r) * (0.05 + 0.6 * pow(away, 4.0)) * s.open_ + mix(tints[2], tints[1], 0.4) * 0.10 * pow(away, 2.0);
   // Honey: black, thick and wet
   vec3 honey = tints[0] * 0.5 + tints[2] * 0.010 + caveOf(r) * (0.16 + 0.34 * flood + 0.95 * pow(away, 3.0)) * (0.35 + 0.65 * s.open_);
@@ -102,12 +102,13 @@ vec3 matter(Spot s) {
   honey += filmOf(0.5 * s.seen + 0.2 * coat) * 0.05 * pow(away, 2.0);
   vec3 colour = mix(amber, honey, smoothstep(0.35, 0.75, coat));
   // At its edge the honey is thin, and the light shines through it
-  colour += mix(tints[2], tints[1], 0.25 * edge) * edge * (0.08 + 0.55 * min(note, 1.2) + 0.15 * beat) * (0.4 + 0.6 * s.open_);
+  colour += mix(tints[2], tints[1], 0.25 * edge) * edge * (0.08 + 0.22 * hush_ + 0.55 * min(note, 1.2) + 0.15 * beat) * (0.4 + 0.6 * s.open_);
 
   vec3 far_ = tints[2] * (0.02 + 0.14 * note) * (0.4 + 0.6 * s.open_) + tints[0];
   colour = mix(far_, colour, smoothstep(0.0, 0.7, s.fine));
   colour = veined(s, colour, tints[2] * 0.8, tints[1], 9.0);
   colour += tints[1] * (0.02 + 0.30 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour *= 1.25;
   return colour / (1.0 + 0.25 * max(colour.r, max(colour.g, colour.b)));
 }
 
