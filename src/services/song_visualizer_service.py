@@ -273,6 +273,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                               "of water lead from well to well; in loud parts the water pours over all, it freezes to ice or light runs down the steps"),
                ("moonglass", "a dive without end through a night of round old mirrors in silver frames, each holds a moon of its own that plays the song, a great mirror with beads leads from night to night, "
                              "one more moon ahead comes nearer; in loud parts a shadow crosses all moons, they come so near that they fill their glass or the glass turns to water"),
+               ("townfall", "a dive without end between floating towns at night, houses with slate roofs stand on every side of every body and nowhere is up or down, each house burns its light to its own "
+                            "sound, a round tower with 64 windows leads from night to night; in loud parts light runs from street to street, all lamps go out or the houses grow into towers"),
                ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
                               "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"),
                ("fireseams", "a dive without end between rings sewn from dark silk and canvas, a storm of fire behind them shines through threads and stitches; "
