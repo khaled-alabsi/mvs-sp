@@ -295,9 +295,9 @@ const EYES = {
   near: ({share, isTall}) => ({away: mix(2.9, 2.6, share) * (isTall ? 1.12 : 1), high: 1.32, look: 1.30, turn: mix(-0.18, 0.12, share)}),
   low: ({share, isTall}) => ({away: mix(4.5, 3.9, share) * (isTall ? 1.2 : 1), high: 0.28, look: 1.20, turn: mix(-0.28, 0.10, share)}),
   round: ({share, isTall}) => ({away: isTall ? 4.9 : 4.4, high: mix(0.5, 1.7, share), look: 1.02, turn: mix(-0.85, 0.85, share)}),
-  wide: ({share, isTall}) => ({away: mix(7.2, 6.3, share) * (isTall ? 1.05 : 1), high: mix(0.7, 1.5, share), look: 1.35, turn: mix(0.22, -0.22, share)}),
-  rise: ({share, isTall}) => ({away: mix(5.2, 8.6, share) * (isTall ? 1.05 : 1), high: mix(0.5, 4.4, smooth(0, 1, share)), look: mix(1.15, 0.6, share), turn: mix(-0.2, 0.3, share)}),
-  ride: ({share, isTall}) => ({away: mix(10.5, 4.6, smooth(0, 1, share)) * (isTall ? 1.1 : 1), high: mix(0.75, 0.9, share), look: mix(1.5, 1.05, share), turn: mix(0.55, 0.0, smooth(0, 1, share))}),      // over the grooves towards her
+  wide: ({share, isTall}) => ({away: mix(7.2, 6.3, share) * (isTall ? 1.22 : 1), high: mix(0.7, 1.5, share), look: 1.35, turn: mix(0.22, -0.22, share)}),
+  rise: ({share, isTall}) => ({away: isTall ? mix(7.6, 9.4, share) : mix(6.2, 8.6, share), high: mix(0.5, 4.4, smooth(0, 1, share)), look: mix(1.15, 0.6, share), turn: mix(-0.2, 0.3, share)}),
+  ride: ({share, isTall}) => ({away: mix(isTall ? 12.5 : 11.5, isTall ? 7.6 : 6.2, smooth(0, 1, share)), high: mix(0.75, 0.9, share), look: mix(1.5, 1.05, share), turn: mix(0.55, 0.0, smooth(0, 1, share))}),      // over the grooves towards her
   solo: ({share, isTall}) => ({away: mix(4.8, 4.1, smooth(0, 1, share)) * (isTall ? 1.12 : 1), high: mix(1.35, 0.5, share), look: 1.04, turn: mix(0.6, -0.6, smooth(0, 1, share))}),      // one slow way round her, sinking
   ball: ({share, isTall}) => ({away: 4.6 * Math.pow(0.62 / 4.6, share) * (isTall ? mix(1.12, 1, share) : 1), high: mix(1.2, BALL.y, smooth(0, 0.85, share)), look: mix(1.6, BALL.y, smooth(0, 0.5, share)), turn: mix(0.4, 0, smooth(0, 1, share))}),      // up into the mirror ball
   back: ({share, isTall}) => ({away: mix(24, 10.5, share) * (isTall ? 1.15 : 1), high: mix(7.5, 3.2, share), look: 0.9, turn: mix(-0.7, -0.25, share)}),      // seen through the opening, ends where `above` begins
@@ -320,7 +320,7 @@ const PART_LIST = [
   {from: 73, colours: "gold", rings: 1.15, spots: 1, shots: [      // great moment 1: the first chorus
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: FIRST[(number + 1) % 3], late: Math.abs(number - 2)}))},
     {eye: "whole", lay: () => one({move: "whirl"})},
-    {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "knee", late: number * 0.5}))},
+    {eye: "low", lay: ({isTall}) => row(isTall ? 2 : 3, isTall ? 0.85 : 1.6, (number) => ({move: "knee", late: number * 0.5}))},
     {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 8, isTall ? 1.2 : 2.3, turned, (number) => ({move: FIRST[number % 3]}))},
     {eye: "near", lay: ({colours}) => [...trail(6, 0.18, colours, {move: "archer"}), ...one({move: "archer"})]}]},
   {from: 113, colours: "amber", rings: 0.85, shots: [      // the second verse
@@ -328,7 +328,7 @@ const PART_LIST = [
     {eye: "whole", lay: () => one({move: "open", isTurned: true})},
     {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "side", late: number * 0.5, isTurned: number > 2}))}]},
   {from: 137, colours: "green", rings: 0.85, spots: 0.4, shots: [
-    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: SECOND[number], isTurned: number === 0}))},
+    {eye: "round", lay: ({isTall}) => row(isTall ? 2 : 3, isTall ? 0.85 : 1.6, (number) => ({move: SECOND[number], isTurned: number === 0}))},
     {eye: "near", lay: ({beat, colours}) => [...trail(6, 0.18, colours, {move: change(["archer", "roll"], beat, 4)}), ...one({move: change(["archer", "roll"], beat, 4)})]},
     {eye: "whole", lay: ({beat}) => one({move: change(SECOND, beat, 4)})}]},
   {from: 161, colours: "pink", rings: 0.5, shots: [
@@ -357,7 +357,7 @@ const PART_LIST = [
     {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "point"}), ...one({move: "point"})]},
     {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 9, isTall ? 1.2 : 2.4, turned, (number) => ({move: LAST[number % 3], late: (number % 3) * 0.5}))},
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "hips", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
-    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: LAST[number]}))}]},
+    {eye: "round", lay: ({isTall}) => row(isTall ? 2 : 3, isTall ? 0.85 : 1.6, (number) => ({move: LAST[number]}))}]},
   {from: 341, colours: "amber", rings: (beat) => 0.4 * (1 - smooth(0, 2, beat)), arm: (beat) => 1.6 * smooth(0, 2, beat), spin: (beat) => 1 - smooth(0, 3, beat), shots: [
     {eye: "whole", beats: 99, lay: () => one({move: "open", pace: 0.5, isSoft: true, body: 0.8})}]},
 ];
