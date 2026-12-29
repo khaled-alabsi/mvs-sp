@@ -49,7 +49,7 @@ export function findMoveStep(move, beats) {
 
 const VERTEX = "varying vec2 vAt; varying float vHigh; void main() { vAt = uv; vHigh = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const FRAGMENT = `
-  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash, sand;
+  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash, sand, mirrors, missing;
   uniform vec3 leftLight, rightLight, topLight, ghostColour; varying vec2 vAt; varying float vHigh;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec4 readOne(sampler2D one, vec2 place_, vec2 p) {
@@ -117,6 +117,14 @@ const FRAGMENT = `
       float thread = step(0.80, chance(vec2(floor(p.x / step_.x / 3.0), 9.0))) * smoothstep(0.35, 0.9, chance(vec2(floor(p.x / step_.x / 3.0), floor(p.y / step_.y / 14.0 + seed * 11.0))));
       lit += topLight * sand * (grainHere * seen.a * (shape * 1.5 + edge * 0.6) + thread * above * 0.16 * (1.0 - seen.a));
     }
+    // a body of small mirrors: each one catches the light by itself, and a share of them has come off
+    if (mirrors > 0.001) {
+      vec2 field = p / step_ / 11.0, spot = floor(field), inTile = abs(fract(field) - 0.5);
+      float one = chance(spot + 1.7), turned = fract(one * 5.0 + seed * (0.12 + 0.22 * one)), glint = pow(1.0 - abs(turned * 2.0 - 1.0), 7.0);
+      vec4 there = readFrame((spot + 0.5) * step_ * 11.0); float tile = smoothstep(0.46, 0.40, max(inTile.x, inTile.y)) * step(missing, chance(spot + 9.3)) * there.a, shape = dot(there.rgb, vec3(0.3, 0.59, 0.11));
+      vec3 image = mix(leftLight, rightLight, fract(one * 3.0 + p.y * 1.3)) * (0.10 + 0.55 * smoothstep(0.04, 0.7, shape));
+      lit += (image + topLight * glint * 3.2) * tile * mirrors;
+    }
     // light cloth and reflective stripes throw a flash back, dark cloth does not
     lit += seen.rgb * smoothstep(0.42, 0.85, max(seen.r, max(seen.g, seen.b))) * flash;
     float shown = whole * exp(-fade * vHigh);
@@ -131,7 +139,7 @@ export function buildDancer(parent, {order = 3} = {}) {
   const buildBody = (renderOrder) => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
                       step_: {value: new THREE.Vector2()}, between: {value: 0}, isTurned: {value: 0}, body: {value: 1}, rim: {value: 1}, ghost: {value: 0}, sparks: {value: 0}, fade: {value: 0},
-                      slices: {value: 0}, scanHigh: {value: 0}, scan: {value: 0}, flash: {value: 0}, sand: {value: 0}, blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
+                      slices: {value: 0}, scanHigh: {value: 0}, scan: {value: 0}, flash: {value: 0}, sand: {value: 0}, mirrors: {value: 0}, missing: {value: 0}, blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
                       ghostColour: {value: new THREE.Color()}};
     const material = new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
                                                blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor});
@@ -153,10 +161,10 @@ export function buildDancer(parent, {order = 3} = {}) {
     // `clip` from loadDances and the `second` of it. `x`, `z`: where she stands; `lift`: how high above the floor. `high`: how high the clip's whole frame is in the world,
     // `foot`: the share of the frame below her shoes. `body`: how much of the filmed picture is seen (0 leaves an outline), `rim`: the light on her edges,
     // `ghost`: a copy of light, `sparks`: a body of sparks, `slices`: a body of level laser lines, `scan`: one line in `ghostColour` that lies round her at `scanAt` above the
-    // floor, `flash`: what light cloth throws back, `sand`: a body of falling sand in the colour `top`. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
+    // floor, `flash`: what light cloth throws back, `sand`: a body of falling sand in the colour `top`, `mirrors`: a body of small mirrors, of which the share `missing` has come off. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
     // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep
     show({clip, second, seam = 0, seamSecond = 0, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
-          scan = 0, scanAt = 0, flash = 0, sand = 0, left = BLACK, right = BLACK,
+          scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1];
       for (const mesh of [standing, mirrored]) {
@@ -171,12 +179,14 @@ export function buildDancer(parent, {order = 3} = {}) {
         uniforms.step_.value.set(1 / clip.size[0], 1 / clip.size[1]);
         uniforms.isTurned.value = isTurned ? 1 : 0;
         uniforms.body.value = body;
-        uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks - (0.45 * slices + 0.35 * sand) * (1 - sparks);      // a dark body too hides what is behind it; one of light, sparks or sand does not
+        uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks - (0.45 * slices + 0.35 * sand + 0.8 * missing * mirrors) * (1 - sparks);      // a dark body too hides what is behind it; one of light, sparks or sand does not
         uniforms.slices.value = slices;
         uniforms.scan.value = scan;
         uniforms.scanHigh.value = foot + (scanAt - lift) / high;
         uniforms.flash.value = flash;
         uniforms.sand.value = sand;
+        uniforms.mirrors.value = mirrors;
+        uniforms.missing.value = missing;
         uniforms.rim.value = rim;
         uniforms.ghost.value = ghost;
         uniforms.sparks.value = sparks;

@@ -4,7 +4,7 @@
 // middle, and the rows of lamps on the stone grandstand, where the light climbs from step to step.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/tentower-pictures.js";
 import {SCENE_DICT} from "../kit/tentower-scenes.js";
 
@@ -18,8 +18,9 @@ const {lane: stand} = showLane({place: "stand-dark", lit: "stand-lights", seats:
                                        tall: [{rest: [0.3, 0.5, 1], push: 0.12}, {rest: [0.3, 0.45, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   pool, stand, floor,
-  // a knee is up on every beat, in the loud parts three on two beats
-  climb: showFront("h3-climb", {play: {path: [[0, 0.58], [1, 1.46], [2, 2.27], [3, 3.08], [4, 3.9], [5, 4.65]], paces: [1, 1.5]}}),
+  // from behind, up the stairs: a foot is lifted highest on every beat, in the loud parts three on two beats
+  climb: showAway("h3-rise", {play: {path: [[0, 0.54], [1, 1.27], [2, 1.96], [3, 2.58], [4, 3.25], [5, 3.96], [6, 4.62]], paces: [1, 1.5]}, isTopHeld: true, shake: 0.002,
+                              viewList: [{rest: [0.5, 1, 1], push: 0.02}, {rest: [0.5, 1, 1.18], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   // the tall picture has room for one foot and the pool beside it
   toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002, x: 0.3}),
   shaking: showOnce("h3-shake", 0, 2.4, {isTopHeld: true, shake: 0.001}),
