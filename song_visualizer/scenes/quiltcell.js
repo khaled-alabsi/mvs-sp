@@ -54,12 +54,49 @@ float relief(vec3 on, float number) {
   return 0.052 - 0.050 * high_ * min(swell, 1.0) + 0.004 * folds * (1.1 - swell) + leather - 0.018 * smoothstep(0.085, 0.05, button) + 0.010 * torn * (1.0 - smoothstep(0.0, 0.35, high_));
 }
 
-vec3 sky(vec3 rd) {
+// The mist that hangs in the cell; the leather and the steel throw it back
+vec3 mistOf(vec3 rd) {
   float bank = soft(rd * 1.6 + time * 0.03) * 0.6 + soft(rd * 4.3 + vec3(2.0, time * 0.04, 0.0)) * 0.4;
-  // Far off in the mist more seams glow, half seen
-  vec3 net = abs(fract((rd + 0.12 * sin(rd.zxy * 3.0 + time * 0.04)) * 5.0) - 0.5);
-  float line = exp(-pow(min(min(net.x, net.y), net.z) * 26.0, 2.0));
-  return tints[0] * (0.4 + 4.8 * bank * bank) + tints[2] * 0.09 * pow(bank, 3.0) + tints[2] * line * smoothstep(0.45, 0.8, bank) * (0.03 + 0.10 * mid);
+  return tints[0] * (0.4 + 4.8 * bank * bank) + tints[2] * 0.09 * pow(bank, 3.0);
+}
+
+// Behind all bodies stands the cell itself: a square shaft without end, padded on its four sides, that runs past on the way to the goal
+vec3 sky(vec3 rd) {
+  const float SIDE = 4.0;            // half so many diamonds across one side of the shaft; even, so that the four sides meet
+  vec3 mist = mistOf(rd), ahead = normalize(-eye), right = normalize(turn[0] - ahead * dot(turn[0], ahead)), up = cross(ahead, right);
+  vec3 to = vec3(dot(rd, right), dot(rd, up), dot(rd, ahead));
+  vec2 a = abs(to.xy);
+  float wide = max(max(a.x, a.y), 1e-4), deep = to.z / wide;                          // how far down the shaft one looks, in half widths of it
+  float round_ = a.x > a.y ? (to.x > 0.0 ? 0.0 : 4.0) + to.y / to.x : (to.y > 0.0 ? 2.0 : 6.0) - to.x / to.y;
+  vec2 at = vec2(round_ * SIDE, (deep + time * 0.32) * SIDE), across = vec2(at.x + at.y, at.x - at.y) * 0.5, cell = floor(across), heart = cell + 0.5, in_ = across - heart;
+  float name = chance2(vec2(mod(heart.x + heart.y, 8.0 * SIDE), heart.x - heart.y) * 1.7 + 3.0), note = bands[int(floor(name * 63.0))], swell = swellOf(name), high_ = pillowOf(in_);
+  float small = smoothstep(9.0, 3.0, deep), far_ = exp(-max(deep, 0.0) * 0.26);        // far down the cushions are finer than a point of the picture and melt into the mist
+  vec3 light = mix(tints[2], tints[3], step(0.86, fract(name * 5.0)) * 0.9);
+
+  // The slope of the cushion round the shaft and down it; its side towards the end of the shaft catches the light that stands there, its top the weak light one carries
+  vec2 slope = vec2(pillowOf(in_ + vec2(0.05, 0.0)) - pillowOf(in_ - vec2(0.05, 0.0)), pillowOf(in_ + vec2(0.0, 0.05)) - pillowOf(in_ - vec2(0.0, 0.05))) * 10.0;
+  float grain = soft(vec3(at * 5.0, name * 9.0)), corner = 1.0 - 0.75 * pow(min(a.x, a.y) / wide, 6.0);
+  vec3 n = normalize(vec3(-0.5 * (slope.x + slope.y), -0.5 * (slope.x - slope.y), 2.6 - 1.2 * swell) + vec3(0.25 * (grain - 0.5)));
+  vec3 come = vec3(a.x > a.y ? to.y * sign(to.x) : -to.x * sign(to.y), to.z, -wide), back = reflect(come, n);
+  float lit = max(dot(n, vec3(0.0, 0.80, 0.60)), 0.0), gloss = pow(max(dot(back, normalize(vec3(0.15, 0.85, 0.50))), 0.0), 7.0), lamp_ = pow(max(dot(back, -come), 0.0), 10.0);
+  vec3 wall = vec3(0.022, 0.025, 0.032) * (0.15 + 1.9 * lit * lit) * (0.6 + 0.8 * grain) * (0.15 + 0.85 * high_) + tints[2] * 0.025 * lit * high_;
+  wall += (mix(tints[1], light, 0.5) * (gloss * 0.6 + gloss * gloss * gloss) * (0.17 + 0.16 * beat) + mix(tints[1], light, 0.3) * lamp_ * 0.12) * (0.5 + 0.7 * grain) * high_;
+
+  // The same light in the seams as on the bodies, and the same three great moments
+  vec2 side = 0.5 - abs(in_);
+  float seam = min(side.x, side.y), loud = min(0.12 + 0.12 * hush_ + 1.4 * note * note, 1.5), shut = 1.0 - 0.85 * smoothstep(0.75, 1.0, swell) * held;
+  float thread = exp(-seam * mix(30.0, 13.0, torn)), spill = exp(-seam * 6.0);
+  wall += mix(light, mix(tints[3], tints[1], thread * 0.6), torn) * (thread * (0.05 + 0.50 * loud + 0.8 * torn) + spill * (0.01 + 0.08 * loud + 0.10 * torn)) * shut;
+  if (sheer > 0.01) {
+    float gone = time * 0.5, shade = smoothstep(0.50, 0.62, soft(vec3(at.x * 0.16 - gone, at.y * 0.16, time * 0.12)));
+    vec3 behind = mix(tints[2], tints[1], 0.15 + 0.45 * high_) * (0.24 + 0.55 * note + 0.18 * beat) * (0.45 + 0.55 * high_) * (0.8 + 0.2 * grain) * (1.0 - 0.94 * shade);
+    wall = mix(wall, behind, 0.9 * sheer);
+  }
+  float button = smoothstep(0.085, 0.060, length(side));
+  wall = mix(wall, vec3(0.02) + tints[1] * (0.10 + 0.25 * gloss), button) * corner;
+
+  vec3 end_ = mist + tints[2] * 0.10 * (0.5 + 0.8 * beat) * smoothstep(1.5, 9.0, deep);
+  return mix(end_, wall * 1.3 + mist * 0.35, small * mix(0.35, 1.0, far_));
 }
 
 vec3 matter(Spot s) {
@@ -79,7 +116,7 @@ vec3 matter(Spot s) {
   vec3 colour = hide * (0.30 + 3.0 * s.key + 1.1 * s.seen * s.seen) * (0.65 + 0.7 * grain) * (0.12 + 0.88 * high_) * (0.4 + 0.6 * s.open_);
   colour += mix(tints[1], light, 0.35) * (0.26 * pow(shine, 9.0) + 0.85 * pow(shine, 46.0)) * (0.5 + 0.5 * grain) * smoothstep(0.0, 0.25, s.key) * high_;
   colour += mix(light, tints[1], 0.5) * lamp_ * (0.05 + 0.10 * swell) * (0.4 + 0.6 * grain) * high_ * s.open_;
-  colour += sky(r) * (0.10 + 1.1 * pow(away, 3.0)) * s.open_;
+  colour += mistOf(r) * (0.10 + 1.1 * pow(away, 3.0)) * s.open_;
   colour += filmOf(0.5 * s.seen + 0.25 * worn + 0.15 * number) * (0.10 * pow(away, 3.0) + 0.05 * pow(shine, 6.0)) * s.open_ * high_;
 
   // The light in the seams: it stands deep between two cushions, and a swollen cushion closes it
@@ -89,7 +126,7 @@ vec3 matter(Spot s) {
 
   // The button where four cushions meet
   float metal = smoothstep(0.075, 0.055, button);
-  colour = mix(colour, vec3(0.03) + tints[1] * (0.10 * s.key + 0.9 * pow(shine, 24.0) + 0.10 * s.seen * s.seen) + sky(r) * 0.9 + light * 0.12 * loud, metal);
+  colour = mix(colour, vec3(0.03) + tints[1] * (0.10 * s.key + 0.9 * pow(shine, 24.0) + 0.10 * s.seen * s.seen) + mistOf(r) * 0.9 + light * 0.12 * loud, metal);
 
   // Thin leather: a cold light stands behind the wall, its threads show, and something goes past on the other side
   if (sheer > 0.01) {
@@ -117,7 +154,7 @@ vec3 ventAhead(vec3 colour, vec2 at) {
   float far = length(off), point = 2.0 / size.y / gate.z;
   if (gate.w > 1.5) return colour * (1.0 - smoothstep(0.80, 1.0, far));
   float in_ = (far - 1.0) / 0.80, round_ = atan(off.x, -off.y), turned = round_ / 6.2831853 * BLADES + in_ * 3.2 + time * 0.10;
-  float place = floor(turned), across = fract(turned), up = abs(fract((place + 0.5 - in_ * 3.2 - time * 0.10) / BLADES + 0.5) - 0.5) * 2.0;
+  float place = floor(turned), across = fract(turned), up = abs(fract((place + 0.5) / BLADES + 0.5) - 0.5) * 2.0;
   float note = bands[int(min(up * 64.0, 63.0))], gap = 0.10 + 0.62 * min(note * 1.2, 1.0), soft_ = clamp(point * BLADES * 0.35, 0.03, 0.5);
   float lit = smoothstep(gap + soft_, gap - soft_, across), blade = clamp((across - gap) / (1.0 - gap), 0.0, 1.0);
   vec3 steel = (tints[0] * 1.5 + 0.012) + mix(tints[2], tints[1], 0.5) * (0.05 * blade + 0.55 * pow(blade, 9.0)) * (0.5 + 0.5 * beat);
@@ -140,17 +177,17 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 `;
 
 // The eye looks up and to the side of the goal, into the body before it, and is close to it: with the goal in the middle half the picture is empty mist
-const GAZE_LIST = [[-0.42, 0.24], [-0.45, 0.20], [-0.40, 0.26], [-0.44, 0.24], [-0.42, 0.20]];
+const GAZE_LIST = [[-0.24, 0.16], [-0.26, 0.13], [-0.23, 0.17], [-0.26, 0.15], [-0.24, 0.13]];
 
 // The cells in the order one flies through them
-const WORLD_LIST = ["2", "c16", "c9", "c6", "26", "b9"];
+const WORLD_LIST = ["2", "c16", "30", "b0", "26"];
 
 // `parts.study` names one circle of kit/foldworld-circles.js to be seen alone, with no vent
 export function buildQuiltcell(parts) {
   const {x: width, y: height} = parts.renderer.getSize(new THREE.Vector2()), isTall = height > width;
   const lookAt = (circle) => ({
     worlds: CIRCLES[circle].map((world, place) => ({...world, sideways: GAZE_LIST[place][0] - (isTall ? 0 : 0.10), lift: GAZE_LIST[place][1] - (isTall ? 0.06 : 0), lens: isTall ? 0.62 : 0.47})),
-    hours: HOURS, pace: 2, hasWholeBodies: true, numbers: ["held", "sheer", "torn", "hush_", "breath"], glsl: QUILT,
+    hours: HOURS, pace: 2, hasWholeBodies: true, hasWallBehind: true, numbers: ["held", "sheer", "torn", "hush_", "breath"], glsl: QUILT,
     // one long breath takes eight seconds
     steer: ({t, over, woken}) => ({held: over[0], sheer: over[1], torn: over[2], hush_: 1 - woken, breath: Math.sin((t * Math.PI) / 4)}),
   });

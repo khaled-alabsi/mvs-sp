@@ -138,6 +138,9 @@ export const FOLD_MAIN = `
 struct Spot { vec3 p, n, rd, inward; float seen, key, open_, fine, wave; };
 vec3 matter(Spot s);
 vec3 sky(vec3 rd);
+#ifdef WALL_BEHIND
+vec3 mistOf(vec3 rd);
+#endif
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t);
 
 // Forms smaller than a point of the picture (s.fine 0) melt into dull grain. There light runs in glowing veins over dark ground, and swells along them: heat their colour,
@@ -186,6 +189,9 @@ void main() {
       own = on; level = number; thick = reach;
       colour = matter(s) * mix(0.15, 1.0, smoothstep(0.08, 0.45, t));
     }
+#ifdef WALL_BEHIND
+    behind = mistOf(rd);
+#endif
     colour = mix(colour, behind, 1.0 - exp(-pow(t * 0.5, 2.0)));
   }
   colour = over(colour, rd, at, t);
