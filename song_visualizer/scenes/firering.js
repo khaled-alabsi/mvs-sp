@@ -15,7 +15,6 @@ const FAR_RING = 11, STONES = 15, STONE_RING = 14.5;
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
 const MOVE_DICT = {
   turn: {clip: "eva-turn", from: 3.46, to: 4.33, beats: 4, isBack: true},      // from the front: both arms out, then down into a deep lunge
-  leg: {clip: "eva-turn", from: 1.92, to: 2.46, beats: 2, isBack: true},       // from behind: one leg high, the red skirt after it
   whirl: {clip: "eva-whirl", from: 2.04, to: 2.50, beats: 2, isBack: true},    // hair still flying from a turn, an arm up and down again; before 2.0 the hair hides her head or breaks her face
   reach: {clip: "eva-whirl", from: 2.46, to: 3.42, beats: 4, isBack: true},    // one arm rises to the side and over the head, the skirt stands wide
   open: {clip: "eva-open", from: 1.17, to: 2, beats: 4, isBack: true},         // both arms wide, then one rises over her head
@@ -297,7 +296,7 @@ const PART_LIST = [
   {from: 96, colours: "rose", fire: 1.0, far: 0.7, ring: 3.6, scent: 0.5, shots: [
     {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "turn"}), ...one({move: "turn"})]},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "hips"}), ...one({move: "hips"})]},
-    {eye: "low", beats: 4, lay: ({colours}) => [...trail(7, 0.18, colours, {move: "leg"}), ...one({move: "leg"})]},
+    {eye: "low", beats: 4, lay: ({colours}) => [...trail(7, 0.18, colours, {move: "duck"}), ...one({move: "duck"})]},
     {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: number ? "step" : "open", isTurned: number === 1}))},
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.2, beat, (number) => ({move: SHOW[number % 3]}))}]},
   {from: 128, colours: "copper", fire: 0.95, far: 0.6, ring: 3.6, scent: 0.5, shots: [
@@ -307,7 +306,7 @@ const PART_LIST = [
     {eye: "near", lay: () => one({move: "bend", pace: 0.5, isSoft: true, body: 0.75})},
     {eye: "round", lay: () => one({move: "reach", pace: 0.5, isSoft: true, body: 0.7})}]},
   {from: 160, colours: "violet", fire: 1.1, far: 0.9, ring: 4.4, shots: [
-    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "leg", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
+    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "arms", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
     {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},                       // other clothes on every beat
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "swing"}), ...one({move: "swing"})]},
     {eye: "low", lay: ({isTall}) => file(6, (number) => ({move: "whirl", x: number % 2 ? 0.55 : -0.55, isTurned: number % 2 === 1}))},
@@ -322,7 +321,7 @@ const PART_LIST = [
     {eye: "round", lay: ({colours}) => [...trail(6, 0.3, colours, {move: "reach"}), ...one({move: "reach"})]},
     {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "duck", late: number * 0.25}))}]},
   {from: 240, colours: "ember", fire: 0.10, far: 0, ring: 2.6, scent: 1.3, shots: [      // great moment 2: time nearly stands still, and she is made of embers
-    {eye: "round", lay: () => one({move: "leg", pace: 0.25, isSoft: true, body: 0, rim: 0.06, sparks: 1})},
+    {eye: "round", lay: () => one({move: "reach", pace: 0.25, isSoft: true, body: 0, rim: 0.06, sparks: 1})},
     {eye: "near", lay: ({share}) => one({move: "open", pace: 0.25, isSoft: true, body: share * 0.5, rim: 0.1 + share * 0.4, sparks: 1 - share * 0.7})}]},
   {from: 256, colours: "rose", fire: 1.2, far: 1.1, ring: 4.6, shots: [
     {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: SHOW[number % 3]}))},
