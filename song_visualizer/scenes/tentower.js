@@ -20,7 +20,8 @@ const SHOT_DICT = {
   pool, stand, floor,
   // a knee is up on every beat, in the loud parts three on two beats
   climb: showFront("h3-climb", {play: {path: [[0, 0.58], [1, 1.46], [2, 2.27], [3, 3.08], [4, 3.9], [5, 4.65]], paces: [1, 1.5]}}),
-  toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002}),
+  // the tall picture has room for one foot and the pool beside it
+  toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002, x: 0.3}),
   shaking: showOnce("h3-shake", 0, 2.4, {isTopHeld: true, shake: 0.001}),
   daring: showOnce("h3-shake", 2.7, 4.8, {isTopHeld: true, shake: 0.001}),
   // he swings his arms and is gone behind the edge
