@@ -44,7 +44,7 @@ float relief(vec3 on, float number) {
   // The end of a screw: turned in fine rings, with a hexagon sunk in its middle
   vec2 middle = on.xy * (on.z > 0.0 ? 1.0 : -1.0);
   float six = max(abs(middle.x), abs(middle.x * 0.5) + abs(middle.y) * 0.8660254), end_ = 0.055 * smoothstep(0.150, 0.135, six) + 0.003 * (0.5 + 0.5 * sin(length(middle) * 190.0));
-  return mix(0.050 * deep_ + sag, end_, thread.z) + 0.0012 * soft(on * 60.0);
+  return mix(0.050 * deep_ + sag, end_, thread.z) + 0.0045 + 0.0012 * soft(on * 60.0);
 }
 
 // What the steel throws back: long lamps in a dark hall, seen round the axis of the dive
@@ -138,6 +138,7 @@ vec3 matter(Spot s) {
   colour = mix(far_, colour, smoothstep(0.0, 0.7, s.fine));
   colour = veined(s, colour, tints[2] * 0.8, tints[1], 9.0);
   colour += tints[1] * (0.02 + 0.35 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour *= 1.25;
   return colour / (1.0 + 0.25 * max(colour.r, max(colour.g, colour.b)));
 }
 

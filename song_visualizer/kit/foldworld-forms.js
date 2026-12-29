@@ -97,10 +97,11 @@ float march(vec3 ro, vec3 rd, float pixel, float from, float far) {
 #ifdef WHOLE_BODIES
 // The folds tear thin scraps off the bodies: they have a surface and nothing behind it. A look that meets one goes on to what lies behind
 bool isScrap(vec3 p, float e) {
-  vec3 n = normalAt(p, max(e * 0.8, 3e-4), e);
   map(p, e);
   if (thing > 1.5) return false;
   float reach = thick, found = 0.0;
+  // The way into the smooth body, told without its relief: the slanting side of a thread or a step points past the body, and a hole would be cut there
+  vec3 n = normalAt(p, max(e * 0.8, 0.03 * reach), max(e, 0.3 * reach));
   vec3 side = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), up = cross(n, side), under = p - n * 0.22 * reach;
   for (int i = 0; i < 4; i++) found += map(under + (i == 0 ? side : i == 1 ? -side : i == 2 ? up : -up) * 0.2 * reach, 0.02 * reach) < 0.0 ? 0.25 : 0.0;
   thick = reach;
