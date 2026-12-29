@@ -30,8 +30,8 @@ const MOVE_DICT = {
   lean: {clip: "eva-near", from: 2.42, to: 3.38, beats: 4, isBack: true},
   stamp: {clip: "eva-stamp", from: 2.29, to: 2.92, beats: 2},
   toss: {clip: "eva-stamp", from: 3.46, to: 4.38, beats: 4, isBack: true},
-  lunge: {clip: "eva-throw", from: 0.4, to: 1.2, beats: 4, isBack: true},
-  throw: {clip: "eva-throw", from: 2.6, to: 3.4, beats: 4, isBack: true},
+  lunge: {clip: "eva-throw", from: 0.75, to: 1.75, beats: 4, isBack: true},    // a low wide lunge that shifts from one knee to the other
+  throw: {clip: "eva-throw", from: 3.42, to: 4.21, beats: 2},                  // one long arm thrown up and out, over her head and out again
   kick: {clip: "eva-kicks", from: 0.4, to: 1.2, beats: 4, isBack: true},
   hop: {clip: "eva-kicks", from: 2.6, to: 3.4, beats: 4, isBack: true},
   solo: {clip: "eva-solo", from: 0, to: 13.6, beats: 32},                      // the long solo, filmed in one take
