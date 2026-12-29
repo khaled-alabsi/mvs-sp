@@ -191,15 +191,17 @@ export function buildDancer(parent, {order = 3} = {}) {
     // `ghost`: a copy of light, `sparks`: a body of sparks, `slices`: a body of level laser lines, `scan`: one line in `ghostColour` that lies round her at `scanAt` above the
     // floor, `flash`: what light cloth throws back, `sand`: a body of falling sand in the colour `top`, `mirrors`: a body of small mirrors, of which the share `missing` has come off,
     // `threads`: a body of silk threads in the wind. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
+    // `isBeforeAll`: nothing of the place hides her, for a giant whose head would stand in a fold of the rock
     // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep
     show({clip, second, seam = 0, seamSecond = 0, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
           scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, left = BLACK, right = BLACK,
-          top = BLACK, mirror = 0.4, whole = 1, seed = 0, eye}) {
+          top = BLACK, mirror = 0.4, whole = 1, seed = 0, isBeforeAll = false, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1], below = findFoot(foot, second);
       for (const mesh of [standing, mirrored]) {
         const isMirror = mesh === mirrored, {uniforms} = mesh.material;
         mesh.visible = whole > 0.002 && (!isMirror || mirror > 0.002);
         if (!mesh.visible) continue;
+        mesh.material.depthTest = isMirror || !isBeforeAll;
         layFrame(uniforms, clip, frame, "film", "cell");
         const mixedFrame = seam > 0 ? Math.floor(clamp(seamSecond * clip.fps + 1e-3, 0, clip.frames - 1)) : Math.min(frame + 1, clip.frames - 1);
         layFrame(uniforms, clip, mixedFrame, "nextFilm", "nextCell");

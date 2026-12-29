@@ -250,7 +250,7 @@ function giants(beat, isTall, pace = 2) {
 
   return rowList.flatMap(([count, z, size], rank) => Array.from({length: count}, (_, place) => {
     const age = beat - rank * pace;
-    return {x: (place - (count - 1) / 2) * gap * Math.pow(size, 0.72), z, size, move: STORM[(rank + place) % 3], late: rank, whole: smooth(0, 1, age), body: smooth(0.2, 2, age) * (1 - 0.06 * rank), sand: 1 - smooth(0.5, 2.5, age), isTurned: (rank + place) % 2 === 1};
+    return {x: (place - (count - 1) / 2) * gap * Math.pow(size, 0.72), z, size, move: STORM[(rank + place) % 3], late: rank, whole: smooth(0, 1, age), body: smooth(0.2, 2, age) * (1 - 0.06 * rank), sand: 1 - smooth(0.5, 2.5, age), isTurned: (rank + place) % 2 === 1, isBeforeAll: true};      // the rock's folds would cut into the largest heads
   }));
 }
 
