@@ -32,8 +32,9 @@ const MOVE_DICT = {
   toss: {clip: "eva-stamp", from: 3.46, to: 4.38, beats: 4, isBack: true},
   lunge: {clip: "eva-throw", from: 0.75, to: 1.75, beats: 4, isBack: true},    // a low wide lunge that shifts from one knee to the other
   throw: {clip: "eva-throw", from: 3.42, to: 4.21, beats: 2},                  // one long arm thrown up and out, over her head and out again
-  kick: {clip: "eva-kicks", from: 0.4, to: 1.2, beats: 4, isBack: true},
-  hop: {clip: "eva-kicks", from: 2.6, to: 3.4, beats: 4, isBack: true},
+  // she hops away from the camera in this clip, so each of its moves has a size of its own
+  kick: {clip: "eva-kicks", from: 0.92, to: 2.0, beats: 4, isBack: true, high: 2.97, foot: 0.145},      // one leg flies back, a hop with flying hair, and back again
+  hop: {clip: "eva-kicks", from: 2.12, to: 2.83, beats: 2, high: 3.15, foot: 0.160},                    // light hops with both hands before her chin
   solo: {clip: "eva-solo", from: 0, to: 13.6, beats: 32},                      // the long solo, filmed in one take
 };
 
