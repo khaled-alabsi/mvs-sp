@@ -364,6 +364,33 @@ def test_a_filmed_runner_has_one_face_in_a_smeared_frame_defect():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_pictures_drawn_without_the_graphics_card_never_reach_the_video_defect():
+    # Defect: a drawing that was paused lost its graphics card, and the finished video showed 9 black and 15 white pictures and no name at its end.
+    # Fix: the newest pictures are held back; when the card was lost they are thrown away and drawn again on a page started anew.
+    result = _run_in_node("""
+        import {drawHeldPictures} from "../held_pictures.mjs";
+        console.log = () => {};
+        // the page draws black from frame 50 on, and says only at frame 59 that the card is gone
+        let isWhole = true, starts = 0;
+        const sentList = [], drawnList = [];
+        await drawHeldPictures({from: 10, to: 100,
+          drawPicture: async (frame) => {
+            drawnList.push(frame);
+            if (frame === 50 && !starts) isWhole = false;
+            return isWhole ? `right ${frame}` : `black ${frame}`;
+          },
+          isCardLost: async () => !isWhole && drawnList.at(-1) >= 59,
+          startAgain: async () => { isWhole = true; starts += 1; },
+          send: async (picture, frame) => sentList.push([picture, frame])});
+        // a card that is lost at every picture ends the drawing with an error, never in a loop without an end
+        const message = await drawHeldPictures({from: 0, to: 5, drawPicture: async () => "", isCardLost: async () => true, startAgain: async () => {}, send: async () => {}}).catch((error) => error.message);
+        process.stdout.write(JSON.stringify({sentList, starts, message}));""")
+    assert result["sentList"] == [[f"right {frame}", frame] for frame in range(10, 100)]
+    assert result["starts"] == 1
+    assert result["message"] == "the graphics card was lost 6 times"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_song_of_one_loudness_is_fast_throughout():
     fast_list = _run_in_node("""
         import {Song} from "./song.js";

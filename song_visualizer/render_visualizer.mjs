@@ -15,6 +15,7 @@ import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
+import {drawHeldPictures} from "./held_pictures.mjs";
 
 const FOLDER = path.dirname(fileURLToPath(import.meta.url));
 const END_FADE_S = 1.2;
@@ -72,14 +73,23 @@ const stopOnError = async () => {
   console.error(errorList.join("\n"));
   process.exit(1);
 };
-// a machine that has just started reads the page's files slowly
-await page.goto(pathToFileURL(pageFile).href, {timeout: 180000});
-await Promise.race([pageFailed, page.waitForFunction(() => window.visualizer, null, {timeout: 300000}).catch(() => errorList.push("the page did not start"))]);
-await stopOnError();
-const plan = await page.evaluate(([song, scenes, seed]) => window.visualizer.load(song, scenes, seed), [features, options.scenes, Number(options.seed)])
-  .catch((error) => errorList.push(error.message));
-await stopOnError();
+await page.addInitScript(() => window.addEventListener("webglcontextlost", () => { window.hasLostCard = true; }, true));
+
+// Opens the page and builds the scenes; gives the plan of the shots
+async function startPage() {
+  // a machine that has just started reads the page's files slowly
+  await page.goto(pathToFileURL(pageFile).href, {timeout: 180000});
+  await Promise.race([pageFailed, page.waitForFunction(() => window.visualizer, null, {timeout: 300000}).catch(() => errorList.push("the page did not start"))]);
+  await stopOnError();
+  const shots = await page.evaluate(([song, scenes, seed]) => window.visualizer.load(song, scenes, seed), [features, options.scenes, Number(options.seed)])
+    .catch((error) => errorList.push(error.message));
+  await stopOnError();
+
+  return shots;
+}
+const plan = await startPage();
 console.log("plan", JSON.stringify(plan));
+const isCardLost = () => page.evaluate(() => Boolean(window.hasLostCard) || [...document.querySelectorAll("canvas")].some((canvas) => canvas.getContext("webgl2")?.isContextLost()));
 
 // The shutter of a film camera is open for half of each frame
 const drawAt = (second) => page.evaluate(([time, open, count]) => (count > 1 ? window.visualizer.drawSmeared(time, open, count) : window.visualizer.draw(time)),
@@ -122,13 +132,21 @@ async function takePicture() {
 async function drawInto(ffmpegArguments, from, to) {
   const encoder = spawn("ffmpeg", ffmpegArguments, {stdio: ["pipe", "inherit", "inherit"]});
   const encoded = new Promise((resolve, reject) => encoder.on("close", (code) => (code ? reject(new Error(`ffmpeg ended with ${code}`)) : resolve())));
-  for (let frame = from; frame < to; frame += 1) {
-    await drawAt(frame / features.fps);
-    const picture = await takePicture();
-    if (!encoder.stdin.write(picture)) await new Promise((resolve) => encoder.stdin.once("drain", resolve));
-    if (frame % 300 === 0) console.log(`frame ${frame} of ${endFrame}`);
-    await stopOnError();
-  }
+  await drawHeldPictures({from, to, isCardLost,
+    async drawPicture(frame) {
+      await drawAt(frame / features.fps);
+      return takePicture();
+    },
+    startAgain() {
+      errorList.length = 0;                // what the page said while it had no card
+      return startPage();
+    },
+    async send(picture, frame) {
+      await stopOnError();
+      if (!encoder.stdin.write(picture)) await new Promise((resolve) => encoder.stdin.once("drain", resolve));
+      if (frame % 300 === 0) console.log(`frame ${frame} of ${endFrame}`);
+    }});
+  await stopOnError();
   encoder.stdin.end();
   await encoded;
 }
