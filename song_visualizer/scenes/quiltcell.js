@@ -96,7 +96,7 @@ vec3 sky(vec3 rd) {
   wall = mix(wall, vec3(0.02) + tints[1] * (0.10 + 0.25 * gloss), button) * corner;
 
   vec3 end_ = mist + tints[2] * 0.10 * (0.5 + 0.8 * beat) * smoothstep(1.5, 9.0, deep);
-  return mix(end_, wall * 1.3 + mist * 0.35, small * mix(0.35, 1.0, far_));
+  return mix(end_, wall * 1.6 + mist * 0.35, small * mix(0.35, 1.0, far_));
 }
 
 vec3 matter(Spot s) {
@@ -143,6 +143,7 @@ vec3 matter(Spot s) {
   colour = mix(far_, colour, smoothstep(0.0, 0.7, s.fine));
   colour = veined(s, colour, light * 0.8, tints[1], 9.0);
   colour += tints[1] * (0.02 + 0.40 * away * away) * max(dot(s.n, s.inward), 0.0) * (0.3 + 0.6 * beat) * s.open_;
+  colour *= 1.35;
   return colour / (1.0 + 0.25 * max(colour.r, max(colour.g, colour.b)));
 }
 
@@ -180,7 +181,7 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 const GAZE_LIST = [[-0.24, 0.16], [-0.26, 0.13], [-0.23, 0.17], [-0.26, 0.15], [-0.24, 0.13]];
 
 // The cells in the order one flies through them
-const WORLD_LIST = ["2", "c16", "30", "b0", "26"];
+const WORLD_LIST = ["b0", "c16", "30", "21", "b4"];
 
 // `parts.study` names one circle of kit/foldworld-circles.js to be seen alone, with no vent
 export function buildQuiltcell(parts) {
