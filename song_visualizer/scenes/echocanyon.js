@@ -28,8 +28,8 @@ const MOVE_DICT = {
   spin: {clip: "eva-waves", from: 3.75, to: 4.38, beats: 4, isBack: true},     // out of a turn: arms and a leg fly wide, the hair after them; an arm leaves the picture from 4.42
   fold: {clip: "eva-near", from: 0.42, to: 1.0, beats: 2, isBack: true},
   lean: {clip: "eva-near", from: 2.42, to: 3.38, beats: 4, isBack: true},
-  stamp: {clip: "eva-stamp", from: 0.4, to: 1.2, beats: 4, isBack: true},
-  toss: {clip: "eva-stamp", from: 2.6, to: 3.4, beats: 4, isBack: true},
+  stamp: {clip: "eva-stamp", from: 2.29, to: 2.92, beats: 2},
+  toss: {clip: "eva-stamp", from: 3.46, to: 4.38, beats: 4, isBack: true},
   lunge: {clip: "eva-throw", from: 0.4, to: 1.2, beats: 4, isBack: true},
   throw: {clip: "eva-throw", from: 2.6, to: 3.4, beats: 4, isBack: true},
   kick: {clip: "eva-kicks", from: 0.4, to: 1.2, beats: 4, isBack: true},
