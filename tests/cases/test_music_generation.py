@@ -42,6 +42,13 @@ from pathlib import Path
 folder = Path(__file__).parent
 with open(folder / "calls.jsonl", "a", encoding="utf-8") as log:
     log.write(json.dumps({"arguments": sys.argv[1:], "host": os.environ.get("ACEMUSIC_HOST")}) + "\\n")
+if sys.argv[1:3] == ["service", "start"] and (folder / "readiness.txt").exists():
+    print("Error: this address is answered by another program", file=sys.stderr)
+    sys.exit(1)
+if sys.argv[1] == "ps":
+    first, *rest = (folder / "readiness.txt").read_text(encoding="utf-8").split()
+    (folder / "readiness.txt").write_text(" ".join(rest or [first]), encoding="utf-8")
+    print(json.dumps({"running": first != "gone", "readiness": first}))
 if sys.argv[1] == "run":
     if (folder / "fail-run").exists():
         print("out of memory", file=sys.stderr)
@@ -382,6 +389,7 @@ def _run_acemusic_entry(folder: Path,
     order and the file it was asked to write."""
 
     entry = _load_acemusic_entry()
+    entry.LOOK_EVERY_S = 0.0
     program_path = _write_stand_in_acemusic(folder=folder)
     output_path = folder / "music.wav"
     saved_argv = sys.argv
@@ -438,6 +446,23 @@ def test_the_ace_music_entry_stops_the_service_when_the_piece_fails_and_ends_wit
     exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
     harness.check("it ends with an error and writes no piece", exit_code != 0 and not output_path.exists(), str(exit_code))
     harness.check("the service is stopped all the same", call_list[-1]["arguments"] == ["service", "stop"], str(call_list))
+
+
+def test_a_service_that_loads_slowly_is_waited_for_and_makes_the_piece_defect():
+    folder = Path(tempfile.mkdtemp())
+    (folder / "readiness.txt").write_text("warming warming ready", encoding="utf-8")
+    exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
+    word_list = [call["arguments"][0] for call in call_list]
+    harness.check("the piece is made once the loading has ended, and the service is stopped",
+                  exit_code == 0 and output_path.is_file() and word_list == ["service", "ps", "ps", "ps", "run", "service"], str((exit_code, word_list)))
+
+
+def test_a_service_that_did_not_start_is_stopped_and_makes_no_piece_defect():
+    folder = Path(tempfile.mkdtemp())
+    (folder / "readiness.txt").write_text("gone", encoding="utf-8")
+    exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
+    harness.check("it ends with an error, and nothing of it is left running",
+                  exit_code != 0 and not output_path.exists() and call_list[-1]["arguments"] == ["service", "stop"], str((exit_code, call_list)))
 
 
 def test_a_music_job_says_the_command_and_where_the_program_writes_its_sound_and_magenta_writes_to_a_name_of_its_own():

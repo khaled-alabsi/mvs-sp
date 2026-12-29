@@ -413,7 +413,8 @@ def make_music(request: MusicRequest) -> MadeMusicResult:
         raise MusicNotMadeError(f"{model} has no program on this machine: name its folder in `{setting_name}` in "
                                 f"playbook.local.json")
     environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
-    with tempfile.TemporaryDirectory() as work_name:
+    # Windows keeps a folder a program has just left locked for a moment: that must never take the place of the program's own error
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work_name:
         work_folder = Path(work_name)
         job = _build_job(request=request, work_folder=work_folder)
         finished = _run_music_program(command=job.command, environment={**environment, **job.environment},

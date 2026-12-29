@@ -11,10 +11,12 @@ environment. It is started by `music_generation_service` for each piece.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 DEFAULT_SEED = 7                              # with no seed asked, the same description and length make the same music
@@ -22,6 +24,9 @@ PRECISION = "int4"                            # the language model's files are t
 LOCAL_HOST = "127.0.0.1"                      # the service listens on this machine only
 # what ACE Music's lyrics take for music with no voice (bench-lab's run_acemusic_pc.ps1 gave it for the instrumentals)
 INSTRUMENTAL_LYRICS = "[Instrumental]"
+LOADING = "warming"                           # the service's own word while it loads the model
+LOADING_TIMEOUT_S = 1200                      # below the server's own limit for a piece, which would leave the service running
+LOOK_EVERY_S = 5.0
 
 
 def _parse_arguments() -> argparse.Namespace:
@@ -60,6 +65,33 @@ def _find_last_line(finished: subprocess.CompletedProcess) -> str:
     return line_list[-1] if line_list else "no output"
 
 
+def _read_readiness(program: str,
+                    environment: dict[str, str]) -> str:
+    """Give me what the service says of itself (`warming` while it loads the model), or nothing when none runs."""
+
+    asked = _run_acemusic(command=[program, "ps", "--json"], environment=environment)
+    try:
+        state = json.loads(asked.stdout)
+    except json.JSONDecodeError:
+        return ""
+
+    return state.get("readiness") or "" if state.get("running") else ""
+
+
+def _wait_for_loading_service(program: str,
+                              environment: dict[str, str]) -> bool:
+    """Tell me whether the service runs after all once its loading has ended. `service start` gives up on a service that answers
+    slowly: with the weights on a drive another job kept busy, it took its own loading service for another program's."""
+
+    deadline = time.monotonic() + LOADING_TIMEOUT_S
+    readiness = _read_readiness(program=program, environment=environment)
+    while readiness == LOADING and time.monotonic() < deadline:
+        time.sleep(LOOK_EVERY_S)
+        readiness = _read_readiness(program=program, environment=environment)
+
+    return readiness not in ("", LOADING)
+
+
 def main() -> int:
     args = _parse_arguments()
     port = _find_free_port()
@@ -69,18 +101,17 @@ def main() -> int:
     # 1. start the service on the models folder's weights, with its song library in the work folder
     start_command = [args.acemusic, "service", "start", "--quiet", "--port", str(port), "--precision", PRECISION, "--models", args.models,
                      "--out", str(Path(args.output).parent)]
-    started = _run_acemusic(command=start_command, environment=environment)
-    if started.returncode != 0:
-        print(f"ACE Music did not start: {_find_last_line(finished=started)}", file=sys.stderr)
-
-        return 1
-
-    # 2. make the piece, then stop the service whatever happened, which frees the model's memory
+    # 2. make the piece; then stop the service whatever happened, a failed start too, which frees the model's memory
     word_options = ["--lyrics-file", args.lyrics_file] if args.lyrics_file else ["--lyrics", INSTRUMENTAL_LYRICS]
     score_options = ["--abc", "--score-output", args.score_output] if args.score_output else []
     run_command = [args.acemusic, "run", "--quiet", "--json", *word_options, "--duration", f"{args.seconds:g}",
                    "--seed", str(args.seed), *score_options, "--format", "wav", "-o", args.output, args.description]
     try:
+        started = _run_acemusic(command=start_command, environment=environment)
+        if started.returncode != 0 and not _wait_for_loading_service(program=args.acemusic, environment=environment):
+            print(f"ACE Music did not start: {_find_last_line(finished=started)}", file=sys.stderr)
+
+            return 1
         made = _run_acemusic(command=run_command, environment=environment)
     finally:
         _run_acemusic(command=[args.acemusic, "service", "stop"], environment=environment)
