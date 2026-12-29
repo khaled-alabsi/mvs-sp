@@ -14,8 +14,8 @@ const FAR_RING = 11, STONES = 15, STONE_RING = 14.5;
 
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
 const MOVE_DICT = {
-  turn: {clip: "eva-turn", from: 0.4, to: 2.2, beats: 4},
-  leg: {clip: "eva-turn", from: 2.2, to: 4.0, beats: 4},
+  turn: {clip: "eva-turn", from: 3.46, to: 4.33, beats: 4, isBack: true},      // from the front: both arms out, then down into a deep lunge
+  leg: {clip: "eva-turn", from: 1.92, to: 2.46, beats: 2, isBack: true},       // from behind: one leg high, the red skirt after it
   whirl: {clip: "eva-whirl", from: 0.4, to: 2.2, beats: 4},
   reach: {clip: "eva-whirl", from: 2.2, to: 4.0, beats: 4},
   open: {clip: "eva-open", from: 0.4, to: 2.2, beats: 4},
