@@ -10,7 +10,7 @@ import {buildFoldScene} from "../kit/foldworld-scene.js";
 // the depth, the light at the end, the light in the seams, the second light
 const HOURS = [
   [[0.004, 0.010, 0.013], [0.85, 1.0, 0.92], [0.45, 1.0, 0.72], [1.0, 0.30, 0.12]],
-  [[0.015, 0.004, 0.005], [1.0, 0.80, 0.62], [1.0, 0.22, 0.16], [0.30, 0.85, 0.95]],
+  [[0.010, 0.012, 0.002], [0.98, 1.0, 0.72], [0.72, 1.0, 0.16], [1.0, 0.24, 0.55]],
   [[0.003, 0.007, 0.022], [0.80, 0.90, 1.0], [0.25, 0.55, 1.0], [1.0, 0.75, 0.20]],
   [[0.013, 0.009, 0.002], [1.0, 0.95, 0.72], [1.0, 0.72, 0.22], [0.60, 0.25, 1.0]],
   [[0.011, 0.003, 0.016], [1.0, 0.82, 0.96], [0.92, 0.28, 0.95], [0.45, 1.0, 0.45]],
@@ -41,7 +41,7 @@ float swellOf(float name) {
 }
 float pillowOf(vec2 in_) {
   vec2 c = cos(3.1415927 * clamp(in_, -0.5, 0.5));
-  return pow(max(c.x * c.y, 0.0), 0.42);
+  return pow(max(c.x * c.y, 0.0), 0.62);
 }
 
 // Only dug in: a swollen cushion stands as high as the smooth body, its seams lie deep, and folds run from the buttons into it
@@ -74,20 +74,22 @@ vec3 matter(Spot s) {
 
   // The leather: nearly black, worn where it stands high, with one soft streak of light on each cushion
   float grain = soft(on * 46.0 + number * 7.0), worn = soft(on * 5.0 + number * 2.0), shine = max(dot(r, sun), 0.0);
-  vec3 hide = mix(vec3(0.020, 0.017, 0.018), tints[2] * 0.035 + 0.018, worn * high_);
-  vec3 colour = hide * (0.35 + 1.9 * s.key) * (0.65 + 0.7 * grain) * (0.35 + 0.65 * high_);
-  colour += mix(tints[1], light, 0.35) * (0.30 * pow(shine, 9.0) + 0.55 * pow(shine, 48.0)) * (0.5 + 0.5 * grain) * smoothstep(0.0, 0.25, s.key) * high_;
+  vec3 hide = mix(vec3(0.017, 0.019, 0.024), vec3(0.040, 0.044, 0.052), smoothstep(0.35, 0.85, worn) * high_);
+  float lamp_ = pow(max(dot(r, -s.rd), 0.0), 7.0);         // the one who flies by carries a weak light, and each cushion throws it back from its top
+  vec3 colour = hide * (0.30 + 3.0 * s.key + 1.1 * s.seen * s.seen) * (0.65 + 0.7 * grain) * (0.12 + 0.88 * high_) * (0.4 + 0.6 * s.open_);
+  colour += mix(tints[1], light, 0.35) * (0.26 * pow(shine, 9.0) + 0.85 * pow(shine, 46.0)) * (0.5 + 0.5 * grain) * smoothstep(0.0, 0.25, s.key) * high_;
+  colour += mix(light, tints[1], 0.5) * lamp_ * (0.05 + 0.10 * swell) * (0.4 + 0.6 * grain) * high_ * s.open_;
   colour += sky(r) * (0.10 + 1.1 * pow(away, 3.0)) * s.open_;
   colour += filmOf(0.5 * s.seen + 0.25 * worn + 0.15 * number) * (0.10 * pow(away, 3.0) + 0.05 * pow(shine, 6.0)) * s.open_ * high_;
 
   // The light in the seams: it stands deep between two cushions, and a swollen cushion closes it
-  float shut = 1.0 - 0.85 * smoothstep(0.75, 1.0, swell) * held, thread = exp(-seam * mix(34.0, 16.0, torn)), spill = exp(-seam * 7.0);
+  float shut = 1.0 - 0.85 * smoothstep(0.75, 1.0, swell) * held, thread = exp(-seam * mix(34.0, 16.0, torn)), spill = exp(-seam * 6.0) * (0.35 + 0.65 * s.seen);
   vec3 fire = mix(light, mix(tints[3], tints[1], thread * 0.6), torn);
-  colour += fire * (thread * (0.10 + 1.5 * loud + 1.3 * torn * (0.6 + 0.6 * soft(on * 9.0 + time * 0.8))) + spill * (0.012 + 0.11 * loud + 0.16 * torn)) * shut * (0.35 + 0.65 * s.open_);
+  colour += fire * (thread * (0.04 + 0.85 * loud * loud + 1.3 * torn * (0.6 + 0.6 * soft(on * 9.0 + time * 0.8))) + spill * (0.015 + 0.17 * loud + 0.16 * torn)) * shut * (0.35 + 0.65 * s.open_);
 
   // The button where four cushions meet
   float metal = smoothstep(0.075, 0.055, button);
-  colour = mix(colour, filmOf(0.4 * s.seen + 0.3 * name) * (0.05 + 0.5 * s.key) + tints[1] * pow(shine, 30.0) + sky(r) * 0.8, metal);
+  colour = mix(colour, vec3(0.03) + tints[1] * (0.10 * s.key + 0.9 * pow(shine, 24.0) + 0.10 * s.seen * s.seen) + sky(r) * 0.9 + light * 0.12 * loud, metal);
 
   // Thin leather: a cold light stands behind the wall, its threads show, and something goes past on the other side
   if (sheer > 0.01) {
@@ -141,7 +143,7 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 const GAZE_LIST = [[-0.42, 0.24], [-0.45, 0.20], [-0.40, 0.26], [-0.44, 0.24], [-0.42, 0.20]];
 
 // The cells in the order one flies through them
-const WORLD_LIST = ["b1", "b2", "b3", "b5", "b7", "b8"];
+const WORLD_LIST = ["2", "c16", "c9", "c6", "26", "b9"];
 
 // `parts.study` names one circle of kit/foldworld-circles.js to be seen alone, with no vent
 export function buildQuiltcell(parts) {
