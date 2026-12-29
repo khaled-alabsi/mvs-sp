@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import soundfile
 
 from support import harness
@@ -36,19 +37,28 @@ STABLE_SMALL = music_generation_service.STABLE_AUDIO_SMALL_MODEL.name
 STABLE_MEDIUM = music_generation_service.STABLE_AUDIO_MEDIUM_MODEL.name
 ACE_MUSIC = music_generation_service.ACE_MUSIC_MODEL.name
 # a stand-in for the `acemusic` program: it writes each call's arguments and service address as one line of its log, and
-# on `run` writes a file at `-o`, or fails when its folder holds a file named `fail-run`
-STAND_IN_ACEMUSIC_TEXT = """import json, os, sys
+# on `run` writes a file at `-o`, or fails when its folder holds a file named `fail-run`. Its `serve` runs until `service stop`, which
+# a file named `deaf` makes it ignore, or ends at once with a file named `fail-serve`; `ps` says the words of `readiness.txt` in turn
+STAND_IN_ACEMUSIC_TEXT = """import json, os, sys, time
 from pathlib import Path
 folder = Path(__file__).parent
 with open(folder / "calls.jsonl", "a", encoding="utf-8") as log:
     log.write(json.dumps({"arguments": sys.argv[1:], "host": os.environ.get("ACEMUSIC_HOST")}) + "\\n")
-if sys.argv[1:3] == ["service", "start"] and (folder / "readiness.txt").exists():
-    print("Error: this address is answered by another program", file=sys.stderr)
-    sys.exit(1)
+if sys.argv[1] == "serve":
+    (folder / "serve.pid").write_text(str(os.getpid()), encoding="utf-8")
+    if (folder / "fail-serve").exists():
+        print("no weights found")
+        sys.exit(1)
+    end = time.monotonic() + 20
+    while time.monotonic() < end and not (folder / "stopped").exists():
+        time.sleep(0.01)
+if sys.argv[1:] == ["service", "stop"] and not (folder / "deaf").exists():
+    (folder / "stopped").write_text("", encoding="utf-8")
 if sys.argv[1] == "ps":
-    first, *rest = (folder / "readiness.txt").read_text(encoding="utf-8").split()
-    (folder / "readiness.txt").write_text(" ".join(rest or [first]), encoding="utf-8")
-    print(json.dumps({"running": first != "gone", "readiness": first}))
+    readiness_path = folder / "readiness.txt"
+    first, *rest = readiness_path.read_text(encoding="utf-8").split() if readiness_path.exists() else ["ready"]
+    readiness_path.write_text(" ".join(rest or [first]), encoding="utf-8")
+    print("No service answers" if first == "silent" else json.dumps({"running": True, "readiness": first}))
 if sys.argv[1] == "run":
     if (folder / "fail-run").exists():
         print("out of memory", file=sys.stderr)
@@ -390,6 +400,7 @@ def _run_acemusic_entry(folder: Path,
 
     entry = _load_acemusic_entry()
     entry.LOOK_EVERY_S = 0.0
+    entry.STOP_TIMEOUT_S = 1.0
     program_path = _write_stand_in_acemusic(folder=folder)
     output_path = folder / "music.wav"
     saved_argv = sys.argv
@@ -405,17 +416,31 @@ def _run_acemusic_entry(folder: Path,
     return exit_code, call_list, output_path
 
 
+def _find_call(call_list: list[dict],
+               word: str) -> list[str]:
+    return next(call["arguments"] for call in call_list if call["arguments"][0] == word)
+
+
+def _is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+
+    return True
+
+
 def test_the_ace_music_entry_starts_the_service_on_the_models_folder_makes_the_piece_and_stops_the_service():
     folder = Path(tempfile.mkdtemp())
     exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
-    step_list = [call["arguments"][:2] for call in call_list]
+    step_list = [call["arguments"][:2] for call in call_list if call["arguments"][0] not in ("serve", "ps")]
     harness.check("it ends well and the piece is written", exit_code == 0 and output_path.is_file(), str(exit_code))
-    harness.check("it starts the service, makes one piece, then stops the service, which frees the model's memory",
-                  step_list == [["service", "start"], ["run", "--quiet"], ["service", "stop"]], str(step_list))
-    start_arguments, run_arguments = call_list[0]["arguments"], call_list[1]["arguments"]
+    harness.check("it makes one piece, then stops the service, which frees the model's memory",
+                  step_list == [["run", "--quiet"], ["service", "stop"]], str(step_list))
+    start_arguments, run_arguments = _find_call(call_list, "serve"), _find_call(call_list, "run")
     harness.check("the service reads the weights from the models folder given",
                   start_arguments[start_arguments.index("--models") + 1] == str(folder / "weights"), str(start_arguments))
-    harness.check("all three calls reach the one service it started, on the port it chose",
+    harness.check("all calls reach the one service it started, on the port it chose",
                   len({call["host"] for call in call_list}) == 1
                   and call_list[0]["host"].endswith(":" + start_arguments[start_arguments.index("--port") + 1]),
                   str(call_list))
@@ -430,7 +455,7 @@ def test_the_ace_music_entry_passes_the_words_the_seed_and_the_scores_place_on_t
     folder = Path(tempfile.mkdtemp())
     _, call_list, _ = _run_acemusic_entry(folder=folder, extra_argument_list=["--lyrics-file", "words.txt", "--seed", "2509",
                                                                               "--score-output", "song.abc"])
-    start_arguments, run_arguments = call_list[0]["arguments"], call_list[1]["arguments"]
+    start_arguments, run_arguments = _find_call(call_list, "serve"), _find_call(call_list, "run")
     harness.check("the service starts with the 4-bit files, the only ones here",
                   start_arguments[start_arguments.index("--precision") + 1] == "int4", str(start_arguments))
     harness.check("the song gets its words from the file, its seed and its score, and is not called instrumental",
@@ -450,19 +475,29 @@ def test_the_ace_music_entry_stops_the_service_when_the_piece_fails_and_ends_wit
 
 def test_a_service_that_loads_slowly_is_waited_for_and_makes_the_piece_defect():
     folder = Path(tempfile.mkdtemp())
-    (folder / "readiness.txt").write_text("warming gone ready", encoding="utf-8")
+    (folder / "readiness.txt").write_text("silent warming silent ready", encoding="utf-8")
     exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
-    word_list = [call["arguments"][0] for call in call_list]
-    harness.check("the piece is made once the loading has ended, also when one question got no answer, and the service is stopped",
-                  exit_code == 0 and output_path.is_file() and word_list == ["service", "ps", "ps", "ps", "run", "service"], str((exit_code, word_list)))
+    word_list = [call["arguments"][0] for call in call_list if call["arguments"][0] != "serve"]
+    harness.check("the piece is made once the loading has ended, also when a question got no answer, and the service is stopped",
+                  exit_code == 0 and output_path.is_file() and word_list == ["ps", "ps", "ps", "ps", "run", "service"], str((exit_code, word_list)))
 
 
-def test_a_service_that_did_not_start_is_stopped_and_makes_no_piece_defect():
+def test_a_service_that_ends_while_it_loads_makes_no_piece_and_says_why(capsys):
     folder = Path(tempfile.mkdtemp())
-    (folder / "readiness.txt").write_text("gone", encoding="utf-8")
-    exit_code, call_list, output_path = _run_acemusic_entry(folder=folder)
-    harness.check("it ends with an error, and nothing of it is left running",
-                  exit_code != 0 and not output_path.exists() and call_list[-1]["arguments"] == ["service", "stop"], str((exit_code, call_list)))
+    (folder / "readiness.txt").write_text("silent", encoding="utf-8")
+    (folder / "fail-serve").write_text("", encoding="utf-8")
+    exit_code, _, output_path = _run_acemusic_entry(folder=folder)
+    error_text = capsys.readouterr().err
+    harness.check("it ends with the service's own last line", exit_code != 0 and not output_path.exists() and "no weights found" in error_text, error_text)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in's process is looked up the POSIX way")
+def test_a_service_that_ignores_the_stop_is_ended_all_the_same_defect():
+    folder = Path(tempfile.mkdtemp())
+    (folder / "deaf").write_text("", encoding="utf-8")
+    exit_code, _, _ = _run_acemusic_entry(folder=folder)
+    pid = int((folder / "serve.pid").read_text(encoding="utf-8"))
+    harness.check("the piece is made and nothing of the service is left running, which would hold the card", exit_code == 0 and not _is_alive(pid), str(exit_code))
 
 
 def test_a_music_job_says_the_command_and_where_the_program_writes_its_sound_and_magenta_writes_to_a_name_of_its_own():

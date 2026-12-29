@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -27,7 +28,7 @@ INSTRUMENTAL_LYRICS = "[Instrumental]"
 LOADING = "warming"                           # the service's own word while it loads the model
 LOADING_TIMEOUT_S = 1200                      # below the server's own limit for a piece, which would leave the service running
 LOOK_EVERY_S = 5.0
-MISSED_LIMIT = 6                              # unanswered questions in a row after which the service counts as gone
+STOP_TIMEOUT_S = 30                           # how long the service may take to end by itself
 
 
 def _parse_arguments() -> argparse.Namespace:
@@ -60,15 +61,16 @@ def _run_acemusic(command: list[str],
     return subprocess.run(command, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
 
 
-def _find_last_line(finished: subprocess.CompletedProcess) -> str:
-    line_list = (finished.stderr or finished.stdout).strip().splitlines()
+def _find_last_line(text: str) -> str:
+    line_list = text.strip().splitlines()
 
     return line_list[-1] if line_list else "no output"
 
 
 def _read_readiness(program: str,
                     environment: dict[str, str]) -> str:
-    """Give me what the service says of itself (`warming` while it loads the model), or nothing when none runs."""
+    """Give me what the service says of itself (`warming` while it loads the model), or nothing when it does not answer in time,
+    as one on a busy drive does now and then."""
 
     asked = _run_acemusic(command=[program, "ps", "--json"], environment=environment)
     try:
@@ -79,24 +81,34 @@ def _read_readiness(program: str,
     return state.get("readiness") or "" if state.get("running") else ""
 
 
-def _wait_for_loading_service(program: str,
-                              environment: dict[str, str]) -> bool:
-    """Tell me whether the service runs after all once its loading has ended. `service start` gives up on a service that answers
-    slowly: with the weights on a drive another job kept busy, it took its own loading service for another program's. Such a
-    service also leaves a question unanswered now and then, so it counts as gone only after `MISSED_LIMIT` of them in a row."""
+def _wait_until_loaded(service: subprocess.Popen,
+                       program: str,
+                       environment: dict[str, str]) -> bool:
+    """Tell me whether the service has loaded its model: it has not when its process ended, or when it loads for too long."""
 
     deadline = time.monotonic() + LOADING_TIMEOUT_S
-    missed_count = 0
-    while time.monotonic() < deadline:
-        readiness = _read_readiness(program=program, environment=environment)
-        if readiness not in ("", LOADING):
+    while service.poll() is None and time.monotonic() < deadline:
+        if _read_readiness(program=program, environment=environment) not in ("", LOADING):
             return True
-        missed_count = 0 if readiness == LOADING else missed_count + 1
-        if missed_count == MISSED_LIMIT:
-            return False
         time.sleep(LOOK_EVERY_S)
 
     return False
+
+
+def _stop_service(service: subprocess.Popen,
+                  program: str,
+                  environment: dict[str, str]) -> None:
+    """End the service and every process it started, so the model's memory is freed: it is asked first, then made to."""
+
+    _run_acemusic(command=[program, "service", "stop"], environment=environment)
+    try:
+        service.wait(timeout=STOP_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(service.pid)], capture_output=True, check=False)
+        else:
+            os.killpg(service.pid, signal.SIGKILL)
+        service.wait()
 
 
 def main() -> int:
@@ -105,25 +117,31 @@ def main() -> int:
     # `acemusic` finds its service by this address, so every call below reaches the one service started here
     environment = {**os.environ, "ACEMUSIC_HOST": f"http://{LOCAL_HOST}:{port}"}
 
-    # 1. start the service on the models folder's weights, with its song library in the work folder
-    start_command = [args.acemusic, "service", "start", "--quiet", "--port", str(port), "--precision", PRECISION, "--models", args.models,
-                     "--out", str(Path(args.output).parent)]
+    # 1. start the service on the models folder's weights, with its song library in the work folder. It runs as this script's own
+    # process: `acemusic service start` gives up on a service that answers slowly, and leaves it running
+    work_folder = Path(args.output).parent
+    serve_command = [args.acemusic, "serve", "--port", str(port), "--precision", PRECISION, "--models", args.models, "--out", str(work_folder)]
+    log_path = work_folder / "service.log"
+    with log_path.open("w", encoding="utf-8") as log_file:
+        service = subprocess.Popen(serve_command, env=environment, stdin=subprocess.DEVNULL, stdout=log_file, stderr=subprocess.STDOUT,
+                                   start_new_session=True)
+
     # 2. make the piece; then stop the service whatever happened, a failed start too, which frees the model's memory
     word_options = ["--lyrics-file", args.lyrics_file] if args.lyrics_file else ["--lyrics", INSTRUMENTAL_LYRICS]
     score_options = ["--abc", "--score-output", args.score_output] if args.score_output else []
     run_command = [args.acemusic, "run", "--quiet", "--json", *word_options, "--duration", f"{args.seconds:g}",
                    "--seed", str(args.seed), *score_options, "--format", "wav", "-o", args.output, args.description]
     try:
-        started = _run_acemusic(command=start_command, environment=environment)
-        if started.returncode != 0 and not _wait_for_loading_service(program=args.acemusic, environment=environment):
-            print(f"ACE Music did not start: {_find_last_line(finished=started)}", file=sys.stderr)
+        if not _wait_until_loaded(service=service, program=args.acemusic, environment=environment):
+            reason = f"its model did not load within {LOADING_TIMEOUT_S} s" if service.poll() is None else "its service ended"
+            print(f"ACE Music did not start, {reason}: {_find_last_line(log_path.read_text(encoding='utf-8', errors='replace'))}", file=sys.stderr)
 
             return 1
         made = _run_acemusic(command=run_command, environment=environment)
     finally:
-        _run_acemusic(command=[args.acemusic, "service", "stop"], environment=environment)
+        _stop_service(service=service, program=args.acemusic, environment=environment)
     if made.returncode != 0:
-        print(f"ACE Music made no music: {_find_last_line(finished=made)}", file=sys.stderr)
+        print(f"ACE Music made no music: {_find_last_line(made.stderr or made.stdout)}", file=sys.stderr)
 
         return 1
 
