@@ -29,8 +29,8 @@ const SHOT_DICT = {
   fall: showRoar("h3-fall", {play: {path: [[0, 0.8], [1, 1.46], [2, 2.42], [3, 3.1], [4, 3.9], [5, 4.6]], paces: [1, 1.5]}}),
   // the water bursts up, and at the end his head comes out of it
   splash: showOnce("h3-splash", 0.9, 4.1, {isSoft: false, shake: 0.008}),
-  // he stands at the edge, and the camera flies from his back to his face
-  circle: showOnce("h3-circle", 0.1, 4.7, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  // he stands at the edge, and the camera flies from his face to his side; later in the clip the handrail before him falls into loose pieces
+  circle: showOnce("h3-circle", 0.1, 2.25, {isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
@@ -55,7 +55,7 @@ export async function buildTentower({renderer, song}) {
   fill(at.chorus1, at.riff, 4, ["fall/3", "splash", "pool/5", "climb/3", "stand/5", "jump", "fall:1/3", "splash/5"]);
   fill(at.riff, at.verse2, 4, ["stand:0/5", "climb/3"]);
   // "I asked the brave how they feel inside, they said, my dear, we are terrified"
-  fill(at.verse2, at.count2, 5, ["facealive", "pool:1", "circle/7"]);
+  fill(at.verse2, at.count2, 5, ["facealive", "pool:1", "circle"]);
   fill(at.count2, at.chorus2, 4, ["daring", "jump"]);
   fill(at.chorus2, at.solo, 4, ["fall/3", "splash", "stand/5", "climb/3", "pool/5", "jump", "fall:1/3", "splash/5"]);
   // the guitar alone in front: the lamps play it
