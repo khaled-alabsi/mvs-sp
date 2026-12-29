@@ -21,8 +21,8 @@ const MOVE_DICT = {
   reach: {clip: "eva-low", from: 0.33, to: 1.42, beats: 4, isBack: true},      // low on one knee with an arm stretched to the side, then the arms fall
   wings: {clip: "eva-low", from: 2.25, to: 2.83, beats: 2, isBack: true},      // arms wide like wings, then both hands up beside the head
   sway: {clip: "eva-low", from: 2.83, to: 3.62, beats: 4, isBack: true},       // knees soft, one hand before the mouth, the body sways
-  rock: {clip: "eva-push", from: 1.2, to: 2.6, beats: 4},
-  push: {clip: "eva-push", from: 2.8, to: 4.2, beats: 4},
+  rock: {clip: "eva-push", from: 1.46, to: 2.33, beats: 4, isBack: true},      // from the side: deep in the knees with an elbow drawn back, then both arms shoot forward
+  push: {clip: "eva-push", from: 2.88, to: 3.50, beats: 2},                    // from the side: both arms stretched forward, a step on each beat
   drift: {clip: "eva-waves", from: 1.5, to: 3.3, beats: 4},
   spin: {clip: "eva-waves", from: 2.9, to: 4.7, beats: 4},
   fold: {clip: "eva-near", from: 0.4, to: 2.2, beats: 4},
