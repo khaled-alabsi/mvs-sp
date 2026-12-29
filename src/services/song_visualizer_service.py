@@ -255,6 +255,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                             "in loud parts all turn over in a wave, slats show both sides at once or the enamel melts"),
                ("signalmaze", "a dive without end into a dark shell that holds the same shell again, its skin a living labyrinth, beads of light in its channels play the song; "
                               "in loud parts the walls bend into rings and eyes open, the skin turns to dark glass or light floods the channels"),
+               ("hollowgaze", "a dive without end over bodies of black soot set with pale lenses, a ring of light in each turns after the viewer and plays the song, and behind the lens is a "
+                              "small lit room with nobody in it; in loud parts all of them stare at once, the soot turns to smoke or a storm of bars runs over them"),
                ("venomglass", "a dive without end along wings of wet glass with the wandering patterns of a poison frog, venom in their lines plays the song; "
                               "in loud parts the patterns run into each other, ink bursts in the glass or the colour drips"),
                ("fireseams", "a dive without end between rings sewn from dark silk and canvas, a storm of fire behind them shines through threads and stitches; "
