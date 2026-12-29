@@ -1,16 +1,17 @@
 // A sport film of real looking photos and short moving scenes: a very tall woman full of mud comes in last, long after everybody has gone home, and has a party of her own.
 // She blows a paper party horn, runs down the empty main street, jumps on the market square, and at the end she stands there with a paper crown and both arms up.
-// The strings of party lamps are the equalizer, in two pictures: over the street, where the deep sounds burn near us and the high ones far off, and over the
-// square, where the light climbs from the deep sounds in the middle.
+// The strings of party lamps are the equalizer, in two pictures: over the street and over the
+// square. Each lamp burns whole with its own sound: the deep sounds hang in the middle, and the higher a lamp hangs, the louder its sound must be.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
 import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {LAMP_DICT} from "../kit/lastlamps-lamps.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/lastlamps-pictures.js";
 import {SCENE_DICT} from "../kit/lastlamps-scenes.js";
 
 // Where things lie, in shares of the picture, read off the finished pictures; the clips' seconds are guesses until the clips are here
-const {lane: street, rush} = showLane({place: "street-dark", lit: "street-lights", seats: [0, 1, 1], depth: [0.8, 0.03], horizon: 0.4, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
-const {lane: square, floor} = showLane({place: "square-dark", lit: "square-lights", seats: [0.43, 0.96, 1], curtain: 0.3, horizon: 0.36, vanish: 0.5, dust: 0.35, fog: 0.15, lamp: 0.7},
+const {lane: street, rush} = showLane({place: "street-dark", lit: "street-lights", lamps: LAMP_DICT["street-lights"], seats: [0.42, 0.98, 1], horizon: 0.4, vanish: 0.5, dust: 0.3, fog: 0.15, lamp: 0.6});
+const {lane: square, floor} = showLane({place: "square-dark", lit: "square-lights", lamps: LAMP_DICT["square-lights"], seats: [0.43, 0.96, 1], horizon: 0.36, vanish: 0.5, dust: 0.35, fog: 0.15, lamp: 0.7},
                                        {lane: {viewList: [{rest: [0.5, 0.5, 1.03], push: 0.14}, {rest: [0.5, 0.62, 1.45], push: 0.18, roll: 0.03}, {rest: [0.42, 0.58, 1.25], push: 0.12, slide: 0.06, roll: -0.03}],
                                                tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.6, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
