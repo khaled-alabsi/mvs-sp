@@ -4,6 +4,7 @@
 // hang in the bodies; or a storm of bars runs over them, as on a screen without a station. At the end one small plate with the name.
 import * as THREE from "three";
 import {CIRCLES} from "../kit/foldworld-circles.js";
+import {buildGatedDive} from "../kit/foldworld-gates.js";
 import {buildFoldScene} from "../kit/foldworld-scene.js";
 
 // the depth, the light at the end, the light in the lenses, the second light
@@ -136,20 +137,45 @@ vec3 matter(Spot s) {
   return colour / (1.0 + 0.25 * max(colour.r, max(colour.g, colour.b)));
 }
 
+// The great eye one flies through: its pupil is the way into the next world. Its iris plays the song, the deep sounds at the foot and the high ones at the top, and the
+// light climbs from the pupil outwards as far as each sound is loud
+vec3 eyeAhead(vec3 colour, vec2 at) {
+  vec2 off = (at - gate.xy) / gate.z;
+  float far = length(off), point = 2.0 / size.y / gate.z;
+  if (gate.w > 1.5) return colour * (1.0 - smoothstep(0.84, 1.0, far));
+  float round_ = atan(off.x, -off.y), in_ = (far - 1.0) / 0.95, note = bands[int(min(abs(round_) / 3.1415927 * 64.0, 63.0))];
+  float bend = soft(vec3(off * 2.6, time * 0.15)), thread = 0.5 + 0.3 * sin(round_ * 71.0 + bend * 7.0 + in_ * 4.0) + 0.2 * sin(round_ * 137.0 - bend * 9.0 - in_ * 6.0);
+  thread = mix(0.5, thread, smoothstep(0.05, 0.02, point));
+  float high_ = 0.12 + 1.05 * note, lit = smoothstep(high_ + 0.10, high_ - 0.10, in_);
+  vec3 iris = mix(tints[2], tints[3], 0.85 * smoothstep(0.42, 0.12, in_ + 0.2 * bend)) * (0.05 + thread * thread * (0.16 + 1.9 * lit * (0.4 + note)));
+  iris += tints[1] * exp(-pow((in_ - 0.07) * 26.0, 2.0)) * (0.20 + 0.8 * beat);
+  iris *= smoothstep(0.0, 0.06, in_) * smoothstep(1.02, 0.80, in_);
+  float out_ = max(in_ - 1.0, 0.0), covered = smoothstep(1.0 + point, 1.0 - point, in_), here = smoothstep(0.006, 0.014, gate.z);
+  vec3 beside = colour * (1.0 - 0.7 * exp(-out_ * 3.0)) + tints[2] * 0.10 * exp(-out_ * 2.2) * (0.4 + beat);
+  return mix(colour, mix(beside, iris, covered), here);
+}
+
 vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
   float ahead = -dot(eye, rd), miss = length(eye + rd * ahead), free_ = t < 0.0 ? 1.0 : smoothstep(0.55, 1.0, t);
-  return colour + tints[1] * (0.0032 / (miss + 0.03) + 0.06 * exp(-miss * 4.0)) * (0.5 + 0.9 * beat) * mix(0.3, 1.0, free_);
+  colour += tints[1] * (0.0032 / (miss + 0.03) + 0.06 * exp(-miss * 4.0)) * (0.5 + 0.9 * beat) * mix(0.3, 1.0, free_);
+  return gate.w > 0.5 ? eyeAhead(colour, at) : colour;
 }
 `;
 
 // The eye looks up and to the side of the goal, into the body before it, and is close to it: with the goal in the middle half the picture is empty mist
 const GAZE_LIST = [[-0.42, 0.24], [-0.45, 0.20], [-0.40, 0.26], [-0.44, 0.24], [-0.42, 0.20]];
 
+// The worlds behind the great eyes, in the order one flies through them: a ball, a swarm of rings, the inside of a hollow, a tower of blocks, a chain of balls, a nest of balls
+const WORLD_LIST = ["b4", "c27", "15", "c21", "21", "b6"];
+
+// `parts.study` names one circle of kit/foldworld-circles.js to be seen alone, with no great eye
 export function buildHollowgaze(parts) {
   const {x: width, y: height} = parts.renderer.getSize(new THREE.Vector2()), isTall = height > width;
-  const worlds = CIRCLES[parts.study || "b4"].map((world, place) => ({...world, sideways: GAZE_LIST[place][0] - (isTall ? 0 : 0.10), lift: GAZE_LIST[place][1] - (isTall ? 0.06 : 0), lens: isTall ? 0.62 : 0.47}));
-  return buildFoldScene({...parts, study: null}, {
-    worlds, hours: HOURS, pace: 2, hasWholeBodies: true, numbers: ["staring", "smoky", "storm", "hush_"], glsl: GAZE,
+  const lookAt = (circle) => ({
+    worlds: CIRCLES[circle].map((world, place) => ({...world, sideways: GAZE_LIST[place][0] - (isTall ? 0 : 0.10), lift: GAZE_LIST[place][1] - (isTall ? 0.06 : 0), lens: isTall ? 0.62 : 0.47})),
+    hours: HOURS, pace: 2, hasWholeBodies: true, numbers: ["staring", "smoky", "storm", "hush_"], glsl: GAZE,
     steer: ({over, woken}) => ({staring: over[0], smoky: over[1], storm: over[2], hush_: 1 - woken}),
   });
+  const alone = {...parts, study: null};
+  return parts.study ? buildFoldScene(alone, lookAt(parts.study)) : buildGatedDive(alone, WORLD_LIST.map(lookAt));
 }

@@ -17,7 +17,7 @@ const GAZES = [{sideways: 0, lift: 0, lens: 1.05}, {sideways: 0.08, lift: 0.05, 
 const ORDERS =[[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2], [2, 1, 0]];
 
 export function buildFoldScene({renderer, song, random, study}, look) {
-  const picture = buildFoldPicture(renderer, look);
+  const picture = look.picture ?? buildFoldPicture(renderer, look);      // several worlds of one dive share a picture, see foldworld-gates.js
   const {uniforms, isTall} = picture;
   const {hours, pace = 1} = look;
   const worlds = look.worlds.map((w, place) => ({...GAZES[place % GAZES.length], ...w}));
@@ -26,8 +26,8 @@ export function buildFoldScene({renderer, song, random, study}, look) {
   const kickList = song.pickHits(song.kicks, 0.3, 0.3);
   const set = (name, value) => { uniforms[name].value = value; };
   const snapTo = (t) => pulseList.reduce((best, pulse) => (Math.abs(pulse.t - t) < Math.abs(best - t) ? pulse.t : best), pulseList[0].t);
-  const eventOrder = ORDERS[Math.floor(random() * ORDERS.length)];
-  const firstHour = Math.floor(random() * hours.length);
+  const eventOrder = look.eventOrder ?? ORDERS[Math.floor(random() * ORDERS.length)];
+  const firstHour = look.firstHour ?? Math.floor(random() * hours.length);
   const firstWorld = Math.floor(random() * worlds.length);
   const firstTurn = random() * 6;
 

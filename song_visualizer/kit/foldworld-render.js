@@ -29,7 +29,7 @@ function paintName() {
 export function buildFoldPicture(renderer, look) {
   const size = renderer.getSize(new THREE.Vector2());
   const target = new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, depthBuffer: false});
-  const uniforms = {size: {value: size.clone()}, bands: {value: new Float32Array(64)}, tints: {value: Array.from({length: 4}, () => new THREE.Color())}, named: {value: paintName()}};
+  const uniforms = {size: {value: size.clone()}, bands: {value: new Float32Array(64)}, tints: {value: Array.from({length: 4}, () => new THREE.Color())}, named: {value: paintName()}, gate: {value: new THREE.Vector4(0, 0, 1, 0)}};
   for (const name of ["turn", "tagTurn", "turned_", "back"]) uniforms[name] = {value: new THREE.Matrix3()};
   for (const name of ["eye", "sun", "tagAt", "goal", "move_", "events"]) uniforms[name] = {value: new THREE.Vector3()};
   for (const name of [...NUMBER_NAMES, ...look.numbers]) uniforms[name] = {value: 0};
@@ -55,7 +55,10 @@ export function buildFoldPicture(renderer, look) {
   const strips = Math.max(1, Math.ceil((size.x * size.y) / STRIP_PIXELS));
   const pixel = new Uint16Array(4);
 
-  function render(t, split = 0) {
+  // Draws the world into the target; with `isFirst` false it is laid beside what is in it already, on the other side of a gate
+  function march(isFirst = true) {
+    const clears = renderer.autoClear;
+    renderer.autoClear = isFirst;
     target.scissorTest = true;
     for (let strip = 0; strip < strips; strip += 1) {
       const from = Math.floor((strip * size.y) / strips);
@@ -69,8 +72,10 @@ export function buildFoldPicture(renderer, look) {
     }
     target.scissorTest = false;
     renderer.setRenderTarget(null);
-    stage.render(t, split);
+    renderer.autoClear = clears;
   }
+  const show = (t, split = 0) => stage.render(t, split);
+  const render = (t, split = 0) => { march(); show(t, split); };
 
-  return {uniforms, render, isTall: stage.isTall};
+  return {uniforms, march, show, render, isTall: stage.isTall};
 }

@@ -14,6 +14,7 @@ uniform int kind;
 uniform vec3 events;                      // how far each of the three events is on, 0 to 1
 uniform float waveAt, waveOn;             // where the wave of the last kick is, counted in steps, and how strong
 uniform vec3 tints[4];
+uniform vec4 gate;                        // a round way into another world, see foldworld-gates.js; its last number is 0 where there is none
 uniform vec3 tagAt;
 uniform mat3 tagTurn;
 uniform float tagWide;
@@ -153,6 +154,7 @@ vec3 veined(Spot s, vec3 colour, vec3 heat, vec3 bright, float many) {
 void main() {
   // Each of the moments laid over each other for one picture looks through another part of the pixel, which softens the edges
   vec2 off = fract(time * vec2(1331.7, 977.3)) - 0.5, at = (2.0 * (gl_FragCoord.xy + off * 0.9) - size) / size.y;
+  if (gate.w > 0.5 && (length(at - gate.xy) < gate.z) != (gate.w > 1.5)) discard;
   float pixel = 2.0 * lens / size.y;
   vec3 rd = normalize(turn * vec3(at * lens, 1.0)), behind = sky(rd), colour = behind;
 #ifdef WHOLE_BODIES
