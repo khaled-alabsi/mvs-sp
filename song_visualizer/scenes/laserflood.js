@@ -2,13 +2,12 @@
 // head. On a drop a flat sheet of laser light spreads above the dancers like a ceiling of liquid, and she changes her clothes on the beat.
 import * as THREE from "three";
 import {buildCircle, buildCrowd, change, file, findShot, findUpAndDown, one, readAt, row, trail} from "../kit/dancing-plan.js";
-import {buildDancer, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
+import {buildDancer, findMoveSize, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
 import {ADDED, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
 import {SCENE_DICT} from "../kit/laserflood-scenes.js";
 import {clamp, findBeatShare, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 
-const FRAME_HIGH = 2.45;           // how high the clip's whole frame is in the basement, so that she is about 1.75 high
 const DANCERS = 40;                // the most that are seen at once
 const ROOF = 4.3;
 const COLUMN_SIDES = [-7.6, -3.7, 3.7, 7.6], COLUMN_DEPTHS = [2.6, -2.2, -7.0, -11.8, -16.6], COLUMN_WIDE = 0.36;
@@ -423,7 +422,7 @@ export async function buildLaserflood({renderer, song}) {
       if (!entry) return dancer.hide();
       const {move, late = 0, pace = 1, body = 1, rim = 1, flash = 0.22, scan = 0, scanAt = 0, ghostColour, ...own} = entry, step = MOVE_DICT[move];
       const isInSheet = sheetPower > 0.02 && sheetHigh < 1.95;
-      return dancer.show({clip: danceDict[step.clip], ...findMoveStep(step, inPart * pace - late * pace), high: step.high ?? FRAME_HIGH, foot: step.foot ?? 0.07, left: colours.left, right: colours.right,
+      return dancer.show({clip: danceDict[step.clip], ...findMoveStep(step, inPart * pace - late * pace), ...findMoveSize(step, danceDict[step.clip]), left: colours.left, right: colours.right,
                           top: colours.sheet.map((value) => value * (0.35 + sheetPower)), body: body * (0.66 + 0.34 * kick * Math.min(1.2, part.lights)) * dark, rim: rim * (0.42 + 0.22 * part.lights + 0.32 * kick) * (isEnd ? 1 : dark),
                           flash: flash * now.snare * Math.min(1, part.lights + 0.2) * 1.6 * dark, scan: isInSheet ? sheetPower : scan * dark, scanAt: isInSheet ? sheetHigh : scanAt, ghostColour: ghostColour ?? colours.sheet,
                           mirror: 0, seed: t, eye: stage.camera.position, ...own});

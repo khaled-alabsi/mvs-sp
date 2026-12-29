@@ -30,7 +30,13 @@ export function findMoveTime({from, to, beats: long, isBack = false}, beats) {
   return from + (to - from) * (isBack ? 1 - Math.abs(2 * share - 1) : share);
 }
 
-const SEAM_SECONDS = 0.12;           // of the clip: so long the end of a move dissolves into its beginning, about three of its frames
+// How high the clip's whole frame stands in the place and which share of it lies below her shoes, so that she is `metres` tall in every clip.
+// The packer measured both; a move from a near view, which ends above her shoes, names its own `high` and `foot`.
+export function findMoveSize(move, clip, metres = 1.75) {
+  return {high: move.high ?? metres / (clip.tall ?? 0.72), foot: move.foot ?? clip.foot ?? 0.07};
+}
+
+const SEAM_SECONDS =0.12;           // of the clip: so long the end of a move dissolves into its beginning, about three of its frames
 
 // The same second, and for a move that starts again from its beginning the way into it: in its last frames the ones before its first come in, so that the pose does not jump.
 // Give all three to `show`.
