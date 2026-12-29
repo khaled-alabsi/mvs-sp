@@ -16,8 +16,8 @@ const CURTAINS = 5;
 
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
 const MOVE_DICT = {
-  clap: {clip: "eva-clap", from: 2.67, to: 3.29, beats: 2},
-  squat: {clip: "eva-clap", from: 0.12, to: 0.83, beats: 4, isBack: true},
+  clap: {clip: "eva-clap", from: 3.50, to: 4.21, beats: 2},                    // both arms thrown wide to the side, then folded before the chest
+  squat: {clip: "eva-clap", from: 0.71, to: 1.25, beats: 2, isBack: true},     // deep in the knees with the arms wide on the beat, then up to stand
   reach: {clip: "eva-low", from: 0.4, to: 2.2, beats: 4},
   sway: {clip: "eva-low", from: 2.4, to: 4.2, beats: 4},
   rock: {clip: "eva-push", from: 1.2, to: 2.6, beats: 4},
