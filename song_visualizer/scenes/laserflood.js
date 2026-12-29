@@ -351,7 +351,7 @@ const PART_LIST = [
   {from: 256, colours: "sea", lights: 1.25, sheet: 0.8, sheetHigh: 2.45, shots: [
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.4, beat, (number) => ({move: CHANGE[number % 3], late: (number % 3) * 0.5}))},
     {eye: "whole", lay: ({colours}) => [...trail(7, 0.22, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]},
-    {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: "sway", late: number * 0.25}))},
+    {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "sway", late: number * 0.25}))},
     {eye: "round", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: "hop", isTurned: number === 1}))}]},
   {from: 288, colours: "acid", lights: 1.35, sheet: 1.05, sheetHigh: (beat) => 2.25 + 0.25 * Math.sin((beat * Math.PI) / 8), shots: [
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 7, isTall ? 0.9 : 1.15, (number) => ({move: SHOW[number % 3], late: Math.abs(number - 3) * 0.5}))},
