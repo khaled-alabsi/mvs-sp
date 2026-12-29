@@ -21,8 +21,9 @@ const MOVE_DICT = {
   heel: {clip: "eva-knees", from: 2.38, to: 3.12, beats: 2},
   hop: {clip: "eva-jump", from: 0.17, to: 0.96, beats: 4, isBack: true, high: 2.36, foot: 0.07},      // she goes away from the camera in this clip
   step: {clip: "eva-jump", from: 4.08, to: 4.71, beats: 2, high: 2.8, foot: 0.15},
-  swing: {clip: "eva-stance", from: 0.2, to: 1.1, beats: 4},
-  low: {clip: "eva-stance", from: 1.6, to: 2.6, beats: 4},
+  swing: {clip: "eva-stance", from: 0.17, to: 0.96, beats: 4, isBack: true},
+  low: {clip: "eva-stance", from: 2.25, to: 2.79, beats: 2},
+  sway: {clip: "eva-stance", from: 4.04, to: 4.92, beats: 2},
   lean: {clip: "eva-cross", from: 0.3, to: 1.9, beats: 4},
   wide: {clip: "eva-cross", from: 1.9, to: 3.5, beats: 4},
   hair: {clip: "eva-near", from: 0.67, to: 2.38, beats: 4, high: 1.67, foot: -0.17},
@@ -308,7 +309,7 @@ const PART_LIST = [
     {eye: "whole", lay: ({inShot, colours}) => one({move: "low", body: 0.05, rim: 0.6, scan: 1, scanAt: 1.85 * findUpAndDown(inShot / 8), ghostColour: colours.left})}]},
   {from: 16, colours: "sea", lights: 0.4, shots: [
     {eye: "whole", lay: () => one({move: "swing", body: 0.75})},
-    {eye: "low", lay: () => one({move: "low", body: 0.75})}]},
+    {eye: "low", lay: () => one({move: "sway", body: 0.75})}]},
   {from: 32, colours: "acid", lights: 0.5, shots: [
     {eye: "near", lay: () => one({move: "arms"})},
     {eye: "round", lay: () => one({move: "heel"})}]},
@@ -350,7 +351,7 @@ const PART_LIST = [
   {from: 256, colours: "sea", lights: 1.25, sheet: 0.8, sheetHigh: 2.45, shots: [
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.4, beat, (number) => ({move: CHANGE[number % 3], late: (number % 3) * 0.5}))},
     {eye: "whole", lay: ({colours}) => [...trail(7, 0.22, colours, {move: "wide", isTurned: true}), ...one({move: "wide", isTurned: true})]},
-    {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: "swing", late: number * 0.25}))},
+    {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.9 : 1.4, (number) => ({move: "sway", late: number * 0.25}))},
     {eye: "round", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: "hop", isTurned: number === 1}))}]},
   {from: 288, colours: "acid", lights: 1.35, sheet: 1.05, sheetHigh: (beat) => 2.25 + 0.25 * Math.sin((beat * Math.PI) / 8), shots: [
     {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 7, isTall ? 0.9 : 1.15, (number) => ({move: SHOW[number % 3], late: Math.abs(number - 3) * 0.5}))},
@@ -360,7 +361,7 @@ const PART_LIST = [
     {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 9, isTall ? 1.15 : 2.3, -beat, (number) => ({move: ["heel", "kick", "lean"][number % 3]}))}]},
   {from: 320, colours: "sea", lights: 0.25, sheet: (beat) => 0.75 * smooth(0, 6, beat), sheetHigh: 0.42, shots: [      // alone, and she wades in a sea of light
     {eye: "round", lay: () => one({move: "swing", pace: 0.5, isSoft: true, body: 0.4, rim: 0.7})},
-    {eye: "whole", lay: () => one({move: "low", body: 0.55, rim: 0.7})},
+    {eye: "whole", lay: () => one({move: "sway", body: 0.55, rim: 0.7})},
     {eye: "near", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "hair", ghost: 0.16}), ...one({move: "hair", body: 0.7})]},
     {eye: "far", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: ["heel", "low", "swing"][number], body: 0.7, whole: number === 1 ? 1 : 0.999}))}]},
   {from: 352, colours: "acid", lights: 1.45, sheet: 0.95, sheetHigh: 2.3, shots: [      // great moment 3: the crowd
