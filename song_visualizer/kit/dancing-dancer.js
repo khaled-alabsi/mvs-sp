@@ -32,7 +32,7 @@ export function findMoveTime({from, to, beats: long, isBack = false}, beats) {
 
 const VERTEX = "varying vec2 vAt; varying float vHigh; void main() { vAt = uv; vHigh = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const FRAGMENT = `
-  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid;
+  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash;
   uniform vec3 leftLight, rightLight, topLight, ghostColour; varying vec2 vAt; varying float vHigh;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec4 readOne(sampler2D one, vec2 place_, vec2 p) {
@@ -77,6 +77,19 @@ const FRAGMENT = `
       float wanted = clamp(edge * 1.6 + seen.a * 0.10, 0.0, 1.0);
       lit += mix(leftLight, rightLight, one) * shape * step(1.0 - wanted, one) * (1.0 - beatHere) * 5.0 * sparks;
     }
+
+    // a body cut into thin level lines of laser light that climb; each line bends a little with the folds of the cloth, so the body stays round
+    if (slices > 0.001) {
+      float line = p.y / step_.y / 15.0 - seed * 0.8 + grey.r * 0.9, near = abs(fract(line) - 0.5), fine = fwidth(line);
+      lit += mix(leftLight, rightLight, 0.5 + 0.5 * sin(floor(line) * 1.7)) * smoothstep(0.10 + fine, 0.10 - fine, near) * seen.a * (0.55 + grey * 1.6 + edge * 1.2) * slices * 1.5;
+    }
+    // one laser line that runs round the body at a height
+    if (scan > 0.001) {
+      float off = (p.y - scanHigh + (grey.r - 0.3) * 0.012) / step_.y;
+      lit += ghostColour * seen.a * scan * (exp(-off * off * 0.10) * 2.4 + exp(-abs(off) * 0.05) * 0.22);
+    }
+    // light cloth and reflective stripes throw a flash back, dark cloth does not
+    lit += seen.rgb * smoothstep(0.42, 0.85, max(seen.r, max(seen.g, seen.b))) * flash;
     float shown = whole * exp(-fade * vHigh);
     gl_FragColor = vec4(lit * shown, seen.a * solid * shown);
   }`;
@@ -89,7 +102,7 @@ export function buildDancer(parent, {order = 3} = {}) {
   const buildBody = (renderOrder) => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
                       step_: {value: new THREE.Vector2()}, between: {value: 0}, isTurned: {value: 0}, body: {value: 1}, rim: {value: 1}, ghost: {value: 0}, sparks: {value: 0}, fade: {value: 0},
-                      blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
+                      slices: {value: 0}, scanHigh: {value: 0}, scan: {value: 0}, flash: {value: 0}, blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
                       ghostColour: {value: new THREE.Color()}};
     const material = new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
                                                blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor});
@@ -110,8 +123,10 @@ export function buildDancer(parent, {order = 3} = {}) {
     hide() { standing.visible = false; mirrored.visible = false; },
     // `clip` from loadDances and the `second` of it. `x`, `z`: where she stands; `lift`: how high above the floor. `high`: how high the clip's whole frame is in the world,
     // `foot`: the share of the frame below her shoes. `body`: how much of the filmed picture is seen (0 leaves an outline), `rim`: the light on her edges,
-    // `ghost`: a copy of light, `sparks`: a body of sparks. `eye`: the camera, to which she always turns
-    show({clip, second, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, left = BLACK, right = BLACK,
+    // `ghost`: a copy of light, `sparks`: a body of sparks, `slices`: a body of level laser lines, `scan`: one line in `ghostColour` that lies round her at `scanAt` above the
+    // floor, `flash`: what light cloth throws back. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
+    show({clip, second, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
+          scan = 0, scanAt = 0, flash = 0, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1];
       for (const mesh of [standing, mirrored]) {
@@ -125,7 +140,11 @@ export function buildDancer(parent, {order = 3} = {}) {
         uniforms.step_.value.set(1 / clip.size[0], 1 / clip.size[1]);
         uniforms.isTurned.value = isTurned ? 1 : 0;
         uniforms.body.value = body;
-        uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks;      // a dark body too hides what is behind it; a copy of light and a body of sparks do not
+        uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks - 0.45 * slices * (1 - sparks);      // a dark body too hides what is behind it; one of light or sparks does not
+        uniforms.slices.value = slices;
+        uniforms.scan.value = scan;
+        uniforms.scanHigh.value = foot + (scanAt - lift) / high;
+        uniforms.flash.value = flash;
         uniforms.rim.value = rim;
         uniforms.ghost.value = ghost;
         uniforms.sparks.value = sparks;
