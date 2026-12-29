@@ -28,6 +28,12 @@ const MOVE_DICT = {
   spin: {clip: "eva-waves", from: 3.75, to: 4.38, beats: 4, isBack: true},     // out of a turn: arms and a leg fly wide, the hair after them; an arm leaves the picture from 4.42
   fold: {clip: "eva-near", from: 0.4, to: 2.2, beats: 4},
   lean: {clip: "eva-near", from: 2.4, to: 4.2, beats: 4},
+  stamp: {clip: "eva-stamp", from: 0.4, to: 1.2, beats: 4, isBack: true},
+  toss: {clip: "eva-stamp", from: 2.6, to: 3.4, beats: 4, isBack: true},
+  lunge: {clip: "eva-throw", from: 0.4, to: 1.2, beats: 4, isBack: true},
+  throw: {clip: "eva-throw", from: 2.6, to: 3.4, beats: 4, isBack: true},
+  kick: {clip: "eva-kicks", from: 0.4, to: 1.2, beats: 4, isBack: true},
+  hop: {clip: "eva-kicks", from: 2.6, to: 3.4, beats: 4, isBack: true},
 };
 
 // `low`, `high`: the glow of the deepest and of the highest layer; `sand`: the light on falling sand; `night`: the air and the sky
@@ -210,15 +216,16 @@ function buildCurtains(parent, lights) {
 
 // ---- what is danced ----
 
-const SHOW = ["clap", "reach", "drift"], CHANGE = ["squat", "push", "spin"];      // each name in a row is a step in other clothes: cobalt, rust, chalk
+// Each name in a trio is a step in other clothes: cobalt, rust, chalk. No move comes in more than three parts of the song (check_dance_plan.mjs)
+const STORM = ["throw", "stamp", "kick"], CHORUS = ["lunge", "push", "hop"];
 
 // She, and an echo more behind her with every four beats, each a beat later than the one before
-function answer(beat, isTall, from = 1) {
+function answer(beat, isTall, moveList, from = 1) {
   const placeList = [[0, 0], [1, -1.3], [-1, -1.9], [0.45, -3.2], [-1.6, -3.6]], gap = isTall ? 0.75 : 1.35;
 
   return placeList.map(([x, z], number) => {
     const age = beat - (number - from) * 4;
-    return {x: x * gap, z, move: SHOW[number % 3], late: number, body: smooth(0.3, 3, age), rim: smooth(0, 2, age), sand: smooth(0, 0.6, age) * (1 - smooth(1.5, 4, age)), whole: smooth(0, 0.5, age), isTurned: number % 2 === 1};
+    return {x: x * gap, z, move: moveList[number % moveList.length], late: number, body: smooth(0.3, 3, age), rim: smooth(0, 2, age), sand: smooth(0, 0.6, age) * (1 - smooth(1.5, 4, age)), whole: smooth(0, 0.5, age), isTurned: number % 2 === 1};
   });
 }
 
@@ -239,7 +246,7 @@ function giants(beat, isTall, pace = 2) {
 
   return rowList.flatMap(([count, z, size], rank) => Array.from({length: count}, (_, place) => {
     const age = beat - rank * pace;
-    return {x: (place - (count - 1) / 2) * gap * Math.pow(size, 0.72), z, size, move: SHOW[(rank + place) % 3], late: rank, whole: smooth(0, 1, age), body: smooth(0.2, 2, age) * (1 - 0.06 * rank), sand: 1 - smooth(0.5, 2.5, age), isTurned: (rank + place) % 2 === 1};
+    return {x: (place - (count - 1) / 2) * gap * Math.pow(size, 0.72), z, size, move: STORM[(rank + place) % 3], late: rank, whole: smooth(0, 1, age), body: smooth(0.2, 2, age) * (1 - 0.06 * rank), sand: 1 - smooth(0.5, 2.5, age), isTurned: (rank + place) % 2 === 1};
   }));
 }
 
@@ -248,7 +255,7 @@ function comeHome(beat, isTall) {
   const share = smooth(8, 15, beat);
   return giants(99, isTall).filter(({size}) => size < 3).map((entry, number) => {
     const isHer = number === (isTall ? 1 : 2);
-    return {...entry, x: entry.x * (1 - share), z: mix(entry.z, isHer ? 0 : -0.1, share), size: mix(entry.size, 1, share), move: "clap", sand: isHer ? 0 : share, body: isHer ? 1 : 1 - share, whole: isHer ? 1 : 1 - smooth(13, 15.5, beat)};
+    return {...entry, x: entry.x * (1 - share), z: mix(entry.z, isHer ? 0 : -0.1, share), size: mix(entry.size, 1, share), move: "push", sand: isHer ? 0 : share, body: isHer ? 1 : 1 - share, whole: isHer ? 1 : 1 - smooth(13, 15.5, beat)};
   });
 }
 
@@ -256,7 +263,7 @@ function comeHome(beat, isTall) {
 const CURTAIN_ROW = (isTall) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4);
 const walkThrough = (beat, isTall) => CURTAIN_ROW(isTall).map((entry, number, list) => {
   const late = Math.abs(number - (list.length - 1) / 2), come = smooth(0.5 + late, 4 + late, beat);
-  return {...entry, z: entry.z + mix(-2.6, 0, come), move: SHOW[(number + 1) % 3], late, body: come, rim: 0.3 + 0.7 * come, sand: 1 - smooth(0.5, 1, come), whole: smooth(0, 1.5, beat - late)};
+  return {...entry, z: entry.z + mix(-2.6, 0, come), move: STORM[(number + 1) % 3], late, body: come, rim: 0.3 + 0.7 * come, sand: 1 - smooth(0.5, 1, come), whole: smooth(0, 1.5, beat - late)};
 });
 
 // Where the camera is: how far away, how high, what height it looks at, and how far it has gone round her
@@ -282,58 +289,58 @@ const PART_LIST = [
   {from: 20, colours: "moon", glow: 0.7, shots: [
     {eye: "round", beats: 12, lay: () => one({move: "drift", pace: 0.5, isSoft: true, body: 0.75})}]},
   {from: 32, colours: "dusk", glow: 0.95, shots: [      // the verse: "I said a word, the word said me"
-    {eye: "whole", lay: () => one({move: "reach"})},
-    {eye: "wide", lay: ({isTall}) => [{x: isTall ? 0.55 : 1.5, z: -1.3, move: "reach", late: 1, isTurned: true, body: 0.75}, {x: isTall ? -0.4 : -0.6, z: 0, move: "reach"}]},
+    {eye: "whole", lay: () => one({move: "sway"})},
+    {eye: "wide", lay: ({isTall}) => [{x: isTall ? 0.55 : 1.5, z: -1.3, move: "sway", late: 1, isTurned: true, body: 0.75}, {x: isTall ? -0.4 : -0.6, z: 0, move: "sway"}]},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(3, 1, colours, {move: "lean"}), ...one({move: "lean"})]}]},
-  {from: 52, colours: "dusk", glow: 0.75, shots: [{eye: "low", beats: 12, lay: ({beat, isTall}) => answer(beat, isTall)}]},      // one echo more with every four beats
+  {from: 52, colours: "dusk", glow: 0.75, shots: [{eye: "low", beats: 12, lay: ({beat, isTall}) => answer(beat, isTall, ["squat", "reach", "snap"])}]},      // one echo more with every four beats
   {from: 64, colours: "gold", glow: 1.15, curtain: (beat) => 1 - smooth(20, 30, beat), shots: [      // great moment 1: the sand falls, and her echoes come through it
     {eye: "wide", lay: ({beat, isTall}) => walkThrough(beat, isTall)},
-    {eye: "low", lay: ({isTall}) => CURTAIN_ROW(isTall).map((entry, number) => ({...entry, move: "push", late: number * 0.5, isTurned: number > 2}))},
-    {eye: "whole", lay: ({beat}) => one({move: change(CHANGE, beat, 2)})},
+    {eye: "low", lay: ({isTall}) => CURTAIN_ROW(isTall).map((entry, number) => ({...entry, move: "stamp", late: number * 0.5, isTurned: number > 2}))},
+    {eye: "whole", lay: ({beat}) => one({move: change(STORM, beat, 2)})},
     {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "spin"}), ...one({move: "spin"})]}]},
   {from: 96, colours: "agate", glow: 0.85, shots: [      // she on the left, her echo on the right, and they answer each other
-    {eye: "whole", lay: ({beat, isTall}) => [{x: isTall ? -0.45 : -1.0, z: 0, move: "reach", body: Math.floor(beat / 2) % 2 ? 0.35 : 1}, {x: isTall ? 0.5 : 1.0, z: -0.5, move: "reach", late: 2, isTurned: true, body: Math.floor(beat / 2) % 2 ? 1 : 0.35}]},
+    {eye: "whole", lay: ({beat, isTall}) => [{x: isTall ? -0.45 : -1.0, z: 0, move: "wings", body: Math.floor(beat / 2) % 2 ? 0.35 : 1}, {x: isTall ? 0.5 : 1.0, z: -0.5, move: "wings", late: 2, isTurned: true, body: Math.floor(beat / 2) % 2 ? 1 : 0.35}]},
     {eye: "near", lay: () => one({move: "fold", pace: 0.5, isSoft: true, body: 0.85})}]},
-  {from: 112, colours: "agate", glow: 0.9, shots: [{eye: "low", lay: ({beat, isTall}) => answer(beat, isTall)}, {eye: "wide", lay: ({beat, isTall}) => answer(beat, isTall)}]},
+  {from: 112, colours: "agate", glow: 0.9, shots: [{eye: "low", lay: ({beat, isTall}) => answer(beat, isTall, ["squat", "rock", "snap"])}, {eye: "wide", lay: ({beat, isTall}) => answer(beat, isTall, ["squat", "rock", "snap"])}]},
   {from: 128, colours: "dusk", glow: 1.2, shots: [      // the chorus: echo eats echo
-    {eye: "meal", beats: 16, lay: ({beat, isTall}) => swallow(beat, ["clap", "push", "drift"], isTall)},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "fold"}), ...one({move: "fold"})]},
-    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
-    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.2, beat, (number) => ({move: SHOW[number % 3], late: number % 2}))}]},
+    {eye: "meal", beats: 16, lay: ({beat, isTall}) => swallow(beat, CHORUS, isTall)},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "lean"}), ...one({move: "lean"})]},
+    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(CHORUS, beat, 1)})},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.2, beat, (number) => ({move: CHORUS[number % 3], late: number % 2}))}]},
   {from: 160, colours: "rose", glow: 1.15, shots: [
-    {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "clap", late: number * 0.5}))},
-    {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "push"}), ...one({move: "push"})]},
-    {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["reach", "spin", "clap"], isTall)},
+    {eye: "low", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "toss", late: number * 0.5}))},
+    {eye: "round", lay: ({colours}) => [...trail(6, 0.25, colours, {move: "spin"}), ...one({move: "spin"})]},
+    {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["toss", "spin"], isTall)},
     {eye: "near", beats: 99, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "lean", isTurned: true}), ...one({move: "lean", isTurned: true})]}]},
   {from: 192, colours: "gold", glow: 1.2, shots: [      // the guitar solo
-    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: CHANGE[number % 3], late: Math.abs(number - 2)}))},
-    {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "reach", isTurned: true}), ...one({move: "reach", isTurned: true})]},
-    {eye: "whole", lay: ({beat}) => one({move: change(CHANGE, beat, 1), isTurned: true})},
-    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.3, -beat, (number) => ({move: CHANGE[number % 3], late: (number % 3) * 0.5}))}]},
+    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: STORM[number % 3], late: Math.abs(number - 2)}))},
+    {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
+    {eye: "whole", lay: ({beat}) => one({move: change(STORM, beat, 1), isTurned: true})},
+    {eye: "wide", lay: ({beat, isTall}) => buildCircle(isTall ? 6 : 8, isTall ? 1.15 : 2.3, -beat, (number) => ({move: STORM[number % 3], late: (number % 3) * 0.5}))}]},
   {from: 224, colours: "agate", glow: 1.15, shots: [
-    {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["push", "clap"], isTall)},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "fold", isTurned: true}), ...one({move: "fold", isTurned: true})]},
-    {eye: "low", beats: 99, lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: SHOW[number], isTurned: number === 0}))}]},
+    {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["rock", "squat"], isTall)},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "wings", isTurned: true}), ...one({move: "wings", isTurned: true})]},
+    {eye: "low", beats: 99, lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: ["squat", "rock", "snap"][number], isTurned: number === 0}))}]},
   {from: 240, colours: "moon", glow: 0.5, shots: [      // great moment 2: "Was it you", nearly no time passes, and she is falling sand
     {eye: "round", lay: () => one({move: "spin", pace: 0.25, isSoft: true, body: 0, rim: 0.10, sand: 1})},
     {eye: "near", lay: ({share}) => one({move: "fold", pace: 0.25, isSoft: true, body: share * share * 0.6, rim: 0.12 + share * 0.4, sand: 1 - share * share * 0.8})}]},
   {from: 256, colours: "dusk", glow: 1.2, shots: [
-    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: SHOW[number % 3], late: Math.abs(number - 2)}))},
-    {eye: "whole", lay: ({beat}) => one({move: change(SHOW, beat, 1)})}]},
-  {from: 272, colours: "moon", glow: 0.6, shots: [{eye: "low", beats: 16, lay: ({beat, isTall}) => answer(beat, isTall)}]},
+    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: CHORUS[number % 3], late: Math.abs(number - 2)}))},
+    {eye: "whole", lay: ({beat}) => one({move: change(CHORUS, beat, 1)})}]},
+  {from: 272, colours: "moon", glow: 0.6, shots: [{eye: "low", beats: 16, lay: ({beat, isTall}) => answer(beat, isTall, ["reach", "drift"])}]},
   {from: 288, colours: "rose", glow: 1.25, shots: [
-    {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["drift", "reach"], isTall)},
-    {eye: "round", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "clap"}), ...one({move: "clap"})]}]},
+    {eye: "meal", lay: ({beat, isTall}) => swallow(beat, ["toss", "hop"], isTall)},
+    {eye: "round", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "hop"}), ...one({move: "hop"})]}]},
   {from: 304, colours: "agate", glow: 0.95, shots: [
-    {eye: "near", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "lean"}), ...one({move: "lean"})]},
-    {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.8, (number) => ({move: "spin", late: number, isTurned: number === 1}))}]},
+    {eye: "near", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "wings"}), ...one({move: "wings"})]},
+    {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.8, (number) => ({move: "sway", late: number, isTurned: number === 1}))}]},
   {from: 320, colours: "dusk", glow: 1.35, shots: [      // great moment 3: the rows up to the one as tall as the walls
     {eye: "climb", beats: 16, lay: ({beat, isTall}) => giants(beat, isTall)},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "fold", isTurned: true}), ...one({move: "fold", isTurned: true})]},
-    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "throw", isTurned: true}), ...one({move: "throw", isTurned: true})]},
+    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(STORM, beat, 1)})},
     {eye: "giant", lay: ({isTall}) => giants(99, isTall)}]},
   {from: 352, colours: "moon", glow: 0.8, shots: [
-    {eye: "near", lay: () => one({move: "fold", pace: 0.5, isSoft: true, body: 0.85})},
+    {eye: "near", lay: () => one({move: "reach", pace: 0.5, isSoft: true, body: 0.85})},
     {eye: "round", lay: () => one({move: "drift", pace: 0.5, isSoft: true, body: 0.85})}]},
   {from: 368, colours: "gold", glow: 1.3, shots: [{eye: "wide", beats: 16, lay: ({beat, isTall}) => comeHome(beat, isTall)}]},
   {from: 384, colours: "dusk", glow: (beat) => 0.9 * (1 - smooth(11, 14.5, beat)), lit: (beat) => 1 - smooth(1, 14, beat), shots: [      // the rock goes out layer after layer; she claps, and nothing answers
