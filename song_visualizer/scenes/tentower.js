@@ -22,7 +22,7 @@ const SHOT_DICT = {
   climb: showFront("h3-climb", {play: {path: [[0, 0.58], [1, 1.46], [2, 2.27], [3, 3.08], [4, 3.9], [5, 4.65]], paces: [1, 1.5]}}),
   toes: showOnce("h3-toes", 0, 4.6, {shake: 0.002}),
   shaking: showOnce("h3-shake", 0, 2.4, {isTopHeld: true, shake: 0.001}),
-  daring: showOnce("h3-shake", 2.4, 4.7, {isTopHeld: true, shake: 0.001}),
+  daring: showOnce("h3-shake", 2.7, 4.8, {isTopHeld: true, shake: 0.001}),
   // he swings his arms and is gone behind the edge
   jump: showOnce("h3-jump", 1.9, 4.1, {isTopHeld: true, isSoft: false}),
   // his arms fly up on one beat and down on the next
