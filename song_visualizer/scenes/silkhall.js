@@ -20,12 +20,12 @@ const MOVE_DICT = {
   low: {clip: "eva-leap", from: 2.38, to: 3.12, beats: 4, isBack: true},
   spin: {clip: "eva-spin", from: 0.4, to: 2.4, beats: 4},
   lift: {clip: "eva-spin", from: 2.5, to: 4.3, beats: 4},
-  sway: {clip: "eva-sway", from: 0.17, to: 0.96, beats: 4, isBack: true},
-  bend: {clip: "eva-sway", from: 2.25, to: 2.79, beats: 4, isBack: true},
+  sway: {clip: "eva-bow", from: 0.17, to: 0.96, beats: 4, isBack: true},
+  bend: {clip: "eva-bow", from: 2.25, to: 2.79, beats: 4, isBack: true},
   crown: {clip: "eva-crown", from: 0.17, to: 0.96, beats: 4, isBack: true},
   turn: {clip: "eva-crown", from: 2.0, to: 4.0, beats: 4},
-  wide: {clip: "eva-near", from: 0.67, to: 2.38, beats: 4},
-  face: {clip: "eva-near", from: 2.75, to: 3.38, beats: 2},
+  wide: {clip: "eva-close", from: 0.67, to: 2.38, beats: 4},
+  face: {clip: "eva-close", from: 2.75, to: 3.38, beats: 2},
 };
 
 // `sun`: the low light from the left, `sky`: the light from the right, `low`, `high`: the silk from the middle of the hall to its sides
