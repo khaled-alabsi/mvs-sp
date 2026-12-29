@@ -126,7 +126,7 @@ STABLE_AUDIO_KEY_DICT = {STABLE_AUDIO_SMALL_MODEL.name: "small-music", STABLE_AU
 # the small model ends its piece at the length it is asked for: 120 s asked faded over the last 17 s, 150 s asked gave 120 s with no
 # fade (measured on the Dell, 2026-12-22), so it is asked for this much more and the piece is cut to the length wanted
 STABLE_AUDIO_ENDING_S = 30
-MUSIC_TIMEOUT_S = 1800                        # ACE-Step's first start from a cold disk took 3 minutes
+MUSIC_TIMEOUT_S = 3600                        # ACE Music loaded for over 18 minutes from a drive that another job kept busy
 SOUND_SUFFIX_LIST = (".wav", ".flac", ".mp3")  # what a program that picks its own file name may write
 NVIDIA_BACKEND = "cuda"
 APPLE_BACKEND = "mlx"

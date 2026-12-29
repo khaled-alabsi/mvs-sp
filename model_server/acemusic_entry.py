@@ -26,7 +26,7 @@ LOCAL_HOST = "127.0.0.1"                      # the service listens on this mach
 # what ACE Music's lyrics take for music with no voice (bench-lab's run_acemusic_pc.ps1 gave it for the instrumentals)
 INSTRUMENTAL_LYRICS = "[Instrumental]"
 LOADING = "warming"                           # the service's own word while it loads the model
-LOADING_TIMEOUT_S = 1200                      # below the server's own limit for a piece, which would leave the service running
+LOADING_TIMEOUT_S = 3000                     # below the server's own limit for a piece, which would leave the service running
 LOOK_EVERY_S = 5.0
 STOP_TIMEOUT_S = 30                           # how long the service may take to end by itself
 
