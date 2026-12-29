@@ -24,8 +24,8 @@ const MOVE_DICT = {
   arms: {clip: "eva-hop", from: 2.2, to: 4.0, beats: 4},
   swing: {clip: "eva-near", from: 0.4, to: 2.2, beats: 4},
   hips: {clip: "eva-near", from: 2.2, to: 4.0, beats: 4},
-  step: {clip: "eva-step", from: 0.4, to: 2.2, beats: 4},
-  duck: {clip: "eva-step", from: 2.2, to: 4.0, beats: 4},
+  step: {clip: "eva-step", from: 0.29, to: 1.17, beats: 4, isBack: true},      // a foot far to the side, a hand on the hip
+  duck: {clip: "eva-step", from: 1.42, to: 2.17, beats: 4, isBack: true},      // from crossed hands into a wide squat with both arms open
 };
 
 // `core` is the hottest part of a flame, `body` most of it, `tip` its ends; `scent` colours the ribbon of smoke
