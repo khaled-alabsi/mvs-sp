@@ -77,5 +77,5 @@ export function buildFoldPicture(renderer, look) {
   const show = (t, split = 0) => stage.render(t, split);
   const render = (t, split = 0) => { march(); show(t, split); };
 
-  return {uniforms, march, show, render, isTall: stage.isTall};
+  return {uniforms, march, show, render, isTall: stage.isTall, texture: target.texture};      // `texture`: the world as march() drew it, for a picture that lays it into its own
 }

@@ -2,7 +2,7 @@
 // part and the plate with the name at the end. An effect gives its `look`:
 //   worlds: five worlds in a circle (kit/foldworld-circles.js), each may have sideways, lift and lens (how the eye looks) and numbers of its own;
 //   hours: five sets of four colours, one for each part of the song; numbers: the names of its own numbers in GLSL; glsl: relief, matter, sky and over;
-//   pace: how fast the dive is; steer(state): the values of its own numbers now.
+//   hasNoPlate: no name at the end, for a dive inside another picture that shows the name itself; pace: how fast the dive is; steer(state): the values of its own numbers now.
 import * as THREE from "three";
 import {buildFoldPicture} from "./foldworld-render.js";
 import {findGoal, mapAt, mixWorlds, readTurn, stepsInto, unit} from "./foldworld-math.js";
@@ -162,7 +162,7 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     // The plate swings into the picture once, at the end, close to the eye
     const here = smooth(endFrom + 1, endFrom + 3.2, t);
     set("tagWide", 0);
-    if (here > 0 && !study) {
+    if (here > 0 && !study && !look.hasNoPlate) {
       const [sideways, upward, ahead] = [new THREE.Vector3(e[0], e[1], e[2]), new THREE.Vector3(e[4], e[5], e[6]), new THREE.Vector3(-e[8], -e[9], -e[10])];
       const away = 0.08;
       const zoom = lens * away;

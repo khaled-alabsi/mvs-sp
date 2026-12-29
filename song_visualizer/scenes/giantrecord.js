@@ -1,9 +1,13 @@
 // Mirror Ball Heart: a dancer as small as a finger on a record that turns in a seventies living room at night. The grooves stand up round her as rings, each as high as its
-// own sound is loud, and the silver arm shows how far the song is. In the quiet part the record stands still and she is made of small mirrors.
+// own sound is loud, and the silver arm shows how far the song is. In the quiet part the record stands still, she is made of small mirrors, and the camera flies into the
+// mirror ball over her, through a world of mirror balls without end, and out of it onto the record full of dancers.
 import * as THREE from "three";
 import {buildDancer, findMoveSize, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
+import {buildDive} from "../kit/dancing-dive.js";
 import {change, file, findShot, one, readAt, row, trail} from "../kit/dancing-plan.js";
 import {ADDED, buildFootShade, buildGroundName, loadSurface, NOISE} from "../kit/dancing-stage.js";
+import {buildFoldScene} from "../kit/foldworld-scene.js";
+import {readMirrorWorld} from "../kit/giantrecord-dive.js";
 import {SCENE_DICT} from "../kit/giantrecord-scenes.js";
 import {buildRandom, clamp, findBeatShare, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -254,7 +258,7 @@ function buildTiles(parent, lights) {
 // ---- what is danced ----
 
 // The moves of one part of the song, danced side by side or in turn. No move comes in more than three parts (check_dance_plan.mjs counts them)
-const FIRST = ["whirl", "knee", "spin"], SECOND = ["strut", "lift", "throw"], FULL = ["knee", "toss", "throw"], LAST = ["point", "hips", "step"];
+const FIRST = ["whirl", "knee", "spin"], SECOND = ["strut", "lift", "throw"], FULL = ["knee", "toss", "throw"], LAST = ["point", "hips", "step"], AFAR = ["whirl", "roll"];
 const COME = ["strut", "side", "bounce", "side", "strut"], COME_AGAIN = ["point", "hips", "bounce", "toss", "step"];
 
 // One in the middle, then one more beside or behind her with each four beats, each carried in by the record
@@ -281,6 +285,9 @@ const fullRecord = (turned, isTall, own = () => ({})) => [
   ...carry(16, isTall ? 4.8 : 5.6, turned, (number) => ({move: FULL[(number + 1) % 3], late: number % 2, ...own(number)}), -1),
 ];
 
+// The mirror ball hangs over the middle of the record, and in it one sees the world the camera flies into in the quiet part
+const BALL = new THREE.Vector3(0, 3.1, 0), BALL_SIZE = 0.45;
+
 // Where the camera is: how far away, how high, what height it looks at, and how far it has gone round her
 const EYES = {
   far: ({share, isTall}) => ({away: mix(9.6, 8.0, share) * (isTall ? 0.95 : 1), high: mix(1.5, 1.1, share), look: 1.6, turn: mix(-0.25, 0.05, share)}),
@@ -292,6 +299,8 @@ const EYES = {
   rise: ({share, isTall}) => ({away: mix(5.2, 8.6, share) * (isTall ? 1.05 : 1), high: mix(0.5, 4.4, smooth(0, 1, share)), look: mix(1.15, 0.6, share), turn: mix(-0.2, 0.3, share)}),
   ride: ({share, isTall}) => ({away: mix(10.5, 4.6, smooth(0, 1, share)) * (isTall ? 1.1 : 1), high: mix(0.75, 0.9, share), look: mix(1.5, 1.05, share), turn: mix(0.55, 0.0, smooth(0, 1, share))}),      // over the grooves towards her
   solo: ({share, isTall}) => ({away: mix(4.8, 4.1, smooth(0, 1, share)) * (isTall ? 1.12 : 1), high: mix(1.35, 0.5, share), look: 1.04, turn: mix(0.6, -0.6, smooth(0, 1, share))}),      // one slow way round her, sinking
+  ball: ({share, isTall}) => ({away: 4.6 * Math.pow(0.62 / 4.6, share) * (isTall ? mix(1.12, 1, share) : 1), high: mix(1.2, BALL.y, smooth(0, 0.85, share)), look: mix(1.6, BALL.y, smooth(0, 0.5, share)), turn: mix(0.4, 0, smooth(0, 1, share))}),      // up into the mirror ball
+  back: ({share, isTall}) => ({away: mix(24, 10.5, share) * (isTall ? 1.15 : 1), high: mix(7.5, 3.2, share), look: 0.9, turn: mix(-0.7, -0.25, share)}),      // seen through the opening, ends where `above` begins
   above: ({share, isTall}) => ({away: mix(10.5, 14.5, share) * (isTall ? 1.15 : 1), high: mix(3.2, 6.8, smooth(0, 1, share)), look: mix(0.9, 0.2, share), turn: mix(-0.25, 0.35, share)}),
 };
 
@@ -334,14 +343,16 @@ const PART_LIST = [
     {eye: "solo", beats: 28, lay: () => one({move: "solo"})},
     {eye: "rise", beats: 8, lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "lift", late: Math.abs(number - 2)}))},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "archer", isTurned: true}), ...one({move: "archer", isTurned: true})]}]},
-  {from: 257, colours: "night", rings: 0.06, spots: 0.25, arm: (beat) => 1.5 * smooth(0, 2, beat) * (1 - smooth(18.6, 20, beat)), spin: (beat) => 1 - smooth(0, 3, beat), tiles: (beat) => smooth(1, 9, beat) * (1 - smooth(17.5, 20, beat)), shots: [      // great moment 2
-    {eye: "round", beats: 10, lay: ({beat}) => one({move: "whirl", pace: 0.25, isSoft: true, body: 0, rim: 0.3, mirrors: 1, missing: 0.4 * smooth(1, 9, beat)})},
-    {eye: "near", beats: 10, lay: ({beat}) => one({move: "roll", pace: 0.25, isSoft: true, body: 0.7 * smooth(17, 20, beat), rim: 0.3, mirrors: 1 - 0.7 * smooth(17, 20, beat), missing: 0.4 * (1 - smooth(17, 20, beat))})}]},
-  {from: 277, colours: "gold", rings: (beat) => (beat < 16 ? 0.32 : 1.2), spots: 1.2, shots: [      // great moment 3: the whole record full of dancers
-    {eye: "above", beats: 16, lay: ({turned, isTall}) => fullRecord(turned, isTall)},
+  // great moment 2: the record stands still, she is made of mirrors, and the camera flies up into the mirror ball and through the world in it. A round opening shows the
+  // record again from afar, and one is through it on the drop
+  {from: 257, colours: "night", rings: 0.06, spots: 0.5, arm: (beat) => 1.5 * smooth(0, 2, beat) * (1 - smooth(33, 36, beat)), spin: (beat) => 1 - smooth(0, 3, beat) + smooth(32, 36, beat), tiles: (beat) => smooth(1, 6, beat), dive: {from: 12, opening: 25, to: 36}, shots: [
+    {eye: "round", beats: 5, lay: ({beat}) => one({move: "whirl", pace: 0.25, isSoft: true, body: 0, rim: 0.3, mirrors: 1, missing: 0.4 * smooth(1, 6, beat)})},
+    {eye: "ball", beats: 7, lay: ({beat}) => one({move: "roll", pace: 0.25, isSoft: true, body: 0, rim: 0.3, mirrors: 1, missing: 0.4 * smooth(1, 6, beat)})},
+    {eye: "back", beats: 24, lay: ({beat, turned, isTall}) => (beat < 25 ? [] : fullRecord(turned, isTall, (number) => ({move: AFAR[number % 2], pace: 0.5, isSoft: true})))}]},
+  {from: 293, colours: "gold", rings: 1.2, spots: 1.2, shots: [      // great moment 3: the whole record full of dancers
+    {eye: "above", lay: ({turned, isTall}) => fullRecord(turned, isTall)},
     {eye: "whole", beats: 4, lay: () => one({move: "throw"})},
-    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "toss", isTurned: true}), ...one({move: "toss", isTurned: true})]},
-    {eye: "ride", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: FULL[number % 3], late: number * 0.5}))}]},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "toss", isTurned: true}), ...one({move: "toss", isTurned: true})]}]},
   {from: 309, colours: "pink", rings: 1.2, spots: 1, shots: [
     {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "point"}), ...one({move: "point"})]},
     {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 9, isTall ? 1.2 : 2.4, turned, (number) => ({move: LAST[number % 3], late: (number % 3) * 0.5}))},
@@ -352,7 +363,10 @@ const PART_LIST = [
 ];
 const LAST_BEAT = 341;
 
-export async function buildGiantrecord({renderer, song}) {
+// `parts.study` names one circle of kit/foldworld-circles.js: the world in the mirror ball is then seen alone
+export async function buildGiantrecord(parts) {
+  const {renderer, song} = parts;
+  if (parts.study) return buildFoldScene({...parts, study: null}, readMirrorWorld(renderer, parts.study));
   const stage = buildStage(renderer, {fov: 35, glow: 0.20, glowRadius: 0.45, glowFrom: 0.95, tallWider: 1});
   const [danceDict, roomPicture] = await Promise.all([loadDances("giantrecord", SCENE_DICT), loadSurface("giantrecord", "lounge")]);
   const lights = buildLights(), tall = renderer.getSize(new THREE.Vector2()).y;
@@ -361,6 +375,9 @@ export async function buildGiantrecord({renderer, song}) {
   buildRings(stage.scene, lights);
   const arm = buildArm(stage.scene, lights), sparks = buildSparks(stage.scene, lights), tiles = buildTiles(stage.scene, lights), footShade = buildFootShade(stage.scene, DANCERS), name = buildGroundName(stage.scene, {colour: "#fff2d8"});
   const dancerList = Array.from({length: DANCERS}, () => buildDancer(stage.scene));
+  const dive = buildDive(stage.scene, parts, readMirrorWorld(renderer)), thread = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 12, 6).translate(BALL.x, BALL.y + BALL_SIZE + 6, BALL.z), new THREE.MeshBasicMaterial({color: 0x17120f}));
+  thread.renderOrder = -4;
+  stage.scene.add(thread);
   const beatList = song.buildPulse().map((beat) => beat.t);
   const {isTall} = stage;
 
@@ -414,7 +431,12 @@ export async function buildGiantrecord({renderer, song}) {
     const out = readAt(part.tiles, inPart, 0);
     tiles.show(part.tiles ? 0.9 * smooth(0.02, 0.2, out) : 0, out);
 
-    // 4. the picture
+    // 4. the mirror ball, and the world in it
+    const glow = {light: colours.lamp.map((value, place) => (value * 0.5 + colours.window[place] * 0.3) * (0.7 + 0.5 * lights.spots.value)), edge: colours.high.map((value) => value * (0.7 + 0.5 * kick)), dim: dark};
+    if (part.dive && inPart >= part.dive.from) dive.showWorld(t, clamp((inPart - part.dive.opening) / (part.dive.to - part.dive.opening)), glow);
+    else dive.showBall(t, stage.camera, BALL, BALL_SIZE, {...glow, turn: t * 0.35});
+
+    // 5. the picture
     name.material.opacity = isEnd ? smooth(0, 1, inPart) * 0.9 * dark : 0;
     stage.render(t, rise > 1 ? kick * 0.10 : 0);
   };
