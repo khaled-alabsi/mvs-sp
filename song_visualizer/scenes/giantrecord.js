@@ -27,6 +27,12 @@ const MOVE_DICT = {
   toss: {clip: "eva-hips", from: 2.75, to: 3.38, beats: 2},
   bounce: {clip: "eva-sway", from: 1.33, to: 2.08, beats: 4, isBack: true},
   side: {clip: "eva-sway", from: 2.17, to: 2.92, beats: 2},
+  // the seconds of the next five are guesses until their clips are filmed and measured
+  strut: {clip: "eva-stroll", from: 0.4, to: 1.4, beats: 4, isBack: true},
+  step: {clip: "eva-stroll", from: 2.6, to: 3.4, beats: 2},
+  roll: {clip: "eva-arms", from: 0.4, to: 1.2, beats: 4, isBack: true},
+  archer: {clip: "eva-arms", from: 2.6, to: 3.4, beats: 2},
+  solo: {clip: "eva-solo", from: 0.12, to: 13.5, beats: 28},                   // the long solo, filmed in one take
 };
 
 // `lamp`: the light from the left, `window`: the light from the right, `low`, `high`: the tops of the rings from the label to the edge
@@ -247,17 +253,18 @@ function buildTiles(parent, lights) {
 
 // ---- what is danced ----
 
-const SHOW = ["point", "bounce", "open"], CHANGE = ["whirl", "hips", "knee"];      // each name in a row is a step in other clothes: emerald, raspberry, saffron
-const NEAR = ["toss", "lift", "throw"];
+// The moves of one part of the song, danced side by side or in turn. No move comes in more than three parts (check_dance_plan.mjs counts them)
+const FIRST = ["whirl", "knee", "spin"], SECOND = ["strut", "lift", "throw"], FULL = ["knee", "toss", "throw"], LAST = ["point", "hips", "step"];
+const COME = ["strut", "side", "bounce", "side", "strut"], COME_AGAIN = ["point", "hips", "bounce", "toss", "step"];
 
 // One in the middle, then one more beside or behind her with each four beats, each carried in by the record
-function stepIn(beat, isTall) {
+function stepIn(beat, isTall, moveList) {
   const placeList = [[0, 0], [-1, -0.5], [1, -0.5], [-0.5, -1.6], [0.5, -1.6]], gap = isTall ? 0.72 : 1.35;
 
   return placeList.map(([x, z], number) => {
     const age = beat - number * 4 + 4, come = 1 - smooth(0, 3, age), at = come * 1.3;      // she comes round with the turning label
     const wide = x * gap - (number ? come * 1.6 * Math.sign(x) : 0), away = z - come * 1.2;
-    return {x: number ? wide * Math.cos(at) - away * Math.sin(at) * 0.4 : 0, z: number ? away * Math.cos(at) : 0, move: [...SHOW, ...CHANGE][number], body: smooth(0.2, 2.5, age), rim: smooth(0, 1.5, age), whole: smooth(0, 0.6, age), isTurned: number % 2 === 1};
+    return {x: number ? wide * Math.cos(at) - away * Math.sin(at) * 0.4 : 0, z: number ? away * Math.cos(at) : 0, move: moveList[number], body: smooth(0.2, 2.5, age), rim: smooth(0, 1.5, age), whole: smooth(0, 0.6, age), isTurned: number % 2 === 1};
   });
 }
 
@@ -269,9 +276,9 @@ const carry = (count, radius, turned, own, way = 1) => Array.from({length: count
 
 // The whole record full of dancers: she in the middle, a circle on the label, one on the grooves, turning against each other
 const fullRecord = (turned, isTall, own = () => ({})) => [
-  {x: 0, z: 0, move: "point", ...own(0)},
-  ...carry(8, 2.5, turned, (number) => ({z: undefined, move: SHOW[number % 3], ...own(number)})).map((entry, number) => ({...entry, z: Math.cos(turned + (number / 8) * Math.PI * 2) * 2.5})),
-  ...carry(16, isTall ? 4.8 : 5.6, turned, (number) => ({move: CHANGE[number % 3], late: number % 2, ...own(number)}), -1),
+  {x: 0, z: 0, move: "spin", ...own(0)},
+  ...carry(8, 2.5, turned, (number) => ({z: undefined, move: FULL[number % 3], ...own(number)})).map((entry, number) => ({...entry, z: Math.cos(turned + (number / 8) * Math.PI * 2) * 2.5})),
+  ...carry(16, isTall ? 4.8 : 5.6, turned, (number) => ({move: FULL[(number + 1) % 3], late: number % 2, ...own(number)}), -1),
 ];
 
 // Where the camera is: how far away, how high, what height it looks at, and how far it has gone round her
@@ -284,6 +291,7 @@ const EYES = {
   wide: ({share, isTall}) => ({away: mix(7.2, 6.3, share) * (isTall ? 1.05 : 1), high: mix(0.7, 1.5, share), look: 1.35, turn: mix(0.22, -0.22, share)}),
   rise: ({share, isTall}) => ({away: mix(5.2, 8.6, share) * (isTall ? 1.05 : 1), high: mix(0.5, 4.4, smooth(0, 1, share)), look: mix(1.15, 0.6, share), turn: mix(-0.2, 0.3, share)}),
   ride: ({share, isTall}) => ({away: mix(10.5, 4.6, smooth(0, 1, share)) * (isTall ? 1.1 : 1), high: mix(0.75, 0.9, share), look: mix(1.5, 1.05, share), turn: mix(0.55, 0.0, smooth(0, 1, share))}),      // over the grooves towards her
+  solo: ({share, isTall}) => ({away: mix(4.8, 4.1, smooth(0, 1, share)) * (isTall ? 1.12 : 1), high: mix(1.35, 0.5, share), look: 1.04, turn: mix(0.6, -0.6, smooth(0, 1, share))}),      // one slow way round her, sinking
   above: ({share, isTall}) => ({away: mix(10.5, 14.5, share) * (isTall ? 1.15 : 1), high: mix(3.2, 6.8, smooth(0, 1, share)), look: mix(0.9, 0.2, share), turn: mix(-0.25, 0.35, share)}),
 };
 
@@ -292,55 +300,53 @@ const PART_LIST = [
   {from: 0, colours: "night", rings: 0.12, arm: (beat) => 1.6 * (1 - smooth(9, 15.5, beat)), spin: (beat) => smooth(11, 16, beat), shots: [
     {eye: "far", lay: () => one({move: "open", pace: 0.5, isSoft: true, body: 0.03, rim: 0.6})}, {eye: "whole", lay: ({inShot}) => one({move: "open", pace: 0.5, isSoft: true, body: 0.05 + 0.05 * inShot, rim: 0.9})}]},
   {from: 16, colours: "amber", rings: 0.7, shots: [
-    {eye: "whole", lay: () => one({move: "bounce"})},
-    {eye: "near", lay: ({beat}) => one({move: change(NEAR, beat, 4)})},
+    {eye: "whole", lay: () => one({move: "strut"})},
+    {eye: "near", lay: ({beat}) => one({move: change(["roll", "toss"], beat, 4)})},
     {eye: "wide", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "point", late: number, isTurned: number === 2}))}]},
   {from: 40, colours: "green", rings: 0.75, shots: [
     {eye: "round", lay: ({colours}) => [...trail(5, 0.3, colours, {move: "hips"}), ...one({move: "hips"})]},
-    {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: number ? "bounce" : "open", isTurned: number === 1}))},
-    {eye: "low", lay: ({beat}) => one({move: change(SHOW, beat, 4)})}]},
-  {from: 64, colours: "pink", rings: 0.45, shots: [{eye: "wide", beats: 9, lay: ({beat, isTall}) => stepIn(beat * 1.8, isTall)}]},
+    {eye: "whole", lay: ({isTall}) => row(2, isTall ? 0.95 : 1.7, (number) => ({move: number ? "side" : "bounce", isTurned: number === 1}))},
+    {eye: "low", lay: () => one({move: "bounce"})}]},
+  {from: 64, colours: "pink", rings: 0.45, shots: [{eye: "wide", beats: 9, lay: ({beat, isTall}) => stepIn(beat * 1.8, isTall, COME)}]},
   {from: 73, colours: "gold", rings: 1.15, spots: 1, shots: [      // great moment 1: the first chorus
-    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: SHOW[(number + 1) % 3], late: Math.abs(number - 2)}))},
-    {eye: "whole", lay: ({beat}) => one({move: change(CHANGE, beat, 2)})},
-    {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "point", late: number * 0.5}))},
-    {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 8, isTall ? 1.2 : 2.3, turned, (number) => ({move: SHOW[number % 3]}))},
-    {eye: "near", lay: ({beat, colours}) => [...trail(6, 0.18, colours, {move: "toss"}), ...one({move: "toss"})]}]},
+    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: FIRST[(number + 1) % 3], late: Math.abs(number - 2)}))},
+    {eye: "whole", lay: () => one({move: "whirl"})},
+    {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "knee", late: number * 0.5}))},
+    {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 8, isTall ? 1.2 : 2.3, turned, (number) => ({move: FIRST[number % 3]}))},
+    {eye: "near", lay: ({colours}) => [...trail(6, 0.18, colours, {move: "archer"}), ...one({move: "archer"})]}]},
   {from: 113, colours: "amber", rings: 0.85, shots: [      // the second verse
-    {eye: "low", lay: ({colours}) => [...trail(6, 0.22, colours, {move: "whirl"}), ...one({move: "whirl"})]},
-    {eye: "whole", lay: () => one({move: "hips", isTurned: true})},
-    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "bounce", late: number * 0.5, isTurned: number > 2}))}]},
+    {eye: "low", lay: ({colours}) => [...trail(6, 0.22, colours, {move: "step"}), ...one({move: "step"})]},
+    {eye: "whole", lay: () => one({move: "open", isTurned: true})},
+    {eye: "wide", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "side", late: number * 0.5, isTurned: number > 2}))}]},
   {from: 137, colours: "green", rings: 0.85, spots: 0.4, shots: [
-    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: SHOW[number], isTurned: number === 0}))},
-    {eye: "near", lay: ({beat, colours}) => [...trail(6, 0.18, colours, {move: change(NEAR, beat, 4)}), ...one({move: change(NEAR, beat, 4)})]},
-    {eye: "whole", lay: ({beat}) => one({move: change(SHOW, beat, 2)})}]},
+    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: SECOND[number], isTurned: number === 0}))},
+    {eye: "near", lay: ({beat, colours}) => [...trail(6, 0.18, colours, {move: change(["archer", "roll"], beat, 4)}), ...one({move: change(["archer", "roll"], beat, 4)})]},
+    {eye: "whole", lay: ({beat}) => one({move: change(SECOND, beat, 4)})}]},
   {from: 161, colours: "pink", rings: 0.5, shots: [
-    {eye: "wide", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "low", lay: ({beat, isTall}) => stepIn(beat, isTall)}, {eye: "wide", beats: 4, lay: ({beat, isTall}) => stepIn(beat, isTall)}]},
+    {eye: "wide", lay: ({beat, isTall}) => stepIn(beat, isTall, COME_AGAIN)}, {eye: "low", lay: ({beat, isTall}) => stepIn(beat, isTall, COME_AGAIN)}, {eye: "wide", beats: 4, lay: ({beat, isTall}) => stepIn(beat, isTall, COME_AGAIN)}]},
   {from: 181, colours: "gold", rings: 1.2, spots: 1, shots: [      // the second chorus
-    {eye: "ride", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "point", late: Math.abs(number - 2) * 0.5}))},
-    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
+    {eye: "ride", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "spin", late: Math.abs(number - 2) * 0.5}))},
+    {eye: "whole", beats: 4, lay: () => one({move: "lift"})},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "throw"}), ...one({move: "throw"})]},
-    {eye: "low", lay: ({isTall}) => file(6, (number) => ({move: "hips", x: number % 2 ? 0.55 : -0.55, isTurned: number % 2 === 1}))},
-    {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 8, isTall ? 1.2 : 2.3, turned, (number) => ({move: CHANGE[number % 3], late: number % 2}), -1)}]},
-  {from: 217, colours: "pink", rings: 1.1, spots: 0.6, shots: [      // strings and bass
-    {eye: "round", lay: ({colours}) => [...trail(7, 0.25, colours, {move: "spin"}), ...one({move: "spin"})]},
-    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: CHANGE[number % 3], late: Math.abs(number - 2)}))},
-    {eye: "near", lay: ({colours}) => [...trail(7, 0.16, colours, {move: "lift", isTurned: true}), ...one({move: "lift", isTurned: true})]},
-    {eye: "low", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: "whirl", late: number}))},
-    {eye: "whole", lay: ({beat}) => one({move: change(CHANGE, beat, 1)})}]},
+    {eye: "low", lay: ({isTall}) => file(6, (number) => ({move: "knee", x: number % 2 ? 0.55 : -0.55, isTurned: number % 2 === 1}))},
+    {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 8, isTall ? 1.2 : 2.3, turned, (number) => ({move: FIRST[number % 3], late: number % 2}), -1)}]},
+  {from: 217, colours: "pink", rings: 1.1, spots: 0.6, shots: [      // the strings are hers: one dance without a loop and without a cut
+    {eye: "solo", beats: 28, lay: () => one({move: "solo"})},
+    {eye: "rise", beats: 8, lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "lift", late: Math.abs(number - 2)}))},
+    {eye: "near", beats: 4, lay: ({colours}) => [...trail(7, 0.16, colours, {move: "archer", isTurned: true}), ...one({move: "archer", isTurned: true})]}]},
   {from: 257, colours: "night", rings: 0.06, spots: 0.25, arm: (beat) => 1.5 * smooth(0, 2, beat) * (1 - smooth(18.6, 20, beat)), spin: (beat) => 1 - smooth(0, 3, beat), tiles: (beat) => smooth(1, 9, beat) * (1 - smooth(17.5, 20, beat)), shots: [      // great moment 2
     {eye: "round", beats: 10, lay: ({beat}) => one({move: "whirl", pace: 0.25, isSoft: true, body: 0, rim: 0.3, mirrors: 1, missing: 0.4 * smooth(1, 9, beat)})},
-    {eye: "near", beats: 10, lay: ({beat}) => one({move: "hips", pace: 0.25, isSoft: true, body: 0.7 * smooth(17, 20, beat), rim: 0.3, mirrors: 1 - 0.7 * smooth(17, 20, beat), missing: 0.4 * (1 - smooth(17, 20, beat))})}]},
+    {eye: "near", beats: 10, lay: ({beat}) => one({move: "roll", pace: 0.25, isSoft: true, body: 0.7 * smooth(17, 20, beat), rim: 0.3, mirrors: 1 - 0.7 * smooth(17, 20, beat), missing: 0.4 * (1 - smooth(17, 20, beat))})}]},
   {from: 277, colours: "gold", rings: (beat) => (beat < 16 ? 0.32 : 1.2), spots: 1.2, shots: [      // great moment 3: the whole record full of dancers
     {eye: "above", beats: 16, lay: ({turned, isTall}) => fullRecord(turned, isTall)},
-    {eye: "whole", beats: 4, lay: ({beat}) => one({move: change(SHOW, beat, 1)})},
+    {eye: "whole", beats: 4, lay: () => one({move: "throw"})},
     {eye: "near", beats: 4, lay: ({colours}) => [...trail(8, 0.15, colours, {move: "toss", isTurned: true}), ...one({move: "toss", isTurned: true})]},
-    {eye: "ride", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: SHOW[number % 3], late: number * 0.5}))}]},
+    {eye: "ride", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: FULL[number % 3], late: number * 0.5}))}]},
   {from: 309, colours: "pink", rings: 1.2, spots: 1, shots: [
     {eye: "low", lay: ({colours}) => [...trail(8, 0.22, colours, {move: "point"}), ...one({move: "point"})]},
-    {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 9, isTall ? 1.2 : 2.4, turned, (number) => ({move: "bounce", late: (number % 3) * 0.5}))},
-    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "whirl", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
-    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: SHOW[number]}))}]},
+    {eye: "wide", lay: ({turned, isTall}) => carry(isTall ? 6 : 9, isTall ? 1.2 : 2.4, turned, (number) => ({move: LAST[number % 3], late: (number % 3) * 0.5}))},
+    {eye: "rise", lay: ({isTall}) => row(isTall ? 3 : 5, isTall ? 0.95 : 1.4, (number) => ({move: "hips", late: Math.abs(number - 2) * 0.5, isTurned: number > 2}))},
+    {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.6, (number) => ({move: LAST[number]}))}]},
   {from: 341, colours: "amber", rings: (beat) => 0.4 * (1 - smooth(0, 2, beat)), arm: (beat) => 1.6 * smooth(0, 2, beat), spin: (beat) => 1 - smooth(0, 3, beat), shots: [
     {eye: "whole", beats: 99, lay: () => one({move: "open", pace: 0.5, isSoft: true, body: 0.8})}]},
 ];
