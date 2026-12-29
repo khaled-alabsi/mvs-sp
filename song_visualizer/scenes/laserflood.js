@@ -19,8 +19,8 @@ const MOVE_DICT = {
   kick: {clip: "eva-run", from: 2.17, to: 2.92, beats: 2},
   knee: {clip: "eva-knees", from: 0.12, to: 0.83, beats: 4, isBack: true},               // the face breaks between 0.9 and 1.4
   heel: {clip: "eva-knees", from: 2.38, to: 3.12, beats: 2},
-  hop: {clip: "eva-jump", from: 0.6, to: 1.8, beats: 4},
-  step: {clip: "eva-jump", from: 1.8, to: 3.4, beats: 4},
+  hop: {clip: "eva-jump", from: 0.17, to: 0.96, beats: 4, isBack: true, high: 2.36, foot: 0.07},      // she goes away from the camera in this clip
+  step: {clip: "eva-jump", from: 4.08, to: 4.71, beats: 2, high: 2.8, foot: 0.15},
   swing: {clip: "eva-stance", from: 0.2, to: 1.1, beats: 4},
   low: {clip: "eva-stance", from: 1.6, to: 2.6, beats: 4},
   lean: {clip: "eva-cross", from: 0.3, to: 1.9, beats: 4},
