@@ -25,8 +25,8 @@ const MOVE_DICT = {
   low: {clip: "eva-stance", from: 1.6, to: 2.6, beats: 4},
   lean: {clip: "eva-cross", from: 0.3, to: 1.9, beats: 4},
   wide: {clip: "eva-cross", from: 1.9, to: 3.5, beats: 4},
-  hair: {clip: "eva-near", from: 0.2, to: 1.8, beats: 4, high: 1.7, foot: -0.17},
-  arms: {clip: "eva-near", from: 1.8, to: 3.2, beats: 4, high: 1.7, foot: -0.17},
+  hair: {clip: "eva-near", from: 0.67, to: 2.38, beats: 4, high: 1.67, foot: -0.17},
+  arms: {clip: "eva-near", from: 2.75, to: 3.38, beats: 2, high: 1.67, foot: -0.17},
 };
 
 // the beams of the low sounds, those of the high ones, the sheet of light, the smoke
