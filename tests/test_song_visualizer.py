@@ -18,8 +18,11 @@ import pytest
 import config
 from model_server import http_server
 from model_server.host_handles import HostHandles
+from models import song_effect_facts
 from models.host_device import HostDeviceSpec
+from models.song_video_request import SongVideoLook
 from models.song_video_request import SongVideoRequest
+from models.video_generation_errors import VideoNotMadeError
 from services import model_facts_service
 from services import song_visualizer_service
 
@@ -100,7 +103,7 @@ def test_a_song_and_an_effect_give_the_songs_video():
     assert json.loads(ended)["status"] == "completed"
     assert video == b"VIDEO:SONG"
     asked = drawer.request_list[0]
-    assert (asked.effect, asked.width, asked.height, asked.smear, asked.seed) == ("reactor", 1080, 1920, 4, 3)
+    assert (asked.effect_list, asked.width, asked.height, asked.smear, asked.seed) == (("reactor",), 1080, 1920, 4, 3)
 
 
 def test_a_request_with_only_a_song_and_an_effect_draws_a_wide_video():
@@ -110,6 +113,108 @@ def test_a_request_with_only_a_song_and_an_effect_draws_a_wide_video():
         _fetch(f"{url}/videos/{json.loads(created)['id']}?wait=1")
     asked = drawer.request_list[0]
     assert (asked.width, asked.height, asked.smear, asked.seed) == (1920, 1080, 1, 1)
+    assert (asked.part_seconds, asked.part_start, asked.tempo, asked.look) == (None, None, None, SongVideoLook())
+
+
+def test_a_request_names_several_effects_a_part_the_tempo_and_the_look():
+    drawer = _StandInDrawer()
+    with _serve(_build_server(drawer)) as url:
+        form = _build_form({"model": NAME, "effect": "ferroskin, geodes", "size": "540x960", "seconds": "10", "start": "42.5", "tempo": "174",
+                            "hue": "-40", "saturation": "1.3", "contrast": "1.1", "brightness": "-0.05", "grain": "8"})
+        status, created = _fetch(f"{url}/videos", form)
+        _fetch(f"{url}/videos/{json.loads(created)['id']}?wait=1")
+    asked = drawer.request_list[0]
+    assert status == 200
+    assert (asked.effect_list, asked.width, asked.height) == (("ferroskin", "geodes"), 540, 960)
+    assert (asked.part_seconds, asked.part_start, asked.tempo) == (10, 42.5, 174)
+    assert asked.look == SongVideoLook(hue=-40, saturation=1.3, contrast=1.1, brightness=-0.05, grain=8)
+
+
+def _draw_with_stand_in_programs(monkeypatch: pytest.MonkeyPatch,
+                                 tmp_path: Path,
+                                 request: SongVideoRequest,
+                                 feature_dict: dict) -> list[list[str]]:
+    """Give me the two commands a drawing starts, where the reading of the song writes `feature_dict`."""
+
+    command_list = []
+
+    def run_program(command: list[str],
+                    step: str) -> None:
+        command_list.append(command)
+        if step == "reading the song":
+            Path(command[3]).write_text(json.dumps(feature_dict), encoding="utf-8")
+
+    monkeypatch.setattr(song_visualizer_service, "_run_program", run_program)
+    monkeypatch.setattr(song_visualizer_service, "find_unavailable_reason", lambda: None)
+    song_visualizer_service.make_song_video(request=request, clip_path=tmp_path / "clip.mp4")
+
+    return command_list
+
+
+def _read_option(command: list[str],
+                 name: str) -> str | None:
+    return command[command.index(name) + 1] if name in command else None
+
+
+def _build_song_of(second_level_list: list[float]) -> dict:
+    """Give me what the reading of a song writes, for a song that is as loud in each second as the list says."""
+
+    return {"fps": 10, "seconds": len(second_level_list), "loudness": [level for level in second_level_list for _ in range(10)]}
+
+
+def test_a_whole_plain_video_is_drawn_with_no_part_no_look_and_no_tempo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    request = SongVideoRequest(effect_list=("ferroskin",), width=1920, height=1080, seed=1, smear=1, song_path=tmp_path / "song.wav")
+    read_command, draw_command = _draw_with_stand_in_programs(monkeypatch, tmp_path, request, _build_song_of([0.5] * 60))
+    assert "--tempo" not in read_command
+    assert _read_option(draw_command, "--scenes") == "ferroskin"
+    assert not {"--part", "--look", "--card"} & set(draw_command)
+
+
+def test_a_part_with_no_start_is_the_loudest_one(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    request = SongVideoRequest(effect_list=("ferroskin", "geodes"), width=960, height=540, seed=1, smear=1, part_seconds=10, tempo=174,
+                               look=SongVideoLook(hue=30, grain=6), song_path=tmp_path / "song.wav")
+    song = _build_song_of([0.2] * 20 + [0.9] * 10 + [0.4] * 30)
+    monkeypatch.setattr(config.settings.song_video, "card", "RTX 3060")
+    read_command, draw_command = _draw_with_stand_in_programs(monkeypatch, tmp_path, request, song)
+    assert _read_option(read_command, "--tempo") == "174"
+    assert _read_option(draw_command, "--scenes") == "ferroskin,geodes"
+    assert _read_option(draw_command, "--part") == "20.0-30.0"
+    assert _read_option(draw_command, "--look") == "hue=h=30:s=1,noise=alls=6:allf=t"
+    assert _read_option(draw_command, "--card") == "RTX 3060"
+
+
+def test_a_part_of_a_tall_video_ends_before_the_video_does(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    request = SongVideoRequest(effect_list=("ferroskin",), width=1080, height=1920, seed=1, smear=1, part_seconds=10, song_path=tmp_path / "song.wav")
+    song = _build_song_of([0.2] * 175 + [0.9] * 25)
+    _, draw_command = _draw_with_stand_in_programs(monkeypatch, tmp_path, request, song)
+    assert _read_option(draw_command, "--part") == "169.5-179.5"
+    # the renderer cuts a tall video at the same second
+    renderer = (config.PLAYBOOK_ROOT / "song_visualizer" / "render_visualizer.mjs").read_text(encoding="utf-8")
+    assert f"const SHORT_MOST_S = {song_visualizer_service.SHORT_MOST_S};" in renderer
+
+
+def test_a_part_as_long_as_the_song_is_the_whole_song_and_one_behind_its_end_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    whole = SongVideoRequest(effect_list=("city",), width=1920, height=1080, seed=1, smear=1, part_seconds=60, song_path=tmp_path / "song.wav")
+    _, draw_command = _draw_with_stand_in_programs(monkeypatch, tmp_path, whole, _build_song_of([0.5] * 40))
+    assert "--part" not in draw_command
+
+    late = SongVideoRequest(effect_list=("city",), width=1920, height=1080, seed=1, smear=1, part_seconds=10, part_start=35, song_path=tmp_path / "song.wav")
+    with pytest.raises(VideoNotMadeError, match="the song is 40 s long"):
+        _draw_with_stand_in_programs(monkeypatch, tmp_path, late, _build_song_of([0.5] * 40))
+
+
+def test_the_record_says_which_effects_fit_any_song():
+    fact_dict = song_visualizer_service.describe_song_visualizer()["details"]["effect_facts"]
+    assert fact_dict["ferroskin"] == {"fits_any_song": True, "why_not": "", "seed_changes_it": True}
+    assert set(fact_dict) <= set(dict(song_visualizer_service.EFFECT_LIST))
+
+
+def test_every_dive_said_to_fit_any_song_takes_its_timing_from_the_song():
+    # the shared scene reads every time from the song; a dive with a picture file or a second of its own would not fit another song
+    for name in song_effect_facts.DIVE_NAME_LIST:
+        scene = (config.PLAYBOOK_ROOT / "song_visualizer" / "scenes" / f"{name}.js").read_text(encoding="utf-8")
+        assert 'from "../kit/foldworld-scene.js"' in scene, f"{name} is not built on the shared dive"
+        assert not re.search(r"assets/|\bt\s*[<>]=?\s*\d{2,}", scene), f"{name} holds a picture file or a fixed second"
 
 
 def test_a_song_video_is_drawn_while_a_model_runs():
@@ -128,7 +233,14 @@ def test_a_wrong_request_is_refused_with_what_is_wrong_and_draws_nothing():
                  ({"effect": "city"}, None, "'audio'"),
                  ({"effect": "city", "size": "800x600"}, b"SONG", "1920x1080"),
                  ({"effect": "city", "smear": "0"}, b"SONG", "`smear`"),
-                 ({"effect": "city", "seed": "x"}, b"SONG", "`seed`")]
+                 ({"effect": "city", "seed": "x"}, b"SONG", "`seed`"),
+                 ({"effect": "city,no-such-effect"}, b"SONG", "there is no effect 'no-such-effect'"),
+                 ({"effect": "city", "seconds": "0"}, b"SONG", "`seconds`"),
+                 ({"effect": "city", "seconds": "nan"}, b"SONG", "`seconds`"),
+                 ({"effect": "city", "start": "20"}, b"SONG", "`start` needs `seconds`"),
+                 ({"effect": "city", "tempo": "5"}, b"SONG", "`tempo`"),
+                 ({"effect": "city", "hue": "200"}, b"SONG", "`hue`"),
+                 ({"effect": "city", "grain": "much"}, b"SONG", "`grain`")]
     with _serve(_build_server(drawer)) as url:
         answer_list = [_fetch(f"{url}/videos", _build_form({"model": NAME, **fields}, song=song)) for fields, song, _ in case_list]
     for (status, body), (_, _, words) in zip(answer_list, case_list):

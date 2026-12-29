@@ -71,14 +71,14 @@ describe("the Presenter clip tool", () => {
     expect(screen.queryByLabelText("The presenter clip")).toBeNull();
   });
 
-  it("says the clip was already fetched when the server answers 404 for the content", async () => {
+  it("says the server no longer has the clip when it answers 404 for the content", async () => {
     installFakeFetch({failures: {"GET /v1/videos/video_1/content": {status: 404, body: JSON.stringify({error: {type: "not_found", message: "gone"}})}}});
     pollSeam.wait = () => Promise.resolve();
     renderInApp(<PresenterTool />);
     const user = userEvent.setup();
     await fillForm(user);
     await user.click(screen.getByRole("button", {name: "Run"}));
-    expect((await screen.findByRole("alert")).textContent).toContain("The clip was already fetched");
+    expect((await screen.findByRole("alert")).textContent).toContain("The server no longer has this clip");
   });
 
   it("stops the request when Stop is pressed and says so", async () => {

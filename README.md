@@ -42,7 +42,8 @@ npm ci
 npx playwright install chromium
 ```
 
-Send the song and an effect, wait for the job, then fetch the video. A video is handed out once.
+Send the song and an effect, wait for the job, then fetch the video. The server keeps it for a day, or until you send
+`DELETE /v1/videos/<id>`. After a restart it is gone.
 
 ```bash
 curl http://127.0.0.1:8791/v1/videos -F model=song-visualizer -F effect=reactor -F size=1080x1920 -F audio=@song.flac
@@ -54,11 +55,37 @@ curl -o video.mp4 http://127.0.0.1:8791/v1/videos/<id>/content
 | --- | --- |
 | `audio` | the song, as a file |
 | `effect` | `ship`, `reactor`, `city`, `tunnel`, `marbles`, `speakers`, `robot`, `fighter`, `marblerun`, `kraken`, `hero`, `blacksun`, `crown`, `colossus`, `graveyard`, `twins`, `scream`, `forge`, `thorns`, `abyss`, `swarm`, `bull`, `maw`, `drums`, `wings`, `burnout`, `serpent`, `lighthouse`, `elevator`, `orbit`, `doodle`, `thunder`, `locomotive`, `fractal`, `silk`, `pinball`, `oneroom`, `embergarden`, `saltecho`, `mirrorheart`, `scrapyard`, `burningmap`, `mountains`, `downhill`, `boots`, `runtown`, `silentfilm`, `concrete`, `neonwire`, `beetle`, `lipstick`, `glassfish`, `feast`, `glassjaw`, `chess`, `waterstairs`, `magiceye`, `wallpaper`, `tops`, `mirrormoon`, `honey`, `twoskies`, `masks`, `firehare`, `sheep`, `tornado`, `bell`, `houseparty`, `streetlamps`, `oldshoes`, `ram`, `campervan`, `graffiti`, `dawn`, `sunspheres`, `kaleidohall`, `boxbeast`, `icefern`, `velvetrose` or `juliastar` |
-| `size` | `1920x1080` (the default) or `1080x1920`; a tall video ends at 179.5 s, since YouTube takes a Short only under 180 s |
+| `effect`, several | with commas between them, `ferroskin,geodes`: they take turns at the parts of the song, each change with a short white flash |
+| `size` | `1920x1080` (the default) or `1080x1920`, and `960x540` or `540x960` for a quick look; a tall video ends at 179.5 s, since YouTube takes a Short only under 180 s |
 | `smear` | 1 (the default) to 8: how many moments each frame is drawn from, so fast things are smeared as in a film; 4 takes four times as long |
 | `seed` | a whole number; the same number gives the same video. With `fighter` it also decides which loud parts show the bombs and which the monster |
+| `seconds` | draws only a part of the song, this many seconds long; without it the whole song is drawn |
+| `start` | the second where that part begins; without it the loudest part is drawn |
+| `tempo` | the beats a minute in the song's score, 40 to 300; it helps with fast songs, whose half beats can sound like the beat |
+| `hue`, `saturation`, `contrast`, `brightness`, `grain` | the look: colours turned by -180 to 180 degrees, 0 to 3 (1 changes nothing), 0.5 to 2 (1), -0.5 to 0.5 (0), 0 to 40 (0) |
+
+`GET /v1/models/song-visualizer` lists the effects. Its `effect_facts` says for each effect that was checked whether it fits any song and whether another
+`seed` changes it. An effect with no entry has not been checked yet: it may be made for one song.
+
+On a Windows computer with two graphics cards, `songVideo.card` in `settings/playbook.local.json` names the one that draws, such as `RTX 3060`.
 
 A new effect is one file in `song_visualizer/scenes/`, named in `visualizer_page.html` and in `src/services/song_visualizer_service.py`.
+
+## Make a song
+
+`POST /v1/audio/music` with the model `ace-music-v1-flash` sings the words you send. With `background` it answers at once with a job.
+
+```bash
+curl http://127.0.0.1:8791/v1/audio/music -H "Content-Type: application/json" -d '{"model": "ace-music-v1-flash", "input": "slow blues, a deep male voice", "lyrics": "[Verse]\nRain on the window", "seconds": 180, "seed": 7, "background": true}'
+curl http://127.0.0.1:8791/v1/audio/music/<id>
+curl -o song.wav http://127.0.0.1:8791/v1/audio/music/<id>/content
+```
+
+`/v1/audio/music/<id>/score` gives the score the model wrote, when the request says `"score": true`. A song stays for a day, or until you send
+`DELETE /v1/audio/music/<id>`.
+
+In `settings/playbook.local.json`, `music.aceMusic.directory` is the folder of the `acemusic` program, `modelsDir` the folder with its files when the program
+downloaded them itself, and `card` the number of the NVIDIA card it uses. With `neededFreeMib` a song waits until that card has so much memory free.
 
 ## Install models
 

@@ -222,6 +222,13 @@ class VideoModelSettings(_Overlayable):
     wan2gp_python: str = Field(default="", alias="wan2gpPython")
 
 
+class SongVideoSettings(_Overlayable):
+    """Which graphics card draws a song's video (`POST /v1/videos` with `song-visualizer`)."""
+
+    # a part of the card's name, such as `RTX 3060`, on a Windows computer with more than one; empty: the browser picks one
+    card: str = ""
+
+
 class VoiceSplitSettings(_Overlayable):
     """Where the voice split (`POST /v1/audio/separations`, Demucs) runs on this machine."""
 
@@ -250,6 +257,7 @@ class Settings(BaseSettings):
     music: MusicSettings = Field(default_factory=MusicSettings)
     model_server: ModelServerSettings = Field(default_factory=ModelServerSettings)
     video_models: VideoModelSettings = Field(default_factory=VideoModelSettings)
+    song_video: SongVideoSettings = Field(default_factory=SongVideoSettings)
     voice_split: VoiceSplitSettings = Field(default_factory=VoiceSplitSettings)
     # the folder every downloaded model lives in, on this machine: set in playbook.local.json (not in git), so
     # `mvs-sp serve-models` needs no MVS_MODELS_DIR; empty for the repository's own assets/downloaded/models

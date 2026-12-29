@@ -6,6 +6,7 @@
 // --smear 4 draws every frame from 4 moments, so fast things are smeared as in a film; it takes about 4 times as long.
 // --stills writes only pictures of these seconds. One scene fills the video; several change at the song's parts.
 // --part 120-125 draws only these seconds of the song, to look at a part in motion or to measure how long a video takes.
+// --look "hue=h=30:s=1.2" colours the video with these filters of FFmpeg.
 // --card "RTX 5060 Ti" draws on that graphics card (Windows only); a video larger than 1920x1080 is encoded in H.265 by an NVIDIA card there.
 import {execFileSync, spawn} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -21,7 +22,8 @@ const PIECE_FRAMES = 300;    // of a video larger than 1920x1080, 10 seconds: ab
 const SHORT_MOST_S = 179.5;  // YouTube shows a tall video as a Short only when it lasts less than 180 s
 const {values: options} = parseArgs({options: {song: {type: "string"}, features: {type: "string"},
   scenes: {type: "string"}, seed: {type: "string", default: "1"}, output: {type: "string"}, stills: {type: "string", default: ""},
-  size: {type: "string", default: "1920x1080"}, smear: {type: "string", default: "1"}, card: {type: "string", default: ""}, part: {type: "string", default: ""}}});
+  size: {type: "string", default: "1920x1080"}, smear: {type: "string", default: "1"}, card: {type: "string", default: ""}, part: {type: "string", default: ""},
+  look: {type: "string", default: ""}}});
 const smear = Number(options.smear);
 if (!Number.isInteger(smear) || smear < 1) throw new Error("--smear is a whole number from 1 on");
 for (const name of ["song", "features", "scenes", "output"]) if (!options[name]) throw new Error(`--${name} is missing`);
@@ -94,6 +96,7 @@ if (options.stills) {
 
 const started = Date.now();
 const fadeStart = Math.max(0, partEnd - partStart - END_FADE_S);
+const lookList = options.look ? [options.look] : [];         // before the fade, so grain and brightness go dark with the picture
 const isLarge = width * height > 1920 * 1080;
 const largeRate = Math.round((100 * width * height) / (7680 * 4320));          // megabits a second: YouTube asks for 80 to 160 for an 8K video of 30 frames
 const largeCodec = process.platform === "win32" ? ["-c:v", "hevc_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "22"] : ["-c:v", "libx265", "-preset", "fast", "-crf", "20"];
@@ -134,7 +137,7 @@ async function drawInto(ffmpegArguments, from, to) {
 // last whole piece. The folder's name holds a sum of all the pieces are made from, so pieces of another drawing are never taken. The song is laid
 // under it at the end; `-shortest` beside the pictures would hold ten seconds of raw 8K pictures in memory, about 16 GB.
 async function drawInPieces() {
-  const sum = createHash("sha256").update(JSON.stringify([features, options.scenes, options.seed, options.size, smear, options.part]));
+  const sum = createHash("sha256").update(JSON.stringify([features, options.scenes, options.seed, options.size, smear, options.part, ...lookList]));
   for (const folder of ["scenes", "kit"]) {
     const isOwn = (name) => folder === "kit" || options.scenes.split(",").includes(name.replace(/\.js$/, ""));
     for (const name of (await readdir(path.join(FOLDER, folder))).filter((name) => name.endsWith(".js") && isOwn(name)).sort()) {
@@ -153,9 +156,11 @@ async function drawInPieces() {
   for (const [number, from] of startList.entries()) {
     if (doneList.has(nameList[number])) continue;
     const to = startList[number + 1] ?? endFrame;
-    const fade = to === endFrame ? ["-vf", `fade=t=out:st=${Math.max(0, (to - from) / features.fps - END_FADE_S)}:d=${END_FADE_S}`] : [];
+    const fade = to === endFrame ? [`fade=t=out:st=${Math.max(0, (to - from) / features.fps - END_FADE_S)}:d=${END_FADE_S}`] : [];
+    const filterList = [...lookList, ...fade];
+    const filters = filterList.length ? ["-vf", filterList.join(",")] : [];
     const unfinished = path.join(pieceFolder, "unfinished.mp4");
-    await drawInto([...pictureInput, ...fade, ...codecArguments, "-an", unfinished], from, to);
+    await drawInto([...pictureInput, ...filters, ...codecArguments, "-an", unfinished], from, to);
     await rename(unfinished, path.join(pieceFolder, nameList[number]));
   }
   const listFile = path.join(pieceFolder, "pieces.txt");
@@ -166,7 +171,7 @@ async function drawInPieces() {
 }
 
 if (isLarge) await drawInPieces();
-else await drawInto([...pictureInput, "-ss", String(partStart), "-i", options.song, "-map", "0:v", "-map", "1:a", "-vf", `fade=t=out:st=${fadeStart}:d=${END_FADE_S}`,
+else await drawInto([...pictureInput, "-ss", String(partStart), "-i", options.song, "-map", "0:v", "-map", "1:a", "-vf", [...lookList, `fade=t=out:st=${fadeStart}:d=${END_FADE_S}`].join(","),
                      ...codecArguments, ...songSound, "-shortest", output], firstFrame, endFrame);
 await browser.close();
 const seconds = (Date.now() - started) / 1000;

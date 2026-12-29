@@ -21,8 +21,8 @@ describe("what the page says about a server error", () => {
     expect(describeError(error(404, "not_found"), {...context, toolName: "Redraw as SVG"}).message).toBe("This server does not offer Redraw as SVG: it runs only on a Mac.");
   });
 
-  it("says a clip was already fetched on a 404 and not ready on a 409", () => {
-    expect(describeError(error(404, "not_found"), {...context, clip: "fetch"}).message).toContain("already fetched");
+  it("says the server no longer has a clip on a 404 and that it is not ready on a 409", () => {
+    expect(describeError(error(404, "not_found"), {...context, clip: "fetch"}).message).toContain("no longer has this clip");
     expect(describeError(error(409, "conflict"), {...context, clip: "fetch"}).message).toBe("The clip is not ready.");
   });
 

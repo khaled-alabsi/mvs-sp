@@ -6,6 +6,10 @@ stays in memory afterwards. Measured on a computer with an RTX 5060 Ti: 200 s fo
 
 from __future__ import annotations
 
+import dataclasses
+import itertools
+import json
+import math
 import shutil
 import subprocess
 import sys
@@ -13,6 +17,8 @@ import tempfile
 from pathlib import Path
 
 import config
+from models import song_effect_facts
+from models.song_video_request import SongVideoLook
 from models.song_video_request import SongVideoRequest
 from models.video_generation_errors import VideoNotMadeError
 
@@ -331,7 +337,12 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                               "a flat sheet of laser light spreads over her like liquid, and in the breakdown she is made of level lines of light"),
                ("firering", "a dancing video, a woman in red, black and gold, and ash white clothes dances on the beat in a ring of fire between standing stones at night; the flames play the song, "
                             "metal salts colour them, a ribbon of perfumed smoke winds round her, and in the breakdown she is made of embers"))
-SIZE_LIST = ("1920x1080", "1080x1920")                        # wide, and tall for a short video; the first is the default
+# wide, and tall for a short video, then each at half its width and height for a quick look; the first is the default
+SIZE_LIST = ("1920x1080", "1080x1920", "960x540", "540x960")
+SHORT_MOST_S = 179.5                                          # where `render_visualizer.mjs` ends a tall video
+LEAST_PART_S = 1                                              # shorter than its own fade at the end, a part would show nothing
+TEMPO_RANGE = (40, 300)                                       # beats a minute a score can name
+LOOK_RANGE_DICT = {"hue": (-180, 180), "saturation": (0, 3), "contrast": (0.5, 2), "brightness": (-0.5, 0.5), "grain": (0, 40)}
 DEFAULT_SEED = 1
 DEFAULT_SMEAR = 1                                             # each step more takes that many times as long
 MAX_SMEAR = 8
@@ -340,13 +351,44 @@ NODE_MODULES_DIR = config.PLAYBOOK_ROOT / "node_modules"
 DRAW_TIMEOUT_S = 7200                                         # a song of 3 minutes with a smear of 4 takes under an hour
 
 
-def parse_song_video_request(field_dict: dict[str, str]) -> SongVideoRequest:
-    """Give me the video a form asks for: its `effect`, `size`, `seed` and `smear`; ValueError saying what is wrong."""
+def _read_number(field_dict: dict[str, str],
+                 name: str,
+                 lowest: float,
+                 highest: float) -> float | None:
+    """Give me the number the form's field `name` holds, or None when the form has no such field; ValueError for any other text."""
 
-    effect = field_dict.get("effect", "").strip()
+    text = field_dict.get(name, "").strip()
+    if not text:
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        number = math.nan
+    if not lowest <= number <= highest:                       # false for `nan` too
+        raise ValueError(f"`{name}` must be a number from {lowest:g} to {highest:g}, not {text!r}")
+
+    return number
+
+
+def _parse_look(field_dict: dict[str, str]) -> SongVideoLook:
+    given_dict = {name: _read_number(field_dict=field_dict, name=name, lowest=lowest, highest=highest)
+                  for name, (lowest, highest) in LOOK_RANGE_DICT.items()}
+    changed_dict = {name: number for name, number in given_dict.items() if number is not None}
+    if "grain" in changed_dict:
+        changed_dict["grain"] = round(changed_dict["grain"])  # FFmpeg takes a whole number here
+
+    return SongVideoLook(**changed_dict)
+
+
+def parse_song_video_request(field_dict: dict[str, str]) -> SongVideoRequest:
+    """Give me the video a form asks for: its `effect` (several with commas between them), `size`, `seed`, `smear`, the part of the song (`seconds`,
+    `start`), the `tempo` and the look (`hue`, `saturation`, `contrast`, `brightness`, `grain`); ValueError saying what is wrong."""
+
+    effect_list = tuple(name.strip() for name in field_dict.get("effect", "").split(","))
     effect_name_list = [name for name, _ in EFFECT_LIST]
-    if effect not in effect_name_list:
-        raise ValueError(f"there is no effect {effect!r}: `effect` is one of {', '.join(effect_name_list)}")
+    for effect in effect_list:
+        if effect not in effect_name_list:
+            raise ValueError(f"there is no effect {effect!r}: `effect` is one of {', '.join(effect_name_list)}")
     size = field_dict.get("size", SIZE_LIST[0])
     if size not in SIZE_LIST:
         raise ValueError(f"`size` must be {' or '.join(SIZE_LIST)}, not {size!r}")
@@ -356,13 +398,21 @@ def parse_song_video_request(field_dict: dict[str, str]) -> SongVideoRequest:
     smear_text = field_dict.get("smear", str(DEFAULT_SMEAR))
     if not smear_text.isdecimal() or not 1 <= int(smear_text) <= MAX_SMEAR:
         raise ValueError(f"`smear` must be a whole number from 1 to {MAX_SMEAR}, not {smear_text!r}")
+    part_seconds = _read_number(field_dict=field_dict, name="seconds", lowest=LEAST_PART_S, highest=DRAW_TIMEOUT_S)
+    part_start = _read_number(field_dict=field_dict, name="start", lowest=0, highest=DRAW_TIMEOUT_S)
+    if part_start is not None and part_seconds is None:
+        raise ValueError("`start` needs `seconds`, the length of the part that begins there")
     width_text, height_text = size.split("x")
 
-    return SongVideoRequest(effect=effect,
+    return SongVideoRequest(effect_list=effect_list,
                             width=int(width_text),
                             height=int(height_text),
                             seed=int(seed_text),
-                            smear=int(smear_text))
+                            smear=int(smear_text),
+                            part_seconds=part_seconds,
+                            part_start=part_start,
+                            tempo=_read_number(field_dict=field_dict, name="tempo", lowest=TEMPO_RANGE[0], highest=TEMPO_RANGE[1]),
+                            look=_parse_look(field_dict=field_dict))
 
 
 def find_unavailable_reason() -> str | None:
@@ -381,11 +431,59 @@ def find_unavailable_reason() -> str | None:
 def describe_song_visualizer() -> dict:
     """Give me what `GET /v1/models/song-visualizer` says of it, in the shape every model's record has."""
 
+    fact_dict = {name: dataclasses.asdict(facts) for name, facts in song_effect_facts.EFFECT_FACTS_DICT.items()}
+    look_dict = {name: list(number_range) for name, number_range in LOOK_RANGE_DICT.items()}
+
     return {"kind": SONG_VIDEO_KIND, "install_name": SONG_VISUALIZER_NAME, "name": "Song Visualizer", "maker": "this program",
             "repository": "https://github.com/khaled-alabsi/mvs-sp", "huggingface_url": None, "licence": "AGPL-3.0",
             "does": "Draws a video that moves with a song: send the song as `audio` and an `effect`; no AI model",
             "is_gated": False, "size_on_disk_bytes": None, "memory_gb": 1.0, "seconds_per_item": 200,
-            "details": {"effects": dict(EFFECT_LIST), "sizes": list(SIZE_LIST), "max_smear": MAX_SMEAR}}
+            "details": {"effects": dict(EFFECT_LIST), "effect_facts": fact_dict, "sizes": list(SIZE_LIST), "max_smear": MAX_SMEAR,
+                        "look": look_dict}}
+
+
+def _find_loudest_start(feature_dict: dict,
+                        seconds: float,
+                        limit: float) -> float:
+    """Give me the second where the loudest part of this length begins, which ends before the second `limit`."""
+
+    fps = feature_dict["fps"]
+    sum_list = [0.0, *itertools.accumulate(feature_dict["loudness"])]
+    window = round(seconds * fps)
+    last_start = max(0, min(int(limit * fps), len(sum_list) - 1) - window)
+    loudest_frame = max(range(last_start + 1), key=lambda frame: sum_list[frame + window] - sum_list[frame])
+
+    return math.floor(10 * loudest_frame / fps) / 10          # rounded down, so the part never ends behind the limit
+
+
+def _find_part(request: SongVideoRequest,
+               feature_dict: dict) -> str | None:
+    """Give me the part to draw as `render_visualizer.mjs` takes it (`20.0-30.0`), or None for the whole song."""
+
+    limit = min(feature_dict["seconds"], SHORT_MOST_S) if request.height > request.width else feature_dict["seconds"]
+    if request.part_seconds is None or request.part_seconds >= limit:
+        return None
+    start = request.part_start
+    if start is None:
+        start = _find_loudest_start(feature_dict=feature_dict, seconds=request.part_seconds, limit=limit)
+    if start + request.part_seconds > limit:
+        raise VideoNotMadeError(f"the song is {limit:g} s long in this video: a part of {request.part_seconds:g} s cannot begin at {start:g} s")
+
+    return f"{round(float(start), 3)}-{round(float(start + request.part_seconds), 3)}"
+
+
+def _build_look_filter(look: SongVideoLook) -> str:
+    """Give me FFmpeg's filter for the look, empty when it changes nothing."""
+
+    filter_list = []
+    if (look.hue, look.saturation) != (0, 1):
+        filter_list.append(f"hue=h={look.hue:g}:s={look.saturation:g}")
+    if (look.contrast, look.brightness) != (1, 0):
+        filter_list.append(f"eq=contrast={look.contrast:g}:brightness={look.brightness:g}")
+    if look.grain:
+        filter_list.append(f"noise=alls={look.grain}:allf=t")
+
+    return ",".join(filter_list)
 
 
 def _run_program(command: list[str],
@@ -410,10 +508,14 @@ def make_song_video(request: SongVideoRequest,
         raise VideoNotMadeError(unavailable_reason)
     with tempfile.TemporaryDirectory(prefix="song-video-") as work_name:
         features_path = Path(work_name) / "features.json"
-        _run_program(command=[sys.executable, str(VISUALIZER_DIR / "analyze_song.py"), str(request.song_path), str(features_path)],
+        tempo_option = ["--tempo", f"{request.tempo:g}"] if request.tempo is not None else []
+        _run_program(command=[sys.executable, str(VISUALIZER_DIR / "analyze_song.py"), str(request.song_path), str(features_path), *tempo_option],
                      step="reading the song")
+        part = _find_part(request=request, feature_dict=json.loads(features_path.read_text(encoding="utf-8")))
+        wish_dict = {"--part": part, "--look": _build_look_filter(look=request.look), "--card": config.settings.song_video.card}
+        wish_list = [word for name, value in wish_dict.items() if value for word in (name, value)]
         _run_program(command=["node", str(VISUALIZER_DIR / "render_visualizer.mjs"), "--song", str(request.song_path),
-                              "--features", str(features_path), "--scenes", request.effect, "--seed", str(request.seed),
-                              "--size", f"{request.width}x{request.height}", "--smear", str(request.smear),
+                              "--features", str(features_path), "--scenes", ",".join(request.effect_list), "--seed", str(request.seed),
+                              "--size", f"{request.width}x{request.height}", "--smear", str(request.smear), *wish_list,
                               "--output", str(clip_path)],
                      step="drawing the video")

@@ -55,7 +55,7 @@ const refuse = (status, type, message) => json({error: {type, message}}, status)
 
 // `failures` maps "METHOD /v1/path" to {status, body, contentType?, repeat?}: that request fails with it (once, unless `repeat`).
 export function createFakeApi({failures = {}, modelOptions = {}} = {}) {
-  const state = {callList: [], modelList: buildModelList(modelOptions), videoPolls: 0, clipFetched: false};
+  const state = {callList: [], modelList: buildModelList(modelOptions), videoPolls: 0};
   const pending = {...failures};
 
   function patchModel(entry, bodyText) {
@@ -127,7 +127,6 @@ export function createFakeApi({failures = {}, modelOptions = {}} = {}) {
     }
     if (method === "POST" && apiPath === "/videos") {
       state.videoPolls = 0;
-      state.clipFetched = false;
       return json({id: "video_1", object: "video", model: "flashhead", status: "in_progress"});
     }
     if (method === "GET" && apiPath === "/videos/video_1") {
@@ -135,10 +134,6 @@ export function createFakeApi({failures = {}, modelOptions = {}} = {}) {
       return json({id: "video_1", object: "video", model: "flashhead", status: state.videoPolls >= 2 ? "completed" : "in_progress"});
     }
     if (method === "GET" && apiPath === "/videos/video_1/content") {
-      if (state.clipFetched) {
-        return refuse(404, "not_found", "the clip was already fetched");
-      }
-      state.clipFetched = true;
       return bytes("clip.mp4", "video/mp4");
     }
     return refuse(404, "not_found", `no route for ${method} ${apiPath}`);

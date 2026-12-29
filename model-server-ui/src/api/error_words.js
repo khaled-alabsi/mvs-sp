@@ -44,7 +44,7 @@ export function describeError(error, {toolName = "this tool", modelName = "the m
     return {...none, message: `The server no longer has ${modelName}.`, reloadModels: true};
   }
   if (status === 404 && clip === "fetch") {
-    return {...none, message: "The clip was already fetched. Make it again to get it."};
+    return {...none, message: "The server no longer has this clip: it keeps one for a day, and none after a restart. Make it again."};
   }
   if (status === 404) {
     const extra = MAC_ONLY_TOOL_LIST.includes(toolName) ? ": it runs only on a Mac" : "";
