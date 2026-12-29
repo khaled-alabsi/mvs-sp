@@ -25,8 +25,8 @@ const MOVE_DICT = {
   lift: {clip: "eva-open", from: 2.25, to: 2.79, beats: 2},
   hips: {clip: "eva-hips", from: 0.67, to: 2.38, beats: 4},
   toss: {clip: "eva-hips", from: 2.75, to: 3.38, beats: 2},
-  bounce: {clip: "eva-bounce", from: 1.33, to: 2.08, beats: 4, isBack: true},
-  side: {clip: "eva-bounce", from: 2.17, to: 2.92, beats: 2},
+  bounce: {clip: "eva-sway", from: 1.33, to: 2.08, beats: 4, isBack: true},
+  side: {clip: "eva-sway", from: 2.17, to: 2.92, beats: 2},
 };
 
 // `lamp`: the light from the left, `window`: the light from the right, `low`, `high`: the tops of the rings from the label to the edge
@@ -247,7 +247,7 @@ function buildTiles(parent, lights) {
 
 // ---- what is danced ----
 
-const SHOW = ["point", "bounce", "open"], CHANGE = ["spin", "hips", "whirl"];      // each name in a row is a step in other clothes: emerald, raspberry, saffron
+const SHOW = ["point", "bounce", "open"], CHANGE = ["whirl", "hips", "knee"];      // each name in a row is a step in other clothes: emerald, raspberry, saffron
 const NEAR = ["toss", "lift", "throw"];
 
 // One in the middle, then one more beside or behind her with each four beats, each carried in by the record
