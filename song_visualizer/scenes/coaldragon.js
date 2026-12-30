@@ -59,7 +59,7 @@ export async function buildCoaldragon({renderer, song}) {
   fill(at.gap1, at.drop2, 99, ["steam"]);
   fill(at.drop2, at.gap2, 4, ["front/6", "train", "sleepers/6", "shoes/6", "train", "away/6"]);
   // "Wagon by wagon I climb to the front"
-  fill(at.gap2, at.drop3, 99, ["sack"]);
+  fill(at.gap2, at.drop3, 8, ["sack", "train/4"]);
   fill(at.drop3, at.gap3, 4, ["steam/6", "train", "siderun/6", "leap", "train", "close"]);
   fill(at.gap3, at.drop4, 99, ["sack"]);
   // "Driver looks down with his coffee in hand / Lifts up two fingers, he understands"
