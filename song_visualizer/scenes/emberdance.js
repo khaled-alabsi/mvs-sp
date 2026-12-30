@@ -257,6 +257,7 @@ export async function buildEmberdance({renderer, song, random}) {
     const count = place + clamp((t - hit.t) / Math.max(0.1, next - hit.t));
     const beatsFrom = (second) => count - garden.lastBeat(second);
     for (const dancer of dancerList) dancer.hide();
+    for (const mesh of garden.hero.meshes) mesh.visible = false;           // the garden's front flower stands behind the camera, or in its way
     const covers = showFilms(t);
     facts = {view: "garden", films: covers};
     const petalList = drawBlossom(t);
@@ -307,13 +308,13 @@ export async function buildEmberdance({renderer, song, random}) {
       trailSparks(showDancer(0, {move: "solo", beats}, t), t, {strength: 1.1});
     } else if (t < BLOSSOM[0]) {
       facts.view = "three";
-      [[-9.5, 24, 1], [9.5, 21, 2], [0, 31, 0]].forEach(([x, z, late], number) => {
-        const seen = showDancer(number, {move: "rise", beats: beatsFrom(THREE_OF_HER[0]) + 2 - late, x, z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.16}, t);
+      [[-9.5, 24, 1], [9.5, 21, 2], [0, 31, 0]].forEach(([aside, z, late], number) => {
+        const x = aside * (isTall ? 0.52 : 1), seen = showDancer(number, {move: "rise", beats: beatsFrom(THREE_OF_HER[0]) + 2 - late, x, z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.16}, t);
         trailSparks(seen, t, {strength: 0.7});
       });
     } else {
       facts.view = "blossom";
-      const here = smooth(0.8, 3.4, t - BLOSSOM[0]);
+      const here = smooth(2.2, 4.4, t - BLOSSOM[0]);              // once the petals lie down
       // the farthest first, so that a nearer one covers it
       petalList.sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z)).forEach(({x, z, number}, order) => {
         showDancer(order, {move: number % 2 ? "arms" : "rise", beats: beatsFrom(BLOSSOM[0]) + number, x, z, metres: 7, lift: 0.7, mirror: 0, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t);

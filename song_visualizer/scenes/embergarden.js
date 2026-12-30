@@ -331,7 +331,7 @@ export function buildEmbergarden({renderer, song, random, dance = null}) {
   const dummy = new THREE.Object3D();
   let leafSpots = [];
   let nowFacts = {};
-  dance?.join({scene, camera, isTall, motes, flame, shared, rings: ground.uniforms.rings.value, beatAt, lean, pulse, lastBeat});
+  dance?.join({scene, camera, isTall, motes, flame, hero, shared, rings: ground.uniforms.rings.value, beatAt, lean, pulse, lastBeat});
 
   function plantGarden(list, {t, grow, steps, extra = [], clear = true}) {
     for (const proto of protos) {
