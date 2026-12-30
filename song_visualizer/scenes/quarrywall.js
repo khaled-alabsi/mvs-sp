@@ -4,7 +4,7 @@
 // and the rows of fire bowls on the terraces of the quarry, where the light climbs from the deep sounds in the middle.
 import {buildCutter, buildFilm, loadPictures} from "../kit/sportfilm-film.js";
 import {loadScenes} from "../kit/sportfilm-scene.js";
-import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar, showStare} from "../kit/sportfilm-shots.js";
+import {buildShow, findTurns, showAway, showFace, showFront, showLane, showOnce, showRoar} from "../kit/sportfilm-shots.js";
 import {ATHLETE_DICT, PLACE_LIST} from "../kit/quarrywall-pictures.js";
 import {SCENE_DICT} from "../kit/quarrywall-scenes.js";
 
@@ -15,8 +15,16 @@ const {lane: terraces} = showLane({place: "terraces-dark", lit: "terraces-lights
                                           tall: [{rest: [0.5, 0.5, 1], push: 0.12}, {rest: [0.5, 0.52, 1.3], push: 0.14, roll: 0.02}]}});
 const SHOT_DICT = {
   track, terraces, rush: {...rush, way: 0.8}, floor,
-  run: showFront("h3-run"),
-  away: showAway("h3-away"),
+  run: showFront("h3-run", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
+  away: showAway("h3-away", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
+  side: showFront("h3-side-run", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
+  water: showFront("h3-water", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}, dust: 0.6}),
+  crawl: showFront("h3-crawl", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}, dust: 0.5}),
+  clap: showOnce("h3-clap", 0.1, 2.8, {isTopHeld: true, isSoft: false, dust: 0.5, lampFlash: 0.4}),
+  log: showOnce("h3-log", 0.1, 3.4, {isSoft: false, dust: 0.5}),
+  // "Can you stand? I can stand! Can you walk? I can walk!"
+  stand: showOnce("h3-stand", 0.1, 4.6),
+  walk: showOnce("h3-walk", 0.1, 4.6, {isSoft: false}),
   // he sits at the wall with his head in his hands, then he looks up
   down: showOnce("h3-sit", 0, 1.9, {shake: 0.001, fog: 0.15}),
   looking: showOnce("h3-sit", 1.9, 4.6, {shake: 0.002, fog: 0.15}),
@@ -26,8 +34,7 @@ const SHOT_DICT = {
   // their run gets slow, and the camera flies all the way round them
   circle: showOnce("h3-circle", 0.1, 3.7, {isTopHeld: true, isSoft: false, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
-  facerage: showStare("h3-face"),
-  roaring: showRoar("h3-shout"),
+  roaring: showRoar("h3-shout", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
   winning: showOnce("h3-top", 0, 4.7, {tallScene: "h3-top-tall", isTopHeld: true, shake: 0.003, lamp: 0.5, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
 };
 
@@ -42,26 +49,26 @@ export async function buildQuarrywall({renderer, song}) {
   // two hands that clap, then a bouncing bass guitar: too quiet for the lamps, so he sits at the wall and looks up
   fill(0, at.bass, 99, ["down"]);
   fill(at.bass, at.full, 99, ["looking"]);
-  fill(at.full, at.verse1, 4, ["rush", "terraces", "facealive", "track:1", "rush:1", "terraces:1"]);
+  fill(at.full, at.verse1, 4, ["rush", "terraces", "facealive", "track:1", "crawl/8"]);
   // "You're sitting there with your head in your hands"
-  fill(at.verse1, at.hey1, 4, ["down", "track", "looking", "terraces"]);
+  fill(at.verse1, at.hey1, 4, ["down/6", "track", "crawl/8"]);
   // "Hey, you! Take my hand!"
-  fill(at.hey1, at.chorus1, 5, ["hand", "pulling"]);
-  fill(at.chorus1, at.riff, 4, ["over", "track", "run", "terraces", "roaring", "rush", "away", "terraces:1"]);
-  fill(at.riff, at.verse2, 4, ["track:0", "run"]);
+  fill(at.hey1, at.chorus1, 4, ["hand", "pulling/5"]);
+  fill(at.chorus1, at.riff, 4, ["over", "track", "run", "terraces", "clap", "rush", "water", "terraces:1"]);
+  fill(at.riff, at.verse2, 4, ["track:0", "side"]);
   // "I got it once from a friend of mine"
-  fill(at.verse2, at.hey2, 5, ["facealive", "away", "circle/6"]);
-  fill(at.hey2, at.chorus2, 5, ["hand", "pulling"]);
-  fill(at.chorus2, at.solo, 4, ["over", "terraces", "run", "rush", "roaring", "track", "away", "terraces:1"]);
+  fill(at.verse2, at.hey2, 5, ["log", "away", "circle/7"]);
+  fill(at.hey2, at.chorus2, 4, ["hand", "pulling/5"]);
+  fill(at.chorus2, at.solo, 4, ["roaring", "terraces", "side", "rush", "clap", "track", "water", "terraces:1"]);
   // the two guitars answer each other: the fires play them
-  fill(at.solo, at.calm, 4, ["track:0", "terraces:0", "run", "track:1", "terraces:1", "away", "rush"]);
-  fill(at.calm, at.high, 5, ["looking", "hand"]);
-  fill(at.high, at.stand, 3, ["pulling", "terraces:2", "over", "rush:1", "run", "track:1", "away", "terraces:0"]);
+  fill(at.solo, at.calm, 4, ["track:0", "log", "terraces:0", "run", "track:1", "crawl", "rush"]);
+  fill(at.calm, at.high, 6, ["walk", "hand/7"]);
+  fill(at.high, at.stand, 3, ["clap", "terraces:2", "log", "rush:1", "side", "track:1", "away", "terraces:0"]);
   // "Can you stand? I can stand! Can you walk? I can walk!", only drums and voice, then "Watch me run!"
-  fill(at.stand, at.go, 6, ["facealive", "facerage"]);
-  fill(at.go, at.chorus3, 99, ["rush:0"]);
-  fill(at.chorus3, at.last, 3, ["run:0", "terraces", "roaring", "track", "away", "rush"]);
-  fill(at.last, at.out, 2, ["terraces", "run", "rush", "roaring", "track", "away"]);
+  fill(at.stand, at.go, 6, ["stand", "walk/7"]);
+  fill(at.go, at.chorus3, 99, ["run"]);
+  fill(at.chorus3, at.last, 3, ["roaring", "terraces", "water", "track", "away/4", "rush/5"]);
+  fill(at.last, at.out, 2, ["terraces", "roaring", "rush", "circle/6", "track", "terraces/3"]);
   // both are over the last wall
   fill(at.out, at.end, 99, ["winning"]);
   fill(at.end, song.seconds + 1, 999, ["floor:0"]);
