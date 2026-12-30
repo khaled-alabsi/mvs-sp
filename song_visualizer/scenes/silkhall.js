@@ -15,22 +15,23 @@ const DANCERS = 40;                       // the most that are seen at once
 const SILKS = 20, SILK_WIDE = 1.15,SILK_TOP = 9.6, SILK_FOOT = 0.35;
 const BEATS_A_BREATH = 4;
 
-// The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
+// The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts. Both ends show her face: a move that turns round while
+// her flying hair hides the head stays there twice as long, and she looks like a dress with a hat
 const MOVE_DICT = {
-  skirt: {clip: "eva-skirt", from: 0.7, to: 1.5, beats: 4, isBack: true},
-  fly: {clip: "eva-skirt", from: 3.5, to: 4.46, beats: 4, isBack: true},
-  leap: {clip: "eva-leap", from: 1.62, to: 2.54, beats: 4, isBack: true},
+  skirt: {clip: "eva-skirt", from: 0.5, to: 2.0, beats: 4, isBack: true},
+  fly: {clip: "eva-skirt", from: 3.33, to: 4.2, beats: 4, isBack: true},
+  leap: {clip: "eva-leap", from: 1.5, to: 2.25, beats: 4, isBack: true},
   low: {clip: "eva-leap", from: 3.5, to: 4.33, beats: 4, isBack: true},
-  spin: {clip: "eva-spin", from: 1.38, to: 2.67, beats: 4, isBack: true},
+  spin: {clip: "eva-spin", from: 1.2, to: 2.75, beats: 4, isBack: true},
   // never after 3.35 s: she kicks high there, and the skirt rises with her leg
-  lift: {clip: "eva-spin", from: 2.04, to: 2.92, beats: 4, isBack: true},
+  lift: {clip: "eva-spin", from: 2.54, to: 3.3, beats: 4, isBack: true},
   sway: {clip: "eva-bow", from: 0.29, to: 1.58, beats: 4, isBack: true},
   bend: {clip: "eva-bow", from: 3.67, to: 4.54, beats: 4, isBack: true},
   crown: {clip: "eva-crown", from: 2.92, to: 4.08, beats: 4, isBack: true},
-  turn: {clip: "eva-crown", from: 1.38, to: 2.46, beats: 4, isBack: true},
+  turn: {clip: "eva-crown", from: 1.85, to: 2.65,beats: 4, isBack: true},
   wide: {clip: "eva-close", from: 1.29, to: 3.5, beats: 4},                    // the only one that comes back to its own beginning
   face: {clip: "eva-close", from: 2.92, to: 3.62, beats: 4, isBack: true},
-  float: {clip: "eva-float", from: 1.5, to: 2.83, beats: 4, isBack: true},
+  float: {clip: "eva-float", from: 1.46, to: 2.25,beats: 4, isBack: true},
   drift: {clip: "eva-float", from: 2.92, to: 4.08, beats: 4, isBack: true},
   swing: {clip: "eva-swing", from: 0.7, to: 1.7, beats: 4, isBack: true},
   sweep: {clip: "eva-swing", from: 2.58, to: 3.88, beats: 4, isBack: true},
@@ -277,12 +278,12 @@ const PART_LIST = [
     {eye: "whole", beats: 4, lay: () => one({move: "skirt"})},
     {eye: "crowd", beats: 8, lay: ({isTall}) => buildCrowd(isTall, (rank) => ({move: "fly", late: rank * 0.5}))}]},
   {from: 296, colours: "dawn", air: 0.35, shots: [{eye: "near", lay: () => one({move: "face", pace: 0.5, isSoft: true})}]},
-  {from: 304, colours: "dawn", air: (beat) => 0.6 * (1 - smooth(6, 13, beat)), shots: [{eye: "far", beats: 99, lay: () => one({move: "sway", pace: 0.5, isSoft: true, body: 0.9})}]},
+  {from: 304, colours: "dawn", air: (beat) => 0.6 * (1 - smooth(6, 13, beat)), shots: [{eye: "far", beats: 99, lay: () => one({move: "wide", pace: 0.5, isSoft: true, body: 0.9})}]},
 ];
 
 // `parts.study` names one circle of kit/foldworld-circles.js: the world in the bubble is then seen alone
 // The bubble with a world in it, in beats of the song: she breathes it out, it floats to the camera, one is inside, and it bursts on the first beat of the guitar solo
-const BUBBLE = {born: 185.5, inside: 190, burst: 208, gone: 209.2}, MOUTH = new THREE.Vector3(0.02, 1.50, 0.34);
+const BUBBLE = {born: 185.5, inside: 190, burst: 208, gone: 209.2}, MOUTH = new THREE.Vector3(0.185, 1.485, 0.10);
 
 function showBubble(dive, camera, t, beat, glow) {
   if (beat < BUBBLE.born || beat >= BUBBLE.gone) return dive.hide();

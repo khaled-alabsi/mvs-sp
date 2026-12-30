@@ -352,7 +352,9 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                ("echocanyon", "a dancing video, a woman in cobalt blue, rust red and chalk white clothes dances on the beat in a deep sandstone canyon at night; the grooves of the rock glow and play "
                               "the song, larger echoes of her swallow the smaller ones, and in the breakdown she is made of falling sand"),
                ("giantrecord", "a dancing video, a woman in emerald, raspberry and saffron disco clothes dances as small as a finger on a giant turning record in a seventies living room; the grooves stand "
-                               "up as rings that play the song, in the quiet part she is made of small mirrors, and the camera flies through the mirror ball over her and the mirror balls without end in it"))
+                               "up as rings that play the song, in the quiet part she is made of small mirrors, and the camera flies through the mirror ball over her and the mirror balls without end in it"),
+               ("silkhall", "a dancing video, a woman in midnight blue, plum and sea green silk dances on the beat in a high hall full of low sun; long hanging lengths of silk billow as loud as the "
+                            "song sings, in the breakdown she is made of silk threads and breathes out a bubble with a world inside, and at the end the silk flies in a ring round a crowd of her"))
 # wide, and tall for a short video, then each at half its width and height for a quick look; the first is the default
 SIZE_LIST = ("1920x1080", "1080x1920", "960x540", "540x960")
 SHORT_MOST_S = 179.5                                          # where `render_visualizer.mjs` ends a tall video

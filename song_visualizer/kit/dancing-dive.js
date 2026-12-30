@@ -42,8 +42,11 @@ export function buildDive(parent, parts, look, {order = 50, tiles = 9} = {}) {
           if (film > 0.0) {
             // a soap bubble: clear in its middle, so that one sees through it, its colours in bands at the rim, and the light of a window on it
             float round_ = atan(off.y, off.x), thick_ = 1.1 * far * far + 0.35 * sin(round_ * 2.0 + turn * 1.3) + 0.25 * sin(off.y * 5.0 - turn * 2.0);
-            vec2 pane = abs(off - vec2(-0.42, 0.44));
-            float window_ = smoothstep(0.17, 0.14, pane.x) * smoothstep(0.20, 0.17, pane.y) * smoothstep(0.008, 0.022, pane.x) * smoothstep(0.008, 0.022, pane.y);
+            // a tall window with a round top, bent along the skin. Four square panes would be the mark of a software company
+            vec2 pane = off - vec2(-0.44, 0.40);
+            pane.x += 0.75 * pane.y * pane.y - 0.42 * pane.y;
+            float frame_ = smoothstep(0.012, 0.0, max(abs(pane.x) - 0.09, -0.24 - pane.y)) * smoothstep(0.012, 0.0, length(vec2(pane.x, max(0.0, pane.y - 0.08))) - 0.09);
+            float window_ = frame_ * smoothstep(0.004, 0.012, abs(pane.x)) * smoothstep(0.004, 0.012, abs(fract((pane.y + 0.24) / 0.107 + 0.5) - 0.5) * 0.107);
             float held = cover * (1.0 - film * (1.0 - smoothstep(0.15, 0.95, far)) * 0.55);
             colour += (soapOf(thick_) * (0.10 + 0.95 * pow(far, 6.0)) * (light + 0.35) + light * window_ * 0.9 + edge * 0.8 * pow(far, 24.0)) * film;
             cover = held;
