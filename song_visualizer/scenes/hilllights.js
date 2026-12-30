@@ -46,7 +46,7 @@ export async function buildHilllights({renderer, song}) {
   const at = findTurns(cutter, {rise: 15.2, drop1: 30.41, gap1: 41.8, drop2: 45.6, verse1: 57.0, one: 60.81, low: 64.61, drop3: 76.01, gap2: 87.41, drop4: 91.21, verse2: 102.62, ring: 117.82, alone: 125.41, wake: 131.12, drop5: 136.81, gap3: 148.22, drop6: 152.02, gap4: 163.42,
     drop7: 167.22, end: 174.82});
   // "Friday night and the phone lies still, lights of the party up on the hill"
-  fill(0, at.rise, 8, ["gate", "sitting/11", "phone/7", "hill/7"]);
+  fill(0, at.rise, 8, ["gate", "sitting/13", "phone/5", "hill/7"]);
   // "Or load up the bar and get lost between"
   fill(at.rise, at.drop1, 8, ["rising", "hill:1", "load", "facerage/9"]);
   fill(at.drop1, at.gap1, 4, ["deadlift/6", "hill", "carry/6", "hill", "press/5"]);
