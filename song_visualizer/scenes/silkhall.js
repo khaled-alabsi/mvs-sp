@@ -18,14 +18,14 @@ const BEATS_A_BREATH = 4;
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts. Both ends show her face: a move that turns round while
 // her flying hair hides the head stays there twice as long, and she looks like a dress with a hat
 const MOVE_DICT = {
-  skirt: {clip: "eva-skirt", from: 0.5, to: 2.0, beats: 4, isBack: true},
-  fly: {clip: "eva-skirt", from: 3.33, to: 4.2, beats: 4, isBack: true},
+  skirt: {clip: "eva-skirt", from: 0.79, to: 2.0, beats: 4, isBack: true},       // never before 0.75 s: her raised knee parts the skirt there
+  fly: {clip: "eva-skirt", from: 3.65, to: 4.45, beats: 4, isBack: true},        // before 3.6 s the skirt flies above her knees
   leap: {clip: "eva-leap", from: 1.5, to: 2.25, beats: 4, isBack: true},
   low: {clip: "eva-leap", from: 3.5, to: 4.33, beats: 4, isBack: true},
   spin: {clip: "eva-spin", from: 1.2, to: 2.75, beats: 4, isBack: true},
   // never after 3.35 s: she kicks high there, and the skirt rises with her leg
   lift: {clip: "eva-spin", from: 2.54, to: 3.3, beats: 4, isBack: true},
-  sway: {clip: "eva-bow", from: 0.29, to: 1.58, beats: 4, isBack: true},
+  sway: {clip: "eva-bow", from: 2.5, to: 3.6, beats: 4, isBack: true},          // her hands open before her face. Before 1.8 s she hangs bent over, and one sees no head
   bend: {clip: "eva-bow", from: 3.67, to: 4.54, beats: 4, isBack: true},
   crown: {clip: "eva-crown", from: 2.92, to: 4.08, beats: 4, isBack: true},
   turn: {clip: "eva-crown", from: 1.85, to: 2.65,beats: 4, isBack: true},
@@ -209,7 +209,7 @@ const THREADS = {pace: 0.25, isSoft: true, left: [1.5, 0.95, 0.70], right: [0.75
 
 // One more dancer with every four beats, on the other side each time
 const stepIn = (beat, isTall, moveList) => {
-  const placeList = [[0, 0], [-1, -0.5], [1, -0.5], [-0.5, -1.6], [0.5, -1.6]], gap = isTall ? 0.72 : 1.35;
+  const placeList = [[0, 0], [-1, -0.5], [1, -0.5], [-0.5, -1.6], [0.5, -1.6]], gap = isTall ? 0.95 : 2.1;
   return placeList.map(([x, z], number) => {
     const age = beat - number * 4 + 4;
     return {x: x * gap, z, move: moveList[number], body: smooth(0, 2.5, age), rim: smooth(0, 1.5, age), whole: smooth(0, 1.2, age), isTurned: number % 2 === 1};
@@ -253,7 +253,7 @@ const PART_LIST = [
     {eye: "whole", lay: () => one({move: "turn"})}]},
   {from: 112, colours: "noon", air: 1.1, shots: [
     {eye: "round", lay: ({isTall}) => row(3, isTall ? 0.95 : 1.7, (number) => ({move: "spin", late: number * 0.5}))},
-    {eye: "wide", lay: ({isTall}) => file(6, (number) => ({move: "bend", x: number % 2 ? 0.6 : -0.6, isTurned: number % 2 === 1}))},
+    {eye: "wide", lay: ({isTall}) => file(6, (number) => ({move: "bend", x: (number % 2 ? 1 : -1) * (isTall ? 0.62 : 0.95 + 1.0 * Math.floor(number / 2)), isTurned: number % 2 === 1}))},
     {eye: "low", lay: ({colours}) => [...trail(7, 0.24, colours, {move: "skirt"}), ...one({move: "skirt"})]}]},
   {from: 136, colours: "rose", air: 0.45, shots: [{eye: "near", lay: () => one({move: "crown", pace: 0.5, isSoft: true})}]},
   {from: 144, colours: "rose", air: 1.2, shots: [
@@ -309,7 +309,7 @@ export async function buildSilkhall(parts) {
   buildFloor(stage.scene, lights, stonePicture);
   buildSilk(stage.scene, lights);
   buildBeams(stage.scene, lights);
-  const motes = buildMotes(stage.scene, lights), footShade = buildFootShade(stage.scene, DANCERS), name = buildGroundName(stage.scene, {colour: "#4a2c1c"});
+  const motes = buildMotes(stage.scene, lights), footShade = buildFootShade(stage.scene, DANCERS), name = buildGroundName(stage.scene, {colour: "#ffe9c8", z: 0.55});
   const dancerList = Array.from({length: DANCERS}, () => buildDancer(stage.scene)), dive = buildDive(stage.scene, parts, readBubbleWorld(renderer));
   const beatList = song.buildPulse().map((beat) => beat.t);
   const {isTall} = stage;
