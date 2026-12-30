@@ -32,7 +32,8 @@ const keyed = (list, t) => {
   return mix(list[at][1], list[at + 1][1], clamp((t - list[at][0]) / (list[at + 1][0] - list[at][0])));
 };
 
-export function buildEmbergarden({renderer, song, random}) {
+// `dance`: another scene that uses the garden as its stage (emberdance.js). It gives its own `views` and camera, draws into the garden at every moment, and no event takes place
+export function buildEmbergarden({renderer, song, random, dance = null}) {
   const stage = buildStage(renderer, {fov: 45, glow: 0.45, glowRadius: 0.55, glowFrom: 0.85, tallWider: 1.45, contrast: 0.12});
   const {scene, camera, isTall} = stage;
   const size = renderer.getSize(new THREE.Vector2());
@@ -60,6 +61,7 @@ export function buildEmbergarden({renderer, song, random}) {
   const order = ["bloom", "river", "sky"];
   for (let place = order.length - 1; place > 0; place -= 1) { const other = Math.floor(random() * (place + 1)); [order[place], order[other]] = [order[other], order[place]]; }
   const events = peaks.map((peak, place) => ({name: order[place], from: peak - 1.2, to: peak + 10.6}));
+  if (dance) events.length = 0;
   const eventAt = (t) => events.find((event) => t >= event.from && t < event.to);
 
   // ---------- light ----------
@@ -269,7 +271,7 @@ export function buildEmbergarden({renderer, song, random}) {
   const guestsInAir = random() < 0.5 ? ["moth", "hummingbird"] : ["hummingbird", "moth"];
   const heroY = groundAt(HERO.x, HERO.z);
   // each: [from, to, name]; the events lie over them
-  const views = [[0, 9.3, "hero"], [9.3, 20.6, "ground"], [20.6, 29, "smoke"], [29, 36.4, "water"], [36.4, 44, "house"], [44, 62, "stem"], [62, 70, "petal"],
+  const views = dance?.views ?? [[0, 9.3, "hero"], [9.3, 20.6, "ground"], [20.6, 29, "smoke"], [29, 36.4, "water"], [36.4, 44, "house"], [44, 62, "stem"], [62, 70, "petal"],
                  [70, 80.5, "valley"], [80.5, 90.8, "reeds"], [90.8, 95.1, "bud"], [95.1, 105, "between"], [105, 121, "upward"], [121, 128, "trunk"], [128, 140, "petal2"],
                  [140, 148.5, "crown"], [148.5, 157.5, "mirror"], [157.5, 165, "whole"], [165, 173.3, "label"], [173.3, 180.01, "last"]];
   const smokeSpans = [[12.5, 20.6, V(-3, 16.5, 40), 4.2], [21, 29, V(14, 23, 26), 7.5], [29, 36.4, isTall ? V(-2, 14.5, 9) : V(-5.5, 11.6, 9),isTall ? 3.6 : 3.0], [71, 90, isTall ? V(-5, 25, 2) : V(-17, 18, 6), isTall ? 5.5 : 6.5], [157.5, 172, V(17, 23, 34), 7.5]];
@@ -329,6 +331,7 @@ export function buildEmbergarden({renderer, song, random}) {
   const dummy = new THREE.Object3D();
   let leafSpots = [];
   let nowFacts = {};
+  dance?.join({scene, camera, isTall, motes, flame, shared, rings: ground.uniforms.rings.value, beatAt, lean, pulse, lastBeat});
 
   function plantGarden(list, {t, grow, steps, extra = [], clear = true}) {
     for (const proto of protos) {
@@ -714,7 +717,12 @@ export function buildEmbergarden({renderer, song, random}) {
         growTree(t, treeGrow, treeScale);
         drawSky(t, event, extra);
       } else {
-        growClimber(t, from, to, name);
+        if (dance) {
+          const {eye: at, aim: to_, fov} = dance.findCamera(t);
+          setView(at, at, to_, to_, 0, fov, 1);
+        } else {
+          growClimber(t, from, to, name);
+        }
         growTree(t, treeGrow, treeScale);
       }
       if (morning > 0.01) {
@@ -843,6 +851,7 @@ export function buildEmbergarden({renderer, song, random}) {
     paint(clouds.material.uniforms.tint.value, "horizon", t).multiplyScalar(1.6);
 
     camera.updateMatrixWorld();
+    dance?.draw(t);
     const fov = isTall ? Math.min(95, camera.fov * 1.45) : camera.fov;
     motes.finish(size.y / (2 * Math.tan(fov * Math.PI / 360)));
     shared.sunSeen.value.copy(shared.sunWay.value).transformDirection(camera.matrixWorldInverse);
