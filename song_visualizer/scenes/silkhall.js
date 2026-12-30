@@ -17,23 +17,25 @@ const BEATS_A_BREATH = 4;
 
 // The moves: the seconds of a clip in which one begins and ends, and the beats of the song it lasts
 const MOVE_DICT = {
-  skirt: {clip: "eva-skirt", from: 0.4, to: 2.4, beats: 4},
-  fly: {clip: "eva-skirt", from: 2.5, to: 4.3, beats: 4},
-  leap: {clip: "eva-leap", from: 0.12, to: 0.83, beats: 4, isBack: true},
-  low: {clip: "eva-leap", from: 2.38, to: 3.12, beats: 4, isBack: true},
-  spin: {clip: "eva-spin", from: 0.4, to: 2.4, beats: 4},
-  lift: {clip: "eva-spin", from: 2.5, to: 4.3, beats: 4},
-  sway: {clip: "eva-bow", from: 0.17, to: 0.96, beats: 4, isBack: true},
-  bend: {clip: "eva-bow", from: 2.25, to: 2.79, beats: 4, isBack: true},
-  crown: {clip: "eva-crown", from: 0.17, to: 0.96, beats: 4, isBack: true},
-  turn: {clip: "eva-crown", from: 2.0, to: 4.0, beats: 4},
-  wide: {clip: "eva-close", from: 0.67, to: 2.38, beats: 4},
-  face: {clip: "eva-close", from: 2.75, to: 3.38, beats: 2},
-  float: {clip: "eva-float", from: 0.4, to: 1.4, beats: 4, isBack: true},
-  drift: {clip: "eva-float", from: 2.5, to: 3.5, beats: 4, isBack: true},
-  swing: {clip: "eva-swing", from: 0.4, to: 1.4, beats: 4, isBack: true},
-  sweep: {clip: "eva-swing", from: 2.5, to: 3.5, beats: 4, isBack: true},
-  solo: {clip: "eva-solo", from: 0, to: 13.6, beats: 24},                      // the long solo, filmed in one take
+  skirt: {clip: "eva-skirt", from: 0.7, to: 1.5, beats: 4, isBack: true},
+  fly: {clip: "eva-skirt", from: 3.5, to: 4.46, beats: 4, isBack: true},
+  leap: {clip: "eva-leap", from: 1.62, to: 2.54, beats: 4, isBack: true},
+  low: {clip: "eva-leap", from: 3.5, to: 4.33, beats: 4, isBack: true},
+  spin: {clip: "eva-spin", from: 1.38, to: 2.67, beats: 4, isBack: true},
+  // never after 3.35 s: she kicks high there, and the skirt rises with her leg
+  lift: {clip: "eva-spin", from: 2.04, to: 2.92, beats: 4, isBack: true},
+  sway: {clip: "eva-bow", from: 0.29, to: 1.58, beats: 4, isBack: true},
+  bend: {clip: "eva-bow", from: 3.67, to: 4.54, beats: 4, isBack: true},
+  crown: {clip: "eva-crown", from: 2.92, to: 4.08, beats: 4, isBack: true},
+  turn: {clip: "eva-crown", from: 1.38, to: 2.46, beats: 4, isBack: true},
+  wide: {clip: "eva-close", from: 1.29, to: 3.5, beats: 4},                    // the only one that comes back to its own beginning
+  face: {clip: "eva-close", from: 2.92, to: 3.62, beats: 4, isBack: true},
+  float: {clip: "eva-float", from: 1.5, to: 2.83, beats: 4, isBack: true},
+  drift: {clip: "eva-float", from: 2.92, to: 4.08, beats: 4, isBack: true},
+  swing: {clip: "eva-swing", from: 0.7, to: 1.7, beats: 4, isBack: true},
+  sweep: {clip: "eva-swing", from: 2.58, to: 3.88, beats: 4, isBack: true},
+  solo: {clip: "eva-solo", from: 0.26, to: 13.32, beats: 24,                   // the long solo, filmed in one take: [beat, second of the clip] for each strong point
+         onBeat: [[0.5, 0.54], [1.5, 1.00], [3, 1.75], [4, 2.38], [5, 2.83], [6.5, 3.62], [8, 4.33], [10.5, 5.88], [12, 6.71], [13, 7.25], [15, 8.25], [20, 11.08], [22, 12.12], [23, 12.75]]},
 };
 
 // `sun`: the low light from the left, `sky`: the light from the right, `low`, `high`: the silk from the middle of the hall to its sides
