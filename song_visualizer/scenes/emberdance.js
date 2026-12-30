@@ -19,7 +19,7 @@ const MOVE_DICT = {
   rise: {clip: "eva-rise", from: 0.1, to: 4.9, beats: 8, isBack: true},
   arms: {clip: "eva-arms", from: 0.1, to: 4.9, beats: 8, isBack: true},
   cloth: {clip: "eva-cloth", from: 0.1, to: 4.9, beats: 8, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 12.9, beats: 20},
+  solo: {clip: "eva-solo", from: 0.1, to: 12.1, beats: 20},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
