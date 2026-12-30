@@ -164,6 +164,9 @@ export async function buildEmberdance({renderer, song, random}) {
       const age = hash(number + 3) * seconds, place = (seen.second - age * pace) * 8, before = clamp(Math.floor(place), 0, track.length - 1), after = Math.min(track.length - 1, before + 1);
       if (place < 0) continue;
       const side = number % 2 * 2, share = place - before;
+      // no arm moves so far in an eighth of a second: the outermost point went over from the hand to her hair or her coat, and between the two nothing flew
+      const jump = Math.hypot((track[after][side] - track[before][side]) * wide, (track[after][side + 1] - track[before][side + 1]) * seen.high) / seen.high;
+      if (jump > 0.12) continue;
       const x = mix(track[before][side], track[after][side], share), y = mix(track[before][side + 1], track[after][side + 1], share);
       const spread = 0.10 + age * 0.42, out = ((seen.isTurned ? 1 - x : x) - 0.5) * wide + (hash(number + 11) - 0.5) * spread;
       const up = WATER + (y - foot) * seen.high + seen.lift + (hash(number + 17) - 0.5) * spread - age * age * 0.28 + Math.sin(t * 1.3 + number) * 0.05;
