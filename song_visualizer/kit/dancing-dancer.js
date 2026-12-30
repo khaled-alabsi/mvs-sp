@@ -37,10 +37,10 @@ export function findMoveTime({from, to, beats: long, isBack = false, onBeat = nu
 }
 
 // How high the clip's whole frame stands in the place and which share of it lies below her shoes, so that she is `metres` tall in every clip.
-// The packer measured both; a move from a near view, which ends above her shoes, names its own `high` and `foot`.
+// The packer measured both; a move from a near view, which ends above her shoes, names its own `tall` (or `high`) and `foot`.
 // `foot` is a list for a clip measured at every half second: she steps to the camera and away from it, and her shoes stay on the floor.
 export function findMoveSize(move, clip, metres = 1.75) {
-  return {high: move.high ?? metres / (clip.tall ?? 0.72), foot: move.foot ?? clip.feet ?? clip.foot ?? 0.07};
+  return {high: move.high ?? metres / (move.tall ?? clip.tall ?? 0.72), foot: move.foot ?? clip.feet ?? clip.foot ?? 0.07};
 }
 
 const FEET_SECONDS = 0.5;           // of the clip, between two values of such a list; the same in find_dance_loops.py

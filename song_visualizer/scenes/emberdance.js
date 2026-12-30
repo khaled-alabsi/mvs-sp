@@ -16,9 +16,11 @@ const DANCERS = 9, RINGS = 7, PETALS = 8;
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats of the song it lasts
 const MOVE_DICT = {
-  rise: {clip: "eva-rise", from: 0.1, to: 3.8, beats: 8, isBack: true},   // after 3.8 s she turns her back to us
-  arms: {clip: "eva-arms", from: 0.1, to: 4.9, beats: 8, isBack: true},
-  cloth: {clip: "eva-cloth", from: 0.1, to: 4.9, beats: 8, isBack: true},
+  // twelve beats are four seconds there and four back, about the pace she was filmed at
+  rise: {clip: "eva-rise", from: 0.1, to: 3.8, beats: 12, isBack: true},  // after 3.8 s she turns her back to us
+  // the camera of this clip looks up by a fourteenth of the picture from 2.5 s on, and her shoes sink below its edge
+  arms: {clip: "eva-arms", from: 0.1, to: 4.9, beats: 12, isBack: true, tall: 0.793, foot: [0.020, 0.020, 0.020, 0.017, 0.013, 0.006, -0.001, -0.017, -0.033, -0.045, -0.053]},
+  cloth: {clip: "eva-cloth", from: 0.1, to: 4.9, beats: 14, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 12.1, beats: 20},
 };
 
