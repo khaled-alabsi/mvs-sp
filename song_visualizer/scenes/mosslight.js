@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
-import {buildDreamStage, buildSlowBeat} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {HAND_DICT} from "../kit/mosslight-hands.js";
 import {buildFerns, buildLamps, buildMushrooms, buildShadowTree} from "../kit/mosslight-plants.js";
@@ -36,7 +36,11 @@ const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.verse1 + 6, "teal"], 
 const MOVE_DICT = {
   arms: {clip: "eva-arms", from: 0.1, to: 4.8, beats: 14, isBack: true},
   side: {clip: "eva-side", from: 0.1, to: 4.8, beats: 14, isBack: true},
-  near: {clip: "eva-near", from: 0.1, to: 3.4, beats: 12, isBack: true},
+  root: {clip: "eva-root", from: 0.1, to: 4.9, beats: 16, isBack: true},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  round: {clip: "eva-round", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  branch: {clip: "eva-branch", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 11, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
 };
 
@@ -49,17 +53,17 @@ const DANCERS = 13, TALL = 7.5, HANGING = 170, SPIRAL = 96;
 const SHOT_LIST = [
   {from: 0, eye: [[-7, 3.0, 23], [-1, 3.8, 20]], aim: [[4, 7, -12], [0, 6, -12]], fov: 48},
   {from: AT.verse1, eye: [[10, 3.6, 21], [3, 3.6, 16]], aim: [[0, 4.4, -2], [0, 3.6, 0]], fov: 44, back: 0.95},
-  {from: AT.deep, eye: [[-8, 3.0, 13], [-1, 3.8, 14]], aim: [[0, 3.8, 0], [0, 3.8, 0]], fov: 44, back: 0.82},
+  {from: AT.deep, near: [-0.40, -0.04]},
   {from: AT.chorus1, eye: [[-15, 7, 15], [-7, 5, 19]], aim: [[0, 4.6, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.8, 0]], fov: 46, back: 0.85},
   {from: AT.shadow, eye: [[-3, 3.0, 19], [1, 3.4, 22]], aim: [[0, 4.4, 0], [0, 7.6, -4]], fov: 48},
   {from: AT.grow, eye: [[5, 3.0, 23], [-3, 3.2, 24]], aim: [[0, 9.5, -5], [0, 12.0, -6]], fov: 58},
   {from: AT.chorus2, eye: [[-12, 5, 20], [-3, 6, 23]], aim: [[0, 10, -6], [0, 11, -6]], fov: 58},
-  {from: AT.gate, eye: [[4, 3.2, 14], [1, 4.4, 13]], aim: [[0, 4.2, 0], [0, 4.4, 0]], fov: 44, back: 0.82},
+  {from: AT.gate, near: [0.36, 0.0]},
   {from: AT.solo - 1, to: AT.three, turn: [0.62, -0.62], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.4, -2], [0, 4.6, -2]], fov: 48, back: 1.1},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
-  {from: AT.stone, eye: [[-10, 3.4, 15], [-3, 3.8, 17]], aim: [[0, 3.8, -1], [0, 4.0, -2]], fov: 46, back: 0.95},
+  {from: AT.stone, near: [-0.44, -0.10]},
   {from: AT.last},
   {from: AT.out, eye: [[-4, 3.6, 19], [-2, 4.0, 14]], aim: [[4, 6.4, -12], [7.2, 8.0, -12]], fov: 40},
 ];
@@ -113,6 +117,7 @@ export async function buildMosslight({renderer, song, study = null}) {
       const up = smooth(0, 0.42, share), way = -0.2 + share * 1.0, far = mix(18, 9, up) * (isTall ? 1.1 : 1), high = mix(4, 25, up) * (isTall ? 1.25 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
     }
+    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.1, 0), fov: shot.fov};
@@ -195,10 +200,10 @@ export async function buildMosslight({renderer, song, study = null}) {
     if (t < AT.deep) { facts.view = "first"; dance("arms", 8, {body: mix(0.2, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "deep"; dance("near", AT.deep); }
     else if (t < AT.high) { facts.view = "amber"; dance("side", AT.chorus1); }
-    else if (t < AT.shadow) { facts.view = "high"; dance("arms", AT.high); }
-    else if (t < AT.chorus2) { facts.view = "shadow"; dance("side", AT.shadow, {glow: 1.1}); }
+    else if (t < AT.shadow) { facts.view = "high"; dance("still", AT.high); }
+    else if (t < AT.chorus2) { facts.view = "shadow"; dance(t < AT.grow ? "root" : "side", t < AT.grow ? AT.shadow : AT.grow, {glow: 1.1}); }
     else if (t < AT.gate) { facts.view = "tree"; dance("arms", AT.chorus2); }
-    else if (t < AT.solo - 1) { facts.view = "gate"; dance("near", AT.gate); }
+    else if (t < AT.solo - 1) { facts.view = "gate"; dance("round", AT.gate); }
     else if (t < AT.three) {
       facts.view = "solo";
       dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.three - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
@@ -208,7 +213,7 @@ export async function buildMosslight({renderer, song, study = null}) {
         const seen = dreamStage.showDancer(number, {move: "arms", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
-    } else if (t < AT.last) { facts.view = "hush"; dance(t < AT.stone ? "arms" : "side", t < AT.stone ? AT.breath : AT.stone, {body: t < AT.stone ? 0.35 : mix(0.4, 1, smooth(AT.stone, AT.stone + 6, t))}, 0.3); }
+    } else if (t < AT.last) { facts.view = "hush"; dance(t < AT.stone ? "root" : "branch",t < AT.stone ? AT.breath : AT.stone, {body: t < AT.stone ? 0.35 : mix(0.4, 1, smooth(AT.stone, AT.stone + 6, t))}, 0.3); }
     else if (t < AT.out) {
       // the lanes of the year rings carry her: one in the middle, four on an inner ring, eight on an outer one, and the two rings turn against each other
       facts.view = "rings";
@@ -218,9 +223,9 @@ export async function buildMosslight({renderer, song, study = null}) {
         spotList.push({number, x: Math.sin(way) * far, z: Math.cos(way) * far, isInner});
       }
       spotList.sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z)).forEach(({number, x, z, isInner}, order) =>
-        dreamStage.showDancer(order + 1, {move: number % 2 ? "arms" : "side", beats: beatsFrom(AT.last) + number, x, z, metres: isInner ? 4.4 : 4.9, mirror: 0.12, whole: here * gone, isTurned: number % 4 > 1, order: 3 + order * 0.03}, t));
-      dance("near", AT.last, {order: 3.2, metres: mix(TALL, 5.6, smooth(1, 5, t - AT.last)), mirror: mix(0.8, 0.15, smooth(1, 5, t - AT.last))}, 0.5);
-    } else { facts.view = "out"; dance("side", AT.out, {x: isTall ? 0.4 : -2.6, z: isTall ? -5 : -2, order: 3}, 0.5); }
+        dreamStage.showDancer(order + 1, {move: number % 2 ? "root" : "side", beats: beatsFrom(AT.last) + number, x, z, metres: isInner ? 4.4 : 4.9, mirror: 0.12, whole: here * gone, isTurned: number % 4 > 1, order: 3 + order * 0.03}, t));
+      dance("still", AT.last,{order: 3.2, metres: mix(TALL, 5.6, smooth(1, 5, t - AT.last)), mirror: mix(0.8, 0.15, smooth(1, 5, t - AT.last))}, 0.5);
+    } else { facts.view = "out"; dance("still", AT.out,{x: isTall ? 0.4 : -2.6, z: isTall ? -5 : -2, order: 3}, 0.5); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,

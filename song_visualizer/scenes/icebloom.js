@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
-import {buildDreamStage, buildSlowBeat} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildArch, buildFlowers, buildIcicles, buildQuills} from "../kit/icebloom-flowers.js";
 import {HAND_DICT} from "../kit/icebloom-hands.js";
@@ -34,9 +34,13 @@ const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.near, "deep"], [AT.ch
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
-  reach: {clip: "eva-reach", from: 0.1, to: 3.8, beats: 11, isBack: true},
-  sink: {clip: "eva-sink", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  near: {clip: "eva-near", from: 0.1, to: 3.4, beats: 10, isBack: true},
+  sink: {clip: "eva-sink", from: 0.1, to: 3.0, beats: 11, isBack: true},
+  lift: {clip: "eva-lift", from: 0.1, to: 4.1, beats: 12, isBack: true},
+  frost: {clip: "eva-frost", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  breathe: {clip: "eva-breathe", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 9, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 21},
 };
 
@@ -49,17 +53,17 @@ const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 7, 27], [-1, 4, 23]], aim: [[0, 13, -24], [0, 7, -16]], fov: 50},
   {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
-  {from: AT.near, eye: [[-8, 3.0, 13], [-1, 3.8, 14]], aim: [[0, 3.8, 0], [0, 3.8, 0]], fov: 44, back: 0.82},
+  {from: AT.near, near: [-0.38, -0.04]},
   {from: AT.chorus1, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
-  {from: AT.verse2, eye: [[-9, 3.2, 18], [-2, 3.0, 20]], aim: [[0, 5.0, -2], [0, 6.0, -3]], fov: 48},
+  {from: AT.verse2, near: [0.40, 0.04]},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
   {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
   {from: AT.gate, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1, backWide: 0.82},
   {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.wheel},
-  {from: AT.last, eye: [[9, 4.4, 17], [1, 3.6, 18]], aim: [[0, 4.4, -1], [0, 4.6, -2]], fov: 46, back: 0.95},
+  {from: AT.last, near: [0.34, -0.02]},
   {from: AT.out, eye: [[-3, 3.4, 21], [-1, 3.6, 18]], aim: [[1.5, 5.4, -8], [3.0, 6.0, -10]], fov: 46},
 ];
 
@@ -98,6 +102,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
       const up = smooth(0, 0.42, share), way = -0.2 + share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 26, up) * (isTall ? 1.28 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
     }
+    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
@@ -149,14 +154,14 @@ export async function buildIcebloom({renderer, song, study = null}) {
     dreamStage.answerWater(t, {strength: t < 7 ? 0.12 : t >= AT.wheel + 3 && t < AT.last ? 0.22 : 0.42});
     if (covers > 0.985 || t < 7 || study === "winter") return;
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
-    if (t < AT.near) { facts.view = "first"; dance("reach", 7, {body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
-    else if (t < AT.chorus1) { facts.view = "near"; dance("near", AT.near); }
-    else if (t < AT.high) { facts.view = "chorus"; dance("reach", AT.chorus1); }
-    else if (t < AT.verse2) { facts.view = "high"; dance("near", AT.high); }
-    else if (t < AT.breath) { facts.view = "north"; dance("sink", AT.verse2); }
-    else if (t < AT.chorus2) { facts.view = "hush"; dance("reach", AT.breath, {body: 0.35}, 0.2); }
-    else if (t < AT.gate) { facts.view = "climb"; dance("near", AT.chorus2, {body: mix(0.5, 1, smooth(AT.chorus2, AT.chorus2 + 4, t))}); }
-    else if (t < AT.three) { facts.view = "quills"; dance("reach", AT.gate); }
+    if (t < AT.near) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
+    else if (t < AT.chorus1) { facts.view = "near"; dance("breathe", AT.near); }
+    else if (t < AT.high) { facts.view = "chorus"; dance("frost", AT.chorus1); }
+    else if (t < AT.verse2) { facts.view = "high"; dance("sink", AT.high); }
+    else if (t < AT.breath) { facts.view = "north"; dance("reach", AT.verse2); }
+    else if (t < AT.chorus2) { facts.view = "hush"; dance("sink", AT.breath,{body: 0.35}, 0.2); }
+    else if (t < AT.gate) { facts.view = "climb"; dance("lift", AT.chorus2,{body: mix(0.5, 1, smooth(AT.chorus2, AT.chorus2 + 4, t))}); }
+    else if (t < AT.three) { facts.view = "quills"; dance("frost", AT.gate); }
     else if (t < AT.solo - 1) {
       facts.view = "three";
       [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {
@@ -172,10 +177,10 @@ export async function buildIcebloom({renderer, song, study = null}) {
       const eye = camera.position, here = smooth(4.5, 7, t - AT.wheel) * (1 - smooth(AT.last - 1.4, AT.last - 0.3, t));
       Array.from({length: PETALS}, (_, number) => { const way = (number + 0.5) / PETALS * TURN; return {number, x: Math.sin(way) * 8.2, z: Math.cos(way) * 8.2}; })
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
-        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "reach" : "near", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.0, mirror: 0.15, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dance("reach", AT.wheel, {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
-    } else if (t < AT.out) { facts.view = "last"; dance("sink", AT.last); }
-    else { facts.view = "out"; dance("near", AT.out, {x: isTall ? -0.8 : -3.0, z: isTall ? -1 : 0}, 0.4); }
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "lift" : "frost", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.0, mirror: 0.15, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dance("still", AT.wheel,{order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
+    } else if (t < AT.out) { facts.view = "last"; dance("near", AT.last); }
+    else { facts.view = "out"; dance("still", AT.out,{x: isTall ? -0.8 : -3.0, z: isTall ? -1 : 0}, 0.4); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,

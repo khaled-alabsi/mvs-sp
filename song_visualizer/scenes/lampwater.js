@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
-import {buildDreamStage, buildSlowBeat} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {HAND_DICT} from "../kit/lampwater-hands.js";
 import {DEPTH, STREETS, buildAir, buildBed, buildSky, buildWater} from "../kit/lampwater-lake.js";
@@ -36,7 +36,11 @@ const MOOD_LIST = [[0, "ink"], [AT.windows, "ink"], [AT.verse1, "teal"], [AT.div
 const MOVE_DICT = {
   glide: {clip: "eva-glide", from: 0.1, to: 3.8, beats: 12, isBack: true},
   spin: {clip: "eva-spin", from: 0.1, to: 4.9, beats: 14, isBack: true},
-  near: {clip: "eva-near", from: 0.1, to: 3.4, beats: 12, isBack: true},
+  wave: {clip: "eva-wave", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  drift: {clip: "eva-drift", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  hold: {clip: "eva-hold", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 11, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
 };
 
@@ -51,11 +55,11 @@ const SHOT_LIST = [
   {from: AT.windows, eye: [[-12, 11, 27], [-5, 13, 21]], aim: [[0, -7, -2], [0, -7, -1]], fov: 46},
   {from: AT.far, eye: [[12, 4.4, 30], [6, 4.0, 23]], aim: [[0, 3.0, 0], [0, 3.4, 0]], fov: 42},
   {from: AT.verse1, eye: [[-6, 3.4, 17], [1, 4.2, 15]], aim: [[0, 3.2, 0], [0, 3.2, 0]], fov: 44, back: 0.8},
-  {from: AT.calm, eye: [[9, 9.5, 14], [3, 11, 12]], aim: [[0, 1.4, 0], [0, 1.2, 0]], fov: 46, back: 0.85},
+  {from: AT.calm, near: [0.40, 0.06]},
   {from: AT.dive},
   {from: AT.breath, eye: [[0, 3, 30], [0, 3, 28]], aim: [[0, 3, 0], [0, 3, 0]], fov: 44},
   {from: AT.verse2, eye: [[-14, 4.6, 19], [-6, 5.4, 17]], aim: [[0, 2.8, 0], [0, 2.8, 0]], fov: 44, back: 0.9},
-  {from: AT.weight, eye: [[5, 3.6, 13.5], [1.5, 4.6, 12]], aim: [[0, 4.3, 0], [0, 4.4, 0]], fov: 42, back: 0.8},
+  {from: AT.weight, near: [-0.36, 0.02]},
   {from: AT.rise, eye: [[-2, 3.2, 20], [5, 3.6, 24]], aim: [[0, 3.6, 0], [0, 7.5, 0]], fov: 48},
   {from: AT.sky, eye: [[22, 13, 30], [9, 18, 27]], aim: [[0, 3, 0], [0, 1.5, 0]], fov: 48},
   {from: AT.solo - 1, to: AT.three, turn: [0.68, -0.62], far: [16.6, 14.6], high: [3.0, 5.0], fov: 46, back: 0.78},
@@ -125,6 +129,7 @@ export async function buildLampwater({renderer, song, study = null}) {
       const up = smooth(0, 0.34, share), down = smooth(0.80, 1, share), way = 0.2 + share * 1.3, far = mix(mix(17, 15, up), 15, down) * (isTall ? 1.15 : 1), high = mix(mix(5, 29, up), 13, down) * (isTall ? 1.2 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(mix(3, -1, up), 1, down), 0), fov: 52};
     }
+    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 3.7, 0), fov: shot.fov};
@@ -211,13 +216,13 @@ export async function buildLampwater({renderer, song, study = null}) {
       facts.view = "far";
       dance("glide", AT.far, {body: mix(0.12, 0.8, smooth(AT.far + 1, AT.verse1, t)), whole: smooth(AT.far, AT.far + 2.5, t)}, 0.3);
     } else if (t < AT.calm) { facts.view = "verse"; dance("spin", AT.verse1); }
-    else if (t < AT.dive) { facts.view = "calm"; dance("near", AT.calm); }
-    else if (t < AT.breath) { facts.view = "dive"; dance("spin", AT.dive, {mirror: camera.position.y < 0 ? 0 : 0.8, body: 1.15}); }
-    else if (t < AT.verse2) { facts.view = "breath"; dance("glide", AT.breath, {body: 0.35}, 0.2); }
+    else if (t < AT.dive) { facts.view = "calm"; dance("drift", AT.calm); }
+    else if (t < AT.breath) { facts.view = "dive"; dance("wave", AT.dive,{mirror: camera.position.y < 0 ? 0 : 0.8, body: 1.15}); }
+    else if (t < AT.verse2) { facts.view = "breath"; dance("still", AT.breath,{body: 0.35}, 0.2); }
     else if (t < AT.weight) { facts.view = "green"; dance("glide", AT.verse2); }
-    else if (t < AT.rise) { facts.view = "near"; dance("near", AT.weight); }
+    else if (t < AT.rise) { facts.view = "near"; dance(t < AT.weight + 7 ? "hold" : "near", t < AT.weight + 7 ? AT.weight : AT.weight + 7); }      // she changes the dance behind a filmed close view
     else if (t < AT.sky) { facts.view = "rise"; dance("spin", AT.rise); }
-    else if (t < AT.solo - 1) { facts.view = "sky"; dance("near", AT.sky); }
+    else if (t < AT.solo - 1) { facts.view = "sky"; dance("wave", AT.sky); }
     else if (t < AT.three) {
       facts.view = "solo";
       dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.three - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
@@ -235,10 +240,10 @@ export async function buildLampwater({renderer, song, study = null}) {
       const seenAt = (x, z) => ({x: eye.x + (x - eye.x) * near_, z: eye.z + (z - eye.z) * near_}), inMiddle = smooth(1.5, 6.4, t - AT.wheel) * (1 - smooth(AT.out - 4.0, AT.out, t)), middle = seenAt(0, 0);
       Array.from({length: STREETS}, (_, number) => ({number, ...seenAt(Math.sin(number / STREETS * TURN) * 15.5, Math.cos(number / STREETS * TURN) * 15.5)}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
-        .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "glide" : "spin", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.6, mirror: 0.3, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dreamStage.showDancer(STREETS, {move: "near", beats: beatsFrom(AT.wheel), order: 3.6, x: middle.x * inMiddle, z: middle.z * inMiddle}, t);
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "wave" : "spin", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.6, mirror: 0.3, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dreamStage.showDancer(STREETS, {move: "spin", beats: beatsFrom(AT.wheel), order: 3.6, x: middle.x * inMiddle, z: middle.z * inMiddle}, t);
       dreamStage.answerWater(t, {strength: 0.35, x: middle.x * inMiddle, z: middle.z * inMiddle});
-    } else { facts.view = "out"; dance("glide", AT.out, {body: mix(1, 0.6, smooth(AT.out + 6, AT.end, t))}, 0.4); }
+    } else { facts.view = "out"; dance("still", AT.out,{body: mix(1, 0.6, smooth(AT.out + 6, AT.end, t))}, 0.4); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,

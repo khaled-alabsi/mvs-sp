@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
-import {buildDreamStage, buildSlowBeat} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {HAND_DICT} from "../kit/papermoon-hands.js";
 import {buildAir, buildGrass, buildHill, buildPool, buildSky, buildTown, hillAt, layLight} from "../kit/papermoon-hill.js";
@@ -34,8 +34,12 @@ const MOOD_LIST = [[0, "silver"], [AT.near, "silver"], [AT.chorus1 + 3, "blue"],
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
   round: {clip: "eva-round", from: 0.1, to: 3.8, beats: 13, isBack: true},
-  whirl: {clip: "eva-whirl", from: 0.1, to: 4.9, beats: 15, isBack: true},
-  near: {clip: "eva-near", from: 0.1, to: 3.4, beats: 12, isBack: true},
+  twirl: {clip: "eva-twirl", from: 0.1, to: 4.9, beats: 15, isBack: true},
+  pick: {clip: "eva-pick", from: 0.1, to: 4.9, beats: 17, isBack: true},
+  whirl: {clip: "eva-whirl", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  turnround: {clip: "eva-turnround", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  still: {clip: "eva-solo", from: 0.1, to: 2.2, beats: 11, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 22},
 };
 
@@ -48,10 +52,11 @@ const ARMS = 6, DANCERS = ARMS + 1, TALL = 7.5, PITCHES = 64, MOST_MOONS = 1500;
 const SHOT_LIST = [
   {from: 0, eye: [[-3, 15, 30], [0, 6, 25]], aim: [[0, 0, -30], [0, 4.4, -6]], fov: 48},
   {from: AT.verse1, eye: [[11, 3.6, 21], [4, 3.6, 17]], aim: [[0, 4.4, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
-  {from: AT.near, eye: [[-8, 3.0, 13], [-1, 3.8, 14]], aim: [[0, 3.8, 0], [0, 3.8, 0]], fov: 44, back: 0.82},
+  {from: AT.near, near: [-0.40, -0.04]},
   {from: AT.chorus1, eye: [[-15, 6, 16], [-5, 5, 20]], aim: [[0, 4.8, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.6, 0]], fov: 46, back: 0.85},
-  {from: AT.verse2, eye: [[-10, 3.4, 16], [-3, 3.4, 17]], aim: [[0, 4.0, 0], [0, 4.2, 0]], fov: 44, back: 0.88},
+  {from: AT.verse2, near: [0.42, 0.10]},
+  {from: AT.verse2 + 6.4, near: [-0.34, -0.02]},
   {from: AT.wish, eye: [[4, 6, 21], [0, 31, 2]], aim: [[0, 5.5, -4], [6, -2, -60]], fov: 52},
   {from: AT.chorus2, eye: [[-5, 3.6, 21], [4, 4.0, 22]], aim: [[0, 6.6, -3], [0, 6.8, -3]], fov: 50},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
@@ -105,6 +110,7 @@ export async function buildPapermoon({renderer, song, study = null}) {
       const up = smooth(0, 0.38, share), way = -0.3 + share * 0.9, far = mix(18, 13, up) * (isTall ? 1.1 : 1), high = mix(4, 64, up) * (isTall ? 1.2 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), 0), fov: 54};
     }
+    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.1, 0), fov: shot.fov};
@@ -201,19 +207,19 @@ export async function buildPapermoon({renderer, song, study = null}) {
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.near) { facts.view = "first"; dance("round", 8, {body: mix(0.25, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "near"; dance("near", AT.near); }
-    else if (t < AT.high) { facts.view = "chorus"; dance("whirl", AT.chorus1); }
+    else if (t < AT.high) { facts.view = "chorus"; dance("twirl", AT.chorus1); }
     else if (t < AT.verse2) { facts.view = "high"; dance("round", AT.high); }
-    else if (t < AT.wish) { facts.view = "violet"; dance("near", AT.verse2); }
-    else if (t < AT.chorus2) { facts.view = "wish"; dance("round", AT.wish); }
-    else if (t < AT.breath) { facts.view = "gate"; dance("whirl", AT.chorus2); }
-    else if (t < AT.solo - 1) { facts.view = "hush"; dance("round", AT.breath, {body: 0.35}, 0.2); }
+    else if (t < AT.wish) { facts.view = "violet"; dance(t < AT.verse2 + 6.4 ? "turnround" : "whirl", AT.verse2 + (t < AT.verse2 + 6.4 ? 0 : 6.4)); }
+    else if (t < AT.chorus2) { facts.view = "wish"; dance("pick", AT.wish); }
+    else if (t < AT.breath) { facts.view = "gate"; dance("twirl", AT.chorus2); }
+    else if (t < AT.solo - 1) { facts.view = "hush"; dance("still", AT.breath,{body: 0.35}, 0.2); }
     else if (t < AT.three) {
       facts.view = "solo";
       dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.three - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
     } else if (t < AT.wheel) {
       facts.view = "three";
       [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {
-        const seen = dreamStage.showDancer(number, {move: "whirl", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
+        const seen = dreamStage.showDancer(number, {move: "round", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
     } else if (t < AT.sky) {
@@ -222,10 +228,10 @@ export async function buildPapermoon({renderer, song, study = null}) {
       const eye = camera.position, here = smooth(3.6, 5.6, t - AT.wheel);
       Array.from({length: ARMS}, (_, number) => ({number, x: Math.sin(armAt(number, 17) - 0.05 + (t - AT.wheel) * 0.03) * 10.2, z: Math.cos(armAt(number, 17) - 0.05 + (t - AT.wheel) * 0.03) * 10.2}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
-        .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "round" : "whirl", beats: beatsFrom(AT.wheel) + number, x, z, metres: 10.5, mirror: 0.35, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dreamStage.showDancer(ARMS, {move: "near", beats: beatsFrom(AT.wheel), order: 3.6, metres: mix(TALL, 11, smooth(1, 6, t - AT.wheel))}, t);
-    } else if (t < AT.morning) { facts.view = "sky"; dance("round", AT.sky); }
-    else { facts.view = "morning"; dance("near", AT.morning, {x: isTall ? -1.2 : -1.6}, 0.4); }
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "pick" : "twirl", beats: beatsFrom(AT.wheel) + number, x, z, metres: 10.5, mirror: 0.35, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dreamStage.showDancer(ARMS, {move: "still", beats: beatsFrom(AT.wheel), order: 3.6, metres: mix(TALL, 11, smooth(1, 6, t - AT.wheel))}, t);
+    } else if (t < AT.morning) { facts.view = "sky"; dance("pick", AT.sky); }
+    else { facts.view = "morning"; dance("still", AT.morning,{x: isTall ? -1.2 : -1.6}, 0.4); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,
