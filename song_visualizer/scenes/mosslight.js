@@ -5,7 +5,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
-import {buildLivingPlants} from "../kit/living-plants.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowers} from "../kit/mosslight-flowers.js";
 import {HAND_DICT} from "../kit/mosslight-hands.js";
 import {buildFerns, buildLamps, buildMushrooms, buildShadowTree} from "../kit/mosslight-plants.js";
@@ -149,7 +149,7 @@ export async function buildMosslight({renderer, song, study = null}) {
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 13.5, tall: TALL, isGroundOpen: true, ringColours: [[0.80, 1.0, 0.62], [0.24, 0.62, 0.46]], seamColour: [0.42, 0.66, 0.36], sparkColour: [0.80, 1.0, 0.45], rim: 0.6, lights: findLights});
-  const living = buildLivingPlants(scene, dances, LIVING_LIST.map(({aside, z, ...plant}) => ({...plant, x: aside[isTall ? 1 : 0], y: floorAt(aside[isTall ? 1 : 0], z) - 0.15, z, goes: AT.last})));
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: floorAt}));
 
   // The colours that fall on her and on the living plants from the left, the right and above
   function findLights(beat) {
@@ -250,7 +250,7 @@ export async function buildMosslight({renderer, song, study = null}) {
     living.hide();
     if (covers > 0.985 || t < 8 || study === "wood") return;
     // in the hush they shine a little by themselves, for hardly a lamp burns there; from high above they would look flat
-    if (t < AT.high || t >= AT.shadow) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.72 + 0.28 * air.alive.value, rim: 0.4});
+    if (t < AT.high || (t >= AT.shadow && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.72 + 0.28 * air.alive.value, rim: 0.4});
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.deep) { facts.view = "first"; dance("arms", 8, {body: mix(0.2, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "deep"; dance("near", AT.deep); }

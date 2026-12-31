@@ -3,11 +3,18 @@ import {buildDancer} from "./dancing-dancer.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const REST = 0.18;          // the share of a way in which a plant rests at each end of its move, before it goes back
+const NEVER = 1e6;          // a second no song reaches; not Infinity, of which a share cannot be computed
 
 // The second of the clip at the time `t`: to and fro between `from` and `to`, one way in `long` seconds, slow at both ends
 export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) {
   const way = ((t / long + phase * 2) % 2 + 2) % 2, share = way < 1 ? way : 2 - way;
   return mix(from, to, smooth(REST, 1 - REST, share));
+}
+
+// A scene's list of living plants as spots for buildLivingPlants: `aside` of each is how far from the middle it stands, first in a wide picture, then in a tall one,
+// and `groundAt(x, z)` gives the height of the ground there. The foot of a plant goes a little into the ground
+export function placeLivingPlants(plantList, {isTall, groundAt}) {
+  return plantList.map(({aside, z, ...plant}) => { const x = aside[isTall ? 1 : 0]; return {...plant, x, y: groundAt(x, z) - 0.15, z}; });
 }
 
 // `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body}]: `clip` is the name of the filmed plant, `high` how
@@ -20,9 +27,9 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
     count: plantList.length,
     hide() { for (const {picture} of plantList) picture.hide(); },
     show(t, {eye, left, right, top, body = 1, rim = 0.5}) {
-      const byDistance = plantList.toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
+      const byDistance =plantList.toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
       byDistance.forEach(({spot, picture}, place) => {
-        const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = Infinity} = spot;
+        const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = NEVER} = spot;
         const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));
         if (grown < 0.004) { picture.hide(); return; }
         picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, mirror: 0,

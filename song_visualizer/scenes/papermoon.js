@@ -5,6 +5,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {HAND_DICT} from "../kit/papermoon-hands.js";
 import {buildFlowers, faceTo} from "../kit/papermoon-flowers.js";
 import {buildAir, buildGrass, buildHill, buildPool, buildSky, buildTown, hillAt, layLight} from "../kit/papermoon-hill.js";
@@ -48,7 +49,14 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.6, 8.0, "h3-bud"], [33.6, 36.9, "h3-moon"], [60.2, 63.4, "h3-feet"], [74.4, 78.0, "h3-hands"], [89.6, 93.1, "h3-roofs"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
+const FILM_LIST = [[4.6, 8.0, "h3-bud"], [26.2, 30.0, "h3-meadow"], [33.6, 36.9, "h3-moon"], [47.8, 51.8, "h3-choir"], [60.2, 63.4, "h3-feet"], [74.4, 77.8, "h3-hands"], [81.8, 85.2, "h3-roofs"], [86.6, 90.4, "h3-parasol"], [97.0, 101.0, "h3-watcher"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
+
+// The plants that are alive stand on the grass behind the pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24},
+  {clip: "h3-alone-parasol", aside: [9.8, 7.8], z: -9.4, high: 13.5, long: 9, phase: 0.45, comes: 45},
+  {clip: "h3-alone-choir", aside: [19.0, 12.5], z: -12.5, high: 11.5, long: 5.4, phase: 0.7, comes: 51},
+];
 
 // The parts that belong to a plant alone: she is not in them
 const PLANT_LIST = [["lilies", AT.lilies, AT.near], ["magnolia", AT.magnolia, AT.chorus1], ["irises", AT.irises, AT.verse2], ["vines", AT.vines, AT.breath]];
@@ -128,10 +136,14 @@ export async function buildPapermoon({renderer, song, study = null}) {
   scene.add(buildSky(air), ...buildPool(air), buildHill(air), buildGrass(air, bladeList), town, ...trees.meshList, ...front.meshList, ...gate.meshList, ...moons.meshList, ...nameMoon.meshList, ...flowerList.flatMap(({meshList}) => meshList), motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.86, 0.58], [0.46, 0.50, 0.80]], seamColour: [0.62, 0.52, 0.42], sparkColour: [1.0, 0.84, 0.48], rim: 0.6, lights: (beat) => {
-      const low = air.skyLow.value, warm = air.warmColour.value, shine = 0.25 + 0.75 * air.glow.value;
-      return {left: [low.r * 1.3 + 0.08, low.g * 1.3 + 0.10, low.b * 1.3 + 0.14], right: [warm.r * (0.95 + beat * 0.25) * shine, warm.g * (0.95 + beat * 0.2) * shine, warm.b * 1.1 * shine], top: [low.r * 0.8 + 0.12, low.g * 0.8 + 0.12, low.b * 0.8 + 0.16]};
-    }});
+    reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.86, 0.58], [0.46, 0.50, 0.80]], seamColour: [0.62, 0.52, 0.42], sparkColour: [1.0, 0.84, 0.48], rim: 0.6, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: hillAt}));
+
+  // The colours that fall on her and on the living plants from the left, the right and above
+  function findLights(beat) {
+    const low = air.skyLow.value, warm = air.warmColour.value, shine = 0.25 + 0.75 * air.glow.value;
+    return {left: [low.r * 1.3 + 0.08, low.g * 1.3 + 0.10, low.b * 1.3 + 0.14], right: [warm.r * (0.95 + beat * 0.25) * shine, warm.g * (0.95 + beat * 0.2) * shine, warm.b * 1.1 * shine], top: [low.r * 0.8 + 0.12, low.g * 0.8 + 0.12, low.b * 0.8 + 0.16]};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -240,7 +252,10 @@ export async function buildPapermoon({renderer, song, study = null}) {
     dreamStage.answerWater(t, {strength: t < 8 ? 0.12 : t >= AT.wheel + 3 && t < AT.sky ? 0.3 : 0.5});
     const plant = PLANT_LIST.find(([, from, to]) => t >= from && t < to);
     if (plant) facts.view = plant[0];
+    living.hide();
     if (covers > 0.985 || t < 8 || plant || study === "hill") return;
+    // from high above they would look flat: they are there only while the eye is near the ground
+    if (t < AT.high || (t >= AT.verse2 && t < AT.wish) || (t >= AT.chorus2 && t < AT.wheel) || t >= AT.sky) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.6 + 0.4 * clamp(air.glow.value), rim: 0.4});
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.near) { facts.view = "first"; dance("round", 8, {body: mix(0.25, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "near"; dance(t < AT.bough ? "near" : "turnround", t < AT.bough ? AT.near : AT.bough); }

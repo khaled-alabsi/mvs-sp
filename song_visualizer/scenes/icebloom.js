@@ -11,6 +11,7 @@ import {buildHazel} from "../kit/icebloom-hazel.js";
 import {buildWinterPlants} from "../kit/icebloom-plants.js";
 import {SCENE_DICT} from "../kit/icebloom-scenes.js";
 import {buildAir, buildFall, buildIce, buildSky, buildSnow, snowAt} from "../kit/icebloom-winter.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -50,7 +51,15 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [47.0, 50.2, "h3-iceflower"], [61.8, 65.0, "h3-icicle"], [80.6, 84.0, "h3-hands"], [95.2, 98.4, "h3-frost"], [106.9, 110.1, "h3-branch"], [123.0, 126.2, "h3-face"], [155.4, 158.6, "h3-feet"]];
+const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [33.4, 37.2, "h3-cups"], [47.0, 50.2, "h3-iceflower"], [61.8, 65.0, "h3-icicle"], [73.0, 76.6, "h3-tree"], [80.6, 84.0, "h3-hands"], [88.6, 92.0, "h3-frost"], [97.4, 101.6, "h3-handflower"], [106.9, 110.1, "h3-branch"], [123.0, 126.2, "h3-face"],
+  [155.4, 158.6, "h3-feet"], [166.4, 170.2, "h3-hood"]];
+
+// The plants that are alive stand in the snow behind the frozen pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-cups", aside: [-10.6, -6.8], z: -11.5, high: 13.5, long: 8, phase: 0.1, comes: 27},
+  {clip: "h3-alone-tree", aside: [11.4, 7.4], z: -11.5, high: 14.0, long: 9, phase: 0.45, comes: 38},
+  {clip: "h3-alone-hood", aside: [19.5, 12.5], z: -9.5, high: 11.5, long: 7, phase: 0.7, comes: 84},
+];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
@@ -121,10 +130,14 @@ export async function buildIcebloom({renderer, song, study = null}) {
   scene.add(buildSky(air), ...fall.meshList, buildSnow(air), ice.mesh, ...arch.meshList, ...icicles.meshList, ...flowers.meshList, ...plantList.flatMap(({meshList}) => meshList), ...quills.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 13.2, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.80, 0.50], [0.42, 0.66, 0.95]], seamColour: [0.55, 0.66, 0.80], sparkColour: [1.0, 0.84, 0.52], rim: 0.6, lights: (beat) => {
-      const low = air.skyLow.value, sun = air.sun.value, warm = 0.25 + 0.7 * air.glow.value;
-      return {left: [low.r * 1.3 + 0.10, low.g * 1.3 + 0.12, low.b * 1.3 + 0.16], right: [(0.95 + beat * 0.28) * warm + sun * 0.3, (0.62 + beat * 0.16) * warm + sun * 0.2, 0.30 * warm + sun * 0.1], top: [low.r * 0.8 + 0.12 + sun * 0.4, low.g * 0.8 + 0.14 + sun * 0.3, low.b * 0.8 + 0.18]};
-    }});
+    reach: 13.2, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.80, 0.50], [0.42, 0.66, 0.95]], seamColour: [0.55, 0.66, 0.80], sparkColour: [1.0, 0.84, 0.52], rim: 0.6, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: snowAt}));
+
+  // The colours that fall on her and on the living plants from the left, the right and above
+  function findLights(beat) {
+    const low = air.skyLow.value, sun = air.sun.value, warm = 0.25 + 0.7 * air.glow.value;
+    return {left: [low.r * 1.3 + 0.10, low.g * 1.3 + 0.12, low.b * 1.3 + 0.16], right: [(0.95 + beat * 0.28) * warm + sun * 0.3, (0.62 + beat * 0.16) * warm + sun * 0.2, 0.30 * warm + sun * 0.1], top: [low.r * 0.8 + 0.12 + sun * 0.4, low.g * 0.8 + 0.14 + sun * 0.3, low.b * 0.8 + 0.18]};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -190,7 +203,10 @@ export async function buildIcebloom({renderer, song, study = null}) {
     dreamStage.answerWater(t, {strength: t < 7 ? 0.12 : t >= AT.wheel + 3 && t < AT.last ? 0.22 : 0.42});
     const plant = PLANT_LIST.find(([, from, to]) => t >= from && t < to);
     if (plant) facts.view = plant[0];
+    living.hide();
     if (covers > 0.985 || t < 7 || plant || study === "winter") return;
+    // from high above they would look flat: they are there only while the eye is near the ground
+    if (t < AT.chorus1 || (t >= AT.north && t < AT.wheel) || t >= AT.last) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.6 + 0.4 * clamp(air.glow.value), rim: 0.4});
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.fall) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
     else if (t < AT.near) { facts.view = "fall"; dance("frost", AT.fall); }
