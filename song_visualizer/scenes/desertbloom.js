@@ -7,7 +7,7 @@ import {HAND_DICT} from "../kit/desertbloom-hands.js";
 import {buildBed, buildGround, buildRain, buildSky, buildSkyLight, buildWater, landAt, poolShare, readMood, streamAt} from "../kit/desertbloom-land.js";
 import {buildNameStone, buildRibbons} from "../kit/desertbloom-ribbons.js";
 import {SCENE_DICT} from "../kit/desertbloom-scenes.js";
-import {buildDreamStage, buildSlowBeat} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -40,7 +40,9 @@ const MOVE_DICT = {
   swirl: {clip: "eva-swirl", from: 0.1, to: 4.9, beats: 14, isBack: true},
   stride: {clip: "eva-stride", from: 0.1, to: 3.8, beats: 12, isBack: true},
   open: {clip: "eva-open", from: 0.1, to: 3.4, beats: 12, isBack: true},
-  near: {clip: "eva-near", from: 0.1, to: 3.4, beats: 12, isBack: true},
+  kneel: {clip: "eva-kneel", from: 0.1, to: 4.9, beats: 23, isBack: true},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  circle: {clip: "eva-circle", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
 };
 
@@ -59,12 +61,12 @@ const SHOT_LIST = [
   {from: AT.drop, eye: [[6, 2.6, 17], [2, 3.2, 14.5]], aim: [[0, 4.0, 0], [0, 4.2, 0]], fov: 44, back: 0.8},
   {from: AT.chorus1, eye: [[1, 3.0, 22], [16, 27, 62]], aim: [[0, 4.6, 0], [-4, 3.0, -30]], fov: 48},
   {from: AT.verse2, eye: [[-15, 2.4, 19], [-7, 2.8, 16.5]], aim: [[1.5, 3.8, 0], [0, 4.0, 0]], fov: 44, back: 0.9},
-  {from: AT.hands, eye: [[5, 3.4, 13.5], [1.5, 4.0, 12]], aim: [[0, 4.6, 0], [0, 4.8, 0]], fov: 42, back: 0.8},
+  {from: AT.hands, near: [0.42, 0.10]},
   {from: AT.chorus2, turn: [0.62, -0.55], far: [17, 14.5], high: [2.0, 3.6], fov: 46, back: 0.8},
   {from: AT.solo - 1, to: AT.towers, turn: [-0.66, 0.62], far: [16.4, 14.6], high: [1.8, 3.4], fov: 46, back: 0.78},
   {from: AT.towers, eye: [[-13, 4.2, 7], [6, 4.8, 9]], aim: [[-14, 4.0, -14], [9, 4.2, -15]], fov: 46},
   {from: AT.three, eye: [[-3.5, 2.2, 21], [3, 2.9, 18]], aim: [[0, 4.2, -2], [0, 4.4, -2]], fov: 48, back: 1.12},
-  {from: AT.bridge, eye: [[4, 3.4, 13.5], [-1.5, 4.2, 12]], aim: [[0, 4.6, 0], [0, 4.9, 0]], fov: 42, back: 0.8},
+  {from: AT.bridge, near: [-0.34, 0.04]},
   {from: AT.last},
   {from: AT.out, eye: [[2.5, 3.4, 27], [3.6, 2.5, 23.6]], aim: [[0, 3.6, 0], [0.4, 3.0, 0]], fov: 44, back: 0.95},
 ];
@@ -114,6 +116,7 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
       const up = smooth(0, 0.35, share), down = smooth(0.74, 1, share), way = 0.3 - share * 1.5, far = mix(mix(17, 19, up), 15, down) * (isTall ? 1.25 : 1), high = mix(mix(4, 19, up), 7, down) * (isTall ? 1.25 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(mix(4, 0.4, up), 2, down), 0), fov: 50};
     }
+    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.1, 0), fov: shot.fov};
@@ -250,28 +253,28 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
       dance("stride", AT.far, {body: mix(0.12, 0.75, smooth(AT.far + 1, AT.verse1, t)), whole: smooth(AT.far, AT.far + 2.5, t)}, 0.3);
     } else if (t < AT.drop) { facts.view = "verse"; dance("swirl", AT.verse1); }
     else if (t < AT.chorus1) { facts.view = "drop"; dance("open", AT.drop); }
-    else if (t < AT.verse2) { facts.view = "bloom"; dance("swirl", AT.chorus1); }
+    else if (t < AT.verse2) { facts.view = "bloom"; dance("kneel", AT.chorus1); }
     else if (t < AT.hands) { facts.view = "shore"; dance("stride", AT.verse2); }
     else if (t < AT.chorus2) { facts.view = "near"; dance("near", AT.hands); }
     else if (t < AT.solo - 1) { facts.view = "rivers"; dance("open", AT.chorus2); }
     else if (t < AT.towers) {
       facts.view = "solo";
       dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 0.3) / (AT.towers + 0.2 - AT.solo + 0.3)) * MOVE_DICT.solo.beats)}, 1.1);
-    } else if (t < AT.three) { facts.view = "towers"; dance("swirl", AT.towers, {x: 6, z: -4}, 0.6); }
+    } else if (t < AT.three) { facts.view = "towers"; dance("kneel", AT.towers, {x: 6, z: -4}, 0.6); }
     else if (t < AT.bridge) {
       facts.view = "three";
       [[-9.0, -6, 1], [9.0, -8, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {
         const seen = dreamStage.showDancer(number, {move: "swirl", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.5 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
-    } else if (t < AT.last) { facts.view = "bridge"; dance("near", AT.bridge); }
+    } else if (t < AT.last) { facts.view = "bridge"; dance("circle", AT.bridge); }
     else if (t < AT.out) {
       facts.view = "wheel";
       const eye = camera.position, here = smooth(3.2, 4.4, t - AT.last);           // once the flowers under her are open
       Array.from({length: SPOKES}, (_, number) => ({number, way: number / SPOKES * 6.2832 + 9.6 * 0.055})).map(({number, way}) => ({number, x: Math.sin(way) * 9.6, z: Math.cos(way) * 9.6}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
         .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "open" : "swirl", beats: beatsFrom(AT.last) + number, x, z, metres: 5.6, mirror: 0.4, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-    } else { facts.view = "out"; dance("open", AT.out, {}, 0.5); }
+    } else { facts.view = "out"; dance("stride", AT.out, {}, 0.5); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,

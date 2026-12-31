@@ -40,6 +40,15 @@ const FILM_SHADER = {
 // `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
 // `isGroundOpen`: the world draws no ground under the water, so what stands before the water covers her mirror image too.
 // `ringColours`: [near her, far from her]; `seamColour`: the light in the smoke of a close view; `sparkColour`; `lights(beat)`: {left, right, top} on her edges.
+// A near dance is filmed down to her hips only. `NEAR_BODY` goes into its move, so that her hips float where they are on the whole dancer, and `findNearView` gives the camera
+// whose lower edge cuts her above the clip's own end. `turn`: the way round her in radians, from and to; `share` 0 to 1 runs through the shot
+const HIPS = 3.75, NEAR_FOV = 40;
+export const NEAR_BODY = {high: 5.2, foot: -HIPS / 5.2};
+export function findNearView(share, {isTall, turn = [0.12, -0.12], close = 1, tallWider = 1.45}) {
+  const frame = (isTall ? 8.4 : 5.2) * close * (1 - 0.06 * share), far = frame / 2 / Math.tan(NEAR_FOV / 2 * Math.PI / 180), way = turn[0] + (turn[1] - turn[0]) * share, middle = HIPS + 0.32 + frame / 2;
+  return {eye: new THREE.Vector3(Math.sin(way) * far, middle - 0.3, Math.cos(way) * far), aim: new THREE.Vector3(0, middle, 0), fov: isTall ? NEAR_FOV / tallWider : NEAR_FOV};
+}
+
 export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmList = [], wideness, dancers = 1, water = 0, middle = {x: 0, z: 0}, reach = 18.4, tall = 7.5,
                                         ringColours = [[1.0, 0.72, 0.30], [1.0, 0.34, 0.08]], seamColour = [1.0, 0.45, 0.12], sparkColour = [1.0, 0.75, 0.2], rim = 0.75, isGroundOpen = false, lights}) {
   const {scene, camera, motes, time, pulse, lastBeat, beatAt} = place;
