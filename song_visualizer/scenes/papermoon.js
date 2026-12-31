@@ -49,7 +49,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.6, 8.0, "h3-bud", {heart: 0.53}], [26.2, 30.0, "h3-meadow"], [33.6, 36.9, "h3-moon", {heart: 0.74}], [47.8, 51.8, "h3-choir"], [60.2, 63.4, "h3-feet"], [74.4, 77.8, "h3-hands"], [81.8, 85.2, "h3-roofs"], [86.6, 90.4, "h3-parasol"], [97.0, 101.0, "h3-watcher"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
+const FILM_LIST = [[4.6, 8.0, "h3-bud", {heart: 0.53}], [26.2, 30.0, "h3-meadow"], [33.6, 36.9, "h3-moon", {heart: 0.74}], [47.8, 51.8, "h3-choir"], [60.2, 63.4, "h3-feet"], [74.4, 77.8, "h3-hands", {heart: 0.52}], [81.8, 85.2, "h3-roofs", {heart: 0.53}], [86.6, 90.4, "h3-parasol"], [97.0, 101.0, "h3-watcher"], [108.4, 111.4, "h3-string", {heart: 0.55}], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
 
 // The plants that are alive stand on the grass behind the pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
