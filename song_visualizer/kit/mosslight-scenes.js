@@ -2,7 +2,7 @@
 export const SCENE_DICT = {
   "eva-root": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
   "eva-round": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
-  "eva-branch": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
+  "eva-branch": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-arms": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.713, "foot": 0.077, "feet": [0.079, 0.077, 0.077, 0.077, 0.077, 0.077, 0.077, 0.077, 0.076, 0.075, 0.075]},
   "eva-side": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.725, "foot": 0.065, "feet": [0.077, 0.076, 0.075, 0.075, 0.074, 0.073, 0.069, 0.066, 0.065, 0.064, 0.064]},
   "eva-near": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},

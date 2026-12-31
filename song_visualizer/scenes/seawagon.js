@@ -37,7 +37,7 @@ const MOOD_LIST = [[0, "silver"], [AT.roof + 4, "silver"], [AT.verse2 - 1, "ambe
 const MOVE_DICT = {
   rails: {clip: "him-rails", from: 0.1, to: 4.9, beats: 13, isBack: true},
   herNear: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
-  sail: {clip: "eva-sail", from: 0.1, to: 3.7, beats: 10, isBack: true},
+  sail: {clip: "eva-sail", from: 0.1, to: 2.8, beats: 8, isBack: true},
   hisNear: {clip: "him-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
   holdHer: {clip: "eva-hold", from: 0.1, to: 4.9, beats: 13, isBack: true},
   holdHim: {clip: "him-hold", from: 0.1, to: 4.9, beats: 13, isBack: true},
