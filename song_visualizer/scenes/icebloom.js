@@ -1,0 +1,205 @@
+// Warm Hands, White Winter: a waterfall that froze in the middle of a word, and a frozen pool on which one dancer in red wool moves. Frost grows in feathers from her feet,
+// flowers of clear ice open round her and glow from their hearts, light climbs up inside the fall, and at the end the first sun shines through it.
+import * as THREE from "three";
+import {loadDances} from "../kit/dancing-dancer.js";
+import {readMood} from "../kit/desertbloom-land.js";
+import {buildDreamStage, buildSlowBeat} from "../kit/dream-stage.js";
+import {buildMotes} from "../kit/embergarden-light.js";
+import {buildArch, buildFlowers, buildIcicles, buildQuills} from "../kit/icebloom-flowers.js";
+import {HAND_DICT} from "../kit/icebloom-hands.js";
+import {SCENE_DICT} from "../kit/icebloom-scenes.js";
+import {buildAir, buildFall, buildIce, buildSky, buildSnow, snowAt} from "../kit/icebloom-winter.js";
+import {clamp, mix, smooth} from "../kit/song.js";
+import {buildStage} from "../kit/stage.js";
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
+const TURN = Math.PI * 2;
+
+// The song's own turns, from its score and its loudness. Four slow beats are 3.25 seconds
+const AT = {verse1: 7.9, near: 17, chorus1: 25.6, high: 41.2, verse2: 54.3, breath: 69.6, chorus2: 77.7, gate: 97.5, three: 115, solo: 131.1, wheel: 147.9, last: 161, out: 169.5, end: 176.8};
+
+// The colours of the winter, one row for each mood
+const MOODS = {
+  night: {skyTop: [0x060d22], skyLow: [0x274a74], mistColour: [0x45688f], auroraColour: [0x3ce0a0], glow: 0.10, murk: 0.010, stars: 1, aurora: 0, sun: 0},
+  white: {skyTop: [0x35588a], skyLow: [0x86aed2], mistColour: [0x9dbedb], auroraColour: [0x3ce0a0], glow: 0.55, murk: 0.012, stars: 0.1, aurora: 0, sun: 0},
+  deep: {skyTop: [0x050a20], skyLow: [0x1b3e70], mistColour: [0x2f5684], auroraColour: [0x38d8c8], glow: 0.85, murk: 0.008, stars: 1, aurora: 0.45, sun: 0},
+  north: {skyTop: [0x0a0828], skyLow: [0x2e2f6c], mistColour: [0x454a88], auroraColour: [0x46f0a4], glow: 0.80, murk: 0.008, stars: 1, aurora: 1.15, sun: 0},
+  hush: {skyTop: [0x02050e], skyLow: [0x0c1a2e], mistColour: [0x12263c], auroraColour: [0x3ce0a0], glow: 0.10, murk: 0.012, stars: 0.6, aurora: 0, sun: 0},
+  ember: {skyTop: [0x0c0a20], skyLow: [0x3c3660], mistColour: [0x5a4a70], auroraColour: [0xd070e0], glow: 1.25, murk: 0.008, stars: 1, aurora: 0.35, sun: 0},
+  violet: {skyTop: [0x0d0626], skyLow: [0x43307a], mistColour: [0x5a4692], auroraColour: [0xb060ff], glow: 1.0, murk: 0.008, stars: 1, aurora: 1.1, sun: 0},
+  gold: {skyTop: [0x4d74ac], skyLow: [0xe4bf9e], mistColour: [0xdcc4b8], auroraColour: [0x3ce0a0], glow: 0.70, murk: 0.007, stars: 0, aurora: 0, sun: 0.9},
+};
+const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.near, "deep"], [AT.chorus1 - 1, "deep"], [AT.chorus1 + 4, "white"], [AT.high - 1, "white"], [AT.high + 4, "deep"], [AT.verse2 - 1, "deep"], [AT.verse2 + 4, "north"], [AT.breath - 1.5, "north"], [AT.breath + 1.2, "hush"], [AT.chorus2 - 1, "hush"], [AT.chorus2 + 5, "ember"], [AT.gate - 1, "ember"], [AT.gate + 4, "violet"], [AT.three + 1, "violet"], [AT.three + 6, "deep"], [AT.solo - 1, "deep"], [AT.solo + 3, "north"], [AT.wheel - 1, "north"], [AT.wheel + 3, "ember"], [AT.last - 1, "ember"], [AT.last + 3, "violet"], [AT.out - 2, "violet"], [AT.out + 3.5, "gold"], [200, "gold"]];
+
+// The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
+const MOVE_DICT = {
+  reach: {clip: "eva-reach", from: 0.1, to: 3.8, beats: 11, isBack: true},
+  sink: {clip: "eva-sink", from: 0.1, to: 4.9, beats: 13, isBack: true},
+  near: {clip: "eva-near", from: 0.1, to: 3.4, beats: 10, isBack: true},
+  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 21},
+};
+
+// The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
+const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.0, 26.2, "h3-sleeve"], [38.8, 42.0, "h3-bloom"], [52.0, 55.2, "h3-frost"], [71.0, 74.4, "h3-branch"], [74.0, 77.4, "h3-hands"], [94.8, 98.0, "h3-icicle"], [112.4, 115.6, "h3-face"], [159.0, 162.2, "h3-feet"]];
+
+const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
+
+// The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
+const SHOT_LIST = [
+  {from: 0, eye: [[-6, 7, 27], [-1, 4, 23]], aim: [[0, 13, -24], [0, 7, -16]], fov: 50},
+  {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
+  {from: AT.near, eye: [[-8, 3.0, 13], [-1, 3.8, 14]], aim: [[0, 3.8, 0], [0, 3.8, 0]], fov: 44, back: 0.82},
+  {from: AT.chorus1, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
+  {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
+  {from: AT.verse2, eye: [[-9, 3.2, 18], [-2, 3.0, 20]], aim: [[0, 5.0, -2], [0, 6.0, -3]], fov: 48},
+  {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
+  {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
+  {from: AT.gate, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
+  {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1},
+  {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
+  {from: AT.wheel},
+  {from: AT.last, eye: [[9, 4.4, 17], [1, 3.6, 18]], aim: [[0, 4.4, -1], [0, 4.6, -2]], fov: 46, back: 0.95},
+  {from: AT.out, eye: [[-3, 3.4, 21], [-1, 3.6, 18]], aim: [[1.5, 5.4, -8], [3.0, 6.0, -10]], fov: 46},
+];
+
+export async function buildIcebloom({renderer, song, study = null}) {
+  const stage = buildStage(renderer, {fov: 45, glow: 0.38, glowRadius: 0.65, glowFrom: 0.90, tallWider: 1.45, contrast: 0.10});
+  const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
+  const dances = study === "winter" ? {} : await loadDances("icebloom", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
+  const motes = buildMotes(16000), ice = buildIce(air, PETALS), fall = buildFall(air), arch = buildArch(air), quills = buildQuills(air);
+  motes.points.renderOrder = 5;
+
+  // Flowers of ice stand in the snow round the pool, in groups. Before the pool they are low, or they would cover her
+  const flowerList = [];
+  for (let number = 0; flowerList.length < 330 && number < 5000; number += 1) {
+    const group = Math.floor(hash(number + 3) * 46), middle = hash(group + 300) * TURN, way = middle + (hash(number + 400) - 0.5) * 0.30, far = 14.8 + 8.5 * hash(group + 350) ** 1.2 + (hash(number + 900) - 0.5) * 4.2, x = Math.sin(way) * far, z = Math.cos(way) * far, isFront = z > 3;
+    if (far < 14.9 || far > 25 || (isFront && Math.abs(x) < 15 && far > 18)) continue;
+    const wide = (isFront ? 0.55 : 0.85) + (isFront ? 0.45 : 1.75) * hash(number + 70) ** 2;
+    if (flowerList.some((one) => Math.hypot(one.x - x, one.z - z) < (one.size + wide) * 0.62)) continue;
+    flowerList.push({x, y: snowAt(x, z) - 0.12, z, size: wide, turn: hash(number + 80) * TURN, seed: hash(number + 61), far});
+  }
+  const flowers = buildFlowers(air, flowerList);
+  const icicles = buildIcicles(air, Array.from({length: PITCHES}, (_, number) => { const at = arch.underAt(0.155 + 0.69 * number / 63); return {x: at.x, y: at.y, z: at.z + (hash(number + 9) - 0.5) * 0.7, long: 1.7 + 2.6 * hash(number + 5) ** 1.3, wide: 0.20 + 0.14 * hash(number + 6), seed: hash(number + 3)}; }));
+  scene.add(buildSky(air), ...fall.meshList, buildSnow(air), ice.mesh, ...arch.meshList, ...icicles.meshList, ...flowers.meshList, ...quills.meshList, motes.points);
+
+  const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
+    reach: 13.2, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.80, 0.50], [0.42, 0.66, 0.95]], seamColour: [0.55, 0.66, 0.80], sparkColour: [1.0, 0.84, 0.52], rim: 0.6, lights: (beat) => {
+      const low = air.skyLow.value, sun = air.sun.value, warm = 0.25 + 0.7 * air.glow.value;
+      return {left: [low.r * 1.3 + 0.10, low.g * 1.3 + 0.12, low.b * 1.3 + 0.16], right: [(0.95 + beat * 0.28) * warm + sun * 0.3, (0.62 + beat * 0.16) * warm + sun * 0.2, 0.30 * warm + sun * 0.1], top: [low.r * 0.8 + 0.12 + sun * 0.4, low.g * 0.8 + 0.14 + sun * 0.3, low.b * 0.8 + 0.18]};
+    }});
+  let facts = {};
+
+  // ---------- the camera ----------
+  function findCamera(t) {
+    const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
+    const back = shot.back ? shot.back + (isTall ? 0 : 0.2) : 1;
+    if (shot.from === AT.wheel) {
+      const up = smooth(0, 0.42, share), way = -0.2 + share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 26, up) * (isTall ? 1.28 : 1);
+      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
+    }
+    if (shot.turn) {
+      const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
+      return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
+    }
+    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+  }
+
+  // One step further on each slow beat
+  const stepAt = (t, from, to, far = 1) => far * clamp((countAt(t) - countAt(from)) / (countAt(to) - countAt(from)));
+  function setAir(t) {
+    const mood = readMood(MOODS, MOOD_LIST, t);
+    for (const [name, value] of Object.entries(mood)) { if (air[name].value?.isColor) air[name].value.copy(value); else air[name].value = value; }
+    air.time.value = t;
+    air.beat.value = beatAt(t);
+    ice.uniforms.frost.value = t < AT.breath + 1 ? stepAt(t, AT.verse1, AT.chorus1 + 6) : t < AT.chorus2 ? 0.16 : 0.16 + 0.84 * stepAt(t, AT.chorus2, AT.chorus2 + 14);
+    ice.uniforms.flower.value = smooth(AT.wheel + 1, AT.wheel + 7, t) * (1 - smooth(AT.last - 1.2, AT.last + 0.3, t));
+    // the light climbs inside the fall, sleeps in the quiet part, and stays till the end
+    fall.climb.value = t < AT.breath ? 0 : stepAt(t, AT.chorus2 + 1.5, AT.gate - 1, 58);
+    fall.name.value = smooth(AT.out + 0.6, AT.out + 3.0, t);
+    quills.grow.value = t < AT.gate - 0.5 ? 0 : stepAt(t, AT.gate - 0.5, AT.gate + 9);
+    quills.gone.value = smooth(AT.three - 2.5, AT.three + 0.5, t);
+    for (const mesh of quills.meshList) mesh.visible = quills.grow.value > 0 && quills.gone.value < 1;
+    icicles.set((number) => song.bandAt(t, number / 63) * smooth(2, 8, t));
+    const opens = stepAt(t, AT.verse1 + 2, AT.high + 8, 26), warms = stepAt(t, AT.near, AT.verse2, 30), hush = smooth(AT.breath - 0.8, AT.breath + 1, t) * (1 - smooth(AT.chorus2, AT.chorus2 + 6, t));
+    flowers.set(({far, seed}, number) => ({open: smooth(0, 6, opens - (far - 14.5) * 1.4 - seed * 7) * (0.90 + 0.10 * Math.sin(t * 0.7 + seed * 40)),
+      warm: smooth(0, 5, warms - (far - 14.5) * 1.6 - seed * 8) * (0.72 + 0.28 * Math.sin(t * 0.8 + seed * 50)) * (number === 7 ? 1 : 1 - hush) * (0.35 + 0.75 * Math.min(1.2, air.glow.value))}));
+  }
+
+  // Snow that falls slowly in large flakes, and warm dust round the flowers
+  function drawAirLights(t) {
+    const low = air.skyLow.value, sun = air.sun.value, warm = air.warmColour.value, falls = t < AT.breath + 1 || t > AT.chorus2 ? 1 : 0.35;
+    for (let number = 0; number < 1500; number += 1) {
+      const y = 26 - ((hash(number + 642) * 26 + t * (0.55 + 0.7 * hash(number + 643))) % 26), x = (hash(number + 640) - 0.5) * 62 + Math.sin(t * 0.45 + number) * 0.9, z = (hash(number + 641) - 0.55) * 56 + Math.cos(t * 0.38 + number * 1.3) * 0.7;
+      motes.add(x, y, z, -(0.030 + 0.045 * hash(number + 644)), 0.55 + low.r * 0.6 + sun * 0.4, 0.66 + low.g * 0.5 + sun * 0.2, 0.86 + low.b * 0.3, 0.62 * falls * smooth(0, 1, y));
+    }
+    for (const [number, {x, y, z, size: wide, seed}] of flowerList.entries()) {
+      if (number % 2) continue;
+      const rise = (t * 0.35 + seed * 9) % 3.2;
+      motes.add(x + Math.sin(t * 0.6 + seed * 20) * 0.4, y + wide * 1.5 + rise, z, -0.028, warm.r, warm.g, warm.b, air.glow.value * 0.55 * smooth(AT.near, AT.high, t) * smooth(0, 0.5, rise) * (1 - smooth(2, 3.2, rise)));
+    }
+  }
+
+  // ---------- one moment ----------
+  function drawDance(t) {
+    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    facts = {view: "winter", films: covers};
+    dreamStage.answerWater(t, {strength: t < 7 ? 0.12 : t >= AT.wheel + 3 && t < AT.last ? 0.22 : 0.42});
+    if (covers > 0.985 || t < 7 || study === "winter") return;
+    const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
+    if (t < AT.near) { facts.view = "first"; dance("reach", 7, {body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
+    else if (t < AT.chorus1) { facts.view = "near"; dance("near", AT.near); }
+    else if (t < AT.high) { facts.view = "chorus"; dance("reach", AT.chorus1); }
+    else if (t < AT.verse2) { facts.view = "high"; dance("near", AT.high); }
+    else if (t < AT.breath) { facts.view = "north"; dance("sink", AT.verse2); }
+    else if (t < AT.chorus2) { facts.view = "hush"; dance("reach", AT.breath, {body: 0.35}, 0.2); }
+    else if (t < AT.gate) { facts.view = "climb"; dance("near", AT.chorus2, {body: mix(0.5, 1, smooth(AT.chorus2, AT.chorus2 + 4, t))}); }
+    else if (t < AT.three) { facts.view = "quills"; dance("reach", AT.gate); }
+    else if (t < AT.solo - 1) {
+      facts.view = "three";
+      [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {
+        const seen = dreamStage.showDancer(number, {move: "sink", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
+        dreamStage.trailSparks(seen, t, {strength: 0.7});
+      });
+    } else if (t < AT.wheel) {
+      facts.view = "solo";
+      dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.wheel - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
+    } else if (t < AT.last) {
+      // one of her in each petal of the giant flower of frost, and one in its middle
+      facts.view = "wheel";
+      const eye = camera.position, here = smooth(4.5, 7, t - AT.wheel) * (1 - smooth(AT.last - 1.4, AT.last - 0.3, t));
+      Array.from({length: PETALS}, (_, number) => { const way = (number + 0.5) / PETALS * TURN; return {number, x: Math.sin(way) * 8.2, z: Math.cos(way) * 8.2}; })
+        .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "reach" : "near", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.0, mirror: 0.15, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dance("reach", AT.wheel, {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
+    } else if (t < AT.out) { facts.view = "last"; dance("sink", AT.last); }
+    else { facts.view = "out"; dance("near", AT.out, {x: isTall ? -0.8 : -3.0, z: isTall ? -1 : 0}, 0.4); }
+  }
+
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform float dark; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, dark); }"}));
+  veil.frustumCulled = false;
+  veil.renderOrder = 60;
+  scene.add(veil);
+
+  const draw = (t) => {
+    const {eye, aim, fov} = findCamera(t);
+    camera.position.copy(eye);
+    camera.fov = fov;
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    motes.clear();
+    dreamStage.hideDancers();
+    setAir(t);
+    drawAirLights(t);
+    drawDance(t);
+    motes.finish(size.y * 1.1);
+    veil.material.uniforms.dark.value = Math.max(1 - smooth(0, 1.2, t), smooth(AT.end, AT.end + 3, t));
+    veil.visible = veil.material.uniforms.dark.value > 0;
+    stage.render(t);
+  };
+
+  return {draw, facts: () => ({...facts, moves: Object.keys(MOVE_DICT)}), check: (t) => { draw(t); return facts; }};
+}

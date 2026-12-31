@@ -1,0 +1,150 @@
+// What grows in Warm Hands, White Winter: flowers of clear ice that open and glow from their hearts, a row of icicles that sound, and feathers of frost that wind round her.
+import * as THREE from "three";
+import {AIR, NOISE} from "./icebloom-winter.js";
+
+const TAU = Math.PI * 2;
+
+// Upright and upside down below the ice, from one geometry
+function buildBoth(air, geometry, {vertexShader, fragmentShader, uniforms = {}, ...more}) {
+  return [1, -1].map((flip) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...uniforms, flip: {value: flip}}, side: THREE.DoubleSide, vertexShader: `uniform float flip, time; ${vertexShader}`,
+      fragmentShader: `${NOISE} ${AIR} uniform float flip; ${fragmentShader.replace("void main() {", "void main() { if (flip < 0.0 && vWorld.y > 0.0) discard;")}`, ...more}));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = flip < 0 ? -1 : 0;
+
+    return mesh;
+  });
+}
+
+const addInstances = (geometry, name, size, values) => { const attribute = new THREE.InstancedBufferAttribute(values instanceof Float32Array ? values : new Float32Array(values), size); geometry.setAttribute(name, attribute); return attribute; };
+
+// ---------- flowers of ice ----------
+// `flowerList`: [{x, y, z, size, turn, seed}]. `set(stateOf)` takes {open, warm} from 0 to 1 for each flower
+export function buildFlowers(air, flowerList) {
+  const spot = [], list = [], UP = 10, ACROSS = 6, PETALS = 9, STEM = 8;
+  // a petal: `u` from its foot to its tip, `v` across; the third number is the petal, and -1 the stem
+  for (let petal = 0; petal < PETALS; petal += 1) {
+    const first = spot.length / 3;
+    for (let up = 0; up <= UP; up += 1) for (let across = 0; across <= ACROSS; across += 1) spot.push(up / UP, across / ACROSS * 2 - 1, petal);
+    for (let up = 0; up < UP; up += 1) for (let across = 0; across < ACROSS; across += 1) { const at = first + up * (ACROSS + 1) + across; list.push(at, at + 1, at + ACROSS + 2, at, at + ACROSS + 2, at + ACROSS + 1); }
+  }
+  const first = spot.length / 3;
+  for (let up = 0; up <= STEM; up += 1) for (let around = 0; around <= 6; around += 1) spot.push(up / STEM, around / 6, -1);
+  for (let up = 0; up < STEM; up += 1) for (let around = 0; around < 6; around += 1) { const at = first + up * 7 + around; list.push(at, at + 1, at + 8, at, at + 8, at + 7); }
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
+  geometry.setIndex(list);
+  addInstances(geometry, "aPlace", 4, flowerList.flatMap(({x, y, z, size}) => [x, y, z, size]));
+  addInstances(geometry, "aOwn", 2, flowerList.flatMap(({turn, seed}) => [turn, seed]));
+  const state = addInstances(geometry, "aState", 2, new Float32Array(flowerList.length * 2)).setUsage(THREE.DynamicDrawUsage);
+  geometry.instanceCount = flowerList.length;
+  const meshList = buildBoth(air, geometry, {
+    vertexShader: `attribute vec4 aPlace; attribute vec2 aOwn, aState; varying vec3 vWorld, vNormal_; varying vec4 vAt; varying float vWarm, vSeed;
+      vec3 on(float u, float v, float petal) {
+        float inner = step(4.5, petal), way = petal * ${(TAU / 4.5).toFixed(5)} + inner * 0.6 + aOwn.x, open = aState.x * mix(1.0, 0.72, inner);
+        // the petal bends outward along its way, more the more it is open
+        float turn = mix(0.02, 0.50, open) + u * mix(-0.42, 1.05, open) * mix(1.0, 0.8, inner), out_ = 0.10 + (sin(mix(0.35, 0.55, open)) * 0.35 + sin(turn) * 0.75) * u, up = 1.0 + (cos(turn) * 0.92) * u * mix(1.0, 0.9, inner);
+        float wide = 0.34 * sin(3.14159 * pow(clamp(u, 0.0, 1.0) * 0.97 + 0.02, 0.62)) * (1.0 - 0.25 * inner), cup = v * v * wide * mix(0.55, 0.30, open);
+        vec2 dir = vec2(sin(way), cos(way)), side = vec2(dir.y, -dir.x); return vec3(dir.x * (out_ - cup) + side.x * v * wide, up + 0.05 * abs(v) * u, dir.y * (out_ - cup) + side.y * v * wide);
+      }
+      void main() {
+        float high = 0.35 + 0.65 * smoothstep(0.0, 0.25, aState.x); vec3 p, n;
+        if (position.z < -0.5) { float way = position.y * 6.28318, wide = mix(0.075, 0.045, position.x) + 0.07 * smoothstep(0.86, 1.0, position.x); p = vec3(sin(way) * wide + 0.06 * sin(position.x * 3.0 + aOwn.y * 9.0), position.x, cos(way) * wide); n = vec3(sin(way), 0.0, cos(way)); vAt = vec4(position.x, position.y, 0.0, 1.0); }
+        else { p = on(position.x, position.y, position.z); n = normalize(cross(on(position.x, position.y + 0.05, position.z) - p, on(position.x + 0.05, position.y, position.z) - p)); vAt = vec4(position.x, position.y, position.z, 0.0); }
+        p.y *= high; vWorld = aPlace.xyz + p * aPlace.w * smoothstep(0.0, 0.05, aState.x); vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vWarm = aState.y; vSeed = aOwn.y; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `varying vec3 vWorld, vNormal_; varying vec4 vAt; varying float vWarm, vSeed;
+      void main() {
+        vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; float u = vAt.x, v = vAt.y, edge = pow(1.0 - max(dot(n, view), 0.0), 2.2);
+        // veins of frost from the foot to the rim, a white rim, small bubbles
+        float vein = smoothstep(0.80, 0.97, 1.0 - abs(noise2(vec2(v * 7.0 + vAt.z * 5.0, u * 2.6 + abs(v) * 2.0)) * 2.0 - 1.0)), rim = smoothstep(0.78, 0.98, abs(v)) + smoothstep(0.90, 1.0, u), bubble = smoothstep(0.86, 0.95, noise2(vec2(v * 11.0, u * 15.0) + vSeed * 40.0)); if (vAt.w > 0.5) { rim = 0.0; vein *= 0.5; }
+        vec3 own = mix(vec3(0.24, 0.46, 0.62), vec3(0.90, 0.96, 1.0), clamp(0.25 + 0.55 * vein + 0.75 * rim + 0.6 * bubble, 0.0, 1.0)), back = reflect(-view, n);
+        vec3 colour = lightIt(own, n, vWorld) + airAt(back, 0.0) * (0.12 + 0.80 * edge) + (skyLow + sunColour * sun) * pow(max(dot(back, normalize(vec3(0.3, 0.7, 0.5))), 0.0), 50.0);
+        // the warm heart shines through the petals, most at their foot
+        float heart = vAt.w > 0.5 ? smoothstep(0.55, 1.0, u) * 0.6 : exp(-u * 2.3) * 1.35 + 0.22 * vein + 0.25 * rim * (1.0 - u); colour += mix(warmColour, vec3(1.0, 0.88, 0.60), 0.35 * exp(-u * 4.0)) * heart * vWarm * (1.0 + beat * 0.35);
+        gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
+      }`});
+
+  return {meshList, set(stateOf) { for (let number = 0; number < flowerList.length; number += 1) { const {open, warm} = stateOf(flowerList[number], number); state.array[number * 2] = open; state.array[number * 2 + 1] = warm; } state.needsUpdate = true; }};
+}
+
+// ---------- the arch of ice ----------
+// A bridge of old ice with snow on its back, from which the icicles hang. Returns {meshList, underAt(share)}: the place under it, 0 left foot to 1 right foot
+export function buildArch(air) {
+  const WIDE = 1.35, curve = new THREE.CatmullRomCurve3([[-26, -1, -11], [-23.5, 8, -14.5], [-15, 14.6, -18.5], [0, 17.2, -20.5], [15, 14.9, -18.5], [23.5, 8.4, -14.5], [26, -1, -11]].map((one) => new THREE.Vector3(...one)));
+  const meshList = buildBoth(air, new THREE.TubeGeometry(curve, 260, WIDE, 40, false), {
+    vertexShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float lump(vec3 p) { return sin(p.x * 0.9 + p.y * 0.7) * 0.34 + sin(p.x * 2.1 - p.z * 1.7) * 0.16 + sin(p.y * 2.6 + p.x * 1.3) * 0.12; }
+      void main() { float thick = lump(position) + 0.35 * max(normal.y, 0.0) + 0.55 * exp(-max(position.y, 0.0) * 0.35); vWorld = position + normal * thick; vWorld.y *= flip; vNormal_ = normal * vec3(1.0, flip, 1.0); vAt = uv * vec2(62.0, 8.5); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+    fragmentShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt;
+      void main() {
+        vec3 view = normalize(cameraPosition - vWorld); float run = noise2(vAt * vec2(1.4, 0.8)), fine = noise2(vAt * vec2(5.0, 3.0)); vec3 n = lean(normalize(vNormal_), vWorld, run * 0.55 + fine * 0.10), back = reflect(-view, n); float snow = smoothstep(0.30, 0.55, n.y * flip + (run - 0.5) * 0.5), edge = pow(1.0 - max(dot(n, view), 0.0), 3.0);
+        vec3 ice = lightIt(mix(vec3(0.18, 0.40, 0.56), vec3(0.80, 0.90, 0.97), 0.25 + 0.6 * smoothstep(0.5, 0.8, fine)), n, vWorld) + airAt(back, 0.0) * (0.10 + 0.7 * edge) + warmColour * glow * 0.10 * (1.0 - run);
+        gl_FragColor = vec4(intoAir(mix(ice, lightIt(vec3(0.88, 0.93, 1.0), n, vWorld), snow), vWorld), 1.0);
+      }`});
+
+  return {meshList, underAt: (share) => curve.getPointAt(share).add(new THREE.Vector3(0, -WIDE * 0.72, 0.25))};
+}
+
+// ---------- icicles ----------
+// One for each pitch, hanging from a ledge of ice. `icicleList`: [{x, y, z, long, wide, seed}]; `set(levelOf)`
+export function buildIcicles(air, icicleList) {
+  const AROUND = 12, DOWN = 26, spot = [], list = [], geometry = new THREE.InstancedBufferGeometry();
+  for (let down = 0; down <= DOWN; down += 1) for (let around = 0; around <= AROUND; around += 1) spot.push(around / AROUND * TAU, down / DOWN, 0);
+  for (let down = 0; down < DOWN; down += 1) for (let around = 0; around < AROUND; around += 1) { const at = down * (AROUND + 1) + around; list.push(at, at + 1, at + AROUND + 2, at, at + AROUND + 2, at + AROUND + 1); }
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
+  geometry.setIndex(list);
+  addInstances(geometry, "aPlace", 4, icicleList.flatMap(({x, y, z, long}) => [x, y, z, long]));
+  addInstances(geometry, "aOwn", 2, icicleList.flatMap(({wide, seed}) => [wide, seed]));
+  const level = addInstances(geometry, "aLevel", 1, new Float32Array(icicleList.length)).setUsage(THREE.DynamicDrawUsage);
+  geometry.instanceCount = icicleList.length;
+  const meshList = buildBoth(air, geometry, {
+    vertexShader: `attribute vec4 aPlace; attribute vec2 aOwn; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vLevel, vSeed;
+      void main() {
+        float way = position.x, u = position.y, long_ = aPlace.w * (0.72 + 0.55 * aLevel), wide = aOwn.x * pow(max(1.0 - u, 0.0), 0.72) * (1.0 + 0.10 * sin(u * long_ * 11.0 + aOwn.y * 9.0) + 0.06 * sin(u * long_ * 23.0)) + 0.02 * step(u, 0.99);
+        vWorld = aPlace.xyz + vec3(sin(way) * wide, -u * long_, cos(way) * wide * 0.85); vWorld.y *= flip; vNormal_ = normalize(vec3(sin(way), (-0.12 + 0.35 * cos(u * long_ * 11.0 + aOwn.y * 9.0)) * flip, cos(way))); vAt = vec2(way, u * long_); vLevel = aLevel; vSeed = aOwn.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vLevel, vSeed;
+      void main() {
+        vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vWorld), back = reflect(-view, n); float face = max(dot(n, view), 0.0), bubble = smoothstep(0.78, 0.94, noise2(vec2(vAt.x * 2.0, vAt.y * 5.0) + vSeed * 30.0));
+        vec3 colour = lightIt(mix(vec3(0.26, 0.48, 0.64), vec3(0.88, 0.95, 1.0), 0.30 + 0.5 * bubble), n, vWorld) + airAt(back, 0.0) * (0.15 + 0.75 * pow(1.0 - face, 2.5)) + (skyLow + sunColour * sun) * pow(max(dot(back, normalize(vec3(0.3, 0.6, 0.6))), 0.0), 40.0);
+        // it glows from inside while its pitch sounds
+        colour += mix(warmColour, vec3(1.0, 0.92, 0.74), vLevel) * vLevel * vLevel * (0.25 + 1.25 * face * face) * (0.8 + 0.5 * bubble) * glow;
+        gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
+      }`});
+
+  return {meshList, set(levelOf) { for (let number = 0; number < icicleList.length; number += 1) level.array[number] = levelOf(number); level.needsUpdate = true; }};
+}
+
+// ---------- feathers of frost that wind round her ----------
+// Two long feathers rise in a spiral. `grow` 0 to 1 lets them rise from the ice to over her head, `gone` 0 to 1 lets them fall to dust
+export function buildQuills(air, {wide = 4.6, high = 12.5, turns = 2.1} = {}) {
+  const BARBS = 420, spot = [], list = [], own = [], grow = {value: 0}, gone = {value: 0}, STEPS = 6;
+  for (let step = 0; step <= STEPS; step += 1) spot.push(-1, step / STEPS, 0, 1, step / STEPS, 0);
+  for (let step = 0; step < STEPS; step += 1) { const at = step * 2; list.push(at, at + 1, at + 2, at + 1, at + 3, at + 2); }
+  for (const feather of [0, 1]) for (let barb = 0; barb < BARBS; barb += 1) for (const side of [-1, 1]) own.push(barb / BARBS, side, feather);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
+  geometry.setIndex(list);
+  addInstances(geometry, "aOwn", 3, own);
+  geometry.instanceCount = own.length / 3;
+  const meshList = buildBoth(air, geometry, {uniforms: {grow, gone}, transparent: true,
+    vertexShader: `uniform float grow, gone; attribute vec3 aOwn; varying vec3 vWorld; varying float vAcross, vUp, vFresh, vWay;
+      vec3 on(float s) { float way = s * ${(turns * TAU).toFixed(4)} + aOwn.z * 3.14159 + time * 0.12, far = ${wide.toFixed(2)} * (1.0 - 0.30 * s + 0.10 * sin(s * 9.0)); return vec3(sin(way) * far, 0.25 + s * ${high.toFixed(2)}, cos(way) * far); }
+      void main() {
+        float s = aOwn.x, ripe = smoothstep(0.0, 0.10, grow * 1.1 - s), long_ = (0.25 + 1.35 * pow(max(sin(3.14159 * clamp(s * 0.96 + 0.03, 0.0, 1.0)), 0.0), 0.7)) * ripe; vec3 at = on(s), tangent = normalize(on(s + 0.01) - at), out_ = normalize(vec3(at.x, 0.0, at.z)), up = normalize(cross(tangent, out_));
+        vec3 dir = normalize(tangent * 0.9 + up * aOwn.y * 1.0 + out_ * 0.18); float u = position.y; vec3 p = at + dir * long_ * u + tangent * long_ * 0.35 * u * u; vec3 eye = normalize(cameraPosition - p), side = normalize(cross(dir, eye));
+        p += side * position.x * (0.020 + 0.012 * step(u, 0.02)) * (1.0 - 0.85 * u) * ripe; p.y -= gone * gone * 3.0 * fract(s * 91.0); p += out_ * gone * 1.5 * fract(s * 57.0);
+        vWorld = p * vec3(1.0, flip, 1.0); vAcross = position.x; vUp = u; vFresh = exp(-max(grow * 1.1 - s, 0.0) * 14.0); vWay = s; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `uniform float grow, gone; varying vec3 vWorld; varying float vAcross, vUp, vFresh, vWay;
+      void main() {
+        if (grow * 1.1 < vWay) discard;
+        vec3 white = lightIt(vec3(0.88, 0.95, 1.0), vec3(0.0, 1.0, 0.0), vWorld) * 1.15 + warmColour * glow * (0.22 + 0.25 * beat) * (1.0 - vUp) + warmColour * vFresh * step(grow, 0.99) * 0.8;
+        gl_FragColor = vec4(intoAir(white, vWorld), (0.92 - 0.35 * vUp) * (1.0 - gone));
+      }`});
+
+  return {meshList, grow, gone};
+}
