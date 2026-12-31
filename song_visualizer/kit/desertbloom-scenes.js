@@ -14,5 +14,7 @@ export const SCENE_DICT = {
   "h3-hands": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
   "h3-face": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
   "h3-rings": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
-  "h3-hands-tall": {"frames": 124, "fps": 24.0, "columns": 5, "rows": 3, "sheets": 9, "size": [704, 1248]}
+  "h3-hands-tall": {"frames": 124, "fps": 24.0, "columns": 5, "rows": 3, "sheets": 9, "size": [704, 1248]},
+  "h3-dew": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
+  "h3-stream": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]}
 };
