@@ -14,8 +14,8 @@ const KIND_DICT = {
   // A thin stem that forks, and on each fork a lamp that hangs: five pointed outer petals like a star, five cups inside it, each drawn out backwards into a long hooked spur
   columbine: {
     sheets: (fine) => [{kind: 0, rows: 18, cols: 6}, ...rangeOf(9, (number) => [{kind: 1, number, own: chanceOf(number + 1), rows: 12, cols: 12}]),
-      ...rangeOf(LAMPS, (lamp) => [{kind: 5, number: lamp * 12, own: chanceOf(lamp), rows: 14, cols: 5}, {kind: 4, number: lamp * 12, own: chanceOf(lamp), rows: 10, cols: 14},
-        ...rangeOf(5, (petal) => [{kind: 2, number: lamp * 12 + petal, own: chanceOf(lamp * 7 + petal), rows: fine ? 14 : 8, cols: fine ? 8 : 4}, {kind: 3, number: lamp * 12 + petal, own: chanceOf(lamp * 5 + petal), rows: fine ? 26 : 14, cols: fine ? 14 : 8}])])],
+      ...rangeOf(LAMPS, (lamp) => [{kind: 5, number: lamp * 12, own: chanceOf(lamp), rows: 14, cols: 5}, ...rangeOf(12, (strand) => [{kind: 4, number: lamp * 12 + strand, own: chanceOf(lamp * 3 + strand), rows: 12, cols: fine ? 6 : 4}]),
+        ...rangeOf(5, (petal) => [{kind: 2, number: lamp * 12 + petal, own: chanceOf(lamp * 7 + petal), rows: fine ? 24 : 8, cols: fine ? 14 : 4}, {kind: 3, number: lamp * 12 + petal, own: chanceOf(lamp * 5 + petal), rows: fine ? 40 : 14, cols: fine ? 36 : 8}])])],
     place: `
       vec3 stemAt(float s) { float sway = 0.022 * sin(time * 0.7 + aOwn.z * 30.0) * s * s; return vec3(0.06 * sin(s * 4.0 + aOwn.z * 9.0) * s + sway, s * 0.88 * grown, 0.05 * sin(s * 3.0 + aOwn.z * 20.0) * s + sway * 0.6); }
       vec3 findPlace(float u, float v) {
@@ -28,17 +28,17 @@ const KIND_DICT = {
         }
         float lamp = floor(number / 12.0 + 0.01), petal = number - lamp * 12.0, s = lamp < 0.5 ? 1.0 : 0.88 - 0.17 * lamp, round_ = lamp * 2.4 + aOwn.z * 6.28, ripe = clamp(open_ * 1.6 - lamp * 0.2, 0.0, 1.0), big = mix(0.055, 0.108, ripe) * smoothstep(s - 0.1, s + 0.05, grown * 1.12) * (1.0 - 0.07 * lamp);
         // the fork leaves the stem, arches over and lets the lamp hang a little towards the eye
-        vec3 aside = normalize(vec3(cos(round_), 0.0, 0.55 * sin(round_) + 0.45)), hook = stemAt(s), top = hook + aside * (0.10 + 0.05 * lamp) + vec3(0.0, 0.10, 0.0); float swing = 0.12 * sin(time * 1.1 + number + aOwn.z * 20.0);
+        vec3 aside = normalize(vec3(cos(round_), 0.0, 0.55 * sin(round_) + 0.45)), hook = stemAt(s), top = hook + aside * (0.10 + 0.05 * lamp) + vec3(0.0, 0.10, 0.0); float swing = 0.12 * sin(time * 1.1 + lamp * 2.0 + aOwn.z * 20.0);
         vec3 axis = normalize(vec3(aside.x * 0.35 + swing, -1.0 + 0.55 * ripe * (1.0 - 0.3 * lamp), 0.62)), first = normalize(cross(axis, vec3(0.0, 0.0, 1.0) + vec3(0.01))), second = cross(axis, first), foot = top - axis * 0.012;
         if (kind > 4.5) { float t = u; vec3 at = mix(mix(hook, hook + vec3(0.0, 0.11, 0.0) + aside * 0.03, t), mix(hook + vec3(0.0, 0.11, 0.0) + aside * 0.03, foot, t), t); return at + (first * cos(a) + second * sin(a)) * 0.0042 * grown; }
         if (kind > 3.5) {
           // the bundle of golden threads that hangs out of it
-          float strand = floor(fract(v * 0.5 + 0.5) * 13.99), way = strand * 2.4, far = 0.20 * sqrt((strand + 0.5) / 14.0); vec3 out_ = first * cos(way) + second * sin(way); return foot + (axis * (0.2 + u * (1.05 + 0.25 * own)) + out_ * far * (0.4 + u) + (first * cos(a * 14.0) + second * sin(a * 14.0)) * mix(0.012, 0.045, smoothstep(0.88, 0.95, u))) * big * ripe;
+          float way = petal * 2.4, far = 0.24 * sqrt((petal + 0.5) / 12.0), knob = smoothstep(0.76, 0.84, u) * (1.0 - smoothstep(0.93, 1.0, u)); vec3 out_ = first * cos(way) + second * sin(way); return foot + (axis * (0.2 + u * (1.00 + 0.38 * own)) + out_ * far * (0.4 + u * u * 1.3) + (first * cos(a) + second * sin(a)) * (0.010 * (1.0 - smoothstep(0.96, 1.0, u)) + 0.036 * knob)) * big * ripe;
         }
         float angle = petal / 5.0 * 6.283 + (kind < 2.5 ? 0.628 : 0.0); vec3 way = first * cos(angle) + second * sin(angle), side = cross(axis, way);
         if (kind < 2.5) {
           u = 1.0 - pow(1.0 - u, 1.4); float lean = mix(0.12, 1.30 + 0.12 * own, ripe), bend = mix(-0.2, 0.42 * (own - 0.3), ripe); vec2 at = arc(lean, bend, u) * 1.55; float t = lean + bend * u; vec3 inner = axis * sin(t) - way * cos(t);
-          float wide = 0.60 * leafWidth(u, 0.50, 0.85) * 1.55; return foot + (axis * at.x + way * (at.y + 0.10) + side * v * wide + inner * (0.40 * v * v * wide + 0.05 * sin(u * 9.0 + own * 9.0) * u - 0.05 * exp(-v * v * 20.0) * (1.0 - u))) * big;
+          float wide = 0.60 * leafWidth(u, 0.50, 0.85) * 1.55; return foot + (axis * (at.x - 0.30 * u) + way * (at.y + 0.10) + side * v * wide + inner * (0.40 * v * v * wide + 0.05 * sin(u * 9.0 + own * 9.0) * u - 0.05 * exp(-v * v * 20.0) * (1.0 - u))) * big;
         }
         // a cup that narrows into the spur: u from the mouth back to the hooked tip
         float mouth = 1.0 - smoothstep(0.0, 0.42, u), back_ = smoothstep(0.22, 1.0, u), wide = mix(0.030, 0.40, pow(mouth, 0.8)) * mix(0.6, 1.0, ripe) + 0.035 * smoothstep(0.95, 1.0, u); vec3 line = axis * (0.80 * (1.0 - smoothstep(0.0, 0.34, u)) - 1.85 * back_) + way * (0.42 * mouth + 0.30 + 0.34 * back_ * (0.6 + 0.4 * own) - 0.42 * pow(back_, 4.0));

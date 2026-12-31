@@ -9,7 +9,7 @@ import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 import {HAND_DICT} from "../kit/wheatwhales-hands.js";
-import {WHALES, WHEAT, buildAir, buildField, buildSky, buildTrack, buildWheat, fieldAt, sowWheat, trackHalf, trackMid} from "../kit/wheatwhales-land.js";
+import {WHALES, WHEAT, buildAir, buildBankGrass, buildField, buildSky, buildTrack, buildWheat, fieldAt, sowWheat, trackHalf, trackMid} from "../kit/wheatwhales-land.js";
 import {buildOak} from "../kit/wheatwhales-oak.js";
 import {buildFlowers} from "../kit/wheatwhales-plants.js";
 import {SCENE_DICT} from "../kit/wheatwhales-scenes.js";
@@ -113,7 +113,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
   // the ears that carry the pitches stand along both banks, a little higher than the others
   const pitchList = Array.from({length: PITCHES}, (_, number) => { const {x, y, z} = onBank(number % 2 ? 1 : -1, 0.25 + 1.1 * hash(number + 80), 13 - 34 * number / PITCHES); return {x, y, z, high: WHEAT * (1.12 + 0.12 * hash(number + 90)), seed: hash(number + 91)}; });
   const pitches = buildWheat(air, pitchList, {hasMirror: true}), oak = buildOak(air, plantLight, {...OAK, y: fieldAt(OAK.x, OAK.z) - 0.3, opens: [-30, 6]}), whales = buildWhales(air, WHALES);
-  scene.add(buildSky(air), ...buildTrack(air), buildField(air), ...buildWheat(air, edge.filter(isFree), {hasMirror: true}).meshList, ...buildWheat(air, near.filter(isFree)).meshList, ...buildWheat(air, far, {isFine: false}).meshList, ...pitches.meshList, ...plantList.flatMap(({meshList}) => meshList), ...oak.meshList, ...whales.meshList, motes.points);
+  scene.add(buildSky(air), ...buildTrack(air), buildField(air), ...buildBankGrass(air), ...buildWheat(air, edge.filter(isFree), {hasMirror: true}).meshList, ...buildWheat(air, near.filter(isFree)).meshList, ...buildWheat(air, far, {isFine: false}).meshList, ...pitches.meshList, ...plantList.flatMap(({meshList}) => meshList), ...oak.meshList, ...whales.meshList, motes.points);
 
   // ---------- the whales ----------
   // One that swims a straight way: where it is at the second `at`, how fast it goes, and which way

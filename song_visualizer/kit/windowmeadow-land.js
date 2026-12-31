@@ -74,7 +74,7 @@ function drawWindows() {
   });
   const [glassSheet, orderSheet] = [glass, order].map((data) => new THREE.DataTexture(data, WIDE * COUNT, HIGH));
   Object.assign(glassSheet, {minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true});
-  orderSheet.needsUpdate = true;
+  Object.assign(orderSheet, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true});
 
   return {glassSheet, orderSheet, glass, order, paneList};
 }
@@ -109,7 +109,11 @@ export const AIR = `
       vec4 one = windows[number]; vec3 face = vec3(sin(one.z), 0.0, cos(one.z)); float away = dot(vec3(one.x, 0.0, one.y) - world, face) / dot(sunWay, face); if (away < 0.02) continue;
       vec3 hit = world + sunWay * away; vec2 at = vec2(dot(hit - vec3(one.x, 0.0, one.y), vec3(cos(one.z), 0.0, -sin(one.z))), hit.y);
       // where most panes have flown, the thin lead alone throws only a faint shadow: a dark net would look like cracks on a petal
-      light *= max(glassAt(number, at), vec3(0.72 * smoothstep(0.3, 0.8, gone[number]) * step(0.0, isOpen(number, at))));
+      if (abs(at.x) > 5.4 || at.y < 0.0 || at.y > 13.5) continue;
+      // the sun is no point: the farther a window stands from what it lights, the softer the edges of its shadow. Without this the shadow shows the squares of the sheet
+      float wide = 0.012 + 0.0055 * away, faint = 0.72 * smoothstep(0.3, 0.8, gone[number]); vec3 through = vec3(0.0);
+      for (int tap = 0; tap < 6; tap++) { float turn = float(tap) * 2.399 + 0.4; vec2 there = at + vec2(cos(turn), sin(turn)) * wide * sqrt((float(tap) + 0.5) / 6.0); through += max(glassAt(number, there), vec3(faint * smoothstep(-0.3, 0.3, isOpen(number, there)))); }
+      light *= through / 6.0;
     }
     return sunColour * mix(vec3(0.35), light, thrown) * (1.0 - 0.80 * clouds);
   }

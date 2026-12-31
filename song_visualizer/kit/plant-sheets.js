@@ -33,6 +33,9 @@ const VELVET = `
   vec3 layVelvet(vec3 colour, vec3 own, vec2 at, float along, float near_) {
     vec2 thin_ = at * vec2(34.0, 130.0), short_ = at * vec2(110.0, 60.0); vec2 stepThin = fwidth(thin_), stepShort = fwidth(short_);
     float fibre = (fibreAt(thin_) - 0.5) * (1.0 - smoothstep(0.35, 1.0, max(stepThin.x, stepThin.y))) + (fibreAt(short_ + 9.0) - 0.5) * (1.0 - smoothstep(0.35, 1.0, max(stepShort.x, stepShort.y)));
+    // on a pale sheet dark fibres look like coarse cloth: there they are finer and only just seen
+    vec2 fine_ = at * vec2(26.0, 330.0), stepFine = fwidth(fine_); float pale = smoothstep(0.30, 0.65, dot(own, vec3(0.3, 0.5, 0.2)));
+    fibre = mix(fibre, 0.55 * (fibreAt(fine_ + 5.0) - 0.5) * (1.0 - smoothstep(0.35, 1.0, max(stepFine.x, stepFine.y))) + 0.12 * fibre, pale);
     float light = dot(colour, vec3(0.3, 0.5, 0.2)), down = pow(1.0 - along, 2.5) * (0.75 + 0.8 * fibre);
     return colour * (1.0 + 0.42 * fibre * near_) + mix(own, vec3(1.0), 0.25) * down * near_ * (0.05 + 0.75 * light);
   }`;

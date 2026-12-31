@@ -50,16 +50,19 @@ const KIND_DICT = {
   poppy: {
     sheets: (fine) => [...rangeOf(CUPS, (cup) => [{kind: 0, number: cup * 100, own: chanceOf(cup), rows: 16, cols: 6}, {kind: 3, number: cup * 100, own: 0.5, rows: 6, cols: 16}, {kind: 5, number: cup * 100, own: 0.5, rows: 10, cols: 10},
       ...rangeOf(4, (petal) => [{kind: 2, number: cup * 100 + petal, own: chanceOf(cup * 5 + petal), rows: fine ? 26 : 12, cols: fine ? 26 : 12}]), ...rangeOf(fine ? 22 : 10, (thread) => [{kind: 4, number: cup * 100 + thread * (fine ? 1 : 2.2), own: chanceOf(thread + cup), rows: 6, cols: 4}])]),
-      ...rangeOf(15, (number) => [{kind: 1, number, own: chanceOf(number), rows: fine ? 44 : 22, cols: 6}])],
+      ...rangeOf(13, (leaf) => [{kind: 1, number: leaf * 100, own: chanceOf(leaf), rows: 14, cols: 3}, ...rangeOf(36, (finger) => [{kind: 6, number: leaf * 100 + finger, own: chanceOf(leaf), rows: fine ? 5 : 3, cols: 2}])])],
     place: `
       uniform float shut;
       vec3 stalkAt(float cup, float s) { float lean = cup < 0.5 ? 0.04 : cup < 1.5 ? 0.27 : -0.25, high = cup < 0.5 ? 0.82 : cup < 1.5 ? 0.66 : 0.54, sway = (0.030 * sin(time * 0.8 + cup * 2.2 + aOwn.z * 30.0) + 0.012 * sin(time * 1.9 + cup)) * s * s; return vec3(lean * pow(s, 1.5) + 0.03 * sin(s * 5.0 + cup * 3.0) * s + sway, s * high * grown, 0.07 * sin(cup * 2.0 + aOwn.z * 9.0) * s + sway * 0.5); }
       vec3 findPlace(float u, float v) {
         float kind = aPart.x, own = aPart.y, number = position.z, a = v * 3.14159;
-        if (kind > 0.5 && kind < 1.5) {
-          // leaves cut into fine fingers
-          float turn = number * 2.399 + aOwn.z * 9.0, long_ = (0.40 + 0.18 * own) * grown; vec3 out_ = vec3(cos(turn), 0.0, sin(turn)), side = vec3(-out_.z, 0.0, out_.x); vec2 at = arc(0.18 + 0.25 * own, 1.0 + 0.5 * own, u) * long_; float cut = pow(abs(sin(u * 24.0)), 2.2), wide = 0.012 + 0.125 * cut * smoothstep(0.28, 0.55, u) * pow(max(1.0 - u, 0.0), 0.35);
-          return out_ * at.y + vec3(0.0, at.x, 0.0) + side * v * wide + (out_ * 0.4 + vec3(0.0, 0.7, 0.0)) * abs(v) * wide * 0.9;
+        if ((kind > 0.5 && kind < 1.5) || kind > 5.5) {
+          // feathery leaves: a rib, eighteen narrow fingers along it, and on each finger a second one that forks off
+          float leaf = floor(number / 100.0 + 0.001), finger = number - leaf * 100.0, isFork = step(17.5, finger); finger -= isFork * 18.0; float turn = leaf * 2.399 + aOwn.z * 9.0, much = fract(leaf * 0.381 + aOwn.z * 7.0), long_ = (0.24 + 0.30 * much) * grown, lean = 0.10 + 0.75 * fract(leaf * 0.724 + aOwn.z), bend = 0.5 + 0.9 * own, t = kind > 5.5 ? 0.30 + 0.70 * floor(finger * 0.5) / 8.0 : u;
+          vec3 out_ = vec3(cos(turn), 0.0, sin(turn)), side = vec3(-out_.z, 0.0, out_.x); vec2 at = arc(lean, bend, t) * long_; vec3 rib = out_ * at.y + vec3(0.0, at.x, 0.0), along = vec3(0.0, cos(lean + bend * t), 0.0) + out_ * sin(lean + bend * t), over = cross(side, along); if (kind < 1.5) return rib + side * v * 0.0055 * (1.0 - 0.6 * u);
+          float way = mod(finger, 2.0) < 0.5 ? 1.0 : -1.0, far = long_ * (0.36 - 0.22 * t * t) * (0.8 + 0.4 * fract(finger * 0.37 + own)), drift = 0.04 * sin(time * 0.9 + leaf + aOwn.z * 20.0); vec3 go = normalize(side * way * (1.0 - 0.45 * t) + along * 0.75 + over * (0.25 + drift)), foot = rib;
+          if (isFork > 0.5) { foot += (go * 0.42 + over * 0.03) * far; go = normalize(go * 0.6 + side * way * (fract(finger * 0.61) < 0.5 ? 0.75 : -0.45) + along * 0.3); far *= 0.52; }
+          vec3 across = normalize(cross(go, over)); return foot + (go * u + over * 0.10 * u * u) * far + across * v * 0.0042 * pow(max(1.0 - u, 0.0), 0.45);
         }
         float cup = floor(number / 100.0 + 0.001), one = number - cup * 100.0, came = clamp(open_ * 1.6 - cup * 0.3, 0.0, 1.0), ripe = came * (1.0 - shut * (0.90 + 0.10 * sin(cup * 5.0 + aOwn.z * 40.0))), big = mix(0.105, 0.20 - 0.018 * cup, came) * smoothstep(0.75, 1.0, grown);
         if (kind < 0.5) return stalkAt(cup, u) + vec3(cos(a), 0.0, sin(a)) * mix(0.0085, 0.0060, u);
@@ -75,7 +78,7 @@ const KIND_DICT = {
       }`,
     paint: `
       if (vPart.x < 0.5) own = mix(vec3(0.30, 0.42, 0.34), vec3(0.50, 0.52, 0.34), u);
-      else if (vPart.x < 1.5) { own = mix(vec3(0.23, 0.38, 0.33), vec3(0.42, 0.57, 0.49), 0.5 * u + 0.4 * own_); thin = 0.35; }
+      else if (vPart.x < 1.5 || vPart.x > 5.5) { own = mix(vec3(0.20, 0.36, 0.28), vec3(0.42, 0.58, 0.46), 0.5 * u + 0.4 * own_); thin = 0.45; }
       else if (vPart.x < 2.5) { float ray = noise2(vec2(v * 26.0 * (0.4 + 0.6 * u), u * 2.0)) * 0.6 + 0.4 * noise2(vec2(v * 60.0, u * 3.0)), silk = 0.88 + 0.24 * ray * mix(0.4, 1.0, near_); own = mix(vec3(0.96, 0.36, 0.03), tone, smoothstep(0.08, 0.62, u + 0.10 * ray)) * silk; own = mix(own, tone * 1.15 + 0.05, smoothstep(0.85, 1.0, u) * 0.5); thin = 1.0; gloss = 0.35; }
       else if (vPart.x < 3.5) { own = mix(vec3(0.45, 0.50, 0.30), vec3(0.86, 0.42, 0.34), smoothstep(0.5, 1.0, u)); thin = 0.4; }
       else if (vPart.x < 4.5) { own = mix(vec3(0.98, 0.62, 0.08), vec3(1.0, 0.82, 0.24), smoothstep(0.35, 0.5, u)); thin = 0.4; }

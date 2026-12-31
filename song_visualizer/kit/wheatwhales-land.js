@@ -168,7 +168,9 @@ export function buildField(air) {
         // the grain of the ears, which grows finer and then fades with the distance, over wide patches that ripened sooner or later
         float grain = mix(noise2(p * vec2(7.0, 3.0)), 0.5, smoothstep(40.0, 140.0, away)) * 0.6 + 0.4 * mix(noise2(p * vec2(2.2, 0.9)), 0.5, smoothstep(120.0, 420.0, away)), patch_ = fbm2(p * 0.022);
         vec3 ripe = mix(vec3(0.50, 0.31, 0.07), vec3(0.84, 0.57, 0.18), grain); ripe = mix(ripe, vec3(0.60, 0.56, 0.22), 0.40 * smoothstep(0.45, 0.70, patch_)) * mix(1.0, 1.28, gust); vec3 shade = mix(vec3(0.10, 0.075, 0.03), vec3(0.30, 0.21, 0.08), grain), own = mix(shade, ripe, max(far, 0.0));
-        own = mix(own, mix(vec3(0.20, 0.145, 0.085), vec3(0.36, 0.27, 0.16), grain), smoothstep(0.35, 0.05, vCover)); own = mix(own, mix(vec3(0.05, 0.13, 0.03), vec3(0.16, 0.32, 0.07), grain), greenAt(p)); own = mix(own, seaColour(p, mix(0.30, 1.0, far)), sea);
+        // the bank is dark earth, wet beside the water, with crumbs, small stones and old straw
+        float crumb = noise2(p * vec2(19.0, 17.0)) * 0.6 + 0.4 * noise2(p * 47.0), straw = smoothstep(0.80, 0.95, noise2(vec2(p.x * 5.0 + p.y * 9.0, p.y * 40.0 - p.x * 26.0))), damp = smoothstep(1.1, 0.0, shoreAt(p)); vec3 earth = mix(vec3(0.045, 0.030, 0.018), vec3(0.19, 0.135, 0.080), crumb * crumb) + vec3(0.16, 0.115, 0.045) * straw; earth = mix(earth, vec3(0.070, 0.105, 0.030), 0.6 * smoothstep(0.50, 0.72, noise2(p * 1.7 + 3.0))) * mix(1.0, 0.45, damp);
+        own = mix(own, earth, smoothstep(0.45, 0.10, vCover)); own = mix(own, mix(vec3(0.05, 0.13, 0.03), vec3(0.16, 0.32, 0.07), grain), greenAt(p)); own = mix(own, seaColour(p, mix(0.30, 1.0, far)), sea);
         vec3 sun = sunAt(vWorld), n = normalize(vec3(0.25 * (grain - 0.5) + 0.3 * gust, 1.0, 0.25 * (noise2(p * 5.0 + 9.0) - 0.5))); vec3 colour = lightIt(own, n, sun);
         // ears against the light have bright rims
         vec3 look = normalize(vWorld - cameraPosition); colour += sun * mix(vec3(1.0, 0.80, 0.42), vec3(0.55, 0.95, 1.0), sea) * far * 0.30 * pow(max(dot(look, sunWay), 0.0), 3.0) * (0.35 + 0.65 * gust + 0.4 * grain);
@@ -177,6 +179,42 @@ export function buildField(air) {
   mesh.frustumCulled = false;
 
   return mesh;
+}
+
+// Low grass on the bank: it covers the feet of the stalks, which would seem to end in the air, and breaks the line between earth and water. Upright, and upside down in the water
+export function buildBankGrass(air, count = 15000) {
+  const random = buildRandom(77), spot = [], list = [], place = [], own = [], ROWS = 5;
+  for (let row = 0; row <= ROWS; row += 1) spot.push(row / ROWS, -1, 0, row / ROWS, 1, 0);
+  for (let row = 0; row < ROWS; row += 1) list.push(row * 2, row * 2 + 1, row * 2 + 2, row * 2 + 1, row * 2 + 3, row * 2 + 2);
+  for (let tuft = 0; tuft < count / 12; tuft += 1) {
+    const z = 34 - 78 * random(), side = random() < 0.5 ? -1 : 1, away = -0.10 + 1.5 * random() ** 1.4, long_ = 0.45 + 0.75 * random() ** 1.5, tone = random();
+    for (let blade = 0; blade < 12; blade += 1) { const at = z + (random() - 0.5) * 0.45, x = trackMid(at) + side * (trackHalf(at) + away + (random() - 0.5) * 0.35); place.push(x, fieldAt(x, at) - 0.03, at, long_ * (0.55 + 0.6 * random())); own.push(random() * Math.PI * 2, tone, random()); }
+  }
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
+  geometry.setIndex(list);
+  geometry.setAttribute("aPlace", new THREE.InstancedBufferAttribute(new Float32Array(place), 4));
+  geometry.setAttribute("aOwn", new THREE.InstancedBufferAttribute(new Float32Array(own), 3));
+  geometry.instanceCount = place.length / 4;
+
+  return [1, -1].map((flip) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, flip: {value: flip}}, side: THREE.DoubleSide,
+      vertexShader: `${NOISE} ${AIR} uniform float flip; attribute vec4 aPlace; attribute vec3 aOwn; varying vec3 vWorld, vNormal_, vSun; varying vec3 vMore;
+        void main() {
+          float u = position.x, bow = 0.35 + 0.75 * aOwn.z; vec3 go = vec3(sin(aOwn.x), 0.0, cos(aOwn.x)); float blow = 0.10 * sin(time * 1.7 + aPlace.x * 0.9 + aOwn.x) * u * u;
+          vec3 p = aPlace.xyz + (vec3(0.0, u * (1.0 - 0.38 * bow * u), 0.0) + (go * bow * 0.75 + vec3(0.6, 0.0, 0.3) * blow) * u * u) * aPlace.w; vec3 to = normalize(cross(vec3(go.x * u, 1.0, go.z * u), cameraPosition - p)); p += to * position.y * 0.021 * pow(1.0 - u, 0.7);
+          vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = normalize(vec3(-go.x * 0.6 * u, 1.0, -go.z * 0.6 * u) + to * position.y * 0.5); vMore = vec3(u, aOwn.yz); vSun = sunAt(p); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        }`,
+      fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip; varying vec3 vWorld, vNormal_, vSun; varying vec3 vMore;
+        void main() {
+          if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 own = mix(mix(vec3(0.13, 0.21, 0.055), vec3(0.24, 0.33, 0.10), vMore.z), vec3(0.50, 0.40, 0.17), 0.75 * smoothstep(0.45, 1.0, vMore.y)) * mix(0.28, 1.15, smoothstep(0.0, 0.8, vMore.x));
+          gl_FragColor = vec4(intoAir(lightIt(own, normalize(vNormal_), vSun) + own * vSun * 0.30 * vMore.x, vWorld), 1.0);
+        }`}));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = flip < 0 ? -5 : 0;
+
+    return mesh;
+  });
 }
 
 // ---------- the wheat ----------
