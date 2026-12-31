@@ -11,5 +11,9 @@ export const SCENE_DICT = {
   "h3-guitar": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
   "h3-spin": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
   "h3-clap": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
-  "h3-breathe": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]}
+  "h3-breathe": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-confetti": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-stomp": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]},
+  "h3-top-tall": {"frames": 116, "fps": 24.0, "columns": 5, "rows": 3, "sheets": 8, "size": [704, 1248]},
+  "h3-puddle": {"frames": 116, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 8, "size": [1248, 704]}
 };

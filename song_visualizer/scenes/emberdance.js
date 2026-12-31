@@ -1,7 +1,8 @@
 // Slow Fire Garden, danced: the ember garden is the stage, one dancer in a saffron yellow coat moves on its dark pond as slowly as the plants open, and a few
 // filmed close views of the same garden stand between the drawn ones. Each slow beat sends a ring of light over the water from her feet.
 import * as THREE from "three";
-import {buildDancer, findMoveSize, findMoveStep, loadDances} from "../kit/dancing-dancer.js";
+import {loadDances} from "../kit/dancing-dancer.js";
+import {buildDreamStage} from "../kit/dream-stage.js";
 import {Shapes, hash} from "../kit/embergarden-plants.js";
 import {SCENE_DICT} from "../kit/emberdance-scenes.js";
 import {HAND_DICT} from "../kit/emberdance-hands.js";
@@ -12,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WATER = -0.5;                       // how high the pond lies, the same as in embergarden-light.js
 const STAGE = {x: 0, z: 30};              // the middle of the pond
 const TALL = 7.5;                         // the dancer among flowers that are ten high
-const DANCERS = 9, RINGS = 7, PETALS = 8;
+const DANCERS = 9, PETALS = 8;
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats of the song it lasts
 const MOVE_DICT = {
@@ -27,57 +28,15 @@ const MOVE_DICT = {
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[90.7, 93.1, "h3-water"], [92.7, 95.3, "h3-bud"], [100.3, 103.0, "h3-hand"], [118.7, 121.8, "h3-face"]];
-const FILM_EDGE = 0.45;                   // seconds of such a change
 
 const SOLO = [105.6, 118.95], THREE_OF_HER = [121.5, 127.8], BLOSSOM = [127.8, 140.2];
-
-const FILM_SHADER = {
-  vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-  fragmentShader: `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, part; uniform float between, shown, bright; varying vec2 vAt;
-    float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-    vec3 read(sampler2D one, vec2 place, vec2 p) { return texture2D(one, vec2((place.x + p.x) / grid.x, 1.0 - (place.y + 1.0 - p.y) / grid.y)).rgb; }
-    void main() {
-      vec2 p = clamp(0.5 + (vAt - 0.5) * part, 0.004, 0.996);
-      vec3 colour = mix(read(film, cell, p), read(nextFilm, nextCell, p), between) * bright;
-      // the middle comes first and the edge last, in soft folds
-      float way = 0.55 * length((vAt - 0.5) * vec2(1.0, 0.8)) + 0.45 * (n(vAt * 3.0) * 0.65 + n(vAt * 7.0) * 0.35), open = smoothstep(way - 0.22, way + 0.22, shown * 1.45 - 0.22);
-      colour += vec3(1.0, 0.45, 0.12) * open * (1.0 - open) * 0.9;
-      gl_FragColor = vec4(colour, open);
-    }`,
-};
 
 export async function buildEmberdance({renderer, song, random}) {
   const dances = await loadDances("emberdance", SCENE_DICT);
   const isTall = renderer.getSize(new THREE.Vector2()).x < renderer.getSize(new THREE.Vector2()).y;
   const wideness = renderer.getSize(new THREE.Vector2()).x / renderer.getSize(new THREE.Vector2()).y;
-  let garden = null, dancerList = [], water = null, fireBehind = null, fireBefore = null, blossom = null, ribbon = null, film = null, facts = {};
-
-  // ---------- the water that answers her ----------
-  function buildWaterRings() {
-    const uniforms = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, time: garden.shared.time};
-    const mesh = new THREE.Mesh(new THREE.CircleGeometry(18.4, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: "varying vec2 vWhere; void main() { vWhere = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform vec4 rings[${RINGS}]; uniform float time; varying vec2 vWhere;
-        void main() {
-          vec3 light = vec3(0.0);
-          for (int i = 0; i < ${RINGS}; i++) {
-            if (rings[i].w < 0.004) continue;
-            vec2 away = vWhere - rings[i].xy; float round_ = atan(away.y, away.x);
-            float off = length(away) - rings[i].z + 0.12 * sin(round_ * 9.0 + time * 1.4) + 0.07 * sin(round_ * 17.0 - time);
-            light += mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.34, 0.08), clamp(rings[i].z / 16.0, 0.0, 1.0)) * (exp(-off * off * 14.0) + 0.35 * exp(-(off + 0.7) * (off + 0.7) * 20.0) + 0.10 * exp(-off * off * 0.8)) * rings[i].w;
-          }
-          gl_FragColor = vec4(light * smoothstep(18.4, 14.0, length(vWhere)), 1.0);
-        }`,
-    }));
-    mesh.position.set(STAGE.x, WATER + 0.04, STAGE.z);
-    mesh.renderOrder = 2;
-    mesh.frustumCulled = false;
-    garden.scene.add(mesh);
-
-    return uniforms.rings.value;
-  }
+  let garden = null, dreamStage = null, fireBehind = null, fireBefore = null, blossom = null, ribbon = null, facts = {};
+  const showDancer = (...own) => dreamStage.showDancer(...own), trailSparks = (...own) => dreamStage.trailSparks(...own);
 
   const buildFire = (most, order) => {
     const shapes = new Shapes(most), mesh = new THREE.Mesh(shapes.geometry, garden.flame);
@@ -104,79 +63,6 @@ export async function buildEmberdance({renderer, song, random}) {
     const way = number * 2.399 + 0.4, far = 4.6 + 9.2 * Math.sqrt((number + 0.5) / 22);
     return {x: STAGE.x + Math.cos(way) * far * 1.25, z: STAGE.z + Math.sin(way) * far * 0.92, wide: 0.75 + hash(number + 5) * 0.75, tone: [0.02, 0.05, 0.3, 0.62][number % 4], turn: hash(number + 8) * 6.28, wait: number};
   });
-
-  function buildFilm() {
-    const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
-                      part: {value: new THREE.Vector2(1, 1)}, between: {value: 0}, shown: {value: 0}, bright: {value: 1}};
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, depthTest: false, ...FILM_SHADER}));
-    mesh.frustumCulled = false;
-    garden.scene.add(mesh);
-
-    return {mesh, uniforms};
-  }
-  const filmLayers = [];
-
-  function showFilms(t) {
-    for (const {mesh} of filmLayers) mesh.visible = false;
-    let covers = 0;
-    FILM_LIST.filter(([from, to]) => t >= from && t < to).forEach(([from, to, name], place) => {
-      const clip = dances[name];
-      if (!clip) return;
-      const {mesh, uniforms} = filmLayers[place], shown = smooth(from, from + FILM_EDGE, t) * (1 - smooth(to - FILM_EDGE, to, t));
-      const frameAt = clamp((t - from) / (to - from) * 0.92 + 0.04, 0, 1) * (clip.frames - 1), frame = Math.floor(frameAt), sheet = clip.columns * clip.rows;
-      const lay = (number, picture, cell) => {
-        uniforms[picture].value = clip.sheetList[Math.floor(number / sheet)];
-        uniforms[cell].value.set(number % sheet % clip.columns, Math.floor(number % sheet / clip.columns));
-      };
-      lay(frame, "film", "cell");
-      lay(Math.min(frame + 1, clip.frames - 1), "nextFilm", "nextCell");
-      uniforms.between.value = frameAt - frame;
-      uniforms.grid.value.set(clip.columns, clip.rows);
-      // the picture fills the frame, and comes nearer by a twentieth while it stands
-      const own = clip.size[0] / clip.size[1], near = 1 - 0.05 * (t - from) / (to - from);
-      uniforms.part.value.set(Math.min(1, wideness / own) * near, Math.min(1, own / wideness) * near);
-      uniforms.shown.value = shown;
-      mesh.renderOrder = 30 + place;
-      mesh.visible = true;
-      covers = Math.max(covers, shown);
-    });
-
-    return covers;
-  }
-
-  // ---------- the dancer ----------
-  function showDancer(number, {move, beats, x = STAGE.x, z = STAGE.z, lift = 0, metres = TALL, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
-    const own = MOVE_DICT[move], clip = dances[own.clip], dancer = dancerList[number], beat = garden.beatAt(t);
-    const {high, foot} = findMoveSize(own, clip, metres), step = findMoveStep(own, beats);
-    dancer.show({clip, ...step, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: 0.75 * glow, mirror, whole, seed: t, eye: garden.camera.position,
-                 left: [0.34, 0.46, 0.95], right: [1.35 + beat * 0.4, 0.62 + beat * 0.18, 0.22], top: [0.7, 0.5, 0.42]});
-    dancer.mirrored.material.depthTest = false;                 // the pond's bed would hide her mirror image
-    dancer.standing.renderOrder = order;
-    dancer.outline.renderOrder = order + 0.01;
-
-    return {clip, second: step.second, high, foot, x, z, lift, isTurned, name: own.clip};
-  }
-
-  // Sparks that hang in the air where her hands went by. `emberdance-hands.js` holds, eight times a second, the two outermost points of her outline
-  function trailSparks(seen, t, {strength = 1, seconds = 1.5, pace = 1} = {}) {
-    const track = HAND_DICT[seen.name];
-    if (!track) return;
-    const wide = seen.high * seen.clip.size[0] / seen.clip.size[1], foot = Array.isArray(seen.foot) ? seen.foot[Math.min(seen.foot.length - 1, Math.round(seen.second * 2))] : seen.foot;
-    const across = V().setFromMatrixColumn(garden.camera.matrixWorld, 0).setY(0).normalize();
-    for (let number = 0; number < 420; number += 1) {
-      const age = hash(number + 3) * seconds, place = (seen.second - age * pace) * 8, before = clamp(Math.floor(place), 0, track.length - 1), after = Math.min(track.length - 1, before + 1);
-      if (place < 0) continue;
-      const side = number % 2 * 2, share = place - before;
-      // no arm moves so far in an eighth of a second: the outermost point went over from the hand to her hair or her coat, and between the two nothing flew
-      const jump = Math.hypot((track[after][side] - track[before][side]) * wide, (track[after][side + 1] - track[before][side + 1]) * seen.high) / seen.high;
-      if (jump > 0.12) continue;
-      const x = mix(track[before][side], track[after][side], share), y = mix(track[before][side + 1], track[after][side + 1], share);
-      const spread = 0.10 + age * 0.42, out = ((seen.isTurned ? 1 - x : x) - 0.5) * wide + (hash(number + 11) - 0.5) * spread;
-      const up = WATER + (y - foot) * seen.high + seen.lift + (hash(number + 17) - 0.5) * spread - age * age * 0.28 + Math.sin(t * 1.3 + number) * 0.05;
-      const twinkle = 0.55 + 0.45 * Math.sin(t * 7 + number * 2.3);
-      garden.motes.add(seen.x + across.x * out, up, seen.z + across.z * out + 0.1, -(0.035 + 0.05 * hash(number + 23)), 1.0, 0.62 + 0.25 * hash(number), 0.2, (1 - age / seconds) * strength * twinkle);
-    }
-  }
 
   // ---------- the river of light that winds round her in the solo ----------
   function drawRibbon(t) {
@@ -266,20 +152,14 @@ export async function buildEmberdance({renderer, song, random}) {
     const place = garden.lastBeat(t), hit = garden.pulse[place], next = garden.pulse[place + 1]?.t ?? hit.t + 0.674, beat = garden.beatAt(t);
     const count = place + clamp((t - hit.t) / Math.max(0.1, next - hit.t));
     const beatsFrom = (second) => count - garden.lastBeat(second);
-    for (const dancer of dancerList) dancer.hide();
+    dreamStage.hideDancers();
     for (const mesh of garden.hero.meshes) mesh.visible = false;           // the garden's front flower stands behind the camera, or in its way
-    const covers = showFilms(t);
+    const covers = dreamStage.showFilms(t);
     facts = {view: "garden", films: covers};
     const petalList = drawBlossom(t);
     drawRibbon(t);
 
-    // rings of light from her feet, one on each slow beat
-    water.forEach((ring, number) => {
-      const born = garden.pulse[place - number];
-      if (!born || t < born.t) { ring.w = 0; return; }
-      const age = t - born.t, isStrong = (place - number) % 4 === 0;
-      ring.set(0, 0, 0.7 + age * 3.7, born.s * Math.exp(-age * 0.62) * (isStrong ? 1.15 : 0.5) * (t >= BLOSSOM[0] ? 0.5 : 1));
-    });
+    dreamStage.answerWater(t, {strength: t >= BLOSSOM[0] ? 0.5 : 1});
 
     // the flowers round her open one after another
     fireBehind.shapes.clear();
@@ -338,24 +218,12 @@ export async function buildEmberdance({renderer, song, random}) {
     findCamera,
     join(parts) {
       garden = parts;
-      water = buildWaterRings();
+      dreamStage = buildDreamStage({...garden, time: garden.shared.time}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness, dancers: DANCERS, water: WATER, middle: STAGE, tall: TALL,
+        lights: (beat) => ({left: [0.34, 0.46, 0.95], right: [1.35 + beat * 0.4, 0.62 + beat * 0.18, 0.22], top: [0.7, 0.5, 0.42]})});
       fireBehind = buildFire(9000, 2.5);
       fireBefore = buildFire(9000, 4);
       blossom = buildFire(9000, 2.6);
       ribbon = buildFire(4000, 4.5);
-      filmLayers.push(buildFilm(), buildFilm());
-      dancerList = Array.from({length: DANCERS}, () => {
-        const group = new THREE.Group();
-        group.position.y = WATER;
-        garden.scene.add(group);
-        const own = buildDancer(group), standing = group.children.find((mesh) => mesh.renderOrder !== 1);
-        // her outline in the depth of the picture, so that no ember and no flower behind her shines through her
-        const outline = new THREE.Mesh(standing.geometry, new THREE.ShaderMaterial({uniforms: standing.material.uniforms, vertexShader: standing.material.vertexShader, side: THREE.DoubleSide, colorWrite: false,
-          fragmentShader: standing.material.fragmentShader.replace(/}\s*$/, "  if (seen.a < 0.6 || whole < 0.6) discard; }")}));
-        outline.frustumCulled = false;
-        standing.add(outline);
-        return {...own, group, standing, outline, mirrored: group.children.find((mesh) => mesh.renderOrder === 1)};
-      });
     },
     draw: drawDance,
   };

@@ -1,0 +1,171 @@
+// What every dream dance shares, whatever its world is: one dancer on a mirroring ground with her outline in the depth of the picture, rings of light that run from
+// her feet on each slow beat, sparks that hang where her hands went by, and filmed close views that dissolve in and out like smoke. The scene brings the world.
+import * as THREE from "three";
+import {buildDancer, findMoveSize, findMoveStep} from "./dancing-dancer.js";
+import {clamp, mix, smooth} from "./song.js";
+
+const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
+const RINGS = 7, SPARKS = 420;
+const FILM_EDGE = 0.45;                   // seconds in which a close view comes and goes
+const WIDEST_JUMP = 0.12;                 // of her height, in an eighth of a second: no hand is faster
+
+// The slow beat, every second measured one: its hits, the last hit before a moment, how strongly it still sounds, and the count of beats with its fraction
+export function buildSlowBeat(song, {every = 2, first = 0} = {}) {
+  const pulse = song.buildPulse().filter((_, place) => place % every === first);
+  const lastBeat = (t) => { let low = 0, high = pulse.length - 1; while (low < high) { const middle = (low + high + 1) >> 1; if (pulse[middle].t <= t) low = middle; else high = middle - 1; } return low; };
+  const beatAt = (t) => { const hit = pulse[lastBeat(t)]; return t < hit.t ? 0 : hit.s * Math.exp(-(t - hit.t) * 4.5); };
+  const countAt = (t) => { const place = lastBeat(t), from = pulse[place].t, to = pulse[place + 1]?.t ?? from + 0.7; return place + clamp((t - from) / Math.max(0.1, to - from)); };
+
+  return {pulse, lastBeat, beatAt, countAt};
+}
+
+const FILM_SHADER = {
+  vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+  fragmentShader: `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, part; uniform vec3 seam; uniform float between, shown, bright; varying vec2 vAt;
+    float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    vec3 read(sampler2D one, vec2 place, vec2 p) { return texture2D(one, vec2((place.x + p.x) / grid.x, 1.0 - (place.y + 1.0 - p.y) / grid.y)).rgb; }
+    void main() {
+      vec2 p = clamp(0.5 + (vAt - 0.5) * part, 0.004, 0.996);
+      vec3 colour = mix(read(film, cell, p), read(nextFilm, nextCell, p), between) * bright;
+      // the middle comes first and the edge last, in soft folds
+      float way = 0.55 * length((vAt - 0.5) * vec2(1.0, 0.8)) + 0.45 * (n(vAt * 3.0) * 0.65 + n(vAt * 7.0) * 0.35), open = smoothstep(way - 0.22, way + 0.22, shown * 1.45 - 0.22);
+      colour += seam * open * (1.0 - open) * 0.9;
+      gl_FragColor = vec4(colour, open);
+    }`,
+};
+
+// `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
+// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip], ...], at most two at once.
+// `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
+// `ringColours`: [near her, far from her]; `seamColour`: the light in the smoke of a close view; `sparkColour`; `lights(beat)`: {left, right, top} on her edges.
+export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmList = [], wideness, dancers = 1, water = 0, middle = {x: 0, z: 0}, reach = 18.4, tall = 7.5,
+                                        ringColours = [[1.0, 0.72, 0.30], [1.0, 0.34, 0.08]], seamColour = [1.0, 0.45, 0.12], sparkColour = [1.0, 0.75, 0.2], rim = 0.75, lights}) {
+  const {scene, camera, motes, time, pulse, lastBeat, beatAt} = place;
+
+  // ---------- the ground that answers her ----------
+  const ringUniforms = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, time, reach: {value: reach}, near_: {value: new THREE.Color(...ringColours[0])}, far_: {value: new THREE.Color(...ringColours[1])}};
+  const ringMesh = new THREE.Mesh(new THREE.CircleGeometry(reach, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: ringUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 vWhere; void main() { vWhere = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform vec4 rings[${RINGS}]; uniform float time, reach; uniform vec3 near_, far_; varying vec2 vWhere;
+      void main() {
+        vec3 light = vec3(0.0);
+        for (int i = 0; i < ${RINGS}; i++) {
+          if (rings[i].w < 0.004) continue;
+          vec2 away = vWhere - rings[i].xy; float round_ = atan(away.y, away.x);
+          float off = length(away) - rings[i].z + 0.12 * sin(round_ * 9.0 + time * 1.4) + 0.07 * sin(round_ * 17.0 - time);
+          light += mix(near_, far_, clamp(rings[i].z / 16.0, 0.0, 1.0)) * (exp(-off * off * 14.0) + 0.35 * exp(-(off + 0.7) * (off + 0.7) * 20.0) + 0.10 * exp(-off * off * 0.8)) * rings[i].w;
+        }
+        gl_FragColor = vec4(light * smoothstep(reach, reach * 0.76, length(vWhere)), 1.0);
+      }`,
+  }));
+  ringMesh.position.set(middle.x, water + 0.04, middle.z);
+  ringMesh.renderOrder = 2;
+  ringMesh.frustumCulled = false;
+  scene.add(ringMesh);
+
+  // One ring leaves her feet on each slow beat, every fourth one stronger. `x`, `z`: her place, seen from the middle of the stage
+  function answerWater(t, {strength = 1, x = 0, z = 0} = {}) {
+    const now = lastBeat(t);
+    ringUniforms.rings.value.forEach((ring, number) => {
+      const born = pulse[now - number];
+      if (!born || t < born.t) { ring.w = 0; return; }
+      const age = t - born.t, isStrong = (now - number) % 4 === 0;
+      ring.set(x, z, 0.7 + age * 3.7, born.s * Math.exp(-age * 0.62) * (isStrong ? 1.15 : 0.5) * strength);
+    });
+  }
+
+  // ---------- the filmed close views ----------
+  const filmLayers = [0, 1].map(() => {
+    const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
+                      part: {value: new THREE.Vector2(1, 1)}, seam: {value: new THREE.Color(...seamColour)}, between: {value: 0}, shown: {value: 0}, bright: {value: 1}};
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, depthTest: false, ...FILM_SHADER}));
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    scene.add(mesh);
+
+    return {mesh, uniforms};
+  });
+
+  // Returns how much of the picture they cover, 0 to 1: at 1 the world behind them need not be drawn
+  function showFilms(t) {
+    for (const {mesh} of filmLayers) mesh.visible = false;
+    let covers = 0;
+    filmList.filter(([from, to]) => t >= from && t < to).forEach(([from, to, name], layer) => {
+      const clip = dances[name];
+      if (!clip) return;
+      const {mesh, uniforms} = filmLayers[layer], shown = smooth(from, from + FILM_EDGE, t) * (1 - smooth(to - FILM_EDGE, to, t));
+      const frameAt = clamp((t - from) / (to - from) * 0.92 + 0.04, 0, 1) * (clip.frames - 1), frame = Math.floor(frameAt), sheet = clip.columns * clip.rows;
+      const lay = (number, picture, cell) => {
+        uniforms[picture].value = clip.sheetList[Math.floor(number / sheet)];
+        uniforms[cell].value.set(number % sheet % clip.columns, Math.floor(number % sheet / clip.columns));
+      };
+      lay(frame, "film", "cell");
+      lay(Math.min(frame + 1, clip.frames - 1), "nextFilm", "nextCell");
+      uniforms.between.value = frameAt - frame;
+      uniforms.grid.value.set(clip.columns, clip.rows);
+      // the picture fills the frame, and comes nearer by a twentieth while it stands
+      const own = clip.size[0] / clip.size[1], near = 1 - 0.05 * (t - from) / (to - from);
+      uniforms.part.value.set(Math.min(1, wideness / own) * near, Math.min(1, own / wideness) * near);
+      uniforms.shown.value = shown;
+      mesh.renderOrder = 30 + layer;
+      mesh.visible = true;
+      covers = Math.max(covers, shown);
+    });
+
+    return covers;
+  }
+
+  // ---------- the dancer ----------
+  const dancerList = Array.from({length: dancers}, () => {
+    const group = new THREE.Group();
+    group.position.y = water;
+    scene.add(group);
+    const own = buildDancer(group), standing = group.children.find((mesh) => mesh.renderOrder !== 1), mirrored = group.children.find((mesh) => mesh.renderOrder === 1);
+    // her outline in the depth of the picture, so that no spark and no flower behind her shines through her
+    const outline = new THREE.Mesh(standing.geometry, new THREE.ShaderMaterial({uniforms: standing.material.uniforms, vertexShader: standing.material.vertexShader, side: THREE.DoubleSide, colorWrite: false,
+      fragmentShader: standing.material.fragmentShader.replace(/}\s*$/, "  if (seen.a < 0.6 || whole < 0.6) discard; }")}));
+    outline.frustumCulled = false;
+    standing.add(outline);
+
+    return {...own, group, standing, outline, mirrored};
+  });
+
+  const hideDancers = () => { for (const dancer of dancerList) dancer.hide(); };
+
+  // `beats`: slow beats since the move began. What it returns goes to trailSparks
+  function showDancer(number, {move, beats, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
+    const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
+    const {high, foot} = findMoveSize(own, clip, metres), step = findMoveStep(own, beats);
+    dancer.show({clip, ...step, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
+    dancer.mirrored.material.depthTest = false;                 // the ground under the water would hide her mirror image
+    dancer.standing.renderOrder = order;
+    dancer.outline.renderOrder = order + 0.01;
+
+    return {clip, second: step.second, high, foot, x, z, lift, isTurned, name: own.clip};
+  }
+
+  // Sparks that hang in the air where her hands went by. `handDict` holds, eight times a second, the two outermost points of her outline
+  function trailSparks(seen, t, {strength = 1, seconds = 1.5, pace = 1, colour = sparkColour, fall = 0.28} = {}) {
+    const track = handDict[seen.name];
+    if (!track) return;
+    const wide = seen.high * seen.clip.size[0] / seen.clip.size[1], foot = Array.isArray(seen.foot) ? seen.foot[Math.min(seen.foot.length - 1, Math.round(seen.second * 2))] : seen.foot;
+    const across = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+    for (let number = 0; number < SPARKS; number += 1) {
+      const age = hash(number + 3) * seconds, spot = (seen.second - age * pace) * 8, before = clamp(Math.floor(spot), 0, track.length - 1), after = Math.min(track.length - 1, before + 1);
+      if (spot < 0) continue;
+      const side = number % 2 * 2, share = spot - before;
+      // the outermost point can go over from the hand to her hair or her dress, and between the two nothing flew
+      const jump = Math.hypot((track[after][side] - track[before][side]) * wide, (track[after][side + 1] - track[before][side + 1]) * seen.high) / seen.high;
+      if (jump > WIDEST_JUMP) continue;
+      const x = mix(track[before][side], track[after][side], share), y = mix(track[before][side + 1], track[after][side + 1], share);
+      const spread = 0.10 + age * 0.42, out = ((seen.isTurned ? 1 - x : x) - 0.5) * wide + (hash(number + 11) - 0.5) * spread;
+      const up = water + (y - foot) * seen.high + seen.lift + (hash(number + 17) - 0.5) * spread - age * age * fall + Math.sin(t * 1.3 + number) * 0.05;
+      const twinkle = 0.55 + 0.45 * Math.sin(t * 7 + number * 2.3), tone = 0.83 + 0.33 * hash(number);
+      motes.add(seen.x + across.x * out, up, seen.z + across.z * out + 0.1, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * twinkle);
+    }
+  }
+
+  return {answerWater, showFilms, hideDancers, showDancer, trailSparks, ringMesh};
+}
