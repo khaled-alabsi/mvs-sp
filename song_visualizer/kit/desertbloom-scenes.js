@@ -1,6 +1,6 @@
 // Written by media-vibe-studio's scripts/song-videos/pack_moving_scenes.py: the film's moving scenes, and how their frames lie in the sheets
 export const SCENE_DICT = {
-  "eva-kneel": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087, "feet": [0.087, 0.087, 0.088, 0.09, 0.09, 0.09, 0.09, 0.087, 0.087, 0.07, 0.069]},
+  "eva-kneel": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-circle": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087, "feet": [0.087, 0.087, 0.088, 0.09, 0.09, 0.09, 0.09, 0.087, 0.087, 0.07, 0.069]},
   "eva-stride": {"frames": 213, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 9, "size": [768, 768], "tall": 0.859, "foot": 0.069, "feet": [0.069, 0.069, 0.069, 0.069, 0.077, 0.076, 0.074, 0.074, 0.074]},
   "eva-swirl": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768], "tall": 0.669, "foot": 0.136, "feet": [0.184, 0.181, 0.178, 0.168, 0.164, 0.151, 0.15, 0.141, 0.121, 0.117, 0.116]},

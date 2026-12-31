@@ -40,7 +40,7 @@ const MOVE_DICT = {
   swirl: {clip: "eva-swirl", from: 0.1, to: 4.9, beats: 20, isBack: true, tall: 0.535},      // the packer measures up to the ribbons, `tall` is from her hair to her feet
   stride: {clip: "eva-stride", from: 0.1, to: 2.92, beats: 12, isBack: true, tall: 0.69},    // later a scarf leaves the clip
   open: {clip: "eva-open", from: 0.95, to: 4.35, beats: 15, isBack: true, tall: 0.665},      // she looks at us at both ends
-  kneel: {clip: "eva-kneel", from: 0.1, to: 4.9, beats: 23, isBack: true},
+  kneel: {clip: "eva-kneel", from: 0.4, to: 5.1, beats: 23, isBack: true, tall: 0.895, edge: 6},    // her hem lies close to the clip's lower edge
   near: {clip: "eva-near", from: 0.1, to: 1.55, beats: 9, isBack: true, ...NEAR_BODY},        // the clip is a short part of what was filmed, with 96 frames a second
   circle: {clip: "eva-circle", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
@@ -64,7 +64,7 @@ const SHOT_LIST = [
   {from: AT.hands, near: [0.42, 0.10]},
   {from: AT.chorus2, turn: [0.62, -0.55], far: [17, 14.5], high: [2.0, 3.6], fov: 46, back: 0.8},
   {from: AT.solo - 1, to: AT.towers, turn: [-0.66, 0.62], far: [16.4, 14.6], high: [1.8, 3.4], fov: 46, back: 0.78},
-  {from: AT.towers, eye: [[-13, 4.2, 7], [6, 4.8, 9]], aim: [[-14, 4.0, -14], [9, 4.2, -15]], fov: 46},
+  {from: AT.towers, eye: [[-8, 4.4, 9], [4.4, 3.4, 8.4]], aim: [[2.6, 3.4, -8], [6, 3.2, -6]], fov: 46},
   {from: AT.three, eye: [[-3.5, 2.2, 21], [3, 2.9, 18]], aim: [[0, 4.2, -2], [0, 4.4, -2]], fov: 48, back: 1.12},
   {from: AT.bridge, near: [-0.34, 0.04]},
   {from: AT.last},
@@ -244,7 +244,7 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
   function drawDance(t) {
     const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
     facts = {view: "land", films: covers};
-    dreamStage.answerWater(t, {strength: t < AT.far ? 0 : t >= AT.last && t < AT.out ? 0.3 : 0.5});
+    dreamStage.answerWater(t, {...(t >= AT.towers && t < AT.three ? {x: 6, z: -4} : {}), strength: t < AT.far ? 0 : t >= AT.last && t < AT.out ? 0.3 : 0.5});
     ribbons.draw(t, {isShown: t >= AT.chorus2 && t < AT.breath + 0.4, from: AT.chorus2, to: AT.breath, eye: camera.position});
     if (covers > 0.985 || t < AT.far) return;
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});

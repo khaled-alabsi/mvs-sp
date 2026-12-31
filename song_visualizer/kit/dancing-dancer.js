@@ -77,7 +77,7 @@ const FRAGMENT = `
   float findInside(vec2 p) {
     float soft = step(27.0, edge);
     vec2 wave = 1.0 - soft * 0.45 * (0.5 + 0.5 * vec2(sin(p.y * 17.0 + seed * 0.7) * cos(p.y * 7.0 - seed * 0.4), sin(p.x * 15.0 - seed * 0.6) * cos(p.x * 6.0 + seed * 0.5))), wide = edge * wave;
-    vec2 low = smoothstep(step_ * 2.0, step_ * vec2(wide.x, 26.0), p), high = smoothstep(step_ * 2.0, step_ * wide, 1.0 - p);
+    vec2 low = smoothstep(step_ * 2.0, step_ * vec2(wide.x, min(edge, 26.0)), p), high = smoothstep(step_ * 2.0, step_ * wide, 1.0 - p);
     return low.x * low.y * high.x * high.y;
   }
   vec4 readFrame(vec2 p) { return mix(readOne(film, cell, p), readOne(nextFilm, nextCell, p), between) * findInside(p); }
