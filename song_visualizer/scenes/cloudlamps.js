@@ -26,14 +26,15 @@ const SETS = {hers: {a: [0, 0], b: [110, -190]}, his: {a: [-110, -190], b: [0, 0
 const SET_LIST = [[0, "hers"], [AT.cross, "both"], [AT.verse2, "his"], [AT.dark, "both"]];
 
 const MOODS = {
-  dusk: {skyTop: 0x1c2c4c, skyLow: 0x6a6c88, cloudLit: 0xaab0c8, cloudDark: 0x28344e, sunColour: 0x4a3440, way: [-0.55, 0.10, -0.8], stars: 0.35, murk: 0.0026},
-  pearl: {skyTop: 0x5c7090, skyLow: 0xc0bccb, cloudLit: 0xe8e4ea, cloudDark: 0x65718a, sunColour: 0x9c8478, way: [-0.55, 0.22, -0.8], stars: 0, murk: 0.0026},
-  slate: {skyTop: 0x22406c, skyLow: 0x7c94b4, cloudLit: 0xb4c4dc, cloudDark: 0x2c4260, sunColour: 0x5a5c70, way: [0.5, 0.25, -0.8], stars: 0.15, murk: 0.0026},
-  night: {skyTop: 0x0c1838, skyLow: 0x34486e, cloudLit: 0x7488b0, cloudDark: 0x141f3c, sunColour: 0x26304a, way: [0.3, 0.45, -0.8], stars: 0.9, murk: 0.0022},
+  ember: {skyTop: 0x1c1c60, skyLow: 0xd4705c, cloudLit: 0xf4a48c, cloudDark: 0x40305e, sunColour: 0x9c4a30, way: [-0.55, 0.10, -0.8], stars: 0.3, murk: 0.0026},
+  pearl: {skyTop: 0x4450b0, skyLow: 0xcc9cdc, cloudLit: 0xf2d6f2, cloudDark: 0x605aa4, sunColour: 0xb07888, way: [-0.55, 0.22, -0.8], stars: 0, murk: 0.0026},
+  plum: {skyTop: 0x241c60, skyLow: 0x8c589c, cloudLit: 0xd0a8d8, cloudDark: 0x302a62, sunColour: 0x783458, way: [-0.55, 0.12, -0.8], stars: 0.4, murk: 0.0026},
+  slate: {skyTop: 0x0c4474, skyLow: 0x58b0b8, cloudLit: 0xa8e0dc, cloudDark: 0x1a4a6c, sunColour: 0x40706c, way: [0.5, 0.25, -0.8], stars: 0.15, murk: 0.0026},
+  night: {skyTop: 0x0c1444, skyLow: 0x38408c, cloudLit: 0x7888cc, cloudDark: 0x141c4c, sunColour: 0x26304a, way: [0.3, 0.45, -0.8], stars: 0.9, murk: 0.0022},
   breath: {skyTop: 0x060c1e, skyLow: 0x1a2744, cloudLit: 0x3c4c70, cloudDark: 0x0a1226, sunColour: 0x10182c, way: [0.3, 0.45, -0.8], stars: 1, murk: 0.0022},
   morning: {skyTop: 0x6c8cb4, skyLow: 0xf6c8b0, cloudLit: 0xfff0e4, cloudDark: 0xa88a9c, sunColour: 0xf0a878, way: [0.0, 0.10, -1.0], stars: 0, murk: 0.0024},
 };
-const MOOD_LIST = [[0, "dusk"], [AT.holly - 1, "dusk"], [AT.verse1, "pearl"], [AT.sweep, "pearl"], [AT.sweep + 6, "dusk"], [AT.cross - 0.4, "dusk"], [AT.cross, "night"], [AT.verse2 - 0.1, "night"], [AT.verse2, "slate"], [AT.name, "slate"], [AT.chorus2, "slate"], [AT.bells + 4, "night"], [AT.dark - 0.6, "night"], [AT.dark + 0.8, "breath"], [AT.solo - 1, "breath"], [AT.solo + 2, "night"], [AT.last - 4, "night"], [AT.pinks + 1, "morning"], [200, "morning"]];
+const MOOD_LIST = [[0, "ember"], [AT.holly + 3, "ember"], [AT.verse1 + 1, "pearl"], [AT.sweep, "pearl"], [AT.sweep + 6, "plum"], [AT.cross - 0.4, "plum"], [AT.cross, "night"], [AT.verse2 - 0.1, "night"], [AT.verse2, "slate"], [AT.name, "slate"], [AT.chorus2, "slate"], [AT.bells + 4, "night"], [AT.dark - 0.6, "night"], [AT.dark + 0.8, "breath"], [AT.solo - 1, "breath"], [AT.solo + 2, "night"], [AT.last - 4, "night"], [AT.pinks + 1, "morning"], [200, "morning"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
