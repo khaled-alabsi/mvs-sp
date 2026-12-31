@@ -24,16 +24,18 @@ const AT = {verse1: 10.1, deep: 21.7, chorus1: 33.1, bells: 45.2, high: 54.6, sh
 
 // The colours of the wood, one row for each mood
 const MOODS = {
-  night: {crownColour: [0x030b0a], mistColour: [0x10312c], gapColour: [0x2a6256], lampColour: [0xa6ff8c], murk: 0.016, shafts: 0.05},
+  night: {crownColour: [0x05141c], mistColour: [0x1c4a5c], gapColour: [0x4a90a8], lampColour: [0xb4ff8c], murk: 0.013, shafts: 0.35},
   teal: {crownColour: [0x031412], mistColour: [0x14423f], gapColour: [0x3c8a7e], lampColour: [0xa0ff98], murk: 0.014, shafts: 0.35},
   amber: {crownColour: [0x0b1408], mistColour: [0x6e5a22], gapColour: [0xffc860], lampColour: [0xffe07c], murk: 0.010, shafts: 1.0},
   shadow: {crownColour: [0x08201d], mistColour: [0x3f7a6c], gapColour: [0x78b8a4], lampColour: [0xb4ffb0], murk: 0.020, shafts: 0.3},
+  dusk: {crownColour: [0x100a2a], mistColour: [0x5a4088], gapColour: [0xa884e8], lampColour: [0xffd08c], murk: 0.015, shafts: 0.6},
+  sapphire: {crownColour: [0x061032], mistColour: [0x245088], gapColour: [0x68b8f8], lampColour: [0xffc0e8], murk: 0.012, shafts: 0.9},
   rain: {crownColour: [0x0a1f12], mistColour: [0x2c5c38], gapColour: [0x9ade8a], lampColour: [0xceff96], murk: 0.012, shafts: 1.0},
   hush: {crownColour: [0x010403], mistColour: [0x06130f], gapColour: [0x0d2620], lampColour: [0x9cf0a0], murk: 0.020, shafts: 0},
   rings: {crownColour: [0x080a04], mistColour: [0x20280f], gapColour: [0x5a5a24], lampColour: [0xe6ff8a], murk: 0.010, shafts: 0.2},
   morning: {crownColour: [0x33502e], mistColour: [0xa8b98a], gapColour: [0xfff0b4], lampColour: [0xf4ffb0], murk: 0.010, shafts: 1.0},
 };
-const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.verse1 + 6, "teal"], [AT.chorus1 - 1, "teal"], [AT.chorus1 + 3, "amber"], [AT.bells + 10, "amber"], [AT.shadow + 1, "shadow"], [AT.chorus2 - 1, "shadow"], [AT.chorus2 + 4, "rain"], [AT.breath - 1.5, "rain"], [AT.breath + 1, "hush"], [AT.stone, "hush"], [AT.stone + 8, "teal"], [AT.last, "teal"], [AT.last + 3, "rings"], [AT.out - 0.8, "rings"], [AT.out + 2, "morning"], [200, "morning"]];
+const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.verse1 + 6, "teal"], [AT.chorus1 - 1, "teal"], [AT.chorus1 + 3, "amber"], [AT.bells + 10, "amber"], [AT.shadow + 1, "shadow"], [AT.grow - 1, "shadow"], [AT.grow + 3, "dusk"], [AT.chorus2 - 1, "dusk"], [AT.chorus2 + 4, "rain"], [AT.solo - 2.5, "rain"], [AT.solo + 1.5, "sapphire"], [AT.three - 0.5, "sapphire"], [AT.three + 2.5, "rain"], [AT.breath - 1.5, "rain"], [AT.breath + 1, "hush"], [AT.stone, "hush"], [AT.stone + 8, "teal"], [AT.last, "teal"], [AT.last + 3, "rings"], [AT.out - 0.8, "rings"], [AT.out + 2, "morning"], [200, "morning"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
@@ -139,7 +141,7 @@ export async function buildMosslight({renderer, song, study = null}) {
     const at = log.topAt(clamp(0.10 + 0.80 * number / 12 + 0.03 * (hash(number + 71) - 0.5))), isFirst = Math.abs(at.x + 5) < 5;
     orchidList.push({x: at.x, y: at.y - 0.12, z: at.z + 0.5, size: isFirst ? 3.4 : 2.6 + 0.8 * hash(number + 73), turn: turnTo(at.x, at.z, 0, 20) + Math.PI / 2 + 0.3 * (hash(number + 74) - 0.5), way: isFirst ? AT.orchid - 9 + 3 * hash(number + 75) : AT.shadow + 30 * hash(number + 75), seed: hash(number + 76), tone: hash(number + 77)});
   }
-  for (const [kind, list, tones] of [["bell", bellList, [0x5560ee, 0xa070ee]], ["star", starList, [0xc4f2e6, 0xf4f0c0]], ["orchid", orchidList, [0xf6e6a8, 0xd8c0f2]]]) {
+  for (const [kind, list, tones] of [["bell", bellList, [0x5560ee, 0xa070ee]], ["star", starList, [0xc4f2e6, 0xf4f0c0]], ["orchid", orchidList, [0xf488c8, 0x9468f8]]]) {
     const {meshList, setLevels} = buildFlowers(air, kind, list, flowerLight, {tones});
     flowerList.push({meshList, setLevels, levelList: list.map(({seed}) => seed)});
   }
@@ -214,7 +216,7 @@ export async function buildMosslight({renderer, song, study = null}) {
       list.push({x, y, z, size: wide, bright: burn * blink, tone, turn: own * 9, hangs: 1});
     }
     // one lamp burns alone at the beginning and in the quiet part
-    const alone = smooth(0.6, 2.6, t) * (1 - smooth(AT.verse1, AT.verse1 + 4, t)) + smooth(AT.breath - 0.5, AT.breath + 1.5, t) * (1 - smooth(AT.stone + 1, AT.stone + 6, t));
+    const alone = smooth(0.1, 1.4, t) * (1 - smooth(AT.verse1, AT.verse1 + 4, t)) + smooth(AT.breath - 0.5, AT.breath + 1.5, t) * (1 - smooth(AT.stone + 1, AT.stone + 6, t));
     if (alone > 0.02) list.push({x: 3.2, y: 8.2, z: -12, size: 0.85, bright: alone * (0.95 + 0.12 * Math.sin(t * 1.1) + beat * 0.2), tone: 0.35, turn: t * 0.12, hangs: 1});
     // in the solo lamps come loose and rise round her in one slow spiral
     if (rises > 0.02) for (let number = 0; number < SPIRAL; number += 1) {

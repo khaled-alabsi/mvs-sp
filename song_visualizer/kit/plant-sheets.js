@@ -3,12 +3,14 @@ import * as THREE from "three";
 
 const TAU = Math.PI * 2;
 
+const TIP = 1.7;                          // the rows of a sheet lie closer the nearer they are to its tip, where a petal's edge turns round fastest: even rows give it corners
+
 // Sheets of the size rows x cols. `kind`: which part of the plant, `number`: which one of its kind, `own`: its own chance
 function buildSheetGeometry(sheetList) {
   const spot = [], part = [], list = [];
   for (const {kind, number = 0, own = 0, rows, cols} of sheetList) {
     const start = spot.length / 3;
-    for (let row = 0; row <= rows; row += 1) for (let col = 0; col <= cols; col += 1) { spot.push(row / rows, col / cols * 2 - 1, number); part.push(kind, own); }
+    for (let row = 0; row <= rows; row += 1) for (let col = 0; col <= cols; col += 1) { spot.push(1 - (1 - row / rows) ** TIP, col / cols * 2 - 1, number); part.push(kind, own); }
     for (let row = 0; row < rows; row += 1) for (let col = 0; col < cols; col += 1) { const at = start + row * (cols + 1) + col; list.push(at, at + 1, at + cols + 1, at + 1, at + cols + 2, at + cols + 1); }
   }
   const geometry = new THREE.InstancedBufferGeometry();

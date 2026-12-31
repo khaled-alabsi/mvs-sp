@@ -5,9 +5,9 @@ import * as THREE from "three";
 import {FullScreenQuad, Pass} from "three/addons/postprocessing/Pass.js";
 
 // The picture is blurred twice: first in full, by few places read for each point, which leaves grain, then once more by a small share of the same disc, which takes the grain away
-const PASS_LIST = [{samples: 90, share: 1}, {samples: 14, share: 0.20}];
+const PASS_LIST = [{samples: 90, share: 1, isLast: false}, {samples: 14, share: 0.20, isLast: true}];
 
-const buildFragment = ({samples, share}) => `uniform sampler2D tDiffuse, tDepth; uniform float near, far, focus, much, most, wideness; varying vec2 vUv;
+const buildFragment = ({samples, share, isLast}) => `uniform sampler2D tDiffuse, tDepth; uniform float near, far, focus, much, most, wideness; varying vec2 vUv;
   const float GOLDEN = 2.39996323;
   bool isBad(vec3 one) { return any(isnan(one)) || any(isinf(one)) || !(dot(abs(one), vec3(1.0)) < 1.5e5); }
   float distanceAt(vec2 at) { float depth = texture2D(tDepth, at).r; return near * far / (far - depth * (far - near)); }
@@ -22,10 +22,19 @@ const buildFragment = ({samples, share}) => `uniform sampler2D tDiffuse, tDepth;
       vec3 light = texture2D(tDiffuse, at).rgb; float away = distanceAt(at), wide = discAt(away);
       if (isBad(light)) continue;
       if (away > here) wide = min(wide, disc * 2.0);                 // a far light does not run over a sharp thing before it
-      float reaches = smoothstep(reach - most * 0.10, reach + most * 0.02, wide);
+      // what lies in the sharp layer sends no light to its neighbours at all, or a chequered pattern stays on it in a 4K picture
+      float reaches = smoothstep(reach - most * 0.10, reach + most * 0.02, wide) * smoothstep(0.0006, 0.0020, wide);
       sum += mix(sum / max(count, 1.0), light, reaches); count += 1.0;
     }
-    gl_FragColor = vec4(sum / max(count, 1.0), 1.0);
+    vec3 colour = sum / max(count, 1.0);
+    ${isLast ? `// where a sharp thing stands before a soft one its edge is a stair of single points: there each takes the middle of its neighbours
+    vec2 point = 1.0 / vec2(textureSize(tDiffuse, 0)); float jump = 0.0; vec3 round_ = colour * 2.0;
+    for (int number = 0; number < 8; number++) {
+      float way = float(number) * 0.785398; vec2 at = vUv + vec2(cos(way), sin(way)) * point * 1.6; vec3 beside = texture2D(tDiffuse, at).rgb;
+      jump = max(jump, abs(discAt(distanceAt(at)) - disc)); round_ += isBad(beside) ? colour : beside;
+    }
+    colour = mix(colour, round_ / 10.0, smoothstep(0.004, 0.010, jump));` : ""}
+    gl_FragColor = vec4(colour, 1.0);
   }`;
 
 // `focus`: how far from the eye the sharp layer lies, in the scene's own measure; `much`: how large a far light becomes, as a share of the picture's height (0.012 is soft, 0.04 a macro

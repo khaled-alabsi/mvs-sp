@@ -185,29 +185,38 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     dancer.standing.renderOrder = order;
     dancer.outline.renderOrder = order + 0.01;
 
-    return {clip, second: step.second, high, foot, x, z, lift, isTurned, name: own.clip};
+    // the second of the clip that was seen so many seconds ago, or null before the move began
+    const secondAgo = (ago) => { const earlier = beats - (countAt(t) - countAt(t - ago)); return earlier < 0 ? null : findMoveStep(own, earlier).second; };
+
+    return {clip, second: step.second, secondAgo, high, foot, x, z, lift, isTurned, name: own.clip};
   }
 
-  // Sparks that hang in the air where her hands went by. `handDict` holds, eight times a second, the two outermost points of her outline
-  function trailSparks(seen, t, {strength = 1, seconds = 1.5, pace = 1, colour = sparkColour, fall = 0.28} = {}) {
+  const countAt = (moment) => { const at = lastBeat(moment), from = pulse[at].t, to = pulse[at + 1]?.t ?? from + 0.7; return at + clamp((moment - from) / Math.max(0.1, to - from)); };
+
+  // Sparks that hang in the air where her hands went by. `handDict` holds, eight times a second, the two outermost points of her outline.
+  // Each spark is born at a moment of its own and stays at that place: one that keeps its age instead flies after the hand, and the four moments a picture is made of show it as four dots
+  function trailSparks(seen, t, {strength = 1, seconds = 1.5, colour = sparkColour, fall = 0.28} = {}) {
     const track = handDict[seen.name];
     if (!track) return;
-    const wide = seen.high * seen.clip.size[0] / seen.clip.size[1], foot = Array.isArray(seen.foot) ? seen.foot[Math.min(seen.foot.length - 1, Math.round(seen.second * 2))] : seen.foot;
+    const wide = seen.high * seen.clip.size[0] / seen.clip.size[1];
     const across = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+    const behind = new THREE.Vector3(seen.x - camera.position.x, 0, seen.z - camera.position.z).normalize().multiplyScalar(0.12);      // behind her, or they lie as dots on her dress
     for (let number = 0; number < SPARKS; number += 1) {
-      const age = hash(number + 3) * seconds, spot = (seen.second - age * pace) * 8, before = clamp(Math.floor(spot), 0, track.length - 1), after = Math.min(track.length - 1, before + 1);
-      if (spot < 0) continue;
-      const side = number % 2 * 2, share = spot - before;
+      const life = t / seconds + hash(number + 3), born = number + 0.37 * (Math.floor(life) % 97), age = (life - Math.floor(life)) * seconds, second = seen.secondAgo(age);
+      if (second === null) continue;
+      const foot = Array.isArray(seen.foot) ? seen.foot[Math.min(seen.foot.length - 1, Math.round(second * 2))] : seen.foot;
+      const spot = second * 8, before = clamp(Math.floor(spot), 0, track.length - 1), after = Math.min(track.length - 1, before + 1);
+      const side = number % 2 * 2, share = clamp(spot - before);
       if (track[before][side] === null || track[after][side] === null) continue;      // that hand hangs close to her body
       // the outermost point can go over from the hand to her hair or her dress, and between the two nothing flew
       const jump = Math.hypot((track[after][side] - track[before][side]) * wide, (track[after][side + 1] - track[before][side + 1]) * seen.high) / seen.high;
       if (jump > WIDEST_JUMP) continue;
       const x = mix(track[before][side], track[after][side], share), y = mix(track[before][side + 1], track[after][side + 1], share);
-      const spread = 0.10 + age * 0.42, out = ((seen.isTurned ? 1 - x : x) - 0.5) * wide + (hash(number + 11) - 0.5) * spread;
-      const up = water + (y - foot) * seen.high + seen.lift + (hash(number + 17) - 0.5) * spread - age * age * fall + Math.sin(t * 1.3 + number) * 0.05;
+      const spread = 0.10 + age * 0.42, out = ((seen.isTurned ? 1 - x : x) - 0.5) * wide + (hash(born + 11) - 0.5) * spread;
+      const up = water + (y - foot) * seen.high + seen.lift + (hash(born + 17) - 0.5) * spread - age * age * fall + Math.sin(t * 1.3 + number) * 0.05;
       const twinkle = 0.55 + 0.45 * Math.sin(t * 7 + number * 2.3), tone = 0.83 + 0.33 * hash(number);
       const flown = STILL_SPARKS + (1 - STILL_SPARKS) * smooth(0.002, 0.02, jump);          // a hand that holds still would pile all its sparks into one glaring spot
-      motes.add(seen.x + across.x * out, up, seen.z + across.z * out + 0.1, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * twinkle * flown);
+      motes.add(seen.x + across.x * out + behind.x, up, seen.z + across.z * out + behind.z, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * twinkle * flown);
     }
   }
 

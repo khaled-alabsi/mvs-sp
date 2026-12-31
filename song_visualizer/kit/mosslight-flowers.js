@@ -47,7 +47,7 @@ const KIND_DICT = {
   // An orchid on a bent stem: three narrow petals behind, two wide ones at the sides, and a frilled lip with dots
   orchid: {
     sheets: (fine) => [{kind: 0, rows: 22, cols: 6}, ...Array.from({length: 4}, (_, number) => ({kind: 1, number, own: (number * 0.618) % 1, rows: 12, cols: 4})),
-      ...Array.from({length: BLOOMS}, (_, bloom) => [...Array.from({length: 6}, (__, petal) => ({kind: 2, number: bloom * 8 + petal, own: ((bloom * 5 + petal) * 0.618) % 1, rows: fine ? 16 : 7, cols: fine ? 12 : 5})), {kind: 3, number: bloom * 8, own: 0, rows: 6, cols: 10}]).flat()],
+      ...Array.from({length: BLOOMS}, (_, bloom) => [...Array.from({length: 6}, (__, petal) => ({kind: 2, number: bloom * 8 + petal, own: ((bloom * 5 + petal) * 0.618) % 1, rows: fine ? 34 : 7, cols: fine ? 16 : 5})), {kind: 3, number: bloom * 8, own: 0, rows: 10, cols: 18}]).flat()],
     place: `
       vec3 stemAt(float s) { vec2 at = arc(0.18, 1.75, s); float sway = 0.03 * sin(time * 0.55 + aOwn.z * 30.0 + s) * s * s; return vec3(at.y + sway, at.x * 1.05, 0.10 * sin(s * 5.0 + aOwn.z * 9.0) * s + sway) * mix(0.2, 1.0, grown); }
       vec3 findPlace(float u, float v) {
@@ -63,21 +63,22 @@ const KIND_DICT = {
         if (kind > 2.5) { float a = v * 3.14159, polar = u * 1.6; return at0 + (face * (0.10 + 0.20 * cos(polar)) + (aside * cos(a) * 0.75 + up_ * (sin(a) + 0.35)) * 0.105 * sin(polar)) * big; }
         float angle = petal < 0.5 ? 1.571 : petal < 1.5 ? -2.36 : petal < 2.5 ? -0.78 : petal < 3.5 ? 2.83 : petal < 4.5 ? 0.31 : -1.571, isWide = step(2.5, petal) * step(petal, 4.5), isLip = step(4.5, petal);
         vec3 way = aside * cos(angle) + up_ * sin(angle), side = cross(face, way); float long_ = mix(mix(0.98, 1.0, isWide), 0.86, isLip);
-        float lean = mix(0.10, mix(1.42 - isWide * 0.10, 0.62, isLip) + (own - 0.5) * 0.18, ripe), bend = mix(0.0, mix(0.22 + 0.25 * (own - 0.5), 1.75, isLip), ripe); vec2 at = arc(lean, bend, u) * long_; float a = lean + bend * u; vec3 inner = way * -cos(a) + face * sin(a);
-        float wide = mix(mix(0.30 * leafWidth(u, 0.60, 0.42) * 1.75, 0.62 * leafWidth(u, 0.95, 0.34) * 1.95, isWide), 0.40 * (0.35 * exp(-pow((u - 0.22) * 6.0, 2.0)) * 1.8 + leafWidth(u, 1.5, 0.20) * 1.75), isLip) * mix(0.45, 1.0, ripe);
-        float frill = (0.020 + 0.05 * isLip) * u * abs(v) * sin((u * 5.0 + v * 4.0 + own * 9.0) * mix(1.6, 5.0, isLip));
-        return at0 + (face * at.x + way * at.y + side * v * wide + inner * (v * v * wide * mix(0.22, 0.75, isLip) + frill)) * big;
+        float lean = mix(0.10, mix(1.42 - isWide * 0.10, 0.80, isLip) + (own - 0.5) * 0.18, ripe), bend = mix(0.0, mix(0.22 + 0.25 * (own - 0.5), 1.15, isLip), ripe); vec2 at = arc(lean, bend, u) * long_; float a = lean + bend * u; vec3 inner = way * -cos(a) + face * sin(a);
+        float wide = mix(mix(0.30 * leafWidth(u, 0.60, 0.42) * 1.75, 0.62 * leafWidth(u, 0.95, 0.34) * 1.95, isWide), 0.40 * (0.35 * exp(-pow((u - 0.22) * 6.0, 2.0)) * 1.8 + leafWidth(u, 1.25, 0.44) * 2.15), isLip) * mix(0.45, 1.0, ripe);
+        float frill = (0.030 + 0.030 * isLip) * u * v * v * sin((u * 5.0 + v * 4.0 + own * 9.0) * mix(1.9, 4.2, isLip));
+        return at0 + (face * at.x + way * at.y + side * v * wide + inner * (v * v * wide * mix(0.22, 0.42, isLip) + frill)) * big;
       }`,
     paint: `
       if (vPart.x < 0.5) own = vec3(0.20, 0.25, 0.11);
       else if (vPart.x < 1.5) { own = mix(vec3(0.05, 0.14, 0.07), vec3(0.11, 0.24, 0.10), u) * (1.0 - 0.25 * smoothstep(0.12, 0.02, abs(v))); thin = 0.2; gloss = 0.6; }
       else if (vPart.x < 2.5) {
         float petal = mod(vNumber + 0.01, 8.0), isLip = step(4.5, petal); float fan = v * 6.0 * (1.0 - 0.35 * u), vein = smoothstep(0.22, 0.04, abs(fract(fan + 0.2 * sin(u * 6.0) + 0.5) - 0.5)) * smoothstep(1.0, 0.5, u);
-        own = mix(vec3(0.97, 0.95, 0.86), tone, 0.35 + 0.4 * smoothstep(0.5, 0.0, u)) * (1.0 - 0.11 * vein * near_);
+        // pale at its edge, deep in its heart, with veins that glow in the plant's own colour
+        own = mix(vec3(0.98, 0.93, 0.92), tone, 0.30 + 0.62 * smoothstep(0.85, 0.05, u)); own = mix(own, tone * vec3(0.62, 0.22, 0.66), 0.55 * vein * near_ * smoothstep(1.0, 0.3, u));
         // the lip: gold in its throat, plum dots that lie in rows, and a white edge
         vec2 cell = vec2(v * 7.0, u * 9.0), spot = fract(cell + vec2(0.5 * mod(floor(cell.y), 2.0), 0.0)) - 0.5; float dots = smoothstep(0.36, 0.24, length(spot) + 0.22 * hash2(floor(cell) + own_ * 9.0));
         vec3 lip = mix(vec3(0.98, 0.74, 0.20), vec3(0.97, 0.94, 0.80), smoothstep(0.15, 0.62, u)); lip = mix(lip, vec3(0.24, 0.05, 0.30), dots * smoothstep(0.98, 0.70, u) * 0.92); own = mix(own, lip, isLip);
-        own = mix(own, vec3(0.24, 0.05, 0.30), (1.0 - isLip) * dots * smoothstep(0.42, 0.10, u) * 0.55); thin = 0.75; gloss = 0.25; own *= 0.85; shine = own * inside * (0.16 + 0.55 * exp(-u * 2.0));
+        own = mix(own, vec3(0.24, 0.05, 0.30), (1.0 - isLip) * dots * smoothstep(0.42, 0.10, u) * 0.55); thin = 0.75; gloss = 0.25; own *= 0.85; shine = own * inside * (0.22 + 1.05 * exp(-u * 2.2));
       } else { own = vec3(0.98, 0.90, 0.55); shine = own * inside * 0.45; }`},
   // A ball of small six-pointed stars, each on a thin ray
   star: {
