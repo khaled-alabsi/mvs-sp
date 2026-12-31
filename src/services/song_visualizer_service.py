@@ -73,6 +73,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                            "the walls unfold into many rooms, a spark sets the rings alight or the rooms stand inside a giant guitar"),
                ("emberdance", "a slow dancing video, a woman in a saffron coat dances on the dark pond of a night garden whose flowers are made of embers; the water rings where she steps, sparks "
                               "trail behind her hands, and filmed close views of a bud, a drop and her face stand between the drawn ones"),
+               ("desertbloom", "a slow dancing video, rain falls on a dry desert and a flower opens under each drop, until a woman in white with violet and gold silk ribbons dances on a "
+                               "sheet of water amid a whole valley in blossom; filmed close views of a drop, a seed, her hands and her face stand between the drawn ones"),
                ("embergarden", "a night garden whose flowers are made of embers grows with the song; in loud parts a river winds through the air, "
                                "the view dives from flower into flower or a great tree drops fruit of light"),
                ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
