@@ -24,6 +24,17 @@ const BEND = `
   vec2 arc(float a, float k, float u) { k = abs(k) < 0.01 ? 0.01 : k; return vec2(sin(a + k * u) - sin(a), cos(a) - cos(a + k * u)) / k; }
   float leafWidth(float u, float root, float tip) { return pow(u + 0.003, root) * pow(max(1.0 - u, 0.0), tip); }`;
 
+// Seen from near, every sheet is velvet: short fibres that lie along it, each a little lighter or darker, and a bright down where one looks along the surface
+const VELVET = `
+  float fibreChance(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+  float fibreAt(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fibreChance(i), fibreChance(i + vec2(1.0, 0.0)), f.x), mix(fibreChance(i + vec2(0.0, 1.0)), fibreChance(i + vec2(1.0, 1.0)), f.x), f.y); }
+  vec3 layVelvet(vec3 colour, vec3 own, vec2 at, float along, float near_) {
+    vec2 thin_ = at * vec2(34.0, 130.0), short_ = at * vec2(110.0, 60.0); vec2 stepThin = fwidth(thin_), stepShort = fwidth(short_);
+    float fibre = (fibreAt(thin_) - 0.5) * (1.0 - smoothstep(0.35, 1.0, max(stepThin.x, stepThin.y))) + (fibreAt(short_ + 9.0) - 0.5) * (1.0 - smoothstep(0.35, 1.0, max(stepShort.x, stepShort.y)));
+    float light = dot(colour, vec3(0.3, 0.5, 0.2)), down = pow(1.0 - along, 2.5) * (0.75 + 0.8 * fibre);
+    return colour * (1.0 + 0.42 * fibre * near_) + mix(own, vec3(1.0), 0.25) * down * near_ * (0.05 + 0.75 * light);
+  }`;
+
 // `kind`: {sheets(isFine), place, paint}. `place` is the code of `vec3 findPlace(float u, float v)`, which bends the point (u, v) of the part `aPart.x` (its number in
 // `position.z`, its chance in `aPart.y`) into the plant's own measure, with `grown` and `open_` from 0 to 1. `paint` sets `own` (the colour), `thin` (how much light goes
 // through), `gloss` and `shine` (light of its own) from `u`, `v`, `vPart`, `vNumber`, `own_`, `tone`, `inside` and `near_`.
@@ -49,7 +60,7 @@ export function buildPlants(air, {sheets, place, paint}, spotList, light, {world
           ${carry ? "float carrier = floor(aSpot.x / 100.0 + 0.5); vWorld = aSpot.xyz - vec3(carrier * 100.0, 0.0, 0.0) + p * aSpot.w; carryAlong(vWorld, n, carrier);" : "vWorld = aSpot.xyz + p * aSpot.w;"} if (come <= 0.0) vWorld = vec3(0.0, -900.0, 0.0);
           vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(u, v); vPart = aPart; vNumber = position.z; vOpen = open_; vLevel = aLevel; vTone = aOwn.w; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
-      fragmentShader: `${world.code} uniform float flip, lit; uniform vec3 tone0, tone1; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone;
+      fragmentShader: `${world.code} ${VELVET} uniform float flip, lit; uniform vec3 tone0, tone1; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone;
         void main() {
           ${world.hide}
           vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); bool isBack = dot(n, view) < 0.0; if (isBack) n = -n;
@@ -57,6 +68,7 @@ export function buildPlants(air, {sheets, place, paint}, spotList, light, {world
           vec3 inside = mix(vec3(1.0, 0.90, 0.62), tone * 1.6 + 0.25, 0.42) * lit * smoothstep(0.15, 0.8, vOpen) * (0.55 + 0.30 * beat + 1.5 * vLevel);
           ${paint}
           ${world.colour}
+          if (flip > 0.0) colour = layVelvet(colour, own, vAt, dot(n, view), near_);
           gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
         }`}));
     mesh.frustumCulled = false;

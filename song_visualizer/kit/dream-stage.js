@@ -59,6 +59,14 @@ export function findNearView(share, {isTall, turn = [0.12, -0.12], close = 1, ta
   return {eye: new THREE.Vector3(Math.sin(way) * far, middle - 0.3, Math.cos(way) * far), aim: new THREE.Vector3(0, middle, 0), fov: isTall ? NEAR_FOV / tallWider : NEAR_FOV};
 }
 
+// The lens of a shot, for `setFocus` of kit/stage.js. `focus`: [from, to], how far from the eye the sharp layer lies at the shot's beginning and end; without it she is sharp, who
+// stands in the middle. `much`: how large far lights become, as a share of the picture's height. A close view that covers the picture is sharp by itself, so the lens goes with it
+export function findLens({focus, much = 0}, share, eye, covers) {
+  const far = focus ? mix(focus[0], focus[1], share) : Math.hypot(eye.x, eye.y - HIPS, eye.z);
+
+  return {focus: far, much: much * (1 - covers)};
+}
+
 export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmList = [], wideness, dancers = 1, water = 0, middle = {x: 0, z: 0}, reach = 18.4, tall = 7.5,
                                         ringColours = [[1.0, 0.72, 0.30], [1.0, 0.34, 0.08]], seamColour = [1.0, 0.45, 0.12], sparkColour = [1.0, 0.75, 0.2], rim = 0.75, isGroundOpen = false, lights}) {
   const {scene, camera, motes, time, pulse, lastBeat, beatAt} = place;

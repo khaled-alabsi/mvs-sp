@@ -6,6 +6,7 @@ import {OutputPass} from "three/addons/postprocessing/OutputPass.js";
 import {RenderPass} from "three/addons/postprocessing/RenderPass.js";
 import {ShaderPass} from "three/addons/postprocessing/ShaderPass.js";
 import {UnrealBloomPass} from "three/addons/postprocessing/UnrealBloomPass.js";
+import {SoftFocusPass} from "./soft-focus.js";
 
 // A tall picture shows only a third of a wide one's width, so its camera sees `tallWider` times as much, but never more than this
 const TALL_FOV_MOST = 95;
@@ -77,27 +78,30 @@ function buildContactShade(scene, camera, size, radius) {
   return [pass, lay];
 }
 
-// `contactShade`: how far, in the scene's own measure, a part darkens what is beside it; 0 is none. `corner`: how much darker the corners are than the middle
-export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, glowFrom = 0.55, background = 0x000000, tallWider = 1.45, contrast = 0, contactShade = 0, corner = 0.9} = {}) {
+// `contactShade`: how far, in the scene's own measure, a part darkens what is beside it; 0 is none. `corner`: how much darker the corners are than the middle.
+// `hasFocus`: the stage gets `setFocus({focus, much})` of kit/soft-focus.js, which the scene calls before it renders a moment
+export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, glowFrom = 0.55, background = 0x000000, tallWider = 1.45, contrast = 0, contactShade = 0, corner = 0.9, hasFocus = false} = {}) {
   const size = renderer.getSize(new THREE.Vector2());
   const isTall = size.y > size.x;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(background);
   const camera = new THREE.PerspectiveCamera(fov, size.x / size.y, 0.1, 900);
   const target = new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, samples: 4});
-  const composer = new EffectComposer(renderer, target);
+  if (hasFocus) target.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.FloatType);
+  const composer = new EffectComposer(renderer, target), softFocus = hasFocus ? new SoftFocusPass(camera, size.x / size.y) : null;
   const bloom = new UnrealBloomPass(size, glow, glowRadius, glowFrom);
   const lens = new ShaderPass(LENS);
   lens.uniforms.contrast.value = contrast;
   lens.uniforms.corner.value = corner;
   composer.addPass(new RenderPass(scene, camera));
+  if (softFocus) composer.addPass(softFocus);
   if (contactShade > 0) for (const pass of buildContactShade(scene, camera, size, contactShade)) composer.addPass(pass);
   composer.addPass(new ShaderPass(REPAIR));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   composer.addPass(lens);
 
-  return {scene, camera, bloom, isTall, render(t, split = 0) {
+  return {scene, camera, bloom, isTall, setFocus: (lens_) => softFocus?.setFocus(lens_), render(t, split = 0) {
     lens.uniforms.split.value = split;
     lens.uniforms.seed.value = (t * 60) % 97;
     const sceneFov = camera.fov;

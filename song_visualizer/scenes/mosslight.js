@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowers} from "../kit/mosslight-flowers.js";
@@ -65,29 +65,29 @@ const DANCERS = 13, TALL = 7.5, HANGING = 170, SPIRAL = 96;
 const SHOT_LIST = [
   {from: 0, eye: [[-7, 3.0, 23], [-1, 3.8, 20]], aim: [[4, 7, -12], [0, 6, -12]], fov: 48},
   {from: AT.verse1, eye: [[10, 3.6, 21], [3, 3.6, 16]], aim: [[0, 4.4, -2], [0, 3.6, 0]], fov: 44, back: 0.95},
-  {from: AT.deep, near: [-0.40, -0.04]},
+  {from: AT.deep, near: [-0.40, -0.04], much: 0.020},
   {from: AT.chorus1, eye: [[-15, 7, 15], [-7, 5, 19]], aim: [[0, 4.6, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
   // along the glass bells beside the pool, then from above at her
-  {from: AT.bells, eye: [[8.4, 2.5, 8.6], [10.6, 3.0, 5.0]], aim: [[16.5, 3.9, -1.5], [16.8, 4.2, -4.0]], fov: 42},
+  {from: AT.bells, eye: [[8.4, 2.5, 8.6], [10.6, 3.0, 5.0]], aim: [[16.5, 3.9, -1.5], [16.8, 4.2, -4.0]], fov: 42, focus: [8.4, 7.4], much: 0.030},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.8, 0]], fov: 46, back: 0.85},
   {from: AT.shadow, eye: [[-3, 3.0, 19], [1, 3.4, 22]], aim: [[0, 4.4, 0], [0, 7.6, -4]], fov: 48},
   {from: AT.grow, eye: [[5, 3.0, 23], [-3, 3.2, 24]], aim: [[0, 9.5, -5], [0, 12.0, -6]], fov: 58},
   {from: AT.chorus2, eye: [[-12, 5, 20], [-3, 6, 23]], aim: [[0, 10, -6], [0, 11, -6]], fov: 58},
-  {from: AT.gate, near: [0.36, 0.0]},
+  {from: AT.gate, near: [0.36, 0.0], much: 0.020},
   {from: AT.solo - 1, to: AT.three, turn: [0.62, -0.62], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.4, -2], [0, 4.6, -2]], fov: 48, back: 1.1},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
   // the orchids on the fallen trunk open in the dark, and the balls of stars when the light comes back
-  {from: AT.orchid, eye: [[0.6, 6.2, -13.4], [-1.4, 6.4, -15.4]], aim: [[-2.0, 5.9, -21], [-2.6, 5.9, -21]], fov: 38},
+  {from: AT.orchid, eye: [[0.6, 6.2, -13.4], [-1.4, 6.4, -15.4]], aim: [[-2.0, 5.9, -21], [-2.6, 5.9, -21]], fov: 38, focus: [7.6, 5.6], much: 0.030},
   {from: AT.hush, eye: [[0, 3, 21], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
-  {from: AT.stone, eye: [[-5.4, 3.0, 5.4], [-8.2, 3.3, 2.0]], aim: [[-15.5, 4.2, -7.0], [-16.0, 4.6, -8.5]], fov: 44},
-  {from: AT.low, near: [-0.44, -0.10]},
+  {from: AT.stone, eye: [[-5.4, 3.0, 5.4], [-8.2, 3.3, 2.0]], aim: [[-15.5, 4.2, -7.0], [-16.0, 4.6, -8.5]], fov: 44, focus: [11.5, 8.0], much: 0.030},
+  {from: AT.low, near: [-0.44, -0.10], much: 0.020},
   {from: AT.last},
   {from: AT.out, eye: [[-4, 3.6, 19], [-2, 4.0, 14]], aim: [[4, 6.4, -12], [7.2, 8.0, -12]], fov: 40},
 ];
 
 export async function buildMosslight({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.42, glowRadius: 0.65, glowFrom: 0.85, tallWider: 1.45, contrast: 0.10});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.42, glowRadius: 0.65, glowFrom: 0.85, tallWider: 1.45, contrast: 0.10, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "wood" ? {} : await loadDances("mosslight", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
   const motes = buildMotes(16000), pool = buildPool(air), log = buildLog(air);
@@ -166,14 +166,14 @@ export async function buildMosslight({renderer, song, study = null}) {
       const up = smooth(0, 0.42, share), way = -0.2 + share * 1.0, far = mix(18, 9, up) * (isTall ? 1.1 : 1), high = mix(4, 25, up) * (isTall ? 1.25 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.1, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   function setAir(t) {
@@ -294,7 +294,7 @@ export async function buildMosslight({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -308,6 +308,7 @@ export async function buildMosslight({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.dark.value = Math.max(1 - smooth(0, 1.2, t), smooth(AT.end, AT.end + 3.5, t));
     veil.visible = veil.material.uniforms.dark.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films));
     stage.render(t);
   };
 

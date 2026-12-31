@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildArch, buildFlowers, buildIcicles, buildQuills} from "../kit/icebloom-flowers.js";
 import {HAND_DICT} from "../kit/icebloom-hands.js";
@@ -71,27 +71,27 @@ const HAZEL = {x: -16.5, z: -7.5};
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 7, 27], [-1, 4, 23]], aim: [[0, 13, -24], [0, 7, -16]], fov: 50},
   {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
-  {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], fov: 40},
+  {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], fov: 40, focus: [8.0, 4.4], much: 0.030},
   {from: AT.fall, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
-  {from: AT.near, near: [-0.38, -0.04]},
-  {from: AT.sun, near: [0.40, 0.04]},
+  {from: AT.near, near: [-0.38, -0.04], much: 0.020},
+  {from: AT.sun, near: [0.40, 0.04], much: 0.020},
   {from: AT.chorus1, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
-  {from: AT.roses, eye: [[-6.0, 2.7, 8.5], [-9.4, 2.5, 6.0]], aim: [[-16.2, 2.2, 1.5], [-16.4, 2.3, 1.6]], fov: 42},
-  {from: AT.north, near: [-0.34, 0.02]},
+  {from: AT.roses, eye: [[-6.0, 2.7, 8.5], [-9.4, 2.5, 6.0]], aim: [[-16.2, 2.2, 1.5], [-16.4, 2.3, 1.6]], fov: 42, focus: [8.4, 4.8], much: 0.030},
+  {from: AT.north, near: [-0.34, 0.02], much: 0.020},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
   {from: AT.feathers, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
-  {from: AT.hazel, eye: [[-2.5, 2.4, 6.0], [-7.4, 5.2, 1.4]], aim: [[-15.4, 5.0, -7.5], [-15.8, 5.7, -7.5]], fov: 50},
+  {from: AT.hazel, eye: [[-2.5, 2.4, 6.0], [-7.4, 5.2, 1.4]], aim: [[-15.4, 5.0, -7.5], [-15.8, 5.7, -7.5]], fov: 50, focus: [16, 10], much: 0.030},
   {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
-  {from: AT.thistles, eye: [[8.6, 3.1, 1.5], [11.0, 2.9, -2.4]], aim: [[16.4, 3.0, -9.6], [16.8, 3.1, -9.8]], fov: 42},
+  {from: AT.thistles, eye: [[8.6, 3.1, 1.5], [11.0, 2.9, -2.4]], aim: [[16.4, 3.0, -9.6], [16.8, 3.1, -9.8]], fov: 42, focus: [10, 6.4], much: 0.030},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1, backWide: 0.82},
   {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.wheel},
-  {from: AT.last, near: [0.34, -0.02]},
+  {from: AT.last, near: [0.34, -0.02], much: 0.020},
   {from: AT.out, eye: [[-3, 3.4, 21], [-1, 3.6, 18]], aim: [[1.5, 5.4, -8], [3.0, 6.0, -10]], fov: 46},
 ];
 
 export async function buildIcebloom({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.38, glowRadius: 0.65, glowFrom: 0.90, tallWider: 1.45, contrast: 0.10});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.38, glowRadius: 0.65, glowFrom: 0.90, tallWider: 1.45, contrast: 0.10, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "winter" ? {} : await loadDances("icebloom", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
   const motes = buildMotes(16000), ice = buildIce(air, PETALS), fall = buildFall(air, isTall ? [1, 22, 5.4] : [5.2, 5.6, 5]), arch = buildArch(air), quills = buildQuills(air);
@@ -148,14 +148,14 @@ export async function buildIcebloom({renderer, song, study = null}) {
       const up = smooth(0, 0.42, share), way = -0.2 + share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 26, up) * (isTall ? 1.28 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   // One step further on each slow beat
@@ -244,7 +244,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -257,6 +257,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.dark.value = Math.max(1 - smooth(0, 1.2, t), smooth(AT.end, AT.end + 3, t));
     veil.visible = veil.material.uniforms.dark.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films));
     stage.render(t);
   };
 
