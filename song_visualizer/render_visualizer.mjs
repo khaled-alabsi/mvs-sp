@@ -16,6 +16,7 @@ import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
 import {drawHeldPictures} from "./held_pictures.mjs";
+import {describeDrawnFiles} from "./loaded_files.mjs";
 
 const FOLDER = path.dirname(fileURLToPath(import.meta.url));
 const END_FADE_S = 1.2;
@@ -156,13 +157,7 @@ async function drawInto(ffmpegArguments, from, to) {
 // under it at the end; `-shortest` beside the pictures would hold ten seconds of raw 8K pictures in memory, about 16 GB.
 async function drawInPieces() {
   const sum = createHash("sha256").update(JSON.stringify([features, options.scenes, options.seed, options.size, smear, options.part, ...lookList]));
-  for (const folder of ["scenes", "kit"]) {
-    const isOwn = (name) => folder === "kit" || options.scenes.split(",").includes(name.replace(/\.js$/, ""));
-    for (const name of (await readdir(path.join(FOLDER, folder))).filter((name) => name.endsWith(".js") && isOwn(name)).sort()) {
-      const text = await readFile(path.join(FOLDER, folder, name), "utf8");
-      if (folder === "scenes" || options.scenes.split(",").some((scene) => name.startsWith(scene))) sum.update(text);
-    }
-  }
+  sum.update(await describeDrawnFiles(FOLDER, plan.map(({scene}) => scene)));
   const pieceFolder = output.replace(/\.mp4$/, `-pieces-${sum.digest("hex").slice(0, 10)}`);
   await mkdir(pieceFolder, {recursive: true});
   const lastStart = Math.max(firstFrame, endFrame - Math.ceil((END_FADE_S + 1) * features.fps));      // the fade lies whole in the last piece

@@ -317,6 +317,28 @@ def _run_in_node(script: str) -> object:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_drawing_never_goes_on_with_pictures_of_other_files_defect(tmp_path: Path):
+    # Defect: a file that several worlds share was mended, and the drawing went on after its old half, since only the world's own files counted.
+    # Fix: the folder of finished pieces is named after every file the world loads and after its own pictures.
+    text_dict = {"scenes/wood.js": 'import {buildPlant} from "../kit/plants.js";', "kit/plants.js": 'import * as THREE from "three";\nimport {mix} from "./song.js";',
+                 "kit/song.js": "// one", "kit/other.js": "// one", "assets/wood-fern-0.webp": "leaf", "assets/lake-0.webp": "water"}
+    for name, text in text_dict.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+
+    def _describe() -> str:
+        return _run_in_node(f"""
+            import {{describeDrawnFiles}} from "../loaded_files.mjs";
+            process.stdout.write(JSON.stringify(await describeDrawnFiles({json.dumps(str(tmp_path))}, ["wood"])));""")
+
+    first = _describe()
+    for name, is_drawn_from in {"kit/other.js": False, "assets/lake-0.webp": False, "kit/song.js": True, "assets/wood-fern-0.webp": True, "scenes/wood.js": True}.items():
+        (tmp_path / name).write_text(text_dict[name] + " // two", encoding="utf-8")
+        assert (_describe() != first) is is_drawn_from, name
+        (tmp_path / name).write_text(text_dict[name], encoding="utf-8")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_runner_gets_faster_on_the_beat_where_the_song_does_defect():
     # Defect: a song went from slow to fast and its runner kept the same steps, since a clip went on by one beat on every beat, quiet or loud.
     # Fix: the film finds the song's fast beats, and a clip with `paces` goes on slower on the others; a step still lands on a beat.
