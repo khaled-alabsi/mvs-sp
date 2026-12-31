@@ -96,7 +96,8 @@ const KIND_DICT = {
     paint: `
       if (vPart.x < 0.5) { own = mix(vec3(0.16, 0.28, 0.14), vec3(0.42, 0.54, 0.30), u) * (0.8 + 0.4 * own_); thin = 0.4; }
       else if (vPart.x < 1.5) own = mix(vec3(0.40, 0.48, 0.28), vec3(0.58, 0.50, 0.36), u);
-      else if (vPart.x < 2.5) { float line = smoothstep(0.24, 0.04, abs(fract(v * 7.5) - 0.5)) * near_; own = mix(tone * 0.62, mix(tone, vec3(1.0, 0.86, 0.90), 0.38), smoothstep(0.05, 0.85, u)) * (0.92 + 0.16 * own_); own = mix(own, tone * 0.66, line * 0.35); own = mix(own, vec3(1.0, 0.94, 0.72), smoothstep(0.17, 0.10, u)); thin = 1.0; shine = tone * (0.03 + 0.9 * vLevel) * vOpen; }
+      else if (vPart.x < 2.5) { float line = smoothstep(0.24, 0.04, abs(fract(v * 7.5) - 0.5)) * near_; float lobe_ = pow(abs(cos(v * 7.85398)), 0.5);
+        own = mix(tone * vec3(0.30, 0.16, 0.42), tone, smoothstep(0.10, 0.70, u * (0.45 + 0.55 * lobe_))) * (0.70 + 0.55 * own_); own = mix(own, vec3(1.0, 0.84, 0.90), 0.75 * smoothstep(0.80, 0.97, u)); own = mix(own, tone * vec3(0.45, 0.20, 0.50), line * 0.55 * smoothstep(0.95, 0.6, u)); own = mix(own, vec3(1.0, 0.86, 0.42), smoothstep(0.20, 0.12, u)); thin = 0.45; shine = own * (0.05 + 0.55 * vLevel) * vOpen; }
       else { own = mix(vec3(0.80, 0.68, 0.52), vec3(0.56, 0.42, 0.30), u) * (0.85 + 0.25 * noise2(vec2(v * 20.0, u * 4.0))); thin = 0.4; }`},
 };
 
@@ -106,5 +107,5 @@ export const SHORE = {code: `${NOISE} ${AIR} ${THROUGH_FLOOR}`, order: -5, hide:
   colour += gloss * sunColour * pow(max(dot(up_, normalize(eye + sunWay)), 0.0), 34.0) * 0.45; colour += own * vLevel * 0.30;`};
 
 // `kind`: holly, foxglove or pink. What `spotList` holds and what comes back stands at buildPlants
-const TONE_DICT = {holly: [0x5674a6, 0x7c90ba], foxglove: [0xd8488c, 0xb65ad0], pink: [0xf47aa8, 0xf79ac0]};
+const TONE_DICT = {holly: [0x5674a6, 0x7c90ba], foxglove: [0xd8488c, 0xb65ad0], pink: [0xe0348e, 0xff7a72]};
 export const buildFlowers = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {tones: TONE_DICT[kind], ...more, world: SHORE});

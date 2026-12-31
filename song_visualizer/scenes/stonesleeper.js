@@ -69,7 +69,7 @@ const LARCH = {x: -21, z: -13.5}, BEDS = {edelweiss: {x: -11.5, z: 14.0}, gentia
 const SHOT_LIST = [
   {from: 0, eye: [[14, 7.0, 30], [6, 9.5, 27]], aim: [[4, 26, -100], [-2, 28, -100]], fov: 50, back: 1.0},
   {from: AT.held, eye: [[-13.6, 6.6, -4.6], [-14.2, 6.9, -5.4]], aim: [[-19.6, 7.8, -11.4], [-19.8, 7.8, -11.6]], fov: 44},
-  {from: AT.edelweiss, eye: [[-8.6, 3.0, 19.4], [-9.6, 2.7, 17.8]], aim: [[-11.8, 1.9, 13.2], [-11.8, 2.1, 12.6]], fov: 42, back: 1.0, isAimSharp: true, focus: [-2.4, -2.6], much: 0.026},
+  {from: AT.edelweiss, eye: [[-8.6, 3.0, 19.4], [-9.2, 2.8, 18.5]], aim: [[-11.8, 1.9, 13.2], [-11.8, 2.1, 12.6]], aimTall: [[-10.7, 1.9, 13.0], [-10.4, 2.1, 12.6]], fov: 42, back: 1.0, isAimSharp: true, focus: [-2.6, -4.0], focusTall: [-2.4, -3.6], much: 0.026},
   {from: AT.shoulder, eye: [[-10, 15, 4], [-16, 21, -8]], aim: [[-16, 38, -110], [-14, 44, -110]], fov: 50},
   {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.6, 0]], fov: 48, back: 0.84, backWide: 0.80},
   {from: AT.pines, eye: [[-22, 15, -10], [-32, 19, -20]], aim: [[-46, 13, -50], [-56, 18, -66]], fov: 50},
@@ -155,7 +155,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.2, 0), fov: shot.fov};
     }
-    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+    const aimList = isTall && shot.aimTall ? shot.aimTall : shot.aim, aim = V(...aimList[0]).lerp(V(...aimList[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
     return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }

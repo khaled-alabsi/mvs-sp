@@ -72,7 +72,7 @@ const PINE = {x: 22, z: -26};
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 30, -28], [2, 24, -14]], aim: [[-25, 33, -56], [-25, 30, -56]], fov: 48},
-  {from: AT.holly, eye: [[-3.0, 3.4, 12.0], [-6.4, 3.6, 9.4]], aim: [[-15.0, 2.8, 0.6], [-15.2, 3.0, 0.2]], fov: 42, isAimSharp: true, focus: [-3.0, -3.0], much: 0.028},
+  {from: AT.holly, eye: [[-3.0, 3.4, 12.0], [-5.8, 3.6, 10.0]], aim: [[-15.0, 2.8, 0.6], [-15.2, 3.0, 0.2]], aimTall: [[-16.5, 2.8, 3.4], [-17.0, 3.0, 3.6]], fov: 42, isAimSharp: true, focus: [-4.4, -6.2], focusTall: [-3.9, -5.5], much: 0.028},
   {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.2, 0]], fov: 48, back: 0.98},
   {from: AT.sweep, eye: [[-12, 24, 4], [6, 30, -10]], aim: [[24, 2, -80], [70, 0, -130]], fov: 54},
   {from: AT.chorus1, near: [-0.26, -0.02], much: 0.020},
@@ -86,7 +86,7 @@ const SHOT_LIST = [
   {from: AT.solo, to: AT.wheel, turn: [0.42, -0.42], far: [22, 18.5], high: [4.4, 6.0], fov: 52, back: 1.0},
   {from: AT.wheel},
   {from: AT.last, eye: [[4.5, 3.6, 24], [-3.5, 4.6, 22]], aim: [[0, 6.0, 0], [0, 6.2, -2]], fov: 52, back: 1.02, backWide: 0.94},
-  {from: AT.pinks, eye: [[5.0, 2.6, 13.0], [7.0, 2.8, 11.4]], aim: [[13.6, 1.5, 5.6], [14.0, 1.6, 5.0]], aimTall: [[14.8, 1.8, 7.6], [15.2, 2.0, 7.4]], fov: 40, isAimSharp: true, focus: [-5.0, -4.8], much: 0.026},
+  {from: AT.pinks, eye: [[5.0, 2.6, 13.0], [6.4, 2.8, 12.0]], aim: [[13.6, 1.5, 5.6], [14.0, 1.6, 5.0]], aimTall: [[14.8, 1.8, 7.6], [15.2, 2.0, 7.4]], fov: 40, isAimSharp: true, focus: [-6.2, -7.1], much: 0.026},
   {from: AT.out, to: AT.rise, eye: [[0.6, 4.2, 23], [0, 4.6, 24]], aim: [[0, 5.8, -4], [0, 6.2, -6]], fov: 52},
   {from: AT.rise, eye: [[0, 4.6, 24], [0, 34, 58]], aim: [[0, 6.2, -6], [0, 12, -60]], fov: 52},
 ];
