@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {HAND_DICT} from "../kit/seawagon-hands.js";
 import {buildFlowers, buildMangroves} from "../kit/seawagon-plants.js";
@@ -50,7 +51,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[8.7, AT.train, "h3-wheel"], [40.5, AT.verse2, "h3-hydrangea"], [62.2, AT.chorus1, "h3-hand"], [73.0, AT.name, "h3-herface"], [94.0, AT.mangrove, "h3-hisface"], [105.0, AT.chorus2, "h3-seedling"], [118.9, AT.solo, "h3-lamp"], [156.8, AT.out, "h3-lavender"]];
+const FILM_LIST = [[8.7, AT.train, "h3-wheel"], [40.5, AT.verse2, "h3-hydrangea"], [51.0, AT.pea, "h3-threeseats"], [62.2, AT.chorus1, "h3-hand"], [73.0, AT.name, "h3-herface"], [86.2, 89.6, "h3-waver"], [94.0, AT.mangrove, "h3-hisface"], [99.6, 103.0, "h3-saltball"], [105.0, AT.chorus2, "h3-seedling"], [118.9, AT.solo, "h3-lamp"], [156.8, AT.out, "h3-lavender"]];
+
+// The plants that are alive stand on small islands of moss in the shallow water between the dancers and the rails. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-plume", aside: [-11.4, -8.0], z: -10.5, high: 14, long: 8, phase: 0.2, comes: 23.5, mirror: 0.5},
+  {clip: "h3-alone-salt", aside: [11.6, 8.2], z: -11.5, high: 14, long: 9, phase: 0.7, comes: 43.0, mirror: 0.5},
+];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
 
@@ -128,12 +135,15 @@ export async function buildSeawagon({renderer, song, study = null}) {
   scene.add(buildSky(air), ...buildSea(air), ...bank.meshList, ...train.meshList, ...plantList.flatMap(({meshList}) => meshList), ...groveList.flatMap(({meshList}) => meshList), ...petals.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 13.0, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.36, 0.24], [0.16, 0.36, 0.38]], seamColour: [1.0, 0.80, 0.56], sparkColour: [1.0, 0.82, 0.50], rim: 0.50, lights: (beat) => {
-      // the sun or the moon lights one edge, the lamps of the train the back of both, and the sky lights from above
-      const {skyLow, skyTop, sunColour, sunWay, lamps} = air, part = ["r", "g", "b"], LAMP = [1.0, 0.62, 0.30], sunOn = (side) => 0.30 + 0.60 * clamp(side * sunWay.value.x * 1.5 + 0.4), one = (side) => part.map((name, place) => 0.17 + skyLow.value[name] * 0.40 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08) + LAMP[place] * lamps.value * 0.20);
-      return {left: one(-1), right: one(1), top: part.map((name) => 0.18 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.10)};
-    }});
+    reach: 13.0, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.36, 0.24], [0.16, 0.36, 0.38]], seamColour: [1.0, 0.80, 0.56], sparkColour: [1.0, 0.82, 0.50], rim: 0.50, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.15}));
   let facts = {};
+
+  // The light on the dancers and on the living plants: the sun or the moon lights one edge, the lamps of the train the back, and the sky lights from above
+  function findLights(beat) {
+    const {skyLow, skyTop, sunColour, sunWay, lamps} = air, part = ["r", "g", "b"], LAMP = [1.0, 0.62, 0.30], sunOn = (side) => 0.30 + 0.60 * clamp(side * sunWay.value.x * 1.5 + 0.4), one = (side) => part.map((name, place) => 0.17 + skyLow.value[name] * 0.40 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08) + LAMP[place] * lamps.value * 0.20);
+    return {left: one(-1), right: one(1), top: part.map((name) => 0.18 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.10)};
+  }
 
   // ---------- the camera ----------
   function findCamera(t) {
@@ -209,8 +219,10 @@ export async function buildSeawagon({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.8});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (t < AT.above || t >= AT.last) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat, and the spiral of the train lies there
     const dance = (number, move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...more}, t), t, {strength});
     const both = (his, hers, start, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places: [{x: -aside, z: -0.4}, {x: aside, z: 0.4}]}); dance(HIM, his, start, {x: -aside, z: -0.4, ...more}, strength); dance(HER, hers, start, {x: aside, z: 0.4, isTurned: true, ...more}, strength); };
     if (t < AT.roof) { facts.view = "him"; dance(HIM, "rails", AT.verse1, {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
