@@ -10,6 +10,7 @@ import {SCENE_DICT} from "../kit/cloudlamps-scenes.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -49,7 +50,16 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[8.6, AT.holly, "h3-lens"], [20.6, AT.verse1, "h3-bee"], [44.1, AT.chorus1, "h3-herface"], [66.8, AT.verse2, "h3-key"], [AT.glass, 84.0, "h3-glass"], [101.4, AT.bells, "h3-hisface"], [113.6, AT.dark, "h3-bell"], [164.7, AT.out, "h3-hands"]];
+const FILM_LIST = [[8.6, AT.holly, "h3-lens"], [20.6, AT.verse1, "h3-bee"], [44.1, AT.chorus1, "h3-herface"], [66.8, AT.verse2, "h3-key"], [72.4, AT.pine, "h3-twolamps"], [AT.glass, 84.0, "h3-glass"], [96.4, 99.6, "h3-wick"], [101.4, AT.bells, "h3-hisface"], [113.6, AT.dark, "h3-bell"], [123.6, AT.solo + 0.2, "h3-awake"], [164.7, AT.out, "h3-hands"]];
+
+// The plants that are alive stand at the back of the rock like two small lighthouses, a golden one on her side and a silver one on his. In his part only his is there.
+// `aside` is how far from the middle, first in a wide picture, then in a tall one
+const GOLDEN = {clip: "h3-alone-gold", aside: [-11.4, -6.8], z: -11.5, high: 14, long: 8, phase: 0.2, mirror: 0.45};
+const LIVING_LIST = [
+  {...GOLDEN, comes: 25.0, goes: AT.verse2 - 1},
+  {...GOLDEN, comes: AT.solo - 3.5},
+  {clip: "h3-alone-silver", aside: [11.4, 6.8], z: -11.5, high: 14, long: 9, phase: 0.7, comes: AT.verse2 + 0.6, mirror: 0.45},
+];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
 
@@ -100,7 +110,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
       const spot = findSpot(number * 7 + first);
       if (!spot) continue;
       const {x, z, y, ...more} = spot;
-      if (standList.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
+      if (LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 3.4) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
       list.push({x, y: y - 0.05, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
       standList.push({x, z});
     }
@@ -117,12 +127,15 @@ export async function buildCloudlamps({renderer, song, study = null}) {
   scene.add(buildSky(air), ...buildRock(air), ...hers, ...his, ...lampA.meshList, ...lampB.meshList, ...beams.meshList, ...ring.meshList, ...plantList.flatMap(({meshList}) => meshList), ...pine.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 12.6, tall: TALL, isGroundOpen: true, ringColours: [[0.62, 0.46, 0.26], [0.26, 0.36, 0.52]], seamColour: [1.0, 0.80, 0.50], sparkColour: [1.0, 0.78, 0.42], rim: 0.5, lights: (beat) => {
-      // the gold lamp lights them from the left, the silver one from the right, and the sky from above
-      const {skyLow, skyTop, sunColour, powerA, powerB, glow, bridge} = air, up = glow.value * 0.4 + bridge.value * 0.3;
-      const one = (ink, power) => ["r", "g", "b"].map((part, place) => 0.20 + skyLow.value[part] * 0.42 + sunColour.value[part] * 0.20 + ink[place] * (power.value * (0.30 + beat * 0.08) + up * 0.4));
-      return {left: one([1.0, 0.66, 0.30], powerA), right: one([0.60, 0.80, 1.0], powerB), top: ["r", "g", "b"].map((part) => 0.18 + skyTop.value[part] * 0.5)};
-    }});
+    reach: 12.6, tall: TALL, isGroundOpen: true, ringColours: [[0.62, 0.46, 0.26], [0.26, 0.36, 0.52]], seamColour: [1.0, 0.80, 0.50], sparkColour: [1.0, 0.78, 0.42], rim: 0.5, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.3}));
+
+  // The light on the dancers and on the living plants: the gold lamp from the left, the silver one from the right, and the sky from above
+  function findLights(beat) {
+    const {skyLow, skyTop, sunColour, powerA, powerB, glow, bridge} = air, up = glow.value * 0.4 + bridge.value * 0.3;
+    const one = (ink, power) => ["r", "g", "b"].map((part, place) => 0.20 + skyLow.value[part] * 0.42 + sunColour.value[part] * 0.20 + ink[place] * (power.value * (0.30 + beat * 0.08) + up * 0.4));
+    return {left: one([1.0, 0.66, 0.30], powerA), right: one([0.60, 0.80, 1.0], powerB), top: ["r", "g", "b"].map((part) => 0.18 + skyTop.value[part] * 0.5)};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -200,8 +213,10 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? (drawn[0] === "dark" ? 0.4 : 0) : 0.7});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (!(t > AT.wheel + 2 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const GOLD = [1.0, 0.74, 0.34], SILVER = [0.66, 0.86, 1.0], dance = (number, move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...more}, t), t, {strength, colour: number === HIM ? SILVER : GOLD});
     // both stand side by side, she on the side of the gold lamp; `apart` is half the way between them
     const both = (theirs, start, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.80 : 1); dreamStage.answerWater(t, {strength: t >= AT.wheel + 3 && t < AT.last ? 0.2 : 0.7, places: [{x: aside, z: -0.4}, {x: -aside, z: 0.4}]}); dance(HIM, `${theirs}Him`, start, {x: aside, z: -0.4, isTurned: true, ...more}, strength); dance(HER, `${theirs}Her`, start, {x: -aside, z: 0.4, ...more}, strength); };

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -49,7 +50,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[17.6, AT.verse1, "h3-ink"], [29.0, AT.sunrise, "h3-hisface"], [62.0, AT.chorus1, "h3-hyacinth"], [77.7, AT.verse3, "h3-herface"], [98.8, AT.chorus2, "h3-blossom"], [164.7, AT.out, "h3-hands"]];
+const FILM_LIST = [[17.6, AT.verse1, "h3-ink"], [29.0, AT.sunrise, "h3-hisface"], [38.8, 42.6, "h3-twosuns"], [62.0, AT.chorus1, "h3-hyacinth"], [77.7, AT.verse3, "h3-herface"], [98.8, AT.chorus2, "h3-blossom"], [106.0, 109.6, "h3-colourreed"], [158.2, 161.6, "h3-glowseeds"], [164.7, AT.out, "h3-hands"]];
+
+// The plants that are alive stand on cushions in the river, the red one on his side and the golden one on hers. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-red", aside: [-11.6, -7.0], z: -10.5, high: 14, long: 8, phase: 0.2, comes: 23.0, mirror: 0.5},
+  {clip: "h3-alone-gold", aside: [11.8, 7.2], z: -11.5, high: 14, long: 9, phase: 0.7, comes: 42.8, mirror: 0.5},
+];
 
 const DANCERS = 2, TALL = 7.5, STONES = 64, HIM = 0, HER = 1;
 
@@ -140,12 +147,15 @@ export async function buildSuncolours({renderer, song, study = null}) {
   }
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 10.8, tall: TALL, isGroundOpen: true, ringColours: [[0.62, 0.34, 0.16], [0.40, 0.24, 0.16]], seamColour: [1.0, 0.62, 0.30], sparkColour: [1.0, 0.74, 0.32], rim: 0.55, lights: (beat) => {
-      // each sun lights its own side of them, and at night the river lights them from below
-      const {lowA, lowB, colA, colB, skyTop} = air, up = air.glow.value;
-      const one = (low, sun, ink) => ["r", "g", "b"].map((part, place) => 0.24 + low.value[part] * 0.30 + sun.value[part] * (0.52 + beat * 0.07) + ink[place] * up * 0.34);
-      return {left: one(lowA, colA, [1.0, 0.42, 0.22]), right: one(lowB, colB, [1.0, 0.66, 0.30]), top: ["r", "g", "b"].map((part) => 0.18 + skyTop.value[part] * 0.5)};
-    }});
+    reach: 10.8, tall: TALL, isGroundOpen: true, ringColours: [[0.62, 0.34, 0.16], [0.40, 0.24, 0.16]], seamColour: [1.0, 0.62, 0.30], sparkColour: [1.0, 0.74, 0.32], rim: 0.55, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.15}));
+
+  // The light on the dancers and on the living plants: each sun lights its own side, and at night the river lights them from below
+  function findLights(beat) {
+    const {lowA, lowB, colA, colB, skyTop} = air, up = air.glow.value;
+    const one = (low, sun, ink) => ["r", "g", "b"].map((part, place) => 0.24 + low.value[part] * 0.30 + sun.value[part] * (0.52 + beat * 0.07) + ink[place] * up * 0.34);
+    return {left: one(lowA, colA, [1.0, 0.42, 0.22]), right: one(lowB, colB, [1.0, 0.66, 0.30]), top: ["r", "g", "b"].map((part) => 0.18 + skyTop.value[part] * 0.5)};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -216,8 +226,10 @@ export async function buildSuncolours({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.8});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (!(t > AT.wheel + 2.5 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const RED = [1.0, 0.46, 0.20], GOLD = [1.0, 0.80, 0.36], dance = (number, move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...more}, t), t, {strength, colour: number === HIM ? RED : GOLD});
     // both stand side by side, he on the side of the red sun; `apart` is half the way between them
     const both = (his, hers, start, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.80 : 1); dreamStage.answerWater(t, {strength: t >= AT.wheel + 3 && t < AT.birds ? 0.2 : 0.8, places: [{x: -aside, z: -0.4}, {x: aside, z: 0.4}]}); dance(HIM, his, start, {x: -aside, z: -0.4, ...more}, strength); dance(HER, hers, start, {x: aside, z: 0.4, isTurned: true, ...more}, strength); };

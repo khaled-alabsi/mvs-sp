@@ -17,7 +17,7 @@ export function placeLivingPlants(plantList, {isTall, groundAt}) {
   return plantList.map(({aside, z, ...plant}) => { const x = aside[isTall ? 1 : 0]; return {...plant, x, y: groundAt(x, z) - 0.15, z}; });
 }
 
-// `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body}]: `clip` is the name of the filmed plant, `high` how
+// `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
 // high the whole frame of its clip stands in the world, `foot` the share of the frame below its ground. It grows out of the ground at the second `comes` and sinks back at `goes`.
 // Returns {show(t, {eye, left, right, top, body}), hide()}. The furthest one is drawn first, since they all are soft at their edges
 export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
@@ -33,7 +33,7 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
         const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = NEVER} = spot;
         const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));
         if (grown < 0.004) { picture.hide(); return; }
-        picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, mirror: 0,
+        picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, mirror: spot.mirror ?? 0,
           body: body * (spot.body ?? 1), whole: clamp(grown * 1.6), edge: 14, eye});
         picture.setOrder(order + place * 0.01);
       });
