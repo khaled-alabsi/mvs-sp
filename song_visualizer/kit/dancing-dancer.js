@@ -180,6 +180,13 @@ export function buildDancer(parent, {order = 3} = {}) {
     return mesh;
   };
   const standing = buildBody(order), mirrored = buildBody(1);
+  // For media-vibe-studio's check_dancer_places.mjs, which sets `watchDancer`: where she stands on the ground, where her feet are in the picture and how large she is in it
+  let placed = null;
+  standing.onBeforeRender = (_renderer, _scene, camera) => {
+    if (!globalThis.watchDancer || !placed) return;
+    const {x, z, lift, tall} = placed, feet = new THREE.Vector3(x, lift, z).applyMatrix4(parent.matrixWorld), far = -feet.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    globalThis.watchDancer({...placed, id: standing.uuid, feet: feet.project(camera).toArray(), size: (tall * camera.projectionMatrix.elements[5]) / (2 * Math.max(far, 0.01))});
+  };
   const layFrame = (uniforms, clip, frame, filmPlace, cellPlace) => {
     const aSheet = clip.columns * clip.rows, inSheet = frame % aSheet;
     uniforms[filmPlace].value = clip.sheetList[Math.floor(frame / aSheet)];
@@ -199,6 +206,7 @@ export function buildDancer(parent, {order = 3} = {}) {
           scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, isBeforeAll = false, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1], below = findFoot(foot, second);
+      placed = {x, z, lift, tall: high * (1 - Math.max(0, below)) * 0.9, whole, clip: clip.sheetList[0].uuid};
       for (const mesh of [standing, mirrored]) {
         const isMirror = mesh === mirrored, {uniforms} = mesh.material;
         mesh.visible = whole > 0.002 && (!isMirror || mirror > 0.002);
