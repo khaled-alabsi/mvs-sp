@@ -23,7 +23,7 @@ const AT = {train: 12.0, verse1: 22.0, roof: 33.0, verse2: 43.8, pea: 54.5, chor
 
 // `way`: where the sun or the moon stands; `size`: how large it looks
 const MOODS = {
-  silver: {skyTop: 0x5f90b4, skyLow: 0xe4ecec, cloudColour: 0xf6f8f8, mistColour: 0xdfe8e8, sunColour: 0xd8d0b8, discColour: 0xfffaf0, way: [-0.42, 0.40, -0.82], size: 0.030, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0016, lamps: 0.10, glow: 0},
+  silver: {skyTop: 0x3474c0, skyLow: 0xf0ccd6, cloudColour: 0xffe4e4, mistColour: 0xd8c4dc, sunColour: 0xecbca4, discColour: 0xfffaf0, way: [-0.42, 0.40, -0.82], size: 0.030, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0016, lamps: 0.10, glow: 0},
   amber: {skyTop: 0x5684a6, skyLow: 0xf4c890, cloudColour: 0xe8b898, mistColour: 0xf0c498, sunColour: 0xf0a058, discColour: 0xffe2a4, way: [-0.36, 0.13, -0.92], size: 0.042, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0030, lamps: 0.45, glow: 0},
   late: {skyTop: 0x34487c, skyLow: 0xe08c74, cloudColour: 0xa87490, mistColour: 0xc88a88, sunColour: 0xc86c4c, discColour: 0xff9a5c, way: [-0.36, 0.03, -0.92], size: 0.042, isMoon: 0, stars: 0.15, clouds: 0.45, murk: 0.0030, lamps: 0.75, glow: 0.1},
   violet: {skyTop: 0x262a62, skyLow: 0x9c7cae, cloudColour: 0x7c6c9c, mistColour: 0x8a74a4, sunColour: 0x7c7090, discColour: 0xfff0d6, way: [0.34, 0.27, -0.90], size: 0.052, isMoon: 1, stars: 0.35, clouds: 0.35, murk: 0.0032, lamps: 0.9, glow: 0.35},

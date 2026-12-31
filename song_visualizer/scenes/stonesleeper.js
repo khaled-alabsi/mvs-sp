@@ -24,7 +24,7 @@ const BREATH = 13.3;
 // `way`: where the sun stands; `shadow`: up to which height the mountain's own shadow lies
 const MOODS = {
   snow: {skyTop: 0x17346c, skyLow: 0x86a8d6, cloudColour: 0x8ea8d0, mistColour: 0x7e9cc6, sunColour: 0xc8786a, way: [0.55, 0.30, 0.78], stars: 0.75, clouds: 0.30, murk: 0.0020, shadow: 62, disc: 0},
-  mist: {skyTop: 0x5c8ea4, skyLow: 0xcfdfd8, cloudColour: 0xeaf0ea, mistColour: 0xb8ccc4, sunColour: 0xd8cc9c, way: [0.66, 0.45, 0.60], stars: 0, clouds: 0.60, murk: 0.0030, shadow: 34, disc: 0},
+  mist: {skyTop: 0x3c6cb8, skyLow: 0xf2c4c0, cloudColour: 0xffdcd4, mistColour: 0xc4aed4, sunColour: 0xf4b488, way: [0.66, 0.45, 0.60], stars: 0, clouds: 0.50, murk: 0.0024, shadow: 34, disc: 0},
   green: {skyTop: 0x2f78b4, skyLow: 0xb8dce0, cloudColour: 0xffffff, mistColour: 0xb4d0cc, sunColour: 0xf0deb0, way: [0.60, 0.58, 0.55], stars: 0, clouds: 0.42, murk: 0.0020, shadow: -20, disc: 0},
   gold: {skyTop: 0x2e6ea6, skyLow: 0xf0d49a, cloudColour: 0xfff0d2, mistColour: 0xe8cc98, sunColour: 0xffc474, way: [0.80, 0.34, 0.42], stars: 0, clouds: 0.36, murk: 0.0022, shadow: -20, disc: 0},
   hush: {skyTop: 0x355c9c, skyLow: 0xdcaaa8, cloudColour: 0xe8b0a8, mistColour: 0xa894b4, sunColour: 0xd87c5c, way: [-0.115, 0.335, -0.935], stars: 0.15, clouds: 0.50, murk: 0.0026, shadow: 58, disc: 1},

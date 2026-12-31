@@ -23,13 +23,15 @@ const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 474
 const AT = {works: 11.0, verse1: 24.2, shoot: 34.8, chorus1: 46.7, dials: 58.9, verse2: 70.5, bee: 76.5, name: 87.3, chorus2: 93.0, climb: 104.8, breath: 111.5, tree: 114.8, solo: 124.0, above: 137.0, last: 147.0, seeds: 158.0, dusk: 167.0, rise: 174.0, end: 179.9};
 
 const MOODS = {
-  brass: {skyTop: 0x6a9cc6, skyLow: 0xf6e4c4, cloudColour: 0xfff4e2, mistColour: 0xf0e0c4, sunColour: 0xf8c684, way: [-0.55, 0.30, -0.78], stars: 0, clouds: 0.38, murk: 0.0026},
+  wine: {skyTop: 0x3a3a94, skyLow: 0xec909c, cloudColour: 0xffc4c4, mistColour: 0xcc88a4, sunColour: 0xffa070, way: [0.62, 0.26, -0.74], stars: 0.1, clouds: 0.38, murk: 0.0024},
+  clear: {skyTop: 0x2236a0, skyLow: 0x9cb4f4, cloudColour: 0xe4d4ff, mistColour: 0x98aae0, sunColour: 0xffe0a8, way: [0.40, 0.55, -0.73], stars: 0.15, clouds: 0.34, murk: 0.0022},
+  brass: {skyTop: 0x3c60b4, skyLow: 0xf8b888, cloudColour: 0xffd8b8, mistColour: 0xe8b09c, sunColour: 0xffac64, way: [-0.55, 0.30, -0.78], stars: 0, clouds: 0.38, murk: 0.0026},
   noon: {skyTop: 0x2f78b8, skyLow: 0xb4dcdc, cloudColour: 0xffffff, mistColour: 0xc2dccc, sunColour: 0xf0dfae, way: [0.35, 0.62, -0.7], stars: 0, clouds: 0.35, murk: 0.0024},
   honey: {skyTop: 0x4c86b4, skyLow: 0xf6d298, cloudColour: 0xfff0d2, mistColour: 0xf0d09a, sunColour: 0xffc070, way: [0.60, 0.32, -0.73], stars: 0, clouds: 0.36, murk: 0.0022},
   breath: {skyTop: 0x2c4862, skyLow: 0x92907c, cloudColour: 0x9a9888, mistColour: 0x8a8874, sunColour: 0x6c5838, way: [0.60, 0.26, -0.75], stars: 0, clouds: 0.75, murk: 0.0040},
   dusk: {skyTop: 0x16244c, skyLow: 0x7a7098, cloudColour: 0x8a7a9c, mistColour: 0x5a5a80, sunColour: 0x5a4658, way: [0.70, 0.08, -0.72], stars: 0.9, clouds: 0.20, murk: 0.0030},
 };
-const MOOD_LIST = [[0, "brass"], [AT.shoot - 0.1, "brass"], [AT.shoot, "noon"], [AT.verse2 - 3, "noon"], [AT.verse2, "honey"], [AT.breath - 0.4, "honey"], [AT.breath + 0.8, "breath"], [AT.tree - 0.2, "breath"], [AT.tree + 3, "noon"], [AT.solo + 4, "noon"], [AT.last - 0.1, "noon"], [AT.last, "honey"], [AT.seeds, "honey"], [AT.dusk + 1.5, "dusk"], [200, "dusk"]];
+const MOOD_LIST = [[0, "brass"], [AT.shoot - 0.1, "brass"], [AT.shoot, "noon"], [AT.verse2 - 3, "noon"], [AT.verse2, "honey"], [AT.name - 2, "honey"], [AT.chorus2, "wine"], [AT.breath - 0.4, "wine"], [AT.breath + 0.8, "breath"], [AT.tree - 0.2, "breath"], [AT.tree + 3, "clear"], [AT.above - 1, "clear"], [AT.above + 3, "noon"], [AT.last - 0.1, "noon"], [AT.last, "honey"], [AT.seeds, "honey"], [AT.dusk + 1.5, "dusk"], [200, "dusk"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
