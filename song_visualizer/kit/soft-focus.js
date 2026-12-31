@@ -29,10 +29,14 @@ const buildFragment = ({samples, share, isLast}) => `uniform sampler2D tDiffuse,
     vec3 colour = sum / max(count, 1.0);
     ${isLast ? `// where a sharp thing stands before a soft one its edge is a stair of single points: there each takes the middle of its neighbours
     vec2 point = 1.0 / vec2(textureSize(tDiffuse, 0)); float jump = 0.0; vec3 round_ = colour * 2.0;
+    // where a thing only begins to be soft, its disc is so small that hardly one of the places read lies in it, and single points stay on it like a chequer: there each takes the
+    // middle of two rings round it
+    vec3 wider_ = colour; float isSlight = smoothstep(0.0003, 0.0010, disc) * (1.0 - smoothstep(0.010, 0.020, disc));
     for (int number = 0; number < 8; number++) {
-      float way = float(number) * 0.785398; vec2 at = vUv + vec2(cos(way), sin(way)) * point * 1.6; vec3 beside = texture2D(tDiffuse, at).rgb;
-      jump = max(jump, abs(discAt(distanceAt(at)) - disc)); round_ += isBad(beside) ? colour : beside;
+      float way = float(number) * 0.785398; vec2 to = vec2(cos(way), sin(way)) * point, at = vUv + to * 1.6; vec3 beside = texture2D(tDiffuse, at).rgb, further = texture2D(tDiffuse, vUv + to * 3.1).rgb;
+      jump = max(jump, abs(discAt(distanceAt(at)) - disc)); round_ += isBad(beside) ? colour : beside; wider_ += (isBad(beside) ? colour : beside) + (isBad(further) ? colour : further) * 0.6;
     }
+    colour = mix(colour, wider_ / 13.8, isSlight * (1.0 - smoothstep(0.004, 0.010, jump)));
     colour = mix(colour, round_ / 10.0, smoothstep(0.004, 0.010, jump));` : ""}
     gl_FragColor = vec4(colour, 1.0);
   }`;

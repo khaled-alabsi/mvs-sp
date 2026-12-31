@@ -59,12 +59,12 @@ const KIND_DICT = {
         }
         // the blossoms stand in two rows along the stem and all look the same way
         float bloom = floor(number / 8.0 + 0.01), petal = number - bloom * 8.0, share = bloom / ${(BLOOMS - 1).toFixed(1)}, s = 0.50 + 0.48 * share, ripe = clamp(open_ * 1.8 - share * 0.8, 0.0, 1.0), big = mix(0.165, 0.085, share) * mix(0.35, 1.0, ripe), row = mod(bloom, 2.0) * 2.0 - 1.0;
-        vec3 face = normalize(vec3(0.35, -0.10 + 0.05 * sin(time * 0.7 + bloom), 1.0) + vec3(row * 0.32, 0.0, 0.0)), up_ = normalize(vec3(0.0, 1.0, 0.0) - face * face.y), aside = cross(up_, face), at0 = stemAt(s) + face * 0.055 + aside * row * 0.05 - up_ * 0.02;
+        vec3 face = normalize(vec3(0.35, -0.10 + 0.05 * sin(time * 0.7 + bloom), 1.0) + vec3(row * 0.32, 0.0, 0.0)), up_ = normalize(vec3(0.0, 1.0, 0.0) - face * face.y), aside = cross(up_, face), at0 = stemAt(s) + face * 0.105 + aside * row * 0.05 - up_ * 0.02;   // so far before the stem that no part of it lies over a petal
         if (kind > 2.5) { float a = v * 3.14159, polar = u * 1.6; return at0 + (face * (0.10 + 0.20 * cos(polar)) + (aside * cos(a) * 0.75 + up_ * (sin(a) + 0.35)) * 0.105 * sin(polar)) * big; }
         float angle = petal < 0.5 ? 1.571 : petal < 1.5 ? -2.36 : petal < 2.5 ? -0.78 : petal < 3.5 ? 2.83 : petal < 4.5 ? 0.31 : -1.571, isWide = step(2.5, petal) * step(petal, 4.5), isLip = step(4.5, petal);
         vec3 way = aside * cos(angle) + up_ * sin(angle), side = cross(face, way); float long_ = mix(mix(0.98, 1.0, isWide), 0.86, isLip);
         float lean = mix(0.10, mix(1.42 - isWide * 0.10, 0.80, isLip) + (own - 0.5) * 0.18, ripe), bend = mix(0.0, mix(0.22 + 0.25 * (own - 0.5), 1.15, isLip), ripe); vec2 at = arc(lean, bend, u) * long_; float a = lean + bend * u; vec3 inner = way * -cos(a) + face * sin(a);
-        float wide = mix(mix(0.30 * leafWidth(u, 0.60, 0.42) * 1.75, 0.62 * leafWidth(u, 0.95, 0.34) * 1.95, isWide), 0.40 * (0.35 * exp(-pow((u - 0.22) * 6.0, 2.0)) * 1.8 + leafWidth(u, 1.25, 0.44) * 2.15), isLip) * mix(0.45, 1.0, ripe);
+        float wide = mix(mix(0.30 * leafWidth(u, 0.60, 0.42) * 1.75, 0.62 * leafWidth(u, 0.95, 0.34) * 1.95, isWide), 0.40 * (0.42 * exp(-pow((u - 0.16) * 6.5, 2.0)) + leafWidth(u, 1.9, 0.62) * 3.0), isLip) * mix(0.45, 1.0, ripe);
         float frill = (0.030 + 0.030 * isLip) * u * v * v * sin((u * 5.0 + v * 4.0 + own * 9.0) * mix(1.9, 4.2, isLip));
         return at0 + (face * at.x + way * at.y + side * v * wide + inner * (v * v * wide * mix(0.22, 0.42, isLip) + frill)) * big;
       }`,
@@ -76,7 +76,7 @@ const KIND_DICT = {
         // pale at its edge, deep in its heart, with veins that glow in the plant's own colour
         own = mix(vec3(0.98, 0.93, 0.92), tone, 0.30 + 0.62 * smoothstep(0.85, 0.05, u)); own = mix(own, tone * vec3(0.62, 0.22, 0.66), 0.55 * vein * near_ * smoothstep(1.0, 0.3, u));
         // the lip: gold in its throat, plum dots that lie in rows, and a white edge
-        vec2 cell = vec2(v * 7.0, u * 9.0), spot = fract(cell + vec2(0.5 * mod(floor(cell.y), 2.0), 0.0)) - 0.5; float dots = smoothstep(0.36, 0.24, length(spot) + 0.22 * hash2(floor(cell) + own_ * 9.0));
+        vec2 cell = vec2(v * mix(7.0, 4.0, isLip), u * 9.0), spot = fract(cell + vec2(0.5 * mod(floor(cell.y), 2.0), 0.0)) - 0.5; float dots = smoothstep(0.36, 0.24, length(spot) + 0.22 * hash2(floor(cell) + own_ * 9.0));
         vec3 lip = mix(vec3(0.98, 0.74, 0.20), vec3(0.97, 0.94, 0.80), smoothstep(0.15, 0.62, u)); lip = mix(lip, vec3(0.24, 0.05, 0.30), dots * smoothstep(0.98, 0.70, u) * 0.92); own = mix(own, lip, isLip);
         own = mix(own, vec3(0.24, 0.05, 0.30), (1.0 - isLip) * dots * smoothstep(0.42, 0.10, u) * 0.55); thin = 0.75; gloss = 0.25; own *= 0.85; shine = own * inside * (0.22 + 1.05 * exp(-u * 2.2));
       } else { own = vec3(0.98, 0.90, 0.55); shine = own * inside * 0.45; }`},
