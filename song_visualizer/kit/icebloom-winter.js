@@ -31,7 +31,7 @@ export const AIR = `
     // curtains of northern light that wander slowly
     for (int i = 0; i < 3; i++) {
       float f = float(i), fold = round_ * (2.2 + f * 0.7) + 1.4 * noise2(vec2(round_ * 1.7 + f * 9.0, time * 0.05)) + time * 0.02 * (f - 1.0), foot = 0.30 + 0.10 * f + 0.10 * sin(fold * 1.7 + f * 2.0), ray = 0.45 + 0.55 * noise2(vec2(fold * 14.0, time * 0.25 + f * 5.0));
-      colour += mix(auroraColour, auroraColour.zxy * vec3(1.0, 0.5, 1.1), smoothstep(0.0, 0.35, h - foot)) * smoothstep(foot - 0.03, foot + 0.02, h) * exp(-max(h - foot, 0.0) * 5.5) * ray * smoothstep(0.15, 0.75, noise2(vec2(fold * 0.9, f * 3.0 + time * 0.03))) * aurora * 0.55;
+      colour += mix(auroraColour, vec3(0.34, 0.10, 0.80), smoothstep(0.0, 0.35, h - foot)) * smoothstep(foot - 0.03, foot + 0.02, h) * exp(-max(h - foot, 0.0) * 5.5) * ray * smoothstep(0.15, 0.75, noise2(vec2(fold * 0.9, f * 3.0 + time * 0.03))) * aurora * 0.55;
     }
     vec3 way = normalize(vec3(w.x, abs(w.y), w.z)); float to_ = max(dot(way, normalize(SUN_WAY)), 0.0);
     return colour + sunColour * sun * (pow(to_, 900.0) * 3.0 + pow(to_, 40.0) * 0.35 + pow(to_, 6.0) * 0.18);
@@ -78,7 +78,8 @@ function buildNameSheet() {
 
 // The rocks round the back of the pool with the frozen fall in the middle and a small one on each side.
 // Returns {meshList, climb, name}: `climb.value` is the height to which light has risen inside the ice, `name.value` 0 to 1 lets the letters shine in it
-export function buildFall(air) {
+// `nameAt`: the place of the letters on the ice, [aside of the middle, height of their foot, size]
+export function buildFall(air, nameAt) {
   const AROUND = 460, UP = 150, HIGH = 50, WIDE = 2.05, spot = [], list = [], climb = {value: 0}, name = {value: 0}, sheet = {value: buildNameSheet()};
   for (let up = 0; up <= UP; up += 1) for (let around = 0; around <= AROUND; around += 1) spot.push((around / AROUND * 2 - 1) * WIDE, (up / UP) ** 1.25 * HIGH, 0);
   for (let up = 0; up < UP; up += 1) for (let around = 0; around < AROUND; around += 1) { const at = up * (AROUND + 1) + around; list.push(at, at + 1, at + AROUND + 2, at, at + AROUND + 2, at + AROUND + 1); }
@@ -91,7 +92,7 @@ export function buildFall(air) {
     float columnAt(vec2 p) { float a = 1.0 - abs(noise2(vec2(p.x * 0.42 + 0.3 * sin(p.y * 0.12), p.y * 0.030)) * 2.0 - 1.0), b = 1.0 - abs(noise2(vec2(p.x * 1.15 + 7.0, p.y * 0.055 + 3.0)) * 2.0 - 1.0), c = 1.0 - abs(noise2(vec2(p.x * 2.9 + 1.0, p.y * 0.11)) * 2.0 - 1.0); return 1.9 * sqrt(a) + 0.95 * sqrt(b) + 0.34 * c; }`;
   const build = (flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: {...air, flip: {value: flip}, climb, name, sheet}, side: THREE.DoubleSide,
+      uniforms: {...air, flip: {value: flip}, climb, name, sheet, nameSpot: {value: new THREE.Vector3(...nameAt)}}, side: THREE.DoubleSide,
       vertexShader: `${NOISE} ${SHAPE} uniform float flip; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vIce, vThick;
         vec3 on(float way, float high) {
           vec2 p = vec2(way * 28.0, high); float ice = iceAt(way, high), step_ = floor(high / 5.5 + noise2(vec2(way * 5.0, 1.0)) * 2.0);
@@ -103,13 +104,13 @@ export function buildFall(air) {
           float way = position.x, high = position.y; vec3 here = on(way, high), n = normalize(cross(on(way + 0.004, high) - here, on(way, high + 0.12) - here)); if (dot(n, vec3(-here.x, 0.0, -here.z)) < 0.0) n = -n;
           vWorld = here * vec3(1.0, flip, 1.0); vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(way * 28.0, high); vIce = iceAt(way, high); vThick = columnAt(vAt) / 3.19; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
-      fragmentShader: `${NOISE} ${AIR} uniform float flip, climb, name; uniform sampler2D sheet; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vIce, vThick;
+      fragmentShader: `${NOISE} ${AIR} uniform float flip, climb, name; uniform vec3 nameSpot; uniform sampler2D sheet; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vIce, vThick;
         void main() {
           if (flip < 0.0 && vWorld.y > 0.0) discard;
           vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vWorld); vec2 p = vAt; float high = p.y, ledge = n.y * flip;
           // rock with snow on every ledge and hoarfrost between
           float grain = fbm2(p * vec2(0.9, 1.4)), crack = 1.0 - abs(noise2(p * vec2(0.8, 0.5) + 5.0) * 2.0 - 1.0); vec3 nr = lean(n, vWorld, grain * 0.9 + 0.35 * crack);
-          float snow = smoothstep(0.26, 0.46, ledge + (grain - 0.5) * 0.5), hoar = 0.35 * smoothstep(0.5, 0.8, noise2(p * 3.1)) * smoothstep(0.45, 0.7, grain);
+          float fine = fbm2(p * vec2(3.2, 5.5) + 11.0), layer = fbm2(vec2(p.x * 0.35, p.y * 1.9 + 0.5 * sin(p.x * 0.4))), snow = 0.85 * smoothstep(0.30, 0.95, ledge * 1.25 + (fine - 0.5) * 1.5 + (layer - 0.5) * 0.9), hoar = 0.30 * smoothstep(0.42, 0.75, fine) * smoothstep(0.35, 0.75, layer);
           vec3 rock = lightIt(mix(mix(vec3(0.075, 0.085, 0.105), vec3(0.22, 0.23, 0.26), grain) * (1.0 - 0.5 * smoothstep(0.85, 1.0, crack)), vec3(0.86, 0.92, 1.0), clamp(snow + hoar, 0.0, 1.0)), mix(nr, n, snow), vWorld);
           // ice: dark and blue where it is thick, white where it is full of air, bright at its edges
           float run = noise2(p * vec2(5.0, 0.30)), air_ = smoothstep(0.45, 0.85, fbm2(p * vec2(1.3, 0.22) + 3.0)), bubble = smoothstep(0.80, 0.95, noise2(p * vec2(9.0, 4.0))); vec3 ni = lean(n, vWorld, run * 0.16 + 0.05 * noise2(p * 7.0));
@@ -117,11 +118,12 @@ export function buildFall(air) {
           vec3 own = mix(vec3(0.10, 0.30, 0.46), vec3(0.74, 0.87, 0.96), clamp(air_ * 0.65 + 0.35 * bubble + 0.35 * vThick * run, 0.0, 1.0)), ice = lightIt(own, ni, vWorld) + airAt(back, 0.0) * (0.10 + 0.75 * edge) + (sunColour * sun + skyLow * 0.8) * pow(max(dot(back, normalize(vec3(0.35, 0.55, 0.55))), 0.0), 40.0) * 0.8;
           // light that climbs inside: it stands in the clear parts between the columns, with threads that run ahead of it
           float ahead = climb + 5.0 * (noise2(vec2(p.x * 0.9, 2.0)) - 0.5) + 2.5 * noise2(vec2(p.x * 3.0, 7.0)), inside = smoothstep(ahead, ahead - 7.0, high) * step(0.01, climb), front = exp(-pow((high - ahead) * 0.55, 2.0)) * step(0.5, climb) * smoothstep(48.0, 36.0, climb);
-          float clear_ = 0.30 + 0.95 * pow(1.0 - vThick, 1.5) + 0.35 * bubble; vec3 lit = mix(warmColour, vec3(1.0, 0.86, 0.62), air_) * (inside * clear_ * (0.62 + 0.20 * beat + 0.30 * noise2(vec2(p.x * 0.7, high * 0.35 - time * 0.6))) + front * 0.55);
+          float clear_ = 0.10 + 2.6 * pow(1.0 - vThick, 1.9) + 0.45 * bubble + 0.55 * smoothstep(0.62, 0.92, run); vec3 lit = mix(warmColour, vec3(1.0, 0.86, 0.62), air_) * (inside * clear_ * (0.62 + 0.20 * beat + 0.30 * noise2(vec2(p.x * 0.7, high * 0.35 - time * 0.6))) + front * 0.55);
           // the sun of the morning stands behind the fall and shines through its thin parts
           lit += sunColour * sun * pow(1.0 - vThick, 1.3) * 1.25 * exp(-pow((p.x + 6.0) * 0.07, 2.0));
-          if (name > 0.0) { vec2 at = vec2((p.x - 6.4) / 11.0, (high - 7.6) / 2.75); float ink = abs(at.x) < 0.5 && at.y > 0.0 && at.y < 1.0 ? texture2D(sheet, vec2(at.x + 0.5, at.y)).r : 0.0; ink *= smoothstep(0.0, 0.12, name * 1.12 - (at.x + 0.5)); ice = mix(ice, mix(warmColour, vec3(1.0, 0.93, 0.76), 0.6) * (1.55 + 0.2 * beat), ink * 0.95); rock = mix(rock, ice, ink); }
-          gl_FragColor = vec4(intoAir(mix(rock, mix(ice + lit, vec3(0.86, 0.92, 1.0) * lightIt(vec3(1.0), n, vWorld), 0.75 * smoothstep(0.42, 0.62, ledge)), vIce), vWorld), 1.0);
+          // the letters stand in clear dark ice, so they can be read against the morning
+          if (name > 0.0) { vec2 at = vec2((p.x - nameSpot.x) / (4.0 * nameSpot.z), (high - nameSpot.y) / nameSpot.z); float shade = name * exp(-pow(at.x * 2.1, 4.0) - pow((at.y - 0.5) * 1.9, 4.0)); lit *= 1.0 - 0.85 * shade; ice *= 1.0 - 0.55 * shade; float ink = abs(at.x) < 0.5 && at.y > 0.0 && at.y < 1.0 ? texture2D(sheet, vec2(at.x + 0.5, at.y)).r : 0.0; ink *= smoothstep(0.0, 0.12, name * 1.12 - (at.x + 0.5)); ice = mix(ice, mix(warmColour, vec3(1.0, 0.93, 0.76), 0.6) * (1.55 + 0.2 * beat), ink * 0.95); rock = mix(rock, ice, ink); }
+          gl_FragColor = vec4(intoAir(mix(rock, mix(ice + lit, vec3(0.86, 0.92, 1.0) * lightIt(vec3(1.0), n, vWorld), 0.75 * smoothstep(0.42, 0.62, ledge)), smoothstep(0.40, 0.60, vIce + (grain - 0.5) * 0.5)), vWorld), 1.0);
         }`,
     }));
     mesh.frustumCulled = false;
@@ -172,7 +174,9 @@ export function buildIce(air, petals) {
       float featherAt(vec2 q, float many) {
         float a = abs(q.y), in_ = step(0.0, q.x) * smoothstep(1.0, 0.93, q.x), wide = 0.30 * pow(max(sin(3.14159 * clamp(q.x * 0.92 + 0.06, 0.0, 1.0)), 0.0), 0.8) * (1.0 - 0.45 * q.x), along = (q.x - a * 0.75) * many, quill = smoothstep(0.012, 0.003, a);
         float side = smoothstep(0.30, 0.08, abs(fract(along) - 0.5)) * smoothstep(wide, wide * 0.7, a + 0.05 * hash2(vec2(floor(along), sign(q.y)))), barb = smoothstep(0.34, 0.10, abs(fract(a * many * 2.4 + abs(fract(along) - 0.5) * 1.6) - 0.5)) * smoothstep(wide, wide * 0.55, a);
-        return in_ * max(quill, max(side * 0.85, barb * 0.42));
+        // between the side quills lies thin frost of small needles
+        float needle = smoothstep(wide, wide * 0.4, a) * smoothstep(0.45, 0.85, noise2(vec2(along * 5.0, a * many * 9.0)));
+        return in_ * max(quill, max(side * 0.85, max(barb * 0.14, needle * 0.30)));
       }
       void main() {
         vec2 p = vWorld.xz; vec3 look = normalize(vWorld - cameraPosition); float far = length(p), way = atan(p.x, p.y), glance = 0.07 + 0.93 * pow(clamp(1.0 + look.y, 0.0, 1.0), 2.6);
@@ -187,6 +191,7 @@ export function buildIce(air, petals) {
           float many = ring == 0 ? 9.0 : 14.0, turn = way / 6.28318 * many + float(ring) * 0.37, id = floor(turn), own = hash2(vec2(id, float(ring) + 3.0)), long_ = (ring == 0 ? 8.0 + 4.5 * own : 3.5 + 3.5 * own), r = far - (ring == 0 ? 0.7 : 1.4 + own);
           float off = (fract(turn) - 0.5) * 6.28318 / many * far + 0.35 * sin(r * 0.8 + own * 9.0) * smoothstep(0.0, 3.0, r), reach = min(1.0, max(0.0, frost * 1.15 - own * 0.25)); vec2 q = vec2(r, off) / long_; grown = max(grown, featherAt(q, 26.0) * step(q.x, reach) * (1.0 + 0.9 * smoothstep(reach - 0.12, reach, q.x) * step(reach, 0.99)));
         }
+        grown = max(grown, 0.75 * smoothstep(0.0, 0.06, frost) * smoothstep(1.5, 0.3, far + 0.5 * noise2(p * 5.0)) * (0.45 + 0.55 * noise2(p * 14.0)));
         grown *= 1.0 - flower;
         // the giant flower: each petal is a great feather with a pointed outline, and a small star of six stands in the middle
         if (flower > 0.01) {

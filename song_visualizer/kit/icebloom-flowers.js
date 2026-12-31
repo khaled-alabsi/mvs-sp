@@ -75,11 +75,11 @@ export function buildArch(air) {
   const meshList = buildBoth(air, new THREE.TubeGeometry(curve, 260, WIDE, 40, false), {
     vertexShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float lump(vec3 p) { return sin(p.x * 0.9 + p.y * 0.7) * 0.34 + sin(p.x * 2.1 - p.z * 1.7) * 0.16 + sin(p.y * 2.6 + p.x * 1.3) * 0.12; }
+      float lump(vec3 p) { return sin(p.x * 0.31 + p.y * 0.2) * 0.42 + sin(p.x * 0.77 + p.z * 1.3 + 2.0) * 0.17 + sin(p.x * 1.9 - p.z * 1.7) * 0.07 + sin(p.y * 3.1 + p.x * 0.7) * 0.06; }
       void main() { float thick = lump(position) + 0.35 * max(normal.y, 0.0) + 0.55 * exp(-max(position.y, 0.0) * 0.35); vWorld = position + normal * thick; vWorld.y *= flip; vNormal_ = normal * vec3(1.0, flip, 1.0); vAt = uv * vec2(62.0, 8.5); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
     fragmentShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt;
       void main() {
-        vec3 view = normalize(cameraPosition - vWorld); float run = noise2(vAt * vec2(1.4, 0.8)), fine = noise2(vAt * vec2(5.0, 3.0)); vec3 n = lean(normalize(vNormal_), vWorld, run * 0.55 + fine * 0.10), back = reflect(-view, n); float snow = smoothstep(0.30, 0.55, n.y * flip + (run - 0.5) * 0.5), edge = pow(1.0 - max(dot(n, view), 0.0), 3.0);
+        vec3 view = normalize(cameraPosition - vWorld); float run = fbm2(vWorld.xy * vec2(1.1, 0.35)), fine = fbm2(vWorld.xy * vec2(4.0, 1.1) + vWorld.z); vec3 n = lean(normalize(vNormal_), vWorld, run * 0.30 + fine * 0.12), back = reflect(-view, n); float snow = smoothstep(0.30, 0.55, n.y * flip + (run - 0.5) * 0.5), edge = pow(1.0 - max(dot(n, view), 0.0), 3.0);
         vec3 ice = lightIt(mix(vec3(0.18, 0.40, 0.56), vec3(0.80, 0.90, 0.97), 0.25 + 0.6 * smoothstep(0.5, 0.8, fine)), n, vWorld) + airAt(back, 0.0) * (0.10 + 0.7 * edge) + warmColour * glow * 0.10 * (1.0 - run);
         gl_FragColor = vec4(intoAir(mix(ice, lightIt(vec3(0.88, 0.93, 1.0), n, vWorld), snow), vWorld), 1.0);
       }`});
@@ -130,7 +130,7 @@ export function buildQuills(air, {wide = 4.6, high = 12.5, turns = 2.1} = {}) {
   geometry.setIndex(list);
   addInstances(geometry, "aOwn", 3, own);
   geometry.instanceCount = own.length / 3;
-  const meshList = buildBoth(air, geometry, {uniforms: {grow, gone}, transparent: true,
+  const meshList = buildBoth(air, geometry, {uniforms: {grow, gone}, transparent: true, depthWrite: false,
     vertexShader: `uniform float grow, gone; attribute vec3 aOwn; varying vec3 vWorld; varying float vAcross, vUp, vFresh, vWay;
       vec3 on(float s) { float way = s * ${(turns * TAU).toFixed(4)} + aOwn.z * 3.14159 + time * 0.12, far = ${wide.toFixed(2)} * (1.0 - 0.30 * s + 0.10 * sin(s * 9.0)); return vec3(sin(way) * far, 0.25 + s * ${high.toFixed(2)}, cos(way) * far); }
       void main() {
@@ -143,7 +143,9 @@ export function buildQuills(air, {wide = 4.6, high = 12.5, turns = 2.1} = {}) {
       void main() {
         if (grow * 1.1 < vWay) discard;
         vec3 white = lightIt(vec3(0.88, 0.95, 1.0), vec3(0.0, 1.0, 0.0), vWorld) * 1.15 + warmColour * glow * (0.22 + 0.25 * beat) * (1.0 - vUp) + warmColour * vFresh * step(grow, 0.99) * 0.8;
-        gl_FragColor = vec4(intoAir(white, vWorld), (0.92 - 0.35 * vUp) * (1.0 - gone));
+        // what passes in front of her is almost clear, so her face and her body stay free
+        vec2 toEye = normalize(cameraPosition.xz); float before = smoothstep(-0.6, 0.8, dot(vWorld.xz, toEye)), aside = abs(dot(vWorld.xz, vec2(toEye.y, -toEye.x))), hides = before * smoothstep(3.4, 1.9, aside) * smoothstep(0.7, 1.8, vWorld.y) * smoothstep(9.4, 8.2, vWorld.y);
+        gl_FragColor = vec4(intoAir(white, vWorld), (0.92 - 0.35 * vUp) * (1.0 - gone) * (1.0 - 0.95 * hides));
       }`});
 
   return {meshList, grow, gone};

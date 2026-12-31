@@ -28,7 +28,7 @@ const MOODS = {
   hush: {skyTop: [0x02050e], skyLow: [0x0c1a2e], mistColour: [0x12263c], auroraColour: [0x3ce0a0], glow: 0.10, murk: 0.012, stars: 0.6, aurora: 0, sun: 0},
   ember: {skyTop: [0x0c0a20], skyLow: [0x3c3660], mistColour: [0x5a4a70], auroraColour: [0xd070e0], glow: 1.25, murk: 0.008, stars: 1, aurora: 0.35, sun: 0},
   violet: {skyTop: [0x0d0626], skyLow: [0x43307a], mistColour: [0x5a4692], auroraColour: [0xb060ff], glow: 1.0, murk: 0.008, stars: 1, aurora: 1.1, sun: 0},
-  gold: {skyTop: [0x4d74ac], skyLow: [0xe4bf9e], mistColour: [0xdcc4b8], auroraColour: [0x3ce0a0], glow: 0.70, murk: 0.007, stars: 0, aurora: 0, sun: 0.9},
+  gold: {skyTop: [0x2c4c84], skyLow: [0xb88470], mistColour: [0x9c7c7e], auroraColour: [0x3ce0a0], glow: 0.55, murk: 0.007, stars: 0, aurora: 0, sun: 0.6},
 };
 const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.near, "deep"], [AT.chorus1 - 1, "deep"], [AT.chorus1 + 4, "white"], [AT.high - 1, "white"], [AT.high + 4, "deep"], [AT.verse2 - 1, "deep"], [AT.verse2 + 4, "north"], [AT.breath - 1.5, "north"], [AT.breath + 1.2, "hush"], [AT.chorus2 - 1, "hush"], [AT.chorus2 + 5, "ember"], [AT.gate - 1, "ember"], [AT.gate + 4, "violet"], [AT.three + 1, "violet"], [AT.three + 6, "deep"], [AT.solo - 1, "deep"], [AT.solo + 3, "north"], [AT.wheel - 1, "north"], [AT.wheel + 3, "ember"], [AT.last - 1, "ember"], [AT.last + 3, "violet"], [AT.out - 2, "violet"], [AT.out + 3.5, "gold"], [200, "gold"]];
 
@@ -56,7 +56,7 @@ const SHOT_LIST = [
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
   {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
   {from: AT.gate, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
-  {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1},
+  {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1, backWide: 0.82},
   {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.wheel},
   {from: AT.last, eye: [[9, 4.4, 17], [1, 3.6, 18]], aim: [[0, 4.4, -1], [0, 4.6, -2]], fov: 46, back: 0.95},
@@ -67,7 +67,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
   const stage = buildStage(renderer, {fov: 45, glow: 0.38, glowRadius: 0.65, glowFrom: 0.90, tallWider: 1.45, contrast: 0.10});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "winter" ? {} : await loadDances("icebloom", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
-  const motes = buildMotes(16000), ice = buildIce(air, PETALS), fall = buildFall(air), arch = buildArch(air), quills = buildQuills(air);
+  const motes = buildMotes(16000), ice = buildIce(air, PETALS), fall = buildFall(air, isTall ? [1, 22, 5.4] : [5.2, 5.6, 5]), arch = buildArch(air), quills = buildQuills(air);
   motes.points.renderOrder = 5;
 
   // Flowers of ice stand in the snow round the pool, in groups. Before the pool they are low, or they would cover her
@@ -93,7 +93,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
   // ---------- the camera ----------
   function findCamera(t) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
-    const back = shot.back ? shot.back + (isTall ? 0 : 0.2) : 1;
+    const back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back + 0.2 : 1);
     if (shot.from === AT.wheel) {
       const up = smooth(0, 0.42, share), way = -0.2 + share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 26, up) * (isTall ? 1.28 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
