@@ -38,9 +38,9 @@ const MOVE_DICT = {
   calf: {clip: "eva-calf", from: 0.1, to: 4.9, beats: 13, isBack: true},
   lift: {clip: "eva-lift", from: 0.1, to: 4.9, beats: 13, isBack: true},
   look: {clip: "eva-look", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
-  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 3.5, beats: 10,isBack: true, ...NEAR_BODY},
   still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 8, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 16},
+  solo: {clip: "eva-solo", from: 0.1, to: 6.1, beats: 16},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
