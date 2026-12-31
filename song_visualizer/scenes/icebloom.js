@@ -28,7 +28,7 @@ const AT = {verse1: 7.9, drops: 17, fall: 26.4, near: 40.2, sun: 48.6, chorus1: 
 // The colours of the winter, one row for each mood
 const MOODS = {
   night: {skyTop: [0x060d22], skyLow: [0x274a74], mistColour: [0x45688f], auroraColour: [0x3ce0a0], glow: 0.10, murk: 0.010, stars: 1, aurora: 0, sun: 0},
-  white: {skyTop: [0x35588a], skyLow: [0x86aed2], mistColour: [0x9dbedb], auroraColour: [0x3ce0a0], glow: 0.55, murk: 0.012, stars: 0.1, aurora: 0, sun: 0},
+  white: {skyTop: [0x12306c], skyLow: [0x5a94d0], mistColour: [0x5f8fc4], auroraColour: [0x3ce0a0], glow: 0.85, murk: 0.006, stars: 0.3, aurora: 0, sun: 0},
   deep: {skyTop: [0x050a20], skyLow: [0x1b3e70], mistColour: [0x2f5684], auroraColour: [0x38d8c8], glow: 0.85, murk: 0.008, stars: 1, aurora: 0.45, sun: 0},
   north: {skyTop: [0x0a0828], skyLow: [0x2e2f6c], mistColour: [0x454a88], auroraColour: [0x46f0a4], glow: 0.80, murk: 0.008, stars: 1, aurora: 1.15, sun: 0},
   hush: {skyTop: [0x02050e], skyLow: [0x0c1a2e], mistColour: [0x12263c], auroraColour: [0x3ce0a0], glow: 0.10, murk: 0.012, stars: 0.6, aurora: 0, sun: 0},

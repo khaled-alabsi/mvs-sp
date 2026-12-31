@@ -119,29 +119,50 @@ export function buildIcicles(air, icicleList) {
 }
 
 // ---------- feathers of frost that wind round her ----------
-// Two long feathers rise in a spiral. `grow` 0 to 1 lets them rise from the ice to over her head, `gone` 0 to 1 lets them fall to dust
-export function buildQuills(air, {wide = 4.6, high = 12.5, turns = 2.1} = {}) {
-  const BARBS = 420, spot = [], list = [], own = [], grow = {value: 0}, gone = {value: 0}, STEPS = 6;
+// Two thin vines of ice rise in a spiral, and from each single feathers unroll like ferns, no two alike. `grow` 0 to 1 lets them rise from the ice to over
+// her head, `gone` 0 to 1 lets them fall to dust
+export function buildQuills(air, {wide = 4.0, high = 12.0, turns = 1.7} = {}) {
+  const FEATHERS = 17, BARBS = 30, QUILL_PARTS = 10, VINE_PARTS = 110, spot = [], list = [], own = [], more = [], grow = {value: 0}, gone = {value: 0}, STEPS = 6;
+  const seedOf = (number) => { const value = Math.sin(number * 78.233 + 3.1) * 43758.5453; return value - Math.floor(value); };
   for (let step = 0; step <= STEPS; step += 1) spot.push(-1, step / STEPS, 0, 1, step / STEPS, 0);
   for (let step = 0; step < STEPS; step += 1) { const at = step * 2; list.push(at, at + 1, at + 2, at + 1, at + 3, at + 2); }
-  for (const feather of [0, 1]) for (let barb = 0; barb < BARBS; barb += 1) for (const side of [-1, 1]) own.push(barb / BARBS, side, feather);
+  // `aOwn`: the place on the vine, the place on the feather, and the part (-1 and 1 a barb of either side, 0 the feather's quill, 2 the vine). `aMore`: the vine and the feather's seed
+  for (const vine of [0, 1]) {
+    for (let part = 0; part < VINE_PARTS; part += 1) { own.push(part / VINE_PARTS, 0, 2); more.push(vine, 0.5); }
+    for (let feather = 0; feather < FEATHERS; feather += 1) {
+      const seed = seedOf(vine * 50 + feather), at = (feather + 0.35 + 0.6 * seedOf(vine * 70 + feather + 9)) / (FEATHERS + 0.6);
+      for (let part = 0; part < QUILL_PARTS; part += 1) { own.push(at, part / QUILL_PARTS, 0); more.push(vine, seed); }
+      for (let barb = 0; barb < BARBS; barb += 1) for (const side of [-1, 1]) { own.push(at, (barb + 0.6 + 0.25 * side) / BARBS, side); more.push(vine, seed); }
+    }
+  }
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
   geometry.setIndex(list);
   addInstances(geometry, "aOwn", 3, own);
+  addInstances(geometry, "aMore", 2, more);
   geometry.instanceCount = own.length / 3;
   const meshList = buildBoth(air, geometry, {uniforms: {grow, gone}, transparent: true, depthWrite: false,
-    vertexShader: `uniform float grow, gone; attribute vec3 aOwn; varying vec3 vWorld; varying float vAcross, vUp, vFresh, vWay;
-      vec3 on(float s) { float way = s * ${(turns * TAU).toFixed(4)} + aOwn.z * 3.14159 + time * 0.12, far = ${wide.toFixed(2)} * (1.0 - 0.30 * s + 0.10 * sin(s * 9.0)); return vec3(sin(way) * far, 0.25 + s * ${high.toFixed(2)}, cos(way) * far); }
+    vertexShader: `uniform float grow, gone; attribute vec3 aOwn; attribute vec2 aMore; varying vec3 vWorld; varying float vAcross, vUp, vFresh, vWay;
+      vec3 on(float s) { float way = s * ${(turns * TAU).toFixed(4)} + aMore.x * 3.14159 + 0.5 * sin(s * 7.0 + aMore.x * 2.0) + time * 0.12, far = ${wide.toFixed(2)} * (1.0 - 0.34 * s + 0.13 * sin(s * 11.0 + aMore.x * 2.6)); return vec3(sin(way) * far, 0.05 + s * ${high.toFixed(2)}, cos(way) * far); }
       void main() {
-        float s = aOwn.x, ripe = smoothstep(0.0, 0.10, grow * 1.1 - s), long_ = (0.25 + 1.35 * pow(max(sin(3.14159 * clamp(s * 0.96 + 0.03, 0.0, 1.0)), 0.0), 0.7)) * ripe; vec3 at = on(s), tangent = normalize(on(s + 0.01) - at), out_ = normalize(vec3(at.x, 0.0, at.z)), up = normalize(cross(tangent, out_));
-        vec3 dir = normalize(tangent * 0.9 + up * aOwn.y * 1.0 + out_ * 0.18); float u = position.y; vec3 p = at + dir * long_ * u + tangent * long_ * 0.35 * u * u; vec3 eye = normalize(cameraPosition - p), side = normalize(cross(dir, eye));
-        p += side * position.x * (0.020 + 0.012 * step(u, 0.02)) * (1.0 - 0.85 * u) * ripe; p.y -= gone * gone * 3.0 * fract(s * 91.0); p += out_ * gone * 1.5 * fract(s * 57.0);
-        vWorld = p * vec3(1.0, flip, 1.0); vAcross = position.x; vUp = u; vFresh = exp(-max(grow * 1.1 - s, 0.0) * 14.0); vWay = s; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        float s = aOwn.x, w = position.y, seed = aMore.y, seed2 = fract(seed * 7.31), ripe = smoothstep(0.0, 0.22, grow * 1.25 - s), wide_; vec3 at = on(s), tangent = normalize(on(s + 0.01) - at), out_ = normalize(vec3(at.x, 0.0, at.z)), up = vec3(0.0, 1.0, 0.0), dir, p;
+        if (aOwn.z > 1.5) { p = on(s + w * ${(1.04 / VINE_PARTS).toFixed(6)}); dir = tangent; wide_ = 0.050 * (1.0 - 0.75 * s) * ripe; vUp = 0.0; }
+        else {
+          // the feather is rolled up at first and opens as it ripens: its way turns by the same angle at each step
+          float long_ = (1.5 + 1.7 * seed) * (1.0 - 0.42 * s) * (0.25 + 0.75 * ripe) * step(0.001, ripe), curl = mix(12.0, 1.2 + 2.2 * seed2, ripe) + 0.12 * sin(time * 0.8 + seed * 30.0), from = -0.55 + 0.95 * seed2, u = aOwn.y + (abs(aOwn.z) < 0.5 ? w * 0.102 : 0.0), turn = from + curl * u;
+          vec3 spine = out_ * (sin(turn) - sin(from)) / curl + up * (cos(from) - cos(turn)) / curl + tangent * (seed - 0.5) * 0.7 * u, over = up * cos(turn) - out_ * sin(turn); dir = normalize(out_ * cos(turn) + up * sin(turn) + tangent * (seed - 0.5) * 0.7); p = at + spine * long_;
+          if (abs(aOwn.z) < 0.5) { wide_ = 0.034 * (1.0 - 0.8 * u) * ripe; vUp = 0.0; }
+          else {
+            float barb = long_ * 0.36 * pow(max(sin(3.14159 * (u * 0.86 + 0.10)), 0.0), 0.9) * (0.72 + 0.42 * fract(u * 61.7 + seed * 13.0)) * ripe; vec3 away = normalize(dir * 0.85 + aOwn.z * normalize(mix(over, tangent, 0.38)));
+            p += away * barb * w + dir * barb * 0.30 * w * w; dir = away; wide_ = 0.021 * (1.0 - 0.85 * w) * ripe; vUp = w;
+          }
+        }
+        vec3 eye = normalize(cameraPosition - p); p += normalize(cross(dir, eye)) * position.x * wide_; p.y -= gone * gone * 3.0 * fract(s * 91.0 + aOwn.y * 37.0); p += out_ * gone * 1.5 * fract(s * 57.0 + aOwn.y * 23.0);
+        vWorld = p * vec3(1.0, flip, 1.0); vAcross = position.x; vFresh = exp(-max(grow * 1.25 - s, 0.0) * 9.0); vWay = s; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
     fragmentShader: `uniform float grow, gone; varying vec3 vWorld; varying float vAcross, vUp, vFresh, vWay;
       void main() {
-        if (grow * 1.1 < vWay) discard;
+        if (grow * 1.25 < vWay) discard;
         vec3 white = lightIt(vec3(0.88, 0.95, 1.0), vec3(0.0, 1.0, 0.0), vWorld) * 1.15 + warmColour * glow * (0.22 + 0.25 * beat) * (1.0 - vUp) + warmColour * vFresh * step(grow, 0.99) * 0.8;
         // what passes in front of her is almost clear, so her face and her body stay free
         vec2 toEye = normalize(cameraPosition.xz); float before = smoothstep(-0.6, 0.8, dot(vWorld.xz, toEye)), aside = abs(dot(vWorld.xz, vec2(toEye.y, -toEye.x))), hides = before * smoothstep(3.4, 1.9, aside) * smoothstep(0.7, 1.8, vWorld.y) * smoothstep(9.4, 8.2, vWorld.y);
