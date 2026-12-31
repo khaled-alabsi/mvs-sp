@@ -47,7 +47,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   // ---------- the ground that answers her ----------
   const ringUniforms = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, time, reach: {value: reach}, near_: {value: new THREE.Color(...ringColours[0])}, far_: {value: new THREE.Color(...ringColours[1])}};
   const ringMesh = new THREE.Mesh(new THREE.CircleGeometry(reach, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: ringUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: ringUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: "varying vec2 vWhere; void main() { vWhere = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform vec4 rings[${RINGS}]; uniform float time, reach; uniform vec3 near_, far_; varying vec2 vWhere;
       void main() {
@@ -55,7 +55,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
         for (int i = 0; i < ${RINGS}; i++) {
           if (rings[i].w < 0.004) continue;
           vec2 away = vWhere - rings[i].xy; float round_ = atan(away.y, away.x);
-          float off = length(away) - rings[i].z + (0.12 * sin(round_ * 9.0 + time * 1.4) + 0.07 * sin(round_ * 17.0 - time)) * smoothstep(1.0, 7.0, rings[i].z);   // a small ring is round, or it looks like a star
+          float off = length(away) - rings[i].z + (0.10 * sin(round_ * 2.0 + time * 0.7 + rings[i].z * 0.4) + 0.07 * sin(round_ * 5.0 - time * 0.9 + rings[i].z) + 0.035 * sin(round_ * 13.0 + time * 1.4)) * smoothstep(1.0, 7.0, rings[i].z);   // small rings are round, and no wave is even, or a ring looks like a star with corners
           light += mix(near_, far_, clamp(rings[i].z / 16.0, 0.0, 1.0)) * (exp(-off * off * 14.0) + 0.35 * exp(-(off + 0.7) * (off + 0.7) * 20.0) + 0.10 * exp(-off * off * 0.8)) * rings[i].w;
         }
         gl_FragColor = vec4(light * smoothstep(reach, reach * 0.76, length(vWhere)), 1.0);

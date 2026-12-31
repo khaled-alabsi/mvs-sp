@@ -56,7 +56,8 @@ export function buildHouses(air, houseList) {
       }`,
     fragmentShader: `${NOISE} ${SINK} ${BURNS} uniform float time, beat; uniform vec3 lampColour; varying vec3 vWorld, vFace; varying vec2 vMetres; varying float vSeed, vFar, vLast, vHigh;
       void main() {
-        vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld))), view = normalize(cameraPosition - vWorld); if (dot(n, view) < 0.0) n = -n;
+        // a wall seen exactly from its edge has no normal: without the small number one pixel breaks, and the glow makes a white spot of it
+        vec3 flat_ = cross(dFdx(vWorld), dFdy(vWorld)), n = flat_ / max(length(flat_), 1e-9), view = normalize(cameraPosition - vWorld); if (dot(n, view) < 0.0) n = -n;
         vec3 dim = deepColour * 3.2 * (0.55 + 0.45 * n.y); float street = max(burns(vFar, 0.1), vLast);
         vec3 own, shine = vec3(0.0);
         if (vFace.x < 3.5) {
@@ -76,8 +77,9 @@ export function buildHouses(air, houseList) {
           own = mix(own, vec3(0.08, 0.15, 0.11), smoothstep(0.5, 0.8, fbm2(vMetres * 0.9 + vSeed * 40.0)));
         } else own = vec3(0.34, 0.30, 0.27) * (0.7 + 0.4 * noise2(vMetres * 3.0));
         // the lamps of the street light the walls from below
-        vec3 colour = own * (dim + lampColour * street * 0.75 * exp(-(vWorld.y - ${DEPTH.toFixed(1)}) * 0.22) * (0.5 + 0.5 * max(-n.y, 0.0) + 0.3 * abs(n.x))) + shine;
-        gl_FragColor = vec4(sink(colour, vWorld), 1.0);
+        vec3 colour = own * (dim + lampColour * street * 0.75 * exp(-max(vWorld.y - ${DEPTH.toFixed(1)}, 0.0) * 0.22) * (0.5 + 0.5 * max(-n.y, 0.0) + 0.3 * abs(n.x))) + shine;
+        // on a wall seen from its edge a pixel can lie far outside the wall, and its numbers run away: nothing here is brighter than a window
+        gl_FragColor = vec4(clamp(sink(colour, vWorld), 0.0, 4.0), 1.0);
       }`,
   }));
   mesh.frustumCulled = false;
@@ -113,7 +115,7 @@ export function buildWeeds(air, spotList) {
         vec3 own = mix(vec3(0.06, 0.16, 0.10), vec3(0.17, 0.26, 0.12), vAt.y * 0.7 + 0.3 * hash2(vec2(vSeed, 2.0))) * (0.75 + 0.35 * noise2(vec2(vAt.x * 2.0, vAt.y * 30.0 + vSeed * 50.0)));
         own *= 1.0 - 0.3 * smoothstep(0.16, 0.0, abs(vAt.x));
         float on = burns(vFar, 0.3);
-        gl_FragColor = vec4(sink(own * (deepColour * 4.0 + lampColour * on * (0.9 * exp(-vAt.y * 2.4) + 0.12)), vWorld), 1.0);
+        gl_FragColor = vec4(clamp(sink(own * (deepColour * 4.0 + lampColour * on * (0.9 * exp(-max(vAt.y, 0.0) * 2.4) + 0.12)), vWorld), 0.0, 1.0), 1.0);
       }`,
   }));
   mesh.frustumCulled = false;
