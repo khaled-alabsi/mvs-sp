@@ -100,7 +100,7 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
   motes.points.renderOrder = 5;
   ground.uniforms.sand.value.set(0xc09468);
   // a tall frame shows only the wrists of the wide clip, so the tall video has a clip of its own, in which she holds her hands before her
-  const filmList = FILM_LIST.map(([from, to, name, air]) => [from, to, isTall && name === "h3-hands" ? "h3-hands-tall" : name, air]);
+  const filmList = FILM_LIST.map((film) => (isTall && film[2] === "h3-hands" ? [film[0], film[1], "h3-hands-tall"] : film));
   const dreamStage = buildDreamStage({scene, camera, motes, time: light.now, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 16, tall: TALL, isGroundOpen: true, ringColours: [[0.95, 0.80, 0.55], [0.55, 0.35, 0.95]], seamColour: [0.62, 0.38, 0.75], sparkColour: [1.0, 0.82, 0.5], rim: 0.55, lights: (beat) => {
       // the full sun of the morning would burn the folds out of her white dress
