@@ -25,16 +25,17 @@ const MOODS = {
   teal: {skyTop: [0x06182a], skyLow: [0x1f5062], mist: [0x2f6470], cloudColour: [0x28505e], deepColour: [0x04212c], stars: 0.8, moon: 1, misty: 0.35, murk: 0.044},
   under: {skyTop: [0x0a2a3c], skyLow: [0x2a6a78], mist: [0x3a7480], cloudColour: [0x2c5a68], deepColour: [0x06303e], stars: 0.6, moon: 1, misty: 0.3, murk: 0.034},
   green: {skyTop: [0x061618], skyLow: [0x28604e], mist: [0x3a6e5c], cloudColour: [0x24483e], deepColour: [0x04211c], stars: 0.9, moon: 0.9, misty: 0.3, murk: 0.042},
-  violet: {skyTop: [0x0c0a26], skyLow: [0x3c3a70], mist: [0x4a4a78], cloudColour: [0x3a3260], deepColour: [0x0a1430], stars: 1, moon: 1, misty: 0.3, murk: 0.040},
+  // her dress is violet, so the brightest hour of the night is a pale blue one
+  blue: {skyTop: [0x0a1236], skyLow: [0x4a7ca6], mist: [0x5c86a8], cloudColour: [0x3c5a86], deepColour: [0x081a38], stars: 1, moon: 1, misty: 0.4, murk: 0.040},
   // from high above, the moon's mirror image would lie on the town as a white spot
   wheel: {skyTop: [0x06182a], skyLow: [0x1f5062], mist: [0x2f6470], cloudColour: [0x28505e], deepColour: [0x04212c], stars: 0.5, moon: 0, misty: 0.35, murk: 0.040},
   dawn: {skyTop: [0x42607e], skyLow: [0xd6c0aa], mist: [0xb9c3cc], cloudColour: [0xe2cdbd], deepColour: [0x12303c], stars: 0, moon: 0.25, misty: 0.9, murk: 0.050},
 };
-const MOOD_LIST = [[0, "ink"], [AT.windows, "ink"], [AT.verse1, "teal"], [AT.dive - 1, "teal"], [AT.dive + 3, "under"], [AT.breath - 1, "under"], [AT.breath + 1, "ink"], [AT.verse2 + 3, "green"], [AT.rise, "green"], [AT.sky, "violet"], [AT.wheel, "violet"], [AT.wheel + 4, "wheel"], [AT.out - 1, "wheel"], [AT.out + 7, "dawn"], [200, "dawn"]];
+const MOOD_LIST = [[0, "ink"], [AT.windows, "ink"], [AT.verse1, "teal"], [AT.dive - 1, "teal"], [AT.dive + 3, "under"], [AT.breath - 1, "under"], [AT.breath + 1, "ink"], [AT.verse2 + 3, "green"], [AT.rise, "green"], [AT.sky, "blue"], [AT.wheel, "blue"], [AT.wheel + 4, "wheel"], [AT.out - 1, "wheel"], [AT.out + 7, "dawn"], [200, "dawn"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many beats of the song it lasts
 const MOVE_DICT = {
-  glide: {clip: "eva-glide", from: 0.1, to: 3.8, beats: 12, isBack: true},
+  glide: {clip: "eva-glide", from: 0.9, to: 4.4, beats: 12, isBack: true, tall: 0.71},
   spin: {clip: "eva-spin", from: 0.1, to: 4.9, beats: 14, isBack: true},
   wave: {clip: "eva-wave", from: 0.1, to: 4.9, beats: 14, isBack: true},
   drift: {clip: "eva-drift", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
@@ -112,7 +113,7 @@ export async function buildLampwater({renderer, song, study = null}) {
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 20, tall: TALL, ringColours: [[1.0, 0.78, 0.42], [0.30, 0.55, 0.75]], seamColour: [0.35, 0.55, 0.65], sparkColour: [1.0, 0.76, 0.34], rim: 0.6, lights: (beat) => {
       const cool = air.skyLow.value, warm = 0.35 + 0.65 * air.alive.value;
-      return {left: [cool.r * 2.2 + 0.05, cool.g * 2.0 + 0.08, cool.b * 1.9 + 0.12], right: [(1.05 + beat * 0.3) * warm, (0.66 + beat * 0.15) * warm, 0.30 * warm], top: [cool.r + 0.10, cool.g + 0.12, cool.b + 0.16]};
+      return {left: [cool.r * 2.2 + 0.05, cool.g * 2.0 + 0.08, cool.b * 1.9 + 0.12], right: [(0.66 + beat * 0.12) * warm, (0.42 + beat * 0.06) * warm, 0.20 * warm], top: [cool.r + 0.10, cool.g + 0.12, cool.b + 0.16]};
     }});
   let facts = {};
 

@@ -179,6 +179,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       const age = hash(number + 3) * seconds, spot = (seen.second - age * pace) * 8, before = clamp(Math.floor(spot), 0, track.length - 1), after = Math.min(track.length - 1, before + 1);
       if (spot < 0) continue;
       const side = number % 2 * 2, share = spot - before;
+      if (track[before][side] === null || track[after][side] === null) continue;      // that hand hangs close to her body
       // the outermost point can go over from the hand to her hair or her dress, and between the two nothing flew
       const jump = Math.hypot((track[after][side] - track[before][side]) * wide, (track[after][side + 1] - track[before][side + 1]) * seen.high) / seen.high;
       if (jump > WIDEST_JUMP) continue;
