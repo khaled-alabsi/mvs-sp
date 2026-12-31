@@ -1,0 +1,235 @@
+// Ink River: a white sheet of paper as wide as a land. One drop falls, runs as a river of ink, and the river draws mountains, a plum tree, a heron, bamboo and a garden. The red
+// dress of one dancer is the only colour, until the solo floods the sheet with black and the morning brings gold leaf and one red sun.
+import * as THREE from "three";
+import {loadDances} from "../kit/dancing-dancer.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFlowers} from "../kit/inkpaper-flowers.js";
+import {HAND_DICT} from "../kit/inkpaper-hands.js";
+import {buildAir, buildFloor, buildMountains, buildSky, riverAt} from "../kit/inkpaper-land.js";
+import {buildBamboo, buildHeron} from "../kit/inkpaper-life.js";
+import {buildPlum} from "../kit/inkpaper-plum.js";
+import {SCENE_DICT} from "../kit/inkpaper-scenes.js";
+import {buildFlowerLight} from "../kit/plant-sheets.js";
+import {clamp, mix, smooth} from "../kit/song.js";
+import {buildStage} from "../kit/stage.js";
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
+const TURN = Math.PI * 2;
+
+// The song's own turns, from its score. Four slow beats are 2.79 seconds. It is loudest at 122.1 and quietest near 98.6
+const AT = {red: 5.6, near: 16.7, verse1: 22.3, river: 36.0, chorus1: 44.7, plum: 55.9, verse2: 67, cups: 75.4, look: 81, chorus2: 89.3, breath: 97.7, silk: 103.3, solo: 111.6, wheel: 125.6, last: 134, gold: 145.1, out: 156.3, end: 176.5};
+
+// The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
+const MOVE_DICT = {
+  brush: {clip: "eva-brush", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  circle: {clip: "eva-circle", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  bow: {clip: "eva-bow", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  wing: {clip: "eva-wing", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  look: {clip: "eva-look", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 9, isBack: true},
+  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
+};
+
+// The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
+const FILM_LIST = [[12.6, 15.9, "h3-brush"], [33.0, 36.4, "h3-drop"], [63.6, 66.9, "h3-sleeve"], [86.2, 89.4, "h3-face"], [108.4, 111.7, "h3-peony"], [142.0, 145.3, "h3-gold"]];
+
+const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
+
+// The parts that belong to something the river draws: she is not in them
+const DRAWN_LIST = [["river", AT.river, AT.chorus1], ["plum", AT.plum, AT.verse2], ["cups", AT.cups, AT.look], ["silk", AT.silk, AT.solo], ["gold", AT.gold, AT.out]];
+const PLUM = {x: -13.5, z: -6.5};
+
+// The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
+const SHOT_LIST = [
+  {from: 0, eye: [[-14, 1.3, 34], [-5, 2.2, 27]], aim: [[2, 1.6, 0], [0, 3.0, 0]], fov: 46},
+  {from: AT.red, eye: [[-5, 2.2, 27], [-1, 3.2, 19]], aim: [[0, 3.0, 0], [0, 4.0, 0]], fov: 46, back: 0.95},
+  {from: AT.near, near: [0.30, 0.02]},
+  {from: AT.verse1, eye: [[9, 3.0, 17], [-2, 3.8, 18]], aim: [[0, 4.4, 0], [0, 4.2, 0]], fov: 46, back: 0.95},
+  {from: AT.river, eye: [[9.0, 2.6, 17], [6.0, 4.6, 17]], aim: [[1.0, 0.4, -12], [2.2, 1.6, -12]], fov: 50},
+  {from: AT.chorus1, eye: [[-3, 3.0, 19], [3, 4.2, 23]], aim: [[0, 5.6, -4], [0, 7.4, -8]], fov: 54, back: 0.95},
+  {from: AT.plum, eye: [[-2.4, 2.4, 9.0], [-7.4, 5.0, 4.6]], aim: [[-11.6, 4.4, -6.5], [-12.6, 6.4, -6.5]], fov: 52},
+  {from: AT.verse2, eye: [[3, 2.6, 20], [-2, 4.6, 22]], aim: [[0, 4.6, -2], [0, 6.8, -4]], fov: 50, back: 0.95},
+  {from: AT.cups, eye: [[5.6, 2.2, 9.4], [8.4, 2.5, 7.4]], aim: [[13.6, 2.2, 1.6], [14.4, 2.6, 1.4]], fov: 42},
+  {from: AT.look, near: [-0.40, -0.04]},
+  {from: AT.chorus2, eye: [[8, 3.2, 19], [-4, 3.6, 21]], aim: [[0, 5.0, -8], [0, 5.6, -9]], fov: 52},
+  {from: AT.breath, eye: [[0, 3.0, 23], [0, 3.0, 20.5]], aim: [[0, 3.8, 0], [0, 3.8, 0]], fov: 44},
+  {from: AT.silk, eye: [[-5.2, 2.6, 11.0], [-8.4, 2.7, 8.8]], aim: [[-14.2, 2.4, 3.4], [-14.8, 2.7, 3.2]], fov: 42},
+  {from: AT.solo, to: AT.wheel, turn: [-0.62, 0.55], far: [18.5, 15.6], high: [2.6, 5.4], fov: 50, back: 0.8},
+  {from: AT.wheel},
+  {from: AT.last, eye: [[5, 3.2, 21], [-3, 3.8, 20]], aim: [[0, 5.0, -2], [0, 5.2, -2]], fov: 50, back: 1.1, backWide: 0.84},
+  {from: AT.gold, eye: [[6.6, 3.6, 2.6], [9.6, 3.8, -0.6]], aim: [[14.6, 3.7, -8.0], [15.0, 3.8, -8.4]], fov: 46},
+  {from: AT.out, eye: [[-2, 3.0, 19], [-1, 6.4, 33]], aim: [[1.6, 6.2, -8], [2.0, 8.4, -10]], fov: 50},
+];
+
+export async function buildInkpaper({renderer, song, study = null}) {
+  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.0});
+  const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
+  const dances = study === "land" ? {} : await loadDances("inkpaper", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
+  const motes = buildMotes(9000), plantLight = buildFlowerLight(), heron = buildHeron(air);
+  motes.points.renderOrder = 5;
+
+  // ---------- the garden: narcissus on the right by the river, peonies on the left, chrysanthemums at the back on the right, bamboo behind them all ----------
+  const standList = [{...PLUM, room: 3.2}], addPatch = (most, first, room, findSpot) => {
+    const list = [];
+    for (let number = 0; number < 900 && list.length < most; number += 1) {
+      const {x, z, ...more} = findSpot(number * 7 + first);
+      if (Math.hypot(x, z) < 11.5 || Math.abs(x - riverAt(z)) < 4.4 || standList.some((one) => Math.hypot(one.x - x, one.z - z) < Math.max(room, one.room))) continue;
+      list.push({x, y: -0.02, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
+      standList.push({x, z, room});
+    }
+    return list;
+  };
+  const cupList = addPatch(30, 3000, 1.25, (number) => { const x = 11.8 + 7.5 * hash(number), z = -3.5 + 9 * hash(number + 1); return {x, z, size: 3.1 + 1.3 * hash(number + 2), turn: 0.35 + 0.5 * (hash(number + 3) - 0.5), way: AT.cups - 11 + 6 * hash(number + 4)}; });
+  const silkList = addPatch(18, 5000, 1.9, (number) => { const x = -11.8 - 8.5 * hash(number), z = 0.5 + 8.5 * hash(number + 1); return {x, z, size: 3.7 + 1.3 * hash(number + 2), turn: -0.55 + 0.6 * (hash(number + 3) - 0.5), way: AT.silk - 7 + 6 * hash(number + 4)}; });
+  const goldList = addPatch(20, 7000, 1.9, (number) => { const x = 11.5 + 9 * hash(number), z = -15 + 10 * hash(number + 1); return {x, z, size: 4.6 + 1.5 * hash(number + 2), turn: 0.55 + 0.6 * (hash(number + 3) - 0.5), way: AT.gold - 12 + 7 * hash(number + 4)}; });
+  const stalkList = Array.from({length: PITCHES}, (_, number) => { const way = -1.12 + 2.24 * number / (PITCHES - 1), far = 23.5 + 2.6 * hash(number + 21); return {x: Math.sin(way) * far * 1.15, y: 0, z: -Math.cos(way) * far, size: 10 + 5 * hash(number + 22), turn: 0, way: AT.chorus2 - 3.5 + 4 * hash(number + 23), seed: hash(number + 24), tone: hash(number + 25)}; });
+  const plantList = [["narcissus", cupList], ["peony", silkList], ["chrysanthemum", goldList]].map(([kind, list]) => ({...buildFlowers(air, kind, list, plantLight), pitchList: list.map(({seed}) => seed)}));
+  const plum = buildPlum(air, plantLight, {...PLUM, high: 10, lean: 0.5, turn: 0.5, opens: [AT.plum + 0.6, 5]}), bamboo = buildBamboo(air, stalkList, plantLight);
+  plantList.push({...plum, pitchList: plum.spotList.map(({seed}) => seed)}, {...bamboo, pitchList: stalkList.map((_, number) => number / (PITCHES - 1))});
+  scene.add(buildSky(air), ...buildFloor(air), ...buildMountains(air), ...plantList.flatMap(({meshList}) => meshList), ...heron.meshList, motes.points);
+
+  const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
+    reach: 14, tall: TALL, isGroundOpen: true, seamColour: [0.10, 0.10, 0.10], sparkColour: [-0.9, -0.88, -0.8], rim: 0.28, lights: (beat) => {
+      const day = 1 - air.flood.value, warm = air.red.value;
+      return {left: [0.55 * day + 0.40, 0.54 * day + 0.42, 0.50 * day + 0.46], right: [0.55 + 0.25 * beat + 0.3 * warm, 0.50 + 0.2 * beat, 0.44 + 0.15 * beat], top: [0.30 * day + 0.12, 0.29 * day + 0.12, 0.27 * day + 0.13]};
+    }});
+  const rings = dreamStage.ringMesh.material.uniforms;
+  let facts = {};
+
+  // ---------- the camera ----------
+  function findCamera(t) {
+    const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
+    const back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back + 0.2 : 1);
+    if (shot.from === AT.wheel) {
+      const up = smooth(0, 0.42, share), way = 0.2 - share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 26, up) * (isTall ? 1.28 : 1);
+      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
+    }
+    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.turn) {
+      const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
+      return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
+    }
+    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+  }
+
+  // One step further on each slow beat
+  const stepAt = (t, from, to, far = 1) => far * clamp((countAt(t) - countAt(from)) / (countAt(to) - countAt(from)));
+  function setAir(t) {
+    air.time.value = t;
+    air.beat.value = beatAt(t);
+    // the drawing is washed out once, in the quiet part, and once more at the very end
+    air.pale.value = smooth(AT.breath - 1.2, AT.breath + 1.0, t) * (1 - smooth(AT.silk - 1.5, AT.silk + 2, t)) + smooth(AT.end - 9, AT.end - 1.5, t);
+    air.flood.value = smooth(AT.solo - 0.3, AT.solo + 4.2, t) * (1 - smooth(AT.last - 1.5, AT.last + 3.5, t));
+    air.gold.value = smooth(AT.last + 2, AT.gold + 5, t);
+    air.red.value = smooth(AT.out - 0.5, AT.out + 4.5, t);
+    air.wash.value = mix(0.10, 0.45, smooth(AT.river, AT.chorus1, t)) + 0.45 * air.flood.value;
+    // how much of the land stands: it comes with the first chorus, and the flood draws all of it again in one breath
+    air.drawn.value = t < AT.silk ? stepAt(t, AT.chorus1 - 0.5, AT.plum - 1.5, 5) : t < AT.solo ? 0 : stepAt(t, AT.solo + 0.5, AT.solo + 7, 5);
+    air.run.value = t < AT.river - 3 ? 0 : t < AT.breath + 1.2 ? mix(0.28, 1, smooth(AT.river - 1.5, AT.chorus1 + 5, t)) : t < AT.solo - 0.5 ? 0.30 + 0.12 * smooth(AT.silk, AT.solo, t) : mix(0.42, 1, smooth(AT.solo - 0.5, AT.solo + 4, t));
+    air.wide.value = 0.75 + 0.35 * smooth(AT.chorus1, AT.verse2, t) + 0.9 * air.flood.value;
+    air.circle.value = t < AT.verse2 ? stepAt(t, AT.chorus1 + 1, AT.plum - 1) * (t < AT.plum ? 1 : 0) : t > AT.last ? stepAt(t, AT.last + 1, AT.gold - 3.5) * (t < AT.gold ? 1 : 0) : 0;
+    air.flower.value = smooth(AT.wheel + 1.0, AT.wheel + 6.5, t) * (t < AT.last ? 1 : 0);
+    plum.setDrawn(t < AT.plum - 1 ? 0 : t < AT.breath + 1.2 ? smooth(AT.plum - 0.8, AT.plum + 5.5, t) : t < AT.solo ? 0 : 1);
+    plantLight.bloom.value = t;
+    // what was washed out in the quiet part comes back with the flood: until then only the peonies stand
+    const isAway = t >= AT.breath + 1.0 && t < AT.solo + 0.6;
+    plantList.forEach(({meshList, setLevels, pitchList}, number) => {
+      for (const mesh of meshList) mesh.visible = !(isAway && number !== 1) && !(t > AT.wheel + 2 && t < AT.last);          // from above only the flower on the paper is seen
+      setLevels(pitchList.map((pitch) => song.bandAt(t, pitch)));
+    });
+    // rings and drops are ink by day and light at the flood
+    const sign = air.flood.value * 2 - 1, much = 0.55 * Math.abs(sign) * Math.sign(sign);
+    rings.near_.value.setRGB(much, much * 0.96, much * 0.88);
+    rings.far_.value.setRGB(much * 0.6, much * 0.58, much * 0.52);
+  }
+
+  // The heron: the river's first wave writes it, it rises over the water, and it comes back once at the end, before the sun
+  function flyHeron(t) {
+    if (t >= AT.verse2 - 0.2 && t < AT.cups) {
+      const share = (t - AT.verse2) / (AT.cups - AT.verse2), rise = smooth(0, 1, share);
+      heron.fly({x: mix(8, 3.5, smooth(0, 0.35, share)) - 17 * smooth(0.45, 1, share), y: 1.4 + 11.5 * smooth(0, 0.7, rise), z: -6 + 5 * Math.sin(share * 3)}, {size: 7.2 * smooth(0, 0.10, share), heading: Math.PI + 0.25 - 0.4 * share, lean: 0.18 * Math.sin(share * 5), beat: t * 5.2, spread: mix(0.55, 1, smooth(0, 0.2, share))});
+    } else if (t >= AT.solo + 5 && t < AT.wheel) {
+      const share = (t - AT.solo - 5) / (AT.wheel - AT.solo - 5), way = -1.3 + 3.4 * share;
+      heron.fly({x: Math.sin(way) * 12, y: 11.5 + 1.5 * Math.sin(share * 4), z: -4 - Math.cos(way) * 8}, {size: 6.5 * smooth(0, 0.08, share) * smooth(1, 0.94, share), heading: way, lean: 0.4, beat: t * 5.2});
+    } else if (t >= AT.out + 3) {
+      const share = (t - AT.out - 3) / (AT.end - AT.out - 5);
+      heron.fly({x: mix(-34, 40, share), y: 17 + 5 * share, z: -42}, {size: 9.5 * (1 - smooth(0.9, 1, share)), heading: 0.1, lean: 0.10, beat: t * 4.6});
+    } else heron.fly({x: 0, y: -900, z: 0}, {size: 0});
+  }
+
+  // Fine drops of ink that hang in the air by day, sparks of white at the flood, gold dust at the end
+  function drawAirLights(t) {
+    const {flood, gold, pale} = air, sign = flood.value * 2 - 1, here = Math.abs(sign) * (1 - pale.value) * smooth(AT.river, AT.chorus1, t);
+    for (let number = 0; number < 420; number += 1) {
+      const y = 18 - ((hash(number + 642) * 18 + t * (0.22 + 0.4 * hash(number + 643))) % 18), x = (hash(number + 640) - 0.5) * 54 + Math.sin(t * 0.4 + number) * 0.8, z = (hash(number + 641) - 0.55) * 48, isGold = hash(number + 645) < gold.value * 0.75;
+      if (isGold) { const turn = 0.5 + 0.5 * Math.sin(t * 2.2 + number * 1.7); motes.add(x, y, z, -(0.07 + 0.08 * hash(number + 644)), -0.02, -0.22 + 0.10 * turn, -0.75, 0.9 * smooth(0, 1, y)); }
+      else motes.add(x, y, z, -(0.035 + 0.06 * hash(number + 644) ** 3), sign * 0.8, sign * 0.78, sign * 0.70, 0.55 * here * smooth(0, 1, y));
+    }
+  }
+
+  // ---------- one moment ----------
+  function drawDance(t) {
+    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    facts = {view: "paper", films: covers};
+    dreamStage.answerWater(t, {strength: t < AT.red ? 0 : t >= AT.wheel + 3 && t < AT.last ? 0.2 : 0.5});
+    const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to), sign = air.flood.value > 0.5 ? 1 : -1;
+    if (drawn) facts.view = drawn[0];
+    if (covers > 0.985 || drawn || study === "land") return;
+    const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark, colour: [0.9 * sign, 0.88 * sign, 0.8 * sign]});
+    if (t < AT.near) { facts.view = "first"; dance("brush", 0,{whole: smooth(1.5, 5.6, t)}, 0); }
+    else if (t < AT.verse1) { facts.view = "near"; dance("near", AT.near,{}, 0.3); }
+    else if (t < AT.river) { facts.view = "white"; dance("bow", AT.verse1); }
+    else if (t < AT.plum) { facts.view = "chorus"; dance("circle", AT.chorus1); }
+    else if (t < AT.cups) { facts.view = "heron"; dance("wing", AT.verse2); }
+    else if (t < AT.chorus2) { facts.view = "look"; dance("look", AT.look); }
+    else if (t < AT.breath) { facts.view = "bamboo"; dance("brush", AT.chorus2); }
+    else if (t < AT.silk) { facts.view = "hush"; dance("bow", AT.breath,{}, 0.2); }
+    else if (t < AT.wheel) {
+      facts.view = "solo";
+      dance("solo", AT.solo, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo) / (AT.wheel - AT.solo)) * MOVE_DICT.solo.beats)}, 1.1);
+    } else if (t < AT.last) {
+      // one of her in each petal of the round flower, and one in its middle
+      facts.view = "wheel";
+      const eye = camera.position, here = smooth(3.4, 5.6, t - AT.wheel) * (1 - smooth(AT.last - 1.2, AT.last - 0.2, t));
+      Array.from({length: PETALS}, (_, number) => { const way = number / PETALS * TURN; return {number, x: Math.sin(way) * 7.8, z: Math.cos(way) * 7.8}; })
+        .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "circle" : "brush", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.0, mirror: 0.15, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dance("still", AT.wheel,{order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
+    } else if (t < AT.gold) {
+      facts.view = "three";
+      [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "circle", beats: beatsFrom(AT.last) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+    } else { facts.view = "out"; dance("still", AT.out,{x: isTall ? -0.8 : -3.0, whole: 1 - smooth(AT.end - 5, AT.end - 1.5, t)}, 0.4); }
+  }
+
+  // The picture comes out of white paper and goes back into it
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {white: {value: 0}, paperColour: air.paperColour}, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform float white; uniform vec3 paperColour; void main() { gl_FragColor = vec4(paperColour, white); }"}));
+  veil.frustumCulled = false;
+  veil.renderOrder = 60;
+  scene.add(veil);
+
+  const draw = (t) => {
+    const {eye, aim, fov} = findCamera(t);
+    camera.position.copy(eye);
+    camera.fov = fov;
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    motes.clear();
+    dreamStage.hideDancers();
+    setAir(t);
+    flyHeron(t);
+    drawAirLights(t);
+    drawDance(t);
+    motes.finish(size.y * 1.1);
+    veil.material.uniforms.white.value = Math.max(1 - smooth(0, 1.6, t), smooth(AT.end - 2, AT.end + 1.5, t));
+    veil.visible = veil.material.uniforms.white.value > 0;
+    stage.render(t);
+  };
+
+  return {draw, facts: () => ({...facts, moves: Object.keys(MOVE_DICT)}), check: (t) => { draw(t); return facts; }};
+}
