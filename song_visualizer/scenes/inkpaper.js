@@ -10,6 +10,7 @@ import {buildAir, buildFloor, buildMountains, buildSky, riverAt} from "../kit/in
 import {buildBamboo, buildHeron} from "../kit/inkpaper-life.js";
 import {buildPlum} from "../kit/inkpaper-plum.js";
 import {SCENE_DICT} from "../kit/inkpaper-scenes.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -34,7 +35,14 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[12.6, 15.9, "h3-brush"], [33.0, 36.4, "h3-drop"], [63.6, 66.9, "h3-sleeve"], [86.2, 89.4, "h3-face"], [108.4, 111.7, "h3-peony"], [142.0, 145.3, "h3-gold"]];
+const FILM_LIST = [[12.6, 15.9, "h3-brush"], [33.0, 36.4, "h3-drop"], [41.0, 44.4, "h3-sleeve"], [60.2, 64.2, "h3-paperball"], [74.0, 77.6, "h3-bell"], [79.6, 83.0, "h3-tassel"], [86.2, 89.4, "h3-face"], [108.4, 111.7, "h3-peony"], [142.0, 145.3, "h3-gold"]];
+
+// The plants that are alive stand behind her at the river. They are washed out in the quiet part like all that is drawn, and the flood of the solo brings them back.
+// `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-brush", aside: [10.6, 6.8], z: -10.5, high: 14, long: 8, phase: 0.2},
+  {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6},
+].flatMap((plant, number) => [{...plant, comes: AT.chorus1 + 1 + number * 2.5, goes: AT.breath + 0.6}, {...plant, comes: AT.solo + 1.5 + number * 2}]);
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
@@ -76,7 +84,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
     const list = [];
     for (let number = 0; number < 900 && list.length < most; number += 1) {
       const {x, z, ...more} = findSpot(number * 7 + first);
-      if (Math.hypot(x, z) < 11.5 || Math.abs(x - riverAt(z)) < 4.4 || standList.some((one) => Math.hypot(one.x - x, one.z - z) < Math.max(room, one.room))) continue;
+      if (Math.hypot(x, z) < 11.5 || Math.abs(x - riverAt(z)) < 4.4 || LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 4.2) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < Math.max(room, one.room))) continue;
       list.push({x, y: -0.02, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
       standList.push({x, z, room});
     }
@@ -92,10 +100,14 @@ export async function buildInkpaper({renderer, song, study = null}) {
   scene.add(buildSky(air), ...buildFloor(air), ...buildMountains(air), ...plantList.flatMap(({meshList}) => meshList), ...heron.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 14, tall: TALL, isGroundOpen: true, seamColour: [0.10, 0.10, 0.10], sparkColour: [-0.9, -0.88, -0.8], rim: 0.28, lights: (beat) => {
-      const day = 1 - air.flood.value, warm = air.red.value;
-      return {left: [0.55 * day + 0.40, 0.54 * day + 0.42, 0.50 * day + 0.46], right: [0.55 + 0.25 * beat + 0.3 * warm, 0.50 + 0.2 * beat, 0.44 + 0.15 * beat], top: [0.30 * day + 0.12, 0.29 * day + 0.12, 0.27 * day + 0.13]};
-    }});
+    reach: 14, tall: TALL, isGroundOpen: true, seamColour: [0.10, 0.10, 0.10], sparkColour: [-0.9, -0.88, -0.8], rim: 0.28, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0}));
+
+  // The light that falls on her and on the living plants from the left, the right and above
+  function findLights(beat) {
+    const day = 1 - air.flood.value, warm = air.red.value;
+    return {left: [0.55 * day + 0.40, 0.54 * day + 0.42, 0.50 * day + 0.46], right: [0.55 + 0.25 * beat + 0.3 * warm, 0.50 + 0.2 * beat, 0.44 + 0.15 * beat], top: [0.30 * day + 0.12, 0.29 * day + 0.12, 0.27 * day + 0.13]};
+  }
   const rings = dreamStage.ringMesh.material.uniforms;
   let facts = {};
 
@@ -179,6 +191,9 @@ export async function buildInkpaper({renderer, song, study = null}) {
     dreamStage.answerWater(t, {strength: t < AT.red ? 0 : t >= AT.wheel + 3 && t < AT.last ? 0.2 : 0.5});
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to), sign = air.flood.value > 0.5 ? 1 : -1;
     if (drawn) facts.view = drawn[0];
+    living.hide();
+    // from above they would look flat, and at the end the paper is white again
+    if (covers < 0.985 && study !== "land" && !(t > AT.wheel + 1 && t < AT.last) && t < AT.out) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.28});
     if (covers > 0.985 || drawn || study === "land") return;
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark, colour: [0.9 * sign, 0.88 * sign, 0.8 * sign]});
     if (t < AT.near) { facts.view = "first"; dance("brush", 0,{whole: smooth(1.5, 5.6, t)}, 0); }
