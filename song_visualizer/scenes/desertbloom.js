@@ -42,7 +42,7 @@ const MOVE_DICT = {
   open: {clip: "eva-open", from: 0.95, to: 4.35, beats: 15, isBack: true, tall: 0.665},      // she looks at us at both ends
   kneel: {clip: "eva-kneel", from: 0.4, to: 5.1, beats: 23, isBack: true, tall: 0.895, edge: 6},    // her hem lies close to the clip's lower edge
   near: {clip: "eva-near", from: 0.1, to: 1.55, beats: 9, isBack: true, ...NEAR_BODY},        // the clip is a short part of what was filmed, with 96 frames a second
-  circle: {clip: "eva-circle", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  circle: {clip: "eva-circle", from: 0.1, to: 2.35, beats: 16, isBack: true, ...NEAR_BODY},     // the part in which she comes out from behind her arm, with 96 frames a second
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
 };
 
