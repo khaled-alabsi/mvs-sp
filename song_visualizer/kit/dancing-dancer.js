@@ -185,7 +185,9 @@ export function buildDancer(parent, {order = 3} = {}) {
   standing.onBeforeRender = (_renderer, _scene, camera) => {
     if (!globalThis.watchDancer || !placed) return;
     const {x, z, lift, tall} = placed, feet = new THREE.Vector3(x, lift, z).applyMatrix4(parent.matrixWorld), far = -feet.clone().applyMatrix4(camera.matrixWorldInverse).z;
-    globalThis.watchDancer({...placed, id: standing.uuid, feet: feet.project(camera).toArray(), size: (tall * camera.projectionMatrix.elements[5]) / (2 * Math.max(far, 0.01))});
+    const middle = new THREE.Vector3(x, lift + tall / 2, z).applyMatrix4(parent.matrixWorld), eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    const steep = Math.atan2(eye.y - middle.y, Math.hypot(eye.x - middle.x, eye.z - middle.z)) * 180 / Math.PI;          // degrees at which the camera looks down on her
+    globalThis.watchDancer({...placed, steep, id: standing.uuid, feet: feet.project(camera).toArray(), size: (tall * camera.projectionMatrix.elements[5]) / (2 * Math.max(far, 0.01))});
   };
   const layFrame = (uniforms, clip, frame, filmPlace, cellPlace) => {
     const aSheet = clip.columns * clip.rows, inSheet = frame % aSheet;
