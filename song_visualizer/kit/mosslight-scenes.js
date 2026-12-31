@@ -1,6 +1,6 @@
 // Written by media-vibe-studio's scripts/song-videos/pack_moving_scenes.py: the film's moving scenes, and how their frames lie in the sheets
 export const SCENE_DICT = {
-  "eva-root": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
+  "eva-root": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.743, "foot": 0.067, "feet": [0.066, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067]},
   "eva-round": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-branch": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-arms": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.713, "foot": 0.077, "feet": [0.079, 0.077, 0.077, 0.077, 0.077, 0.077, 0.077, 0.077, 0.076, 0.075, 0.075]},

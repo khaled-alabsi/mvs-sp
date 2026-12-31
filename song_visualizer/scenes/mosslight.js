@@ -253,7 +253,7 @@ export async function buildMosslight({renderer, song, study = null}) {
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
     } else if (t >= AT.orchid && t < AT.hush) facts.view = "orchid";
-    else if (t < AT.stone) { facts.view = "hush"; dance("root", AT.breath, {body: 0.35}, 0.3); }
+    else if (t < AT.stone) { facts.view = "hush"; dance("root", AT.breath, {body: 0.66}, 0.3); }
     else if (t < AT.low) facts.view = "stars";
     else if (t < AT.last) { facts.view = "low"; dance("branch", AT.low, {}, 0.3); }
     else if (t < AT.out) {
