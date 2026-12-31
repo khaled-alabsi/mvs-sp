@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -47,7 +48,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[12.8, AT.edelweiss, "h3-twig"], [31.8, AT.verse1, "h3-breath"], [58.6, AT.gentian, "h3-moss"], [69.4, AT.name, "h3-gentian"], [89.8, AT.larch, "h3-palm"], [100.5, AT.hush, "h3-larch"], [120.6, AT.solo, "h3-pasque"], [164.8, AT.alone, "h3-face"]];
+const FILM_LIST = [[12.8, AT.edelweiss, "h3-twig"], [31.8, AT.verse1, "h3-breath"], [58.6, AT.gentian, "h3-moss"], [69.4, AT.name, "h3-gentian"], [83.0, 86.4, "h3-drum"], [89.8, AT.larch, "h3-palm"], [100.5, AT.hush, "h3-larch"], [107.2, 110.8, "h3-collars"], [120.6, AT.solo, "h3-pasque"], [150.8, 154.2, "h3-rollers"], [164.8, AT.alone, "h3-face"]];
+
+// The plants that are alive stand on his palm behind the lake. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-snowhood", aside: [-11.0, -7.0], z: -16.0, high: 15, long: 9, phase: 0.2, comes: 37.0},
+  {clip: "h3-alone-antler", aside: [12.4, 7.6], z: -20.0, high: 17, long: 8, phase: 0.7, comes: 49.4},
+];
 
 const DANCERS = 3, TALL = 7.5;
 
@@ -106,7 +113,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     const list = [];
     for (let number = 0; number < most * 40 && list.length < most; number += 1) {
       const {x, z, ...more} = findSpot(number * 7 + first), y = heightAt(x, z);
-      if (y < 0.75 || standList.some((one) => Math.hypot(one.x - x, one.z - z) < room) || Math.hypot(x - LARCH.x, z - LARCH.z) < 1.4) continue;
+      if (y < 0.75 || LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 2.6) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < room) || Math.hypot(x - LARCH.x, z - LARCH.z) < 1.4) continue;
       list.push({x, y: y - 0.04, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
       standList.push({x, z});
     }
@@ -123,11 +130,15 @@ export async function buildStonesleeper({renderer, song, study = null}) {
   scene.add(buildSky(air), ...land, ...lake.meshList, ...buildGrass(air, isInBed), ...spruces.meshList, ...larches.meshList, ...old.meshList, ...plantList.flatMap(({meshList}) => meshList), birds.mesh, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[0.44, 0.42, 0.30], [0.22, 0.32, 0.36]], seamColour: [0.86, 0.92, 1.0], sparkColour: [1.0, 0.82, 0.46], rim: 0.42, lights: (beat) => {
-      const {skyLow, skyTop, sunColour, sunWay, shadow} = air, part = ["r", "g", "b"], sunShare = 0.25 + 0.75 * smooth(22, -4, shadow.value), sunOn = (side) => (0.30 + 0.60 * clamp(side * sunWay.value.x * 1.4 + 0.45)) * sunShare, one = (side) => part.map((name) => 0.14 + skyLow.value[name] * 0.40 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08));
-      return {left: one(-1), right: one(1), top: part.map((name) => 0.16 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.12 * sunShare)};
-    }});
+    reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[0.44, 0.42, 0.30], [0.22, 0.32, 0.36]], seamColour: [0.86, 0.92, 1.0], sparkColour: [1.0, 0.82, 0.46], rim: 0.42, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: heightAt}));
   let facts = {};
+
+  // The light on the dancers and on the living plants: little of the sun while the mountain's shadow lies on the palm
+  function findLights(beat) {
+    const {skyLow, skyTop, sunColour, sunWay, shadow} = air, part = ["r", "g", "b"], sunShare = 0.25 + 0.75 * smooth(22, -4, shadow.value), sunOn = (side) => (0.30 + 0.60 * clamp(side * sunWay.value.x * 1.4 + 0.45)) * sunShare, one = (side) => part.map((name) => 0.14 + skyLow.value[name] * 0.40 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08));
+    return {left: one(-1), right: one(1), top: part.map((name) => 0.16 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.12 * sunShare)};
+  }
 
   // ---------- the camera ----------
   function findCamera(t) {
@@ -195,8 +206,10 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.7});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (!(t > AT.above + 1.5 && t < AT.last) && t < AT.rise + 3) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const dance = (move, start, own = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...own}, t), t, {strength});
     if (t < AT.pines) { facts.view = "wake"; dance("wake", AT.verse1, {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.gentian) { facts.view = "turn"; dance("turn", AT.chorus1); }
