@@ -113,23 +113,34 @@ export function buildAir() {
     lampA: {value: new THREE.Vector3(-24, 34, -58)}, lampB: {value: new THREE.Vector3(110, 34, -240)}, aimA: {value: new THREE.Vector2(1, 0)}, aimB: {value: new THREE.Vector2(1, 0)}, powerA: number(0), powerB: number(0)};
 }
 
+// `cloudsBefore`: the clouds between the eye and a place `end` far away in the direction `w`: their light, how much is still `left` of what lies behind them, and how far one came. `veiled`:
+// the colour of a stone that stands in the clouds: they thicken before it, so that its lower end is never seen
+export const CLOUDS = `
+  const float ROOF = -1.0, CELLAR = -34.0;
+  vec3 cloudsBefore(vec3 w, float end, out float left, out float t) {
+    vec3 sum = vec3(0.0); left = 1.0; t = max((ROOF - cameraPosition.y) / w.y, 0.0); t += hash2(gl_FragCoord.xy * 0.37) * (0.3 + t * 0.010);
+    for (int i = 0; i < 72; i++) {
+      if (t > end || left < 0.02) break; vec3 p = cameraPosition + w * t; float fine = smoothstep(420.0, 120.0, t), deep = heapAt(p, fine), least = 0.35 + t * 0.011;
+      if (deep > 0.0) { float thick = 1.0 - exp(-min(deep * 2.4, 2.2) * least * 1.25 / (1.0 + t * 0.012)); vec3 own = cloudAt(p, deep, fine); own = mix(hazeAt(w), own, exp(-t * murk)); sum += left * thick * own; left *= 1.0 - thick; t += least; }
+      else t += max(least, min(-deep * 3.2, 14.0 + t * 0.12));
+    }
+    return sum;
+  }
+  vec3 veiled(vec3 colour, vec3 world) {
+    vec3 to = world - cameraPosition; float far = length(to), left = 1.0, t; vec3 w = to / far, hazy = mix(hazeAt(to), colour, exp(-far * murk)); if (w.y > -0.0015 || world.y > ROOF) return clamp(hazy, 0.0, 4.0);
+    vec3 sum = cloudsBefore(w, far, left, t); return clamp(sum + left * hazy, 0.0, 4.0);
+  }`;
+
 // The sky, and in it the sea of clouds: each ray that goes down is followed through the heaps until they are too thick to see through
 export function buildSky(air) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({
     uniforms: air, side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
-    fragmentShader: `${NOISE} ${AIR} varying vec3 way;
-      const float ROOF = -1.0, CELLAR = -34.0;
+    fragmentShader: `${NOISE} ${AIR} ${CLOUDS} varying vec3 way;
       void main() {
         vec3 w = normalize(way), colour = airAt(w, 1.0);
         if (w.y < -0.0015) {
-          float t = max((ROOF - cameraPosition.y) / w.y, 0.0), end = min((CELLAR - cameraPosition.y) / w.y, 1400.0), left = 1.0, chance = hash2(gl_FragCoord.xy * 0.37), reached = end; vec3 sum = vec3(0.0);
-          t += chance * (0.3 + t * 0.010);
-          for (int i = 0; i < 72; i++) {
-            if (t > end || left < 0.02) break; vec3 p = cameraPosition + w * t; float fine = smoothstep(420.0, 120.0, t), deep = heapAt(p, fine), least = 0.35 + t * 0.011;
-            if (deep > 0.0) { float thick = 1.0 - exp(-min(deep * 2.4, 2.2) * least * 1.25 / (1.0 + t * 0.012)); vec3 own = cloudAt(p, deep, fine); own = mix(hazeAt(w), own, exp(-t * murk)); sum += left * thick * own; left *= 1.0 - thick; reached = t; t += least; }
-            else t += max(least, min(-deep * 3.2, 14.0 + t * 0.12));
-          }
+          float end = min((CELLAR - cameraPosition.y) / w.y, 1400.0), left, t; vec3 sum = cloudsBefore(w, end, left, t);
           // below the heaps, and where they end in the distance
           vec3 floor_ = mix(hazeAt(w), cloudDark * 0.85, exp(-min(t, end) * murk)); colour = mix(colour, sum + left * floor_, smoothstep(-0.0015, -0.010, w.y));
         }

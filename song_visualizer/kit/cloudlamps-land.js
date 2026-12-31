@@ -1,7 +1,7 @@
 // The land of Two Lighthouses: a flat round rock on which rainwater lies, two cliffs that stand out of the clouds, and on each a lighthouse with 64 panes round its lamp. Hers is
 // round, white and gold, his is of dark cut stone with eight sides and shines silver. The cliffs can stand behind the rock, far away, or both side by side.
 import * as THREE from "three";
-import {AIR, NOISE} from "./cloudlamps-air.js";
+import {AIR, CLOUDS, NOISE} from "./cloudlamps-air.js";
 import {buildRandom} from "./song.js";
 
 const soft = (low, high, value) => { const share = Math.min(1, Math.max(0, (value - low) / (high - low))); return share * share * (3 - 2 * share); };
@@ -15,9 +15,10 @@ const rimAt = (round) => ROCK + 0.7 * Math.sin(round * 5 + 2) + 0.5 * Math.sin(r
 
 // The height of her cliff at a place, seen from the middle of the rock; his is the same turned round (-x), with rougher steps. Below -20 it is lost in the clouds
 export function cliffAt(x, z) {
-  const round = Math.atan2(z + 46, x + 22), edge = Math.hypot((x + 22) / 37, (z + 46) / 42) + 0.05 * Math.sin(round * 4 + 1) + 0.035 * Math.sin(round * 9) + 0.05 * (noise2(x * 0.18, z * 0.18) - 0.5) + 0.22 * (noise2(x * 0.085 + 40, z * 0.085) - 0.5), inside = 1 - soft(0.94, 1.10, edge);
+  const round = Math.atan2(z + 46, x + 22), edge = Math.hypot((x + 22) / 37, (z + 46) / 42) + 0.05 * Math.sin(round * 4 + 1) + 0.035 * Math.sin(round * 9) + 0.05 * (noise2(x * 0.18, z * 0.18) - 0.5) + 0.22 * (noise2(x * 0.085 + 40, z * 0.085) - 0.5) + 0.10 * (Math.abs(noise2(x * 0.16 + 70, z * 0.16) - 0.5) * 2 - 0.4) + 0.05 * (Math.abs(noise2(x * 0.42 + 90, z * 0.42) - 0.5) * 2 - 0.4), inside = 1 - soft(0.94, 1.10, edge);
   const top = 1.0 + 6.5 * soft(-14, -50, z) + 7.0 * (noise2(x * 0.05 + 7, z * 0.05 + 2) - 0.5) * soft(-24, -44, z) - 5.0 * soft(0.62, 1.02, edge) * noise2(x * 0.08, z * 0.08 + 60) * soft(-22, -40, z) + 2.4 * (noise2(x * 0.055 + 3, z * 0.055) - 0.5) + 0.5 * (noise2(x * 0.35, z * 0.35) - 0.5), wall = 3.0 * noise2(x * 0.22 + 9, z * 0.22) + 1.2 * noise2(x * 0.7, z * 0.7);
-  const high = top * inside + (1 - inside) * (-34 * soft(0.98, 1.30, edge) - wall);
+  // the wall falls straight, with ledges on which stones have broken off: one soft curve down looks like a cloth laid over a table
+  const LEDGES = 5, fall = Math.min(1, Math.max(0, (edge - 0.98 + 0.03 * (noise2(x * 0.12, z * 0.12 + 30) - 0.5)) / 0.26)) * LEDGES, ledge = Math.floor(fall), high = top * inside + (1 - inside) * (-34 * (0.40 * fall + 0.60 * (ledge + soft(0.45, 0.95, fall - ledge))) / LEDGES - wall);
 
   // the rock lies free: close to it the land stays under its rim
   return Math.min(high, -2.5 + (high + 2.5) * soft(ROCK - 3.5, ROCK + 2.5, Math.hypot(x, z)));
@@ -63,11 +64,11 @@ export function buildRock(air) {
   shape.computeVertexNormals();
   const rim = new THREE.Mesh(shape, new THREE.ShaderMaterial({uniforms: air, side: THREE.DoubleSide,
     vertexShader: "varying vec3 vWorld, vNormal_; void main() { vWorld = position; vNormal_ = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} ${STONE} varying vec3 vWorld, vNormal_;
+    fragmentShader: `${NOISE} ${AIR} ${CLOUDS} ${THROUGH_FLOOR} ${STONE} varying vec3 vWorld, vNormal_;
       void main() {
         float wet = poolAt(vWorld.xz); if (wet < -0.02 && vWorld.y > -0.5) discard; vec3 n = normalize(vNormal_); if (n.y < -0.2) n = -n; float wall = smoothstep(0.75, 0.35, n.y); vec2 side = vec2(atan(vWorld.z, vWorld.x) * 17.0, vWorld.y);
         vec3 own = mix(stoneAt(vWorld.xz), stoneAt(side * vec2(0.8, 0.5)) * (0.80 + 0.35 * smoothstep(0.3, 0.7, noise2(side * vec2(1.6, 0.25)))), wall); own = mix(own, mix(vec3(0.20, 0.27, 0.12), vec3(0.46, 0.44, 0.20), noise2(vWorld.xz * 2.0)), 0.75 * smoothstep(0.52, 0.66, fbm2(vWorld.xz * 0.8 + 4.0)) * (1.0 - wall)); own *= mix(0.55, 1.0, smoothstep(0.0, 0.9, wet));
-        n = normalize(n + 0.45 * vec3(noise2(side * 1.7 + vWorld.xz) - 0.5, 0.0, noise2(side * 1.7 + vWorld.zx + 9.0) - 0.5)); gl_FragColor = vec4(intoAir(lightIt(own, n, vWorld), vWorld), 1.0);
+        n = normalize(n + 0.45 * vec3(noise2(side * 1.7 + vWorld.xz) - 0.5, 0.0, noise2(side * 1.7 + vWorld.zx + 9.0) - 0.5)); gl_FragColor = vec4(veiled(lightIt(own, n, vWorld), vWorld), 1.0);
       }`}));
   for (const mesh of [under, wipe, skin, rim]) mesh.frustumCulled = false;
 
@@ -87,14 +88,19 @@ export function buildCliff(air, isHis, place) {
   return [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...uniforms, flip: {value: flip}}, side: THREE.DoubleSide,
       vertexShader: "uniform vec2 shift; uniform float turned, flip; varying vec3 vWorld, vNormal_, vOwn; void main() { vOwn = position; vWorld = vec3(position.x * turned + shift.x, position.y * flip, position.z + shift.y); vNormal_ = normal * vec3(turned, 1.0, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }",
-      fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float turned, flip; varying vec3 vWorld, vNormal_, vOwn;
+      fragmentShader: `${NOISE} ${AIR} ${CLOUDS} ${THROUGH_FLOOR} uniform float turned, flip; varying vec3 vWorld, vNormal_, vOwn;
         void main() {
-          if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_); if (at.y < -3.0 && heapAt(at, 0.7) > 0.42) discard;      // deep in a cloud one sees the cloud alone, and never the end of the wall
+          if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_);
           if (n.y < 0.0) n = -n; vec2 p = vOwn.xz; float wall = smoothstep(0.80, 0.52, n.y), away = length(vWorld - cameraPosition), fine = mix(noise2(p * 2.4), 0.5, smoothstep(40.0, 130.0, away));
           // layers of stone in the wall, a turf of heather and grass on top
-          float layer = at.y * 0.9 + 1.6 * noise2(p * 0.14), crack = smoothstep(0.35, 0.65, noise2(vec2(dot(p, vec2(0.7, 0.7)) * 0.9, at.y * 0.16))); vec3 pale = mix(vec3(0.42, 0.38, 0.36), vec3(0.74, 0.69, 0.62), 0.5 * fract(layer) + 0.5 * noise2(vec2(layer * 1.7, p.x * 0.3))), dark = mix(vec3(0.15, 0.16, 0.20), vec3(0.36, 0.37, 0.43), 0.4 * fract(layer * 0.6) + 0.6 * noise2(vec2(layer, p.x * 0.4))), stone = mix(dark, pale, step(0.0, turned)) * (0.62 + 0.50 * crack);
+          vec3 s = vOwn; float block = texture(heaps, s * vec3(1.0, 0.30, 1.0) / 13.0).y - 0.48, rough = texture(heaps, s * vec3(1.0, 0.55, 1.0) / 4.4 + 0.3).y - 0.48, grit = (texture(heaps, s / 1.5 + 0.6).y - 0.48) * smoothstep(150.0, 40.0, away), bed = s.y * 0.55 + 1.5 * block + 0.5 * noise2(p * 0.10), seam = smoothstep(0.10, 0.0, abs(fract(bed) - 0.5) - 0.03 * step(0.4, hash2(vec2(floor(bed), 3.0)))) * smoothstep(-0.12, 0.10, rough);
+          float cleft = smoothstep(-0.02, -0.16, block + 0.35 * rough), band = noise2(vec2(floor(bed) * 7.3, 0.4 * s.y)); vec3 pale = mix(vec3(0.40, 0.36, 0.34), vec3(0.72, 0.67, 0.60), clamp(0.35 + 0.35 * band + 1.3 * rough + 1.2 * grit, 0.0, 1.0)), dark = mix(vec3(0.15, 0.16, 0.20), vec3(0.38, 0.39, 0.45), clamp(0.30 + 0.35 * band + 1.3 * rough + 1.2 * grit, 0.0, 1.0)), stone = mix(dark, pale, step(0.0, turned)) * (1.0 - 0.55 * cleft) * (1.0 - 0.45 * seam);
+          // moss on every ledge that looks up
+          stone = mix(stone, vec3(0.24, 0.30, 0.14), 0.7 * smoothstep(0.55, 0.80, n.y + 0.8 * rough));
           vec3 turf = mix(mix(vec3(0.20, 0.28, 0.13), vec3(0.46, 0.46, 0.20), fine), mix(vec3(0.22, 0.23, 0.15), vec3(0.42, 0.37, 0.27), fine), smoothstep(0.42, 0.62, fbm2(p * 0.10 + 5.0 * turned))); turf = mix(turf, stone, smoothstep(0.62, 0.70, fbm2(p * 0.16 + 20.0)) * 0.8);
-          vec3 own = mix(turf, stone, wall); n = normalize(n + 0.40 * vec3(fine - 0.5, 0.0, noise2(p * 2.4 + 7.0) - 0.5)); gl_FragColor = vec4(intoAir(lightIt(own, n, at), vWorld), 1.0);
+          vec3 own = mix(turf, stone, wall); n = normalize(n + 0.40 * vec3(fine - 0.5, 0.0, noise2(p * 2.4 + 7.0) - 0.5) * (1.0 - wall));
+          float high = wall * (1.9 * block + 0.75 * rough + 0.22 * grit - 0.16 * seam); vec3 stepX = dFdx(vWorld), stepY = dFdy(vWorld), sideX = cross(stepY, n), sideY = cross(n, stepX); float area = dot(stepX, sideX); n = normalize(abs(area) * n - sign(area) * (dFdx(high) * sideX + dFdy(high) * sideY));
+          vec3 lit_ = lightIt(own, n, at); gl_FragColor = vec4(flip < 0.0 ? intoAir(lit_, vWorld) : veiled(lit_, vWorld), 1.0);
         }`}));
     mesh.frustumCulled = false;
     mesh.renderOrder = flip < 0 ? -6 : 0;
