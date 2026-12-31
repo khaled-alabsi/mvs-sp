@@ -158,7 +158,7 @@ export function buildGround(light, more) {
         if (onLand > 0.0) {
           float drift = fbm2(p * 0.045 + 2.0);
           colour = mix(colour, green * (0.7 + 0.6 * noise2(p * 2.4)) * light, smoothstep(-16.0, 2.0, front) * onLand * smoothstep(0.30, 0.58, drift) * 0.62);
-          vec4 one = carpet(p, 0.62, smoothstep(26.0, 80.0, away)), two = carpet(p + 40.0, 1.15, smoothstep(60.0, 150.0, away)); float in_ = smoothstep(0.0, 14.0, front) * onLand;
+          vec4 one = carpet(p, 0.62, smoothstep(26.0, 80.0, away)), two = carpet(p + 40.0, 1.15, smoothstep(60.0, 150.0, away)); float in_ = smoothstep(0.0, 14.0, front) * onLand * smoothstep(12.0, 26.0, away);   // close by they are only flat spots
           vec3 bloomLight = light * 1.25 + sunColour * 0.35 * seen * pow(max(dot(-view, sunWay), 0.0), 2.0);
           colour = mix(colour, two.rgb * bloomLight, two.a * in_ * 0.9); colour = mix(colour, one.rgb * bloomLight, one.a * in_ * (0.95 - 0.35 * smoothstep(50.0, 140.0, away)));
           colour += mix(violet, gold, 0.6) * exp(-front * front * 0.012) * onLand * step(-30.0, front) * 0.35 * (0.6 + glow);
@@ -173,14 +173,18 @@ export function buildGround(light, more) {
   return {mesh, uniforms};
 }
 
-// The rippled sand one sees through the water. It leaves no trace in the depth of the picture, so all that is mirrored under the water is drawn over it
-export function buildBed(light, sand) {
+// The rippled sand one sees through the water, only where the water has come (`level`). It leaves no trace in the depth of the picture, so all that is mirrored
+// under the water is drawn over it
+export function buildBed(light, {sand, level}) {
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(1.35, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: {...light, sand}, depthWrite: false,
+    uniforms: {...light, sand, level}, depthWrite: false,
     vertexShader: "varying vec3 vWorld; void main() { vec4 world = modelMatrix * vec4(position, 1.0); vWorld = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }",
-    fragmentShader: `${NOISE} uniform vec3 sand, sunColour, skyColour, sunWay; uniform float now; varying vec3 vWorld;
+    fragmentShader: `${NOISE} uniform vec3 sand, sunColour, skyColour, sunWay; uniform float now, level; varying vec3 vWorld;
       void main() {
-        vec2 p = vWorld.xz; float bend = fbm2(p * 0.3) * 5.0, ripple = sin(p.x * 2.1 + p.y * 3.4 + bend * 2.0);
+        vec2 p = vWorld.xz;
+        // seen aslant, the bed reaches a little under the bank
+        if (length(p / vec2(${POOL.wide}.0, ${POOL.deep}.0)) + (fbm2(p * 0.16) - 0.5) * 0.42 + (noise2(p * 1.3) - 0.5) * 0.04 > level + 0.03) discard;
+        float bend = fbm2(p * 0.3) * 5.0, ripple = sin(p.x * 2.1 + p.y * 3.4 + bend * 2.0);
         // light that the moving water gathers into thin nets on the sand
         vec2 q = p * 0.9 + vec2(noise2(p * 0.8 + now * 0.22), noise2(p * 0.8 - now * 0.19 + 9.0)) * 1.6; float net = pow(1.0 - abs(noise2(q) * 2.0 - 1.0), 7.0);
         vec3 colour = sand * vec3(0.50, 0.49, 0.54) * (0.78 + 0.18 * ripple + 0.3 * noise2(p * 3.0)) * (skyColour * 0.9 + sunColour * (0.45 * sunWay.y + net * 0.35));

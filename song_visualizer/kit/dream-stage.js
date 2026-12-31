@@ -38,9 +38,10 @@ const FILM_SHADER = {
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
 // `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip], ...], at most two at once.
 // `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
+// `isGroundOpen`: the world draws no ground under the water, so what stands before the water covers her mirror image too.
 // `ringColours`: [near her, far from her]; `seamColour`: the light in the smoke of a close view; `sparkColour`; `lights(beat)`: {left, right, top} on her edges.
 export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmList = [], wideness, dancers = 1, water = 0, middle = {x: 0, z: 0}, reach = 18.4, tall = 7.5,
-                                        ringColours = [[1.0, 0.72, 0.30], [1.0, 0.34, 0.08]], seamColour = [1.0, 0.45, 0.12], sparkColour = [1.0, 0.75, 0.2], rim = 0.75, lights}) {
+                                        ringColours = [[1.0, 0.72, 0.30], [1.0, 0.34, 0.08]], seamColour = [1.0, 0.45, 0.12], sparkColour = [1.0, 0.75, 0.2], rim = 0.75, isGroundOpen = false, lights}) {
   const {scene, camera, motes, time, pulse, lastBeat, beatAt} = place;
 
   // ---------- the ground that answers her ----------
@@ -54,7 +55,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
         for (int i = 0; i < ${RINGS}; i++) {
           if (rings[i].w < 0.004) continue;
           vec2 away = vWhere - rings[i].xy; float round_ = atan(away.y, away.x);
-          float off = length(away) - rings[i].z + 0.12 * sin(round_ * 9.0 + time * 1.4) + 0.07 * sin(round_ * 17.0 - time);
+          float off = length(away) - rings[i].z + (0.12 * sin(round_ * 9.0 + time * 1.4) + 0.07 * sin(round_ * 17.0 - time)) * smoothstep(1.0, 7.0, rings[i].z);   // a small ring is round, or it looks like a star
           light += mix(near_, far_, clamp(rings[i].z / 16.0, 0.0, 1.0)) * (exp(-off * off * 14.0) + 0.35 * exp(-(off + 0.7) * (off + 0.7) * 20.0) + 0.10 * exp(-off * off * 0.8)) * rings[i].w;
         }
         gl_FragColor = vec4(light * smoothstep(reach, reach * 0.76, length(vWhere)), 1.0);
@@ -139,7 +140,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
     const {high, foot} = findMoveSize(own, clip, metres), step = findMoveStep(own, beats);
     dancer.show({clip, ...step, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
-    dancer.mirrored.material.depthTest = false;                 // the ground under the water would hide her mirror image
+    dancer.mirrored.material.depthTest = isGroundOpen;          // the ground under the water would hide her mirror image, unless the world leaves it open there
     dancer.standing.renderOrder = order;
     dancer.outline.renderOrder = order + 0.01;
 
