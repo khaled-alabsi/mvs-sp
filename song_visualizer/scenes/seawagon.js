@@ -22,12 +22,12 @@ const AT = {train: 12.0, verse1: 22.0, roof: 33.0, verse2: 43.8, pea: 54.5, chor
 
 // `way`: where the sun or the moon stands; `size`: how large it looks
 const MOODS = {
-  silver: {skyTop: 0x5f90b4, skyLow: 0xe4ecec, cloudColour: 0xf6f8f8, mistColour: 0xdfe8e8, sunColour: 0xd8d0b8, discColour: 0xfffaf0, way: [-0.42, 0.40, -0.82], size: 0.030, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0030, lamps: 0.10, glow: 0},
+  silver: {skyTop: 0x5f90b4, skyLow: 0xe4ecec, cloudColour: 0xf6f8f8, mistColour: 0xdfe8e8, sunColour: 0xd8d0b8, discColour: 0xfffaf0, way: [-0.42, 0.40, -0.82], size: 0.030, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0016, lamps: 0.10, glow: 0},
   amber: {skyTop: 0x5684a6, skyLow: 0xf4c890, cloudColour: 0xe8b898, mistColour: 0xf0c498, sunColour: 0xf0a058, discColour: 0xffe2a4, way: [-0.36, 0.13, -0.92], size: 0.042, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0030, lamps: 0.45, glow: 0},
   late: {skyTop: 0x34487c, skyLow: 0xe08c74, cloudColour: 0xa87490, mistColour: 0xc88a88, sunColour: 0xc86c4c, discColour: 0xff9a5c, way: [-0.36, 0.03, -0.92], size: 0.042, isMoon: 0, stars: 0.15, clouds: 0.45, murk: 0.0030, lamps: 0.75, glow: 0.1},
   violet: {skyTop: 0x262a62, skyLow: 0x9c7cae, cloudColour: 0x7c6c9c, mistColour: 0x8a74a4, sunColour: 0x7c7090, discColour: 0xfff0d6, way: [0.34, 0.27, -0.90], size: 0.052, isMoon: 1, stars: 0.35, clouds: 0.35, murk: 0.0032, lamps: 0.9, glow: 0.35},
   night: {skyTop: 0x0c1a3e, skyLow: 0x2c5070, cloudColour: 0x2c4866, mistColour: 0x284862, sunColour: 0x4c6480, discColour: 0xfff4e0, way: [0.30, 0.42, -0.86], size: 0.044, isMoon: 1, stars: 1, clouds: 0.22, murk: 0.0034, lamps: 1, glow: 0.9},
-  hush: {skyTop: 0x060c1e, skyLow: 0x14263a, cloudColour: 0x14243a, mistColour: 0x122236, sunColour: 0x1c2838, discColour: 0x9c988c, way: [0.30, 0.42, -0.86], size: 0.044, isMoon: 1, stars: 0.8, clouds: 0.22, murk: 0.0050, lamps: 1, glow: 0.1},
+  hush: {skyTop: 0x060c1e, skyLow: 0x14263a, cloudColour: 0x14243a, mistColour: 0x122236, sunColour: 0x1c2838, discColour: 0x9c988c, way: [0.30, 0.42, -0.86], size: 0.044, isMoon: 1, stars: 0.8, clouds: 0.22, murk: 0.0050, lamps: 0.35, glow: 0.1},
   dawn: {skyTop: 0x6488ba, skyLow: 0xf6c6b0, cloudColour: 0xf0b4ae, mistColour: 0xecbcae, sunColour: 0xee9c7c, discColour: 0xffe4c0, way: [0.34, 0.11, -0.93], size: 0.040, isMoon: 0, stars: 0, clouds: 0.50, murk: 0.0028, lamps: 0.55, glow: 0},
   clear: {skyTop: 0x5a94c4, skyLow: 0xfae0c0, cloudColour: 0xfff0e2, mistColour: 0xf6dcc4, sunColour: 0xf4c490, discColour: 0xfff4dc, way: [0.42, 0.22, -0.88], size: 0.034, isMoon: 0, stars: 0, clouds: 0.45, murk: 0.0024, lamps: 0.75, glow: 0},
 };
@@ -58,7 +58,7 @@ const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
 const DRAWN_LIST = [["water", 0, AT.train], ["train", AT.train, AT.verse1], ["roof", AT.roof, AT.verse2], ["pea", AT.pea, AT.chorus1], ["name", AT.name, AT.verse3], ["mangrove", AT.mangrove, AT.chorus2], ["breath", AT.breath, AT.solo], ["lavender", AT.lavender, AT.out], ["rise", AT.rise, AT.end + 9]];
 
 // How far the first wagon has come along the rails: from, the place at that moment, and the units a second. Between two parts it is somewhere else, and nobody sees it jump
-const RIDE_LIST = [[0, -330, 8], [AT.train, -176, 9.5], [AT.verse1, 52, 3.0], [AT.roof, 70, 5.0], [AT.verse2, 92, 3.0], [AT.pea, 90, 4.2], [AT.chorus1, 84, 3.0], [AT.name, 68, 2.4], [AT.verse3, 74, 3.0], [AT.mangrove, 150, 3.0], [AT.chorus2, 70, 3.2], [AT.solo, 68, 3.4], [AT.above, 184, 3.0], [AT.last, 76, 3.0], [AT.lavender, 20, 3.4], [AT.out, 30, 8.0]];
+const RIDE_LIST = [[0, -330, 8], [AT.train, -138, 9.5], [AT.verse1, 52, 3.0], [AT.roof, 70, 5.0], [AT.verse2, 92, 3.0], [AT.pea, 90, 4.2], [AT.chorus1, 84, 3.0], [AT.name, 68, 2.4], [AT.verse3, 74, 3.0], [AT.mangrove, 150, 3.0], [AT.chorus2, 70, 3.2], [AT.solo, 68, 3.4], [AT.above, 184, 3.0], [AT.last, 76, 3.0], [AT.lavender, 20, 3.4], [AT.out, 30, 8.0]];
 
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly. With `rides` both are places on that wagon
 const SHOT_LIST = [
@@ -83,7 +83,8 @@ const SHOT_LIST = [
 ];
 
 const BANK = {x: -27, z: 3.4, long: 10.5, wide: 7.0, turn: 0.25, high: 1.15};
-const TREE_LIST = [{x: 36, z: -1, high: 14, reach: 8.6, seed: 5}, {x: 50, z: 7, high: 12, reach: 7.4, seed: 11}, {x: -58, z: -8, high: 12, reach: 7.6, seed: 23}];
+// The two trees of the mangroves' own part, which stand in the way when the train climbs at the end, and a far one beside the bank
+const GROVE_LIST = [[{x: 36, z: -1, high: 14, reach: 8.6, seed: 5}, {x: 50, z: 7, high: 12, reach: 7.4, seed: 11}], [{x: -58, z: -8, high: 12, reach: 7.6, seed: 23}]];
 
 export async function buildSeawagon({renderer, song, study = null}) {
   const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.92, tallWider: 1.45, contrast: 0.14, corner: 0.20});
@@ -119,11 +120,12 @@ export async function buildSeawagon({renderer, song, study = null}) {
     if (bank.heightAt(x, z) < 0.30 || lavenderList.some((other) => Math.hypot(other.x - x, other.z - z) < 1.25)) continue;
     lavenderList.push({x, y: bank.heightAt(x, z) - 0.03, z, size: 2.7 + 1.1 * hash(one * 7 + 5), turn: TAU * hash(one * 7 + 6), way: AT.lavender - 14 + 7 * hash(one * 7 + 8), seed: hash(one * 7 + 9), tone: hash(one * 7 + 10)});
   }
-  const mangroves = buildMangroves(air, plantLight, TREE_LIST);
+  const groveList = GROVE_LIST.map((list) => buildMangroves(air, plantLight, list));
   const plantList = [["hydrangea", nearHydrangeas, {carried, opening: [3, 13]}], ["hydrangea", farHydrangeas, {carried, isFine: false}], ["sweetpea", nearPeas, {carried, opening: [3, 12]}], ["sweetpea", farPeas, {carried, isFine: false}], ["trail", trailList, {carried, isFine: false}], ["lavender", lavenderList, {}]]
     .map(([kind, list, more]) => ({...buildFlowers(air, kind, list, plantLight, more), pitchList: list.map(({seed}) => seed)}));
+  const shoreList = [...bank.meshList, ...groveList[1].meshList, ...plantList.at(-1).meshList];
   const petals = buildPetals(air, 360);
-  scene.add(buildSky(air), ...buildSea(air), ...bank.meshList, ...train.meshList, ...plantList.flatMap(({meshList}) => meshList), ...mangroves.meshList, ...petals.meshList, motes.points);
+  scene.add(buildSky(air), ...buildSea(air), ...bank.meshList, ...train.meshList, ...plantList.flatMap(({meshList}) => meshList), ...groveList.flatMap(({meshList}) => meshList), ...petals.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 13.0, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.36, 0.24], [0.16, 0.36, 0.38]], seamColour: [1.0, 0.80, 0.56], sparkColour: [1.0, 0.82, 0.50], rim: 0.50, lights: (beat) => {
@@ -148,6 +150,8 @@ export async function buildSeawagon({renderer, song, study = null}) {
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.0, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft); eye.sub(aim).multiplyScalar(back).add(aim);
+    // the tall frame shows less at its sides: at the end it follows the first wagons
+    if (isTall && shot.from === AT.rise) aim.x += 16 * smooth(0, 0.7, share);
     if (shot.rides === undefined) return {eye, aim, fov: shot.fov};
 
     return {eye: train.placeOn(shot.rides, eye.x, eye.y, eye.z), aim: train.placeOn(shot.rides, aim.x, aim.y, aim.z), fov: shot.fov};
@@ -167,8 +171,11 @@ export async function buildSeawagon({renderer, song, study = null}) {
 
     // the train rolls, stands still in the breath, and at the end its way leaves the water
     const place = RIDE_LIST.findLastIndex(([from]) => t >= from), [from, start, pace] = RIDE_LIST[place], isSpiral = t >= AT.above && t < AT.last, climb = smooth(AT.out - 1, AT.rise + 3, t);
-    const rolled = (now) => (now - from) * pace - (place === RIDE_LIST.length - 6 ? 0 : 0), stop = t >= AT.chorus2 && t < AT.solo ? smooth(AT.breath - 3, AT.breath + 0.6, t) : 0, head = start + (stop ? mix(rolled(t), rolled(AT.breath - 1.6), stop) : rolled(t));
-    train.ride(head, {isSpiral, second: stop > 0.99 ? AT.breath : t, lift: (s) => (t < AT.out - 1 || t < AT.out ? 0 : climb * 0.0031 * Math.max(0, s - 22) ** 2)});
+    const rolled = (now) => (now - from) * pace, stop = t >= AT.chorus2 && t < AT.solo ? smooth(AT.breath - 3, AT.breath + 0.6, t) : 0, head = start + (stop ? mix(rolled(t), rolled(AT.breath - 1.6), stop) : rolled(t));
+    train.ride(head, {isSpiral, second: stop > 0.99 ? AT.breath : t, lift: (s) => { const past = Math.max(0, s - 22), bend = Math.min(past, 58); return t < AT.out ? 0 : climb * (0.0026 * bend ** 2 + 0.30 * (past - bend)); }});
+    // the spiral lies where the bank and the trees stand
+    for (const mesh of shoreList) mesh.visible = !isSpiral;
+    for (const mesh of groveList[0].meshList) mesh.visible = !isSpiral && t < AT.out;
     air.pace.value = (0.35 + 0.08 * pace) * (1 - stop);
     const near = carried.wagonAt.value.reduce((best, at) => (Math.hypot(at.x, at.z + 21) < Math.hypot(best.x, best.z + 21) ? at : best));
     air.trainNear.value.set(isSpiral ? 0 : near.x, near.y, isSpiral ? 0 : near.z, isSpiral ? 0.45 : smooth(90, 40, Math.hypot(near.x, near.z + 21)));
@@ -179,7 +186,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
 
     plantLight.bloom.value = t;
     plantList.forEach(({setLevels, pitchList}) => setLevels(pitchList.map((pitch) => song.bandAt(t, pitch))));
-    mangroves.setLevels(mangroves.spotList.map(({seed}) => song.bandAt(t, seed)));
+    for (const {setLevels, spotList} of groveList) setLevels(spotList.map(({seed}) => song.bandAt(t, seed)));
     // petals blow from the roofs over both of them, in the solo and in the last chorus
     petals.set({second: t, much: Math.max(smooth(AT.solo + 1.0, AT.solo + 3.5, t) * (1 - smooth(AT.above - 0.6, AT.above, t)), smooth(AT.last + 0.5, AT.last + 3, t) * (1 - smooth(AT.lavender - 0.4, AT.lavender, t)))});
   }

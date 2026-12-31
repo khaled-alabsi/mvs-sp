@@ -43,7 +43,7 @@ export const AIR = `
       colour += vec3(1.0, 0.95, 0.90) * stars * smoothstep(0.03 + 0.09 * pow(fract(own * 73.0), 3.0), 0.0, length(off * vec2(cos(up_), 1.0))) * step(0.70 - 0.25 * way, own) * (0.35 + 0.65 * fract(own * 41.0)) * (0.75 + 0.25 * sin(time * 1.7 + own * 90.0)) * smoothstep(0.02, 0.20, h);
     }
     // the sun, or a full moon with its dark seas
-    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sunWay)), over = cross(sunWay, side); vec2 on = vec2(dot(w, side), dot(w, over)) / discSize; float disc = smoothstep(1.03, 0.97, length(on)) * step(0.0, dot(w, sunWay)), sea = smoothstep(0.42, 0.62, fbm2(on * 1.5 + 4.0)); vec3 body = discColour * mix(1.0, (0.86 - 0.30 * sea) * (1.0 - 0.14 * dot(on, on)), isMoon); colour = mix(colour, body, disc * fine);
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sunWay)), over = cross(sunWay, side); vec2 on = vec2(dot(w, side), dot(w, over)) / discSize; float disc = smoothstep(1.03, 0.97, length(on)) * step(0.0, dot(w, sunWay)), sea = smoothstep(0.42, 0.62, fbm2(on * 1.5 + 4.0)); vec3 body = discColour * mix(1.0, (0.86 - 0.30 * sea) * (1.0 - 0.14 * dot(on, on)), isMoon); colour = mix(colour, mix(max(body, colour * 1.12), body, isMoon), disc * fine);
     // long still clouds that lie flat over the horizon, and a few high thin ones
     vec2 q = vec2(round_ * 1.4 + time * 0.0022, h * 8.0); float heap = fbm2(q * vec2(1.3, 1.5) + 4.0) * 0.70 + fbm2(q * vec2(4.6, 4.2) + 9.0) * 0.30, cover = smoothstep(0.62 - 0.20 * clouds, 0.78 - 0.20 * clouds, heap) * smoothstep(0.015, 0.09, h) * smoothstep(0.95, 0.30, h), under = clamp(0.5 + 5.0 * (heap - fbm2((q + vec2(0.0, 0.18)) * vec2(1.3, 1.5) + 4.0) * 0.70 - fbm2((q + vec2(0.0, 0.10)) * vec2(4.6, 4.2) + 9.0) * 0.30), 0.0, 1.0);
     colour = mix(colour, mix(cloudColour, cloudColour * 0.70 + sunColour * (0.35 + 0.8 * pow(toSun, 4.0)), under), cover * 0.80);
@@ -85,8 +85,8 @@ export function buildSea(air) {
     vec2 slopeAt(vec2 p, vec2 track) {
       float at = 0.10, away = length(p - cameraPosition.xz), here = swellAt(p); vec2 slope = vec2(swellAt(p + vec2(at, 0.0)) - here, swellAt(p + vec2(0.0, at)) - here) / at;
       // the wheels part the water: short waves that run away from the rails beside the train and a little before it
-      float beside = smoothstep(-4.0, 4.0, trainSpan.y + 5.0 - track.y) * smoothstep(-30.0, 2.0, track.y - trainSpan.x), far = abs(track.x) - 2.2; slope += vec2(0.55, 0.85) * sin(far * 2.6 - time * 4.2 + noise2(p * 0.7) * 3.0) * 0.055 * pace * beside * exp(-max(far, 0.0) * 0.24) * step(-0.8, far);
-      return slope * mix(1.0, 0.35, smoothstep(40.0, 240.0, away)); }`;
+      float beside = smoothstep(-4.0, 4.0, trainSpan.y + 5.0 - track.y) * (spiral > 0.5 ? smoothstep(-2.0, 14.0, track.y - trainSpan.x) : smoothstep(-30.0, 2.0, track.y - trainSpan.x)), far = abs(track.x) - 2.2; slope += vec2(0.55, 0.85) * sin(far * 2.6 - time * 4.2 + noise2(p * 0.7) * 3.0) * 0.055 * pace * beside * exp(-max(far, 0.0) * 0.24) * step(-0.8, far);
+      return slope * mix(1.0, 0.02, smoothstep(10.0, 190.0, away)); }`;
   const under = new THREE.Mesh(shape, new THREE.ShaderMaterial({uniforms: air, side: THREE.DoubleSide, depthTest: false, depthWrite: false, vertexShader: VERTEX, fragmentShader: `${NOISE} ${AIR} ${TRACK} ${SLOPE} varying vec3 vWorld;
     void main() { vec2 slope = slopeAt(vWorld.xz, trackAt(vWorld.xz)); vec3 back = reflect(normalize(vWorld - cameraPosition), normalize(vec3(-slope.x, 1.0, -slope.y))); gl_FragColor = vec4(airAt(normalize(vec3(back.x, abs(back.y), back.z)), 0.85), 1.0); }`}));
   under.renderOrder = -9;
@@ -94,6 +94,8 @@ export function buildSea(air) {
   wipe.renderOrder = -4;
   wipe.onBeforeRender = (renderer) => renderer.clearDepth();
   const skin = new THREE.Mesh(shape, new THREE.ShaderMaterial({uniforms: air, side: THREE.DoubleSide, depthWrite: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: VERTEX, fragmentShader: `${NOISE} ${AIR} ${TRACK} ${SLOPE} uniform float glow; varying vec3 vWorld;
+    // round stones that lie close together: how light one is, and how near its rim
+    vec2 stoneAt(vec2 p) { vec2 cell = floor(p); float near_ = 9.0, next = 9.0, own = 0.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 one = cell + vec2(x, y); float seed = hash2(one), off = length(one + 0.18 + 0.64 * vec2(seed, fract(seed * 57.0)) - p); if (off < near_) { next = near_; near_ = off; own = fract(seed * 13.0); } else next = min(next, off); } return vec2(own, smoothstep(0.02, 0.26, next - near_)); }
     void main() {
       vec2 p = vWorld.xz, track = trackAt(p), slope = slopeAt(p, track); vec3 look = normalize(vWorld - cameraPosition), n = normalize(vec3(-slope.x, 1.0, -slope.y)); float away = length(vWorld - cameraPosition), glance = 0.06 + 0.94 * pow(clamp(1.0 + dot(look, n), 0.0, 1.0), 2.4), near_ = smoothstep(110.0, 20.0, away);
       // the ground as the bent light shows it: sand in small ridges, paler where it is shallow
@@ -101,11 +103,11 @@ export function buildSea(air) {
       vec3 bed = mix(vec3(0.70, 0.62, 0.47), vec3(0.88, 0.81, 0.66), 0.5 * ridge + 0.3 * grain) * mix(1.0, 0.80, near_ * smoothstep(0.62, 0.75, noise2(q * 1.3 + 20.0)));
       // the railway: a bank of small stones, sleepers with weed on them, and two rails worn bright
       float beside = abs(rail.x), stones = smoothstep(4.4, 3.2, beside + 0.8 * noise2(q * 0.9)), sleeper = smoothstep(0.52, 0.44, abs(fract(rail.y / 2.2) - 0.5) * 2.2) * smoothstep(3.05, 2.92, beside), line = smoothstep(0.24, 0.17, abs(beside - 1.9)), shadow = smoothstep(0.55, 0.15, abs(beside - 2.1));
-      bed = mix(bed, mix(vec3(0.24, 0.22, 0.19), vec3(0.50, 0.45, 0.37), hash2(floor(q * 3.2)) * 0.8 + 0.2 * grain), stones * 0.88); bed = mix(bed, mix(vec3(0.17, 0.12, 0.08), vec3(0.24, 0.30, 0.12), smoothstep(0.45, 0.7, noise2(q * 1.7))) * (0.75 + 0.4 * noise2(vec2(rail.x * 2.0, rail.y * 14.0))), sleeper); bed *= 1.0 - 0.45 * shadow * stones; bed = mix(bed, mix(vec3(0.42, 0.24, 0.14), vec3(0.86, 0.70, 0.52), smoothstep(0.10, 0.0, abs(beside - 1.87))), line);
+      vec2 stone = stoneAt(q * 2.6); bed = mix(bed, mix(vec3(0.30, 0.27, 0.23), vec3(0.64, 0.58, 0.48), stone.x * 0.8 + 0.2 * grain) * (0.42 + 0.58 * stone.y), stones * 0.90); bed = mix(bed, mix(vec3(0.21, 0.145, 0.095), vec3(0.20, 0.25, 0.10), 0.7 * smoothstep(0.50, 0.75, noise2(q * 5.0) * 0.6 + noise2(q * 1.7) * 0.4)) * (0.75 + 0.4 * noise2(vec2(rail.x * 2.0, rail.y * 14.0))), sleeper); bed *= 1.0 - 0.45 * shadow * stones; bed = mix(bed, mix(vec3(0.42, 0.24, 0.14), vec3(0.86, 0.70, 0.52), smoothstep(0.10, 0.0, abs(beside - 1.87))), line);
       float web = pow(1.0 - abs(noise2(q * 0.85 + 0.8 * vec2(noise2(q * 0.6 + time * 0.12), noise2(q * 0.6 + 8.0 - time * 0.12))) * 2.0 - 1.0), 4.0) * smoothstep(80.0, 15.0, away);
-      vec3 colour = lightIt(bed, vec3(0.0, 1.0, 0.0), vWorld) * (0.66 + 0.75 * web), water = mix(vec3(0.34, 0.74, 0.70), vec3(0.10, 0.46, 0.54), deep) * (mix(skyLow, skyTop, 0.5) * 0.62 + sunColour * 0.42); colour = mix(colour, water, mix(0.30, 0.74, deep) * (1.0 - 0.5 * stones));
+      vec3 colour = lightIt(bed, vec3(0.0, 1.0, 0.0), vWorld) * (0.66 + 0.75 * web), water = mix(vec3(0.34, 0.74, 0.70), vec3(0.10, 0.46, 0.54), deep) * (mix(skyLow, skyTop, 0.5) * 0.62 + sunColour * 0.42); colour = mix(colour, water, mix(0.30, 0.74, deep) * (1.0 - 0.5 * stones) * (1.0 - 0.35 * spiral)); colour *= 1.0 + spiral * 2.2 * line;
       // at night small lights wake in the water where something moved
-      float woke = pace * smoothstep(-4.0, 4.0, trainSpan.y + 4.0 - track.y) * smoothstep(-70.0, 0.0, track.y - trainSpan.x) * exp(-max(abs(track.x) - 2.0, 0.0) * 0.20); colour += vec3(0.05, 0.42, 0.46) * glow * (0.10 + 0.55 * web + 1.0 * woke * (0.35 + 0.9 * web));
+      float woke = pace * smoothstep(-4.0, 4.0, trainSpan.y + 4.0 - track.y) * (spiral > 0.5 ? smoothstep(-2.0, 14.0, track.y - trainSpan.x) : smoothstep(-70.0, 0.0, track.y - trainSpan.x)) * exp(-max(abs(track.x) - 2.0, 0.0) * 0.20); colour += vec3(0.05, 0.42, 0.46) * glow * (0.10 + 0.32 * web + 1.0 * woke * (0.35 + 0.9 * web));
       // white water at the wheels
       float foam = woke * smoothstep(4.6, 1.8, abs(track.x)) * step(trainSpan.x - 3.0, track.y) * smoothstep(0.50, 0.72, noise2(p * vec2(2.2, 1.6) + time * vec2(0.8, 0.3)) * 0.6 + noise2(p * 5.0 - time * 0.9) * 0.4 + 0.10 * pace); colour = mix(colour, (skyLow * 0.75 + sunColour * 0.35 + lampLight(vWorld + vec3(0.0, 6.0, 0.0)) * 0.6), foam * 0.75);
       vec3 back = reflect(look, n); colour += sunColour * pow(max(dot(back, sunWay), 0.0), 320.0) * 1.6 / max(1.0 - glance, 0.18);

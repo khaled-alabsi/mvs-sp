@@ -7,14 +7,14 @@ import {AIR, NOISE} from "./seawagon-sea.js";
 import {CARRY} from "./seawagon-train.js";
 import {buildRandom} from "./song.js";
 
-const HEADS = 5, PEAS = 9;
+const HEADS = 5, PEAS = 15;
 const chanceOf = (number) => (number * 0.618) % 1;
 const rangeOf = (count, build) => Array.from({length: count}, (_, number) => build(number)).flat();
 
 const KIND_DICT = {
   // Five stiff stalks with broad saw-edged leaves in pairs; on each a ball of small flowers that opens from its edge to its top and goes over from green to its colour
   hydrangea: {
-    sheets: (fine) => [...rangeOf(HEADS, (head) => [{kind: 0, number: head * 200, own: chanceOf(head), rows: 10, cols: 5}, ...rangeOf(fine ? 90 : 46, (flower) => [{kind: 1, number: head * 200 + flower * (fine ? 1 : 90 / 46), own: chanceOf(flower * 3 + 0.2), rows: fine ? 5 : 2, cols: fine ? 24 : 8}]),
+    sheets: (fine) => [...rangeOf(HEADS, (head) => [{kind: 0, number: head * 200, own: chanceOf(head), rows: 10, cols: 5}, ...rangeOf(fine ? 90 : 64, (flower) => [{kind: 1, number: head * 200 + flower * (fine ? 1 : 90 / 64), own: chanceOf(flower * 3 + 0.2), rows: fine ? 5 : 2, cols: fine ? 24 : 12}]),
       ...rangeOf(fine ? 90 : 0, (eye) => [{kind: 3, number: head * 200 + eye, own: 0.5, rows: 2, cols: 4}])]), ...rangeOf(14, (leaf) => [{kind: 2, number: leaf, own: chanceOf(leaf + 0.4), rows: fine ? 30 : 9, cols: fine ? 12 : 4}])],
     place: `
       uniform float wind;
@@ -52,22 +52,22 @@ const KIND_DICT = {
         if (kind < 1.5) { float pair_ = floor(number / 2.0), stem = mod(pair_, 3.0), s = 0.05 + 0.90 * pair_ / 13.0, turn = pair_ * 2.39996 + aOwn.z * 5.0 + (mod(number, 2.0) - 0.5) * 1.5, here = smoothstep(s - 0.02, s + 0.10, grown); vec3 foot = stemAt(stem, s), out_ = normalize(vec3(cos(turn), 0.10, 0.45 + 0.65 * sin(turn))), side = normalize(cross(out_, vec3(0.0, 1.0, 0.0))), up_ = cross(side, out_); vec2 at = arc(1.15, 0.6, u) * (0.105 + 0.03 * own) * here; return foot + up_ * at.x + out_ * (at.y + 0.02 * here) + side * v * 0.042 * here * leafWidth(u, 0.55, 0.5) * 1.8 + up_ * 0.012 * abs(v) * here; }
         if (kind < 2.5) { float stem = mod(number, 3.0), s = 0.12 + 0.11 * number, turn = number * 2.39996 + 1.0, here = smoothstep(s, s + 0.15, grown); vec3 foot = stemAt(stem, s), out_ = normalize(vec3(cos(turn), 0.35, 0.5 + 0.5 * sin(turn))), side = normalize(cross(out_, vec3(0.0, 1.0, 0.0))), up_ = cross(side, out_); float r = 0.026 * (1.0 - u) * smoothstep(0.3, 0.6, u), way = u * 22.0; return foot + (out_ * (0.15 * u + sin(way) * r) + up_ * (0.03 * u + cos(way) * r) + side * 0.02 * u) * here + vec3(cos(a), sin(a), 0.0) * 0.0020 * here; }
         float stalk = floor(number / 10.0 + 0.001), pea = number - stalk * 10.0, s = 0.16 + 0.78 * stalk / ${PEAS.toFixed(1)}, turn = (fract(stalk * 0.618 + aOwn.z) - 0.5) * 2.3, here = smoothstep(s, s + 0.16, grown), sway = wind * 0.012 * sin(time * 1.5 + stalk * 2.0 + aOwn.z * 20.0); vec3 foot = stemAt(mod(stalk, 3.0), s), ahead = normalize(vec3(sin(turn) + sway * 6.0, 0.42, cos(turn)));
-        if (kind < 3.5) return foot + ahead * 0.21 * u * here + vec3(0.0, -0.035 * u * u, 0.0) * here + vec3(cos(a), sin(a), 0.0) * 0.0038 * here;
-        float ripe = clamp(open_ * 1.7 - 0.10 * stalk - 0.12 * pea, 0.0, 1.0), big = 0.165 * here * mix(0.45, 1.0, ripe) * (0.92 + 0.16 * fract(stalk * 0.37 + pea * 0.61)); vec3 seat = foot + ahead * (0.21 - 0.055 * pea) * here + vec3(0.0, -0.035 + 0.02 * pea, 0.0) * here; float look = turn + (pea - 1.0) * 1.05; vec3 out_ = normalize(vec3(sin(look), 0.10 + 0.05 * pea, cos(look))), side = normalize(cross(vec3(0.0, 1.0, 0.0), out_)), up_ = cross(out_, side); vec3 heart = seat + out_ * 0.030 * here;
+        if (kind < 3.5) return foot + ahead * 0.19 * u * here + vec3(0.0, -0.030 * u * u, 0.0) * here + vec3(cos(a), sin(a), 0.0) * 0.0032 * here;
+        float ripe = clamp(open_ * 1.7 - 0.06 * stalk - 0.12 * pea, 0.0, 1.0), big = 0.105 * here * mix(0.45, 1.0, ripe) * (0.92 + 0.16 * fract(stalk * 0.37 + pea * 0.61)); vec3 seat = foot + ahead * (0.19 - 0.055 * pea) * here + vec3(0.0, -0.030 + 0.02 * pea, 0.0) * here; float look = turn + (pea - 1.0) * 1.05; vec3 out_ = normalize(vec3(sin(look), 0.10 + 0.05 * pea, cos(look))), side = normalize(cross(vec3(0.0, 1.0, 0.0), out_)), up_ = cross(out_, side); vec3 heart = seat + out_ * 0.030 * here;
         if (kind > 6.5) return heart + (out_ * (0.10 * u - 0.10) + (side * cos(a) + up_ * sin(a)) * 0.075 * sin(0.4 + 1.5 * u)) * big * 1.3;
         if (kind < 4.5) {
           // the sail stands behind the others, leans back at its top and has a wavy edge with a notch; shut, it lies folded forward over the wings
-          float lean = mix(1.30, -0.20, ripe), bend = mix(0.55, -0.95, ripe), notch = 0.10 * exp(-v * v * 26.0) * smoothstep(0.75, 1.0, u); vec2 at = arc(lean, bend, u * (1.0 - notch)); float wide = 0.80 * leafWidth(u, 0.42, 0.30) * 1.25 * mix(0.55, 1.0, ripe), wave = 0.085 * ripe * sin(v * 8.0 + own * 6.0) * smoothstep(0.35, 1.0, max(abs(v), u)) ; return heart + (up_ * at.x * 1.02 + out_ * (at.y + wave - 0.20 * v * v * mix(-1.2, 1.0, ripe) * u) + side * v * wide) * big;
+          float lean = mix(1.30, 0.10, ripe), bend = mix(0.55, -0.70, ripe), notch = 0.17 * exp(-v * v * 30.0) * smoothstep(0.70, 1.0, u) + 0.30 * v * v * v * v; vec2 at = arc(lean, bend, u * (1.0 - notch)) * 0.94; float wide = 0.80 * sqrt(smoothstep(-0.03, 0.62, u)) * (1.0 - 0.16 * u * u * u) * mix(0.45, 1.0, ripe), wave = 0.13 * ripe * sin(v * 8.0 + own * 6.0) * smoothstep(0.35, 1.0, max(abs(v), u)) ; return heart + (up_ * at.x * 1.02 + out_ * (at.y + wave - 0.20 * v * v * mix(-1.2, 1.0, ripe) * u) + side * v * wide) * big;
         }
-        if (kind < 5.5) { float hand = own * 2.0 - 1.0, lean = mix(0.95, 0.62, ripe); vec2 at = arc(lean, 0.55, u) * 0.72; return heart + (up_ * (at.x * 0.80 - 0.05 + v * 0.20 * leafWidth(u, 0.5, 0.35) * 1.6) + out_ * (at.y + 0.03) + side * hand * (0.045 + 0.20 * u * ripe + 0.11 * (1.0 - v * v) * sin(u * 3.1))) * big; }
-        vec2 at = arc(1.0, -0.8, u) * 0.52; return heart + (up_ * (at.x * 0.8 - 0.06) + out_ * at.y + side * v * 0.085 * sin(u * 2.9 + 0.1) + up_ * 0.10 * abs(v) * sin(u * 3.0)) * big;
+        if (kind < 5.5) { float hand = own * 2.0 - 1.0, lean = mix(0.95, 0.62, ripe); vec2 at = arc(lean + 0.35, 0.45, u) * 0.56; return heart + (up_ * (at.x * 0.80 - 0.05 + v * 0.19 * leafWidth(u, 0.6, 0.35) * 1.6) + out_ * (at.y + 0.03) + side * hand * (0.030 + 0.13 * u * ripe + 0.09 * (1.0 - v * v) * sin(u * 3.1))) * big; }
+        vec2 at = arc(1.0, -0.8, u) * 0.40; return heart + (up_ * (at.x * 0.8 - 0.06) + out_ * at.y + side * v * 0.085 * sin(u * 2.9 + 0.1) + up_ * 0.10 * abs(v) * sin(u * 3.0)) * big;
       }`,
     paint: `
       if (vPart.x < 0.5) { own = mix(vec3(0.20, 0.34, 0.12), vec3(0.46, 0.62, 0.26), u); thin = 0.3; }
       else if (vPart.x < 1.5) { float rib = smoothstep(0.12, 0.03, abs(v)), vein = smoothstep(0.30, 0.08, abs(fract(u * 5.0 + abs(v) * 1.2) - 0.5)) * near_; own = mix(vec3(0.14, 0.30, 0.13), vec3(0.42, 0.58, 0.28), 0.5 * u + 0.4 * own_); own = mix(own, vec3(0.62, 0.74, 0.46), max(rib * 0.5, vein * 0.25)); thin = 0.65; }
       else if (vPart.x < 3.5) { own = vec3(0.44, 0.60, 0.26); thin = 0.4; }
       else if (vPart.x < 4.5) { float vein = smoothstep(0.80, 1.0, abs(sin(v * 17.0 / (0.35 + u)))) * near_, edge = smoothstep(0.55, 1.0, max(abs(v), u)); own = mix(mix(vec3(0.96, 0.94, 0.90), tone, 0.35), tone, smoothstep(0.08, 0.6, u)); own = mix(own, tone * 0.78 + vec3(0.05, 0.0, 0.10), edge * 0.45); own *= 1.0 - 0.16 * vein; own = mix(own, vec3(0.90, 0.92, 0.70), smoothstep(0.16, 0.0, u) * 0.8); thin = 0.95; shine = tone * vLevel * 0.45; }
-      else if (vPart.x < 5.5) { own = mix(vec3(0.97, 0.95, 0.94), tone, 0.28 + 0.34 * u) * (1.0 - 0.10 * near_ * smoothstep(0.8, 1.0, abs(sin(v * 9.0 + u * 5.0)))); thin = 0.85; shine = tone * vLevel * 0.3; }
+      else if (vPart.x < 5.5) { own = mix(vec3(0.99, 0.96, 0.95), tone, 0.10 + 0.24 * u) * (1.0 - 0.10 * near_ * smoothstep(0.8, 1.0, abs(sin(v * 9.0 + u * 5.0)))); thin = 0.85; shine = tone * vLevel * 0.3; }
       else if (vPart.x < 6.5) { own = mix(vec3(0.86, 0.90, 0.66), vec3(0.98, 0.95, 0.92), u); thin = 0.6; }
       else { own = vec3(0.40, 0.56, 0.24); thin = 0.4; }`},
   // A rosette of spoon-shaped leaves; three stalks that fork into flat sprays, whose twigs carry tiny paper cups on their upper side in two rows
@@ -141,14 +141,17 @@ function growMangrove(seed, {high, reach}) {
   boughList.push({pointList: trunk, level: 0, seed: random()});
   // the roots: they leave the trunk at different heights, swing out in an arch and go down into the water; some of them fork
   const addRoot = (from, round, wide, thick, born, level) => {
-    const rise = 0.25 + 0.55 * random(), out = V(Math.cos(round), 0, Math.sin(round)), pointList = Array.from({length: 19}, (_, number) => { const s = number / 18, far = wide * (1 - (1 - s) ** 1.9), down = from.y + rise * Math.sin(s * 2.2) - (from.y + 1.6) * s ** 2.1; return {at: from.clone().addScaledVector(out, far).setY(down).add(V(0.12 * Math.sin(s * 9 + round * 3), 0, 0.12 * Math.cos(s * 8 + round * 5))), thick: thick * (1 - 0.42 * s), born: born + 0.20 * s}; });
+    // `reachOut`: near 1 the root slants all the way, higher it stands steep at its end; `drop`: how late it bends down; `swerve` turns it aside
+    const rise = 0.15 + 0.60 * random(), reachOut = 1.05 + 0.45 * random(), drop = 1.35 + 0.75 * random(), swerve = (random() - 0.5) * 1.1, kink = 0.10 + 0.16 * random();
+    const pointList = Array.from({length: 19}, (_, number) => { const s = number / 18, far = wide * (1 - (1 - s) ** reachOut), way = round + swerve * s, down = from.y + rise * Math.sin(s * 2.2) - (from.y + 1.6) * s ** drop; return {at: V(from.x + Math.cos(way) * far + kink * Math.sin(s * 7 + round * 3) * s, down, from.z + Math.sin(way) * far + kink * Math.cos(s * 6 + round * 5) * s), thick: thick * (1 - 0.45 * s), born: born + 0.20 * s}; });
     boughList.push({pointList, level, seed: random()});
 
     return pointList;
   };
-  for (let root = 0; root < 15; root += 1) {
-    const place = trunk[Math.floor(random() * 6)], round = root * 2.39996 + random() * 0.4, main = addRoot(place.at.clone().add(V(0, -0.1, 0)), round, (0.42 + 0.50 * random()) * high * 0.52, 0.30 - 0.10 * random(), 0.02 + 0.14 * random(), 1);
-    if (random() < 0.75) addRoot(main[7 + Math.floor(random() * 3)].at.clone(), round + (random() - 0.5) * 1.8, high * (0.12 + 0.10 * random()), 0.13, main[8].born, 2);
+  for (let root = 0; root < 17; root += 1) {
+    const share = random(), place = trunk[Math.floor(share * 8)], round = root * 2.39996 + random() * 0.9, main = addRoot(place.at.clone().add(V(0, -0.1, 0)), round, (0.16 + 0.62 * share + 0.16 * random()) * high * 0.56, 0.12 + 0.17 * random(), 0.02 + 0.14 * random(), 1);
+    // most roots fork once, the long ones twice, each time to another side
+    for (let fork = 0; fork < (share > 0.55 ? 2 : random() < 0.7 ? 1 : 0); fork += 1) { const from = main[6 + fork * 4 + Math.floor(random() * 3)]; addRoot(from.at.clone(), round + (fork ? -1 : 1) * (0.5 + 0.7 * random()), high * (0.07 + 0.14 * random()), from.thick * 0.72, from.born, 2); }
   }
   const grow = (from, way, long, thickAt, level, born, lift) => {
     const steps = [0, 18, 11, 6][level], pointList = [], at = from.clone(), heading = way.clone().normalize(), turn = V(0, 0, 0);
