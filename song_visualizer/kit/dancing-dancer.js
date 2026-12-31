@@ -195,6 +195,8 @@ export function buildDancer(parent, {order = 3} = {}) {
 
   return {
     hide() { standing.visible = false; mirrored.visible = false; },
+    // For several that stand behind each other and change places as the camera moves
+    setOrder(value) { standing.renderOrder = value; },
     // `clip` from loadDances and the `second` of it. `x`, `z`: where she stands; `lift`: how high above the floor. `high`: how high the clip's whole frame is in the world,
     // `foot`: the share of the frame below her shoes. `body`: how much of the filmed picture is seen (0 leaves an outline), `rim`: the light on her edges,
     // `ghost`: a copy of light, `sparks`: a body of sparks, `slices`: a body of level laser lines, `scan`: one line in `ghostColour` that lies round her at `scanAt` above the

@@ -1,0 +1,34 @@
+// Plants that are alive: each one is filmed, cut out of its clip like a dancer and set on the ground of a 3D world, where it slowly turns its head and breathes.
+import {buildDancer} from "./dancing-dancer.js";
+import {clamp, mix, smooth} from "./song.js";
+
+const REST = 0.18;          // the share of a way in which a plant rests at each end of its move, before it goes back
+
+// The second of the clip at the time `t`: to and fro between `from` and `to`, one way in `long` seconds, slow at both ends
+export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) {
+  const way = ((t / long + phase * 2) % 2 + 2) % 2, share = way < 1 ? way : 2 - way;
+  return mix(from, to, smooth(REST, 1 - REST, share));
+}
+
+// `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body}]: `clip` is the name of the filmed plant, `high` how
+// high the whole frame of its clip stands in the world, `foot` the share of the frame below its ground. It grows out of the ground at the second `comes` and sinks back at `goes`.
+// Returns {show(t, {eye, left, right, top, body}), hide()}. The furthest one is drawn first, since they all are soft at their edges
+export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
+  const plantList = spotList.filter(({clip}) => dances[clip]).map((spot) => ({spot, picture: buildDancer(parent, {order})}));
+
+  return {
+    count: plantList.length,
+    hide() { for (const {picture} of plantList) picture.hide(); },
+    show(t, {eye, left, right, top, body = 1, rim = 0.5}) {
+      const byDistance = plantList.toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
+      byDistance.forEach(({spot, picture}, place) => {
+        const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = Infinity} = spot;
+        const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));
+        if (grown < 0.004) { picture.hide(); return; }
+        picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, mirror: 0,
+          body: body * (spot.body ?? 1), whole: clamp(grown * 1.6), edge: 14, eye});
+        picture.setOrder(order + place * 0.01);
+      });
+    },
+  };
+}
