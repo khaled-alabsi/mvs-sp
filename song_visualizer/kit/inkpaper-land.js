@@ -1,0 +1,112 @@
+// The land of Ink River: white paper with fibres in it, mountains that a brush draws one behind the other, and a floor of wet paper over which thin ink runs as a river.
+// Everything here is ink on paper: a surface says how much ink lies on it (0 to 1), and `inked` turns that into a colour. `flood` turns the sheet round, white lines on black.
+import * as THREE from "three";
+
+export const FLOOR = 150;                   // how far the wet paper runs
+
+export const NOISE = `
+  float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
+  float fbm2(vec2 p) { return noise2(p) * 0.52 + noise2(p * 2.07 + 3.7) * 0.27 + noise2(p * 4.3 + 9.1) * 0.14 + noise2(p * 8.9 + 1.3) * 0.07; }`;
+
+export const AIR = `
+  uniform vec3 paperColour, nightColour, goldColour, sunColour, sunWay; uniform float time, beat, flood, gold, red, murk, wash;
+  // Thin ink lets the paper through: a little is grey, much is a cool black. At the flood the sheet is black and the drawing is what stays white
+  vec3 inked(float d, vec2 at) {
+    float grain = noise2(at * 7.0) * 0.6 + noise2(at * 23.0) * 0.4; d = max(d, 0.0) * (0.78 + 0.44 * grain);
+    return mix(paperColour * exp(-d * vec3(3.15, 2.95, 2.60)), mix(nightColour, paperColour * 0.90, 1.0 - exp(-d * 2.6)), flood);
+  }
+  vec3 airBase() { return mix(paperColour * 0.985, nightColour * 1.5, flood); }
+  vec3 airAt(vec3 w, float fine) {
+    float h = w.y, round_ = atan(w.x, -w.z); vec2 at = vec2(round_ * 6.0, h * 7.0);
+    // long pale washes, and the fibres of the paper
+    float cloud = smoothstep(0.42, 0.85, fbm2(at * vec2(0.45, 1.1) + vec2(time * 0.010, 0.0))) * smoothstep(0.02, 0.35, h), hair = smoothstep(0.035, 0.0, abs(noise2(at * vec2(3.0, 16.0) + 4.0 * noise2(at * 1.7)) - 0.5)) * step(0.62, noise2(at * 2.3 + 8.0));
+    vec3 colour = inked(cloud * wash * 0.34 + hair * 0.045 * fine + 0.015, at);
+    // the red sun: one wet round stroke, a little uneven at its edge
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sunWay)); vec2 on = vec2(dot(w, side), dot(w, cross(sunWay, side))); float far = length(on) + 0.006 * (noise2(on * 60.0) - 0.5), disc = smoothstep(0.118, 0.112, far) * step(0.0, dot(w, sunWay));
+    colour = mix(colour, sunColour * (0.90 + 0.16 * noise2(on * 22.0) + 0.10 * smoothstep(0.08, 0.118, far)), disc * red);
+    // gold leaf: thin squares with torn edges that settle on the sheet
+    float leaf = 0.0, bright = 0.0;
+    for (int size = 0; size < 3; size++) {
+      float fine_ = 3.0 + 5.5 * float(size) * float(size + 1) * 0.5, lean = 0.5 + float(size) * 0.9; mat2 spin = mat2(cos(lean), sin(lean), -sin(lean), cos(lean)); vec2 cell = spin * at * fine_ * 0.6 + float(size) * 7.3 + 0.30 * noise2(at * 4.0), in_ = abs(fract(cell) - 0.5);
+      float one = hash2(floor(cell)), torn = 0.10 + 0.30 * hash2(floor(cell) + 3.0) * noise2(at * 14.0 + one * 9.0), drift = fbm2(at * 0.7 + 3.0), here = step(max(in_.x, in_.y * 1.3), torn) * step(1.0 - 0.75 * gold * smoothstep(0.34, 0.66, drift), one) * smoothstep(0.0, 0.22, h + 0.1 * one);
+      bright = mix(bright, 0.66 + 0.60 * hash2(floor(cell) + 5.0), here); leaf = max(leaf, here);
+    }
+    return mix(colour, goldColour * bright, leaf * 0.92 * (1.0 - disc * red));
+  }
+  vec3 intoAir(vec3 colour, vec3 world) { float away = max(length(world - cameraPosition) - 9.0, 0.0); return mix(airBase(), colour, exp(-away * murk)); }`;
+
+export function buildAir() {
+  const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value});
+  return {time: number(0), beat: number(0), flood: number(0), gold: number(0), red: number(0), murk: number(0.008), wash: number(0.4), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
+    paperColour: colour(0xfffbf1), nightColour: colour(0x07090d), goldColour: colour(0xe0ac3e), sunColour: colour(0xc8281c)};
+}
+
+export function buildSky(air) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({
+    uniforms: air, side: THREE.BackSide, depthWrite: false,
+    vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }",
+    fragmentShader: `${NOISE} ${AIR} varying vec3 way; void main() { gl_FragColor = vec4(airAt(normalize(way), 1.0), 1.0); }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+
+  return mesh;
+}
+
+// Five rows of mountains, each a round curtain. `air.drawn` counts the rows a brush has drawn: 2.4 means two stand and the third is 40 % of the way round
+export function buildMountains(air) {
+  const ROWS = [[330, 118], [250, 84], [185, 60], [135, 38], [100, 21]];
+  return ROWS.flatMap(([far, high], row) => [1, -1].map((flip) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(far, far, high, 160, 1, true).translate(0, high / 2, 0), new THREE.ShaderMaterial({
+      uniforms: {...air, flip: {value: flip}}, side: THREE.DoubleSide, blending: THREE.CustomBlending, depthWrite: false,          // blended, yet drawn in the order of the solid things: before the plants
+      vertexShader: "uniform float flip; varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position * vec3(1.0, flip, 1.0), 1.0); }",
+      fragmentShader: `${NOISE} ${AIR} uniform float flip, drawn; varying vec3 vWorld;
+        void main() {
+          float round_ = atan(vWorld.x, -vWorld.z), row = ${row.toFixed(1)}, h = vWorld.y / ${high.toFixed(1)}; vec2 at = vec2(abs(round_) < 3.1 ? round_ : 3.1, h);
+          // steep single peaks between long saddles, as a brush sets them
+          float s = round_ * (3.0 + row * 1.3) + row * 17.0, peak = pow(noise2(vec2(s, row)), 2.2) * 0.95 + 0.26 * fbm2(vec2(s * 3.1, row + 4.0)) + 0.05 * noise2(vec2(s * 19.0, 2.0)), ridge = clamp(peak * 0.80 + 0.05, 0.0, 0.97);
+          float under = ridge - h; if (under < 0.0) discard;
+          // the brush goes round from the left; its front is wet and frayed
+          float share = clamp(drawn - row, 0.0, 1.0), front = (round_ / 3.14159 * 0.5 + 0.5) + 0.05 * noise2(vec2(h * 14.0, row)) + 0.02 * noise2(vec2(h * 60.0, row)), here = smoothstep(0.0, 0.03, share * 1.10 - front);
+          // dark along the ridge, creases that run down from it, and mist below
+          float crease = smoothstep(0.55, 0.85, noise2(vec2(s * 9.0 + under * 7.0 * (noise2(vec2(s * 2.0, 7.0)) - 0.5), under * 5.0))), dry = noise2(vec2(s * 40.0, h * 26.0));
+          float d = (0.16 + 0.10 * row) * (0.42 + 1.9 * exp(-under * 26.0) + 0.95 * crease * exp(-under * 5.5) * (0.55 + 0.75 * dry)), mist = smoothstep(0.0, 0.10 + 0.55 * ridge, h) * exp(-under * 2.2);
+          gl_FragColor = vec4(inked(d * 1.35, vec2(s * 3.0, h * 20.0)), here * mist * (flip > 0.0 ? 1.0 : 0.34));
+        }`}));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = (flip < 0 ? -8.9 : -3.9) + row * 0.1;
+
+    return mesh;
+  }));
+}
+
+// Where the middle of the river lies at the depth z, and how the shader asks for it
+export const riverAt = (z) => 5.5 * Math.sin(z * 0.075 + 0.6) + 2.2 * Math.sin(z * 0.19 + 2.0);
+const RIVER = "uniform float run, wide; float riverAt(float z) { return 5.5 * sin(z * 0.075 + 0.6) + 2.2 * sin(z * 0.19 + 2.0); }";
+
+// The floor in two sheets with the mirror images between them. `air.run`: how far the river has come, from the far end (0) to behind the eye (1); `air.wide`: its width
+export function buildFloor(air) {
+  const VERTEX = "varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }", shape = new THREE.CircleGeometry(FLOOR, 96).rotateX(-Math.PI / 2);
+  const under = new THREE.Mesh(shape, new THREE.ShaderMaterial({uniforms: air, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, vertexShader: VERTEX, fragmentShader: `${NOISE} ${AIR} varying vec3 vWorld;
+    void main() { vec3 back = normalize(vWorld - cameraPosition); gl_FragColor = vec4(airAt(vec3(back.x, abs(back.y), back.z), 0.0), smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR * 0.55).toFixed(1)}, length(vWorld.xz))); }`}));
+  under.renderOrder = -9;
+  const wipe = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, depthTest: false}));
+  wipe.renderOrder = -4;
+  wipe.onBeforeRender = (renderer) => renderer.clearDepth();
+  const skin = new THREE.Mesh(shape, new THREE.ShaderMaterial({uniforms: air, transparent: true, depthWrite: false, vertexShader: VERTEX, fragmentShader: `${NOISE} ${AIR} ${RIVER} varying vec3 vWorld;
+    void main() {
+      vec2 p = vWorld.xz; vec3 look = normalize(vWorld - cameraPosition); float away = length(vWorld - cameraPosition), glance = 0.10 + 0.72 * pow(clamp(1.0 + look.y, 0.0, 1.0), 2.4);
+      // the edge bleeds along the fibres, the ink inside draws long threads that move with the stream
+      float bleed = 1.5 * (fbm2(p * 0.55) - 0.5) + 0.55 * (fbm2(p * 2.6 + 5.0) - 0.5), across = p.x - riverAt(p.y) + bleed, half_ = wide * (1.5 + 0.8 * noise2(vec2(p.y * 0.11, 3.0)));
+      float come = smoothstep(0.0, 6.0, run * 170.0 - 110.0 - p.y + 5.0 * noise2(p * 0.7) - 0.06 * across * across), body = smoothstep(half_ + 0.35, half_ - 0.25, abs(across)) * come, halo = smoothstep(half_ + 2.6, half_, abs(across)) * come;
+      float stream = p.y - time * 1.5, thread = fbm2(vec2(across * 2.6 + 1.2 * noise2(vec2(across, stream * 0.30)), stream * 0.22)), rim = smoothstep(0.55, 0.05, abs(abs(across) - half_)) * come;
+      float d = body * (0.34 + 0.85 * smoothstep(0.30, 0.75, thread)) + halo * 0.10 + rim * 0.30, hair = smoothstep(0.03, 0.0, abs(noise2(p * vec2(0.9, 5.0) + 3.0 * noise2(p * 0.6)) - 0.5)) * step(0.6, noise2(p * 0.7 + 8.0)) * exp(-away * 0.05);
+      vec3 colour = inked(d + hair * 0.05 + 0.02, p * 0.8); colour = mix(colour, goldColour * (0.7 + 0.5 * thread), gold * 0.55 * body * smoothstep(0.55, 0.75, thread));
+      gl_FragColor = vec4(intoAir(colour, vWorld), (1.0 - glance * mix(0.78, 0.62, body)) * smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR * 0.55).toFixed(1)}, length(p)));
+    }`}));
+  skin.renderOrder = 1.5;
+  for (const mesh of [under, wipe, skin]) mesh.frustumCulled = false;
+
+  return [under, wipe, skin];
+}
