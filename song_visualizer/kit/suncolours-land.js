@@ -37,12 +37,12 @@ export const AIR = `
   vec3 discAt(vec3 w, vec3 way, vec3 body, vec3 light, float size) {
     float off = length(w - way), up_ = (w.y - way.y) / size, disc = smoothstep(size + 0.0015, size - 0.0015, off);
     // the disc is darker below, where thin bands of haze lie before it
-    float band = smoothstep(0.35, 0.75, noise2(vec2(w.x * 6.0 + time * 0.01, w.y * 90.0))) * smoothstep(0.3, -0.9, up_); return body * disc * (0.78 + 0.22 * up_) * (1.0 - 0.45 * band) + light * (0.34 * exp(-max(off - size, 0.0) * 13.0) + 0.17 * exp(-max(off - size, 0.0) * 3.2));
+    float band = smoothstep(0.35, 0.75, noise2(vec2(w.x * 6.0 + time * 0.01, w.y * 90.0))) * smoothstep(0.3, -0.9, up_); return body * disc * (0.78 + 0.22 * up_) * (1.0 - 0.45 * band) + light * (1.0 - 0.95 * disc) * (0.34 * exp(-max(off - size, 0.0) * 13.0) + 0.15 * exp(-max(off - size, 0.0) * 4.0));
   }
   vec3 airAt(vec3 w, float fine) {
     float h = max(w.y, 0.0), round_ = atan(w.x, -w.z); vec3 low = lowAt(w), colour = mix(low, skyTop, smoothstep(0.0, 0.72, pow(h, 0.74)));
     if (stars > 0.0) { vec2 at = vec2(round_ * 40.0, asin(clamp(w.y, 0.0, 1.0)) * 40.0), cell = floor(at); float own = hash2(cell); vec2 off = fract(at) - 0.5 - 0.6 * (vec2(fract(own * 31.0), fract(own * 57.0)) - 0.5); colour += vec3(1.0, 0.92, 0.86) * stars * smoothstep(0.03 + 0.09 * pow(fract(own * 73.0), 3.0), 0.0, length(off * vec2(cos(asin(clamp(w.y, 0.0, 1.0))), 1.0))) * step(0.74, own) * (0.35 + 0.65 * fract(own * 41.0)) * (0.7 + 0.3 * sin(time * 2.0 + own * 90.0)) * smoothstep(0.05, 0.3, h); }
-    colour += (discAt(w, wayA, bodyA, colA, 0.082) + discAt(w, wayB, bodyB, colB, 0.066)) * fine;
+    colour *= 1.0 - max(smoothstep(0.0835, 0.0805, length(w - wayA)) * step(0.01, bodyA.r), smoothstep(0.0675, 0.0645, length(w - wayB)) * step(0.01, bodyB.r)); colour += (discAt(w, wayA, bodyA, colA, 0.082) + discAt(w, wayB, bodyB * 1.7, colB, 0.066)) * fine;
     // long flat clouds, whose lower edges burn in the colour of the nearer sun
     vec2 q = vec2(round_ * 1.5 + time * 0.0025, h * 9.0); float heap = fbm2(q * vec2(1.6, 1.4) + 4.0) * 0.72 + fbm2(q * vec2(5.0, 4.0) + 9.0) * 0.28, cover = smoothstep(0.50, 0.66, heap + 0.12 * clouds) * smoothstep(0.03, 0.12, h) * smoothstep(0.80, 0.35, h), under = clamp(0.5 + 5.0 * (heap - (fbm2((q + vec2(0.0, 0.16)) * vec2(1.6, 1.4) + 4.0) * 0.72 + fbm2((q + vec2(0.0, 0.10)) * vec2(5.0, 4.0) + 9.0) * 0.28)), 0.0, 1.0);
     vec3 burn = colA * smoothstep(0.75, -0.55, w.x) + colB * smoothstep(-0.75, 0.55, w.x); colour = mix(colour, mix(cloudColour, cloudColour * 0.55 + burn * 0.55 + low * 0.25, under), cover * (0.35 + 0.55 * clouds));
@@ -56,7 +56,7 @@ export const AIR = `
   // the colours in the water. Each comes from its own bank and runs out in folds and threads, as ink runs in water; \`tide\` 0: they keep to the banks, 1: they have met
   vec2 dyeAt(vec2 p, float mid, float half_) {
     vec2 run = p + vec2(0.0, -time * 0.85); vec2 fold = vec2(fbm2(run * 0.060 + 3.0), fbm2(run * 0.060 + 21.0)) - 0.5; vec2 q = run + fold * 17.0; float curl = fbm2(q * vec2(0.17, 0.10) + 7.0) - 0.5, thread = pow(1.0 - abs(2.0 * noise2(q * vec2(0.55, 0.16)) - 1.0), 3.0), s = (p.x - mid) / half_ + curl * 0.95 + (thread - 0.3) * 0.20, reach = mix(-0.75, 0.16, tide);
-    vec2 own = vec2(smoothstep(0.16, -0.16, s - reach), smoothstep(-0.16, 0.16, s + reach)) * (0.55 + 0.45 * smoothstep(0.15, 0.75, fbm2(q * 0.21 + 40.0)) + 0.25 * thread);
+    vec2 own = vec2(smoothstep(0.16, -0.16, s - reach), smoothstep(-0.16, 0.16, s + reach)) * clamp(smoothstep(0.30, 0.58, fbm2(q * vec2(0.13, 0.07) + 40.0) + 0.10 * thread) * 1.05 + 0.12 * thread, 0.0, 1.15);
     if (bloomed > 0.0) {
       // seen from above they lie round the middle as the petals of one flower
       float r = length(p), turn = atan(p.x, -p.y) + 0.16 * sin(r * 0.22 - time * 0.35) + 0.010 * r + time * 0.045, petal = cos(turn * 6.0), edge = 21.0 + 3.5 * abs(cos(turn * 6.0)) + 2.0 * curl, vein = pow(1.0 - abs(2.0 * fract(turn * 6.0 / 3.14159 * 2.5 + 0.02 * r) - 1.0), 6.0), inner = smoothstep(2.0, 6.5, r), ring = smoothstep(0.10, 0.45, abs(petal)) * inner * smoothstep(edge + 1.2, edge - 1.2, r) * (0.62 + 0.30 * smoothstep(0.0, 20.0, r) + 0.26 * vein);
@@ -65,8 +65,8 @@ export const AIR = `
     if (named > 0.0) { vec2 at = vec2((p.x - ${NAME.x.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5, 0.5 - (p.y - ${NAME.z.toFixed(1)}) / ${NAME.deep.toFixed(1)}) + 0.010 * vec2(sin(p.y * 0.8 + time * 0.8), cos(p.x * 0.7 + time * 0.6)); float in_ = at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 ? 0.0 : texture2D(letters, at).a, field = smoothstep(18.0, 13.0, length((p - vec2(${NAME.x.toFixed(1)}, ${NAME.z.toFixed(1)})) * vec2(1.0, 0.95))); own = mix(own, mix(vec2(0.70 + 0.25 * thread, 0.0), vec2(0.0, 1.15), in_), named * field); }
     return clamp(own, 0.0, 1.3);
   }
-  vec3 dyeColour(vec2 dye) { float all_ = dye.x + dye.y; vec3 red = mix(vec3(0.62, 0.15, 0.06), vec3(1.0, 0.36, 0.12), smoothstep(0.4, 1.1, dye.x)), gold = mix(vec3(0.78, 0.44, 0.06), vec3(1.0, 0.80, 0.26), smoothstep(0.4, 1.1, dye.y)); return (red * dye.x + gold * dye.y + vec3(1.0, 0.62, 0.36) * dye.x * dye.y * 0.9) / max(all_, 0.001); }
-  vec3 upLight(vec3 world) { float s = smoothstep(-6.0, 6.0, world.x + 5.0 * sin(world.z * 0.13 + time * 0.2)); return mix(vec3(1.0, 0.36, 0.14), vec3(1.0, 0.76, 0.28), s) * glow * exp(-max(world.y, 0.0) * 0.11) * smoothstep(26.0, 14.0, abs(world.x)); }
+  vec3 dyeColour(vec2 dye) { float all_ = dye.x + dye.y; vec3 red = mix(vec3(0.62, 0.17, 0.07), vec3(1.0, 0.33, 0.12), smoothstep(0.4, 1.1, dye.x)), gold = mix(vec3(0.76, 0.36, 0.05), vec3(1.0, 0.50, 0.08), smoothstep(0.4, 1.1, dye.y)); return (red * dye.x + gold * dye.y + vec3(1.0, 0.44, 0.20) * dye.x * dye.y * 0.9) / max(all_, 0.001); }
+  vec3 upLight(vec3 world) { float s = smoothstep(-6.0, 6.0, world.x + 5.0 * sin(world.z * 0.13 + time * 0.2)); return mix(vec3(1.0, 0.34, 0.14), vec3(1.0, 0.52, 0.16), s) * glow * exp(-max(world.y, 0.0) * 0.11) * smoothstep(26.0, 14.0, abs(world.x)); }
   vec3 lightIt(vec3 own, vec3 n, vec3 world) { return own * (mix(lowAt(n + vec3(0.0, 0.0, 0.001)), skyTop, 0.5 + 0.3 * n.y) * (0.34 + 0.14 * n.y) + vec3(0.030, 0.024, 0.036) + colA * (0.10 + 1.45 * max(dot(n, wayA), 0.0)) + colB * (0.10 + 1.45 * max(dot(n, wayB), 0.0)) + upLight(world) * (0.62 - 0.42 * n.y)); }
   vec3 throughIt(vec3 own, vec3 n, vec3 world) { return own * (colA * (0.10 + 0.85 * max(-dot(n, wayA), 0.0)) + colB * (0.10 + 0.85 * max(-dot(n, wayB), 0.0)) + upLight(world) * 0.35 * max(n.y, 0.0)); }
   vec3 intoAir(vec3 colour, vec3 world) { vec3 to = world - cameraPosition; return clamp(mix(lowAt(to) * 0.92, colour, exp(-length(to) * murk)), 0.0, 4.0); }`;
@@ -118,9 +118,11 @@ export function buildRiver(air) {
       vec2 p = vWorld.xz; float shore = shoreAt(p); if (shore > 0.0) discard;
       vec3 look = normalize(vWorld - cameraPosition); vec2 slope = slopeAt(p); vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y)); float glance = 0.09 + 0.91 * pow(clamp(1.0 + dot(look, n), 0.0, 1.0), 2.1), away = length(vWorld - cameraPosition);
       vec2 plate = plateAt(p * 0.34 + 0.25 * vec2(noise2(p * 0.7), noise2(p * 0.7 + 9.0)) + slope * 1.6); float gap = smoothstep(0.10, 0.02, plate.x) * smoothstep(90.0, 30.0, away); vec3 bed = mix(vec3(0.17, 0.12, 0.11), vec3(0.33, 0.25, 0.21), 0.55 * plate.y + 0.45 * fbm2(p * 1.4)); bed = mix(bed, vec3(0.42, 0.31, 0.20), gap * 0.7);
-      float web = pow(1.0 - abs(noise2(p * 1.5 + slope * 26.0 + vec2(0.0, -time * 0.4)) * 2.0 - 1.0), 5.0); vec3 colour = lightIt(bed, vec3(0.0, 1.0, 0.0), vWorld) * (0.70 + 1.1 * web * smoothstep(60.0, 15.0, away));
-      vec2 dye = dyeAt(p, riverMid(p.y), riverHalf(p.y)); float much = clamp(dye.x + dye.y, 0.0, 1.0); vec3 ink = dyeColour(dye), day = ink * (lowAt(look) * 0.40 + skyTop * 0.22 + 0.44 * (colA + colB)) * (0.72 + 0.55 * web);
-      colour = mix(colour, day, much * 0.88); colour += ink * much * much * glow * (0.62 + 0.55 * web + 0.22 * beat);
+      float web = pow(1.0 - abs(noise2(p * 0.8 + 0.7 * vec2(noise2(p * 0.6 + time * 0.1), noise2(p * 0.6 + 8.0 - time * 0.1)) + vec2(0.0, -time * 0.4)) * 2.0 - 1.0), 4.0) * smoothstep(60.0, 15.0, away); vec3 colour = lightIt(bed, vec3(0.0, 1.0, 0.0), vWorld) * (0.70 + 1.1 * web);
+      // clear water: the deeper it is, the more it is turquoise
+      colour = mix(colour, vec3(0.10, 0.42, 0.42) * (0.22 * (lowA + lowB) + 0.30 * (colA.ggg + colB.ggg) + skyTop * 0.9) * (0.8 + 0.5 * web), 0.62 * smoothstep(0.0, -7.0, shore));
+      vec2 dye = dyeAt(p, riverMid(p.y), riverHalf(p.y)); float much = clamp(dye.x + dye.y, 0.0, 1.0); vec3 ink = dyeColour(dye), day = ink * (lowAt(look) * 0.40 + skyTop * 0.22 + 0.44 * (colA + colB)) * (0.76 + 0.28 * web);
+      colour = mix(colour, day, much * 0.88); colour += ink * much * much * glow * (0.62 + 0.34 * web + 0.22 * beat);
       vec3 back = reflect(look, n); colour += (colA * pow(max(dot(back, wayA), 0.0), 260.0) + colB * pow(max(dot(back, wayB), 0.0), 260.0)) * 1.3;
       gl_FragColor = vec4(intoAir(colour, vWorld), clamp(1.0 - glance * mix(0.96, 0.62 - 0.28 * glow, much), 0.05, 1.0));
     }`}));
@@ -186,7 +188,7 @@ export function buildGrass(air, seed, count = 26000) {
         }`,
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip; varying vec3 vWorld, vNormal_; varying float vUp, vSeed, vLeft;
         void main() {
-          if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_), own = mix(mix(vec3(0.30, 0.25, 0.07), vec3(0.95, 0.76, 0.34), vUp), mix(vec3(0.30, 0.15, 0.07), vec3(0.90, 0.52, 0.26), vUp), vLeft) * (0.75 + 0.5 * vSeed) * mix(0.45, 1.0, vUp);
+          if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_), own = mix(mix(vec3(0.16, 0.27, 0.08), vec3(0.80, 0.76, 0.34), vUp), mix(vec3(0.20, 0.22, 0.12), vec3(0.74, 0.54, 0.38), vUp), vLeft) * (0.75 + 0.5 * vSeed) * mix(0.45, 1.0, vUp);
           gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, normalize(at - cameraPosition) * -1.0, at) * 0.9 * vUp, vWorld), 1.0);
         }`}));
     mesh.frustumCulled = false;
