@@ -19,8 +19,10 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
 const TURN = Math.PI * 2;
 
-// The song's own turns, from its score and its loudness. Four slow beats are 3.25 seconds
-const AT = {verse1: 7.9, near: 17, chorus1: 25.6, drops: 32.8, high: 41.2, verse2: 54.3, roses: 62.5, breath: 69.6, chorus2: 77.7, hazel: 86.2, gate: 97.5, thistles: 105.8, three: 115, solo: 131.1, wheel: 147.9, last: 161, out: 169.5, end: 176.8};
+// The song's own turns, from its sung lines and its loudness. Four slow beats are 3.25 seconds. Sung: "The waterfall stopped" 27.0, "I breathed on a branch" 40.9,
+// "a little sun" 47.4, "Hold it till it glows" 58, "Every flower knows" 64.6 and 119.5, "Just be warm" 73.4, "Feathers of ice" 84.6, "opened up like a tiny hand" 97.8,
+// the choruses 54.8, 109.5 and 157.4. The guitar comes at 132
+const AT = {verse1: 7.9, drops: 17, fall: 26.4, near: 40.2, sun: 48.6, chorus1: 54.4, roses: 63.4, north: 69.6, breath: 76.4, feathers: 83.9, hazel: 97.2, chorus2: 108.9, thistles: 118.8, three: 124.6, solo: 133, wheel: 145.4, last: 157.2, out: 169.5, end: 176.8};
 
 // The colours of the winter, one row for each mood
 const MOODS = {
@@ -33,7 +35,7 @@ const MOODS = {
   violet: {skyTop: [0x0d0626], skyLow: [0x43307a], mistColour: [0x5a4692], auroraColour: [0xb060ff], glow: 1.0, murk: 0.008, stars: 1, aurora: 1.1, sun: 0},
   gold: {skyTop: [0x2c4c84], skyLow: [0xb88470], mistColour: [0x9c7c7e], auroraColour: [0x3ce0a0], glow: 0.55, murk: 0.007, stars: 0, aurora: 0, sun: 0.6},
 };
-const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.near, "deep"], [AT.chorus1 - 1, "deep"], [AT.chorus1 + 4, "white"], [AT.high - 1, "white"], [AT.high + 4, "deep"], [AT.verse2 - 1, "deep"], [AT.verse2 + 4, "north"], [AT.breath - 1.5, "north"], [AT.breath + 1.2, "hush"], [AT.chorus2 - 1, "hush"], [AT.chorus2 + 5, "ember"], [AT.gate - 1, "ember"], [AT.gate + 4, "violet"], [AT.three + 1, "violet"], [AT.three + 6, "deep"], [AT.solo - 1, "deep"], [AT.solo + 3, "north"], [AT.wheel - 1, "north"], [AT.wheel + 3, "ember"], [AT.last - 1, "ember"], [AT.last + 3, "violet"], [AT.out - 2, "violet"], [AT.out + 3.5, "gold"], [200, "gold"]];
+const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.drops, "deep"], [AT.fall - 1, "deep"], [AT.fall + 4, "white"], [AT.near - 1, "white"], [AT.near + 4, "deep"], [AT.roses - 1, "deep"], [AT.roses + 5, "north"], [AT.breath - 1.5, "north"], [AT.breath + 1.2, "hush"], [AT.feathers - 1, "hush"], [AT.feathers + 5, "violet"], [AT.chorus2 - 1, "violet"], [AT.chorus2 + 4, "ember"], [AT.three - 1, "ember"], [AT.three + 4, "deep"], [AT.solo - 1, "deep"], [AT.solo + 3, "north"], [AT.wheel - 1, "north"], [AT.wheel + 3, "ember"], [AT.last - 1, "ember"], [AT.last + 3, "violet"], [AT.out - 2, "violet"], [AT.out + 3.5, "gold"], [200, "gold"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
@@ -48,28 +50,29 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.0, 26.2, "h3-sleeve"], [38.8, 42.0, "h3-bloom"], [52.0, 55.2, "h3-frost"], [71.0, 74.4, "h3-branch"], [74.0, 77.4, "h3-hands"], [94.8, 98.0, "h3-icicle"], [112.4, 115.6, "h3-face"], [159.0, 162.2, "h3-feet"]];
+const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [47.0, 50.2, "h3-iceflower"], [61.8, 65.0, "h3-icicle"], [80.6, 84.0, "h3-hands"], [95.2, 98.4, "h3-frost"], [106.9, 110.1, "h3-branch"], [123.0, 126.2, "h3-face"], [155.4, 158.6, "h3-feet"]];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
 // The parts that belong to a plant alone: she is not in them
-const PLANT_LIST = [["drops", AT.drops, AT.high], ["roses", AT.roses, AT.breath], ["hazel", AT.hazel, AT.gate], ["thistles", AT.thistles, AT.three]];
+const PLANT_LIST = [["drops", AT.drops, AT.fall], ["roses", AT.roses, AT.north], ["hazel", AT.hazel, AT.chorus2], ["thistles", AT.thistles, AT.three]];
 const HAZEL = {x: -16.5, z: -7.5};
 
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 7, 27], [-1, 4, 23]], aim: [[0, 13, -24], [0, 7, -16]], fov: 50},
   {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
-  {from: AT.near, near: [-0.38, -0.04]},
-  {from: AT.chorus1, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
   {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], fov: 40},
-  {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
-  {from: AT.verse2, near: [0.40, 0.04]},
+  {from: AT.fall, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
+  {from: AT.near, near: [-0.38, -0.04]},
+  {from: AT.sun, near: [0.40, 0.04]},
+  {from: AT.chorus1, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
   {from: AT.roses, eye: [[-6.0, 2.7, 8.5], [-9.4, 2.5, 6.0]], aim: [[-16.2, 2.2, 1.5], [-16.4, 2.3, 1.6]], fov: 42},
+  {from: AT.north, near: [-0.34, 0.02]},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
-  {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
+  {from: AT.feathers, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
   {from: AT.hazel, eye: [[-2.5, 2.4, 6.0], [-7.4, 5.2, 1.4]], aim: [[-15.4, 5.0, -7.5], [-15.8, 5.7, -7.5]], fov: 50},
-  {from: AT.gate, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
+  {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
   {from: AT.thistles, eye: [[8.6, 3.1, 1.5], [11.0, 2.9, -2.4]], aim: [[16.4, 3.0, -9.6], [16.8, 3.1, -9.8]], fov: 42},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1, backWide: 0.82},
   {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
@@ -149,26 +152,26 @@ export async function buildIcebloom({renderer, song, study = null}) {
     for (const [name, value] of Object.entries(mood)) { if (air[name].value?.isColor) air[name].value.copy(value); else air[name].value = value; }
     air.time.value = t;
     air.beat.value = beatAt(t);
-    ice.uniforms.frost.value = t < AT.breath + 1 ? stepAt(t, AT.verse1, AT.chorus1 + 6) : t < AT.chorus2 ? 0.16 : 0.16 + 0.84 * stepAt(t, AT.chorus2, AT.chorus2 + 14);
+    ice.uniforms.frost.value = t < AT.breath + 1 ? stepAt(t, AT.verse1, AT.fall + 6) : t < AT.feathers ? 0.16 : 0.16 + 0.84 * stepAt(t, AT.feathers, AT.feathers + 12);
     ice.uniforms.flower.value = smooth(AT.wheel + 1, AT.wheel + 7, t) * (1 - smooth(AT.last - 1.2, AT.last + 0.3, t));
-    // the light climbs inside the fall, sleeps in the quiet part, and stays till the end
-    fall.climb.value = t < AT.breath ? 0 : stepAt(t, AT.chorus2 + 1.5, AT.gate - 1, 58);
+    // the light climbs inside the fall in the second chorus, and stays till the end
+    fall.climb.value = stepAt(t, AT.chorus2 + 0.5, AT.thistles - 0.5, 58);
     fall.name.value = smooth(AT.out + 0.6, AT.out + 3.0, t);
-    quills.grow.value = t < AT.gate - 0.5 ? 0 : stepAt(t, AT.gate - 0.5, AT.gate + 9);
-    quills.gone.value = smooth(AT.three - 2.5, AT.three + 0.5, t);
+    quills.grow.value = t < AT.feathers - 0.5 ? 0 : stepAt(t, AT.feathers - 0.5, AT.feathers + 9);
+    quills.gone.value = smooth(AT.chorus2 - 3.5, AT.chorus2 - 0.5, t);
     for (const mesh of quills.meshList) mesh.visible = quills.grow.value > 0 && quills.gone.value < 1;
     icicles.set((number) => song.bandAt(t, number / 63) * smooth(2, 8, t));
     plantLight.bloom.value = t;
     plantLight.lit.value = 1 - 0.7 * smooth(AT.out - 1, AT.out + 4, t);
     for (const {setLevels, pitchList} of plantList) setLevels(pitchList.map((pitch) => song.bandAt(t, pitch)));
-    const opens = stepAt(t, AT.verse1 + 2, AT.high + 8, 26), warms = stepAt(t, AT.near, AT.verse2, 30), hush = smooth(AT.breath - 0.8, AT.breath + 1, t) * (1 - smooth(AT.chorus2, AT.chorus2 + 6, t));
+    const opens = stepAt(t, AT.verse1 + 2, AT.near + 8, 26), warms = stepAt(t, AT.near, AT.roses, 30), hush = smooth(AT.breath - 0.8, AT.breath + 1, t) * (1 - smooth(AT.feathers, AT.feathers + 6, t));
     flowers.set(({far, seed}, number) => ({open: smooth(0, 6, opens - (far - 14.5) * 1.4 - seed * 7) * (0.90 + 0.10 * Math.sin(t * 0.7 + seed * 40)),
       warm: smooth(0, 5, warms - (far - 14.5) * 1.6 - seed * 8) * (0.72 + 0.28 * Math.sin(t * 0.8 + seed * 50)) * (number === 7 ? 1 : 1 - hush) * (0.35 + 0.75 * Math.min(1.2, air.glow.value))}));
   }
 
   // Snow that falls slowly in large flakes, and warm dust round the flowers
   function drawAirLights(t) {
-    const low = air.skyLow.value, sun = air.sun.value, warm = air.warmColour.value, falls = t < AT.breath + 1 || t > AT.chorus2 ? 1 : 0.35;
+    const low = air.skyLow.value, sun = air.sun.value, warm = air.warmColour.value, falls = t < AT.breath + 1 || t > AT.feathers ? 1 : 0.35;
     for (let number = 0; number < 1500; number += 1) {
       const y = 26 - ((hash(number + 642) * 26 + t * (0.55 + 0.7 * hash(number + 643))) % 26), x = (hash(number + 640) - 0.5) * 62 + Math.sin(t * 0.45 + number) * 0.9, z = (hash(number + 641) - 0.55) * 56 + Math.cos(t * 0.38 + number * 1.3) * 0.7;
       motes.add(x, y, z, -(0.030 + 0.045 * hash(number + 644)), 0.55 + low.r * 0.6 + sun * 0.4, 0.66 + low.g * 0.5 + sun * 0.2, 0.86 + low.b * 0.3, 0.62 * falls * smooth(0, 1, y));
@@ -176,7 +179,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
     for (const [number, {x, y, z, size: wide, seed}] of flowerList.entries()) {
       if (number % 2) continue;
       const rise = (t * 0.35 + seed * 9) % 3.2;
-      motes.add(x + Math.sin(t * 0.6 + seed * 20) * 0.4, y + wide * 1.5 + rise, z, -0.028, warm.r, warm.g, warm.b, air.glow.value * 0.55 * smooth(AT.near, AT.high, t) * smooth(0, 0.5, rise) * (1 - smooth(2, 3.2, rise)));
+      motes.add(x + Math.sin(t * 0.6 + seed * 20) * 0.4, y + wide * 1.5 + rise, z, -0.028, warm.r, warm.g, warm.b, air.glow.value * 0.55 * smooth(AT.near, AT.chorus1, t) * smooth(0, 0.5, rise) * (1 - smooth(2, 3.2, rise)));
     }
   }
 
@@ -189,14 +192,14 @@ export async function buildIcebloom({renderer, song, study = null}) {
     if (plant) facts.view = plant[0];
     if (covers > 0.985 || t < 7 || plant || study === "winter") return;
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
-    if (t < AT.near) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
+    if (t < AT.fall) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
+    else if (t < AT.near) { facts.view = "fall"; dance("frost", AT.fall); }
     else if (t < AT.chorus1) { facts.view = "near"; dance("breathe", AT.near); }
-    else if (t < AT.high) { facts.view = "chorus"; dance("frost", AT.chorus1); }
-    else if (t < AT.verse2) { facts.view = "high"; dance("sink", AT.high); }
-    else if (t < AT.breath) { facts.view = "north"; dance("reach", AT.verse2); }
-    else if (t < AT.chorus2) { facts.view = "hush"; dance("sink", AT.breath,{body: 0.35}, 0.2); }
-    else if (t < AT.gate) { facts.view = "climb"; dance("lift", AT.chorus2,{body: mix(0.5, 1, smooth(AT.chorus2, AT.chorus2 + 4, t))}); }
-    else if (t < AT.three) { facts.view = "quills"; dance("frost", AT.gate); }
+    else if (t < AT.north) { facts.view = "chorus"; dance("sink", AT.chorus1); }
+    else if (t < AT.breath) { facts.view = "north"; dance("reach", AT.north); }
+    else if (t < AT.feathers) { facts.view = "hush"; dance("sink", AT.breath,{body: 0.5}, 0.2); }
+    else if (t < AT.chorus2) { facts.view = "quills"; dance("frost", AT.feathers,{body: mix(0.6, 1, smooth(AT.feathers, AT.feathers + 3, t))}); }
+    else if (t < AT.three) { facts.view = "climb"; dance("lift", AT.chorus2); }
     else if (t < AT.solo - 1) {
       facts.view = "three";
       [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {

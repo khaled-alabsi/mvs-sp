@@ -19,8 +19,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
 const TURN = Math.PI * 2;
 
-// The song's own turns, from its score and its loudness. Four slow beats are 2.7 seconds
-const AT = {verse1: 9.3, lilies: 15.6, near: 22.3, chorus1: 36.7, magnolia: 43.2, high: 50, irises: 59.6, verse2: 66.4, wish: 79, chorus2: 92.1, vines: 101, breath: 108.6, solo: 113.9, three: 129.5, wheel: 139.6, letGo: 146.5, sky: 152.6, morning: 165, end: 175.5};
+// The song's own turns, from its sung lines and its loudness. Four slow beats are 2.7 seconds. "Round white fruit" is sung at 34.1, the choruses at 45.2, 93.3 and
+// 146.7, "I wrote a wish" at 71.4, "it was gone" at 78, "High over roofs" at 82.2, "Morning is coming soon" at 151.9
+const AT = {verse1: 9.3, lilies: 15.6, near: 22.3, bough: 30.2, magnolia: 36.9, chorus1: 44.6, high: 54.6, irises: 61.8, verse2: 70.8, wish: 76.2, chorus2: 92.7, vines: 102, breath: 109.8, solo: 113.9, three: 129.5, wheel: 139.6, letGo: 146.5, sky: 152.6, morning: 165, end: 175.5};
 
 // The colours of the night, one row for each mood
 const MOODS = {
@@ -47,10 +48,10 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.6, 8.0, "h3-bud"], [33.6, 36.9, "h3-moon"], [48.2, 51.4, "h3-feet"], [78.2, 81.8, "h3-hands"], [88.8, 92.3, "h3-roofs"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
+const FILM_LIST = [[4.6, 8.0, "h3-bud"], [33.6, 36.9, "h3-moon"], [60.2, 63.4, "h3-feet"], [74.4, 78.0, "h3-hands"], [89.6, 93.1, "h3-roofs"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
 
 // The parts that belong to a plant alone: she is not in them
-const PLANT_LIST = [["lilies", AT.lilies, AT.near], ["magnolia", AT.magnolia, AT.high], ["irises", AT.irises, AT.verse2], ["vines", AT.vines, AT.breath]];
+const PLANT_LIST = [["lilies", AT.lilies, AT.near], ["magnolia", AT.magnolia, AT.chorus1], ["irises", AT.irises, AT.verse2], ["vines", AT.vines, AT.breath]];
 const MAGNOLIA = {x: -16.5, z: -8};
 
 const ARMS = 6, DANCERS = ARMS + 1, TALL = 7.5, PITCHES = 64, MOST_MOONS = 1500;
@@ -61,12 +62,12 @@ const SHOT_LIST = [
   {from: AT.verse1, eye: [[11, 3.6, 21], [4, 3.6, 17]], aim: [[0, 4.4, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
   {from: AT.lilies, eye: [[7.0, 2.0, 7.5], [8.8, 2.4, 5.4]], aim: [[16.5, 2.2, -1.5], [16.5, 2.0, -1.0]], fov: 44},
   {from: AT.near, near: [-0.40, -0.04]},
-  {from: AT.chorus1, eye: [[-15, 6, 16], [-5, 5, 20]], aim: [[0, 4.8, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
+  {from: AT.bough, near: [0.42, 0.10]},
   {from: AT.magnolia, eye: [[-3.5, 2.4, 6.0], [-8.0, 6.4, 1.5]], aim: [[-15.8, 5.6, -8], [-15.6, 7.6, -7.5]], fov: 48},
+  {from: AT.chorus1, eye: [[-15, 6, 16], [-5, 5, 20]], aim: [[0, 4.8, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.6, 0]], fov: 46, back: 0.85},
   {from: AT.irises, eye: [[-5.0, 2.6, 9.0], [-8.6, 2.4, 6.6]], aim: [[-15.5, 2.0, 2.5], [-15.5, 2.0, 3.0]], fov: 44},
-  {from: AT.verse2, near: [0.42, 0.10]},
-  {from: AT.verse2 + 6.4, near: [-0.34, -0.02]},
+  {from: AT.verse2, near: [-0.34, -0.02]},
   {from: AT.wish, eye: [[4, 6, 21], [0, 31, 2]], aim: [[0, 5.5, -4], [6, -2, -60]], fov: 52},
   {from: AT.chorus2, eye: [[-5, 3.6, 21], [4, 4.0, 22]], aim: [[0, 6.6, -3], [0, 6.8, -3]], fov: 50},
   {from: AT.vines, eye: [[18.8, 6.0, 5.5], [17.4, 5.4, 2.4]], aim: [[14.0, 4.2, -7], [14.4, 4.6, -7]], fov: 46},
@@ -242,10 +243,10 @@ export async function buildPapermoon({renderer, song, study = null}) {
     if (covers > 0.985 || t < 8 || plant || study === "hill") return;
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.near) { facts.view = "first"; dance("round", 8, {body: mix(0.25, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
-    else if (t < AT.chorus1) { facts.view = "near"; dance("near", AT.near); }
+    else if (t < AT.chorus1) { facts.view = "near"; dance(t < AT.bough ? "near" : "turnround", t < AT.bough ? AT.near : AT.bough); }
     else if (t < AT.high) { facts.view = "chorus"; dance("twirl", AT.chorus1); }
     else if (t < AT.verse2) { facts.view = "high"; dance("round", AT.high); }
-    else if (t < AT.wish) { facts.view = "violet"; dance(t < AT.verse2 + 6.4 ? "turnround" : "whirl", AT.verse2 + (t < AT.verse2 + 6.4 ? 0 : 6.4)); }
+    else if (t < AT.wish) { facts.view = "violet"; dance("whirl", AT.verse2); }
     else if (t < AT.chorus2) { facts.view = "wish"; dance("pick", AT.wish); }
     else if (t < AT.breath) { facts.view = "gate"; dance("twirl", AT.chorus2); }
     else if (t < AT.solo - 1) { facts.view = "hush"; dance("still", AT.breath,{body: 0.35}, 0.2); }
