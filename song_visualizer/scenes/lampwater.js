@@ -54,6 +54,8 @@ const FILM_LIST = [[1.6, 4.9, "h3-bowl"], [13.4, 16.7, "h3-weeds"], [38.6, 41.8,
 const DANCERS = 9, TALL = 7.5, RISING = 230, MOST_LANTERNS = RISING + 64;
 // The drowned tree, and the lily that opens first
 const TREE = {x: 15, z: -12, turn: 0.6}, FIRST_LILY = {x: 6.4, z: 9.6};
+// No lily lies here, each as x, z and how wide: the trunk, the way of the first shot, the way over the lilies, and where she dances behind the tree
+const KEPT_FREE = [[TREE.x, TREE.z, 1.6], [9.4, 17.4, 2.2], [8.7, 15.5, 2.0], [8.0, 13.2, 1.5], [-15.5, 15.5, 1.8], [-12.5, 14.2, 1.6], [-9.5, 12.6, 1.6], [-6, -10, 1.6]];
 
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
@@ -64,7 +66,7 @@ const SHOT_LIST = [
   {from: AT.verse1, eye: [[-6, 3.6, 17], [1, 4.4, 15]], aim: [[0, 4.4, 0], [0, 4.4, 0]], fov: 44, back: 1.0},
   {from: AT.calm, near: [0.40, 0.06]},
   // low over the lilies while they open one after the other
-  {from: AT.lilies, eye: [[-15.5, 2.0, 15.5], [-9.5, 1.5, 13.0]], aim: [[-9.5, 0.6, 5.5], [-3.6, 1.1, 2.0]], fov: 44},
+  {from: AT.lilies, eye: [[-15.5, 2.0, 15.5], [-9.5, 1.5, 13.0]], aim: [[-9.5, 0.9, 5.5], [-3.6, 2.3, 2.0]], fov: 47},
   {from: AT.dive},
   {from: AT.breath, eye: [[0, 3, 30], [0, 3, 28]], aim: [[0, 3, 0], [0, 3, 0]], fov: 44},
   {from: AT.verse2, eye: [[-14, 4.6, 19], [-6, 5.4, 17]], aim: [[0, 2.8, 0], [0, 2.8, 0]], fov: 44, back: 0.9},
@@ -120,8 +122,8 @@ export async function buildLampwater({renderer, song, study = null}) {
   // they lie in six patches round her stage, with none where the diving eye looks up at her; the ones in the camera's way over them open while it comes by
   for (let number = 0; number < 900 && lilyList.length < 150; number += 1) {
     const patch = number % 6, way = [2.62, 3.9, 0.62, 5.35, 3.2, 4.65][patch] + (hash(number + 310) - 0.5) * 0.62, far = 9.2 + 17 * hash(number + 320) ** 1.5, x = Math.sin(way) * far, z = Math.cos(way) * far, pad = 0.75 + 1.25 * hash(number + 330) ** 2;
-    if (!isFree(x, z, pad) || Math.hypot(x - TREE.x, z - TREE.z) < 2.6) continue;
-    lilyList.push({x, z, size: hash(number + 340) < 0.62 ? 0.80 + 0.45 * hash(number + 350) : 0, pad, turn: hash(number + 360) * TURN, born: AT.lilies - 2 + 7 * hash(number + 370), seed: hash(number + 380), tone: hash(number + 390)});
+    if (!isFree(x, z, pad) || KEPT_FREE.some(([freeX, freeZ, wide]) => Math.hypot(x - freeX, z - freeZ) < wide + pad)) continue;
+    lilyList.push({x, z, size: hash(number + 340) < 0.62 ? 0.80 + 0.45 * hash(number + 350) : 0, pad, turn: hash(number + 360) * TURN, born: x < -3 && z > 3 ? AT.lilies - 3 + 3.2 * hash(number + 370) : AT.lilies - 2 + 7 * hash(number + 370), seed: hash(number + 380), tone: hash(number + 390)});
   }
   const lilyLight = buildLilyLight(), lilyMeshes = [], isNearLily = ({x, z}) => Math.hypot(x, z) < 19;
   for (const [detail, list] of [["near", lilyList.filter(isNearLily)], ["middle", lilyList.filter((one) => !isNearLily(one))]]) for (const isMirrored of [false, true]) lilyMeshes.push({mesh: buildLilies(air, detail, list, lilyLight, {isMirrored}), list, isMirrored});
