@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -44,7 +45,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[6.4, 9.8, "h3-ear"], [30.7, AT.shadow, "h3-hand"], [65.0, AT.play, "h3-bee"], [86.8, AT.eye, "h3-face"], [119.3, AT.solo, "h3-acorn"], [166.4, AT.out, "h3-poppy"]];
+const FILM_LIST = [[6.4, 9.8, "h3-ear"], [29.8, AT.shadow, "h3-secret"], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand"], [65.0, AT.play, "h3-bee"], [86.8, AT.eye, "h3-face"], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn"], [166.4, AT.out, "h3-poppy"]];
+
+// The plants that are alive stand in the wheat behind her, one on each bank. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-ear", aside: [-10.4, -6.2], z: -10.5, high: 16, long: 8, phase: 0.2, comes: 12.5},
+  {clip: "h3-alone-thistle", aside: [10.8, 6.6], z: -11.5, high: 15, long: 9, phase: 0.65, comes: 46.5},
+];
 
 const DANCERS = 3, TALL = 7.5, PITCHES = 64;
 
@@ -88,7 +95,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     const list = [];
     for (let number = 0; number < 900 && list.length < most; number += 1) {
       const {x, y, z, ...more} = findSpot(number * 7 + first);
-      if (standList.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
+      if (LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 4.2) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
       list.push({x, y: y - 0.05, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
       standList.push({x, z});
     }
@@ -151,11 +158,14 @@ export async function buildWheatwhales({renderer, song, study = null}) {
 
   let shade = 0;
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 10.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.38, 0.26], [0.18, 0.24, 0.28]], seamColour: [1.0, 0.86, 0.58], sparkColour: [1.0, 0.82, 0.40], rim: 0.55, lights: (beat) => {
-      // the sun stands behind her; under a whale only the blue of the sky is left on her
-      const low = air.skyLow.value, sun = air.sunColour.value, bright = (1 - 0.7 * air.clouds.value) * (1 - 0.80 * shade);
-      return {left: [0.36 + low.r * 0.34, 0.36 + low.g * 0.34, 0.38 + low.b * 0.34], right: [0.30 + sun.r * bright * (0.60 + beat * 0.08), 0.29 + sun.g * bright * (0.56 + beat * 0.07), 0.28 + sun.b * bright * (0.52 + beat * 0.05)], top: [0.20 + low.r * 0.24, 0.20 + low.g * 0.24, 0.21 + low.b * 0.25]};
-    }});
+    reach: 10.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.38, 0.26], [0.18, 0.24, 0.28]], seamColour: [1.0, 0.86, 0.58], sparkColour: [1.0, 0.82, 0.40], rim: 0.55, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: fieldAt}));
+
+  // The light on her and on the living plants. The sun stands behind them; under a whale only the blue of the sky is left
+  function findLights(beat) {
+    const low = air.skyLow.value, sun = air.sunColour.value, bright = (1 - 0.7 * air.clouds.value) * (1 - 0.80 * shade);
+    return {left: [0.36 + low.r * 0.34, 0.36 + low.g * 0.34, 0.38 + low.b * 0.34], right: [0.30 + sun.r * bright * (0.60 + beat * 0.08), 0.29 + sun.g * bright * (0.56 + beat * 0.07), 0.28 + sun.b * bright * (0.52 + beat * 0.05)], top: [0.20 + low.r * 0.24, 0.20 + low.g * 0.24, 0.21 + low.b * 0.25]};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -226,9 +236,11 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     dreamStage.answerWater(t, {strength: t < AT.first ? 0 : t >= AT.wheel + 2 && t < AT.last ? 0.3 : 0.7});
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
     shade = shadeOn(0, 4, 0);
+    if (!(t > AT.wheel + 1 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const spark = tint.setHSL(0.10 + 0.06 * Math.sin(t * 0.3), 0.85, 0.62), dance = (move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
     if (t < AT.verse1) { facts.view = "first"; dance("field", AT.first, {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
     else if (t < AT.shadow) { facts.view = "near"; dance("near", AT.verse1, {}, 0.4); }

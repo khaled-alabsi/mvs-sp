@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -41,7 +42,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[10.9, AT.first, "h3-crack"], [28.1, AT.colours, "h3-wing"], [49.0, AT.lamps, "h3-drop"], [71.9, AT.verse2, "h3-face"], [103.7, AT.fans, "h3-leaf"], [119.7, 123.0, "h3-hand"]];
+const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [71.9, AT.verse2, "h3-face"], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf"], [119.7, 123.0, "h3-hand"]];
+
+// The plants that are alive stand in the meadow behind her, between the windows. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-beads", aside: [13.6, 6.2], z: -11.4, high: 13, long: 8, phase: 0.3, comes: 15.5},
+  {clip: "h3-alone-wings", aside: [-13.4, -6.2], z: -11.8, high: 14.5, long: 9, phase: 0.7, comes: 42.4},
+];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
@@ -90,7 +97,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     const list = [];
     for (let number = 0; number < 900 && list.length < most; number += 1) {
       const {x, z, ...more} = findSpot(number * 7 + first);
-      if (Math.hypot(x, z) < FLOOR + 0.6 || standList.some((one) => Math.hypot(one.x - x, one.z - z) < Math.max(room, one.room))) continue;
+      if (Math.hypot(x, z) < FLOOR + 0.6 || LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 4.2) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < Math.max(room, one.room))) continue;
       list.push({x, y: meadowAt(x, z) - 0.03, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
       standList.push({x, z, room});
     }
@@ -166,11 +173,14 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
 
   let warm = [1, 1, 1];
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: FLOOR - 0.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.40, 0.34], [0.20, 0.22, 0.26]], seamColour: [0.9, 0.85, 0.7], sparkColour: [1.0, 0.85, 0.45], rim: 0.55, lights: (beat) => {
-      // the colours of the window that stands between her and the sun lie on her, stronger on the side of the sun
-      const low = air.skyLow.value, sun = air.sunColour.value, bright = 1 - 0.75 * air.clouds.value;
-      return {left: [0.34 + low.r * 0.34, 0.34 + low.g * 0.34, 0.36 + low.b * 0.34], right: [0.30 + warm[0] * sun.r * bright * (0.62 + beat * 0.10), 0.29 + warm[1] * sun.g * bright * (0.58 + beat * 0.08), 0.28 + warm[2] * sun.b * bright * (0.58 + beat * 0.06)], top: [0.20 + low.r * 0.24, 0.20 + low.g * 0.24, 0.20 + low.b * 0.24]};
-    }});
+    reach: FLOOR - 0.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.40, 0.34], [0.20, 0.22, 0.26]], seamColour: [0.9, 0.85, 0.7], sparkColour: [1.0, 0.85, 0.45], rim: 0.55, lights: (beat) => findLights(beat, warm)});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}));
+
+  // The light on her and on the living plants. The colours of the window that stands between her and the sun lie on her, stronger on the side of the sun
+  function findLights(beat, thrown = [1, 1, 1]) {
+    const low = air.skyLow.value, sun = air.sunColour.value, bright = 1 - 0.75 * air.clouds.value;
+    return {left: [0.34 + low.r * 0.34, 0.34 + low.g * 0.34, 0.36 + low.b * 0.34], right: [0.30 + thrown[0] * sun.r * bright * (0.62 + beat * 0.10), 0.29 + thrown[1] * sun.g * bright * (0.58 + beat * 0.08), 0.28 + thrown[2] * sun.b * bright * (0.58 + beat * 0.06)], top: [0.20 + low.r * 0.24, 0.20 + low.g * 0.24, 0.20 + low.b * 0.24]};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -232,6 +242,8 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     dreamStage.answerWater(t, {strength: t < AT.first ? 0 : t >= AT.wheel + 2 && t < AT.last ? 0.15 : 0.6});
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     if (drawn) facts.view = drawn[0];
+    living.hide();
+    if (covers < 0.985 && study !== "land" && !(t > AT.wheel + 1 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
     const spark = tint.setHSL((t * 0.03) % 1, 0.75, 0.62), dance = (move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
