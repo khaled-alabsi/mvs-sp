@@ -38,7 +38,7 @@ const MOOD_LIST = [[0, "silver"], [AT.near, "silver"], [AT.chorus1 + 3, "blue"],
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
-  round: {clip: "eva-round", from: 0.1, to: 3.8, beats: 13, isBack: true},
+  round: {clip: "eva-round", from: 1.2, to: 4.3, beats: 12, isBack: true},
   twirl: {clip: "eva-twirl", from: 0.1, to: 4.9, beats: 15, isBack: true},
   pick: {clip: "eva-pick", from: 0.1, to: 4.9, beats: 17, isBack: true},
   whirl: {clip: "eva-whirl", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},

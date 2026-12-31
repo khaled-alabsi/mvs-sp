@@ -1,2 +1,6 @@
-// find_dance_hands.py writes this file new when the film's own dances are filmed
-export const HAND_DICT = {};
+// Written by media-vibe-studio's scripts/song-videos/find_dance_hands.py: where the dancer's hands are in each filmed dance, for sparks that trail behind them.
+// Eight times a second of a clip where her left and her right hand end, [left x, left y, right x, right y], null for a hand nobody sees,
+// in shares of the clip's frame, x from its left edge and y from its lower edge
+export const HAND_DICT = {
+  "eva-round": [[0.244, 0.477, 0.718, 0.482], [0.245, 0.475, 0.717, 0.479], [0.222, 0.473, 0.737, 0.483], [0.136, 0.484, 0.824, 0.502], [0.047, 0.535, 0.925, 0.534], [null, null, 0.983, 0.56], [null, null, 0.984, 0.545], [0.016, 0.475, 0.984, 0.541], [0.028, 0.54, null, null], [0.07, 0.574, null, null], [0.187, 0.577, null, null], [null, null, null, null], [null, null, null, null], [0.04, 0.472, 0.82, 0.517], [0.122, 0.445, 0.82, 0.466], [0.205, 0.429, 0.769, 0.433], [0.247, 0.425, 0.779, 0.43], [null, null, 0.778, 0.428], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null]],
+};
