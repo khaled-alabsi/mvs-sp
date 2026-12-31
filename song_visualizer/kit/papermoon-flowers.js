@@ -21,13 +21,13 @@ const KIND_DICT = {
         if (kind < 2.5) {
           // leaves shaped like a heart, on thin stalks round the vine
           float s = 0.06 + 0.88 * number / ${(HEARTS - 1).toFixed(1)}, ripe = smoothstep(s, s + 0.16, grown * 1.18), turn = number * 2.399 + aOwn.z * 9.0, big = (0.115 + 0.05 * own) * ripe * (1.0 - 0.35 * s);
-          vec3 out_ = vec3(cos(turn), 0.0, abs(sin(turn)) * 0.9 + 0.1), side = normalize(vec3(-out_.z, 0.0, out_.x)); out_ = normalize(out_); vec3 foot = vineAt(s) + out_ * 0.055 * ripe + vec3(0.0, 0.015, 0.0);
+          vec3 out_ = vec3(cos(turn), 0.0, -abs(sin(turn)) * 0.55 - 0.08), side = normalize(vec3(-out_.z, 0.0, out_.x)); out_ = normalize(out_); vec3 foot = vineAt(s) + out_ * 0.055 * ripe + vec3(0.0, 0.015, 0.0);
           float wide = 0.62 * pow(max(sin(3.14159 * pow(u, 0.62)), 0.0), 0.75), nod = 0.55 + 0.25 * own + 0.05 * sin(time * 0.9 + number); float back = -0.17 * smoothstep(0.30, 0.0, u) * smoothstep(0.15, 0.7, abs(v));
           vec3 way = normalize(out_ * cos(nod) - vec3(0.0, sin(nod), 0.0)), up_ = cross(side, way); return foot + (way * (u + back - 0.10 * u * u) + side * v * wide + up_ * (0.20 * abs(v) * wide - 0.22 * u * u + 0.03 * sin(v * 9.0 + u * 7.0) * u)) * big;
         }
         // the flowers, one side of the vine after the other, all turned to the eye
         float share = number / ${(MOONS - 1).toFixed(1)}, s = 0.24 + 0.72 * share, ripe = clamp(open_ * 1.9 - share * 0.75 - own * 0.15, 0.0, 1.0), big = mix(0.112, 0.075, share) * (0.90 + 0.2 * own) * smoothstep(s, s + 0.14, grown * 1.14), row = mod(number, 2.0) * 2.0 - 1.0;
-        vec3 face = normalize(vec3(row * 0.55 + 0.3 * (own - 0.5), 0.10 + 0.25 * (own - 0.5) + 0.03 * sin(time * 0.8 + number), 1.0)), first = normalize(cross(vec3(0.0, 1.0, 0.0), face)), second = cross(face, first), foot = vineAt(s) + vec3(row * 0.035, 0.0, 0.01);
+        vec3 face = normalize(vec3(row * 0.55 + 0.3 * (own - 0.5), 0.10 + 0.25 * (own - 0.5) + 0.03 * sin(time * 0.8 + number), 1.0)), first = normalize(cross(vec3(0.0, 1.0, 0.0), face)), second = cross(face, first), foot = vineAt(s) + vec3(row * 0.035, 0.0, 0.035);
         if (kind > 3.5) { float polar = u * 3.14159; return foot + (face * (1.02 + 0.10 * (1.0 - cos(polar))) + (first * cos(a) + second * sin(a)) * 0.045 * sin(polar)) * big * smoothstep(0.3, 0.8, ripe); }
         float w = clamp((u - 0.42) / 0.58, 0.0, 1.0), tube = clamp(u / 0.42, 0.0, 1.0), ray = pow(abs(cos(a * 2.5)), 6.0), wave = 0.030 * sin(a * 10.0 + own * 9.0) * w * w;
         // shut, the sheet lies in five folds round its axis and is twisted; open, it is a flat round moon whose rim bends back a little
@@ -62,13 +62,13 @@ const KIND_DICT = {
         if (kind > 4.5) return mix(top, foot, u) + (normalize(cross(axis, vec3(0.0, 1.0, 0.01))) * cos(a) + axis.yzx * sin(a)) * 0.005 * (1.0 + 0.6 * u);
         vec3 first = normalize(cross(axis, vec3(0.0, 1.0, 0.01))), second = cross(axis, first); float angle = petal / 6.0 * 6.283 + 0.5236; vec3 way = first * cos(angle) + second * sin(angle), side = cross(axis, way);
         if (kind < 2.5) {
-          float lean = mix(0.04, 0.42 + 0.15 * own, ripe), bend = mix(0.05, 3.5 + 0.7 * own, ripe * ripe); vec2 at = arc(lean, bend, u) * mix(0.80, 1.05, own); float t = lean + bend * u; vec3 inner = axis * sin(t) - way * cos(t);
+          float lean = mix(0.04, 0.42 + 0.15 * own, ripe), bend = mix(0.05, 2.25 + 0.65 * own, ripe * ripe) * mix(1.0, 0.55 + 0.75 * u, ripe); vec2 at = arc(lean, bend, u) * mix(1.00, 1.30, own); float t = lean + bend * u; vec3 inner = axis * sin(t) - way * cos(t);
           float wide = 0.060 * leafWidth(u, 0.35, 0.40) * 1.45, ripple = 0.020 * sin(u * 34.0 + own * 9.0 + v * 1.2) * abs(v) * ripe * smoothstep(0.05, 0.3, u);
           return foot + (axis * at.x + way * at.y + side * v * wide + inner * (ripple + 0.35 * v * v * wide)) * big;
         }
         // the threads leave along the axis and rise in a wide arch, longer than the petals
         float reach = (1.55 + 0.35 * own) * mix(0.35, 1.0, ripe), s = kind < 3.5 ? u : 1.0; vec3 at = axis * reach * s * (1.0 - 0.12 * s) + way * 0.26 * s * ripe + vec3(0.0, 0.62 * s * s * ripe + 0.02 * sin(time * 1.3 + number) * s, 0.0);
-        if (kind < 3.5) return foot + (at + side * v * 0.0095) * big;
+        if (kind < 3.5) return foot + (at + side * v * mix(0.0065, 0.0030, u)) * big;
         float polar = u * 3.14159; return foot + (at + side * -cos(polar) * 0.075 + (way * cos(a) + vec3(0.0, 1.0, 0.0) * sin(a)) * sin(polar) * 0.022) * big;
       }`,
     paint: `
@@ -95,7 +95,8 @@ const KIND_DICT = {
         vec3 hook = stemAt(s), foot = hook + vec3(side_ * 0.115, 0.075, 0.02) * abs(side_) * grown; if (kind > 2.5) { vec3 at = mix(hook, foot + vec3(0.0, 0.01, 0.0), u); at.x -= side_ * 0.03 * sin(u * 3.14159) * -1.0; return at + vec3(cos(a), 0.0, sin(a)) * mix(0.008, 0.017, smoothstep(0.3, 1.0, u)); }
         vec3 axis = normalize(vec3(side_ * 0.30, 1.0, 0.08)), first = normalize(cross(axis, vec3(0.0, 0.0, 1.0))), second = cross(axis, first); foot += axis * 0.012;
         // 0 to 2 hang, 3 to 5 stand, 6 to 8 are the short arches over the beard
-        float group = floor(petal / 3.0 + 0.01), one = petal - group * 3.0, angle = one * 2.0944 + 1.571 + (group > 0.5 && group < 1.5 ? 1.0472 : 0.0) + aOwn.z * 0.5; vec3 way = first * cos(angle) + second * sin(angle), side = cross(axis, way);
+        u = 1.0 - pow(1.0 - u, 1.7);          // more points near the tip, so that its edge is round
+        float group = floor(petal / 3.0 + 0.01), one = petal - group * 3.0, angle = one * 2.0944 - 1.571 + (group > 0.5 && group < 1.5 ? 1.0472 : 0.0) + aOwn.z * 0.5; vec3 way = first * cos(angle) + second * sin(angle), side = cross(axis, way);
         float lean, bend, long_, wide, cup, frill;
         if (group < 0.5) { lean = mix(0.10, 0.95, ripe); bend = mix(-0.10, 2.35 + 0.25 * own, ripe); long_ = 1.28; wide = 0.50 * (0.42 * exp(-pow((u - 0.12) * 5.0, 2.0)) + 1.55 * leafWidth(u, 1.35, 0.30)); cup = -0.34; frill = 0.085; }
         else if (group < 1.5) { lean = mix(0.12, 0.88, ripe); bend = mix(-0.20, -1.55, ripe); long_ = 1.12; wide = 0.50 * (0.30 * exp(-pow((u - 0.10) * 5.0, 2.0)) + 1.62 * leafWidth(u, 1.05, 0.30)); cup = 0.62; frill = 0.070; }
@@ -126,10 +127,11 @@ const KIND_DICT = {
         float kind = aPart.x, own = aPart.y, number = position.z, a = v * 3.14159, nod = 0.25 * (fract(aOwn.z * 17.0) - 0.5) + 0.03 * sin(time * 0.8 + aOwn.z * 40.0); vec3 axis = normalize(vec3(nod, 1.0, 0.20 * (fract(aOwn.z * 31.0) - 0.5))), first = normalize(cross(axis, vec3(0.0, 0.0, 1.0))), second = cross(axis, first);
         if (kind < 0.5) return axis * (u * 0.20 - 0.10) + (first * cos(a) + second * sin(a)) * 0.075 * sqrt(max(1.0 - u * u * 0.8, 0.0)) * smoothstep(-0.1, 0.3, u) * grown;
         if (kind > 1.5) return axis * (0.08 + u * 0.36) + (first * cos(a) + second * sin(a)) * 0.055 * sin(3.14159 * min(u * 0.85 + 0.15, 1.0)) * grown;
+        u = 1.0 - pow(1.0 - u, 1.8);
         float ring = floor(number / 3.0 + 0.01) / 2.0, turn = number * 2.0944 + ring * 2.1 + own * 0.3, ripe = clamp(open_ * (1.35 + 0.0) - ring * 0.35 + (own - 0.5) * 0.15, 0.0, 1.0); vec3 way = first * cos(turn) + second * sin(turn), side = cross(axis, way);
         float lean = mix(0.62, mix(1.22, 0.62, ring), ripe), bend = mix(-1.18, mix(-1.05, -0.80, ring), ripe); vec2 at = arc(lean, bend, u) * mix(1.02, 0.90, ring) * mix(0.45, 1.0, grown); float t = lean + bend * u; vec3 inner = axis * sin(t) - way * cos(t);
         // the outer ones fall open over their tips
-        float fall = (1.0 - ring) * ripe * 0.42 * smoothstep(0.45, 1.0, u) * own, wide = 0.37 * leafWidth(u, 0.55, 0.36) * 1.9 * mix(0.55, 1.0, grown);
+        float fall = (1.0 - ring) * ripe * 0.42 * smoothstep(0.45, 1.0, u) * own, wide = 0.37 * leafWidth(u, 0.62, 0.50) * 2.15 * mix(0.55, 1.0, grown);
         return axis * 0.05 + axis * at.x + way * (at.y + 0.03) + side * v * wide + inner * (v * v * wide * 0.62 + 0.02 * sin(v * 5.0 + own * 9.0) * u) + (way - axis * 0.9) * fall;
       }`,
     paint: `
