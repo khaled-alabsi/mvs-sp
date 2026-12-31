@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {buildAir, buildSky} from "../kit/starcaravan-air.js";
 import {BELLS, buildBells} from "../kit/starcaravan-bells.js";
@@ -49,7 +50,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[7.8, AT.ridge, "h3-bell"], [30.0, AT.palms, "h3-water"], [51.8, AT.rose, "h3-silk"], [73.0, AT.name, "h3-herface"], [88.8, AT.aloe, "h3-hisface"], [113.8, AT.queen, "h3-eye"], [119.4, AT.solo, "h3-queen"], [154.6, AT.sky, "h3-dates"]];
+const FILM_LIST = [[7.8, AT.ridge, "h3-bell"], [30.0, AT.palms, "h3-water"], [36.4, 39.8, "h3-oldone"], [51.8, AT.rose, "h3-silk"], [61.0, AT.chorus1, "h3-firestars"], [73.0, AT.name, "h3-herface"], [88.8, AT.aloe, "h3-hisface"], [108.2, 111.2, "h3-dates"], [113.8, AT.queen, "h3-eye"], [119.4, AT.solo, "h3-queen"], [154.2, AT.sky, "h3-leaners"]];
+
+// The plants that are alive stand in the sand behind the pool. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-elder", aside: [-8.2, -7.0], z: -13.4, high: 15, long: 9, phase: 0.2, comes: 23.4},
+  {clip: "h3-alone-starball", aside: [8.2, 7.0], z: -13.4, high: 14, long: 8, phase: 0.7, comes: 45.0},
+];
 const DANCERS = 2, HIM = 0, HER = 1;
 
 // The parts that belong to the desert, the caravan and the plants: nobody dances in them
@@ -97,7 +104,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     const list = [];
     for (let one = 0; one < many * 60 && list.length < many; one += 1) {
       const seed = one * 9 + first, way = TAU * hash(seed), far = Math.sqrt(hash(seed + 1)), x = middle[0] + Math.cos(way) * far * wide[0], z = middle[1] + Math.sin(way) * far * wide[1], y = heightAt(x, z);
-      if (y < 0.35 || isNearWell(x, z, 3.4) || list.some((other) => Math.hypot(other.x - x, other.z - z) < room)) continue;
+      if (y < 0.35 || LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 3.4) || isNearWell(x, z, 3.4) || list.some((other) => Math.hypot(other.x - x, other.z - z) < room)) continue;
       list.push({x, y: y - 0.04, z, turn: TAU * hash(seed + 2), seed: hash(seed + 3), tone: hash(seed + 4), ...build(seed + 5, x, z)});
     }
 
@@ -112,12 +119,15 @@ export async function buildStarcaravan({renderer, song, study = null}) {
   scene.add(buildSky(air), ...buildLand(air), ...pool.meshList, ...buildWell(air), ...buildRushes(air, isTaken), ...palmList.flatMap(({meshList}) => meshList), ...plantList.flatMap(({meshList}) => meshList), ...camels.meshList, ...bells.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 11.8, tall: 7.5, isGroundOpen: true, ringColours: [[0.40, 0.30, 0.18], [0.20, 0.28, 0.52]], seamColour: [1.0, 0.76, 0.48], sparkColour: [0.72, 0.84, 1.0], rim: 0.55, lights: (beat) => {
-      // the lamp at the well warms his side, the camels of stars cool the other one, and the sky lights from above
-      const {skyLow, skyTop, sunColour, sunWay, lamp, starLight} = air, part = ["r", "g", "b"], LAMP = [1.0, 0.60, 0.28], STAR = [0.42, 0.58, 1.0], sunOn = (side) => 0.30 + 0.60 * clamp(side * sunWay.value.x * 1.5 + 0.4), one = (side) => part.map((name, place) => 0.17 + skyLow.value[name] * 0.42 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08) + LAMP[place] * lamp.value * (side < 0 ? 0.26 : 0.10) + STAR[place] * starLight.value * (side > 0 ? 0.34 : 0.14));
-      return {left: one(-1), right: one(1), top: part.map((name, place) => 0.18 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.10 + STAR[place] * starLight.value * 0.12)};
-    }});
+    reach: 11.8, tall: 7.5, isGroundOpen: true, ringColours: [[0.40, 0.30, 0.18], [0.20, 0.28, 0.52]], seamColour: [1.0, 0.76, 0.48], sparkColour: [0.72, 0.84, 1.0], rim: 0.55, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: heightAt}));
   let facts = {};
+
+  // The light on the dancers and on the living plants: the lamp at the well warms his side, the camels of stars cool the other one, and the sky lights from above
+  function findLights(beat) {
+    const {skyLow, skyTop, sunColour, sunWay, lamp, starLight} = air, part = ["r", "g", "b"], LAMP = [1.0, 0.60, 0.28], STAR = [0.42, 0.58, 1.0], sunOn = (side) => 0.30 + 0.60 * clamp(side * sunWay.value.x * 1.5 + 0.4), one = (side) => part.map((name, place) => 0.17 + skyLow.value[name] * 0.42 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08) + LAMP[place] * lamp.value * (side < 0 ? 0.26 : 0.10) + STAR[place] * starLight.value * (side > 0 ? 0.34 : 0.14));
+    return {left: one(-1), right: one(1), top: part.map((name, place) => 0.18 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.10 + STAR[place] * starLight.value * 0.12)};
+  }
 
   // ---------- the camera ----------
   function findCamera(t) {
@@ -146,7 +156,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
   const walkOn = (x, lift, more = {}) => { const here = wayAt(x, lift), next = wayAt(x + 1.5, lift); return {...here, turn: Math.atan2(-(next.z - here.z), next.x - here.x), steep: Math.atan2(next.y - here.y, Math.hypot(next.x - here.x, next.z - here.z)), ...more}; };
   const SADDLE = [-0.12, 2.06, 0];
   // The four that kneel at the pool and get up in the first chorus
-  const REST_LIST = [{x: -13.5, z: -17.6, turn: -0.55, size: 1.05}, {x: 12.6, z: -18.2, turn: Math.PI + 0.55, size: 1.10}, {x: 25.5, z: -4.5, turn: Math.PI + 0.95, size: 1.0}, {x: -27.0, z: -2.5, turn: -0.95, size: 0.95}].map((one) => ({...one, y: heightAt(one.x, one.z) - 0.1}));
+  const REST_LIST = [{x: -15.8, z: -18.4, turn: -0.55, size: 1.05}, {x: 15.4, z: -18.6, turn: Math.PI + 0.55, size: 1.10}, {x: 25.5, z: -4.5, turn: Math.PI + 0.95, size: 1.0}, {x: -27.0, z: -2.5, turn: -0.95, size: 0.95}].map((one) => ({...one, y: heightAt(one.x, one.z) - 0.1}));
 
   function setCaravan(t) {
     const levels = Array.from({length: BELLS}, (_, bell) => clamp(song.bandAt(t, bell / (BELLS - 1)) * 1.15)), levelOf = (number, many) => clamp(song.bandAt(t, (number + 0.5) / many) * 1.1), isHushed = t >= AT.breath && t < AT.near2;
@@ -213,8 +223,10 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.8});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (!(t > AT.above + 0.8 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const dance = (number, move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...more}, t), t, {strength});
     const both = (his, hers, start, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places: [{x: -aside, z: -0.4}, {x: aside, z: 0.4}]}); dance(HIM, his, start, {x: -aside, z: -0.4, ...more}, strength); dance(HER, hers, start, {x: aside, z: 0.4, isTurned: true, ...more}, strength); };
     if (t < AT.palms) { facts.view = "him"; dance(HIM, "well", AT.verse1, {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
