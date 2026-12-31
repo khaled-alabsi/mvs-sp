@@ -146,7 +146,7 @@ export async function buildMosslight({renderer, song, study = null}) {
   scene.add(...flowerList.flatMap(({meshList}) => meshList));
   // no fern covers a flower: the high ones stand further back, and those nearer to the pool stay low
   const ferns = buildFerns(air, fernList.filter(({x, z}) => [...bellList, ...starList].every((one) => Math.hypot(one.x - x, one.z - z) > 1.7)).map((one) => (Math.hypot(one.x, one.z) < 27 && Math.abs(one.x) > 9 ? {...one, high: Math.min(one.high, 2.1)} : one)));
-  const lamps = buildLamps(air, HANGING + SPIRAL + 1), tree = buildShadowTree(air, {x: 2.6, y: 0, z: -11, high: 31, seed: 11});
+  const lamps = buildLamps(air, HANGING + SPIRAL + 1), tree = buildShadowTree(air, {x: 2.6, y: 0, z: -11, high: 39, seed: 11});
   scene.add(buildDome(air), ...trunks.meshList, buildFloor(air), pool.mesh, ...log.meshList, ...ferns.meshList, ...mushrooms.meshList, ...lamps.meshList, ...tree.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
