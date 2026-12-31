@@ -21,6 +21,7 @@ export function placeLivingPlants(plantList, {isTall, groundAt}) {
 // high the whole frame of its clip stands in the world, `foot` the share of the frame below its ground. It grows out of the ground at the second `comes` and sinks back at `goes`.
 // Returns {show(t, {eye, left, right, top, body}), hide()}. The furthest one is drawn first, since they all are soft at their edges
 export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
+  for (const {clip} of spotList) if (!dances[clip]) globalThis.watchMissingClip?.(clip);         // left out while it is not filmed yet; check_dancer_places.mjs names it
   const plantList = spotList.filter(({clip}) => dances[clip]).map((spot) => ({spot, picture: buildDancer(parent, {order})}));
 
   return {

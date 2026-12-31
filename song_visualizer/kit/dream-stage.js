@@ -117,7 +117,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     let covers = 0;
     filmList.filter(([from, to]) => t >= from && t < to).forEach(([from, to, name, air], layer) => {
       const clip = dances[name];
-      if (!clip) return;
+      if (!clip) { globalThis.watchMissingClip?.(name); return; }       // left out while it is not filmed yet; check_dancer_places.mjs names it
       const {mesh, uniforms} = filmLayers[layer], shown = smooth(from, from + FILM_EDGE, t) * (1 - smooth(to - FILM_EDGE, to, t));
       const frameAt = clamp((t - from) / (to - from) * 0.92 + 0.04, 0, 1) * (clip.frames - 1), frame = Math.floor(frameAt), sheet = clip.columns * clip.rows;
       const lay = (number, picture, cell) => {
