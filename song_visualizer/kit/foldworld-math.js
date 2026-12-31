@@ -47,7 +47,8 @@ export function readTurn(w) {
   return {grow, axis: unit(axis), angle};
 }
 
-// How far the next form is from a place x near the goal, `deep` steps down in the world; [distance, the size of that form], as in map() of foldworld-forms.js
+// How far the next form is from a place x near the goal, `deep` steps down in the world; [distance, the size of that form, the place on it in the form's own size, the step
+// it belongs to], as in map() of foldworld-forms.js
 function form(w, z) {
   const [x, y, h] = z.map(Math.abs);
   if (w.kind === 0) return Math.hypot(...z) - w.big;
@@ -58,17 +59,17 @@ function form(w, z) {
 }
 export function mapAt(w, x, deep) {
   const size = w.turn.grow ** -deep;
-  let z = add(w.goal, turnRound(x, w.turn.axis, -w.turn.angle * deep), size), scale = size, d = 9, met = 0;
+  let z = add(w.goal, turnRound(x, w.turn.axis, -w.turn.angle * deep), size), scale = size, d = 9, met = 0, own = [0, 0, 0], level = 0;
   for (let i = 0; i < 26; i += 1) {
     const one = form(w, z) / scale;
-    if (one < d) [d, met] = [one, w.big / scale];
+    if (one < d) [d, met, own, level] = [one, w.big / scale, scaled(z, 1 / w.big), i];
     if (0.3 / scale < 0.002) break;
     const next = step(w, z);
     z = next.z;
     scale *= next.grown;
     if (dot(z, z) > 1e4) break;
   }
-  return [d, met];
+  return [d, met, own, level];
 }
 export const stepsInto = (grow) => Math.max(2, Math.round(Math.log(1 / SMALL) / Math.log(grow)));
 

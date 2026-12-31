@@ -27,31 +27,33 @@ function paintName() {
   return texture;
 }
 
-export function buildFoldPicture(renderer, look) {
+// `shared`: another picture whose target and stage this one uses, for worlds of different designs in one dive, see foldworld-visits.js
+export function buildFoldPicture(renderer, look, shared = null) {
   const size = renderer.getSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, depthBuffer: false});
+  const target = shared?.target ?? new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.HalfFloatType, depthBuffer: false});
   const uniforms = {size: {value: size.clone()}, bands: {value: new Float32Array(64)}, tints: {value: Array.from({length: 4}, () => new THREE.Color())}, named: {value: paintName()}, gate: {value: new THREE.Vector4(0, 0, 1, 0)}};
   for (const name of ["turn", "tagTurn", "turned_", "back"]) uniforms[name] = {value: new THREE.Matrix3()};
   for (const name of ["eye", "sun", "tagAt", "goal", "move_", "events"]) uniforms[name] = {value: new THREE.Vector3()};
   for (const name of [...NUMBER_NAMES, ...look.numbers]) uniforms[name] = {value: 0};
+  if (look.hasVisits) Object.assign(uniforms, {portAt: {value: new THREE.Vector3()}, portTint: {value: new THREE.Color()}, portTurn: {value: new THREE.Matrix3()}, portWide: {value: 0}, portKind: {value: 0}, nearBy: {value: 1}, portOwn: {value: new THREE.Vector4(0, 0, 0, -1)}, crop: {value: new THREE.Vector4()}});
   const own = look.numbers.length ? `uniform float ${look.numbers.join(", ")};\n` : "";
   const marcher = new THREE.Scene();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false, vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `${look.hasWholeBodies ? "#define WHOLE_BODIES\n" : ""}${look.hasWallBehind ? "#define WALL_BEHIND\n" : ""}${FOLD_FORMS}${own}${FOLD_MAIN}\n${look.glsl}`,
+    fragmentShader: `${look.hasWholeBodies ? "#define WHOLE_BODIES\n" : ""}${look.hasWallBehind ? "#define WALL_BEHIND\n" : ""}${look.hasVisits ? "#define VISITS\n" : ""}${FOLD_FORMS}${own}${FOLD_MAIN}\n${look.glsl}`,
   }));
   quad.frustumCulled = false;
   marcher.add(quad);
   const flat = new THREE.Camera();
 
-  const stage = buildStage(renderer, {glow: 0.5, glowRadius: 0.75, glowFrom: 0.8, contrast: 0.4, ...look.stage});
+  const stage = shared?.stage ?? buildStage(renderer, {glow: 0.5, glowRadius: 0.75, glowFrom: 0.8, contrast: 0.4, ...look.stage});
   const shown = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: {map: {value: target.texture}}, depthTest: false, depthWrite: false,
     vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: "uniform sampler2D map; varying vec2 vAt; void main() { gl_FragColor = texture2D(map, vAt); }",
   }));
   shown.frustumCulled = false;
-  stage.scene.add(shown);
+  if (!shared) stage.scene.add(shown);
 
   const strips = Math.max(1, Math.ceil((size.x * size.y) / STRIP_PIXELS));
   const pixel = new Uint16Array(4);
@@ -78,5 +80,5 @@ export function buildFoldPicture(renderer, look) {
   const show = (t, split = 0) => stage.render(t, split);
   const render = (t, split = 0) => { march(); show(t, split); };
 
-  return {uniforms, march, show, render, isTall: stage.isTall, texture: target.texture};      // `texture`: the world as march() drew it, for a picture that lays it into its own
+  return {uniforms, march, show, render, target, stage, isTall: stage.isTall, texture: target.texture};      // `texture`: the world as march() drew it, for a picture that lays it into its own
 }

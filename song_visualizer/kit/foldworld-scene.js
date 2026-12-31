@@ -3,6 +3,8 @@
 //   worlds: five worlds in a circle (kit/foldworld-circles.js), each may have sideways, lift and lens (how the eye looks) and numbers of its own;
 //   hours: five sets of four colours, one for each part of the song; numbers: the names of its own numbers in GLSL; glsl: relief, matter, sky and over;
 //   hasNoPlate: no name at the end, for a dive inside another picture that shows the name itself; pace: how fast the dive is; steer(state): the values of its own numbers now.
+// For a dive that leaves the middle, see foldworld-visits.js: stopAt: the second from which the world comes to rest; arriveAt: the second at which one falls into it;
+//   steerEye(stand): where the eye is and looks instead.
 import * as THREE from "three";
 import {buildFoldPicture} from "./foldworld-render.js";
 import {findGoal, mapAt, mixWorlds, readTurn, stepsInto, unit} from "./foldworld-math.js";
@@ -54,7 +56,15 @@ export function buildFoldScene({renderer, song, random, study}, look) {
   }
   const last = worldAt(shapeList.length - 1);
   shapeList.push({t: endFrom, w: last}, {t: song.seconds + 2, w: last});
-  const mixAt = (t) => {
+  // A world that is left at its side stops growing first, so that a thing can stand on it
+  const [restFrom, restTo] = [(look.stopAt ?? Infinity) - 8, (look.stopAt ?? Infinity) - 4.5];
+  const growTimeAt = (t) => {
+    if (t <= restFrom || !look.stopAt) return t;
+    const share = clamp((t - restFrom) / (restTo - restFrom));
+    return restFrom + (restTo - restFrom) * (share - share ** 3 + share ** 4 / 2);
+  };
+  const mixAt = (second) => {
+    const t = growTimeAt(second);
     const place = clamp(shapeList.findLastIndex((item) => item.t <= t), 0, shapeList.length - 2);
     const [one, two] = [shapeList[place], shapeList[place + 1]];
     return {one: one.w, two: two.w, share: smooth(one.t, two.t, t)};
@@ -91,13 +101,30 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     const slow = 0.2 + 0.8 * smooth(song.seconds + 1, endFrom, t);
     let fast = 1;
     for (const {from, to} of eventList) fast += 0.3 * smooth(from - 0.3, from + 1.5, t) * smooth(to + 0.3, to - 1.5, t);
-    const speed = (mix(0.055, 0.07 + 0.045 * loud, woken) * fast + 0.085 * pushList[step]) * slow * pace;
+    const speed = (mix(0.055, 0.07 + 0.045 * loud, woken) * fast + 0.085 * pushList[step]) * slow * pace * (look.stopAt ? smooth(look.stopAt + 2.5, look.stopAt - 1, t) : 1)
+      + (look.arriveAt !== undefined && t >= look.arriveAt ? 0.42 * Math.exp((look.arriveAt - t) * 0.9) : 0);
     fallList.push(fallList.at(-1) + speed / Math.log(meanGrow) / STEPS);
   }
   const fallAt = (t) => { const at = t * STEPS, step = clamp(Math.floor(at), 0, count); return mix(fallList[step], fallList[step + 1], clamp(at - step)); };
 
   const matrix = new THREE.Matrix4();
   const vectorOf = (list) => new THREE.Vector3(...list);
+
+  // The world at a moment and the eye in it, which sways a little and looks to the goal
+  function standAt(t, beat = 0) {
+    const w = foldAt(t), fallen = fallAt(t);
+    const extras = study ? worlds[0] : Object.fromEntries(extraList.map((name) => [name, numberAt(name, t)]));
+    const from = vectorOf(study ? w.from : worlds[0].from).normalize();
+    const inward = from.clone().negate();
+    const right = new THREE.Vector3().crossVectors(inward, new THREE.Vector3(0.1, 1, 0.05)).normalize();
+    const above = new THREE.Vector3().crossVectors(right, inward);
+    const eye = from.clone().addScaledVector(right, 0.02 * Math.sin(t * 0.31 + firstTurn)).addScaledVector(above, 0.02 * Math.sin(t * 0.26));
+    const lean = 0.2 * Math.sin(t * 0.15 + firstTurn);
+    const up = above.clone().multiplyScalar(Math.cos(lean)).addScaledVector(right, Math.sin(lean));
+    const gaze = eye.clone().negate().normalize().addScaledVector(right, Math.tan(extras.sideways + 0.04 * Math.sin(t * 0.19))).addScaledVector(above, Math.tan(extras.lift + 0.03 * Math.sin(t * 0.23))).normalize();
+    const lens = extras.lens * (isTall ? 1.3 : 1) * (1 - 0.02 * beat);
+    return {t, w, fallen, stepsIn, deep: (study ? stepsInto(w.turn.grow) : stepsIn) + fallen - Math.floor(fallen), extras, right, above, inward, eye, up, gaze, lens};
+  }
 
   function draw(t) {
     const beatNumber = Math.max(0, pulseList.findLastIndex((pulse) => pulse.t <= t));
@@ -119,10 +146,9 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     uniforms.tints.value.forEach((tint, place) => tint.setRGB(...hour[place].map((value, i) => mix(before[place][i], value, fresh))));
 
     // The world as it is now, and how far the eye is within the present step: at each whole step everything stands where it stood
-    const w = foldAt(t);
-    const fallen = fallAt(t);
+    const stand = standAt(t, beat);
+    const {w, fallen, deep, extras, right, above, inward} = stand;
     const onward = fallen - Math.floor(fallen);
-    const deep = (study ? stepsInto(w.turn.grow) : stepsIn) + onward;
     const small = w.turn.grow ** -deep;
     uniforms.turned_.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.axis).normalize(), w.angle));
     uniforms.back.value.setFromMatrix4(matrix.makeRotationAxis(vectorOf(w.turn.axis), -w.turn.angle * deep)).multiplyScalar(small);
@@ -139,19 +165,9 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     for (const at of [entryAt, ...eventList.map(({from: begun}) => begun)]) if (t >= at && t < at + 3) blaze += smooth(0, 0.12, t - at) * Math.exp(-(t - at) * 1.8);
     set("blaze", blaze);
     set("wake", smooth(song.seconds, song.seconds - 1.6, t) * smooth(-0.6, 1.2, t));
-    const extras = study ? worlds[0] : Object.fromEntries(extraList.map((name) => [name, numberAt(name, t)]));
     for (const [name, value] of Object.entries(look.steer({t, beat, woken, bass, mid, high, over, extras}))) set(name, value);
 
-    // The eye sways a little and looks to the goal
-    const from = vectorOf(study ? w.from : worlds[0].from).normalize();
-    const inward = from.clone().negate();
-    const right = new THREE.Vector3().crossVectors(inward, new THREE.Vector3(0.1, 1, 0.05)).normalize();
-    const above = new THREE.Vector3().crossVectors(right, inward);
-    const eye = from.clone().addScaledVector(right, 0.02 * Math.sin(t * 0.31 + firstTurn)).addScaledVector(above, 0.02 * Math.sin(t * 0.26));
-    const lean = 0.2 * Math.sin(t * 0.15 + firstTurn);
-    const up = above.clone().multiplyScalar(Math.cos(lean)).addScaledVector(right, Math.sin(lean));
-    const gaze = eye.clone().negate().normalize().addScaledVector(right, Math.tan(extras.sideways + 0.04 * Math.sin(t * 0.19))).addScaledVector(above, Math.tan(extras.lift + 0.03 * Math.sin(t * 0.23))).normalize();
-    const lens = extras.lens * (isTall ? 1.3 : 1) * (1 - 0.02 * beat);
+    const {eye, gaze, up, lens} = {...stand, ...look.steerEye?.(stand)};
     set("lens", lens);
     matrix.lookAt(new THREE.Vector3(), gaze, up);
     const e = matrix.elements;
@@ -188,7 +204,7 @@ export function buildFoldScene({renderer, song, random, study}, look) {
     }
     return least.map(rounded);
   };
-  return {draw, facts: () => ({narrowest: study ? null : findNarrowest(),steps: rounded(fallAt(song.seconds)), stepsIn, entry: rounded(entryAt), end: rounded(endFrom),
+  return {draw, standAt, facts: () => ({narrowest: study ? null : findNarrowest(),steps: rounded(fallAt(song.seconds)), stepsIn, entry: rounded(entryAt), end: rounded(endFrom),
                               events: eventList.map(({kind, from: begun, to}) => [kind, rounded(begun), rounded(to)]), shapes: shapeList.map(({t}) => rounded(t)),
                               handovers: [2, 5, 9, 14].map((whole) => rounded(fallList.findIndex((value) => value >= whole) / STEPS))})};
 }

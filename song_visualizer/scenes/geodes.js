@@ -104,9 +104,11 @@ vec3 over(vec3 colour, vec3 rd, vec2 at, float t) {
 }
 `;
 
+export const findRockLook = (circle) => ({
+  worlds: CIRCLES[circle], hours: HOURS, numbers: ["burst", "grown", "running"], glsl: ROCK,
+  steer: ({over}) => ({burst: over[0], grown: over[1], running: over[2]}),
+});
+
 export function buildGeodes(parts) {
-  return buildFoldScene({...parts, study: null}, {
-    worlds: CIRCLES[parts.study ?? "c24"], hours: HOURS, numbers: ["burst", "grown", "running"], glsl: ROCK,
-    steer: ({over}) => ({burst: over[0], grown: over[1], running: over[2]}),
-  });
+  return buildFoldScene({...parts, study: null}, findRockLook(parts.study ?? "c24"));
 }

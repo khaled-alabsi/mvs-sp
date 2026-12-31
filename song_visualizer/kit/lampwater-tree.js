@@ -57,7 +57,8 @@ function growTree(seed, {reach = 12, crown = 8.5, boughs = 7}) {
   return {boughList, spotList};
 }
 
-export function buildWoodGeometry(boughList) {
+// `folds`: how deep the thick strands of a trunk and its boughs are; `twist`: how far they wind round it on the way up, 0 for straight ones
+export function buildWoodGeometry(boughList, {folds = 1, twist = 1} = {}) {
   const spot = [], out = [], more = [], list = [], up = new THREE.Vector3();
   for (const {pointList, level, seed} of boughList) {
     const sides = [40, 20, 10, 6][level], start = spot.length / 3, first = new THREE.Vector3(), second = new THREE.Vector3(), way = new THREE.Vector3();
@@ -70,7 +71,7 @@ export function buildWoodGeometry(boughList) {
       second.crossVectors(way, first);
       if (number) along += at.distanceTo(pointList[number - 1].at);
       for (let side = 0; side <= sides; side += 1) {
-        const round = side / sides * 6.28318, strands = level < 2 ? 1 + 0.17 * Math.sin(round * 5 + along * 0.75 + seed * 9) + 0.07 * Math.sin(round * 9 - along * 0.5) : 1, foot = level === 0 ? 1 + 0.9 * clamp(1 - along / 3.5) ** 2 : 1;
+        const round = side / sides * 6.28318, strands = level < 2 ? 1 + folds * (0.17 * Math.sin(round * 5 + twist * along * 0.75 + seed * 9) + 0.07 * Math.sin(round * 9 - twist * along * 0.5)) : 1, foot = level === 0 ? 1 + 0.9 * clamp(1 - along / 3.5) ** 2 : 1;
         const x = Math.cos(round), y = Math.sin(round), far = thick * strands * foot;
         spot.push(at.x + (first.x * x + second.x * y) * far, at.y + (first.y * x + second.y * y) * far, at.z + (first.z * x + second.z * y) * far);
         out.push((first.x * x + second.x * y) * far, (first.y * x + second.y * y) * far, (first.z * x + second.z * y) * far);

@@ -44,6 +44,17 @@ float thing, level, thick;
 vec3 own;
 
 float relief(vec3 on, float number);
+#ifdef VISITS
+// A thing that holds the next world, see foldworld-visits.js. Its own measure: the opening lies in the plane z 0 round the middle and looks along +z, y is up
+uniform vec3 portAt, portTint;
+uniform mat3 portTurn;
+uniform float portWide, portKind;         // half the size of the thing for the eye, 0 where there is none; which thing of the list it is
+uniform vec4 portOwn;                     // the ground it stands on, for a look that keeps it free: the place on the form, as \`own\` tells it, and the form's \`level\`; level -1: none
+uniform float nearBy;                    // how close the eye has come to the thing: 1 where the dive began, near 0 before the opening
+uniform vec4 crop;                        // the part of the picture that is drawn: its middle and radius in the measure of \`at\`; radius 0: all of it
+float portBody(vec3 v);
+float portHole(vec2 v);
+#endif
 
 float map(vec3 x, float pixel) {
   vec3 z = goal + back * x;
@@ -77,6 +88,13 @@ float map(vec3 x, float pixel) {
     float plate = (length(max(w, 0.0)) + min(max(w.x, max(w.y, w.z)), 0.0) - 0.02) * tagWide * 0.8;
     if (plate < d) { d = plate; thing = 2.0; own = v; }
   }
+#ifdef VISITS
+  if (portWide > 0.0) {
+    vec3 v = portTurn * (x - portAt) / portWide;
+    float body = (length(v) < 6.0 ? portBody(v) : length(v) - 5.0) * portWide * 0.85;
+    if (body < d) { d = body; thing = 3.0; own = v; }
+  }
+#endif
   return d;
 }
 
@@ -107,8 +125,8 @@ bool isScrap(vec3 p, float e) {
   thick = reach;
   return found < 0.6;
 }
-float marchWhole(vec3 ro, vec3 rd, float pixel, float far) {
-  float t = march(ro, rd, pixel, 0.01, far);
+float marchWhole(vec3 ro, vec3 rd, float pixel, float from, float far) {
+  float t = march(ro, rd, pixel, from, far);
   for (int i = 0; i < 6; i++) {
     if (t < 0.0 || !isScrap(ro + rd * t, t * pixel)) return t;
     t = march(ro, rd, pixel, t + max(0.12 * thick, 6.0 * t * pixel), far);
@@ -138,6 +156,9 @@ float openAt(vec3 p, vec3 n, float reach, float e) {
 export const FOLD_MAIN = `
 struct Spot { vec3 p, n, rd, inward; float seen, key, open_, fine, wave; };
 vec3 matter(Spot s);
+#ifdef VISITS
+vec3 portMatter(Spot s);
+#endif
 vec3 sky(vec3 rd);
 #ifdef WALL_BEHIND
 vec3 mistOf(vec3 rd);
@@ -159,12 +180,26 @@ void main() {
   // Each of the moments laid over each other for one picture looks through another part of the pixel, which softens the edges
   vec2 off = fract(time * vec2(1331.7, 977.3)) - 0.5, at = (2.0 * (gl_FragCoord.xy + off * 0.9) - size) / size.y;
   if (gate.w > 0.5 && (length(at - gate.xy) < gate.z) != (gate.w > 1.5)) discard;
-  float pixel = 2.0 * lens / size.y;
+#ifdef VISITS
+  if (crop.z > 0.0 && length(at - crop.xy) > crop.z) discard;
+#endif
+  float pixel = 2.0 * lens / size.y, close = 1.0;
+#ifdef VISITS
+  close = nearBy;
+#endif
   vec3 rd = normalize(turn * vec3(at * lens, 1.0)), behind = sky(rd), colour = behind;
 #ifdef WHOLE_BODIES
-  float t = marchWhole(eye, rd, pixel, 4.0);
+  float t = marchWhole(eye, rd, pixel, 0.01 * close, 4.0);
 #else
-  float t = march(eye, rd, pixel, 0.01, 4.0);
+  float t = march(eye, rd, pixel, 0.01 * close, 4.0);
+#endif
+#ifdef VISITS
+  // Through the opening one sees the next world, which is in the picture already: nothing is drawn there unless something stands before it
+  if (portWide > 0.0) {
+    vec3 from = portTurn * (eye - portAt) / portWide, way = portTurn * rd;
+    float to = -from.z / min(way.z, -1e-5);
+    if (way.z < 0.0 && to > 0.0 && portHole((from + way * to).xy) < 0.0 && (t < 0.0 || t > to * portWide * 0.995)) discard;
+  }
 #endif
   if (t > 0.0) {
     Spot s;
@@ -176,6 +211,18 @@ void main() {
     float it = thing, number = level, reach = thick;
     vec3 on = own;
     s.seen = clamp(-dot(s.n, rd), 0.0, 1.0);
+#ifdef VISITS
+    if (it > 2.5) {
+      s.inward = normalize(-s.p);
+      s.open_ = openAt(s.p, s.n, portWide, e);
+      s.key = max(dot(s.n, sun), 0.0);
+      if (s.key > 0.03) s.key *= shadowAt(s.p, s.n, portWide, e);
+      s.fine = clamp(0.05 * portWide / e, 0.0, 1.0);
+      s.wave = 0.0;
+      own = on;
+      colour = portMatter(s);
+    } else
+#endif
     if (it > 1.5) {
       vec2 place = vec2(on.x / 1.6 + 0.5, on.y / 0.4 + 0.5);
       float letter = place.x > 0.0 && place.x < 1.0 && place.y > 0.0 && place.y < 1.0 ? texture2D(named, place).r : 0.0;
@@ -188,7 +235,15 @@ void main() {
       s.fine = clamp(0.05 * reach / e - 0.5, 0.0, 1.0);
       s.wave = waveOn * exp(-pow((number - waveAt) * 0.9, 2.0));
       own = on; level = number; thick = reach;
-      colour = matter(s) * mix(0.15, 1.0, smoothstep(0.08, 0.45, t));
+      colour = matter(s) * mix(0.15, 1.0, smoothstep(0.08 * close, 0.45 * close, t));
+#ifdef VISITS
+      // The light of the next world falls out of the opening onto what lies before it
+      if (portWide > 0.0) {
+        vec3 to = (portAt - s.p) / portWide;
+        float far_ = length(to);
+        colour += portTint * (0.15 + 0.85 * max(dot(s.n, to / far_), 0.0)) * smoothstep(-0.3, 0.6, dot(-to / far_, vec3(portTurn[0].z, portTurn[1].z, portTurn[2].z))) * 1.6 / (1.0 + far_ * far_ * 0.6);
+      }
+#endif
     }
 #ifdef WALL_BEHIND
     behind = mistOf(rd);

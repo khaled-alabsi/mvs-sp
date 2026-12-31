@@ -48,7 +48,16 @@ float steepAt(vec2 in_, float name) {
   float inside = min(house.x - at.x, house.y - at.y);
   return smoothstep(0.050, 0.040, inside) * smoothstep(-0.050, -0.040, inside);
 }
-float plotName(vec3 flat_, float number) { return chance2(floor(flat_.xy) + flat_.z * 37.0 + number * 5.3); }
+float plotName(vec3 flat_, float number) {
+#ifdef VISITS
+  // Round the house one dives into lies an open square
+  if (abs(number - portOwn.w) < 0.5) {
+    vec3 there = flatAt(portOwn.xyz);
+    if (there.z == flat_.z && length(floor(flat_.xy) + 0.5 - there.xy) < 1.45) return 0.05;
+  }
+#endif
+  return chance2(floor(flat_.xy) + flat_.z * 37.0 + number * 5.3);
+}
 float relief(vec3 on, float number) {
   vec3 flat_ = flatAt(on);
   return DEEP * (1.0 - heightOf(fract(flat_.xy) - 0.5, plotName(flat_, number)));
@@ -192,14 +201,16 @@ const GAZE_LIST = [[-0.24, 0.16], [-0.26, 0.13], [-0.23, 0.17], [-0.26, 0.15], [
 // The nights in the order one falls through them
 const WORLD_LIST = ["b0", "30", "c16", "21", "b4"];
 
+export const findTownLook = (circle, isTall) => ({
+  worlds: CIRCLES[circle].map((world, place) => ({...world, sideways: GAZE_LIST[place][0] - (isTall ? 0 : 0.10), lift: GAZE_LIST[place][1] - (isTall ? 0.06 : 0), lens: isTall ? 0.62 : 0.47})),
+  hours: HOURS, pace: 2, hasWholeBodies: true, hasWallBehind: true, numbers: ["lights", "dark", "towers"], glsl: TOWN,
+  steer: ({over}) => ({lights: over[0], dark: over[1], towers: over[2]}),
+});
+
 // `parts.study` names one circle of kit/foldworld-circles.js to be seen alone, with no gate
 export function buildTownfall(parts) {
   const {x: width, y: height} = parts.renderer.getSize(new THREE.Vector2()), isTall = height > width;
-  const lookAt = (circle) => ({
-    worlds: CIRCLES[circle].map((world, place) => ({...world, sideways: GAZE_LIST[place][0] - (isTall ? 0 : 0.10), lift: GAZE_LIST[place][1] - (isTall ? 0.06 : 0), lens: isTall ? 0.62 : 0.47})),
-    hours: HOURS, pace: 2, hasWholeBodies: true, hasWallBehind: true, numbers: ["lights", "dark", "towers"], glsl: TOWN,
-    steer: ({over}) => ({lights: over[0], dark: over[1], towers: over[2]}),
-  });
+  const lookAt = (circle) => findTownLook(circle, isTall);
   const alone = {...parts, study: null};
   return parts.study ? buildFoldScene(alone, lookAt(parts.study)) : buildGatedDive(alone, WORLD_LIST.map(lookAt));
 }
