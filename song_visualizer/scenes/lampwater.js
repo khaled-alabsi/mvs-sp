@@ -42,7 +42,7 @@ const MOVE_DICT = {
   spin: {clip: "eva-spin", from: 0.1, to: 4.9, beats: 16, isBack: true, tall: 0.575},
   wave: {clip: "eva-wave", from: 0.9, to: 2.75, beats: 8, isBack: true, tall: 0.665},      // before it her hem flies up to the knee, after it a sleeve hides her head
   drift: {clip: "eva-drift", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
-  hold: {clip: "eva-hold", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
+  hold: {clip: "eva-hold", from: 0.1, to: 4.6, beats: 14, isBack: true, high: 6.5, foot: -3.75 / 6.5, edge: 60},      // she stands smaller in this clip, and at its end she only holds still
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 11, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
