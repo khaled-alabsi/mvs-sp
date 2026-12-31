@@ -65,23 +65,25 @@ export function findMoveStep(move, beats) {
 
 const VERTEX = "varying vec2 vAt; varying float vHigh; void main() { vAt = uv; vHigh = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const FRAGMENT = `
-  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash, sand, mirrors, missing, threads;
+  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, edge, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash, sand, mirrors, missing, threads;
   uniform vec3 leftLight, rightLight, topLight, ghostColour; varying vec2 vAt; varying float vHigh;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec4 readOne(sampler2D one, vec2 place_, vec2 p) {
     vec4 colour = texture2D(one, vec2((place_.x + p.x) / grid.x, 1.0 - (place_.y + 1.0 - p.y) / grid.y), blur);
     return vec4(colour.rgb * colour.a, colour.a);
   }
-  // Outside of its own frame there is nothing, so no neighbour in the sheet shines in
-  vec4 readFrame(vec2 p) {
-    // and a hand that leaves the clip fades out there, for a straight cut would show the frame
-    vec2 inside = smoothstep(step_ * 2.0, step_ * 26.0, p) * smoothstep(step_ * 2.0, step_ * 26.0, 1.0 - p);
-    return mix(readOne(film, cell, p), readOne(nextFilm, nextCell, p), between) * inside.x * inside.y;
+  // Outside of its own frame there is nothing, so no neighbour in the sheet shines in, and a hand that leaves the clip fades out there, for a straight cut would show the frame.
+  // With a wide edge a scarf goes over into air in soft waves at the sides and at the top; the lower side keeps its narrow one, for there her dress goes on
+  float findInside(vec2 p) {
+    float soft = step(27.0, edge);
+    vec2 wave = 1.0 - soft * 0.45 * (0.5 + 0.5 * vec2(sin(p.y * 17.0 + seed * 0.7) * cos(p.y * 7.0 - seed * 0.4), sin(p.x * 15.0 - seed * 0.6) * cos(p.x * 6.0 + seed * 0.5))), wide = edge * wave;
+    vec2 low = smoothstep(step_ * 2.0, step_ * vec2(wide.x, 26.0), p), high = smoothstep(step_ * 2.0, step_ * wide, 1.0 - p);
+    return low.x * low.y * high.x * high.y;
   }
+  vec4 readFrame(vec2 p) { return mix(readOne(film, cell, p), readOne(nextFilm, nextCell, p), between) * findInside(p); }
   float cover(vec2 p) { return readFrame(p).a; }
   float softCover(vec2 p) {
-    vec2 inside = smoothstep(step_ * 2.0, step_ * 26.0, p) * smoothstep(step_ * 2.0, step_ * 26.0, 1.0 - p);
-    return textureLod(film, vec2((cell.x + p.x) / grid.x, 1.0 - (cell.y + 1.0 - p.y) / grid.y), 4.0).a * inside.x * inside.y;
+    return textureLod(film, vec2((cell.x + p.x) / grid.x, 1.0 - (cell.y + 1.0 - p.y) / grid.y), 4.0).a * findInside(p);
   }
   void main() {
     vec2 p = vec2(mix(vAt.x, 1.0 - vAt.x, isTurned), vAt.y);
@@ -166,7 +168,7 @@ export function buildDancer(parent, {order = 3} = {}) {
   const geometry = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const buildBody = (renderOrder) => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
-                      step_: {value: new THREE.Vector2()}, between: {value: 0}, isTurned: {value: 0}, body: {value: 1}, rim: {value: 1}, ghost: {value: 0}, sparks: {value: 0}, fade: {value: 0},
+                      step_: {value: new THREE.Vector2()}, between: {value: 0}, edge: {value: 26}, isTurned: {value: 0}, body: {value: 1}, rim: {value: 1}, ghost: {value: 0}, sparks: {value: 0}, fade: {value: 0},
                       slices: {value: 0}, scanHigh: {value: 0}, scan: {value: 0}, flash: {value: 0}, sand: {value: 0}, mirrors: {value: 0}, missing: {value: 0}, threads: {value: 0}, blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
                       ghostColour: {value: new THREE.Color()}};
     const material = new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -192,8 +194,8 @@ export function buildDancer(parent, {order = 3} = {}) {
     // floor, `flash`: what light cloth throws back, `sand`: a body of falling sand in the colour `top`, `mirrors`: a body of small mirrors, of which the share `missing` has come off,
     // `threads`: a body of silk threads in the wind. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
     // `isBeforeAll`: nothing of the place hides her, for a giant whose head would stand in a fold of the rock
-    // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep
-    show({clip, second, seam = 0, seamSecond = 0, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
+    // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep. `edge`: over how many points of the clip its sides and its top fade out
+    show({clip, second, seam = 0, seamSecond = 0, edge = 26, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
           scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, isBeforeAll = false, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1], below = findFoot(foot, second);
@@ -208,6 +210,7 @@ export function buildDancer(parent, {order = 3} = {}) {
         uniforms.between.value = seam > 0 ? seam : isSoft ? place - frame : 0;
         uniforms.grid.value.set(clip.columns, clip.rows);
         uniforms.step_.value.set(1 / clip.size[0], 1 / clip.size[1]);
+        uniforms.edge.value = edge;
         uniforms.isTurned.value = isTurned ? 1 : 0;
         uniforms.body.value = body;
         uniforms.solid.value = ghost > 0 ? 0 : 1 - 0.75 * sparks - (0.45 * slices + 0.35 * sand + 0.8 * missing * mirrors + 0.55 * threads) * (1 - sparks);      // a dark body too hides what is behind it; one of light, sparks or sand does not

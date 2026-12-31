@@ -5,7 +5,7 @@ export const SCENE_DICT = {
   "eva-stride": {"frames": 213, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 9, "size": [768, 768], "tall": 0.859, "foot": 0.069, "feet": [0.069, 0.069, 0.069, 0.069, 0.077, 0.076, 0.074, 0.074, 0.074]},
   "eva-swirl": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768], "tall": 0.669, "foot": 0.136, "feet": [0.184, 0.181, 0.178, 0.168, 0.164, 0.151, 0.15, 0.141, 0.121, 0.117, 0.116]},
   "eva-open": {"frames": 213, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 9, "size": [768, 768], "tall": 0.861, "foot": 0.089, "feet": [0.089, 0.089, 0.089, 0.085, 0.098, 0.098, 0.098, 0.099, 0.102]},
-  "eva-near": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.657, "foot": 0.096, "feet": [0.174, 0.169, 0.164, 0.156, 0.145, 0.129, 0.115, 0.1, 0.084, 0.071, 0.066]},
+  "eva-near": {"frames": 163, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 7, "size": [768, 768]},
   "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
   "h3-seed": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
   "h3-violet": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},

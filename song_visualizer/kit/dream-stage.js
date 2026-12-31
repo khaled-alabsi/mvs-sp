@@ -41,11 +41,12 @@ const FILM_SHADER = {
 // `isGroundOpen`: the world draws no ground under the water, so what stands before the water covers her mirror image too.
 // `ringColours`: [near her, far from her]; `seamColour`: the light in the smoke of a close view; `sparkColour`; `lights(beat)`: {left, right, top} on her edges.
 // A near dance is filmed down to her hips only. `NEAR_BODY` goes into its move, so that her hips float where they are on the whole dancer, and `findNearView` gives the camera
-// whose lower edge cuts her above the clip's own end. `turn`: the way round her in radians, from and to; `share` 0 to 1 runs through the shot
+// whose lower edge cuts her above the clip's own end, and in a wide picture the upper edge cuts the clip too. `turn`: the way round her in radians, from and to; `share` 0 to 1
+// runs through the shot. `edge`: over so many points of the clip a scarf that leaves it goes over into air
 const HIPS = 3.75, NEAR_FOV = 40;
-export const NEAR_BODY = {high: 5.2, foot: -HIPS / 5.2};
+export const NEAR_BODY = {high: 5.2, foot: -HIPS / 5.2, edge: 120};
 export function findNearView(share, {isTall, turn = [0.12, -0.12], close = 1, tallWider = 1.45}) {
-  const frame = (isTall ? 8.4 : 5.2) * close * (1 - 0.06 * share), far = frame / 2 / Math.tan(NEAR_FOV / 2 * Math.PI / 180), way = turn[0] + (turn[1] - turn[0]) * share, middle = HIPS + 0.32 + frame / 2;
+  const frame = (isTall ? 7.2 : 4.8) * close * (1 - 0.06 * share), far = frame / 2 / Math.tan(NEAR_FOV / 2 * Math.PI / 180), way = turn[0] + (turn[1] - turn[0]) * share, middle = HIPS + 0.32 + frame / 2;
   return {eye: new THREE.Vector3(Math.sin(way) * far, middle - 0.3, Math.cos(way) * far), aim: new THREE.Vector3(0, middle, 0), fov: isTall ? NEAR_FOV / tallWider : NEAR_FOV};
 }
 
@@ -148,7 +149,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   function showDancer(number, {move, beats, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
     const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
     const {high, foot} = findMoveSize(own, clip, metres), step = findMoveStep(own, beats);
-    dancer.show({clip, ...step, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
+    dancer.show({clip, ...step, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
     dancer.mirrored.material.depthTest = isGroundOpen;          // the ground under the water would hide her mirror image, unless the world leaves it open there
     dancer.standing.renderOrder = order;
     dancer.outline.renderOrder = order + 0.01;
