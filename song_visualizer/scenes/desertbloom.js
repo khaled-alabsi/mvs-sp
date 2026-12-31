@@ -38,7 +38,7 @@ const MOOD_LIST = [[0, "dust"], [AT.rain - 1, "dust"], [AT.far - 3, "rain"], [AT
 // The moves: the seconds of a clip in which one begins and ends, and how many beats of the song it lasts
 const MOVE_DICT = {
   swirl: {clip: "eva-swirl", from: 0.1, to: 4.9, beats: 20, isBack: true, tall: 0.535},      // the packer measures up to the ribbons, `tall` is from her hair to her feet
-  stride: {clip: "eva-stride", from: 0.1, to: 3.8, beats: 12, isBack: true},
+  stride: {clip: "eva-stride", from: 0.1, to: 2.92, beats: 12, isBack: true, tall: 0.69},    // later a scarf leaves the clip
   open: {clip: "eva-open", from: 0.1, to: 3.4, beats: 12, isBack: true},
   kneel: {clip: "eva-kneel", from: 0.1, to: 4.9, beats: 23, isBack: true},
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
@@ -99,8 +99,9 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
   ground.uniforms.sand.value.set(0xc09468);
   const dreamStage = buildDreamStage({scene, camera, motes, time: light.now, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 16, tall: TALL, isGroundOpen: true, ringColours: [[0.95, 0.80, 0.55], [0.55, 0.35, 0.95]], seamColour: [0.62, 0.38, 0.75], sparkColour: [1.0, 0.82, 0.5], rim: 0.55, lights: (beat) => {
-      const sun = light.sunColour.value, air = light.skyColour.value;
-      return {left: [air.r * 0.9, air.g * 0.9, air.b * 1.1], right: [sun.r * (0.8 + beat * 0.2), sun.g * 0.7, sun.b * 0.6], top: [air.r * 0.7, air.g * 0.7, air.b * 0.7]};
+      // the full sun of the morning would burn the folds out of her white dress
+      const sun = light.sunColour.value, air = light.skyColour.value, calm = Math.min(1, 1.4 / Math.max(sun.r, 0.1)) ** 2;
+      return {left: [air.r * 0.9 * calm, air.g * 0.9 * calm, air.b * 1.1 * calm], right: [sun.r * (0.8 + beat * 0.2) * calm, sun.g * 0.7 * calm, sun.b * 0.6 * calm], top: [air.r * 0.7 * calm, air.g * 0.7 * calm, air.b * 0.7 * calm]};
     }});
   const ribbons = buildRibbons(scene, light, motes), stone = buildNameStone(light);
   if (isTall) { stone.position.x = 2.7; stone.scale.multiplyScalar(0.62); }
@@ -274,7 +275,7 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
       Array.from({length: SPOKES}, (_, number) => ({number, way: number / SPOKES * 6.2832 + 9.6 * 0.055})).map(({number, way}) => ({number, x: Math.sin(way) * 9.6, z: Math.cos(way) * 9.6}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
         .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "open" : "swirl", beats: beatsFrom(AT.last) + number, x, z, metres: 5.6, mirror: 0.4, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-    } else { facts.view = "out"; dance("stride", AT.out, {}, 0.5); }
+    } else { facts.view = "out"; dance("stride", AT.out, {body: 0.78}, 0.5); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,
