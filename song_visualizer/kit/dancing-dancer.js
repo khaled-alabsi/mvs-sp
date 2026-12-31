@@ -65,7 +65,7 @@ export function findMoveStep(move, beats) {
 
 const VERTEX = "varying vec2 vAt; varying float vHigh; void main() { vAt = uv; vHigh = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 const FRAGMENT = `
-  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, edge, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash, sand, mirrors, missing, threads, mild;
+  uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, step_; uniform float between, edge, isTurned, body, rim, ghost, sparks, fade, blur, seed, whole, solid, slices, scanHigh, scan, flash, sand, mirrors, missing, threads, mild, root;
   uniform vec3 leftLight, rightLight, topLight, ghostColour; varying vec2 vAt; varying float vHigh;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec4 readOne(sampler2D one, vec2 place_, vec2 p) {
@@ -81,6 +81,7 @@ const FRAGMENT = `
     return low.x * low.y * high.x * high.y;
   }
   vec4 readFrame(vec2 p) { return mix(readOne(film, cell, p), readOne(nextFilm, nextCell, p), between) * findInside(p); }
+  float tuft(float along) { float spot = floor(along), way = along - spot; return mix(chance(vec2(spot, 3.0)), chance(vec2(spot + 1.0, 3.0)), way * way * (3.0 - 2.0 * way)); }
   float cover(vec2 p) { return readFrame(p).a; }
   float softCover(vec2 p) {
     return textureLod(film, vec2((cell.x + p.x) / grid.x, 1.0 - (cell.y + 1.0 - p.y) / grid.y), 4.0).a * findInside(p);
@@ -164,6 +165,8 @@ const FRAGMENT = `
     // light cloth and reflective stripes throw a flash back, dark cloth does not
     lit += seen.rgb * smoothstep(0.42, 0.85, max(seen.r, max(seen.g, seen.b))) * flash;
     float shown = whole * exp(-fade * vHigh);
+    // a plant on its cushion of moss: over the height of the ground it ends in uneven tufts, for the flat clip would be cut by the ground in a straight line
+    if (root > 0.0) { float ends = root + 0.026 * tuft(p.x * 23.0) + 0.014 * tuft(p.x * 71.0) + 0.008 * tuft(p.x * 190.0); shown *= smoothstep(ends - 0.004, ends + 0.010, vHigh); }
     gl_FragColor = vec4(lit * shown, seen.a * solid * shown);
   }`;
 
@@ -175,7 +178,7 @@ export function buildDancer(parent, {order = 3} = {}) {
   const buildBody = (renderOrder) => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
                       step_: {value: new THREE.Vector2()}, between: {value: 0}, edge: {value: 26}, isTurned: {value: 0}, body: {value: 1}, rim: {value: 1}, ghost: {value: 0}, sparks: {value: 0}, fade: {value: 0},
-                      slices: {value: 0}, scanHigh: {value: 0}, scan: {value: 0}, flash: {value: 0}, sand: {value: 0}, mirrors: {value: 0}, missing: {value: 0}, threads: {value: 0}, mild: {value: 0}, blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
+                      slices: {value: 0}, scanHigh: {value: 0}, scan: {value: 0}, flash: {value: 0}, sand: {value: 0}, mirrors: {value: 0}, missing: {value: 0}, threads: {value: 0}, mild: {value: 0}, root: {value: 0}, blur: {value: 0}, seed: {value: 0}, whole: {value: 1}, solid: {value: 1}, leftLight: {value: new THREE.Color()}, rightLight: {value: new THREE.Color()}, topLight: {value: new THREE.Color()},
                       ghostColour: {value: new THREE.Color()}};
     const material = new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
                                                blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor});
@@ -211,9 +214,10 @@ export function buildDancer(parent, {order = 3} = {}) {
     // floor, `flash`: what light cloth throws back, `sand`: a body of falling sand in the colour `top`, `mirrors`: a body of small mirrors, of which the share `missing` has come off,
     // `threads`: a body of silk threads in the wind. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
     // `isBeforeAll`: nothing of the place hides her, for a giant whose head would stand in a fold of the rock
+    // `root`: the share of the clip's height at which the ground begins, for a plant: it ends there in uneven tufts
     // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep. `edge`: over how many points of the clip its sides and its top fade out
     show({clip, second, seam = 0, seamSecond = 0, edge = 26, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
-          scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, isRimMild = false, left = BLACK, right = BLACK,
+          scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, root = 0, isRimMild = false, left = BLACK, right = BLACK,
           top = BLACK, mirror = 0.4, whole = 1, seed = 0, isBeforeAll = false, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1], below = findFoot(foot, second);
       placed = {x, z, lift, tall: high * (1 - Math.max(0, below)) * 0.9, whole, clip: clip.sheetList[0].uuid};
@@ -240,6 +244,7 @@ export function buildDancer(parent, {order = 3} = {}) {
         uniforms.mirrors.value = mirrors;
         uniforms.missing.value = missing;
         uniforms.threads.value = threads;
+        uniforms.root.value = root;
         uniforms.mild.value = isRimMild ? 1 : 0;
         uniforms.rim.value = rim;
         uniforms.ghost.value = ghost;

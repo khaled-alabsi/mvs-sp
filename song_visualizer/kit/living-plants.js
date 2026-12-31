@@ -4,7 +4,8 @@ import {clamp, mix, smooth} from "./song.js";
 
 const REST = 0.18;          // the share of a way in which a plant rests at each end of its move, before it goes back
 const FOOT = 0.04;          // the share of a clip's frame that goes into the ground
-const NEVER = 1e6;         // a second no song reaches; not Infinity, of which a share cannot be computed
+const SUNK = 0.15;          // so deep a plant's foot lies under the ground; right over the ground it ends in uneven tufts
+const NEVER = 1e6;        // a second no song reaches; not Infinity, of which a share cannot be computed
 
 // The second of the clip at the time `t`: to and fro between `from` and `to`, one way in `long` seconds, slow at both ends
 export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) {
@@ -17,7 +18,7 @@ export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) 
 // `moved`: [{from, to, aside}] gives it another place for one shot in which it would stand behind the dancer; both seconds lie on a change of picture, or one sees it jump
 // `water`: the height of a pool before the plants. No part of a clip goes below it, or its lowest strip would be seen again through the water before the bank
 export function placeLivingPlants(plantList, {isTall, groundAt, water = -Infinity}) {
-  const findPlace = ({high, foot = FOOT}, aside, z) => { const x = aside[isTall ? 1 : 0], y = groundAt(x, z) - 0.15; return {x, y, foot: Math.max(0, Math.min(foot, (y - water) / high))}; };
+  const findPlace = ({high, foot = FOOT}, aside, z) => { const x = aside[isTall ? 1 : 0], y = groundAt(x, z) - SUNK; return {x, y, foot: Math.max(0, Math.min(foot, (y - water) / high))}; };
   return plantList.map(({aside, z, moved = [], ...plant}) => ({...plant, ...findPlace(plant, aside, z), z, moved: moved.map(({from, to, aside: other}) => ({from, to, ...findPlace(plant, other, z)}))}));
 }
 
@@ -46,7 +47,7 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
         const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));
         if (grown < 0.004) { picture.hide(); return; }
         picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, isRimMild: true, mirror: spot.mirror ?? 0,
-          body: body * (spot.body ?? 1), whole: clamp(grown * 1.6), edge: 14, eye});
+          body: body * (spot.body ?? 1), whole: clamp(grown * 1.6), edge: 14, root: foot + SUNK / high, eye});
         picture.setOrder(order + place * 0.01);
       });
     },
