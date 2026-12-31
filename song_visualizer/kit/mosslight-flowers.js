@@ -1,30 +1,9 @@
 // The flowers of The Forest Learned My Name, three kinds that are built in three ways: a tall arching stem with hanging glass bells, a pale orchid with a spotted lip that
 // lives on wood, and a ball of small stars on thin rays. Each one is a set of numbers, bent into shape by the graphics card, and opens when the light has come to it.
-import * as THREE from "three";
 import {AIR, NOISE} from "./mosslight-wood.js";
+import {buildPlants} from "./plant-sheets.js";
 
-const TAU = Math.PI * 2, BELLS = 9, BLOOMS = 6, STARS = 110;
-
-// Sheets of the size rows x cols. `part`: [which part, its number, its own chance]
-function buildGeometry(sheetList) {
-  const spot = [], part = [], list = [];
-  for (const {kind, number = 0, own = 0, rows, cols} of sheetList) {
-    const start = spot.length / 3;
-    for (let row = 0; row <= rows; row += 1) for (let col = 0; col <= cols; col += 1) { spot.push(row / rows, col / cols * 2 - 1, number); part.push(kind, own); }
-    for (let row = 0; row < rows; row += 1) for (let col = 0; col < cols; col += 1) { const at = start + row * (cols + 1) + col; list.push(at, at + 1, at + cols + 1, at + 1, at + cols + 2, at + cols + 1); }
-  }
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
-  geometry.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 2));
-  geometry.setIndex(list);
-
-  return geometry;
-}
-
-const BEND = `
-  // a place on a bent arc of length one that starts with the lean a: x along the axis, y away from it
-  vec2 arc(float a, float k, float u) { k = abs(k) < 0.01 ? 0.01 : k; return vec2(sin(a + k * u) - sin(a), cos(a) - cos(a + k * u)) / k; }
-  float leafWidth(float u, float root, float tip) { return pow(u + 0.003, root) * pow(max(1.0 - u, 0.0), tip); }`;
+const BELLS = 9, BLOOMS = 6, STARS = 110;
 
 // ---------- what each kind looks like: where the point (u, v) of a part lies, in the plant's own measure ----------
 const KIND_DICT = {
@@ -127,45 +106,10 @@ const KIND_DICT = {
       else { own = vec3(0.22, 0.32, 0.16); shine = own * inside * 0.5; }`},
 };
 
-// `spotList`: [{x, y, z, size, turn, way, seed, tone}]: `size` is about how high the plant grows, `way` the way of the light at which it begins to open (compared with `light.bloom`).
-// `setLevels(list)` lets each one shine with its pitch. Returns {meshList, setLevels}: upright, and upside down below the water
-export function buildFlowers(air, kind, spotList, light, {isFine = true, tones = [0x5a62f0, 0xb07cf0]} = {}) {
-  const {sheets, place, paint} = KIND_DICT[kind], geometry = buildGeometry(sheets(isFine)), levels = new Float32Array(spotList.length);
-  geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spotList.flatMap(({x, y, z, size}) => [x, y, z, size])), 4));
-  geometry.setAttribute("aOwn", new THREE.InstancedBufferAttribute(new Float32Array(spotList.flatMap(({turn, way, seed, tone}) => [turn, way, seed, tone])), 4));
-  geometry.setAttribute("aLevel", new THREE.InstancedBufferAttribute(levels, 1).setUsage(THREE.DynamicDrawUsage));
-  geometry.instanceCount = spotList.length;
-  const [tone0, tone1] = tones.map((tone) => ({value: new THREE.Color(tone)}));
-  const meshList = [1, -1].map((flip) => {
-    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...light, tone0, tone1, flip: {value: flip}}, side: THREE.DoubleSide,
-      vertexShader: `uniform float flip, time, bloom; attribute vec2 aPart; attribute vec4 aSpot, aOwn; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone; float grown, open_; ${BEND} ${place}
-        void main() {
-          float come = bloom - aOwn.y; grown = smoothstep(0.0, 7.0, come); grown = 1.0 - (1.0 - grown) * (1.0 - grown); open_ = clamp(smoothstep(4.0, 14.0, come) + aLevel * 0.08 * step(6.0, come), 0.0, 1.0);
-          float u = position.x, v = position.y, du = u > 0.5 ? -0.02 : 0.02, dv = v > 0.0 ? -0.02 : 0.02; vec3 p = findPlace(u, v), n = cross((findPlace(u, v + dv) - p) / dv, (findPlace(u + du, v) - p) / du);
-          n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, 1.0, 0.0); float c = cos(aOwn.x), s = sin(aOwn.x); mat2 spin = mat2(c, s, -s, c); p.xz = spin * p.xz; n.xz = spin * n.xz;
-          vWorld = aSpot.xyz + p * aSpot.w; if (come <= 0.0) vWorld = vec3(0.0, -900.0, 0.0);
-          vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(u, v); vPart = aPart; vNumber = position.z; vOpen = open_; vLevel = aLevel; vTone = aOwn.w; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-        }`,
-      fragmentShader: `${NOISE} ${AIR} uniform float flip, glow; uniform vec3 tone0, tone1; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone;
-        void main() {
-          if (flip < 0.0 && vWorld.y > 0.0) discard;
-          vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); bool isBack = dot(n, view) < 0.0; if (isBack) n = -n;
-          float u = vAt.x, v = vAt.y, own_ = vPart.y, near_ = 1.0 - smoothstep(8.0, 30.0, length(cameraPosition - vWorld)), thin = 0.0, gloss = 0.0; vec3 tone = mix(tone0, tone1, vTone), own, shine = vec3(0.0);
-          vec3 inside = mix(vec3(1.0, 0.90, 0.62), tone * 1.6 + 0.25, 0.42) * glow * smoothstep(0.15, 0.8, vOpen) * (0.55 + 0.30 * beat + 1.5 * vLevel);
-          ${paint}
-          // light of the wood from above and from the lamps, and what of it goes through a thin petal
-          vec3 colour = lightIt(own * 1.35, n, vWorld) + lightIt(own, -n, vWorld) * thin * 0.8 + own * gapColour * 0.20 + shine;
-          colour += gloss * mix(gapColour, lampColour, 0.5) * pow(max(dot(n, normalize(view + vec3(0.0, 1.0, 0.0))), 0.0), 40.0) * 0.6;
-          gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
-        }`}));
-    mesh.frustumCulled = false;
-    mesh.renderOrder = flip < 0 ? -1 : 0;
+// The light of the wood from above and from the lamps, and what of it goes through a thin petal
+const WOOD = {code: `${NOISE} ${AIR}`, order: -1, hide: "if (flip < 0.0 && vWorld.y > 0.0) discard;", colour: `
+  vec3 colour = lightIt(own * 1.35, n, vWorld) + lightIt(own, -n, vWorld) * thin * 0.8 + own * gapColour * 0.20 + shine;
+  colour += gloss * mix(gapColour, lampColour, 0.5) * pow(max(dot(n, normalize(view + vec3(0.0, 1.0, 0.0))), 0.0), 40.0) * 0.6;`};
 
-    return mesh;
-  });
-
-  return {meshList, setLevels(list) { levels.set(list); geometry.attributes.aLevel.needsUpdate = true; }};
-}
-
-export const buildFlowerLight = () => ({bloom: {value: 0}, glow: {value: 1}});
-export const turnTo = (x, z, eyeX, eyeZ) => Math.atan2(-(eyeZ - z), eyeX - x) % TAU;
+// `kind`: bell, orchid or star. What `spotList` holds and what comes back stands at buildPlants
+export const buildFlowers = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {...more, world: WOOD});

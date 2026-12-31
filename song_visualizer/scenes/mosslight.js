@@ -5,11 +5,12 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
-import {buildFlowerLight, buildFlowers, turnTo} from "../kit/mosslight-flowers.js";
+import {buildFlowers} from "../kit/mosslight-flowers.js";
 import {HAND_DICT} from "../kit/mosslight-hands.js";
 import {buildFerns, buildLamps, buildMushrooms, buildShadowTree} from "../kit/mosslight-plants.js";
 import {SCENE_DICT} from "../kit/mosslight-scenes.js";
 import {buildAir, buildDome, buildFloor, buildLog, buildPool, buildTrunks, floorAt} from "../kit/mosslight-wood.js";
+import {buildFlowerLight, turnTo} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 
@@ -172,7 +173,7 @@ export async function buildMosslight({renderer, song, study = null}) {
     air.alive.value = t < AT.breath ? 1 : t < AT.breath + 1.5 ? 1 - smooth(AT.breath - 0.2, AT.breath + 1.3, t) : smooth(AT.stone - 1, AT.stone + 5, t);
     ferns.open.value = step(3, AT.bells, 78);
     flowerLight.bloom.value = t;
-    flowerLight.glow.value = 0.42 + 1.9 * (1 - air.alive.value);                             // in the dark they carry the picture alone
+    flowerLight.lit.value = 0.42 + 1.9 * (1 - air.alive.value);                             // in the dark they carry the picture alone
     for (const {levelList, setLevels} of flowerList) setLevels(levelList.map((share) => song.bandAt(t, share)));
     mushrooms.risen.value = smooth(AT.verse1 + 3, AT.chorus1, t);
     tree.grow.value = t < AT.breath + 1.6 ? clamp((countAt(t) - countAt(AT.shadow + 1.5)) / (countAt(AT.chorus2) - countAt(AT.shadow + 1.5))) : 0;
@@ -256,11 +257,11 @@ export async function buildMosslight({renderer, song, study = null}) {
     else if (t < AT.low) facts.view = "stars";
     else if (t < AT.last) { facts.view = "low"; dance("branch", AT.low, {}, 0.3); }
     else if (t < AT.out) {
-      // the lanes of the year rings carry her: one in the middle, four on an inner ring, eight on an outer one, and the two rings turn against each other
+      // the lanes of the year rings carry her: one in the middle, four on an inner ring and eight between them on an outer one. Each stays in her place, and the camera flies round them
       facts.view = "rings";
       const eye = camera.position, here = smooth(4.5, 7, t - AT.last), gone = 1 - smooth(AT.out - 1.4, AT.out - 0.4, t), spotList = [];
       for (let number = 0; number < 12; number += 1) {
-        const isInner = number < 4, way = isInner ? number / 4 * TURN + t * 0.09 : (number - 4) / 8 * TURN - t * 0.06, far = isInner ? 5.4 : 10.4;
+        const isInner = number < 4, way = isInner ? number / 4 * TURN : (number - 3.5) / 8 * TURN, far = isInner ? 5.4 : 10.4;
         spotList.push({number, x: Math.sin(way) * far, z: Math.cos(way) * far, isInner});
       }
       spotList.sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z)).forEach(({number, x, z, isInner}, order) =>

@@ -1,0 +1,71 @@
+// How every flower of the dream dances is built: petals, leaves and stems are bent sheets, set by numbers and shaped by the graphics card. A scene's own file names its kinds.
+import * as THREE from "three";
+
+const TAU = Math.PI * 2;
+
+// Sheets of the size rows x cols. `kind`: which part of the plant, `number`: which one of its kind, `own`: its own chance
+function buildSheetGeometry(sheetList) {
+  const spot = [], part = [], list = [];
+  for (const {kind, number = 0, own = 0, rows, cols} of sheetList) {
+    const start = spot.length / 3;
+    for (let row = 0; row <= rows; row += 1) for (let col = 0; col <= cols; col += 1) { spot.push(row / rows, col / cols * 2 - 1, number); part.push(kind, own); }
+    for (let row = 0; row < rows; row += 1) for (let col = 0; col < cols; col += 1) { const at = start + row * (cols + 1) + col; list.push(at, at + 1, at + cols + 1, at + 1, at + cols + 2, at + cols + 1); }
+  }
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
+  geometry.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 2));
+  geometry.setIndex(list);
+
+  return geometry;
+}
+
+const BEND = `
+  // a place on a bent arc of length one that starts with the lean a: x along the axis, y away from it
+  vec2 arc(float a, float k, float u) { k = abs(k) < 0.01 ? 0.01 : k; return vec2(sin(a + k * u) - sin(a), cos(a) - cos(a + k * u)) / k; }
+  float leafWidth(float u, float root, float tip) { return pow(u + 0.003, root) * pow(max(1.0 - u, 0.0), tip); }`;
+
+// `kind`: {sheets(isFine), place, paint}. `place` is the code of `vec3 findPlace(float u, float v)`, which bends the point (u, v) of the part `aPart.x` (its number in
+// `position.z`, its chance in `aPart.y`) into the plant's own measure, with `grown` and `open_` from 0 to 1. `paint` sets `own` (the colour), `thin` (how much light goes
+// through), `gloss` and `shine` (light of its own) from `u`, `v`, `vPart`, `vNumber`, `own_`, `tone`, `inside` and `near_`.
+// `spotList`: [{x, y, z, size, turn, way, seed, tone}]: `size` is about how high the plant grows, `way` the moment at which it begins to grow (compared with `light.bloom`).
+// `world`: {code: the scene's noise and light, hide: leaves out what its mirror does not show, colour: `vec3 colour` of a lit point, order: when the mirror image is drawn}.
+// Returns {meshList, setLevels}: upright, and upside down in the mirror; `setLevels(list)` lets each plant shine with its pitch
+export function buildPlants(air, {sheets, place, paint}, spotList, light, {world, isFine = true, tones = [0x5a62f0, 0xb07cf0], growing = 7, opening = [4, 14]}) {
+  const geometry = buildSheetGeometry(sheets(isFine)), levels = new Float32Array(spotList.length);
+  geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spotList.flatMap(({x, y, z, size}) => [x, y, z, size])), 4));
+  geometry.setAttribute("aOwn", new THREE.InstancedBufferAttribute(new Float32Array(spotList.flatMap(({turn, way, seed, tone}) => [turn, way, seed, tone])), 4));
+  geometry.setAttribute("aLevel", new THREE.InstancedBufferAttribute(levels, 1).setUsage(THREE.DynamicDrawUsage));
+  geometry.instanceCount = spotList.length;
+  const [tone0, tone1] = tones.map((tone) => ({value: new THREE.Color(tone)}));
+  const meshList = [1, -1].map((flip) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...light, tone0, tone1, flip: {value: flip}}, side: THREE.DoubleSide,
+      vertexShader: `uniform float flip, time, bloom; attribute vec2 aPart; attribute vec4 aSpot, aOwn; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone; float grown, open_; ${BEND} ${place}
+        void main() {
+          float come = bloom - aOwn.y; grown = smoothstep(0.0, ${growing.toFixed(1)}, come); grown = 1.0 - (1.0 - grown) * (1.0 - grown); open_ = clamp(smoothstep(${opening[0].toFixed(1)}, ${opening[1].toFixed(1)}, come) + aLevel * 0.08 * step(6.0, come), 0.0, 1.0);
+          float u = position.x, v = position.y, du = u > 0.5 ? -0.02 : 0.02, dv = v > 0.0 ? -0.02 : 0.02; vec3 p = findPlace(u, v), n = cross((findPlace(u, v + dv) - p) / dv, (findPlace(u + du, v) - p) / du);
+          n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, 1.0, 0.0); float c = cos(aOwn.x), s = sin(aOwn.x); mat2 spin = mat2(c, s, -s, c); p.xz = spin * p.xz; n.xz = spin * n.xz;
+          vWorld = aSpot.xyz + p * aSpot.w; if (come <= 0.0) vWorld = vec3(0.0, -900.0, 0.0);
+          vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(u, v); vPart = aPart; vNumber = position.z; vOpen = open_; vLevel = aLevel; vTone = aOwn.w; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        }`,
+      fragmentShader: `${world.code} uniform float flip, lit; uniform vec3 tone0, tone1; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone;
+        void main() {
+          ${world.hide}
+          vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); bool isBack = dot(n, view) < 0.0; if (isBack) n = -n;
+          float u = vAt.x, v = vAt.y, own_ = vPart.y, near_ = 1.0 - smoothstep(8.0, 30.0, length(cameraPosition - vWorld)), thin = 0.0, gloss = 0.0; vec3 tone = mix(tone0, tone1, vTone), own, shine = vec3(0.0);
+          vec3 inside = mix(vec3(1.0, 0.90, 0.62), tone * 1.6 + 0.25, 0.42) * lit * smoothstep(0.15, 0.8, vOpen) * (0.55 + 0.30 * beat + 1.5 * vLevel);
+          ${paint}
+          ${world.colour}
+          gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
+        }`}));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = flip < 0 ? world.order : 0;
+
+    return mesh;
+  });
+
+  return {meshList, setLevels(list) { levels.set(list); geometry.attributes.aLevel.needsUpdate = true; }};
+}
+
+// `bloom`: the moment that the plants compare their own with, `lit`: how strongly they shine by themselves
+export const buildFlowerLight = () => ({bloom: {value: 0}, lit: {value: 1}});
+export const turnTo = (x, z, eyeX, eyeZ) => Math.atan2(-(eyeZ - z), eyeX - x) % TAU;

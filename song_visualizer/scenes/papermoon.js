@@ -225,8 +225,8 @@ export async function buildPapermoon({renderer, song, study = null}) {
     } else if (t < AT.sky) {
       // one of her at the beginning of each arm of the orchard, and one in the middle of the pool
       facts.view = "wheel";
-      const eye = camera.position, here = smooth(3.6, 5.6, t - AT.wheel);
-      Array.from({length: ARMS}, (_, number) => ({number, x: Math.sin(armAt(number, 17) - 0.05 + (t - AT.wheel) * 0.03) * 10.2, z: Math.cos(armAt(number, 17) - 0.05 + (t - AT.wheel) * 0.03) * 10.2}))
+      const eye = camera.position, here = smooth(3.6, 5.6, t - AT.wheel);        // each stays at her arm, and the camera flies round them
+      Array.from({length: ARMS}, (_, number) => ({number, x: Math.sin(armAt(number, 17) + 0.05) * 10.2, z: Math.cos(armAt(number, 17) + 0.05) * 10.2}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
         .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "pick" : "twirl", beats: beatsFrom(AT.wheel) + number, x, z, metres: 10.5, mirror: 0.35, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
       dreamStage.showDancer(ARMS, {move: "still", beats: beatsFrom(AT.wheel), order: 3.6, metres: mix(TALL, 11, smooth(1, 6, t - AT.wheel))}, t);

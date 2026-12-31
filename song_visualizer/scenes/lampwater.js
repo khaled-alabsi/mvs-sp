@@ -289,14 +289,16 @@ export async function buildLampwater({renderer, song, study = null}) {
     } else if (t < AT.out) {
       // one of her on each street of the wheel, and one on the square
       facts.view = "wheel";
-      // the streets lie far below the water, so each dancer stands where the eye sees her street
-      const eye = camera.position, here = smooth(4.4, 6.2, t - AT.wheel) * (1 - smooth(AT.out - 4.6, AT.out - 3.2, t)), near_ = eye.y / (eye.y - DEPTH);
-      const seenAt = (x, z) => ({x: eye.x + (x - eye.x) * near_, z: eye.z + (z - eye.z) * near_}), inMiddle = smooth(1.5, 6.4, t - AT.wheel) * (1 - smooth(AT.out - 4.0, AT.out, t)), middle = seenAt(0, 0);
+      // The streets lie far below the water, so each dancer stands where the eye sees her street from the middle of its flight, and stays there.
+      // She herself fades out before the eye rises, appears again on the square with the others, and is back in front of the eye when it comes down
+      const eye = camera.position, here = smooth(4.4, 6.2, t - AT.wheel) * (1 - smooth(AT.out - 4.6, AT.out - 3.2, t)), from = findCamera(mix(AT.wheel, AT.out, 0.55)).eye, near_ = from.y / (from.y - DEPTH);
+      const seenAt = (x, z) => ({x: from.x + (x - from.x) * near_, z: from.z + (z - from.z) * near_}), isAbove = here > 0, middle = isAbove ? seenAt(0, 0) : {x: 0, z: 0};
+      const whole = isAbove ? here : t < AT.wheel + 5 ? 1 - smooth(1.2, 2.8, t - AT.wheel) : smooth(AT.out - 2.6, AT.out - 1.0, t);
       Array.from({length: STREETS}, (_, number) => ({number, ...seenAt(Math.sin(number / STREETS * TURN) * 15.5, Math.cos(number / STREETS * TURN) * 15.5)}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
         .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "wave" : "spin", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.6, mirror: 0.3, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dreamStage.showDancer(STREETS, {move: "spin", beats: beatsFrom(AT.wheel), order: 3.6, x: middle.x * inMiddle, z: middle.z * inMiddle}, t);
-      dreamStage.answerWater(t, {strength: 0.35, x: middle.x * inMiddle, z: middle.z * inMiddle});
+      dreamStage.showDancer(STREETS, {move: "spin", beats: beatsFrom(AT.wheel), order: 3.6, ...middle, whole}, t);
+      dreamStage.answerWater(t, {strength: 0.35 * whole, ...middle});
     } else { facts.view = "out"; dance("still", AT.out,{body: mix(1, 0.6, smooth(AT.out + 6, AT.end, t))}, 0.4); }
   }
 
