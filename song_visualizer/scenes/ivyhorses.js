@@ -11,6 +11,7 @@ import {HAND_DICT} from "../kit/ivyhorses-hands.js";
 import {buildRiders, stepAfter} from "../kit/ivyhorses-horses.js";
 import {buildChestnut, buildFlowers} from "../kit/ivyhorses-plants.js";
 import {SCENE_DICT} from "../kit/ivyhorses-scenes.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -48,7 +49,16 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[13.8, AT.verse1, "h3-mane"], [39.4, AT.near, "h3-holly"], [64.2, AT.rose, "h3-face"], [74.2, AT.lamp, "h3-rose"], [AT.lamp, 80.4, "h3-bulb"], [98.8, AT.tree, "h3-hand"], [108.0, AT.chorus2, "h3-candle"], [123.8, AT.lions, "h3-sleeve"]];
+const FILM_LIST = [[13.8, AT.verse1, "h3-mane"], [39.4, AT.near, "h3-holly"], [54.8, 58.2, "h3-rounder"], [64.2, AT.rose, "h3-face"], [71.2, 74.6, "h3-namesayers"], [AT.lamp, 80.8, "h3-lampbuds"], [98.8, AT.tree, "h3-hand"], [108.0, AT.chorus2, "h3-candle"], [115.2, 118.4, "h3-bulb"], [123.8, AT.lions, "h3-sleeve"], [163.0, AT.mars, "h3-rose"]];
+
+// The plants that are alive stand on the part of the floor that does not turn, behind her. `aside` is how far from the middle, first in a wide picture, then in a tall one
+// The bulb flower leaves its place while the white horse stands there
+const BULB_FLOWER = {clip: "h3-alone-bulbflower", aside: [10.4, 6.8], z: -11.6, high: 14, long: 9, phase: 0.7, mirror: 0.45};
+const LIVING_LIST = [
+  {clip: "h3-alone-twist", aside: [-10.4, -6.8], z: -11.0, high: 14, long: 8, phase: 0.2, comes: 19.4, mirror: 0.45},
+  {...BULB_FLOWER, comes: 44.0, goes: AT.lead - 1},
+  {...BULB_FLOWER, comes: AT.chorus2 - 3.5, goes: AT.out - 1},
+];
 const DANCERS = 3;
 
 // The parts that belong to the carousel, its animals and the plants: nobody dances in them
@@ -111,12 +121,15 @@ export async function buildIvyhorses({renderer, song, study = null}) {
   scene.add(buildSky(air), ...home, dust, ...lantern.meshList, ...horses.meshList, ...lions.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 13.5, tall: 7.5, isGroundOpen: true, ringColours: [[0.44, 0.30, 0.16], [0.20, 0.28, 0.46]], seamColour: [1.0, 0.76, 0.48], sparkColour: [1.0, 0.80, 0.52], rim: 0.5, lights: (beat) => {
-      // the ring of bulbs warms her from both sides and from above, the sky lights the rest
-      const {skyLow, skyTop, sunColour, sunWay, lamps} = air, part = ["r", "g", "b"], LAMP = [1.0, 0.63, 0.32], under = 1 - 0.45 * (1 - air.roof.value), sunOn = (side) => (0.30 + 0.60 * clamp(side * sunWay.value.x * 1.5 + 0.4)) * under, one = (side) => part.map((name, place) => 0.17 + skyLow.value[name] * 0.40 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08) + LAMP[place] * lamps.value * (0.30 + 0.05 * beat));
-      return {left: one(-1), right: one(1), top: part.map((name, place) => 0.17 + skyTop.value[name] * 0.42 + sunColour.value[name] * 0.10 * under + LAMP[place] * lamps.value * 0.16)};
-    }});
+    reach: 13.5, tall: 7.5, isGroundOpen: true, ringColours: [[0.44, 0.30, 0.16], [0.20, 0.28, 0.46]], seamColour: [1.0, 0.76, 0.48], sparkColour: [1.0, 0.80, 0.52], rim: 0.5, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.15}));
   let facts = {};
+
+  // The light on the dancer and on the living plants: the ring of bulbs warms them from both sides and from above, the sky lights the rest
+  function findLights(beat) {
+    const {skyLow, skyTop, sunColour, sunWay, lamps} = air, part = ["r", "g", "b"], LAMP = [1.0, 0.63, 0.32], under = 1 - 0.45 * (1 - air.roof.value), sunOn = (side) => (0.30 + 0.60 * clamp(side * sunWay.value.x * 1.5 + 0.4)) * under, one = (side) => part.map((name, place) => 0.17 + skyLow.value[name] * 0.40 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08) + LAMP[place] * lamps.value * (0.30 + 0.05 * beat));
+    return {left: one(-1), right: one(1), top: part.map((name, place) => 0.17 + skyTop.value[name] * 0.42 + sunColour.value[name] * 0.10 * under + LAMP[place] * lamps.value * 0.16)};
+  }
 
   // ---------- how far everything has turned ----------
   // seconds, and how fast the carousel turns then, in parts of a circle's arc a second. The list is added up once
@@ -227,8 +240,10 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.8});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (!(t > AT.above + 0.8 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const dance = (move, start, own = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...own}, t), t, {strength});
     if (t < AT.holly) { facts.view = "field"; dance("field", AT.verse1, {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.chorus1) { facts.view = "near"; dance("near", AT.near, {}, 0.4); }
