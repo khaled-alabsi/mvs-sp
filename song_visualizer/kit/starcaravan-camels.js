@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import {AIR, NOISE} from "./starcaravan-air.js";
 import {THROUGH_LAKE} from "./starcaravan-land.js";
+import {awayFromLines, buildSmoothSkin, findLegShare, joinSoftly} from "./smooth-skin.js";
 import {buildRandom} from "./song.js";
 
 // Everything is in metres: x ahead, y up, z to the side; `METRE` is how many units of the scene one is (a dancer of 1.75 m stands 7.5 units high)
@@ -17,43 +18,10 @@ const BODY = [
 const LOAD = [[[-0.42, 1.40, 0.40], [0.20, 1.40, 0.40], 0.17, 0.17], [[-0.42, 1.40, -0.40], [0.20, 1.40, -0.40], 0.17, 0.17], [[-0.36, 1.78, 0.18], [0.14, 1.78, 0.18], 0.10, 0.10], [[-0.36, 1.78, -0.18], [0.14, 1.78, -0.18], 0.10, 0.10]];
 const LEGS = HIP.x.map((x, leg) => { const z = HIP.z[leg], isHind = leg > 1; return [[[x, HIP.y + 0.05, z], [x, KNEE, z], isHind ? 0.175 : 0.135, 0.068], [[x, KNEE, z], [x, 0.10, z], 0.066, 0.046], [[x - 0.01, 0.065, z], [x + 0.07, 0.060, z], 0.072, 0.066]]; });
 
-const clamp = (value) => Math.min(1, Math.max(0, value));
-function awayFrom([a, b, thickA, thickB], x, y, z) {
-  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], share = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
-  return Math.hypot(px - bx * share, py - by * share, pz - bz * share) - thickA - (thickB - thickA) * share;
-}
-const joined = (one, two, soft) => { const share = clamp(0.5 + 0.5 * (two - one) / soft); return two + (one - two) * share - soft * share * (1 - share); };
-const findBody = (x, y, z) => BODY.reduce((best, part) => joined(best, awayFrom(part, x, y, z), 0.09), 9), findLoad = (x, y, z) => LOAD.reduce((best, part) => joined(best, awayFrom(part, x, y, z), 0.06), 9);
-const findLeg = (leg, x, y, z) => LEGS[leg].reduce((best, part) => joined(best, awayFrom(part, x, y, z), 0.05), 9);
-
-// The surface as a net of small faces: one point in each cell that the surface runs through, joined with its neighbours
-function buildSkin(isLoad) {
-  const STEP = 0.030, LOW = [-1.17, -0.06, -0.66], COUNT = [106, 78, 45], [wide, tall, deep] = COUNT, value = new Float32Array(wide * tall * deep), at = (i, j, k) => (k * tall + j) * wide + i, placeOf = (i, j, k) => [LOW[0] + i * STEP, LOW[1] + j * STEP, LOW[2] + k * STEP];
-  const awayAt = isLoad ? findLoad : (x, y, z) => { let legs = 9; for (let leg = 0; leg < 4; leg += 1) legs = Math.min(legs, findLeg(leg, x, y, z)); return joined(findBody(x, y, z), legs, 0.10); };
-  for (let k = 0; k < deep; k += 1) for (let j = 0; j < tall; j += 1) for (let i = 0; i < wide; i += 1) value[at(i, j, k)] = awayAt(...placeOf(i, j, k));
-  const numberOf = new Int32Array(value.length).fill(-1), spot = [], normal = [], bone = [], list = [];
-  for (let k = 0; k < deep - 1; k += 1) for (let j = 0; j < tall - 1; j += 1) for (let i = 0; i < wide - 1; i += 1) {
-    const corner = []; for (let c = 0; c < 8; c += 1) corner.push(value[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]);
-    const inside = corner.filter((one) => one < 0).length; if (!inside || inside === 8) continue;
-    let sum = [0, 0, 0], many = 0;
-    for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) if ((corner[a] < 0) !== (corner[b] < 0)) { const share = corner[a] / (corner[a] - corner[b]); [0, 1, 2].forEach((axis) => { const one = (a >> axis) & 1, two = (b >> axis) & 1; sum[axis] += one + (two - one) * share; }); many += 1; }
-    const [x0, y0, z0] = placeOf(i, j, k), x = x0 + sum[0] / many * STEP, y = y0 + sum[1] / many * STEP, z = z0 + sum[2] / many * STEP, e = 0.012;
-    numberOf[at(i, j, k)] = spot.length / 3; spot.push(x, y, z);
-    const slope = [awayAt(x + e, y, z) - awayAt(x - e, y, z), awayAt(x, y + e, z) - awayAt(x, y - e, z), awayAt(x, y, z + e) - awayAt(x, y, z - e)], long = Math.hypot(...slope) || 1; normal.push(...slope.map((one) => one / long));
-    // which leg moves this point, how much of it, and whether it is load
-    let best = 0; for (let leg = 1; leg < 4; leg += 1) if (findLeg(leg, x, y, z) < findLeg(best, x, y, z)) best = leg;
-    const much = isLoad ? 0 : clamp((findBody(x, y, z) - findLeg(best, x, y, z) + 0.10) / 0.24); bone.push(best, much * much * (3 - 2 * much), isLoad ? 1 : 0);
-  }
-  const face = (a, b, c, d, isTurned) => { const four = [a, b, c, d].map((one) => numberOf[one]); if (four.some((one) => one < 0)) return; const [p, q, r, s] = isTurned ? four.reverse() : four; list.push(p, q, r, p, r, s); };
-  for (let k = 1; k < deep - 1; k += 1) for (let j = 1; j < tall - 1; j += 1) for (let i = 1; i < wide - 1; i += 1) {
-    const here = value[at(i, j, k)] < 0;
-    if (here !== value[at(i + 1, j, k)] < 0) face(at(i, j - 1, k - 1), at(i, j, k - 1), at(i, j, k), at(i, j - 1, k), !here);
-    if (here !== value[at(i, j + 1, k)] < 0) face(at(i - 1, j, k - 1), at(i - 1, j, k), at(i, j, k), at(i, j, k - 1), !here);
-    if (here !== value[at(i, j, k + 1)] < 0) face(at(i - 1, j - 1, k), at(i, j - 1, k), at(i, j, k), at(i - 1, j, k), !here);
-  }
-
-  return {spot, normal, bone, list};
-}
+const findBody = (x, y, z) => awayFromLines(BODY, 0.09, x, y, z), findLoad = (x, y, z) => awayFromLines(LOAD, 0.06, x, y, z), findLeg = (leg, x, y, z) => awayFromLines(LEGS[leg], 0.05, x, y, z);
+const findCamelAway = (x, y, z) => joinSoftly(findBody(x, y, z), Math.min(...[0, 1, 2, 3].map((leg) => findLeg(leg, x, y, z))), 0.10);
+// The third number of a point says whether it is load
+const buildSkin = (isLoad) => buildSmoothSkin({awayAt: isLoad ? findLoad : findCamelAway, low: [-1.17, -0.06, -0.66], high: [1.98, 2.25, 0.66], step: 0.030, findBone: (x, y, z) => (isLoad ? [0, 0, 1] : [...findLegShare(findLeg, findBody, x, y, z), 0])});
 
 // How a point of the resting camel moves. `aStand`: place and turn; `aWalk`: the step it is in, how far it stands (0 kneels, 1 stands), its light, and how steep its way is; `aSize`: its own size
 const POSE = `
