@@ -7,8 +7,11 @@ import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dr
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildArch, buildFlowers, buildIcicles, buildQuills} from "../kit/icebloom-flowers.js";
 import {HAND_DICT} from "../kit/icebloom-hands.js";
+import {buildHazel} from "../kit/icebloom-hazel.js";
+import {buildWinterPlants} from "../kit/icebloom-plants.js";
 import {SCENE_DICT} from "../kit/icebloom-scenes.js";
 import {buildAir, buildFall, buildIce, buildSky, buildSnow, snowAt} from "../kit/icebloom-winter.js";
+import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 
@@ -17,7 +20,7 @@ const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 474
 const TURN = Math.PI * 2;
 
 // The song's own turns, from its score and its loudness. Four slow beats are 3.25 seconds
-const AT = {verse1: 7.9, near: 17, chorus1: 25.6, high: 41.2, verse2: 54.3, breath: 69.6, chorus2: 77.7, gate: 97.5, three: 115, solo: 131.1, wheel: 147.9, last: 161, out: 169.5, end: 176.8};
+const AT = {verse1: 7.9, near: 17, chorus1: 25.6, drops: 32.8, high: 41.2, verse2: 54.3, roses: 62.5, breath: 69.6, chorus2: 77.7, hazel: 86.2, gate: 97.5, thistles: 105.8, three: 115, solo: 131.1, wheel: 147.9, last: 161, out: 169.5, end: 176.8};
 
 // The colours of the winter, one row for each mood
 const MOODS = {
@@ -49,17 +52,25 @@ const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.0, 26.2, "h3-sleeve"], [38.8, 42.
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
+// The parts that belong to a plant alone: she is not in them
+const PLANT_LIST = [["drops", AT.drops, AT.high], ["roses", AT.roses, AT.breath], ["hazel", AT.hazel, AT.gate], ["thistles", AT.thistles, AT.three]];
+const HAZEL = {x: -16.5, z: -7.5};
+
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 7, 27], [-1, 4, 23]], aim: [[0, 13, -24], [0, 7, -16]], fov: 50},
   {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
   {from: AT.near, near: [-0.38, -0.04]},
   {from: AT.chorus1, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
+  {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], fov: 40},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
   {from: AT.verse2, near: [0.40, 0.04]},
+  {from: AT.roses, eye: [[-6.0, 2.7, 8.5], [-9.4, 2.5, 6.0]], aim: [[-16.2, 2.2, 1.5], [-16.4, 2.3, 1.6]], fov: 42},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
   {from: AT.chorus2, eye: [[6, 3.4, 20], [-3, 3.6, 24]], aim: [[0, 5.2, -3], [0, 9.0, -8]], fov: 54},
+  {from: AT.hazel, eye: [[-2.5, 2.4, 6.0], [-7.4, 5.2, 1.4]], aim: [[-15.4, 5.0, -7.5], [-15.8, 5.7, -7.5]], fov: 50},
   {from: AT.gate, eye: [[-5, 3.4, 18], [4, 4.6, 17]], aim: [[0, 5.4, 0], [0, 5.6, 0]], fov: 48, back: 0.95},
+  {from: AT.thistles, eye: [[8.6, 3.1, 1.5], [11.0, 2.9, -2.4]], aim: [[16.4, 3.0, -9.6], [16.8, 3.1, -9.8]], fov: 42},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1, backWide: 0.82},
   {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.wheel},
@@ -74,18 +85,37 @@ export async function buildIcebloom({renderer, song, study = null}) {
   const motes = buildMotes(16000), ice = buildIce(air, PETALS), fall = buildFall(air, isTall ? [1, 22, 5.4] : [5.2, 5.6, 5]), arch = buildArch(air), quills = buildQuills(air);
   motes.points.renderOrder = 5;
 
+  // ---------- snowdrops on the right bank, winter roses on the left one, thistles behind the snowdrops, and the witch hazel at the back on the left ----------
+  const plantLight = buildFlowerLight(), standList = [{...HAZEL, room: 3.4}], addPatch = (most, first, room, findSpot) => {
+    const list = [];
+    for (let number = 0; number < 900 && list.length < most; number += 1) {
+      const {x, z, ...more} = findSpot(number * 7 + first), far = Math.hypot(x, z);
+      if (far < 15.2 || standList.some((one) => Math.hypot(one.x - x, one.z - z) < Math.max(room, one.room))) continue;
+      list.push({x, y: snowAt(x, z) - 0.06, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
+      standList.push({x, z, room});
+    }
+    return list;
+  };
+  const faceTo = (x, z, toX, toZ) => Math.atan2(-(toX - x), toZ - z);
+  const dropList = addPatch(40, 3000, 0.95, (number) => { const x = 14.2 + 6.5 * hash(number), z = -5 + 10 * hash(number + 1); return {x, z, size: 1.9 + 1.0 * hash(number + 2), turn: hash(number + 3) * TURN, way: AT.drops - 12 + 6 * hash(number + 4)}; });
+  const roseList = addPatch(17, 5000, 1.75, (number) => { const x = -14.2 - 6.5 * hash(number), z = -2.5 + 9.5 * hash(number + 1); return {x, z, size: 2.8 + 1.2 * hash(number + 2), turn: faceTo(x, z, -6, 9) + 0.9 * (hash(number + 3) - 0.5), way: AT.roses - 12 + 7 * hash(number + 4)}; });
+  const thistleList = addPatch(20, 7000, 1.6, (number) => { const x = 12.6 + 7.5 * hash(number), z = -14.5 + 8.5 * hash(number + 1); return {x, z, size: 3.4 + 1.6 * hash(number + 2), turn: faceTo(x, z, 9, 0) + 0.9 * (hash(number + 3) - 0.5), way: AT.thistles - 12 + 6 * hash(number + 4)}; });
+  const plantList = [["snowdrop", dropList, [0xcfe6ff, 0xe6dcff]], ["winterrose", roseList, [0x5c2f86, 0x8a6ac0]], ["thistle", thistleList, [0x3558d8, 0x9a8cf0]]].map(([kind, list, tones]) => ({...buildWinterPlants(air, kind, list, plantLight, {tones}), pitchList: list.map(({seed}) => seed)}));
+  const hazel = buildHazel(air, plantLight, {...HAZEL, y: snowAt(HAZEL.x, HAZEL.z), turn: 0.4, high: 7.6, opens: [AT.hazel - 7, 8]});
+  plantList.push({...hazel, pitchList: hazel.spotList.map(({seed}) => seed)});
+
   // Flowers of ice stand in the snow round the pool, in groups. Before the pool they are low, or they would cover her
   const flowerList = [];
   for (let number = 0; flowerList.length < 330 && number < 5000; number += 1) {
     const group = Math.floor(hash(number + 3) * 46), middle = hash(group + 300) * TURN, way = middle + (hash(number + 400) - 0.5) * 0.30, far = 14.8 + 8.5 * hash(group + 350) ** 1.2 + (hash(number + 900) - 0.5) * 4.2, x = Math.sin(way) * far, z = Math.cos(way) * far, isFront = z > 3;
     if (far < 14.9 || far > 25 || (isFront && Math.abs(x) < 15 && far > 18)) continue;
     const wide = (isFront ? 0.55 : 0.85) + (isFront ? 0.45 : 1.75) * hash(number + 70) ** 2;
-    if (flowerList.some((one) => Math.hypot(one.x - x, one.z - z) < (one.size + wide) * 0.62)) continue;
+    if (flowerList.some((one) => Math.hypot(one.x - x, one.z - z) < (one.size + wide) * 0.62) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < one.room + wide * 0.8)) continue;
     flowerList.push({x, y: snowAt(x, z) - 0.12, z, size: wide, turn: hash(number + 80) * TURN, seed: hash(number + 61), far});
   }
   const flowers = buildFlowers(air, flowerList);
   const icicles = buildIcicles(air, Array.from({length: PITCHES}, (_, number) => { const at = arch.underAt(0.155 + 0.69 * number / 63); return {x: at.x, y: at.y, z: at.z + (hash(number + 9) - 0.5) * 0.7, long: 1.7 + 2.6 * hash(number + 5) ** 1.3, wide: 0.20 + 0.14 * hash(number + 6), seed: hash(number + 3)}; }));
-  scene.add(buildSky(air), ...fall.meshList, buildSnow(air), ice.mesh, ...arch.meshList, ...icicles.meshList, ...flowers.meshList, ...quills.meshList, motes.points);
+  scene.add(buildSky(air), ...fall.meshList, buildSnow(air), ice.mesh, ...arch.meshList, ...icicles.meshList, ...flowers.meshList, ...plantList.flatMap(({meshList}) => meshList), ...quills.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 13.2, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.80, 0.50], [0.42, 0.66, 0.95]], seamColour: [0.55, 0.66, 0.80], sparkColour: [1.0, 0.84, 0.52], rim: 0.6, lights: (beat) => {
@@ -128,6 +158,9 @@ export async function buildIcebloom({renderer, song, study = null}) {
     quills.gone.value = smooth(AT.three - 2.5, AT.three + 0.5, t);
     for (const mesh of quills.meshList) mesh.visible = quills.grow.value > 0 && quills.gone.value < 1;
     icicles.set((number) => song.bandAt(t, number / 63) * smooth(2, 8, t));
+    plantLight.bloom.value = t;
+    plantLight.lit.value = 1 - 0.7 * smooth(AT.out - 1, AT.out + 4, t);
+    for (const {setLevels, pitchList} of plantList) setLevels(pitchList.map((pitch) => song.bandAt(t, pitch)));
     const opens = stepAt(t, AT.verse1 + 2, AT.high + 8, 26), warms = stepAt(t, AT.near, AT.verse2, 30), hush = smooth(AT.breath - 0.8, AT.breath + 1, t) * (1 - smooth(AT.chorus2, AT.chorus2 + 6, t));
     flowers.set(({far, seed}, number) => ({open: smooth(0, 6, opens - (far - 14.5) * 1.4 - seed * 7) * (0.90 + 0.10 * Math.sin(t * 0.7 + seed * 40)),
       warm: smooth(0, 5, warms - (far - 14.5) * 1.6 - seed * 8) * (0.72 + 0.28 * Math.sin(t * 0.8 + seed * 50)) * (number === 7 ? 1 : 1 - hush) * (0.35 + 0.75 * Math.min(1.2, air.glow.value))}));
@@ -152,7 +185,9 @@ export async function buildIcebloom({renderer, song, study = null}) {
     const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
     facts = {view: "winter", films: covers};
     dreamStage.answerWater(t, {strength: t < 7 ? 0.12 : t >= AT.wheel + 3 && t < AT.last ? 0.22 : 0.42});
-    if (covers > 0.985 || t < 7 || study === "winter") return;
+    const plant = PLANT_LIST.find(([, from, to]) => t >= from && t < to);
+    if (plant) facts.view = plant[0];
+    if (covers > 0.985 || t < 7 || plant || study === "winter") return;
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.near) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "near"; dance("breathe", AT.near); }

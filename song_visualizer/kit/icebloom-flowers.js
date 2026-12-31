@@ -5,7 +5,7 @@ import {AIR, NOISE} from "./icebloom-winter.js";
 const TAU = Math.PI * 2;
 
 // Upright and upside down below the ice, from one geometry
-function buildBoth(air, geometry, {vertexShader, fragmentShader, uniforms = {}, ...more}) {
+export function buildBoth(air, geometry, {vertexShader, fragmentShader, uniforms = {}, ...more}) {
   return [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...uniforms, flip: {value: flip}}, side: THREE.DoubleSide, vertexShader: `uniform float flip, time; ${vertexShader}`,
       fragmentShader: `${NOISE} ${AIR} uniform float flip; ${fragmentShader.replace("void main() {", "void main() { if (flip < 0.0 && vWorld.y > 0.0) discard;")}`, ...more}));
