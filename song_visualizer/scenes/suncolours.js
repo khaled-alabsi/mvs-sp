@@ -16,8 +16,8 @@ import {SCENE_DICT} from "../kit/suncolours-scenes.js";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
 
-// The song's own turns, from its score. A beat is 0.67 seconds, four of them 2.65. The band is silent from 115.6 to 118.2
-const AT = {papyrus: 11.54, verse1: 25.65, sunrise: 36.34, verse2: 47.05, meet: 57.74, raft: 63.0, chorus1: 68.39, verse3: 84.35, baobab: 94.99, chorus2: 105.6, breath: 115.55, drop: 118.19, solo: 121.49, wheel: 134.64, birds: 147.81, last: 158.27, out: 171.26, end: 179.6};
+// The song's own turns, from the moments its lines are sung. A beat is 0.67 seconds, four of them 2.65
+const AT = {papyrus: 11.54, verse1: 21.61, sunrise: 32.32, verse2: 43.03, meet: 54.38, raft: 60.41, chorus1: 65.05, verse3: 81.01, baobab: 91.67, chorus2: 102.24, breath: 112.92, drop: 115.55, solo: 118.86, wheel: 132.0, birds: 144.52, last: 154.99, out: 168.02, end: 179.6};
 
 // `wayA`, `wayB`: where the red and the golden sun stand, as (across, up) before the eye
 const MOODS = {
@@ -49,7 +49,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[21.6, 25.6, "h3-ink"], [33.0, 36.3, "h3-hisface"], [65.4, 68.4, "h3-hyacinth"], [81.0, 84.3, "h3-herface"], [102.2, 105.6, "h3-blossom"], [167.9, 171.2, "h3-hands"]];
+const FILM_LIST = [[17.6, AT.verse1, "h3-ink"], [29.0, AT.sunrise, "h3-hisface"], [62.0, AT.chorus1, "h3-hyacinth"], [77.7, AT.verse3, "h3-herface"], [98.8, AT.chorus2, "h3-blossom"], [164.7, AT.out, "h3-hands"]];
 
 const DANCERS = 2, TALL = 7.5, STONES = 64, HIM = 0, HER = 1;
 

@@ -17,8 +17,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
 const TURN = Math.PI * 2;
 
-// The song's own turns, from its score. A slow beat is 0.65 seconds, four of them 2.61. It is loudest at 146
-const AT = {loose: 7.8, first: 15.6, verse1: 23.5, colours: 33.9, chorus1: 44.3, lamps: 56.0, chimes: 66.5, wings: 72.4, verse2: 78.3, lace: 88.7, chorus2: 99.1, fans: 110.5, breath: 119.5, solo: 127.8, wheel: 141.0, last: 148.7, silk: 159.0, out: 169.6, end: 178.6};
+// The song's own turns, from the moments its lines are sung. A slow beat is 0.65 seconds, four of them 2.61. It is loudest at 146
+const AT = {loose: 7.8, first: 14.2, verse1: 21.01, colours: 31.46, chorus1: 41.25, lamps: 52.26, chimes: 62.78, wings: 68.64, verse2: 75.16, lace: 85.6, chorus2: 96.04, fans: 107.04, breath: 117.56, solo: 125.39, wheel: 138.44, last: 145.6, silk: 156.7, out: 167.13, end: 178.6};
 
 const MOODS = {
   morning: {skyTop: 0x3c86d6, skyLow: 0xbfdff2, mistColour: 0xd2e4ee, cloudColour: 0xffffff, sunColour: 0xffe9bf, sun: 1.18, clouds: 0.22, thrown: 1, rain: 0},
@@ -41,7 +41,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[12.4, 15.8, "h3-crack"], [30.7, 34.1, "h3-wing"], [52.9, 56.2, "h3-drop"], [75.2, 78.5, "h3-face"], [107.3, 110.7, "h3-leaf"], [121.6, 124.9, "h3-hand"]];
+const FILM_LIST = [[10.9, AT.first, "h3-crack"], [28.1, AT.colours, "h3-wing"], [49.0, AT.lamps, "h3-drop"], [71.9, AT.verse2, "h3-face"], [103.7, AT.fans, "h3-leaf"], [119.7, 123.0, "h3-hand"]];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 

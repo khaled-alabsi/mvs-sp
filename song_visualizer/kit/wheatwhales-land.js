@@ -5,7 +5,7 @@ import {buildRandom} from "./song.js";
 import {NOISE} from "./windowmeadow-land.js";
 
 export {NOISE};
-const NAME = {x: -25, z: -25, wide: 27, deep: 36};    // the field in which the artist's name is sown with wheat that is still green
+const NAME = {x: -30, z: -25, wide: 27, deep: 36};    // the field in which the artist's name is sown with wheat that is still green
 export const WHALES = 8, WHEAT = 3.6;           // how many shadows there can be, and how high the wheat stands. The height of the water on the track is 0
 
 const soft = (low, high, value) => { const share = Math.min(1, Math.max(0, (value - low) / (high - low))); return share * share * (3 - 2 * share); };
@@ -29,9 +29,9 @@ export const THROUGH_FLOOR = `
 // `airAt`: the sky in a direction; `shadeAt`: how deep a point lies in a whale's shadow; `seaAt`: how much of the wheat is water there; `sunAt`: the sunlight that arrives;
 // `lightIt` lights a surface; `intoAir` lays the haze of the distance over it. One of `whales` is a shadow on the ground: its middle x and z, its heading (0 swims to +z), its length
 export const AIR = `
-  uniform vec3 skyTop, skyLow, mistColour, sunColour, cloudColour, sunWay, seaDeep, seaPale; uniform float time, beat, murk, clouds, stars, seaAll, wind; uniform vec4 whales[${WHALES}]; uniform float dark[${WHALES}]; uniform sampler2D letters;
+  uniform vec3 skyTop, skyLow, mistColour, sunColour, cloudColour, sunWay, seaDeep, seaPale; uniform float time, beat, murk, clouds, stars, seaAll, wind, named; uniform vec4 whales[${WHALES}]; uniform float dark[${WHALES}]; uniform sampler2D letters;
   // where the artist's name is sown in green, 1 inside a letter
-  float greenAt(vec2 p) { vec2 at = vec2((p.x - ${NAME.x.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5, 0.5 - (p.y - ${NAME.z.toFixed(1)}) / ${NAME.deep.toFixed(1)}); return at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 ? 0.0 : texture2D(letters, at).a; }
+  float greenAt(vec2 p) { vec2 at = vec2((p.x - ${NAME.x.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5, 0.5 - (p.y - ${NAME.z.toFixed(1)}) / ${NAME.deep.toFixed(1)}); return at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 ? 0.0 : texture2D(letters, at).a * named; }
   vec3 airAt(vec3 w, float fine) {
     float h = max(w.y, 0.0), round_ = atan(w.x, -w.z); vec3 colour = mix(skyLow, skyTop, smoothstep(0.0, 0.75, pow(h, 0.8))); float toSun = max(dot(w, sunWay), 0.0);
     if (stars > 0.0) { vec2 at = vec2(round_ * 40.0, asin(clamp(w.y, 0.0, 1.0)) * 40.0), cell = floor(at); float own = hash2(cell); vec2 off = fract(at) - 0.5 - 0.6 * (vec2(fract(own * 31.0), fract(own * 57.0)) - 0.5); colour += vec3(0.9, 0.95, 1.0) * stars * smoothstep(0.03 + 0.09 * pow(fract(own * 73.0), 3.0), 0.0, length(off * vec2(cos(asin(clamp(w.y, 0.0, 1.0))), 1.0))) * step(0.76, own) * (0.35 + 0.65 * fract(own * 41.0)) * (0.7 + 0.3 * sin(time * 2.0 + own * 90.0)) * smoothstep(0.05, 0.3, h); }
@@ -76,7 +76,7 @@ export function buildAir() {
   pen.fillStyle = "#fff"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.font = "700 330px Arial, sans-serif"; pen.letterSpacing = "34px"; pen.scale(1, 1.45);
   pen.fillText("PJ", 529, 190, 990);
   pen.fillText("ABSI", 529, 535, 990);
-  const air = {letters: {value: new THREE.CanvasTexture(pen.canvas)},time: number(0), beat: number(0), murk: number(0.0016), clouds: number(0.15), stars: number(0), seaAll: number(0), wind: number(1), skyTop: colour(0x1c66c8), skyLow: colour(0xa6d2ee), mistColour: colour(0xdcdcc4), sunColour: colour(0xfff0c8), cloudColour: colour(0xffffff),
+  const air = {letters: {value: new THREE.CanvasTexture(pen.canvas)},time: number(0), beat: number(0), murk: number(0.0016), clouds: number(0.15), stars: number(0), seaAll: number(0), wind: number(1), named: number(1),skyTop: colour(0x1c66c8), skyLow: colour(0xa6d2ee), mistColour: colour(0xdcdcc4), sunColour: colour(0xfff0c8), cloudColour: colour(0xffffff),
     seaDeep: colour(0x042a5c), seaPale: colour(0x1c86b4), sunWay: {value: new THREE.Vector3(0.30, 0.72, -0.62).normalize()}, whales: {value: Array.from({length: WHALES}, () => new THREE.Vector4(0, 0, 0, 40))}, dark: {value: Array(WHALES).fill(0)}};
 
   // Lays the shadow of a whale that swims at (x, y, z): it falls where the sun behind the whale points to
