@@ -49,7 +49,7 @@ const FILM_LIST = [[6.4, 9.8, "h3-ear"], [29.8, AT.shadow, "h3-secret"], [37.8, 
 
 // The plants that are alive stand in the wheat behind her, one on each bank. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-ear", aside: [-10.4, -6.2], z: -10.5, high: 16, long: 8, phase: 0.2, comes: 12.5},
+  {clip: "h3-alone-ear", aside: [-10.4, -6.2], z: -10.5, high: 16, long: 8, phase: 0.2, comes: 12.5, moved: [{from: AT.last, to: AT.school, aside: [-10.4, -8.4]}]},
   {clip: "h3-alone-thistle", aside: [10.8, 6.6], z: -11.5, high: 15, long: 9, phase: 0.65, comes: 46.5},
 ];
 

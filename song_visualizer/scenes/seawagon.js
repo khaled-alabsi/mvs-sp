@@ -55,8 +55,8 @@ const FILM_LIST = [[8.7, AT.train, "h3-wheel"], [40.5, AT.verse2, "h3-hydrangea"
 
 // The plants that are alive stand on small islands of moss in the shallow water between the dancers and the rails. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-plume", aside: [-11.4, -8.0], z: -10.5, high: 14, long: 8, phase: 0.2, comes: 23.5, mirror: 0.5},
-  {clip: "h3-alone-salt", aside: [11.6, 8.2], z: -11.5, high: 14, long: 9, phase: 0.7, comes: 43.0, mirror: 0.5},
+  {clip: "h3-alone-plume", aside: [-11.4, -8.0], z: -10.5, high: 14, long: 8, phase: 0.2, comes: 23.5, mirror: 0.5, moved: [{from: AT.solo, to: AT.above, aside: [-11.4, -11.8]}]},
+  {clip: "h3-alone-salt", aside: [11.6, 8.2], z: -11.5, high: 14, long: 9, phase: 0.7, comes: 43.0, mirror: 0.5, moved: [{from: AT.solo, to: AT.above, aside: [11.6, 12.8]}]},
 ];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;

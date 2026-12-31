@@ -57,8 +57,8 @@ const FILM_LIST = [[8.6, AT.holly, "h3-lens"], [20.6, AT.verse1, "h3-bee"], [44.
 const GOLDEN = {clip: "h3-alone-gold", aside: [-11.4, -6.8], z: -11.5, high: 14, long: 8, phase: 0.2, mirror: 0.45};
 const LIVING_LIST = [
   {...GOLDEN, comes: 25.0, goes: AT.verse2 - 1},
-  {...GOLDEN, comes: AT.solo - 3.5},
-  {clip: "h3-alone-silver", aside: [11.4, 6.8], z: -11.5, high: 14, long: 9, phase: 0.7, comes: AT.verse2 + 0.6, mirror: 0.45},
+  {...GOLDEN, comes: AT.solo - 3.5, moved: [{from: AT.solo, to: AT.wheel + 2, aside: [-11.4, -12.9]}, {from: AT.last, to: AT.pinks, aside: [-11.4, -8.4]}]},
+  {clip: "h3-alone-silver", aside: [11.4, 6.8], z: -11.5, high: 14, long: 9, phase: 0.7, comes: AT.verse2 + 0.6, mirror: 0.45, moved: [{from: AT.solo, to: AT.wheel + 2, aside: [11.4, 12.4]}]},
 ];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
