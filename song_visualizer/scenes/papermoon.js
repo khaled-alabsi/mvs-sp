@@ -68,7 +68,7 @@ const ARMS = 6, DANCERS = ARMS + 1, TALL = 7.5, PITCHES = 64, MOST_MOONS = 1500;
 const SHOT_LIST = [
   {from: 0, eye: [[-3, 15, 30], [0, 6, 25]], aim: [[0, 0, -30], [0, 4.4, -6]], fov: 48},
   {from: AT.verse1, eye: [[11, 3.6, 21], [4, 3.6, 17]], aim: [[0, 4.4, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
-  {from: AT.lilies, eye: [[7.0, 2.0, 7.5], [8.8, 2.4, 5.4]], aim: [[16.5, 2.2, -1.5], [16.5, 2.0, -1.0]], fov: 44, focus: [8.6, 5.0], much: 0.030},
+  {from: AT.lilies, eye: [[7.0, 2.0, 7.5], [8.8, 2.4, 5.4]], aim: [[16.5, 2.2, -1.5], [16.5, 2.0, -1.0]], aimTall: [[17.8, 2.4, -0.2], [17.7, 2.6, 0.4]], fov: 44, focus: [8.6, 5.0], much: 0.030},
   {from: AT.near, near: [-0.40, -0.04], much: 0.020},
   {from: AT.bough, near: [0.42, 0.10], much: 0.020},
   {from: AT.magnolia, eye: [[-3.5, 2.4, 6.0], [-8.0, 6.4, 1.5]], aim: [[-15.8, 5.6, -8], [-15.6, 7.6, -7.5]], fov: 48, focus: [16, 9], much: 0.035},
@@ -159,7 +159,7 @@ export async function buildPapermoon({renderer, song, study = null}) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.1, 0), fov: shot.fov};
     }
-    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+    const aimList = isTall && shot.aimTall ? shot.aimTall : shot.aim, aim = V(...aimList[0]).lerp(V(...aimList[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
     return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
@@ -307,7 +307,7 @@ export async function buildPapermoon({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.dark.value = Math.max(1 - smooth(0, 1.2, t), smooth(AT.end, AT.end + 4, t));
     veil.visible = veil.material.uniforms.dark.value > 0;
-    stage.setFocus(findLens(shot, soft, eye, facts.films));
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall));
     stage.render(t);
   };
 

@@ -71,7 +71,7 @@ const HAZEL = {x: -16.5, z: -7.5};
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 7, 27], [-1, 4, 23]], aim: [[0, 13, -24], [0, 7, -16]], fov: 50},
   {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
-  {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], fov: 40, focus: [8.0, 4.4], much: 0.030},
+  {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], aimTall: [[17.7, 1.8, 0.1], [17.8, 1.9, -0.3]], fov: 40, focus: [8.0, 4.4], much: 0.030},
   {from: AT.fall, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
   {from: AT.near, near: [-0.38, -0.04], much: 0.020},
   {from: AT.sun, near: [0.40, 0.04], much: 0.020},
@@ -153,7 +153,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
     }
-    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+    const aimList = isTall && shot.aimTall ? shot.aimTall : shot.aim, aim = V(...aimList[0]).lerp(V(...aimList[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
     return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
@@ -257,7 +257,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.dark.value = Math.max(1 - smooth(0, 1.2, t), smooth(AT.end, AT.end + 3, t));
     veil.visible = veil.material.uniforms.dark.value > 0;
-    stage.setFocus(findLens(shot, soft, eye, facts.films));
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall));
     stage.render(t);
   };
 

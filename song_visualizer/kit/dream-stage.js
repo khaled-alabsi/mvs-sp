@@ -60,9 +60,9 @@ export function findNearView(share, {isTall, turn = [0.12, -0.12], close = 1, ta
 }
 
 // The lens of a shot, for `setFocus` of kit/stage.js. `focus`: [from, to], how far from the eye the sharp layer lies at the shot's beginning and end; without it she is sharp, who
-// stands in the middle. `much`: how large far lights become, as a share of the picture's height. A close view that covers the picture is sharp by itself, so the lens goes with it
-export function findLens({focus, much = 0}, share, eye, covers) {
-  const far = focus ? mix(focus[0], focus[1], share) : Math.hypot(eye.x, eye.y - HIPS, eye.z);
+// stands in the middle. `focusTall`: the same for a tall picture, which often shows other plants of the row. `much`: how large far lights become, as a share of the picture's height. A close view that covers the picture is sharp by itself, so the lens goes with it
+export function findLens({focus, focusTall = focus, much = 0}, share, eye, covers, isTall = false) {
+  const layer = isTall ? focusTall : focus, far = layer ? mix(layer[0], layer[1], share) : Math.hypot(eye.x, eye.y - HIPS, eye.z);
 
   return {focus: far, much: much * (1 - covers)};
 }

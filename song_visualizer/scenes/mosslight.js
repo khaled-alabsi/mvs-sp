@@ -68,7 +68,7 @@ const SHOT_LIST = [
   {from: AT.deep, near: [-0.40, -0.04], much: 0.020},
   {from: AT.chorus1, eye: [[-15, 7, 15], [-7, 5, 19]], aim: [[0, 4.6, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
   // along the glass bells beside the pool, then from above at her
-  {from: AT.bells, eye: [[8.4, 2.5, 8.6], [10.6, 3.0, 5.0]], aim: [[16.5, 3.9, -1.5], [16.8, 4.2, -4.0]], fov: 42, focus: [8.4, 7.4], much: 0.030},
+  {from: AT.bells, eye: [[8.4, 2.5, 8.6], [10.6, 3.0, 5.0]], aim: [[16.5, 3.9, -1.5], [16.8, 4.2, -4.0]], fov: 42, focus: [8.4, 7.4], focusTall: [13.5, 10.5], much: 0.030},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.8, 0]], fov: 46, back: 0.85},
   {from: AT.shadow, eye: [[-3, 3.0, 19], [1, 3.4, 22]], aim: [[0, 4.4, 0], [0, 7.6, -4]], fov: 48},
   {from: AT.grow, eye: [[5, 3.0, 23], [-3, 3.2, 24]], aim: [[0, 9.5, -5], [0, 12.0, -6]], fov: 58},
@@ -80,7 +80,7 @@ const SHOT_LIST = [
   // the orchids on the fallen trunk open in the dark, and the balls of stars when the light comes back
   {from: AT.orchid, eye: [[0.6, 6.2, -13.4], [-1.4, 6.4, -15.4]], aim: [[-2.0, 5.9, -21], [-2.6, 5.9, -21]], fov: 38, focus: [7.6, 5.6], much: 0.030},
   {from: AT.hush, eye: [[0, 3, 21], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
-  {from: AT.stone, eye: [[-5.4, 3.0, 5.4], [-8.2, 3.3, 2.0]], aim: [[-15.5, 4.2, -7.0], [-16.0, 4.6, -8.5]], fov: 44, focus: [11.5, 8.0], much: 0.030},
+  {from: AT.stone, eye: [[-5.4, 3.0, 5.4], [-8.2, 3.3, 2.0]], aim: [[-15.5, 4.2, -7.0], [-16.0, 4.6, -8.5]], aimTall: [[-17.2, 4.2, -5.6], [-17.7, 4.6, -7.2]], fov: 44, focus: [11.5, 8.0], much: 0.030},
   {from: AT.low, near: [-0.44, -0.10], much: 0.020},
   {from: AT.last},
   {from: AT.out, eye: [[-4, 3.6, 19], [-2, 4.0, 14]], aim: [[4, 6.4, -12], [7.2, 8.0, -12]], fov: 40},
@@ -148,7 +148,7 @@ export async function buildMosslight({renderer, song, study = null}) {
   scene.add(buildDome(air), ...trunks.meshList, buildFloor(air), pool.mesh, ...log.meshList, ...ferns.meshList, ...mushrooms.meshList, ...lamps.meshList, ...tree.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 13.5, tall: TALL, isGroundOpen: true, ringColours: [[0.80, 1.0, 0.62], [0.24, 0.62, 0.46]], seamColour: [0.42, 0.66, 0.36], sparkColour: [0.80, 1.0, 0.45], rim: 0.6, lights: findLights});
+    reach: 13.5, tall: TALL, isGroundOpen: true, ringColours: [[0.80, 1.0, 0.62], [0.24, 0.62, 0.46]], seamColour: [0.42, 0.66, 0.36], sparkColour: [0.80, 1.0, 0.45], rim: 0.32, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: floorAt}));
 
   // The colours that fall on her and on the living plants from the left, the right and above
@@ -171,7 +171,7 @@ export async function buildMosslight({renderer, song, study = null}) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.1, 0), fov: shot.fov};
     }
-    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+    const aimList = isTall && shot.aimTall ? shot.aimTall : shot.aim, aim = V(...aimList[0]).lerp(V(...aimList[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
     return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
@@ -308,7 +308,7 @@ export async function buildMosslight({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.dark.value = Math.max(1 - smooth(0, 1.2, t), smooth(AT.end, AT.end + 3.5, t));
     veil.visible = veil.material.uniforms.dark.value > 0;
-    stage.setFocus(findLens(shot, soft, eye, facts.films));
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall));
     stage.render(t);
   };
 
