@@ -5,9 +5,12 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFeathers} from "../kit/lampwater-feathers.js";
 import {HAND_DICT} from "../kit/lampwater-hands.js";
 import {DEPTH, STREETS, buildAir, buildBed, buildSky, buildWater} from "../kit/lampwater-lake.js";
+import {buildLilies, buildLilyLight} from "../kit/lampwater-lilies.js";
 import {SCENE_DICT} from "../kit/lampwater-scenes.js";
+import {buildTree, buildTreeLight} from "../kit/lampwater-tree.js";
 import {buildHouses, buildLanterns, buildNameLantern, buildWeeds} from "../kit/lampwater-town.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -17,7 +20,7 @@ const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 474
 const TURN = Math.PI * 2;
 
 // The song's own turns, from its score and its loudness. Four beats are 2.74 seconds
-const AT = {windows: 8.2, far: 16.4, verse1: 24.7, calm: 35.6, dive: 46.6, breath: 65.8, verse2: 71.2, weight: 82.2, rise: 93.2, sky: 104.1, solo: 115.1, three: 128.8, wheel: 137, out: 156.2, end: 171};
+const AT = {windows: 8.2, far: 16.4, verse1: 24.7, calm: 35.6, lilies: 40.4, dive: 46.6, breath: 65.8, verse2: 71.2, weight: 82.2, rise: 93.2, sky: 104.1, solo: 115.1, three: 128.8, wheel: 137, out: 156.2, end: 171};
 
 // The colours of the night, one row for each mood
 const MOODS = {
@@ -36,7 +39,7 @@ const MOOD_LIST = [[0, "ink"], [AT.windows, "ink"], [AT.verse1, "teal"], [AT.div
 // The moves: the seconds of a clip in which one begins and ends, and how many beats of the song it lasts
 const MOVE_DICT = {
   glide: {clip: "eva-glide", from: 0.9, to: 4.4, beats: 12, isBack: true, tall: 0.71},
-  spin: {clip: "eva-spin", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  spin: {clip: "eva-spin", from: 0.1, to: 4.9, beats: 16, isBack: true, tall: 0.575},
   wave: {clip: "eva-wave", from: 0.1, to: 4.9, beats: 14, isBack: true},
   drift: {clip: "eva-drift", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   hold: {clip: "eva-hold", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
@@ -49,20 +52,26 @@ const MOVE_DICT = {
 const FILM_LIST = [[1.6, 4.9, "h3-bowl"], [13.4, 16.7, "h3-weeds"], [38.6, 41.8, "h3-hand"], [65.5, 69.0, "h3-lamp"], [68.5, 71.9, "h3-drop"], [73.4, 76.6, "h3-stone"], [87.8, 90.9, "h3-feet"], [100.7, 104.3, "h3-rise"], [128.4, 131.6, "h3-face"]];
 
 const DANCERS = 9, TALL = 7.5, RISING = 230, MOST_LANTERNS = RISING + 64;
+// The drowned tree, and the lily that opens first
+const TREE = {x: 15, z: -12, turn: 0.6}, FIRST_LILY = {x: 6.4, z: 9.6};
 
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
-  {from: 0, eye: [[5, 1.4, 42], [1, 1.9, 34]], aim: [[0, 5.0, 0], [0, 4.2, 0]], fov: 44},
+  {from: 0, eye: [[9.4, 2.1, 17.4], [8.0, 1.25, 13.6]], aim: [[6.2, 1.3, 8], [6.5, 0.75, 9.4]], fov: 40},
   {from: AT.windows, eye: [[-12, 11, 27], [-5, 13, 21]], aim: [[0, -7, -2], [0, -7, -1]], fov: 46},
-  {from: AT.far, eye: [[12, 4.4, 30], [6, 4.0, 23]], aim: [[0, 3.0, 0], [0, 3.4, 0]], fov: 42},
-  {from: AT.verse1, eye: [[-6, 3.4, 17], [1, 4.2, 15]], aim: [[0, 3.2, 0], [0, 3.2, 0]], fov: 44, back: 0.8},
+  // the tree grows, and she is small beside it
+  {from: AT.far, eye: [[-5, 3.4, 27], [-1, 2.6, 21]], aim: [[8, 4.4, -8], [9, 5.4, -8]], fov: 48},
+  {from: AT.verse1, eye: [[-6, 3.6, 17], [1, 4.4, 15]], aim: [[0, 4.4, 0], [0, 4.4, 0]], fov: 44, back: 1.0},
   {from: AT.calm, near: [0.40, 0.06]},
+  // low over the lilies while they open one after the other
+  {from: AT.lilies, eye: [[-15.5, 2.0, 15.5], [-9.5, 1.5, 13.0]], aim: [[-9.5, 0.6, 5.5], [-3.6, 1.1, 2.0]], fov: 44},
   {from: AT.dive},
   {from: AT.breath, eye: [[0, 3, 30], [0, 3, 28]], aim: [[0, 3, 0], [0, 3, 0]], fov: 44},
   {from: AT.verse2, eye: [[-14, 4.6, 19], [-6, 5.4, 17]], aim: [[0, 2.8, 0], [0, 2.8, 0]], fov: 44, back: 0.9},
   {from: AT.weight, near: [-0.36, 0.02]},
   {from: AT.rise, eye: [[-2, 3.2, 20], [5, 3.6, 24]], aim: [[0, 3.6, 0], [0, 7.5, 0]], fov: 48},
-  {from: AT.sky, eye: [[22, 13, 30], [9, 18, 27]], aim: [[0, 3, 0], [0, 1.5, 0]], fov: 48},
+  // out from under the hanging blossoms, with her small on the lake behind them
+  {from: AT.sky, eye: [[21.5, 4.6, -3.5], [14.0, 3.6, 7.5]], aim: [[11, 5.6, -10], [6.5, 4.4, -6]], fov: 50},
   {from: AT.solo - 1, to: AT.three, turn: [0.68, -0.62], far: [16.6, 14.6], high: [3.0, 5.0], fov: 46, back: 0.78},
   {from: AT.three, eye: [[3.5, 3.0, 21], [-3, 3.8, 18]], aim: [[0, 3.8, -2], [0, 4.0, -2]], fov: 48, back: 1.1},
   {from: AT.wheel},
@@ -81,7 +90,7 @@ export async function buildLampwater({renderer, song, study = null}) {
   const houseList = [], isCamerasRing = (far) => far > 9 && far < 21;
   const addHouse = (x, z, turn, number, more = {}) => {
     const far = Math.hypot(x, z), low = isCamerasRing(far);
-    houseList.push({x, z, turn, wide: 2.5 + hash(number) * 1.1, high: low ? 3.2 + hash(number + 1) * 1.2 : 3.6 + hash(number + 1) * 2.8, deep: 2.6 + hash(number + 2) * 1.2, roof: low ? 1.2 + hash(number + 3) * 0.6 : 1.7 + hash(number + 3) * 1.4, seed: hash(number + 4), ...more});
+    if (Math.hypot(x - TREE.x, z - TREE.z) > 4.6) houseList.push({x, z, turn, wide: 2.5 + hash(number) * 1.1, high: low ? 3.2 + hash(number + 1) * 1.2 : 3.6 + hash(number + 1) * 2.8, deep: 2.6 + hash(number + 2) * 1.2, roof: low ? 1.2 + hash(number + 3) * 0.6 : 1.7 + hash(number + 3) * 1.4, seed: hash(number + 4), ...more});
   };
   for (let street = 0; street < STREETS; street += 1) for (let step = 0; step < 13; step += 1) for (const side of [-1, 1]) {
     const far = 9.2 + step * 3.5, way = street / STREETS * TURN, x = Math.sin(way) * far + Math.cos(way) * side * 3.3, z = Math.cos(way) * far - Math.sin(way) * side * 3.3, number = street * 100 + step * 7 + side;
@@ -106,6 +115,42 @@ export async function buildLampwater({renderer, song, study = null}) {
   }).filter(({aside}) => aside > 1.9);
   scene.add(buildWeeds(air, weedList));
 
+  // ---------- the plants: lilies on the water, a tree that stands in it, and feather flowers between the roofs ----------
+  const lilyList = [{...FIRST_LILY, size: 1.25, pad: 1.5, turn: 2.4, born: 2.2, seed: 0.31, tone: 0.12}], isFree = (x, z, wide) => lilyList.every((one) => Math.hypot(one.x - x, one.z - z) > (one.pad + wide) * 0.86);
+  // they lie in six patches round her stage, with none where the diving eye looks up at her; the ones in the camera's way over them open while it comes by
+  for (let number = 0; number < 900 && lilyList.length < 150; number += 1) {
+    const patch = number % 6, way = [2.62, 3.9, 0.62, 5.35, 3.2, 4.65][patch] + (hash(number + 310) - 0.5) * 0.62, far = 9.2 + 17 * hash(number + 320) ** 1.5, x = Math.sin(way) * far, z = Math.cos(way) * far, pad = 0.75 + 1.25 * hash(number + 330) ** 2;
+    if (!isFree(x, z, pad) || Math.hypot(x - TREE.x, z - TREE.z) < 2.6) continue;
+    lilyList.push({x, z, size: hash(number + 340) < 0.62 ? 0.80 + 0.45 * hash(number + 350) : 0, pad, turn: hash(number + 360) * TURN, born: AT.lilies - 2 + 7 * hash(number + 370), seed: hash(number + 380), tone: hash(number + 390)});
+  }
+  const lilyLight = buildLilyLight(), lilyMeshes = [], isNearLily = ({x, z}) => Math.hypot(x, z) < 19;
+  for (const [detail, list] of [["near", lilyList.filter(isNearLily)], ["middle", lilyList.filter((one) => !isNearLily(one))]]) for (const isMirrored of [false, true]) lilyMeshes.push({mesh: buildLilies(air, detail, list, lilyLight, {isMirrored}), list, isMirrored});
+
+  const treeLight = buildTreeLight(), treeShape = {seed: 3, stand: [TREE.x, TREE.z, TREE.turn]}, tree = buildTree(air, treeLight, treeShape), treeMirror = buildTree(air, treeLight, {...treeShape, isMirrored: true, isFine: false});
+
+  const featherList = [];
+  for (let number = 0; number < 400 && featherList.length < 74; number += 1) {
+    const way = hash(number + 410) * TURN, far = number % 5 < 3 ? 6.6 + 6.6 * hash(number + 420) : 21 + 13 * hash(number + 420), x = Math.sin(way) * far, z = Math.cos(way) * far;
+    if (featherList.some((one) => Math.hypot(one.x - x, one.z - z) < 2.3)) continue;
+    featherList.push({x, y: DEPTH, z, size: 0.85 + 0.6 * hash(number + 430), high: 3.4 + 3.2 * hash(number + 440), born: AT.dive + 0.5 + 8 * hash(number + 450), seed: hash(number + 460), tone: hash(number + 470)});
+  }
+  const feathers = buildFeathers(air, "near", featherList, {glow: {value: 1}});
+  scene.add(...lilyMeshes.map(({mesh}) => mesh), tree, treeMirror, feathers);
+
+  function drawPlants(t) {
+    const isUnder = camera.position.y < 0, bands = Array.from({length: 64}, (_, number) => song.bandAt(t, number / 63));
+    lilyLight.closing.value = smooth(AT.out + 2, AT.end + 1, t);
+    for (const {mesh, list, isMirrored} of lilyMeshes) { mesh.visible = !(isMirrored && isUnder); mesh.setLevels(list.map(({seed}) => bands[Math.floor(seed * 63.99)])); }
+    treeLight.grown.value = smooth(AT.far - 1.5, AT.verse1 - 2, t);
+    treeLight.bloom.value = 0.42 * smooth(AT.verse1 - 4, AT.calm, t) + 0.58 * smooth(AT.verse2, AT.sky + 1, t);
+    treeLight.levels.value = bands.map((level) => level * 0.8);
+    treeLight.glow.value = 0.35 + 0.65 * air.alive.value;
+    tree.visible = t > AT.far - 1.5;
+    treeMirror.visible = tree.visible && !isUnder;
+    feathers.visible = t > AT.dive;
+    if (feathers.visible) feathers.setLevels(featherList.map(({seed}) => bands[Math.floor(seed * 63.99)]));
+  }
+
   const lanterns = buildLanterns(air, MOST_LANTERNS), nameLantern = buildNameLantern(air), nameMirror = buildNameLantern(air);
   nameMirror.material.uniforms.bright.value = 0.55;
   scene.add(lanterns.mesh, lanterns.mirrored, nameLantern, nameMirror);
@@ -124,7 +169,8 @@ export async function buildLampwater({renderer, song, study = null}) {
     if (shot.from === AT.dive) {
       // through the surface in the first three seconds, then round her over the roofs, and she dances on the ceiling of water above
       const down = smooth(0.06, 0.24, share), way = -0.35 + 2.5 * soft, far = mix(18, 16.5, down) * (isTall ? 0.92 : 1);
-      return {eye: V(Math.sin(way) * far, mix(3.4, -4.6, down), Math.cos(way) * far), aim: V(0, mix(3.4, -1.5, down), 0), fov: 62};
+      const low = smooth(0.24, 0.44, share) * (1 - smooth(0.66, 0.88, share));             // down to the feather flowers, and up to her again
+      return {eye: V(Math.sin(way) * far, mix(3.4, -4.6, down) - 1.0 * low, Math.cos(way) * far), aim: V(0, mix(3.4, -1.5, down) - 5.4 * low, 0), fov: 62 - 10 * low};
     }
     if (shot.from === AT.wheel) {
       const up = smooth(0, 0.34, share), down = smooth(0.80, 1, share), way = 0.2 + share * 1.3, far = mix(mix(17, 15, up), 15, down) * (isTall ? 1.15 : 1), high = mix(mix(5, 29, up), 13, down) * (isTall ? 1.2 : 1);
@@ -217,13 +263,18 @@ export async function buildLampwater({renderer, song, study = null}) {
       facts.view = "far";
       dance("glide", AT.far, {body: mix(0.12, 0.8, smooth(AT.far + 1, AT.verse1, t)), whole: smooth(AT.far, AT.far + 2.5, t)}, 0.3);
     } else if (t < AT.calm) { facts.view = "verse"; dance("spin", AT.verse1); }
-    else if (t < AT.dive) { facts.view = "calm"; dance("drift", AT.calm); }
-    else if (t < AT.breath) { facts.view = "dive"; dance("wave", AT.dive,{mirror: camera.position.y < 0 ? 0 : 0.8, body: 1.15}); }
+    else if (t < AT.lilies) { facts.view = "calm"; dance("drift", AT.calm); }                          // the dance changes behind a filmed close view
+    else if (t < AT.dive) { facts.view = "lilies"; dance("glide", AT.lilies, {body: 0.8}, 0.4); }
+    else if (t < AT.breath) { facts.view = "dive"; 
+      // while the eye looks down at the flowers only her feet would be left in the picture
+      const share = (t - AT.dive) / (AT.breath - AT.dive), whole = 1 - smooth(0.24, 0.32, share) * (1 - smooth(0.76, 0.86, share));
+      if (whole > 0.02) dance("wave", AT.dive, {mirror: camera.position.y < 0 ? 0 : 0.8, body: 1.15, whole});
+    }
     else if (t < AT.verse2) { facts.view = "breath"; dance("still", AT.breath,{body: 0.35}, 0.2); }
     else if (t < AT.weight) { facts.view = "green"; dance("glide", AT.verse2); }
     else if (t < AT.rise) { facts.view = "near"; dance(t < AT.weight + 7 ? "hold" : "near", t < AT.weight + 7 ? AT.weight : AT.weight + 7); }      // she changes the dance behind a filmed close view
     else if (t < AT.sky) { facts.view = "rise"; dance("spin", AT.rise); }
-    else if (t < AT.solo - 1) { facts.view = "sky"; dance("wave", AT.sky); }
+    else if (t < AT.solo - 1) { facts.view = "sky"; dance("wave", AT.sky, {x: isTall ? 2 : -6, z: isTall ? -14 : -10}); }
     else if (t < AT.three) {
       facts.view = "solo";
       dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.three - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
@@ -263,6 +314,7 @@ export async function buildLampwater({renderer, song, study = null}) {
     dreamStage.hideDancers();
     setAir(t);
     drawPlankton(t);
+    drawPlants(t);
     drawLanterns(t);
     drawDance(t);
     motes.finish(size.y * 1.1);
