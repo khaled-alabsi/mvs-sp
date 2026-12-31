@@ -2,7 +2,7 @@
 // dress of one dancer is the only colour, until the solo floods the sheet with black and the morning brings gold leaf and one red sun.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowers} from "../kit/inkpaper-flowers.js";
 import {HAND_DICT} from "../kit/inkpaper-hands.js";
@@ -54,26 +54,26 @@ const PLUM = {x: -13.5, z: -6.5};
 const SHOT_LIST = [
   {from: 0, eye: [[-14, 1.3, 34], [-5, 2.2, 27]], aim: [[2, 1.6, 0], [0, 3.0, 0]], fov: 46},
   {from: AT.red, eye: [[-5, 2.2, 27], [-1, 3.2, 19]], aim: [[0, 3.0, 0], [0, 4.0, 0]], fov: 46, back: 0.95},
-  {from: AT.near, near: [0.30, 0.02]},
+  {from: AT.near, near: [0.30, 0.02], much: 0.018},
   {from: AT.verse1, eye: [[9, 3.0, 17], [-2, 3.8, 18]], aim: [[0, 4.4, 0], [0, 4.2, 0]], fov: 46, back: 0.95},
   {from: AT.river, eye: [[9.0, 2.6, 17], [6.0, 4.6, 17]], aim: [[1.0, 0.4, -12], [2.2, 1.6, -12]], fov: 50},
   {from: AT.chorus1, eye: [[-3, 3.0, 19], [3, 4.2, 23]], aim: [[0, 5.6, -4], [0, 7.4, -8]], fov: 54, back: 0.95},
-  {from: AT.plum, eye: [[-2.4, 2.4, 9.0], [-7.4, 5.0, 4.6]], aim: [[-11.6, 4.4, -6.5], [-12.6, 6.4, -6.5]], fov: 52},
+  {from: AT.plum, eye: [[-2.4, 2.4, 9.0], [-7.4, 5.0, 4.6]], aim: [[-11.6, 4.4, -6.5], [-12.6, 6.4, -6.5]], fov: 52, isAimSharp: true, much: 0.026},
   {from: AT.verse2, eye: [[3, 2.6, 20], [-2, 4.6, 22]], aim: [[0, 4.6, -2], [0, 6.8, -4]], fov: 50, back: 0.95},
-  {from: AT.cups, eye: [[5.6, 2.2, 9.4], [8.4, 2.5, 7.4]], aim: [[13.6, 2.2, 1.6], [14.4, 2.6, 1.4]], fov: 42},
-  {from: AT.look, near: [-0.40, -0.04]},
+  {from: AT.cups, eye: [[5.6, 2.2, 9.4], [8.4, 2.5, 7.4]], aim: [[13.6, 2.2, 1.6], [14.4, 2.6, 1.4]], fov: 42, isAimSharp: true, focus: [-3.4, -2.8], much: 0.028},
+  {from: AT.look, near: [-0.40, -0.04], much: 0.018},
   {from: AT.chorus2, eye: [[8, 3.2, 19], [-4, 3.6, 21]], aim: [[0, 5.0, -8], [0, 5.6, -9]], fov: 52},
   {from: AT.breath, eye: [[0, 3.0, 23], [0, 3.0, 20.5]], aim: [[0, 3.8, 0], [0, 3.8, 0]], fov: 44},
-  {from: AT.silk, eye: [[-5.2, 2.6, 11.0], [-8.4, 2.7, 8.8]], aim: [[-14.2, 2.4, 3.4], [-14.8, 2.7, 3.2]], fov: 42},
+  {from: AT.silk, eye: [[-5.2, 2.6, 11.0], [-8.4, 2.7, 8.8]], aim: [[-14.2, 2.4, 3.4], [-14.8, 2.7, 3.2]], fov: 42, isAimSharp: true, focus: [-2.6, -2.2], much: 0.028},
   {from: AT.solo, to: AT.wheel, turn: [-0.62, 0.55], far: [18.5, 15.6], high: [2.6, 5.4], fov: 50, back: 0.8},
   {from: AT.wheel},
   {from: AT.last, eye: [[5, 3.2, 21], [-3, 3.8, 20]], aim: [[0, 5.0, -2], [0, 5.2, -2]], fov: 50, back: 1.1, backWide: 0.84},
-  {from: AT.gold, eye: [[6.6, 3.6, 2.6], [9.6, 3.8, -0.6]], aim: [[14.6, 3.7, -8.0], [15.0, 3.8, -8.4]], fov: 46},
+  {from: AT.gold, eye: [[6.6, 3.6, 2.6], [9.6, 3.8, -0.6]], aim: [[14.6, 3.7, -8.0], [15.0, 3.8, -8.4]], fov: 46, isAimSharp: true, focus: [-3.4, -3.0], much: 0.028},
   {from: AT.out, eye: [[-2, 3.0, 19], [-1, 6.4, 33]], aim: [[1.6, 6.2, -8], [2.0, 8.4, -10]], fov: 50},
 ];
 
 export async function buildInkpaper({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.0});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.0, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("inkpaper", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
   const motes = buildMotes(9000), plantLight = buildFlowerLight(), heron = buildHeron(air);
@@ -119,14 +119,14 @@ export async function buildInkpaper({renderer, song, study = null}) {
       const up = smooth(0, 0.42, share), way = 0.2 - share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 26, up) * (isTall ? 1.28 : 1);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   // One step further on each slow beat
@@ -229,7 +229,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -243,6 +243,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.white.value = Math.max(1 - smooth(0, 1.6, t), smooth(AT.end - 2, AT.end + 1.5, t));
     veil.visible = veil.material.uniforms.white.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

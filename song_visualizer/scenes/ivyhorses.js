@@ -2,7 +2,7 @@
 // roof opens like a rose, horses and lions circle in the air, and for a moment they all walk over red dust as on Mars.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {FLOOR, RIM, buildAir, buildSky} from "../kit/ivyhorses-air.js";
 import {BULBS, NAMED, RIDERS, RING, buildCarousel, buildLantern, turnPlace, wayOfRider, wayOfSheet} from "../kit/ivyhorses-carousel.js";
@@ -70,10 +70,10 @@ const SHOT_LIST = [
   {from: 0, tallUp: 4, eye: [[-25, 3.4, 60], [-15, 5.0, 51]], aim: [[-5, 10.5, 20], [-3, 11.5, 20]], fov: 50},
   {from: AT.horse, isRiding: true, eye: [[-9.0, 6.0, -14.5], [-7.0, 6.8, -17.2]], aim: [[-1.6, 7.0, -27.4], [-2.8, 7.4, -27.4]], fov: 44},
   {from: AT.verse1, eye: [[5, 3.8, 24], [1, 4.2, 22]], aim: [[-1.6, 5.8, 0], [-0.6, 5.9, 0]], fov: 50, back: 0.92, backWide: 0.94},
-  {from: AT.holly, eye: [[-25, 4.6, 52], [-21.5, 6.0, 49]], aim: [[-17.5, 4.6, 39], [-17.0, 5.8, 39]], fov: 46},
-  {from: AT.near, near: [-0.26, 0.02]},
+  {from: AT.holly, eye: [[-25, 4.6, 52], [-21.5, 6.0, 49]], aim: [[-17.5, 4.6, 39], [-17.0, 5.8, 39]], fov: 46, isAimSharp: true, focus: [-2.0, -3.2], much: 0.026},
+  {from: AT.near, near: [-0.26, 0.02], much: 0.020},
   {from: AT.chorus1, eye: [[-5, 3.8, 24.5], [4, 4.8, 23.5]], aim: [[0, 6.4, 0], [0, 6.8, -2]], fov: 54, back: 0.98, backWide: 0.94},
-  {from: AT.rose, isRiding: true, eye: [[8.0, 5.6, -19.5], [9.0, 8.2, -20.8]], aim: [[11.6, 5.8, -29.2], [11.6, 8.8, -29.2]], fov: 44},
+  {from: AT.rose, isRiding: true, eye: [[8.0, 5.6, -19.5], [9.0, 8.2, -20.8]], aim: [[11.6, 5.8, -29.2], [11.6, 8.8, -29.2]], fov: 44, isAimSharp: true, focus: [-1.0, -1.0], much: 0.022},
   {from: AT.lamp, isRiding: true, eye: [[4.0, 9.0, 63], [12.0, 14.0, 55]], aim: [[6.4, 17.0, 32.4], [6.4, 18.8, 32.4]], fov: 40},
   {from: AT.white, isRiding: true, eye: [[2.6, 7.0, -13.5], [4.4, 7.6, -15.8]], aim: [[11.6, 7.4, -25.0], [10.6, 8.0, -25.4]], fov: 46},
   {from: AT.lead, eye: [[-4, 3.8, 24], [1, 4.4, 22]], aim: [[1.8, 6.0, 0], [1.4, 6.0, 0]], fov: 50, back: 0.96, backWide: 0.94},
@@ -92,7 +92,7 @@ const WHITE = 5, LION_LIST = [2, 8], COATS = [2, 1, 6, 4, 3, 0, 5, 1, 6, 2, 3, 4
 const TREE_LIST = [{x: -48, z: -27, high: 25, seed: 5}, {x: 66, z: -46, high: 28, seed: 12}];
 
 export async function buildIvyhorses({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.17, glowRadius: 0.55, glowFrom: 0.86, tallWider: 1.45, contrast: 0.14, corner: 0.22});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.17, glowRadius: 0.55, glowFrom: 0.86, tallWider: 1.45, contrast: 0.14, corner: 0.22, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("ivyhorses", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 1});
   const motes = buildMotes(6000), plantLight = buildFlowerLight();
@@ -147,7 +147,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
       const up = smooth(0, 0.85, share), far = mix(20, 9, up), high = mix(16, isTall ? 104 : 104, up);
       return {eye: V(0, high, far), aim: V(0, mix(3, 0, up), 0), fov: 56};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     const lifted = isTall ? 3.4 : 0;
     if (shot.turn) { const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back; return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.6 + lifted * 0.6, 0), fov: shot.fov}; }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
@@ -156,7 +156,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     if (shot.isOnDust) for (const one of [eye, aim]) one.x += DUST.x;
     eye.sub(aim).multiplyScalar(back).add(aim);
 
-    return {eye, aim, fov: shot.fov};
+    return {eye, aim, fov: shot.fov, shot, soft};
   }
 
   // ---------- horses and lions ----------
@@ -272,7 +272,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
   const draw = (t) => {
     motes.clear();
     dreamStage.hideDancers();
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     setAir(t, eye);
     camera.position.copy(eye);
     camera.fov = fov;
@@ -283,6 +283,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.6, t), smooth(AT.end - 2.4, AT.end - 0.1, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

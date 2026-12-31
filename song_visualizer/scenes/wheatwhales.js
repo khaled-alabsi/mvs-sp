@@ -2,7 +2,7 @@
 // track between the ears. In the solo a whale dives into the field and the ears splash up; at the end the poppies shut, the first stars come, and one whale swims home.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -64,13 +64,13 @@ const OAK = {x: 25, z: -33, high: 33};
 const SHOT_LIST = [
   {from: 0, eye: [[9.6, 4.9, 20], [7.6, 5.6, 9]], aim: [[13.0, 4.0, 8], [11.5, 4.4, -8]], fov: 44},
   {from: AT.first, eye: [[5.5, 5.4, 27], [1.5, 4.4, 20]], aim: [[0, 4.8, -4], [0, 4.7, 0]], fov: 48, back: 0.98},
-  {from: AT.verse1, near: [0.30, 0.02]},
+  {from: AT.verse1, near: [0.30, 0.02], much: 0.020},
   {from: AT.shadow, eye: [[-24, 34, 8], [-26, 35, 3]], aim: [[-28, 1, -24], [-28, 0, -23]], fov: 54},
   {from: AT.breath, eye: [[2.6, 1.6, 15], [1.4, 1.5, 13]], aim: [[1, 9, -14], [0, 19, 2]], fov: 60},
   {from: AT.chorus1, eye: [[-3, 3.4, 23], [2.5, 4.2, 25]], aim: [[0, 7.4, -8], [0, 8.4, -10]], fov: 54, back: 0.96},
-  {from: AT.corn, eye: [[-3.4, 6.4, 13.4], [-6.0, 6.0, 9.6]], aim: [[-13.4, 4.3, 2.4], [-14.2, 4.6, 0.4]], fov: 40},
+  {from: AT.corn, eye: [[-3.4, 6.4, 13.4], [-6.0, 6.0, 9.6]], aim: [[-13.4, 4.3, 2.4], [-14.2, 4.6, 0.4]], fov: 40, isAimSharp: true, focus: [-3.0, -5.6], much: 0.026},
   {from: AT.play, eye: [[4, 4.6, 24], [-4, 4.0, 22]], aim: [[0, 5.8, 0], [0, 6.4, -2]], fov: 52, back: 0.98},
-  {from: AT.verse2, near: [-0.32, -0.04]},
+  {from: AT.verse2, near: [-0.32, -0.04], much: 0.020},
   {from: AT.eye},
   {from: AT.chorus2, eye: [[-5, 3.4, 22], [3.5, 4.8, 24.5]], aim: [[0, 6.0, -3], [0, 7.6, -8]], fov: 54, back: 0.98},
   {from: AT.oak, eye: [[3, 5.4, 6], [7.5, 6.6, -4]], aim: [[21, 13, -30], [25, 17, -33]], fov: 56},
@@ -78,12 +78,12 @@ const SHOT_LIST = [
   {from: AT.wheel},
   {from: AT.last, eye: [[4, 3.2, 23], [-2.5, 4.0, 22]], aim: [[0, 6.4, -4], [0, 7.0, -6]], fov: 52, back: 1.02, backWide: 0.94},
   {from: AT.school, eye: [[-15, 17, 26], [8, 25, 12]], aim: [[0, 25, -26], [4, 24, -46]], fov: 56},
-  {from: AT.dusk, eye: [[4.4, 6.2, 12.6], [6.2, 5.6, 9.4]], aim: [[14.6, 4.0, 2.4], [15.2, 4.1, 0.8]], fov: 40},
+  {from: AT.dusk, eye: [[4.4, 6.2, 12.6], [6.2, 5.6, 9.4]], aim: [[14.6, 4.0, 2.4], [15.2, 4.1, 0.8]], fov: 40, isAimSharp: true, focus: [-3.4, -2.2], much: 0.028},
   {from: AT.out, eye: [[0.6, 4.0, 22], [3.0, 11, 38]], aim: [[0, 6.6, -4], [0, 14, -20]], fov: 52},
 ];
 
 export async function buildWheatwhales({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.30, corner: 0.30});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.30, corner: 0.30, hasFocus: true});
   const {scene, camera, isTall} = stage, {uniforms: air, setShadow, shadeOn} = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("wheatwhales", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
   const motes = buildMotes(9000), plantLight = {...buildFlowerLight(), shut: {value: 0}};
@@ -181,14 +181,14 @@ export async function buildWheatwhales({renderer, song, study = null}) {
       const {at, look} = whales.eyeOf(0, 1), far = mix(24, 8.5, smooth(0, 0.62, share)) * (isTall ? 1.12 : 1);
       return {eye: at.clone().addScaledVector(look, far).add(V(0, 0.06 * far, 0)), aim: at.clone().add(V(mix(2.5, 0, smooth(0, 0.6, share)), 0, 0)), fov: 42};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 5.4, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   const moodAt = (t) => { const place = Math.max(0, MOOD_LIST.findLastIndex(([from]) => t >= from)), [from, one] = MOOD_LIST[place], [to, two] = MOOD_LIST[place + 1] ?? [from + 1, one]; return [MOODS[one], MOODS[two], smooth(0, 1, (t - from) / (to - from))]; }, tint = new THREE.Color();
@@ -270,7 +270,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     dreamStage.hideDancers();
     setAir(t);
     swimWhales(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -282,6 +282,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     much.value = Math.max(1 - smooth(0, 1.8, t), smooth(AT.end - 2.2, AT.end + 0.4, t));
     light.value.set(t < 20 ? 0xfff6e0 : 0x04081c);
     veil.visible = much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

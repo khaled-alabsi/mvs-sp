@@ -2,7 +2,7 @@
 // camels; at the end the caravan walks off the crest of the dune into the sky, and a silver morning comes.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -71,15 +71,15 @@ const SHOT_LIST = [
   {from: AT.verse1, eye: [[5, 3.6, 24], [1, 4.0, 21.5]], aim: [[-1.6, 5.8, 0], [-0.6, 5.8, 0]], fov: 50, back: 0.92, backWide: 0.94},
   {from: AT.palms, eye: [[13, 3.2, 1.5], [10.5, 2.6, -1.5]], aim: [[21, 10.0, -16], [22, 17.0, -17]], fov: 56},
   {from: AT.verse2, eye: [[-5, 3.8, 24], [0, 4.2, 21]], aim: [[1.4, 5.8, 0], [0.4, 5.9, 0]], fov: 50, back: 0.92, backWide: 0.94},
-  {from: AT.rose, over: true, eye: [[13.0, 2.5, 18.4], [15.6, 2.1, 16.6]], aim: [[18.0, 1.5, 8.6], [19.0, 1.3, 8.6]], fov: 40},
+  {from: AT.rose, over: true, eye: [[13.0, 2.5, 18.4], [15.6, 2.1, 16.6]], aim: [[18.0, 1.5, 8.6], [19.0, 1.3, 8.6]], fov: 40, isAimSharp: true, focus: [-3.8, -3.4], much: 0.028},
   {from: AT.chorus1, eye: [[-5, 3.6, 25], [4, 4.6, 23.5]], aim: [[0, 6.2, 0], [0, 6.6, -2]], fov: 52, back: 1.0, backWide: 0.94},
   {from: AT.name, eye: [[-2.4, 3.6, 17], [1.0, 4.4, 14]], aim: [[-1.6, 46, -72], [0.2, 50, -72]], fov: 54, back: 1.0},
-  {from: AT.verse3, near: [-0.26, 0.02]},
-  {from: AT.aloe, over: true, eye: [[-13.4, 3.6, 17.4], [-15.8, 2.8, 15.0]], aim: [[-19.8, 3.4, 5.6], [-20.0, 4.4, 5.6]], fov: 46},
+  {from: AT.verse3, near: [-0.26, 0.02], much: 0.020},
+  {from: AT.aloe, over: true, eye: [[-13.4, 3.6, 17.4], [-15.8, 2.8, 15.0]], aim: [[-19.8, 3.4, 5.6], [-20.0, 4.4, 5.6]], fov: 46, isAimSharp: true, focus: [-2.6, -2.2], much: 0.026},
   {from: AT.breath, eye: [[-1.6, 3.4, 13.5], [0.8, 4.6, 11.0]], aim: [[-0.6, 4.2, -14], [0, 3.4, -14]], fov: 52},
-  {from: AT.near2, near: [0.26, -0.02]},
+  {from: AT.near2, near: [0.26, -0.02], much: 0.020},
   {from: AT.chorus2, eye: [[4.5, 4.6, 24], [-3.5, 3.6, 22.5]], aim: [[0, 6.4, 0], [0, 6.4, -2]], fov: 52, back: 1.0, backWide: 0.94},
-  {from: AT.queen, eye: [[-7.0, 4.6, 5.0], [-9.4, 4.2, 2.0]], aim: [[-15.0, 2.9, -6.0], [-15.6, 2.7, -6.4]], fov: 44},
+  {from: AT.queen, eye: [[-7.0, 4.6, 5.0], [-9.4, 4.2, 2.0]], aim: [[-15.0, 2.9, -6.0], [-15.6, 2.7, -6.4]], fov: 44, isAimSharp: true, focus: [-4.6, -4.0], much: 0.026},
   {from: AT.solo, to: AT.his, turn: [-0.40, 0.30], far: [22.5, 19], high: [3.8, 5.4], fov: 52, back: 0.96},
   {from: AT.his, to: AT.above, turn: [0.34, -0.30], far: [21.5, 19], high: [5.0, 3.6], fov: 52, back: 0.96},
   {from: AT.above},
@@ -91,7 +91,7 @@ const SHOT_LIST = [
 const PALM_LIST = [{x: -28, z: -18, high: 18, lean: [-2.0, 0.6], seed: 3}, {x: -23.6, z: -21, high: 14.5, lean: [2.2, 0.6], seed: 8}, {x: 19.5, z: -17, high: 18.5, lean: [1.8, 0.4], seed: 5}, {x: 24.5, z: -13, high: 14.5, lean: [3.0, 1.2], seed: 11}, {x: 30, z: -21, high: 17, lean: [-1.2, 0.4], seed: 14}, {x: -36, z: -9, high: 15.5, lean: [-2.4, 0.8], seed: 17}];
 
 export async function buildStarcaravan({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.16, glowRadius: 0.55, glowFrom: 0.86, tallWider: 1.45, contrast: 0.14, corner: 0.22});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.16, glowRadius: 0.55, glowFrom: 0.86, tallWider: 1.45, contrast: 0.14, corner: 0.22, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2()), pixels = size.y * renderer.getPixelRatio();
   const dances = study === "land" ? {} : await loadDances("starcaravan", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 1});
   const motes = buildMotes(6000), plantLight = buildFlowerLight();
@@ -137,7 +137,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
       const up = smooth(0, 0.8, share), way = 0.10 - share * 0.20, far = mix(20, isTall ? 24 : 30, up), high = mix(15, 50, up);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3, 0, up), 0), fov: 54};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     // the tall frame looks higher over the dancers: more sky, and less of the bare bank before the pool
     const lifted = isTall ? 4.0 : 0;
     if (shot.turn) { const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back; return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.0 + lifted * 0.6, 0), fov: shot.fov}; }
@@ -146,7 +146,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     if (shot.over) { eye.y += Math.max(0, heightAt(eye.x, eye.z)); aim.y += Math.max(0, heightAt(aim.x, aim.z)); }
     eye.sub(aim).multiplyScalar(back).add(aim);
 
-    return {eye, aim, fov: shot.fov};
+    return {eye, aim, fov: shot.fov, shot, soft};
   }
 
   // ---------- the caravan ----------
@@ -253,7 +253,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -263,6 +263,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.6, t), smooth(AT.end - 2.4, AT.end - 0.1, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

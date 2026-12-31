@@ -8,7 +8,7 @@ import {buildPine} from "../kit/cloudlamps-pine.js";
 import {buildFlowers} from "../kit/cloudlamps-plants.js";
 import {SCENE_DICT} from "../kit/cloudlamps-scenes.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -71,27 +71,27 @@ const PINE = {x: 22, z: -26};
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
   {from: 0, eye: [[-6, 30, -28], [2, 24, -14]], aim: [[-25, 33, -56], [-25, 30, -56]], fov: 48},
-  {from: AT.holly, eye: [[-3.0, 3.4, 12.0], [-6.4, 3.6, 9.4]], aim: [[-15.0, 2.8, 0.6], [-15.2, 3.0, 0.2]], fov: 42},
+  {from: AT.holly, eye: [[-3.0, 3.4, 12.0], [-6.4, 3.6, 9.4]], aim: [[-15.0, 2.8, 0.6], [-15.2, 3.0, 0.2]], fov: 42, isAimSharp: true, focus: [-3.0, -3.0], much: 0.028},
   {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.2, 0]], fov: 48, back: 0.98},
   {from: AT.sweep, eye: [[-12, 24, 4], [6, 30, -10]], aim: [[24, 2, -80], [70, 0, -130]], fov: 54},
-  {from: AT.chorus1, near: [-0.26, -0.02]},
+  {from: AT.chorus1, near: [-0.26, -0.02], much: 0.020},
   {from: AT.cross, eye: [[0, 15, 40], [0, 21, 32]], aim: [[0, 17, -80], [0, 20, -90]], fov: 54},
   {from: AT.verse2, eye: [[-5, 4.6, 24], [-2, 4.0, 21]], aim: [[1.6, 6.4, 0], [0.8, 6.2, 0]], fov: 48, back: 0.98},
   {from: AT.pine, eye: [[8, 5.0, 4], [10, 7.0, -4]], aim: [[19, 9.5, -24], [20, 13, -26]], fov: 52},
   {from: AT.name, eye: [[-58, 44, 34], [-64, 60, 26]], aim: [[-63, -14, 1], [-64, -14, 0]], fov: 52, back: 1.72, backWide: 1.02},
-  {from: AT.chorus2, near: [0.26, 0.02]},
-  {from: AT.bells, eye: [[5.4, 6.0, -9.0], [7.6, 6.6, -12.4]], aim: [[10.6, 5.2, -22], [11.4, 5.8, -23]], fov: 42},
+  {from: AT.chorus2, near: [0.26, 0.02], much: 0.020},
+  {from: AT.bells, eye: [[5.4, 6.0, -9.0], [7.6, 6.6, -12.4]], aim: [[10.6, 5.2, -22], [11.4, 5.8, -23]], fov: 42, isAimSharp: true, focus: [-3.0, -3.0], much: 0.028},
   {from: AT.dark, eye: [[0, 6.0, 26], [0, 7.0, 22]], aim: [[0, 14, -80], [0, 15, -80]], fov: 52},
   {from: AT.solo, to: AT.wheel, turn: [0.42, -0.42], far: [22, 18.5], high: [4.4, 6.0], fov: 52, back: 1.0},
   {from: AT.wheel},
   {from: AT.last, eye: [[4.5, 3.6, 24], [-3.5, 4.6, 22]], aim: [[0, 6.0, 0], [0, 6.2, -2]], fov: 52, back: 1.02, backWide: 0.94},
-  {from: AT.pinks, eye: [[5.0, 2.6, 13.0], [7.0, 2.8, 11.4]], aim: [[13.6, 1.5, 5.6], [14.0, 1.6, 5.0]], fov: 40},
+  {from: AT.pinks, eye: [[5.0, 2.6, 13.0], [7.0, 2.8, 11.4]], aim: [[13.6, 1.5, 5.6], [14.0, 1.6, 5.0]], aimTall: [[14.8, 1.8, 7.6], [15.2, 2.0, 7.4]], fov: 40, isAimSharp: true, focus: [-5.0, -4.8], much: 0.026},
   {from: AT.out, to: AT.rise, eye: [[0.6, 4.2, 23], [0, 4.6, 24]], aim: [[0, 5.8, -4], [0, 6.2, -6]], fov: 52},
   {from: AT.rise, eye: [[0, 4.6, 24], [0, 34, 58]], aim: [[0, 6.2, -6], [0, 12, -60]], fov: 52},
 ];
 
 export async function buildCloudlamps({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.92, tallWider: 1.45, contrast: 0.12, corner: 0.24});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.92, tallWider: 1.45, contrast: 0.12, corner: 0.24, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("cloudlamps", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
   const motes = buildMotes(7000), plantLight = buildFlowerLight();
@@ -147,14 +147,14 @@ export async function buildCloudlamps({renderer, song, study = null}) {
       const up = smooth(0.26, 0.74, share), way = -0.42 + share * 0.9, far = mix(19, 6, up) * (isTall ? 1.1 : 1), high = mix(6.0, isTall ? 150 : 132, up);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(5.8, 0, up), 0), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.0, 0), fov: shot.fov};
     }
-    const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
+    const aimList = isTall && shot.aimTall ? shot.aimTall : shot.aim, aim = V(...aimList[0]).lerp(V(...aimList[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   // ---------- the light of the hour and the two lamps ----------
@@ -243,7 +243,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -254,6 +254,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.8, t), smooth(AT.end - 2.6, AT.end - 0.1, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

@@ -146,7 +146,10 @@ const KIND_DICT = {
 
 // The light of the meadow: the sun stands behind the plants, so it shines through every petal, in the colours of the window that stands in its way
 const MEADOW = {code: `${NOISE} ${AIR} ${THROUGH_FLOOR}`, order: -5, hide: "if (flip < 0.0 && !isInFloor(vWorld)) discard;", colour: `
-  vec3 at = vWorld * vec3(1.0, flip, 1.0), up_ = n * vec3(1.0, flip, 1.0), sun = sunAt(at); vec3 colour = lightIt(own, up_, sun) + own * sun * thin * (0.22 + 0.75 * max(-dot(up_, sunWay), 0.0)) + own * inside * 0.10 + shine;
+  vec3 at = vWorld * vec3(1.0, flip, 1.0), up_ = n * vec3(1.0, flip, 1.0), sun = sunAt(at);
+  // the stone of a window throws a hard dark bar. On a petal it would look like a fault, so the open sky fills it; the colours of the panes stay
+  sun += sunColour * 0.62 * thrown * (1.0 - 0.80 * clouds) * smoothstep(0.30, 0.02, max(sun.r, max(sun.g, sun.b)));
+  vec3 colour = lightIt(own, up_, sun) + own * sun * thin * (0.22 + 0.75 * max(-dot(up_, sunWay), 0.0)) + own * inside * 0.10 + shine;
   colour += gloss * sun * pow(max(dot(n, normalize(view + sunWay * vec3(1.0, flip, 1.0))), 0.0), 30.0) * 0.45; colour += own * vLevel * 0.35;`};
 
 // `kind`: columbine, hibiscus, scabious or leaf. What `spotList` holds and what comes back stands at buildPlants

@@ -2,7 +2,7 @@
 // He dances on the red side, she on the golden one, then both together. When the suns go down one drop falls, and from then on the river shines by itself.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -68,26 +68,26 @@ const BAOBAB = {x: 40, z: -34};
 // The camera's ways. `eye` and `aim` go from the first place to the second, once and slowly
 const SHOT_LIST = [
   {from: 0, eye: [[-3, 1.5, 26], [-1, 3.6, 18]], aim: [[-9, 4.0, -20], [-9, 6.0, -20]], fov: 50},
-  {from: AT.papyrus, eye: [[-9.5, 4.4, 15], [-12.0, 5.2, 10]], aim: [[-19.0, 6.4, -8], [-20.5, 6.8, -9]], fov: 48},
+  {from: AT.papyrus, eye: [[-9.5, 4.4, 15], [-12.0, 5.2, 10]], aim: [[-19.0, 6.4, -8], [-20.5, 6.8, -9]], fov: 48, isAimSharp: true, focus: [-7.0, -5.0], much: 0.022},
   {from: AT.verse1, eye: [[9.5, 4.4, 23], [6.0, 4.0, 20]], aim: [[-0.6, 5.2, 0], [0, 5.0, 0]], fov: 48, back: 0.98},
   {from: AT.sunrise, eye: [[-4, 3.0, 22], [0, 5.2, 15]], aim: [[13, 6.4, -28], [15, 7.6, -30]], fov: 52},
-  {from: AT.verse2, near: [0.28, 0.02]},
+  {from: AT.verse2, near: [0.28, 0.02], much: 0.020},
   {from: AT.meet, eye: [[0, 31, 8], [0, 35, -2]], aim: [[0, 0, -14], [0, 0, -14]], fov: 52},
-  {from: AT.raft, eye: [[6.0, 4.2, 17.5], [8.6, 3.4, 13.6]], aim: [[15.5, 1.6, 5.4], [16.2, 1.7, 5.0]], fov: 42},
+  {from: AT.raft, eye: [[6.0, 4.2, 17.5], [8.6, 3.4, 13.6]], aim: [[15.5, 1.6, 5.4], [16.2, 1.7, 5.0]], fov: 42, isAimSharp: true, much: 0.030},
   {from: AT.chorus1, eye: [[-5, 3.6, 25], [4, 4.8, 23]], aim: [[0, 5.4, 0], [0, 5.8, -2]], fov: 52, back: 1.0, backWide: 0.92},
-  {from: AT.verse3, near: [-0.26, 0.10]},
+  {from: AT.verse3, near: [-0.26, 0.10], much: 0.020},
   {from: AT.baobab, eye: [[6, 5.4, 16], [15, 6.0, -2]], aim: [[26, 11, -26], [36, 15, -34]], fov: 52},
   {from: AT.chorus2, eye: [[4, 4.8, 22], [-3, 3.8, 20]], aim: [[0, 5.2, 0], [0, 5.4, 0]], fov: 48, back: 1.04, backWide: 0.96},
   {from: AT.breath, eye: [[0, 2.6, 15], [0, 1.7, 11.5]], aim: [[0, 5.0, -14], [0, 2.6, -10]], fov: 54},
   {from: AT.solo, to: AT.wheel, turn: [-0.40, 0.40], far: [22, 18.5], high: [4.6, 5.8], fov: 52, back: 1.0},
   {from: AT.wheel},
-  {from: AT.birds, eye: [[12.5, 6.4, 14.5], [15.6, 5.8, 9.4]], aim: [[25.5, 5.2, 1.6], [26.0, 5.4, 0.4]], fov: 42},
+  {from: AT.birds, eye: [[12.5, 6.4, 14.5], [15.6, 5.8, 9.4]], aim: [[25.5, 5.2, 1.6], [26.0, 5.4, 0.4]], fov: 42, isAimSharp: true, much: 0.030},
   {from: AT.last, eye: [[-4.5, 3.4, 24], [3.5, 4.4, 22]], aim: [[0, 5.0, 0], [0, 5.4, -2]], fov: 52, back: 1.02, backWide: 0.94},
   {from: AT.out, eye: [[1.0, 4.2, 22], [0, 15, 42]], aim: [[0, 5.2, -4], [0, 6, -20]], fov: 52},
 ];
 
 export async function buildSuncolours({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.12, corner: 0.22});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.12, corner: 0.22, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("suncolours", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 1});
   const motes = buildMotes(9000), plantLight = buildFlowerLight();
@@ -167,14 +167,14 @@ export async function buildSuncolours({renderer, song, study = null}) {
       const up = smooth(0.30, 0.72, share), way = 0.40 - share * 0.9, far = mix(20, 5, up) * (isTall ? 1.1 : 1), high = mix(5.8, 52, up);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(5.6, 0, up), 0), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 5.8, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   // ---------- the light of the hour ----------
@@ -258,7 +258,7 @@ export async function buildSuncolours({renderer, song, study = null}) {
     dreamStage.hideDancers();
     setAir(t);
     letDropFall(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -268,6 +268,7 @@ export async function buildSuncolours({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.8, t), smooth(AT.end - 2.2, AT.end + 0.2, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

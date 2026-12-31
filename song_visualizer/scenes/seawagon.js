@@ -2,7 +2,7 @@
 // amber evening, both under the moon. In the quietest moment the train stands still and one lamp burns; at the end it leaves the water and climbs into the morning.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -72,19 +72,19 @@ const SHOT_LIST = [
   {from: 0, eye: [[-1.0, 2.6, -18.6], [-7.0, 1.9, -20.0]], aim: [[-20, -1.6, -24], [-50, 1.5, -31]], fov: 52},
   {from: AT.train, eye: [[-7, 3.0, -4], [-3, 4.2, -1]], aim: [[-56, 7.0, -34], [-34, 7.6, -26]], fov: 46},
   {from: AT.verse1, eye: [[6, 3.6, 24], [2, 4.0, 21]], aim: [[-0.8, 5.8, 0], [0, 5.8, 0]], fov: 50, back: 0.88, backWide: 0.92},
-  {from: AT.roof, rides: 2, eye: [[-10.5, 17.6, 11.5], [-3.5, 16.4, 10.2]], aim: [[-2, 13.9, 0], [3.5, 14.0, 0]], fov: 46},
-  {from: AT.verse2, near: [0.28, 0.02]},
-  {from: AT.pea, rides: 2, eye: [[2.4, 8.4, 13.6], [7.6, 8.9, 11.0]], aim: [[0.4, 7.6, 3.4], [5.6, 8.2, 3.4]], fov: 40},
+  {from: AT.roof, rides: 2, eye: [[-10.5, 17.6, 11.5], [-3.5, 16.4, 10.2]], aim: [[-2, 13.9, 0], [3.5, 14.0, 0]], fov: 46, isAimSharp: true, focus: [-2.0, -2.0], much: 0.022},
+  {from: AT.verse2, near: [0.28, 0.02], much: 0.020},
+  {from: AT.pea, rides: 2, eye: [[2.4, 8.4, 13.6], [7.6, 8.9, 11.0]], aim: [[0.4, 7.6, 3.4], [5.6, 8.2, 3.4]], fov: 40, isAimSharp: true, much: 0.026},
   {from: AT.chorus1, eye: [[-5, 3.4, 25], [4, 4.4, 23]], aim: [[0, 5.8, 0], [0, 6.2, -2]], fov: 52, back: 1.0, backWide: 0.92},
   {from: AT.name, eye: [[-5.5, 4.4, -2.0], [4.5, 5.2, -4.0]], aim: [[-1.0, 5.4, -18], [0.6, 5.2, -18]], fov: 46, back: 1.22},
-  {from: AT.verse3, near: [-0.26, 0.02]},
+  {from: AT.verse3, near: [-0.26, 0.02], much: 0.020},
   {from: AT.mangrove, eye: [[17, 3.4, 22], [21, 5.0, 16]], aim: [[33, 5.6, 0], [36, 7.8, -1]], fov: 50},
   {from: AT.chorus2, eye: [[4, 4.4, 23], [-3, 3.6, 21]], aim: [[0, 5.6, 0], [0, 5.8, 0]], fov: 50, back: 1.0, backWide: 0.94},
   {from: AT.breath, rides: 1, eye: [[-2.6, 8.8, 13.0], [-1.4, 9.3, 10.6]], aim: [[-1.2, 9.6, 3.8], [-1.2, 9.8, 3.8]], fov: 42},
   {from: AT.solo, to: AT.above, turn: [-0.42, 0.42], far: [22.5, 19], high: [3.8, 6.2], fov: 52, back: 1.0},
   {from: AT.above},
   {from: AT.last, eye: [[-4.5, 3.4, 25], [3.5, 4.2, 23]], aim: [[0, 5.8, 0], [0, 6.2, -2]], fov: 52, back: 1.0, backWide: 0.92},
-  {from: AT.lavender, eye: [[-15.5, 3.4, 13.0], [-18.6, 2.9, 10.4]], aim: [[-25.5, 1.9, 3.4], [-26.2, 1.9, 3.2]], fov: 42},
+  {from: AT.lavender, eye: [[-15.5, 3.4, 13.0], [-18.6, 2.9, 10.4]], aim: [[-25.5, 1.9, 3.4], [-26.2, 1.9, 3.2]], fov: 42, isAimSharp: true, focus: [-5.4, -5.4], much: 0.026},
   {from: AT.out, eye: [[-1.5, 3.8, 25], [0.6, 4.6, 27]], aim: [[1.0, 6.4, -4], [4.0, 8.6, -8]], fov: 54},
   {from: AT.rise, eye: [[0.6, 4.6, 27], [0, 17, 40]], aim: [[8, 9, -14], [34, 26, -50]], fov: 54},
 ];
@@ -94,7 +94,7 @@ const BANK = {x: -27, z: 3.4, long: 10.5, wide: 7.0, turn: 0.25, high: 1.15};
 const GROVE_LIST = [[{x: 36, z: -1, high: 14, reach: 8.6, seed: 5}, {x: 50, z: 7, high: 12, reach: 7.4, seed: 11}], [{x: -58, z: -8, high: 12, reach: 7.6, seed: 23}]];
 
 export async function buildSeawagon({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.92, tallWider: 1.45, contrast: 0.14, corner: 0.20});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.92, tallWider: 1.45, contrast: 0.14, corner: 0.20, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("seawagon", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 1});
   const motes = buildMotes(6000), plantLight = buildFlowerLight();
@@ -154,7 +154,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
       const up = smooth(0, 0.75, share), way = 0.5 - share * 0.7, far = mix(17, 3, up) * (isTall ? 1.1 : 1), high = mix(24, isTall ? 74 : 66, up);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3, 0, up), 0), fov: 54};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.0, 0), fov: shot.fov};
@@ -162,9 +162,9 @@ export async function buildSeawagon({renderer, song, study = null}) {
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft); eye.sub(aim).multiplyScalar(back).add(aim);
     // the tall frame shows less at its sides: at the end it follows the first wagons
     if (isTall && shot.from === AT.rise) aim.x += 16 * smooth(0, 0.7, share);
-    if (shot.rides === undefined) return {eye, aim, fov: shot.fov};
+    if (shot.rides === undefined) return {eye, aim, fov: shot.fov, shot, soft};
 
-    return {eye: train.placeOn(shot.rides, eye.x, eye.y, eye.z), aim: train.placeOn(shot.rides, aim.x, aim.y, aim.z), fov: shot.fov};
+    return {eye: train.placeOn(shot.rides, eye.x, eye.y, eye.z), aim: train.placeOn(shot.rides, aim.x, aim.y, aim.z), fov: shot.fov, shot, soft};
   }
 
   // ---------- the light of the hour and the ride ----------
@@ -247,7 +247,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -257,6 +257,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.6, t), smooth(AT.end - 2.4, AT.end - 0.1, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

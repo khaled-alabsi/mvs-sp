@@ -9,7 +9,7 @@ import {SCENE_DICT} from "../kit/clockmeadow-scenes.js";
 import {buildApple} from "../kit/clockmeadow-tree.js";
 import {buildFallenDial, buildPendulum, buildSeeds, buildStandingHand, buildWheel} from "../kit/clockmeadow-wheels.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -69,14 +69,14 @@ const SHOT_LIST = [
   {from: 0, eye: [[-12.0, 3.4, -5.4], [-9.0, 4.8, -3.6]], aim: [[-22.6, 5.4, -15], [-21.6, 7.2, -15]], fov: 50, back: 1.15},
   {from: AT.works, eye: [[13, 3.4, 9], [2, 6.5, 7]], aim: [[20, 4.0, -9], [15, 7.6, -26]], fov: 52},
   {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.2, 0]], fov: 48, back: 0.84, backWide: 0.90},
-  {from: AT.shoot, eye: [[12.0, 3.4, 2.0], [13.2, 3.0, -1.0]], aim: [[17.6, 2.8, -8.0], [17.4, 3.4, -8.4]], fov: 44, back: 1.15},
-  {from: AT.chorus1, near: [-0.26, -0.02]},
-  {from: AT.dials, eye: [[-11, 6.4, 17.5], [-14.0, 4.6, 14.6]], aim: [[-20.4, 1.4, 7.6], [-20.6, 2.0, 7.2]], fov: 42, back: 1.1},
+  {from: AT.shoot, eye: [[12.0, 3.4, 2.0], [13.2, 3.0, -1.0]], aim: [[17.6, 2.8, -8.0], [17.4, 3.4, -8.4]], fov: 44, back: 1.15, isAimSharp: true, much: 0.026},
+  {from: AT.chorus1, near: [-0.26, -0.02], much: 0.020},
+  {from: AT.dials, eye: [[-11, 6.4, 17.5], [-14.0, 4.6, 14.6]], aim: [[-20.4, 1.4, 7.6], [-20.6, 2.0, 7.2]], fov: 42, back: 1.1, isAimSharp: true, focus: [-2.0, -2.0], much: 0.026},
   {from: AT.verse2, eye: [[-5, 4.6, 24], [-2, 4.0, 21]], aim: [[1.6, 6.4, 0], [0.8, 6.2, 0]], fov: 48, back: 0.84, backWide: 0.90},
-  {from: AT.bee, eye: [[10.5, 3.6, 18.6], [12.4, 3.3, 16.6]], aim: [[17.0, 2.5, 9.6], [17.4, 2.7, 9.4]], fov: 40},
+  {from: AT.bee, eye: [[10.5, 3.6, 18.6], [12.4, 3.3, 16.6]], aim: [[17.0, 2.5, 9.6], [17.4, 2.7, 9.4]], fov: 40, isAimSharp: true, focus: [-3.8, -4.2], much: 0.026},
   {from: AT.name, eye: [[9.5, 6.6, -1.5], [12.0, 7.6, -5.5]], aim: [[17.6, 8.2, -26], [18, 8.2, -26]], fov: 50, back: 1.25},
-  {from: AT.chorus2, near: [0.26, 0.02]},
-  {from: AT.climb, eye: [[-11.5, 3.2, 7.5], [-12.5, 7.4, 5.0]], aim: [[-19.2, 3.4, -3.0], [-19.8, 7.8, -3.4]], fov: 46, back: 1.05},
+  {from: AT.chorus2, near: [0.26, 0.02], much: 0.020},
+  {from: AT.climb, eye: [[-11.5, 3.2, 7.5], [-12.5, 7.4, 5.0]], aim: [[-19.2, 3.4, -3.0], [-19.8, 7.8, -3.4]], fov: 46, back: 1.05, isAimSharp: true, much: 0.026},
   {from: AT.breath, eye: [[0, 5.8, 21], [0, 6.2, 17]], aim: [[0, 6.6, 0], [0, 6.8, 0]], fov: 48},
   {from: AT.tree, eye: [[3.0, 4.6, 3.0], [-1.0, 7.0, 5.0]], aim: [[13, 7.6, -25], [11, 10.6, -24]], fov: 54},
   {from: AT.solo, to: AT.above, turn: [0.42, -0.42], far: [22, 18.5], high: [4.6, 9.0], fov: 52, back: 1.0},
@@ -88,7 +88,7 @@ const SHOT_LIST = [
 ];
 
 export async function buildClockmeadow({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.08, glowRadius: 0.5, glowFrom: 0.94, tallWider: 1.45, contrast: 0.17, corner: 0.20});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.08, glowRadius: 0.5, glowFrom: 0.94, tallWider: 1.45, contrast: 0.17, corner: 0.20, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("clockmeadow", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
   const motes = buildMotes(7000), plantLight = buildFlowerLight();
@@ -153,14 +153,14 @@ export async function buildClockmeadow({renderer, song, study = null}) {
       const up = smooth(0.04, 0.62, share), way = -0.42 + share * 0.8, far = mix(18.5, 2.5, up) * (isTall ? 1.1 : 1), high = mix(9.0, isTall ? 54 : 47, up);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(6.0, 0, up), 0), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.0, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   // ---------- the light of the hour and the works ----------
@@ -252,7 +252,7 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -262,6 +262,7 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.4, t), smooth(AT.end - 2.4, AT.end - 0.1, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

@@ -2,7 +2,7 @@
 // into two wings and flies, until in the solo all windows let go at once. At the end the wings come home, and the windows are whole again.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -60,21 +60,21 @@ const SHOT_LIST = [
   {from: 0, eye: [[-10, 2.4, 33], [-3, 3.4, 26]], aim: [[1, 4.6, -8], [0, 5.4, -10]], fov: 48},
   {from: AT.loose, eye: [[4.6, 5.6, -2.6], [2.0, 6.4, -5.4]], aim: [[0.4, 6.8, -18.6], [0.6, 7.2, -18.6]], fov: 46},
   {from: AT.first, eye: [[8, 3.0, 20], [2, 3.4, 18]], aim: [[0, 4.4, 0], [0, 4.6, 0]], fov: 48, back: 0.95},
-  {from: AT.verse1, near: [0.32, 0.04]},
+  {from: AT.verse1, near: [0.32, 0.04], much: 0.020},
   {from: AT.colours, eye: [[7.5, 2.0, 11.5], [-4.5, 2.8, 11.0]], aim: [[-1.5, 0.2, -4], [-1.0, 1.8, -9]], fov: 54},
   {from: AT.chorus1, eye: [[-4, 2.8, 20], [3, 3.8, 23]], aim: [[0, 5.0, -4], [0, 6.0, -6]], fov: 52, back: 0.95},
-  {from: AT.lamps, eye: [[-9.8, 3.6, 13.0], [-12.6, 3.9, 10.2]], aim: [[-15.8, 3.3, 3.4], [-16.4, 3.6, 3.0]], fov: 40},
+  {from: AT.lamps, eye: [[-9.8, 3.6, 13.0], [-12.6, 3.9, 10.2]], aim: [[-15.8, 3.3, 3.4], [-16.4, 3.6, 3.0]], fov: 40, isAimSharp: true, focus: [-5.0, -6.0], much: 0.024},
   {from: AT.chimes, eye: [[-9, 5.6, -1.5], [-2, 6.8, 0.0]], aim: [[-4.6, 9.6, -17], [4.0, 9.8, -17]], fov: 50},
   {from: AT.wings, eye: [[6, 2.6, 19], [-1, 3.6, 21]], aim: [[0, 5.0, 0], [0, 5.6, -2]], fov: 50, back: 0.95},
-  {from: AT.verse2, near: [-0.34, -0.04]},
-  {from: AT.lace, eye: [[10.6, 3.9, 14.6], [12.6, 4.3, 12.2]], aim: [[15.6, 3.7, 6.4], [16.2, 3.9, 6.0]], fov: 42},
+  {from: AT.verse2, near: [-0.34, -0.04], much: 0.020},
+  {from: AT.lace, eye: [[10.6, 3.9, 14.6], [12.6, 4.3, 12.2]], aim: [[15.6, 3.7, 6.4], [16.2, 3.9, 6.0]], fov: 42, isAimSharp: true, focus: [-3.0, -2.6], much: 0.028},
   {from: AT.chorus2, eye: [[7, 3.0, 20], [-3, 3.8, 23]], aim: [[0, 5.2, -5], [0, 6.0, -6]], fov: 52},
-  {from: AT.fans, eye: [[5.6, 4.6, 12.5], [6.2, 6.6, 14.6]], aim: [[15.2, 6.6, -1.0], [14.8, 7.8, -1.0]], fov: 52},
+  {from: AT.fans, eye: [[5.6, 4.6, 12.5], [6.2, 6.6, 14.6]], aim: [[15.2, 6.6, -1.0], [14.8, 7.8, -1.0]], fov: 52, isAimSharp: true, focus: [-2.0, -2.0], much: 0.014},
   {from: AT.breath, eye: [[0, 3.2, 23], [0, 3.4, 19]], aim: [[0, 4.4, 0], [0, 4.4, 0]], fov: 46},
   {from: AT.solo, to: AT.wheel, turn: [-0.60, 0.56], far: [19, 16.4], high: [2.6, 5.2], fov: 52, back: 0.82},
   {from: AT.wheel},
   {from: AT.last, eye: [[5, 3.0, 22], [-3, 3.8, 21]], aim: [[0, 5.0, -2], [0, 5.4, -2]], fov: 50, back: 1.05, backWide: 0.88},
-  {from: AT.silk, eye: [[-9.2, 5.0, 4.6], [-10.6, 5.2, 2.6]], aim: [[-15.4, 4.4, -3.6], [-15.9, 4.6, -4.0]], fov: 42},
+  {from: AT.silk, eye: [[-9.2, 5.0, 4.6], [-10.6, 5.2, 2.6]], aim: [[-15.4, 4.4, -3.6], [-15.9, 4.6, -4.0]], fov: 42, isAimSharp: true, focus: [-2.2, -2.6], much: 0.026},
   {from: AT.out, eye: [[1, 3.0, 20], [0, 5.6, 34]], aim: [[0, 5.2, -4], [0, 6.0, -10]], fov: 50},
 ];
 
@@ -86,7 +86,7 @@ const goneAt = (place, t) => {
 };
 
 export async function buildWindowmeadow({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.4, corner: 0.35});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.0, glowRadius: 0.5, glowFrom: 0.98, tallWider: 1.45, contrast: 0.4, corner: 0.35, hasFocus: true});
   const {scene, camera, isTall} = stage, {uniforms: air, paneList, castOn} = buildAir(), size = renderer.getSize(new THREE.Vector2());
   const dances = study === "land" ? {} : await loadDances("windowmeadow", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 1});
   const motes = buildMotes(9000), plantLight = buildFlowerLight();
@@ -196,14 +196,14 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
       const pane = V(FIRST.x, FIRST.y, FIRST.z), wing = placeAt(FIRST, Math.max(t, FIRST.leave)), far = isTall ? 1.25 : 1;
       return {eye: pane.clone().add(V(2.4 - 1.6 * soft, -0.7 + 0.6 * soft, (8.2 - 1.6 * soft) * far)), aim: pane.clone().lerp(wing, 0.55), fov: 40};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.6, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   const moodAt = (t) => { const place = Math.max(0, MOOD_LIST.findLastIndex(([from]) => t >= from)), [from, one] = MOOD_LIST[place], [to, two] = MOOD_LIST[place + 1] ?? [from + 1, one]; return [MOODS[one], MOODS[two], smooth(0, 1, (t - from) / (to - from))]; }, tint = new THREE.Color();
@@ -279,7 +279,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -293,6 +293,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.white.value = Math.max(1 - smooth(0, 1.8, t), smooth(AT.end - 2.2, AT.end + 1.2, t));
     veil.visible = veil.material.uniforms.white.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 

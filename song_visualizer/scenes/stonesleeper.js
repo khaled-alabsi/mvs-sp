@@ -2,7 +2,7 @@
 // flowers open on his palm, the larches on his arm turn golden in one wave, and in the last chorus he rolls over, his shoulder sinks and the sun comes out behind it.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
@@ -68,17 +68,17 @@ const LARCH = {x: -21, z: -13.5}, BEDS = {edelweiss: {x: -11.5, z: 14.0}, gentia
 const SHOT_LIST = [
   {from: 0, eye: [[14, 7.0, 30], [6, 9.5, 27]], aim: [[4, 26, -100], [-2, 28, -100]], fov: 50, back: 1.0},
   {from: AT.held, eye: [[-13.6, 6.6, -4.6], [-14.2, 6.9, -5.4]], aim: [[-19.6, 7.8, -11.4], [-19.8, 7.8, -11.6]], fov: 44},
-  {from: AT.edelweiss, eye: [[-8.6, 3.0, 19.4], [-9.6, 2.7, 17.8]], aim: [[-11.8, 1.9, 13.2], [-11.8, 2.1, 12.6]], fov: 42, back: 1.0},
+  {from: AT.edelweiss, eye: [[-8.6, 3.0, 19.4], [-9.6, 2.7, 17.8]], aim: [[-11.8, 1.9, 13.2], [-11.8, 2.1, 12.6]], fov: 42, back: 1.0, isAimSharp: true, focus: [-2.4, -2.6], much: 0.026},
   {from: AT.shoulder, eye: [[-10, 15, 4], [-16, 21, -8]], aim: [[-16, 38, -110], [-14, 44, -110]], fov: 50},
   {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.6, 0]], fov: 48, back: 0.84, backWide: 0.80},
   {from: AT.pines, eye: [[-22, 15, -10], [-32, 19, -20]], aim: [[-46, 13, -50], [-56, 18, -66]], fov: 50},
   {from: AT.chorus1, eye: [[-6, 5.0, 26], [2, 5.8, 25]], aim: [[0.8, 7.4, -4], [-0.6, 8.2, -4]], fov: 54, back: 0.90, backWide: 0.76},
-  {from: AT.gentian, eye: [[8.4, 3.2, 19.4], [9.4, 3.5, 18.9]], aim: [[12.2, 1.7, 12.8], [12.4, 1.8, 12.6]], fov: 42},
+  {from: AT.gentian, eye: [[8.4, 3.2, 19.4], [9.4, 3.5, 18.9]], aim: [[12.2, 1.7, 12.8], [12.4, 1.8, 12.6]], fov: 42, isAimSharp: true, focus: [-3.4, -3.4], much: 0.026},
   {from: AT.name, eye: [[58, 24, -8], [70, 26, -20]], aim: [[90, 26, -106], [92, 27, -106]], fov: 42, back: 1.05},
-  {from: AT.verse2, near: [-0.26, -0.02]},
+  {from: AT.verse2, near: [-0.26, -0.02], much: 0.020},
   {from: AT.larch, eye: [[-7, 7.0, 5], [-12, 12.5, 1]], aim: [[-24, 9.5, -22], [-36, 15, -44]], fov: 52},
-  {from: AT.hush, near: [0.26, 0.02]},
-  {from: AT.pasque, eye: [[7.2, 3.4, -8.4], [8.6, 3.0, -10.4]], aim: [[12.2, 2.6, -16.4], [12.0, 3.0, -16.4]], fov: 44},
+  {from: AT.hush, near: [0.26, 0.02], much: 0.020},
+  {from: AT.pasque, eye: [[7.2, 3.4, -8.4], [8.6, 3.0, -10.4]], aim: [[12.2, 2.6, -16.4], [12.0, 3.0, -16.4]], fov: 44, isAimSharp: true, focus: [-3.4, -3.8], much: 0.026},
   {from: AT.solo, to: AT.above, turn: [0.42, -0.42], far: [22, 18.5], high: [4.6, 9.0], fov: 52, back: 1.0},
   {from: AT.above},
   {from: AT.last, eye: [[4.5, 4.2, 27], [-2.5, 5.0, 25]], aim: [[0, 8.0, -4], [-0.4, 9.0, -6]], fov: 56, back: 1.0, backWide: 0.80},
@@ -88,7 +88,7 @@ const SHOT_LIST = [
 ];
 
 export async function buildStonesleeper({renderer, song, study = null}) {
-  const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.94, tallWider: 1.45, contrast: 0.17, corner: 0.20});
+  const stage = buildStage(renderer, {fov: 45, glow: 0.10, glowRadius: 0.5, glowFrom: 0.94, tallWider: 1.45, contrast: 0.17, corner: 0.20, hasFocus: true});
   const {scene, camera, isTall} = stage, air = buildAir(), size = renderer.getSize(new THREE.Vector2());
   Object.assign(camera, {near: 0.2, far: 1800});
   const dances = study === "land" ? {} : await loadDances("stonesleeper", SCENE_DICT), {pulse, lastBeat, beatAt, countAt} = buildSlowBeat(song, {every: 2});
@@ -149,14 +149,14 @@ export async function buildStonesleeper({renderer, song, study = null}) {
       const up = smooth(0.02, 0.70, share), way = isTall ? mix(-0.42, -1.45, smooth(0.1, 0.85, share)) : -0.42 + share * 0.62, far = mix(18.5, 4.0, up), high = mix(9.0, isTall ? 92 : 78, up), down = isTall ? -3 : -5;
       return {eye: V(Math.sin(way) * far + 5 * up, high, Math.cos(way) * far + down * up), aim: V(6 * up, mix(6.0, 0, up), down * up), fov: 52};
     }
-    if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 6.2, 0), fov: shot.fov};
     }
     const aim = V(...shot.aim[0]).lerp(V(...shot.aim[1]), soft), eye = V(...shot.eye[0]).lerp(V(...shot.eye[1]), soft);
 
-    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov};
+    return {eye: eye.sub(aim).multiplyScalar(back).add(aim), aim, fov: shot.fov, shot, soft};
   }
 
   // ---------- the light of the hour and the giant's sleep ----------
@@ -239,7 +239,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
@@ -249,6 +249,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     motes.finish(size.y * 1.1);
     veil.material.uniforms.much.value = Math.max(1 - smooth(0, 1.6, t), smooth(AT.end - 2.2, AT.end - 0.1, t));
     veil.visible = veil.material.uniforms.much.value > 0;
+    stage.setFocus(findLens(shot, soft, eye, facts.films, isTall, aim));
     stage.render(t);
   };
 
