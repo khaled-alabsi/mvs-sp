@@ -45,7 +45,7 @@ const MOVE_DICT = {
   hold: {clip: "eva-hold", from: 0.1, to: 4.6, beats: 14, isBack: true, high: 6.5, foot: -3.75 / 6.5, edge: 60},      // she stands smaller in this clip, and at its end she only holds still
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 11, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
+  solo: {clip: "eva-solo", from: 0.1, to: 10.7, beats: 20},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
