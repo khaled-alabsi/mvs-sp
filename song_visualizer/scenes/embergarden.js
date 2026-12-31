@@ -274,7 +274,8 @@ export function buildEmbergarden({renderer, song, random, dance = null}) {
   const views = dance?.views ?? [[0, 9.3, "hero"], [9.3, 20.6, "ground"], [20.6, 29, "smoke"], [29, 36.4, "water"], [36.4, 44, "house"], [44, 62, "stem"], [62, 70, "petal"],
                  [70, 80.5, "valley"], [80.5, 90.8, "reeds"], [90.8, 95.1, "bud"], [95.1, 105, "between"], [105, 121, "upward"], [121, 128, "trunk"], [128, 140, "petal2"],
                  [140, 148.5, "crown"], [148.5, 157.5, "mirror"], [157.5, 165, "whole"], [165, 173.3, "label"], [173.3, 180.01, "last"]];
-  const smokeSpans = [[12.5, 20.6, V(-3, 16.5, 40), 4.2], [21, 29, V(14, 23, 26), 7.5], [29, 36.4, isTall ? V(-2, 14.5, 9) : V(-5.5, 11.6, 9),isTall ? 3.6 : 3.0], [71, 90, isTall ? V(-5, 25, 2) : V(-17, 18, 6), isTall ? 5.5 : 6.5], [157.5, 172, V(17, 23, 34), 7.5]];
+  // over a dancer the drawings of the smoke would seem to grow out of her head
+  const smokeSpans = dance ? [] : [[12.5, 20.6, V(-3, 16.5, 40), 4.2], [21, 29, V(14, 23, 26), 7.5], [29, 36.4, isTall ? V(-2, 14.5, 9) : V(-5.5, 11.6, 9),isTall ? 3.6 : 3.0], [71, 90, isTall ? V(-5, 25, 2) : V(-17, 18, 6), isTall ? 5.5 : 6.5], [157.5, 172, V(17, 23, 34), 7.5]];
 
   // [camera from, camera to, look from, look to, fov, how much farther in a tall picture]
   const VIEWS = {

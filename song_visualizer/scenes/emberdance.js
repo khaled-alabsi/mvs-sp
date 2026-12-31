@@ -238,7 +238,7 @@ export async function buildEmberdance({renderer, song, random}) {
   // ---------- the camera: always slow, never cut on every beat ----------
   const near = isTall ? 0.72 : 1;       // a tall picture is narrow and high: the camera may come closer to her
   const SHOT_LIST = [
-    {from: 0, eye: [[27, 6.5, 60], [11, 4.2, 53]], aim: [[-2, 5.0, 27], [-1, 4.0, 29]], fov: 42, back: 1.0, at: [80, 90.8]},
+    {from: 0, eye: [[27, 6.5, 60], [6, 3.4, 45]], aim: [[-2, 5.0, 27], [0, 4.0, 30]], fov: 42, back: 1.0, at: [80, 90.8]},
     {from: 95, eye: [[-10, 1.7, 45], [-3, 2.4, 45]], aim: [[0, 4.0, 30], [0, 3.9, 30]], fov: 44, back: isTall ? near : 0.82, at: [95, 101]},
     {from: 101, eye: [[4.5, 4.4, 40], [2, 4.9, 38.6]], aim: [[0, 4.9, 30], [0, 5.2, 30]], fov: 44, back: near, at: [102.4, 105.6]},
     {from: THREE_OF_HER[0], eye: [[-3, 2.2, 49], [3, 3.0, 46]], aim: [[0, 4.2, 28], [0, 4.4, 28]], fov: 48, back: isTall ? 1.15 : 1, at: THREE_OF_HER},
