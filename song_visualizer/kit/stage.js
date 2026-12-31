@@ -77,8 +77,8 @@ function buildContactShade(scene, camera, size, radius) {
   return [pass, lay];
 }
 
-// `contactShade`: how far, in the scene's own measure, a part darkens what is beside it; 0 is none
-export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, glowFrom = 0.55, background = 0x000000, tallWider = 1.45, contrast = 0, contactShade = 0} = {}) {
+// `contactShade`: how far, in the scene's own measure, a part darkens what is beside it; 0 is none. `corner`: how much darker the corners are than the middle
+export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, glowFrom = 0.55, background = 0x000000, tallWider = 1.45, contrast = 0, contactShade = 0, corner = 0.9} = {}) {
   const size = renderer.getSize(new THREE.Vector2());
   const isTall = size.y > size.x;
   const scene = new THREE.Scene();
@@ -89,6 +89,7 @@ export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, gl
   const bloom = new UnrealBloomPass(size, glow, glowRadius, glowFrom);
   const lens = new ShaderPass(LENS);
   lens.uniforms.contrast.value = contrast;
+  lens.uniforms.corner.value = corner;
   composer.addPass(new RenderPass(scene, camera));
   if (contactShade > 0) for (const pass of buildContactShade(scene, camera, size, contactShade)) composer.addPass(pass);
   composer.addPass(new ShaderPass(REPAIR));
