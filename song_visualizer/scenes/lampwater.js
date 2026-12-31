@@ -40,7 +40,7 @@ const MOOD_LIST = [[0, "ink"], [AT.windows, "ink"], [AT.verse1, "teal"], [AT.div
 const MOVE_DICT = {
   glide: {clip: "eva-glide", from: 0.9, to: 4.4, beats: 12, isBack: true, tall: 0.71},
   spin: {clip: "eva-spin", from: 0.1, to: 4.9, beats: 16, isBack: true, tall: 0.575},
-  wave: {clip: "eva-wave", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  wave: {clip: "eva-wave", from: 0.9, to: 2.75, beats: 8, isBack: true, tall: 0.665},      // before it her hem flies up to the knee, after it a sleeve hides her head
   drift: {clip: "eva-drift", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   hold: {clip: "eva-hold", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
