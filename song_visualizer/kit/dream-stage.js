@@ -10,6 +10,7 @@ const RINGS = 7, SPARKS = 420;
 const FILM_EDGE = 0.45;                   // seconds in which a close view comes and goes
 const KEPT_FILM_SHEETS = 5;               // on the card: two close views that dissolve into each other show at most four sheets at once
 const WIDEST_JUMP = 0.12;                // of her height, in an eighth of a second: no hand is faster
+const STILL_SPARKS = 0.10;               // how bright the sparks of a hand that holds still are, beside those of one that flies
 
 // The slow beat, every second measured one: its hits, the last hit before a moment, how strongly it still sounds, and the count of beats with its fraction
 export function buildSlowBeat(song, {every = 2, first = 0} = {}) {
@@ -203,7 +204,8 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       const spread = 0.10 + age * 0.42, out = ((seen.isTurned ? 1 - x : x) - 0.5) * wide + (hash(number + 11) - 0.5) * spread;
       const up = water + (y - foot) * seen.high + seen.lift + (hash(number + 17) - 0.5) * spread - age * age * fall + Math.sin(t * 1.3 + number) * 0.05;
       const twinkle = 0.55 + 0.45 * Math.sin(t * 7 + number * 2.3), tone = 0.83 + 0.33 * hash(number);
-      motes.add(seen.x + across.x * out, up, seen.z + across.z * out + 0.1, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * twinkle);
+      const flown = STILL_SPARKS + (1 - STILL_SPARKS) * smooth(0.002, 0.02, jump);          // a hand that holds still would pile all its sparks into one glaring spot
+      motes.add(seen.x + across.x * out, up, seen.z + across.z * out + 0.1, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * twinkle * flown);
     }
   }
 

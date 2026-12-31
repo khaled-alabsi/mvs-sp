@@ -6,7 +6,7 @@ export const SCENE_DICT = {
   "eva-arms": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.713, "foot": 0.077, "feet": [0.079, 0.077, 0.077, 0.077, 0.077, 0.077, 0.077, 0.077, 0.076, 0.075, 0.075]},
   "eva-side": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.725, "foot": 0.065, "feet": [0.077, 0.076, 0.075, 0.075, 0.074, 0.073, 0.069, 0.066, 0.065, 0.064, 0.064]},
   "eva-near": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
-  "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
+  "eva-solo": {"frames": 315, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 12, "size": [576, 1024], "tall": 0.732, "foot": 0.066, "feet": [0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.067, 0.066, 0.066, 0.066, 0.066, 0.066, 0.066]},
   "h3-fern": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-moss": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-mushroom": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
@@ -19,5 +19,8 @@ export const SCENE_DICT = {
   "h3-blink": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-hushfern": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-waitstone": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-notalone": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
+  "h3-notalone": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-alone-lamps": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]},
+  "h3-alone-cup": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.786, "foot": 0.089, "feet": [0.088, 0.088, 0.088, 0.088, 0.088, 0.089, 0.09, 0.09, 0.09, 0.09, 0.09]},
+  "h3-alone-fern": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]}
 };

@@ -44,7 +44,7 @@ const MOVE_DICT = {
   round: {clip: "eva-round", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   branch: {clip: "eva-branch", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 11, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
+  solo: {clip: "eva-solo", from: 0.1, to: 6.4, beats: 20},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
@@ -165,8 +165,8 @@ export async function buildMosslight({renderer, song, study = null}) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
     const back = shot.back ? shot.back + (isTall ? 0 : 0.2) : 1;
     if (shot.from === AT.last) {
-      const up = smooth(0, 0.42, share), way = -0.2 + share * 1.0, far = mix(18, 9, up) * (isTall ? 1.1 : 1), high = mix(4, 25, up) * (isTall ? 1.25 : 1);
-      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), mix(0, 0.6, up)), fov: 52};
+      const up = smooth(0, 0.42, share), way = -0.2 + share * 1.0, far = mix(18, 19, up) * (isTall ? 1.1 : 1), high = mix(4, 16, up) * (isTall ? 1.25 : 1);      // no steeper: she is filmed from the front, and from straight above she would look pressed flat
+      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 1.0, up), 0), fov: 52};
     }
     if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {

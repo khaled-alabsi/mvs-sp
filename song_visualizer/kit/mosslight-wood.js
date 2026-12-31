@@ -197,9 +197,9 @@ export function buildPool(air) {
         vec3 deep = crownColour * 0.8 + mistColour * 0.10;
         // year rings: no two are equally wide, they bend together, and thin rays cross them
         float bend = 0.55 * sin(way * 2.0 + 0.7) + 0.35 * sin(way * 3.0 + 2.0) + 0.16 * sin(way * 7.0) + 0.5 * (fbm2(p * 0.22) - 0.5), out_ = far * (1.0 + bend * 0.055), year = out_ * 1.25 + 0.36 * sin(out_ * 1.9) + 0.09 * sin(out_ * 4.3);
-        float wide = 1.25 + 0.68 * cos(out_ * 1.9) + 0.39 * cos(out_ * 4.3), line = smoothstep(0.17, 0.02, (1.0 - fract(year)) / max(wide, 0.2)), body = (0.10 + 0.34 * fract(year)) * smoothstep(13.2, 11.6, far), grain = 0.75 + 0.5 * noise2(vec2(way * 60.0, out_ * 2.0)), come = smoothstep(0.0, 1.6, rings * 17.5 - out_);
+        float wide = 1.25 + 0.68 * cos(out_ * 1.9) + 0.39 * cos(out_ * 4.3), line = smoothstep(0.17, 0.02, (1.0 - fract(year)) / max(wide, 0.2)), edge = smoothstep(13.4, 12.2, far), body = 0.10 + 0.34 * fract(year), grain = 0.75 + 0.5 * noise2(vec2(way * 60.0, out_ * 2.0)), come = smoothstep(0.0, 1.6, rings * 17.5 - out_);
         float front = exp(-pow((rings * 17.5 - out_ - 0.3) * 3.2, 2.0)) * step(0.01, rings) * smoothstep(1.0, 0.92, rings);
-        vec3 wood = laneColour * (line * 1.25 + body * 0.42) * grain * come * (1.0 + beat * 0.25) + laneColour * front * 0.6 * grain;
+        vec3 wood = edge * laneColour * ((line * 1.25 + body * 0.42) * come * (1.0 + beat * 0.25) + front * 0.6) * grain;          // the slice ends before the bank: no line runs on over the dark water
         gl_FragColor = vec4(mix(deep, wood + deep, lanes) + shine, mix(dark, 0.90, lanes * come));
       }`,
   }));
