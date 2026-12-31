@@ -11,6 +11,7 @@ import {buildFallenDial, buildPendulum, buildSeeds, buildStandingHand, buildWhee
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -44,7 +45,13 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[7.6, AT.works, "h3-pendulum"], [21.0, AT.verse1, "h3-rain"], [43.6, AT.chorus1, "h3-face"], [67.2, AT.verse2, "h3-clock"], [83.8, AT.name, "h3-bee"], [101.6, AT.climb, "h3-hand"], [121.0, AT.solo, "h3-blossom"], [164.0, AT.dusk, "h3-seeds"]];
+const FILM_LIST = [[7.6, AT.works, "h3-pendulum"], [21.0, AT.verse1, "h3-rain"], [35.2, 38.8, "h3-seedeye"], [43.6, AT.chorus1, "h3-face"], [61.6, 65.0, "h3-shoots"], [67.2, AT.verse2, "h3-clock"], [83.8, AT.name, "h3-bee"], [95.0, 98.2, "h3-hand"], [100.8, 104.4, "h3-pillow"], [121.0, AT.solo, "h3-blossom"], [164.0, AT.dusk, "h3-seeds"]];
+
+// The plants that are alive stand in the meadow behind the dial. `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-spring", aside: [-11.8, -6.8], z: -14.0, high: 15, long: 8, phase: 0.2, comes: 26.0},
+  {clip: "h3-alone-tuft", aside: [10.8, 6.8], z: -14.2, high: 14, long: 9, phase: 0.7, comes: 47.6},
+];
 
 const DANCERS = 3, TALL = 7.5;
 
@@ -101,7 +108,7 @@ export async function buildClockmeadow({renderer, song, study = null}) {
       const spot = findSpot(number * 7 + first);
       if (!spot) continue;
       const {x, z, y = meadowAt(x, z), ...more} = spot;
-      if (standList.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
+      if (LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 3.0) || standList.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
       list.push({x, y: y - 0.05, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
       standList.push({x, z});
     }
@@ -127,11 +134,14 @@ export async function buildClockmeadow({renderer, song, study = null}) {
   scene.add(buildSky(air), ...dial.meshList, buildMeadow(air), ...buildGrass(air, keepList), ...buildTower(air), ...pendulum.meshList, ...wheelList.flatMap(({meshList}) => meshList), ...hands.flatMap(({meshList}) => meshList), ...fallen.flatMap(({meshList}) => meshList), ...vineList.flatMap(({vine}) => vine.meshList), ...plantList.flatMap(({meshList}) => meshList), ...apple.meshList, ...seeds.meshList, ...lone.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 13.4, tall: TALL, isGroundOpen: true, ringColours: [[0.50, 0.38, 0.18], [0.24, 0.36, 0.20]], seamColour: [1.0, 0.86, 0.55], sparkColour: [1.0, 0.84, 0.46], rim: 0.45, lights: (beat) => {
-      // the low sun behind them lights one edge, the meadow the other, and the sky lights from above
-      const {skyLow, skyTop, sunColour, sunWay} = air, part = ["r", "g", "b"], sunOn = (side) => 0.35 + 0.55 * clamp(side * sunWay.value.x * 1.4 + 0.4), one = (side) => part.map((name) => 0.16 + skyLow.value[name] * 0.38 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08));
-      return {left: one(-1), right: one(1), top: part.map((name) => 0.18 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.12)};
-    }});
+    reach: 13.4, tall: TALL, isGroundOpen: true, ringColours: [[0.50, 0.38, 0.18], [0.24, 0.36, 0.20]], seamColour: [1.0, 0.86, 0.55], sparkColour: [1.0, 0.84, 0.46], rim: 0.45, lights: findLights});
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}));
+
+  // The light on her and on the living plants: the low sun behind them lights one edge, the meadow the other, and the sky lights from above
+  function findLights(beat) {
+    const {skyLow, skyTop, sunColour, sunWay} = air, part = ["r", "g", "b"], sunOn = (side) => 0.35 + 0.55 * clamp(side * sunWay.value.x * 1.4 + 0.4), one = (side) => part.map((name) => 0.16 + skyLow.value[name] * 0.38 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08));
+    return {left: one(-1), right: one(1), top: part.map((name) => 0.18 + skyTop.value[name] * 0.45 + sunColour.value[name] * 0.12)};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -209,8 +219,10 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.6});
     if (drawn) facts.view = drawn[0];
+    living.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
+    if (!(t > AT.above + 1.5 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const dance = (move, start, more = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...more}, t), t, {strength});
     if (t < AT.shoot) { facts.view = "dial"; dance("dial", AT.verse1, {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.dials) { facts.view = "near"; dance("near", AT.chorus1, {}, 0.4); }
