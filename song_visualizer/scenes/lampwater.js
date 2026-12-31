@@ -49,7 +49,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[1.6, 4.9, "h3-bowl"], [13.4, 16.7, "h3-weeds"], [38.6, 41.8, "h3-hand"], [65.5, 69.0, "h3-lamp"], [68.5, 71.9, "h3-drop"], [73.4, 76.6, "h3-stone"], [87.8, 90.9, "h3-feet"], [100.7, 104.3, "h3-rise"], [128.4, 131.6, "h3-face"]];
+const FILM_LIST = [[1.6, 4.9, "h3-bowl"], [13.4, 16.7, "h3-weeds"], [38.6, 41.8, "h3-hand"], [65.5, 69.0, "h3-lamp"], [68.5, 71.9, "h3-drop"], [73.4, 76.6, "h3-stone"], [85.5, 88.7, "h3-feet"], [100.7, 104.3, "h3-rise"], [128.4, 131.6, "h3-face"]];
 
 const DANCERS = 9, TALL = 7.5, RISING = 230, MOST_LANTERNS = RISING + 64;
 // The drowned tree, and the lily that opens first
@@ -274,7 +274,7 @@ export async function buildLampwater({renderer, song, study = null}) {
     }
     else if (t < AT.verse2) { facts.view = "breath"; dance("still", AT.breath,{body: 0.35}, 0.2); }
     else if (t < AT.weight) { facts.view = "green"; dance("glide", AT.verse2); }
-    else if (t < AT.rise) { facts.view = "near"; dance(t < AT.weight + 7 ? "hold" : "near", t < AT.weight + 7 ? AT.weight : AT.weight + 7); }      // she changes the dance behind a filmed close view
+    else if (t < AT.rise) { facts.view = "near"; dance(t < AT.weight + 4.9 ? "hold" : "near", t < AT.weight + 4.9 ? AT.weight : AT.weight + 4.9); }      // she changes the dance behind a filmed close view
     else if (t < AT.sky) { facts.view = "rise"; dance("spin", AT.rise); }
     else if (t < AT.solo - 1) { facts.view = "sky"; dance("wave", AT.sky, {x: isTall ? 2 : -6, z: isTall ? -14 : -10}); }
     else if (t < AT.three) {
