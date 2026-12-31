@@ -15,8 +15,8 @@ const rimAt = (round) => ROCK + 0.7 * Math.sin(round * 5 + 2) + 0.5 * Math.sin(r
 
 // The height of her cliff at a place, seen from the middle of the rock; his is the same turned round (-x), with rougher steps. Below -20 it is lost in the clouds
 export function cliffAt(x, z) {
-  const round = Math.atan2(z + 46, x + 22), edge = Math.hypot((x + 22) / 37, (z + 46) / 42) + 0.05 * Math.sin(round * 4 + 1) + 0.035 * Math.sin(round * 9) + 0.05 * (noise2(x * 0.18, z * 0.18) - 0.5), inside = 1 - soft(0.94, 1.10, edge);
-  const top = 1.0 + 6.5 * soft(-14, -50, z) + 2.4 * (noise2(x * 0.055 + 3, z * 0.055) - 0.5) + 0.5 * (noise2(x * 0.35, z * 0.35) - 0.5), wall = 3.0 * noise2(x * 0.22 + 9, z * 0.22) + 1.2 * noise2(x * 0.7, z * 0.7);
+  const round = Math.atan2(z + 46, x + 22), edge = Math.hypot((x + 22) / 37, (z + 46) / 42) + 0.05 * Math.sin(round * 4 + 1) + 0.035 * Math.sin(round * 9) + 0.05 * (noise2(x * 0.18, z * 0.18) - 0.5) + 0.22 * (noise2(x * 0.085 + 40, z * 0.085) - 0.5), inside = 1 - soft(0.94, 1.10, edge);
+  const top = 1.0 + 6.5 * soft(-14, -50, z) + 7.0 * (noise2(x * 0.05 + 7, z * 0.05 + 2) - 0.5) * soft(-24, -44, z) - 5.0 * soft(0.62, 1.02, edge) * noise2(x * 0.08, z * 0.08 + 60) * soft(-22, -40, z) + 2.4 * (noise2(x * 0.055 + 3, z * 0.055) - 0.5) + 0.5 * (noise2(x * 0.35, z * 0.35) - 0.5), wall = 3.0 * noise2(x * 0.22 + 9, z * 0.22) + 1.2 * noise2(x * 0.7, z * 0.7);
   const high = top * inside + (1 - inside) * (-34 * soft(0.98, 1.30, edge) - wall);
 
   // the rock lies free: close to it the land stays under its rim
@@ -93,7 +93,7 @@ export function buildCliff(air, isHis, place) {
           if (n.y < 0.0) n = -n; vec2 p = vOwn.xz; float wall = smoothstep(0.80, 0.52, n.y), away = length(vWorld - cameraPosition), fine = mix(noise2(p * 2.4), 0.5, smoothstep(40.0, 130.0, away));
           // layers of stone in the wall, a turf of heather and grass on top
           float layer = at.y * 0.9 + 1.6 * noise2(p * 0.14), crack = smoothstep(0.35, 0.65, noise2(vec2(dot(p, vec2(0.7, 0.7)) * 0.9, at.y * 0.16))); vec3 pale = mix(vec3(0.42, 0.38, 0.36), vec3(0.74, 0.69, 0.62), 0.5 * fract(layer) + 0.5 * noise2(vec2(layer * 1.7, p.x * 0.3))), dark = mix(vec3(0.15, 0.16, 0.20), vec3(0.36, 0.37, 0.43), 0.4 * fract(layer * 0.6) + 0.6 * noise2(vec2(layer, p.x * 0.4))), stone = mix(dark, pale, step(0.0, turned)) * (0.62 + 0.50 * crack);
-          vec3 turf = mix(mix(vec3(0.20, 0.28, 0.13), vec3(0.46, 0.46, 0.20), fine), mix(vec3(0.24, 0.22, 0.24), vec3(0.44, 0.34, 0.42), fine), smoothstep(0.42, 0.62, fbm2(p * 0.10 + 5.0 * turned))); turf = mix(turf, stone, smoothstep(0.62, 0.70, fbm2(p * 0.16 + 20.0)) * 0.8);
+          vec3 turf = mix(mix(vec3(0.20, 0.28, 0.13), vec3(0.46, 0.46, 0.20), fine), mix(vec3(0.22, 0.23, 0.15), vec3(0.42, 0.37, 0.27), fine), smoothstep(0.42, 0.62, fbm2(p * 0.10 + 5.0 * turned))); turf = mix(turf, stone, smoothstep(0.62, 0.70, fbm2(p * 0.16 + 20.0)) * 0.8);
           vec3 own = mix(turf, stone, wall); n = normalize(n + 0.40 * vec3(fine - 0.5, 0.0, noise2(p * 2.4 + 7.0) - 0.5)); gl_FragColor = vec4(intoAir(lightIt(own, n, at), vWorld), 1.0);
         }`}));
     mesh.frustumCulled = false;
@@ -176,7 +176,7 @@ export function buildLighthouse(air, isHis, place) {
     ? "vec2 brick = vec2(round_ * 40.0 + 0.5 * mod(floor(y * 1.25), 2.0), y * 1.25), in_ = fract(brick); float gap = min(min(in_.x, 1.0 - in_.x) * 0.55, min(in_.y, 1.0 - in_.y)), own_ = hash2(floor(brick)); own = mix(vec3(0.13, 0.14, 0.18), vec3(0.30, 0.31, 0.37), 0.6 * own_ + 0.4 * weather) * smoothstep(0.0, 0.07, gap + 0.02); own = mix(own, vec3(0.66, 0.68, 0.72) * (0.8 + 0.3 * weather), smoothstep(0.02, 0.0, abs(y - 13.0) - 1.6)); gloss = 0.15;"
     : "own = mix(vec3(0.74, 0.72, 0.68), vec3(0.95, 0.94, 0.90), weather) * (0.90 + 0.10 * smoothstep(0.02, 0.08, abs(fract(y * 0.8) - 0.5))); own = mix(own, vec3(0.62, 0.50, 0.36), 0.35 * run * smoothstep(21.0, 6.0, y)); own = mix(own, vec3(0.80, 0.34, 0.22) * (0.8 + 0.35 * weather), smoothstep(0.02, 0.0, abs(y - 13.0) - 1.6) * smoothstep(0.30, 0.38, weather + 0.12));"}
             // small windows that go up round the tower
-            float seat = floor(y / 5.0), turn = abs(fract(round_ - seat * 0.23 + 0.5 - ${isHis ? "0.24" : "0.18"}) - 0.5) * 17.0, up_ = mod(y, 5.0) - 2.4, frame = max(turn / 0.55, abs(up_) / 0.85), arch = length(vec2(turn / 0.55, max(up_ - 0.3, 0.0) / 0.55)); float open_ = smoothstep(1.02, 0.98, max(frame, arch)) * step(2.0, y) * step(y, 20.0); own = mix(own, own * 0.55, smoothstep(1.45, 1.40, max(frame, arch * 0.92)) * step(2.0, y) * step(y, 20.0)); own = mix(own, vec3(0.03), open_); shine = light * open_ * (0.10 + 0.75 * power);
+            float seat = floor(y / 5.0), turn = abs(fract(round_ - seat * 0.23 + 0.5 - ${isHis ? "0.24" : "0.18"}) - 0.5) * 17.0, up_ = mod(y, 5.0) - 2.4, frame = max(turn / 0.55, abs(up_) / 0.85), arch = length(vec2(turn / 0.55, max(up_ - 0.3, 0.0) / 0.55)); float open_ = smoothstep(1.02, 0.98, max(frame, arch)) * step(5.0, y) * step(y, 20.0); own = mix(own, own * 0.55, smoothstep(1.45, 1.40, max(frame, arch * 0.92)) * step(5.0, y) * step(y, 20.0)); own = mix(own, vec3(0.03), open_); shine = light * open_ * (0.10 + 0.75 * power);
             own *= 0.72 + 0.28 * smoothstep(0.0, 4.0, y); shine += light * power * 0.35 * smoothstep(17.0, 23.0, y) * max(n.y, 0.0);
           }
           else if (vPart.x < 1.5) { own = ${isHis ? "vec3(0.16, 0.20, 0.24)" : "vec3(0.24, 0.17, 0.13)"} * (0.8 + 0.4 * noise2(vec2(vPart.y * 30.0, vOwn.y * 3.0))); gloss = 0.6; shine = light * power * 0.22 * smoothstep(${(high + 5).toFixed(1)}, ${(high + 1).toFixed(1)}, vOwn.y); }

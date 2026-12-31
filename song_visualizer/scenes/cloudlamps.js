@@ -75,7 +75,7 @@ const SHOT_LIST = [
   {from: AT.solo, to: AT.wheel, turn: [0.42, -0.42], far: [22, 18.5], high: [4.4, 6.0], fov: 52, back: 1.0},
   {from: AT.wheel},
   {from: AT.last, eye: [[4.5, 3.6, 24], [-3.5, 4.6, 22]], aim: [[0, 6.0, 0], [0, 6.2, -2]], fov: 52, back: 1.02, backWide: 0.94},
-  {from: AT.pinks, eye: [[7.4, 2.4, 13.0], [9.2, 2.6, 11.2]], aim: [[13.4, 1.4, 6.6], [13.8, 1.5, 6.0]], fov: 40},
+  {from: AT.pinks, eye: [[5.0, 2.6, 13.0], [7.0, 2.8, 11.4]], aim: [[13.6, 1.5, 5.6], [14.0, 1.6, 5.0]], fov: 40},
   {from: AT.out, to: AT.rise, eye: [[0.6, 4.2, 23], [0, 4.6, 24]], aim: [[0, 5.8, -4], [0, 6.2, -6]], fov: 52},
   {from: AT.rise, eye: [[0, 4.6, 24], [0, 34, 58]], aim: [[0, 6.2, -6], [0, 12, -60]], fov: 52},
 ];
@@ -109,8 +109,8 @@ export async function buildCloudlamps({renderer, song, study = null}) {
   };
   // a place on the dry rim, at an angle; `wet` over zero is outside the water
   const onRim = (round, far) => { const x = Math.cos(round) * far, z = Math.sin(round) * far, wet = poolAt(x, z); return wet < 0.35 || far > ROCK + 0.2 ? null : {x, z, y: 0.24 + 0.05 * smooth(0.4, 1.4, wet)}; };
-  const hollyList = addPatch(17, 1000, 0.95, (number) => { const at = onRim(mix(2.42, 3.32, hash(number)), mix(14.5, 17.1, hash(number + 1))); return at && {...at, size: 3.3 + 1.3 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.holly - 9 + 9 * hash(number + 4)}; });
-  const pinkList = addPatch(64, 3000, 0.80, (number) => { const side = hash(number + 8) < 0.62, at = onRim(side ? mix(0.05, 0.85, hash(number)) : mix(0.85, 6.2, hash(number)), mix(14.5, 17.1, hash(number + 1))); return at && {...at, size: 1.9 + 0.8 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.last - 2 + 9 * hash(number + 4)}; });
+  const hollyList = addPatch(17, 1000, 0.95, (number) => { const at = onRim(mix(2.42, 3.32, hash(number)), mix(14.5, 17.1, hash(number + 1))); return at && {...at, size: 2.5 + 1.1 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.holly - 9 + 9 * hash(number + 4)}; });
+  const pinkList = addPatch(64, 3000, 0.80, (number) => { const side = hash(number + 8) < 0.62, at = onRim(side ? mix(0.05, 0.85, hash(number)) : mix(0.85, 6.2, hash(number)), mix(14.5, 17.1, hash(number + 1))); return at && {...at, size: 1.4 + 0.6 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.last - 2 + 9 * hash(number + 4)}; });
   const bellList = addPatch(26, 5000, 0.85, (number) => { const x = 5.5 + 10.5 * hash(number), z = -18.5 - 9.0 * hash(number + 1), y = cliffAt(-x, z); return y < 0.6 || Math.hypot(x - PINE.x, z - PINE.z) < 3 ? null : {x, z, y, size: 5.2 + 2.0 * hash(number + 2), turn: 1.2 * (hash(number + 3) - 0.5) + 0.4, way: AT.bells - 12 + 11 * hash(number + 4)}; });
   const plantList = [["holly", hollyList], ["pink", pinkList], ["foxglove", bellList]].map(([kind, list]) => ({kind, ...buildFlowers(air, kind, list, plantLight), pitchList: list.map(({seed}) => seed)}));
   const pine = buildPine(air, plantLight, {...PINE, y: cliffAt(-PINE.x, PINE.z) - 0.2, high: 17});

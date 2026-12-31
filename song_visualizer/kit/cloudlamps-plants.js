@@ -106,5 +106,5 @@ export const SHORE = {code: `${NOISE} ${AIR} ${THROUGH_FLOOR}`, order: -5, hide:
   colour += gloss * sunColour * pow(max(dot(up_, normalize(eye + sunWay)), 0.0), 34.0) * 0.45; colour += own * vLevel * 0.30;`};
 
 // `kind`: holly, foxglove or pink. What `spotList` holds and what comes back stands at buildPlants
-const TONE_DICT = {holly: [0x3c62d8, 0x5a7ee0], foxglove: [0xd8488c, 0xb65ad0], pink: [0xf47aa8, 0xf79ac0]};
+const TONE_DICT = {holly: [0x5674a6, 0x7c90ba], foxglove: [0xd8488c, 0xb65ad0], pink: [0xf47aa8, 0xf79ac0]};
 export const buildFlowers = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {tones: TONE_DICT[kind], ...more, world: SHORE});
