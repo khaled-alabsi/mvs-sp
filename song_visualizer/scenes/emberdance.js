@@ -22,7 +22,7 @@ const MOVE_DICT = {
   arms: {clip: "eva-arms", from: 0.1, to: 4.9, beats: 12, isBack: true, tall: 0.793, foot: [0.020, 0.020, 0.020, 0.017, 0.013, 0.006, -0.001, -0.017, -0.033, -0.045, -0.053]},
   // once, in slow motion, until her hand at the flower covers it; after 3.5 s of the clip one of her sleeves is gone
   cloth: {clip: "eva-cloth", from: 0.1, to: 3.4, beats: 9},
-  solo: {clip: "eva-solo", from: 0.1, to: 12.1, beats: 20},
+  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},                // in slow motion too: one long take for the whole solo of the guitar
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
@@ -157,7 +157,7 @@ export async function buildEmberdance({renderer, song, random}) {
     return {clip, second: step.second, high, foot, x, z, lift, isTurned, name: own.clip};
   }
 
-  // Sparks that hang in the air where her hands went by. `emberdance-hands.js` holds, for every third frame, the two outermost points of her outline
+  // Sparks that hang in the air where her hands went by. `emberdance-hands.js` holds, eight times a second, the two outermost points of her outline
   function trailSparks(seen, t, {strength = 1, seconds = 1.5, pace = 1} = {}) {
     const track = HAND_DICT[seen.name];
     if (!track) return;
@@ -184,9 +184,13 @@ export async function buildEmberdance({renderer, song, random}) {
     const share = clamp((t - SOLO[0]) / (SOLO[1] - SOLO[0])), grown = smooth(0, 0.5, share), gone = smooth(0.9, 1, share);
     ribbon.mesh.visible = share > 0 && share < 1;
     if (!ribbon.mesh.visible) return;
+    const toEye = garden.camera.position.clone().sub(V(STAGE.x, garden.camera.position.y, STAGE.z)).normalize();
     const pointAt = (s) => {
       const way = s * 11 - t * 0.55, far = mix(7.6, 3.6, smooth(0, 1, s)) + Math.sin(s * 9 + t * 0.7) * 0.4;
-      return V(STAGE.x + Math.cos(way) * far, WATER + 0.25 + s * s * 11.5 + Math.sin(s * 13 - t) * 0.25, STAGE.z + Math.sin(way) * far);
+      // in front of her it stays at her waist, however high it winds behind her: it never lies over her face. It climbs on the whole way
+      // round her back, since a climb only at her side looks like the corner of a box
+      const high = 0.25 + s * s * 11.5 + Math.sin(s * 13 - t) * 0.25, before = smooth(-1, 0.75, Math.cos(way) * toEye.x + Math.sin(way) * toEye.z);
+      return V(STAGE.x + Math.cos(way) * far, WATER + mix(high, 3.7 * Math.tanh(high / 3.7), before), STAGE.z + Math.sin(way) * far);
     };
     for (let strand = 0; strand < 2; strand += 1) {
       ribbon.shapes.sheet(90, 2, (u, v, p) => {
