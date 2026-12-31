@@ -87,7 +87,7 @@ export function buildTrees(air, treeList) {
           if (vMore.w > 1.5) {
             // a blossom of five petals
             vec2 at = vec2(vMore.x, vMore.y * 2.0 - 1.0); float way = atan(at.x, at.y), far = length(at); if (far > 0.62 + 0.36 * abs(cos(way * 2.5))) discard;
-            own = mix(vec3(0.95, 0.90, 0.88), vec3(0.95, 0.72, 0.30), smoothstep(0.22, 0.10, far)) * 0.95;
+            own = mix(mix(vec3(0.92, 0.62, 0.70), vec3(0.95, 0.86, 0.84), smoothstep(0.35, 0.95, far) * (0.35 + 0.65 * vMore.z)), vec3(0.95, 0.66, 0.24), smoothstep(0.22, 0.10, far)) * (0.55 + 0.35 * smoothstep(1.5, 6.5, vHigh));
           } else if (vMore.w > 0.5) {
             if (abs(vMore.x) > 1.05 * sin(3.14159 * clamp(vMore.y, 0.0, 1.0)) * (1.0 - 0.3 * vMore.y)) discard;
             own = mix(vec3(0.10, 0.17, 0.14), vec3(0.26, 0.38, 0.32), vMore.z) * (0.75 + 0.5 * smoothstep(0.10, 0.02, abs(vMore.x))); warm *= 0.42;

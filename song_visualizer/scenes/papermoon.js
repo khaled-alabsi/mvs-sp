@@ -32,7 +32,7 @@ const MOODS = {
   lamp: {skyTop: [0x150d24], skyLow: [0x6b4558], mistColour: [0x7a5460], cloudColour: [0x704c5e], warmColour: [0xffb050], murk: 0.0055, stars: 0.8, dawn: 0},
   hush: {skyTop: [0x02040c], skyLow: [0x0c1628], mistColour: [0x0e1a2c], cloudColour: [0x0d1626], warmColour: [0xffb866], murk: 0.0070, stars: 0.35, dawn: 0},
   deep: {skyTop: [0x0a0c2c], skyLow: [0x3a3a78], mistColour: [0x45488a], cloudColour: [0x3d3f7c], warmColour: [0xffbc68], murk: 0.0050, stars: 1, dawn: 0},
-  morning: {skyTop: [0x6f8fc0], skyLow: [0xf4c49c], mistColour: [0xe8bfb0], cloudColour: [0xf2cfc0], warmColour: [0xffc27c], murk: 0.0060, stars: 0, dawn: 0.85},
+  morning: {skyTop: [0x3f6cb4], skyLow: [0xf2a878], mistColour: [0xc98f92], cloudColour: [0xf4b49c], warmColour: [0xffb066], murk: 0.0026, stars: 0, dawn: 0.85},
 };
 const MOOD_LIST = [[0, "silver"], [AT.near, "silver"], [AT.chorus1 + 3, "blue"], [AT.high + 6, "blue"], [AT.verse2 + 3, "violet"], [AT.chorus2 - 1, "violet"], [AT.chorus2 + 4, "lamp"], [AT.breath - 1, "lamp"], [AT.breath + 1, "hush"], [AT.solo - 0.6, "hush"], [AT.solo + 2.5, "deep"], [AT.sky + 5, "deep"], [AT.morning + 5, "morning"], [200, "morning"]];
 
@@ -49,7 +49,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.6, 8.0, "h3-bud"], [26.2, 30.0, "h3-meadow"], [33.6, 36.9, "h3-moon"], [47.8, 51.8, "h3-choir"], [60.2, 63.4, "h3-feet"], [74.4, 77.8, "h3-hands"], [81.8, 85.2, "h3-roofs"], [86.6, 90.4, "h3-parasol"], [97.0, 101.0, "h3-watcher"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
+const FILM_LIST = [[4.6, 8.0, "h3-bud", {heart: 0.53}], [26.2, 30.0, "h3-meadow"], [33.6, 36.9, "h3-moon"], [47.8, 51.8, "h3-choir"], [60.2, 63.4, "h3-feet"], [74.4, 77.8, "h3-hands"], [81.8, 85.2, "h3-roofs"], [86.6, 90.4, "h3-parasol"], [97.0, 101.0, "h3-watcher"], [108.4, 111.4, "h3-string"], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
 
 // The plants that are alive stand on the grass behind the pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
@@ -78,7 +78,7 @@ const SHOT_LIST = [
   {from: AT.verse2, near: [-0.34, -0.02], much: 0.020},
   {from: AT.wish, eye: [[4, 6, 21], [0, 31, 2]], aim: [[0, 5.5, -4], [6, -2, -60]], fov: 52},
   {from: AT.chorus2, eye: [[-5, 3.6, 21], [4, 4.0, 22]], aim: [[0, 6.6, -3], [0, 6.8, -3]], fov: 50},
-  {from: AT.vines, eye: [[17.6, 7.4, 1.0], [15.6, 7.0, -1.2]], aim: [[14.0, 5.6, -7.5], [14.0, 5.9, -7.5]], fov: 44, focus: [6.4, 3.9], much: 0.030},
+  {from: AT.vines, eye: [[17.6, 7.4, 1.0], [15.9, 6.7, 0.0]], aim: [[14.0, 5.6, -7.5], [14.0, 5.4, -7.5]], fov: 44, focus: [5.2, 4.0], much: 0.026},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
   {from: AT.solo - 1, to: AT.three, turn: [0.62, -0.62], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.4, -2], [0, 4.6, -2]], fov: 48, back: 1.1},
@@ -119,9 +119,9 @@ export async function buildPapermoon({renderer, song, study = null}) {
   };
   const lilyList = addPatch(34, 3000, 1.0, (number) => { const x = 12.6 + 7.5 * hash(number), z = -8 + 13 * hash(number + 1); return {x, z, size: 2.9 + 1.5 * hash(number + 2), turn: hash(number + 3) * TURN, way: AT.lilies - 12 + 6 * hash(number + 4)}; });
   const irisList = addPatch(30, 5000, 1.15, (number) => { const x = -12.4 - 7 * hash(number), z = -2.5 + 10.5 * hash(number + 1); return {x, z, size: 3.1 + 1.4 * hash(number + 2), turn: faceTo(x, z, -5, 9) + 1.1 * (hash(number + 3) - 0.5), way: AT.irises - 12 + 7 * hash(number + 4)}; });
-  const vineList = addPatch(15, 7000, 1.3, (number) => { const isRight = number % 3 > 0, x = (isRight ? 1 : -1) * (12.2 + 4.6 * hash(number)), z = -9.5 + 5 * hash(number + 1); return {x, z, size: 6.4 + 2.6 * hash(number + 2), turn: faceTo(x, z, isRight ? 5 : -5, 7) + 0.7 * (hash(number + 3) - 0.5), way: AT.vines - 12 + 6 * hash(number + 4)}; })
+  const vineList = addPatch(12, 7000, 1.9, (number) => { const isRight = number % 3 > 0, x = (isRight ? 1 : -1) * (12.2 + 4.6 * hash(number)), z = -9.5 + 5 * hash(number + 1); return {x, z, size: 6.4 + 2.6 * hash(number + 2), turn: faceTo(x, z, isRight ? 5 : -5, 7) + 0.7 * (hash(number + 3) - 0.5), way: AT.vines - 12 + 6 * hash(number + 4)}; })
     .filter(({x, z}) => Math.hypot(x - MAGNOLIA.x, z - MAGNOLIA.z) > 3.2);
-  for (const [kind, list, tones] of [["spider", lilyList, [0xf2b23c, 0xf6d88a]], ["iris", irisList, [0x5330b4, 0xc2b0f4]], ["moonflower", vineList, [0xf4f4ff, 0xfff2dc]]]) flowerList.push({...buildFlowers(air, kind, list, flowerLight, {tones}), pitchList: list.map(({seed}) => seed)});
+  for (const [kind, list, tones] of [["spider", lilyList, [0xf2b23c, 0xf6d88a]], ["iris", irisList, [0x5330b4, 0xc2b0f4]], ["moonflower", vineList, [0x8a4fe0, 0xd85cc0]]]) flowerList.push({...buildFlowers(air, kind, list, flowerLight, {tones}), pitchList: list.map(({seed}) => seed)});
   const magnolia = buildMagnolia(air, flowerLight, {...MAGNOLIA, y: hillAt(MAGNOLIA.x, MAGNOLIA.z), turn: 0.6, high: 9.5, opens: [AT.magnolia - 8, 8]});
   flowerList.push({...magnolia, pitchList: magnolia.spotList.map(({seed}) => seed)});
   const trees = buildTrees(air, treeList), front = buildTrees(air, frontList), gate = buildGate(air), moons = buildMoons(air, MOST_MOONS), nameMoon = buildNameMoon(air);

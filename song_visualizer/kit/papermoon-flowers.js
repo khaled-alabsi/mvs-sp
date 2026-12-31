@@ -25,10 +25,11 @@ const KIND_DICT = {
           float wide = 0.62 * pow(max(sin(3.14159 * pow(u, 0.62)), 0.0), 0.75), nod = 0.55 + 0.25 * own + 0.05 * sin(time * 0.9 + number); float back = -0.17 * smoothstep(0.30, 0.0, u) * smoothstep(0.15, 0.7, abs(v));
           vec3 way = normalize(out_ * cos(nod) - vec3(0.0, sin(nod), 0.0)), up_ = cross(side, way); return foot + (way * (u + back - 0.10 * u * u) + side * v * wide + up_ * (0.20 * abs(v) * wide - 0.22 * u * u + 0.03 * sin(v * 9.0 + u * 7.0) * u)) * big;
         }
-        // the flowers, one side of the vine after the other, all turned to the eye
-        float share = number / ${(MOONS - 1).toFixed(1)}, s = 0.24 + 0.72 * share, ripe = clamp(open_ * 1.9 - share * 0.75 - own * 0.15, 0.0, 1.0), big = mix(0.112, 0.075, share) * (0.90 + 0.2 * own) * smoothstep(s, s + 0.14, grown * 1.14), row = mod(number, 2.0) * 2.0 - 1.0;
-        vec3 face = normalize(vec3(row * 0.55 + 0.3 * (own - 0.5), 0.10 + 0.25 * (own - 0.5) + 0.03 * sin(time * 0.8 + number), 1.0)), first = normalize(cross(vec3(0.0, 1.0, 0.0), face)), second = cross(face, first), foot = vineAt(s) + vec3(row * 0.035, 0.0, 0.035);
-        if (kind > 3.5) { float polar = u * 3.14159; return foot + (face * (1.02 + 0.10 * (1.0 - cos(polar))) + (first * cos(a) + second * sin(a)) * 0.045 * sin(polar)) * big * smoothstep(0.3, 0.8, ripe); }
+        // the flowers, one side of the vine after the other. Each looks another way and has a size and a stage of its own: alike and all turned to the eye, they look like a heap of balls from afar
+        float lot = fract(sin(number * 12.9 + aOwn.z * 78.2) * 437.5), late = lot > 0.72 ? 0.30 + 0.35 * fract(lot * 7.0) : 1.0;
+        float share = number / ${(MOONS - 1).toFixed(1)}, s = 0.20 + 0.76 * share, ripe = min(clamp(open_ * 1.9 - share * 0.75 - own * 0.15, 0.0, 1.0), late), big = mix(0.112, 0.070, share) * (0.62 + 0.62 * fract(lot * 3.7)) * smoothstep(s, s + 0.14, grown * 1.14), row = mod(number, 2.0) * 2.0 - 1.0;
+        vec3 face = normalize(vec3(row * (0.45 + 0.75 * fract(lot * 5.3)) + 0.3 * (own - 0.5), 0.12 + 1.05 * (fract(lot * 11.0) - 0.42) + 0.03 * sin(time * 0.8 + number), 1.0)), first = normalize(cross(vec3(0.0, 1.0, 0.0), face)), second = cross(face, first), foot = vineAt(s) + vec3(row * 0.035, 0.0, 0.035);
+        if (kind > 3.5) { float polar = u * 3.14159; return foot + (face * (0.94 + 0.13 * (1.0 - cos(polar))) + (first * cos(a) + second * sin(a)) * 0.122 * sin(polar) * (1.0 + 0.10 * sin(a * 9.0))) * big * smoothstep(0.3, 0.8, ripe); }
         float w = clamp((u - 0.42) / 0.58, 0.0, 1.0), tube = clamp(u / 0.42, 0.0, 1.0), ray = pow(abs(cos(a * 2.5)), 6.0), wave = 0.030 * sin(a * 10.0 + own * 9.0) * w * w;
         // shut, the sheet lies in five folds round its axis and is twisted; open, it is a flat round moon whose rim bends back a little
         float shut = (0.105 + 0.11 * sin(3.14159 * min(w * 1.15, 1.0)) * (1.0 - 0.45 * w)) * (0.62 + 0.38 * abs(cos(a * 2.5))) * (1.0 - 0.75 * w * w * w), wide = 0.10 + (0.93 + 0.055 * ray - 0.02 * abs(sin(a * 2.5))) * pow(w, 0.80);
@@ -44,8 +45,13 @@ const KIND_DICT = {
       } else if (vPart.x < 3.5) {
         float w = clamp((u - 0.42) / 0.58, 0.0, 1.0), ray = pow(abs(cos(a * 2.5)), 14.0 - 9.0 * w), vein = smoothstep(0.35, 0.05, abs(fract(v * 40.0) - 0.5)) * smoothstep(0.1, 0.5, w);
         vec3 white = mix(vec3(0.95, 0.95, 0.92), tone, 0.22); own = mix(white * (1.0 - 0.07 * vein * near_), mix(vec3(0.84, 0.90, 0.62), white, 0.35), ray * (0.75 - 0.35 * w)); own = mix(own, vec3(0.86, 0.90, 0.52), smoothstep(0.30, 0.0, w)); if (isBack || u < 0.42) own = mix(own, vec3(0.52, 0.64, 0.36), ray * 0.8 + 0.25 * step(u, 0.42));
+        own = mix(own, tone, smoothstep(0.38, 0.98, w) * (0.92 - 0.50 * ray));          // the star stays pale, and the sheet between its rays goes over into the flower's own colour
+        // fine dots in rings, larger and closer towards the middle
+        float ring = w * 15.0, row_ = floor(ring); vec2 spot = vec2(fract(v * 17.0 + 0.5 * mod(row_, 2.0)) - 0.5, fract(ring) - 0.5) * vec2(0.62 + 0.75 * w, 1.0);
+        own = mix(own, tone * vec3(0.50, 0.22, 0.45), smoothstep(0.30, 0.20, length(spot) + 0.20 * w) * smoothstep(0.10, 0.18, w) * smoothstep(0.80, 0.55, w) * (1.0 - 0.6 * ray) * near_ * 0.85);
+        own = mix(own, vec3(0.20, 0.32, 0.15), smoothstep(0.16, 0.05, u));          // the green cup it grows from
         own *= 0.80; thin = 0.85; shine = own * inside * (0.16 + 0.75 * exp(-w * 4.0));
-      } else { own = vec3(0.97, 0.93, 0.68); shine = own * inside * 0.6; }`},
+      } else { own = mix(vec3(0.95, 0.62, 0.16), vec3(0.98, 0.88, 0.48), noise2(vec2(v * 14.0, u * 18.0))); shine = own * inside * 0.45; }`},
   // A bare stem with a wheel of seven flowers. Six petals curl back until their tips meet the stem, and six threads arch upward out of each flower
   spider: {
     sheets: (fine) => [{kind: 0, rows: 14, cols: 7}, ...Array.from({length: 5}, (_, number) => ({kind: 1, number, own: chanceOf(number), rows: 12, cols: 2})),

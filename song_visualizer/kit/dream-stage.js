@@ -24,12 +24,12 @@ export function buildSlowBeat(song, {every = 2, first = 0} = {}) {
 
 const FILM_SHADER = {
   vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-  fragmentShader: `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, part; uniform vec3 seam, air, airLight; uniform float between, shown, bright, airy, spared; varying vec2 vAt;
+  fragmentShader: `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, part, heart; uniform vec3 seam, air, airLight; uniform float between, shown, bright, airy, spared; varying vec2 vAt;
     float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     vec3 read(sampler2D one, vec2 place, vec2 p) { return texture2D(one, vec2((place.x + p.x) / grid.x, 1.0 - (place.y + 1.0 - p.y) / grid.y)).rgb; }
     void main() {
-      vec2 p = clamp(0.5 + (vAt - 0.5) * part, 0.004, 0.996);
+      vec2 p = clamp(heart + (vAt - 0.5) * part, 0.004, 0.996);
       vec3 colour = mix(read(film, cell, p), read(nextFilm, nextCell, p), between) * bright;
       const vec3 EYE = vec3(0.2126, 0.7152, 0.0722);
       float seen = dot(colour, EYE);
@@ -44,7 +44,8 @@ const FILM_SHADER = {
 };
 
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
-// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright}], ...], at most two at once;
+// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright, heart}], ...], at most two at once;
+// `heart`, 0 to 1 from left to right: the middle of what a tall picture shows of a wide clip, for a flower that stands beside the clip's own middle;
 // `spared`, 0 to 1: how far warm things, such as yellow petals and skin, keep their own colour;
 // `colour` is the air of that hour in the shadows, `light` in the bright parts (the same without it), and `much`, 0 to 1, how far the close view takes them on (a blue sky between two golden views would jump).
 // `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
@@ -111,7 +112,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   // ---------- the filmed close views ----------
   const filmLayers = [0, 1].map(() => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
-                      part: {value: new THREE.Vector2(1, 1)}, seam: {value: new THREE.Color(...seamColour)}, between: {value: 0}, shown: {value: 0}, bright: {value: 1},
+                      part: {value: new THREE.Vector2(1, 1)}, heart: {value: new THREE.Vector2(0.5, 0.5)}, seam: {value: new THREE.Color(...seamColour)}, between: {value: 0}, shown: {value: 0}, bright: {value: 1},
                       air: {value: new THREE.Color(1, 1, 1)}, airLight: {value: new THREE.Color(1, 1, 1)}, airy: {value: 0}, spared: {value: 0}};
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, depthTest: false, ...FILM_SHADER}));
     mesh.frustumCulled = false;
@@ -143,12 +144,13 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       uniforms.grid.value.set(clip.columns, clip.rows);
       // the picture fills the frame, and comes nearer by a twentieth while it stands
       const own = clip.size[0] / clip.size[1], near = 1 - 0.05 * (t - from) / (to - from);
-      uniforms.part.value.set(Math.min(1, wideness / own) * near, Math.min(1, own / wideness) * near);
+      const {x: partWide} = uniforms.part.value.set(Math.min(1, wideness / own) * near, Math.min(1, own / wideness) * near);
+      uniforms.heart.value.x = wideness < own ? clamp(air?.heart ?? 0.5, partWide / 2, 1 - partWide / 2) : 0.5;
       uniforms.shown.value = shown;
       uniforms.airy.value = air?.much ?? 0;
       uniforms.spared.value = air?.spared ?? 0;
       uniforms.bright.value = air?.bright ?? 1;
-      if (air) { uniforms.air.value.setRGB(...air.colour); uniforms.airLight.value.setRGB(...(air.light ?? air.colour)); }
+      if (air?.colour) { uniforms.air.value.setRGB(...air.colour); uniforms.airLight.value.setRGB(...(air.light ?? air.colour)); }
       mesh.renderOrder = 30 + layer;
       mesh.visible = true;
       covers = Math.max(covers, shown);
