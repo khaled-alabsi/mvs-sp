@@ -345,6 +345,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                             "beat and the lamps over the doors play the song; she stops to breathe once, and at the end she stands at the sea at sunrise"),
                ("tentower", "a sport film of real looking photos and short moving scenes, a man of about fifty climbs a ten metre diving tower in the evening, is afraid and jumps all the same, "
                             "on the beat; the lamps in the pool and on the grandstand play the song, and at the end he stands in the water with both arms up"),
+               ("lastlamps", "a sport film of real looking photos and short moving scenes, a very tall woman full of mud comes in last at night, long after everybody has gone home, and has "
+                             "a party of her own under strings of coloured lamps that play the song; at the end she stands on the market square with a paper crown and both arms up"),
                ("clapcrowd", "a dancing video, a woman in black dances on the beat in a dark hall of light tubes that play the song, her moves are looped, multiplied and drawn in light; in "
                              "the breakdown she is made of sparks, and at the end a whole crowd of her dances as one"),
                ("laserflood", "a dancing video, a woman in orange, silver and acid green clothes dances on the beat in a flooded concrete basement; two banks of laser beams play the song, on a drop "
