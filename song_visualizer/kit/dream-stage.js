@@ -41,7 +41,7 @@ const FILM_SHADER = {
 };
 
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
-// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared}], ...], at most two at once;
+// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright}], ...], at most two at once;
 // `spared`, 0 to 1: how far warm things, such as yellow petals and skin, keep their own colour;
 // `colour` is the air of that hour in the shadows, `light` in the bright parts (the same without it), and `much`, 0 to 1, how far the close view takes them on (a blue sky between two golden views would jump).
 // `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
@@ -130,6 +130,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       uniforms.shown.value = shown;
       uniforms.airy.value = air?.much ?? 0;
       uniforms.spared.value = air?.spared ?? 0;
+      uniforms.bright.value = air?.bright ?? 1;
       if (air) { uniforms.air.value.setRGB(...air.colour); uniforms.airLight.value.setRGB(...(air.light ?? air.colour)); }
       mesh.renderOrder = 30 + layer;
       mesh.visible = true;
