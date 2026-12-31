@@ -61,7 +61,7 @@ const SHOT_LIST = [
   {from: AT.far, eye: [[10, 3.6, 34], [5, 3.0, 25]], aim: [[0, 3.6, 0], [0, 3.8, 0]], fov: 42},
   {from: AT.verse1, eye: [[-6, 1.7, 16.5], [1, 2.2, 15]], aim: [[0, 4.2, 0], [0, 4.0, 0]], fov: 44, back: 0.8},
   {from: AT.drop, eye: [[6, 2.6, 17], [2, 3.2, 14.5]], aim: [[0, 4.0, 0], [0, 4.2, 0]], fov: 44, back: 0.8},
-  {from: AT.chorus1, eye: [[1, 3.0, 22], [16, 27, 62]], aim: [[0, 4.6, 0], [-4, 3.0, -30]], fov: 48},
+  {from: AT.chorus1, eye: [[1, 3.0, 22], [16, 27, 62]], aim: [[0, 4.6, 0], [-4, 3.0, -30]], fov: 48, tallEnd: 0.56},
   {from: AT.verse2, eye: [[-15, 2.4, 19], [-7, 2.8, 16.5]], aim: [[1.5, 3.8, 0], [0, 4.0, 0]], fov: 44, back: 0.9},
   {from: AT.hands, near: [0.42, 0.10]},
   {from: AT.chorus2, turn: [0.62, -0.55], far: [17, 14.5], high: [2.0, 3.6], fov: 46, back: 0.8},
@@ -115,7 +115,8 @@ export async function buildDesertbloom({renderer, song, random, study = null}) {
   // ---------- the camera ----------
   function findCamera(t) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
-    const back = shot.back ? shot.back + (isTall ? 0 : 0.2) : 1;
+    // `tallEnd`: a phone's narrow picture makes her tiny at the end of a way far back, so there the tall camera goes only this share of it
+    const back = shot.back ? shot.back + (isTall ? 0 : 0.2) : (isTall && shot.tallEnd ? mix(1, shot.tallEnd, soft) : 1);
     if (shot.from === AT.last) {
       // up over the wheel of flowers, half a turn round it, and down again
       const up = smooth(0, 0.35, share), down = smooth(0.74, 1, share), way = 0.3 - share * 1.5, far = mix(mix(17, 19, up), 15, down) * (isTall ? 1.25 : 1), high = mix(mix(4, 19, up), 7, down) * (isTall ? 1.25 : 1);
