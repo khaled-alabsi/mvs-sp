@@ -12,9 +12,17 @@ export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) 
 }
 
 // A scene's list of living plants as spots for buildLivingPlants: `aside` of each is how far from the middle it stands, first in a wide picture, then in a tall one,
-// and `groundAt(x, z)` gives the height of the ground there. The foot of a plant goes a little into the ground
+// and `groundAt(x, z)` gives the height of the ground there. The foot of a plant goes a little into the ground.
+// `moved`: [{from, to, aside}] gives it another place for one shot in which it would stand behind the dancer; both seconds lie on a change of picture, or one sees it jump
 export function placeLivingPlants(plantList, {isTall, groundAt}) {
-  return plantList.map(({aside, z, ...plant}) => { const x = aside[isTall ? 1 : 0]; return {...plant, x, y: groundAt(x, z) - 0.15, z}; });
+  const findPlace = (aside, z) => { const x = aside[isTall ? 1 : 0]; return {x, y: groundAt(x, z) - 0.15}; };
+  return plantList.map(({aside, z, moved = [], ...plant}) => ({...plant, ...findPlace(aside, z), z, moved: moved.map(({from, to, aside: other}) => ({from, to, ...findPlace(other, z)}))}));
+}
+
+// The spot at the time `t`, with the place it takes for the shot that runs then
+function findSpot({moved = [], ...spot}, t) {
+  const other = moved.find(({from, to}) => t >= from && t < to);
+  return other ? {...spot, x: other.x, y: other.y} : spot;
 }
 
 // `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
@@ -28,7 +36,7 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
     count: plantList.length,
     hide() { for (const {picture} of plantList) picture.hide(); },
     show(t, {eye, left, right, top, body = 1, rim = 0.5}) {
-      const byDistance =plantList.toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
+      const byDistance = plantList.map(({spot, picture}) => ({spot: findSpot(spot, t), picture})).toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
       byDistance.forEach(({spot, picture}, place) => {
         const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = NEVER} = spot;
         const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));

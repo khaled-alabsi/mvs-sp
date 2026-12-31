@@ -55,7 +55,8 @@ const FILM_LIST = [[5.2, 8.6, "h3-fern"], [19.4, 22.6, "h3-mushroom"], [26.6, 30
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
   {clip: "h3-alone-fern", aside: [-11.2, -6.8], z: -11.5, high: 14.5, long: 8, phase: 0.1, comes: 25.5},
-  {clip: "h3-alone-lamps", aside: [12.0, 7.2], z: -11.0, high: 13.0, long: 7, phase: 0.45, comes: 34.0},
+  {clip: "h3-alone-lamps", aside: [12.0, 7.2], z: -11.0, high: 13.0, long: 7, phase: 0.45, comes: 34.0,
+    moved: [{from: AT.chorus1, to: AT.bells, aside: [12.0, 0]}, {from: AT.chorus2, to: AT.gate, aside: [12.0, 13.0]}, {from: AT.three, to: AT.breath, aside: [12.0, 9.4]}]},
   {clip: "h3-alone-cup", aside: [-19.0, -12.0], z: -8.0, high: 11.0, long: 9, phase: 0.7, comes: 76.0},
 ];
 
@@ -250,7 +251,7 @@ export async function buildMosslight({renderer, song, study = null}) {
     living.hide();
     if (covers > 0.985 || t < 8 || study === "wood") return;
     // in the hush they shine a little by themselves, for hardly a lamp burns there; from high above they would look flat
-    if (t < AT.high || (t >= AT.shadow && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.72 + 0.28 * air.alive.value, rim: 0.4});
+    if (t < AT.high || (t >= AT.shadow && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.42 + 0.58 * air.alive.value, rim: 0.4});
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.deep) { facts.view = "first"; dance("arms", 8, {body: mix(0.2, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "deep"; dance("near", AT.deep); }
