@@ -257,6 +257,33 @@ export function buildGrass(air, bladeList) {
   return mesh;
 }
 
+// Small wild flowers over the grass, each a head of petals that looks half to the sky and half to us. `flowerList`: [{x, z, high, size, seed, colour}], `colour` a THREE.Color
+export function buildWildFlowers(air, flowerList) {
+  const geometry = new THREE.InstancedBufferGeometry(), add = (name, size, values) => geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(values), size));
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  add("aPlace", 3, flowerList.flatMap(({x, z, high}) => [x, meadowAt(x, z) + high, z]));
+  add("aMore", 2, flowerList.flatMap(({size, seed}) => [size, seed]));
+  add("aColour", 3, flowerList.flatMap(({colour}) => [colour.r, colour.g, colour.b]));
+  geometry.instanceCount = flowerList.length;
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: air, side: THREE.DoubleSide,
+    vertexShader: `${NOISE} ${AIR} attribute vec3 aPlace, aColour; attribute vec2 aMore; varying vec3 vWorld, vSun, vColour; varying vec2 vAt; varying float vSeed;
+      void main() {
+        float seed = aMore.y, wind = noise2(aPlace.xz * 0.12 + vec2(time * 0.25, 0.0)) - 0.35 + 0.12 * sin(time * 1.7 + seed * 40.0); vec3 middle = aPlace + vec3(wind * 0.45, -0.05 * abs(wind), wind * 0.12), toEye = normalize(cameraPosition - middle);
+        vec3 face = normalize(toEye * 0.55 + vec3(1.5 * (fract(seed * 97.0) - 0.5), 0.80, 1.5 * (fract(seed * 173.0) - 0.5))), side = normalize(cross(vec3(0.0, 1.0, 0.0), face)), up = cross(face, side); vWorld = middle + (side * position.x + up * position.y) * aMore.x;
+        vAt = position.xy; vSeed = seed; vColour = aColour; vSun = sunAt(middle); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `${NOISE} ${AIR} varying vec3 vWorld, vSun, vColour; varying vec2 vAt; varying float vSeed;
+      void main() {
+        float a = atan(vAt.x, vAt.y) + vSeed * 6.28318, far = length(vAt), count = vSeed < 0.35 ? 4.0 : vSeed < 0.7 ? 6.0 : 13.0, petal = pow(abs(cos(a * count * 0.5)), 0.45), edge = 0.52 + 0.46 * petal; if (far > edge) discard;
+        float heart = smoothstep(0.30, 0.22, far), fold = 0.62 + 0.38 * petal; vec3 own = vColour * mix(0.45, 1.20, smoothstep(0.1, 0.95, far)) * fold * (0.80 + 0.35 * (vAt.y * 0.5 + 0.5)) * (0.88 + 0.24 * noise2(vec2(a * 9.0, far * 2.0))); own = mix(own, count > 12.0 ? vec3(0.95, 0.66, 0.10) : vColour * 0.18 + vec3(0.05, 0.04, 0.02), heart);
+        gl_FragColor = vec4(intoAir(lightIt(own, vec3(0.0, 1.0, 0.0), vSun) + own * vSun * 0.45, vWorld), 1.0);
+      }`}));
+  mesh.frustumCulled = false;
+
+  return mesh;
+}
+
 // ---------- stone and glass ----------
 // The line round a window's glass, from the left foot over the top to the right foot (a wheel: once round), as [x, y] from the sill
 function outlineOf(window_) {

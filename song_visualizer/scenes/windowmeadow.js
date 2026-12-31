@@ -9,7 +9,7 @@ import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 import {HAND_DICT} from "../kit/windowmeadow-hands.js";
-import {FLOOR, WINDOW_LIST, buildAir, buildFloor, buildGrass, buildMeadow, buildSky, buildWindows, meadowAt} from "../kit/windowmeadow-land.js";
+import {FLOOR, WINDOW_LIST, buildAir, buildFloor, buildGrass, buildMeadow, buildSky, buildWildFlowers, buildWindows, meadowAt} from "../kit/windowmeadow-land.js";
 import {buildFlowers, buildGinkgo} from "../kit/windowmeadow-plants.js";
 import {SCENE_DICT} from "../kit/windowmeadow-scenes.js";
 import {buildChimes, buildWings} from "../kit/windowmeadow-wings.js";
@@ -21,13 +21,17 @@ const TURN = Math.PI * 2;
 // The song's own turns, from the moments its lines are sung. A slow beat is 0.65 seconds, four of them 2.61. It is loudest at 146
 const AT = {loose: 7.8, first: 14.2, verse1: 21.01, colours: 31.46, chorus1: 41.25, lamps: 52.26, chimes: 62.78, wings: 68.64, verse2: 75.16, lace: 85.6, chorus2: 96.04, fans: 107.04, breath: 117.56, solo: 125.39, wheel: 138.44, last: 145.6, silk: 156.7, out: 167.13, end: 178.6};
 
+// One day passes over the meadow: a rose dawn, morning, noon, an afternoon like honey, rain, a violet sky after the storm with the sun already through, and the evening
 const MOODS = {
+  dawn: {skyTop: 0x3a4aa4, skyLow: 0xf0a8a4, mistColour: 0xc890b8, cloudColour: 0xffc4c0, sunColour: 0xffb48c, sun: 1.02, clouds: 0.36, thrown: 1, rain: 0},
+  honey: {skyTop: 0x3a78c0, skyLow: 0xf4d8a4, mistColour: 0xe4c08c, cloudColour: 0xfff0d4, sunColour: 0xffd890, sun: 1.26, clouds: 0.34, thrown: 1, rain: 0},
+  storm: {skyTop: 0x1c2460, skyLow: 0x6c68c0, mistColour: 0x5a58a8, cloudColour: 0x8a7cc8, sunColour: 0xffd09c, sun: 1.36, clouds: 0.40, thrown: 1, rain: 0},
   morning: {skyTop: 0x3c86d6, skyLow: 0xbfdff2, mistColour: 0xd2e4ee, cloudColour: 0xffffff, sunColour: 0xffe9bf, sun: 1.18, clouds: 0.22, thrown: 1, rain: 0},
   noon: {skyTop: 0x2470d4, skyLow: 0xaad6f4, mistColour: 0xc4deee, cloudColour: 0xffffff, sunColour: 0xfff4dc, sun: 1.28, clouds: 0.30, thrown: 1, rain: 0},
   rain: {skyTop: 0x8a96a4, skyLow: 0xb6c0c8, mistColour: 0xb6c0c6, cloudColour: 0xc6ced4, sunColour: 0xdfe6ea, sun: 1.0, clouds: 1, thrown: 0, rain: 1},
   gold: {skyTop: 0x4c78b4, skyLow: 0xf2cf9a, mistColour: 0xeccb96, cloudColour: 0xffe4c0, sunColour: 0xffc878, sun: 1.30, clouds: 0.26, thrown: 1, rain: 0},
 };
-const MOOD_LIST = [[0, "morning"], [AT.verse1, "morning"], [AT.chorus1, "noon"], [AT.fans + 5, "noon"], [AT.breath + 1.5, "rain"], [AT.solo - 1.2, "rain"], [AT.solo + 1.6, "noon"], [AT.last, "noon"], [AT.silk, "gold"], [200, "gold"]];
+const MOOD_LIST = [[0, "dawn"], [AT.first, "dawn"], [AT.colours, "morning"], [AT.chorus1, "noon"], [AT.chimes, "noon"], [AT.lace, "honey"], [AT.fans + 5, "honey"], [AT.breath + 1.5, "rain"], [AT.solo - 1.2, "rain"], [AT.solo + 1.6, "storm"], [AT.wheel, "storm"], [AT.last + 1, "noon"], [AT.silk, "gold"], [200, "gold"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
@@ -111,8 +115,16 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
   const ginkgo = buildGinkgo(air, plantLight, {...GINKGO, y: meadowAt(GINKGO.x, GINKGO.z), high: 11, opens: [-30, 6]});
   plantList.push({...ginkgo, pitchList: ginkgo.spotList.map(({seed}) => seed)});
   const bladeList = Array.from({length: 34000}, (_, number) => { const way = hash(number) * TURN, far = FLOOR - 0.6 + 24 * hash(number + 0.5) ** 1.5; return {x: Math.sin(way) * far, z: Math.cos(way) * far, high: 0.32 + 0.60 * hash(number + 0.7), seed: hash(number + 0.9)}; }).filter(({x, z}) => Math.hypot(x, z) > FLOOR + 0.55 * Math.sin(Math.atan2(x, z) * 3 + 1) + 0.40 * Math.sin(Math.atan2(x, z) * 7 + 0.4) + 0.22 * Math.sin(Math.atan2(x, z) * 17) - 0.05);
+  // wild flowers in drifts of one or two kinds: poppies, cornflowers, daisies, buttercups and mallows, thickest a few steps behind the tiles
+  const wildColours = [0xf0482e, 0x6478f0, 0xfaf4e4, 0xffd040, 0xd878cc].map((colour) => new THREE.Color(colour)), wildList = [];
+  for (let number = 0; wildList.length < 5200 && number < 40000; number += 1) {
+    const drift = Math.floor(hash(number + 11) * 150), middle = hash(drift + 500) * TURN, away = FLOOR + 1.2 + 23 * hash(drift + 600) ** 1.4, spread = 0.9 + 2.6 * hash(drift + 700), x = Math.sin(middle) * away + (hash(number + 12) + hash(number + 13) - 1) * spread * 1.6, z = Math.cos(middle) * away + (hash(number + 14) + hash(number + 15) - 1) * spread, seed = hash(number + 16);
+    if (Math.hypot(x, z) < FLOOR + 1.1) continue;
+    const kind = Math.floor(hash(drift + (hash(number + 17) < 0.8 ? 800 : 900)) * 5);
+    wildList.push({x, z, high: 0.42 + 0.42 * hash(number + 18), size: 0.055 + 0.085 * hash(number + 19) ** 1.4, seed: [0.1, 0.5, 0.9, 0.5, 0.2][kind] + 0.1 * (seed - 0.5), colour: wildColours[kind].clone().multiplyScalar(0.62 + 0.45 * hash(number + 20)).lerp(wildColours[4], 0.18 * hash(number + 21))});
+  }
   const chimes = buildChimes(air, {count: PITCHES, colourList: [0xd83a4a, 0xf0b430, 0x23a070, 0x20a8b8, 0x2f6ae0, 0x8a4fd0]}), wings = buildWings(air, paneList.length + 4);
-  scene.add(buildSky(air), ...buildFloor(air), buildMeadow(air), buildGrass(air, bladeList), ...buildWindows(air), ...chimes.meshList, ...plantList.flatMap(({meshList}) => meshList), ...wings.meshList, motes.points);
+  scene.add(buildSky(air), ...buildFloor(air), buildMeadow(air), buildGrass(air, bladeList), buildWildFlowers(air, wildList), ...buildWindows(air), ...chimes.meshList, ...plantList.flatMap(({meshList}) => meshList), ...wings.meshList, motes.points);
 
   // ---------- the flock: when each pane leaves its window and when it comes home ----------
   const flockList = paneList.map((pane, number) => {
