@@ -1,6 +1,6 @@
 // Written by media-vibe-studio's scripts/song-videos/pack_moving_scenes.py: the film's moving scenes, and how their frames lie in the sheets
 export const SCENE_DICT = {
-  "eva-twirl": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
+  "eva-twirl": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.854, "foot": 0.044, "feet": [0.051, 0.044, 0.041, 0.041, 0.041, 0.048, 0.046, 0.046, 0.046, 0.05, 0.05]},
   "eva-pick": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
   "eva-turnround": {"frames": 213, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 9, "size": [768, 768]},
   "eva-round": {"frames": 213, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 8, "size": [576, 1024], "tall": 0.702, "foot": 0.048, "feet": [0.048, 0.032, 0.032, 0.062, 0.084, 0.064, 0.064, 0.062, 0.043]},
