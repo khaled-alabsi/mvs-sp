@@ -1,13 +1,15 @@
 // What every dream dance shares, whatever its world is: one dancer on a mirroring ground with her outline in the depth of the picture, rings of light that run from
 // her feet on each slow beat, sparks that hang where her hands went by, and filmed close views that dissolve in and out like smoke. The scene brings the world.
 import * as THREE from "three";
+import {keepOnCard} from "./clip-sheets.js";
 import {buildDancer, findMoveSize, findMoveStep} from "./dancing-dancer.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
 const RINGS = 7, SPARKS = 420;
 const FILM_EDGE = 0.45;                   // seconds in which a close view comes and goes
-const WIDEST_JUMP = 0.12;                 // of her height, in an eighth of a second: no hand is faster
+const KEPT_FILM_SHEETS = 5;               // on the card: two close views that dissolve into each other show at most four sheets at once
+const WIDEST_JUMP = 0.12;                // of her height, in an eighth of a second: no hand is faster
 
 // The slow beat, every second measured one: its hits, the last hit before a moment, how strongly it still sounds, and the count of beats with its fraction
 export function buildSlowBeat(song, {every = 2, first = 0} = {}) {
@@ -107,6 +109,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     return {mesh, uniforms};
   });
 
+  const recentFilms = [];
   // Returns how much of the picture they cover, 0 to 1: at 1 the world behind them need not be drawn
   function showFilms(t) {
     for (const {mesh} of filmLayers) mesh.visible = false;
@@ -118,6 +121,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       const frameAt = clamp((t - from) / (to - from) * 0.92 + 0.04, 0, 1) * (clip.frames - 1), frame = Math.floor(frameAt), sheet = clip.columns * clip.rows;
       const lay = (number, picture, cell) => {
         uniforms[picture].value = clip.sheetList[Math.floor(number / sheet)];
+        keepOnCard(recentFilms, uniforms[picture].value, KEPT_FILM_SHEETS);
         uniforms[cell].value.set(number % sheet % clip.columns, Math.floor(number % sheet / clip.columns));
       };
       lay(frame, "film", "cell");

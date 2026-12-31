@@ -2,6 +2,7 @@
 // the floor, a foot) hits on the beat, since its time is slowed or sped up between the beats; a scene with no hits surges forward on every beat.
 import * as THREE from "three";
 import {buildSheet, VIEW_GLSL} from "./sportfilm-view.js";
+import {keepOnCard} from "./clip-sheets.js";
 import {clamp, mix} from "./song.js";
 
 const KEPT_SHEETS = 2;       // so many picture sheets stay on the graphics card, each of about 50 MB
@@ -69,11 +70,7 @@ export function buildMovingScene(viewUniforms) {
   // Lays one frame into the shader's two places for it; only the sheets just seen stay on the card
   const layFrame = (scene, frame, filmPlace, cellPlace) => {
     const aSheet = scene.columns * scene.rows, inSheet = frame % aSheet, film = scene.sheetList[Math.floor(frame / aSheet)];
-    if (recentList.at(-1) !== film) {
-      if (recentList.includes(film)) recentList.splice(recentList.indexOf(film), 1);
-      recentList.push(film);
-      if (recentList.length > KEPT_SHEETS) recentList.shift().dispose();
-    }
+    keepOnCard(recentList, film, KEPT_SHEETS);
     filmPlace.value = film;
     cellPlace.value.set(inSheet % scene.columns, Math.floor(inSheet / scene.columns));
   };
