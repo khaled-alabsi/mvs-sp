@@ -36,6 +36,8 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
     count: plantList.length,
     hide() { for (const {picture} of plantList) picture.hide(); },
     show(t, {eye, left, right, top, body = 1, rim = 0.5}) {
+      // for check_dancer_places.mjs, which names a plant that stands behind the dancer, also one that is not filmed yet
+      if (globalThis.watchPlants) globalThis.watchPlants(eye, spotList.filter(({comes = -1, goes = NEVER}) => t > comes + 2 && t < goes - 1).map((spot) => { const {clip, x, z, high} = findSpot(spot, t); return {clip, x, z, high}; }));
       const byDistance = plantList.map(({spot, picture}) => ({spot: findSpot(spot, t), picture})).toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
       byDistance.forEach(({spot, picture}, place) => {
         const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = NEVER} = spot;

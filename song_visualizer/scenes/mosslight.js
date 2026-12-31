@@ -54,9 +54,10 @@ const FILM_LIST = [[5.2, 8.6, "h3-fern"], [19.4, 22.6, "h3-mushroom"], [26.6, 30
 // The plants that are alive stand on the bank behind her, one to each side and a third further back, and come out of the ground at the words that speak of them.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-fern", aside: [-11.2, -6.8], z: -11.5, high: 14.5, long: 8, phase: 0.1, comes: 25.5},
+  {clip: "h3-alone-fern", aside: [-11.2, -6.8], z: -11.5, high: 14.5, long: 8, phase: 0.1, comes: 25.5,
+    moved: [{from: AT.solo - 1, to: AT.three, aside: [-11.2, -12.5]}, {from: AT.three, to: AT.breath, aside: [-11.2, -9.4]}]},
   {clip: "h3-alone-lamps", aside: [12.0, 7.2], z: -11.0, high: 13.0, long: 7, phase: 0.45, comes: 34.0,
-    moved: [{from: AT.chorus1, to: AT.bells, aside: [12.0, 0]}, {from: AT.chorus2, to: AT.gate, aside: [12.0, 13.0]}, {from: AT.three, to: AT.breath, aside: [12.0, 9.4]}]},
+    moved: [{from: AT.chorus1, to: AT.bells, aside: [12.0, 0]}, {from: AT.chorus2, to: AT.gate, aside: [12.0, 13.0]}, {from: AT.solo - 1, to: AT.three, aside: [12.0, 13.0]}, {from: AT.three, to: AT.breath, aside: [12.0, 9.4]}]},
   {clip: "h3-alone-cup", aside: [-19.0, -12.0], z: -8.0, high: 11.0, long: 9, phase: 0.7, comes: 76.0},
 ];
 
