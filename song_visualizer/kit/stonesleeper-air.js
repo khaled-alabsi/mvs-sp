@@ -14,10 +14,10 @@ export const AIR = `
   float peakAt(float way, float r) { float one = 1.0 - abs(noise2(vec2(way * 1.35, r * 9.0 + 2.0)) * 2.0 - 1.0), two = 1.0 - abs(noise2(vec2(way * 3.1 + 4.0, r * 5.0 + 7.0)) * 2.0 - 1.0), three = noise2(vec2(way * 9.0, r * 3.0)); return 0.012 + (0.030 + 0.030 * r) * (one * one * 1.25 + 0.42 * two + 0.14 * three); }
   vec3 airAt(vec3 w, float fine) {
     float h = max(w.y, 0.0), round_ = atan(w.x, -w.z), toSun = max(dot(w, sunWay), 0.0); vec3 colour = mix(skyLow, skyTop, smoothstep(0.0, 0.72, pow(h, 0.78)));
-    colour += sunColour * (0.22 * pow(toSun, 5.0) + 0.40 * pow(toSun, 50.0));
+    colour += sunColour * (0.22 * pow(toSun, 5.0) + 0.40 * pow(toSun, 50.0)) + mix(sunColour, vec3(1.0, 0.95, 0.80), 0.6) * disc * (0.55 * pow(toSun, 420.0) + 0.9 * pow(toSun, 2600.0));
     if (stars > 0.0) { float up_ = asin(clamp(w.y, 0.0, 1.0)); vec2 at = vec2(round_ * 36.0, up_ * 36.0), cell = floor(at); float own = hash2(cell); vec2 off = fract(at) - 0.5 - 0.6 * (vec2(fract(own * 31.0), fract(own * 57.0)) - 0.5); colour += vec3(0.90, 0.95, 1.0) * stars * smoothstep(0.035 + 0.08 * pow(fract(own * 73.0), 3.0), 0.0, length(off * vec2(cos(up_), 1.0))) * step(0.66, own) * (0.7 + 0.3 * sin(time * 1.7 + own * 90.0)) * smoothstep(0.05, 0.30, h); }
     // the sun itself: a small round that is never darker than its sky
-    float round2 = smoothstep(0.99930, 0.99945, toSun); colour = mix(colour, max(colour * 1.15, sunColour * 1.7 + 0.35), round2 * disc * fine);
+    float round2 = smoothstep(0.99930, 0.99945, toSun); colour = mix(colour, max(colour, vec3(2.6, 2.4, 1.9)), round2 * disc * fine);
     // thin clouds in long rows
     vec2 q = vec2(round_ * 1.5 + time * 0.003, h * 7.0); float heap = fbm2(q * vec2(1.4, 1.7) + 4.0) * 0.68 + fbm2(q * vec2(5.0, 4.6) + 9.0) * 0.32, cover = smoothstep(0.62 - 0.20 * clouds, 0.80 - 0.20 * clouds, heap) * smoothstep(0.06, 0.18, h) * smoothstep(0.98, 0.35, h); colour = mix(colour, cloudColour * (0.80 + 0.20 * heap) + sunColour * (0.15 + 0.75 * pow(toSun, 4.0)), cover * 0.72);
     // far peaks: snow on the side that looks at the light, blue rock on the other, and mist at their feet
@@ -34,7 +34,7 @@ export const AIR = `
   vec3 intoAir(vec3 colour, vec3 world) {
     vec3 to = world - cameraPosition; float away = length(to), warm = pow(max(dot(to / max(away, 0.001), sunWay), 0.0), 6.0); vec3 air_ = mistColour + sunColour * 0.22 * warm; colour = mix(air_, colour, exp(-away * murk));
     // the sea of mist: thick below its surface, and only away from the open hand
-    float top = mistHigh + 5.0 * (fbm2(world.xz * 0.022 + vec2(time * 0.018, -time * 0.007)) - 0.5) * 2.0, deep = smoothstep(top + 3.0, top - 9.0, world.y) * smoothstep(20.0, 62.0, length(world.xz)) * mistMuch; return clamp(mix(colour, air_ * (0.92 + 0.16 * noise2(world.xz * 0.06 - time * 0.03)), deep * 0.94), 0.0, 4.0); }`;
+    float from = length(world.xz), top = mistHigh + 5.0 * (fbm2(world.xz * 0.022 + vec2(time * 0.018, -time * 0.007)) - 0.5) * 2.0; top = min(top, mix(-2.8, top, smoothstep(40.0, 74.0, from))); float deep = smoothstep(top + 3.0, top - 7.0, world.y) * smoothstep(26.0, 40.0, from) * mistMuch; return clamp(mix(colour, air_ * (0.92 + 0.16 * noise2(world.xz * 0.06 - time * 0.03)), deep * 0.94), 0.0, 4.0); }`;
 
 export function buildAir() {
   const colour = () => ({value: new THREE.Color(0x888888)}), number = (value) => ({value});

@@ -26,11 +26,12 @@ const MOODS = {
   mist: {skyTop: 0x5c8ea4, skyLow: 0xcfdfd8, cloudColour: 0xeaf0ea, mistColour: 0xb8ccc4, sunColour: 0xd8cc9c, way: [0.66, 0.45, 0.60], stars: 0, clouds: 0.60, murk: 0.0030, shadow: 34, disc: 0},
   green: {skyTop: 0x2f78b4, skyLow: 0xb8dce0, cloudColour: 0xffffff, mistColour: 0xb4d0cc, sunColour: 0xf0deb0, way: [0.60, 0.58, 0.55], stars: 0, clouds: 0.42, murk: 0.0020, shadow: -20, disc: 0},
   gold: {skyTop: 0x2e6ea6, skyLow: 0xf0d49a, cloudColour: 0xfff0d2, mistColour: 0xe8cc98, sunColour: 0xffc474, way: [0.80, 0.34, 0.42], stars: 0, clouds: 0.36, murk: 0.0022, shadow: -20, disc: 0},
-  hush: {skyTop: 0x2c4c84, skyLow: 0xd89c9c, cloudColour: 0xe0a8a4, mistColour: 0xa488a6, sunColour: 0xd87c5c, way: [-0.115, 0.335, -0.935], stars: 0.15, clouds: 0.50, murk: 0.0026, shadow: 58, disc: 1},
-  sunrise: {skyTop: 0x3c78b8, skyLow: 0xffc684, cloudColour: 0xffd6a0, mistColour: 0xf0b880, sunColour: 0xff9c50, way: [-0.115, 0.345, -0.930], stars: 0, clouds: 0.46, murk: 0.0024, shadow: -20, disc: 1},
-  day: {skyTop: 0x3a88c8, skyLow: 0xfbe2b0, cloudColour: 0xfff2dc, mistColour: 0xf0d8ac, sunColour: 0xffc47c, way: [-0.110, 0.420, -0.900], stars: 0, clouds: 0.42, murk: 0.0022, shadow: -20, disc: 1},
+  hush: {skyTop: 0x355c9c, skyLow: 0xdcaaa8, cloudColour: 0xe8b0a8, mistColour: 0xa894b4, sunColour: 0xd87c5c, way: [-0.115, 0.335, -0.935], stars: 0.15, clouds: 0.50, murk: 0.0026, shadow: 58, disc: 1},
+  open: {skyTop: 0x5684c4, skyLow: 0xdcd0d8, cloudColour: 0xf0c4b8, mistColour: 0xb8acc8, sunColour: 0xe0906c, way: [-0.115, 0.335, -0.935], stars: 0.05, clouds: 0.50, murk: 0.0018, shadow: 50, disc: 1},
+  sunrise: {skyTop: 0x3a74bc, skyLow: 0xf8c49c, cloudColour: 0xffd2a8, mistColour: 0xdcb0a8, sunColour: 0xff9c50, way: [-0.115, 0.345, -0.930], stars: 0, clouds: 0.46, murk: 0.0020, shadow: -20, disc: 1},
+  day: {skyTop: 0x3a88c8, skyLow: 0xf6dcc0, cloudColour: 0xfff2dc, mistColour: 0xe4d2c6, sunColour: 0xffc47c, way: [-0.110, 0.420, -0.900], stars: 0, clouds: 0.42, murk: 0.0022, shadow: -20, disc: 1},
 };
-const MOOD_LIST = [[0, "snow"], [AT.edelweiss, "snow"], [AT.verse1 - 1, "mist"], [AT.pines, "mist"], [AT.chorus1 + 2, "green"], [AT.verse2 + 4, "green"], [AT.larch, "gold"], [AT.hush + 5, "gold"], [AT.pasque + 5, "hush"], [AT.last, "hush"], [AT.last + 9, "sunrise"], [AT.alone, "sunrise"], [AT.end - 3, "day"], [200, "day"]];
+const MOOD_LIST = [[0, "snow"], [AT.edelweiss, "snow"], [AT.verse1 - 1, "mist"], [AT.pines, "mist"], [AT.chorus1 + 2, "green"], [AT.verse2 + 4, "green"], [AT.larch, "gold"], [AT.hush + 5, "gold"], [AT.pasque + 5, "hush"], [AT.above - 2, "hush"], [AT.above + 4, "open"], [AT.last - 2, "open"], [AT.last + 0.5, "hush"], [AT.last + 9, "sunrise"], [AT.alone, "sunrise"], [AT.end - 3, "day"], [200, "day"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
@@ -62,10 +63,10 @@ const SHOT_LIST = [
   {from: AT.held, eye: [[-13.6, 6.6, -4.6], [-14.2, 6.9, -5.4]], aim: [[-19.6, 7.8, -11.4], [-19.8, 7.8, -11.6]], fov: 44},
   {from: AT.edelweiss, eye: [[-8.6, 3.0, 19.4], [-9.6, 2.7, 17.8]], aim: [[-11.8, 1.9, 13.2], [-11.8, 2.1, 12.6]], fov: 42, back: 1.0},
   {from: AT.shoulder, eye: [[-10, 15, 4], [-16, 21, -8]], aim: [[-16, 38, -110], [-14, 44, -110]], fov: 50},
-  {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.6, 0]], fov: 48, back: 0.84, backWide: 0.92},
+  {from: AT.verse1, eye: [[5, 4.6, 24], [1, 4.0, 21]], aim: [[-1.6, 6.4, 0], [-0.8, 6.6, 0]], fov: 48, back: 0.84, backWide: 0.80},
   {from: AT.pines, eye: [[-22, 15, -10], [-32, 19, -20]], aim: [[-46, 13, -50], [-56, 18, -66]], fov: 50},
-  {from: AT.chorus1, eye: [[-6, 5.0, 26], [2, 5.8, 25]], aim: [[0.8, 7.4, -4], [-0.6, 8.2, -4]], fov: 54, back: 0.90, backWide: 0.92},
-  {from: AT.gentian, eye: [[8.4, 3.2, 19.4], [9.8, 2.7, 17.4]], aim: [[12.2, 1.7, 12.8], [12.4, 1.8, 12.6]], fov: 42},
+  {from: AT.chorus1, eye: [[-6, 5.0, 26], [2, 5.8, 25]], aim: [[0.8, 7.4, -4], [-0.6, 8.2, -4]], fov: 54, back: 0.90, backWide: 0.76},
+  {from: AT.gentian, eye: [[8.4, 3.2, 19.4], [9.4, 3.5, 18.9]], aim: [[12.2, 1.7, 12.8], [12.4, 1.8, 12.6]], fov: 42},
   {from: AT.name, eye: [[58, 24, -8], [70, 26, -20]], aim: [[90, 26, -106], [92, 27, -106]], fov: 42, back: 1.05},
   {from: AT.verse2, near: [-0.26, -0.02]},
   {from: AT.larch, eye: [[-7, 7.0, 5], [-12, 12.5, 1]], aim: [[-24, 9.5, -22], [-36, 15, -44]], fov: 52},
@@ -73,7 +74,7 @@ const SHOT_LIST = [
   {from: AT.pasque, eye: [[7.2, 3.4, -8.4], [8.6, 3.0, -10.4]], aim: [[12.2, 2.6, -16.4], [12.0, 3.0, -16.4]], fov: 44},
   {from: AT.solo, to: AT.above, turn: [0.42, -0.42], far: [22, 18.5], high: [4.6, 9.0], fov: 52, back: 1.0},
   {from: AT.above},
-  {from: AT.last, eye: [[4.5, 4.2, 27], [-2.5, 5.0, 25]], aim: [[0, 8.0, -4], [-0.4, 9.0, -6]], fov: 56, back: 1.0, backWide: 0.94},
+  {from: AT.last, eye: [[4.5, 4.2, 27], [-2.5, 5.0, 25]], aim: [[0, 8.0, -4], [-0.4, 9.0, -6]], fov: 56, back: 1.0, backWide: 0.80},
   {from: AT.sun, eye: [[-3, 9.0, 24], [2, 17.0, 30]], aim: [[-10, 27, -100], [-8, 31, -100]], fov: 52},
   {from: AT.alone, to: AT.rise, eye: [[0.6, 4.4, 24], [0, 4.8, 25]], aim: [[0, 7.0, -4], [0, 7.6, -6]], fov: 54},
   {from: AT.rise, eye: [[0, 4.8, 25], [0, 26, 52]], aim: [[0, 7.6, -6], [0, 16, -60]], fov: 54},
@@ -134,8 +135,8 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     const back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back - 0.10 : 1);
     if (shot.from === AT.above) {
       // the eye rises until one sees that the lake lies in an open hand. In a tall picture the fingers point up, in a wide one to the right
-      const up = smooth(0.02, 0.70, share), way = isTall ? mix(-0.42, -1.45, smooth(0.1, 0.85, share)) : -0.42 + share * 0.62, far = mix(18.5, 4.0, up), high = mix(9.0, isTall ? 84 : 78, up);
-      return {eye: V(Math.sin(way) * far + 5 * up, high, Math.cos(way) * far - 5 * up), aim: V(6 * up, mix(6.0, 0, up), -5 * up), fov: 52};
+      const up = smooth(0.02, 0.70, share), way = isTall ? mix(-0.42, -1.45, smooth(0.1, 0.85, share)) : -0.42 + share * 0.62, far = mix(18.5, 4.0, up), high = mix(9.0, isTall ? 92 : 78, up), down = isTall ? -3 : -5;
+      return {eye: V(Math.sin(way) * far + 5 * up, high, Math.cos(way) * far + down * up), aim: V(6 * up, mix(6.0, 0, up), down * up), fov: 52};
     }
     if (shot.near) return findNearView(soft, {isTall, turn: shot.near});
     if (shot.turn) {
@@ -166,7 +167,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     air.mistMuch.value = steps(t, [[0, 0.95], [AT.pines, 1], [AT.chorus1 + 4, 0.8], [AT.above, 0.8], [AT.last, 1], [200, 1]]);
     air.gold.value = t - AT.larch - 0.4;
     air.wind.value = t > AT.held && t < AT.edelweiss ? 0.06 : 0.45 + 0.25 * breath;
-    air.named.value = smooth(AT.name - 2.5, AT.name + 1.2, t) * (1 - smooth(AT.verse2 + 6, AT.larch, t));
+    air.named.value = smooth(AT.name - 0.8, AT.name + 1.4, t) * (t < AT.name ? 0 : 1) * (t < AT.verse2 ? 1 : 0);
     lake.ripple.value = 0.5 * smooth(AT.verse1 - 2, AT.verse1, t) * (1 - smooth(AT.pines, AT.chorus1, t));
 
     plantLight.bloom.value = t;
@@ -174,7 +175,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     larches.setLevels(Array.from({length: 64}, (_, number) => clamp(song.bandAt(t, number / 63) * 1.2)));
     old.setLevels(old.spotList.map(({seed}) => song.bandAt(t, seed) * 0.7));
     // birds: a small flock rounds the shoulder where the song names them, and again before the sun
-    const flock = (from, to, middle, far, turn) => t < from || t > to ? [] : Array.from({length: 18}, (_, number) => { const own = hash(number + 60), way = turn + (t - from) * 0.16 + number * 0.055 + 0.10 * own, r = far * (0.86 + 0.28 * hash(number + 70)), sway = Math.sin(t * 0.7 + number); return {x: middle[0] + Math.sin(way) * r, y: middle[1] + 5 * hash(number + 80) + 1.4 * sway, z: middle[2] + Math.cos(way) * r * 0.55, yaw: way + Math.PI / 2, flap: Math.sin(t * 0.5 + own * 9) > 0.1 ? t * (7.5 + 2 * own) + own * 9 : 0.35, size: 1.15 + 0.35 * own}; });
+    const flock = (from, to, middle, far, turn) => t < from || t > to ? [] : Array.from({length: 18}, (_, number) => { const own = hash(number + 60), way = turn + (t - from) * 0.12 + number * 0.085 + 0.24 * own, r = far * (0.70 + 0.60 * hash(number + 70)), sway = Math.sin(t * 0.7 + number); return {x: middle[0] + Math.sin(way) * r, y: middle[1] + 9 * hash(number + 80) + 1.4 * sway, z: middle[2] + Math.cos(way) * r * 0.55, yaw: way + Math.PI / 2, flap: Math.sin(t * 0.5 + own * 9) > 0.1 ? t * (7.5 + 2 * own) + own * 9 : 0.35, size: 1.15 + 0.35 * own}; });
     birds.set([...flock(AT.gentian + 6, AT.verse2, [40, 38, -80], 34, -1.2), ...flock(AT.pasque, AT.solo, [10, 17, -44], 17, 0.2), ...flock(AT.sun - 2, AT.end, [-12, 40, -84], 32, 1.6)]);
   }
 

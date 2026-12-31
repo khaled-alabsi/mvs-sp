@@ -13,7 +13,8 @@ const FIELD = {x: -300, z: -320, wide: 640, deep: 440, columns: 1280, rows: 880}
 
 // Each part of him: from [x, z, height, half width] to [x, z, height, half width], how softly it joins the others, and how much it moves with his breath
 const ARM = [[[-58, -56, 17, 12.5], [-24, -11, 3.2, 7.0], 3, 0.10]];
-const HAND = [[[15, -8, 2.3, 3.2], [35, -19, 1.7, 2.3], 0.9], [[17, -1.5, 2.6, 3.4], [43, -4.5, 1.9, 2.5], 0.9], [[17, 5.5, 2.5, 3.3], [41, 10, 1.8, 2.4], 0.9], [[14, 12, 2.2, 3.0], [32, 23, 1.6, 2.1], 0.9], [[-11, -15, 3.2, 4.2], [8, -34, 2.3, 3.0], 1.2]];
+// The open hand, its palm up: four fingers to the right with tips that curl up a little, and the thumb in two parts to the back
+const HAND = [[[15, -9.5, 2.3, 3.9], [41, -21, 3.0, 3.0], 0.9], [[17, -2, 2.6, 4.0], [48, -6, 3.4, 3.1], 0.9], [[17, 5.8, 2.5, 3.9], [45, 9.8, 3.2, 3.0], 0.9], [[14, 13, 2.1, 3.5], [36, 23.5, 2.7, 2.6], 0.9], [[-10, -16, 1.9, 6.0], [1, -28, 1.7, 4.6], 1.2], [[1, -28, 1.7, 4.6], [14, -35, 1.5, 3.5], 0.9]];
 const LYING = [[[-14, -118, 75, 42], [-12, -122, 70, 46], 7, 1], [[-14, -118, 64, 40], [42, -126, 42, 33], 8, 0.85], [[42, -126, 42, 33], [90, -131, 59, 38], 8, 0.55], [[90, -131, 56, 35], [156, -104, 39, 20], 7, 0.25], [[156, -104, 38, 20], [212, -140, 17, 11], 5, 0.1], [[212, -140, 15, 9], [224, -126, 21, 8], 3, 0.05],
   [[96, -118, 27, 26], [170, -86, 21, 14], 5, 0.2], [[170, -86, 20, 14], [232, -112, 9, 9], 4, 0.05], [[-18, -118, 50, 30], [-64, -114, 31, 21], 7, 0.6], [[-84, -112, 45, 27], [-94, -118, 41, 27], 6, 0.35], [[-14, -112, 64, 25], [-58, -56, 17, 12.5], 5, 0.6]];
 const ROLLED = [[[-8, -140, 40, 50], [2, -144, 39, 50], 8, 1], [[-8, -140, 38, 46], [44, -142, 34, 40], 8, 0.85], [[44, -142, 34, 40], [92, -142, 38, 42], 8, 0.55], [[92, -142, 36, 34], [148, -126, 49, 18], 6, 0.25], [[148, -126, 48, 17], [210, -146, 14, 12], 5, 0.1], [[210, -146, 12, 9], [224, -136, 24, 8], 3, 0.05],
@@ -32,6 +33,13 @@ function partAt(x, z, [from, to, k]) {
   return FLOOR - k + (mix(from[2], to[2], share) - FLOOR + k) * (0.46 * Math.exp(-1.7 * off * off) + 0.54 * Math.max(0, 1 - off * off) ** 0.8);
 }
 
+// A finger: a flat round back with full sides, a round tip, and narrower at its joints
+function fingerAt(x, z, [from, to, k]) {
+  const dx = to[0] - from[0], dz = to[1] - from[1], share = clamp(((x - from[0]) * dx + (z - from[1]) * dz) / (dx * dx + dz * dz)), wide = mix(from[3], to[3], share) * (0.90 + 0.12 * Math.abs(Math.sin(share * Math.PI * 3)) ** 0.6), off = Math.hypot(x - from[0] - dx * share, z - from[1] - dz * share) / wide;
+
+  return mix(FLOOR - k, mix(from[2], to[2], share * share), (1 - soft(0.55, 1.45, off)) * (1 - 0.05 * off * off));
+}
+
 const lakeAt = (x, z) => { const way = Math.atan2(z, x); return Math.hypot(x, z) * (1 + 0.045 * Math.sin(way * 3 + 1) + 0.030 * Math.sin(way * 5 + 2)); };
 
 function shapeAt(x, z, body) {
@@ -45,7 +53,7 @@ function shapeAt(x, z, body) {
   for (const part of ARM) high = joined(high, partAt(x, z, part) + 0.8 * (noise(x * 0.16, z * 0.16) - 0.5), part[2]);
   const off = lakeAt(x, z), palm = off < 19 ? 1.35 : mix(1.35, FLOOR - 2, soft(18.5, 33, off));
   high = joined(high, palm, 2);
-  for (const part of HAND) high = joined(high, partAt(x, z, part) + 0.35 * (noise(x * 0.5, z * 0.5) - 0.5), part[2]);
+  for (const part of HAND) high = joined(high, fingerAt(x, z, part) + 0.35 * (noise(x * 0.5, z * 0.5) - 0.5), part[2]);
 
   return mix(high + (off < 40 ? 0.35 * (noise(x * 0.22 + 7, z * 0.22) - 0.5) : 0), -1.5, 1 - soft(LAKE - 4.6, LAKE + 4.2, off));
 }
@@ -127,17 +135,16 @@ export function buildLand(air) {
           float stroke = mix(0.5, noise2(vec2(p.x * 9.0 + small * 2.0, p.y * 3.0)), near_); vec3 alp = mix(vec3(0.12, 0.20, 0.07), vec3(0.42, 0.50, 0.20), stroke * 0.45 + 0.55 * large); alp = mix(alp, vec3(0.52, 0.47, 0.24), 0.45 * smoothstep(0.52, 0.72, fbm2(p * 0.10 + 9.0)));
           vec2 seat = floor(p * 2.6); float which = hash2(seat + 3.0), speck = step(0.90, hash2(seat)) * smoothstep(0.36, 0.20, length(fract(p * 2.6) - 0.5)) * smoothstep(0.50, 0.66, fbm2(p * 0.11 + 5.0)) * smoothstep(16.0, 28.0, away) * smoothstep(120.0, 60.0, away) * (1.0 - snow); alp = mix(alp, which < 0.45 ? vec3(0.24, 0.32, 0.92) : which < 0.8 ? vec3(0.95, 0.95, 0.90) : vec3(0.66, 0.42, 0.86), speck * 0.8);
           // the rock: beds that lie slanting, cracks across them, lichen on it
-          float bed = at.y * 0.55 + p.x * 0.16 + 3.0 * noise2(p * 0.05), layer = noise2(vec2(bed * 1.3, large * 4.0)), crack = smoothstep(0.10, 0.02, abs(noise2(vec2(p.x * 0.45 + p.y * 0.3, at.y * 0.22)) - 0.5)) * middle; vec3 rock = mix(vec3(0.27, 0.27, 0.29), vec3(0.62, 0.59, 0.55), 0.55 * layer + 0.45 * small) * (0.82 + 0.30 * fine * near_ + 0.10); rock *= 1.0 - 0.42 * crack; rock = mix(rock, vec3(0.56, 0.44, 0.24), 0.40 * smoothstep(0.60, 0.80, noise2(p * 0.7 + 20.0)) * middle);
-          float bare = smoothstep(0.26, 0.44, steep + 0.16 * (small - 0.5) + 0.12 * (large - 0.5) + 0.0045 * max(at.y - 26.0, 0.0)); vec3 own = mix(alp, rock, bare); own = mix(own, vec3(0.055, 0.095, 0.060) * (0.7 + 0.7 * small), smoothstep(0.18, 0.55, land.z) * 0.85);
+          float bed = at.y * 0.55 + p.x * 0.16 + 3.0 * noise2(p * 0.05), layer = noise2(vec2(bed * 1.3, large * 4.0)), crack = smoothstep(0.30, 0.0, abs(fract(bed * 0.45 + 0.8 * noise2(p * 0.12)) - 0.5) * 6.0) * smoothstep(0.35, 0.65, noise2(vec2(p.x * 0.14 + bed * 0.6, p.y * 0.14))) * middle; vec3 rock = mix(vec3(0.27, 0.27, 0.29), vec3(0.62, 0.59, 0.55), 0.55 * layer + 0.45 * small) * (0.82 + 0.30 * fine * near_ + 0.10); rock *= 1.0 - 0.42 * crack; rock = mix(rock, vec3(0.56, 0.44, 0.24), 0.40 * smoothstep(0.60, 0.80, noise2(p * 0.7 + 20.0)) * middle);
+          float bare = smoothstep(0.26, 0.44, steep + 0.16 * (small - 0.5) + 0.12 * (large - 0.5) + 0.0045 * max(at.y - 26.0, 0.0)); bare *= smoothstep(34.0, 66.0, length(p) + 14.0 * (large - 0.5)); vec3 own = mix(alp * (1.0 - 0.45 * smoothstep(0.15, 0.55, steep)), rock, bare); own = mix(own, vec3(0.055, 0.095, 0.060) * (0.7 + 0.7 * small), smoothstep(0.18, 0.55, land.z) * 0.85);
           // stones and wet earth at the water
-          float shore = smoothstep(0.75, 0.05, at.y) * step(length(p), 24.0); own = mix(own, mix(vec3(0.30, 0.28, 0.25), vec3(0.62, 0.58, 0.52), noise2(p * 3.4)) * (0.7 + 0.5 * fine), shore * 0.9); own *= 1.0 - 0.40 * smoothstep(0.28, 0.02, at.y) * step(length(p), 24.0);
+          float shore = smoothstep(0.42, 0.10, at.y + 0.25 * (small - 0.5)) * step(length(p), 24.0); own = mix(own, mix(vec3(0.30, 0.28, 0.25), vec3(0.62, 0.58, 0.52), noise2(p * 3.4)) * (0.7 + 0.5 * fine), shore * 0.9); own *= 1.0 - 0.40 * smoothstep(0.28, 0.02, at.y) * step(length(p), 24.0);
           // snow lies where it is flat enough, and goes from below to above
           float level = mix(66.0, -16.0, snow), white = smoothstep(-7.0, 7.0, at.y - level + 20.0 * (fbm2(p * 0.12 + 2.0) - 0.5) + 7.0 * (small - 0.5)) * smoothstep(0.66, 0.40, steep + 0.14 * (small - 0.5)); vec3 fresh = vec3(0.88, 0.92, 0.98) * (0.94 + 0.08 * fine);
           // the letters: snow that has stayed in his name
           vec2 q = vec2(at.x - ${NAME.x.toFixed(1)}, at.y - land.y * breathing - ${NAME.y.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5; float letter = abs(q.x - 0.5) < 0.5 && abs(q.y - 0.5) < 0.5 && n.z > 0.0 ? texture2D(letters, q).a : 0.0; letter = smoothstep(0.42, 0.58, letter + 0.16 * (noise2(p * 1.6 + at.y) - 0.5)); own = mix(own, own * 0.72, named * smoothstep(0.62, 0.20, length(q - 0.5)) * 0.6); white = max(white * (1.0 - 0.7 * named * smoothstep(0.62, 0.40, length(q - 0.5))), letter * named);
           own = mix(own, fresh, white); n = normalize(mix(n, normalize(n + vec3(0.0, 0.8, 0.0)), white * 0.5)); vec3 colour = lightIt(own, n, at) + own * white * skyLow * 0.10; colour += white * near_ * sunColour * sunOn(at) * step(0.985, hash2(floor(p * 9.0))) * pow(max(sin(time * 1.4 + hash2(floor(p * 9.0) + 2.0) * 60.0 + away), 0.0), 8.0) * 1.5; colour += letter * named * (skyLow * 0.16 + sunColour * 0.16 + 0.06);
-          gl_FragColor = vec4(intoAir(colour, at), 1.0);
-        }`}));
+          gl_FragColor = vec4(intoAir(colour, at), 1.0);        }`}));
     mesh.frustumCulled = false;
     mesh.renderOrder = flip < 0 ? -6 : 0;
 
@@ -197,7 +204,7 @@ export function buildWoods(air, placeList, kind = "spruce") {
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_LAKE} uniform float flip, gold; varying vec3 vWorld, vNormal_; varying vec4 vMore; varying float vLevel;
         void main() {
           if (flip < 0.0 && !isInLake(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_); float grain = noise2(vec2(vMore.x * 9.0, atan(n.x, n.z) * 12.0 + vMore.y * 40.0));
-          vec3 own = ${isLarch ? "mix(vec3(0.20, 0.34, 0.12), vec3(0.42, 0.58, 0.24), vMore.x)" : "mix(vec3(0.035, 0.070, 0.045), vec3(0.13, 0.22, 0.12), vMore.x * 0.7 + 0.3 * grain)"} * (0.75 + 0.5 * vMore.z) * (0.75 + 0.45 * grain); vec3 shine = vec3(0.0);
+          vec3 own = ${isLarch ? "mix(vec3(0.10, 0.20, 0.08), vec3(0.26, 0.40, 0.16), vMore.x)" : "mix(vec3(0.035, 0.070, 0.045), vec3(0.13, 0.22, 0.12), vMore.x * 0.7 + 0.3 * grain)"} * (0.75 + 0.5 * vMore.z) * (0.75 + 0.45 * grain); vec3 shine = vec3(0.0);
           ${isLarch ? "float late = smoothstep(0.0, 2.6, gold - vMore.z * 1.2 - length(at.xz) * 0.070); own = mix(own, mix(vec3(0.78, 0.42, 0.06), vec3(1.0, 0.76, 0.20), vMore.x * 0.6 + 0.4 * grain) * (0.75 + 0.4 * vMore.z), late); shine = mix(vec3(0.35, 0.55, 0.20), vec3(1.0, 0.66, 0.16), late) * vLevel * (0.20 + 0.45 * vMore.x);" : ""}
           own = mix(own, vec3(0.88, 0.92, 0.98), smoothstep(0.35, 0.75, snow * 1.15 - 0.25 + 0.012 * at.y * snow + 0.35 * (grain - 0.5) + 0.25 * vMore.x - 0.12) * 0.85); own *= 0.55 + 0.45 * vMore.x; gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, n, at) * ${isLarch ? "0.9" : "0.25"} + shine, at), 1.0);
         }`}));
