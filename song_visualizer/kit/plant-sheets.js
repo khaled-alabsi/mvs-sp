@@ -66,7 +66,8 @@ export function buildPlants(air, {sheets, place, paint}, spotList, light, {world
         void main() {
           ${world.hide}
           vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); bool isBack = dot(n, view) < 0.0; if (isBack) n = -n;
-          float u = vAt.x, v = vAt.y, own_ = vPart.y, near_ = 1.0 - smoothstep(8.0, 30.0, length(cameraPosition - vWorld)), thin = 0.0, gloss = 0.0; vec3 tone = mix(tone0, tone1, vTone), own, shine = vec3(0.0);
+          // at the rim of a thin sheet the card reads the place outside of it, far beyond 0 and 1, and a colour worked out from there is a white blot in the picture
+          float u = clamp(vAt.x, 0.0, 1.0), v = clamp(vAt.y, -1.0, 1.0), own_ = vPart.y, near_ = 1.0 - smoothstep(8.0, 30.0, length(cameraPosition - vWorld)), thin = 0.0, gloss = 0.0; vec3 tone = mix(tone0, tone1, vTone), own, shine = vec3(0.0);
           vec3 inside = mix(vec3(1.0, 0.90, 0.62), tone * 1.6 + 0.25, 0.42) * lit * smoothstep(0.15, 0.8, vOpen) * (0.55 + 0.30 * beat + 1.5 * vLevel);
           ${paint}
           ${world.colour}
