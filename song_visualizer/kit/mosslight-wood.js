@@ -26,7 +26,7 @@ export const AIR = `
   uniform vec3 crownColour, mistColour, gapColour, lampColour; uniform float time, beat, wave, alive, murk, shafts;
   float burns(float far, float own) { return smoothstep(0.0, 3.0, wave - far - own * 12.0) * alive; }
   vec3 airAt(vec3 w) {
-    float h = abs(w.y), round_ = atan(w.x, w.z), leaves = fbm2(w.xz / (h + 0.35) * 3.0), gap = smoothstep(0.52, 0.86, leaves) * smoothstep(0.35, 0.9, h);
+    float h = abs(w.y), round_ = atan(w.x, -w.z), leaves = fbm2(w.xz / (h + 0.35) * 3.0), gap = smoothstep(0.52, 0.86, leaves) * smoothstep(0.35, 0.9, h);
     vec3 colour = mix(mistColour, crownColour, smoothstep(0.0, 0.62, h)) * (0.86 + 0.28 * fbm2(vec2(round_ * 5.0, h * 5.0 - time * 0.01)));
     colour += gapColour * gap * 0.35;
     return colour + gapColour * shafts * 0.32 * pow(noise2(vec2(round_ * 9.0 + h * 1.4, 3.0 + time * 0.03)), 3.0) * smoothstep(1.0, 0.15, h);

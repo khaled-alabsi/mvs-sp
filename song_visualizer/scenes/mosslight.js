@@ -5,6 +5,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFlowerLight, buildFlowers, turnTo} from "../kit/mosslight-flowers.js";
 import {HAND_DICT} from "../kit/mosslight-hands.js";
 import {buildFerns, buildLamps, buildMushrooms, buildShadowTree} from "../kit/mosslight-plants.js";
 import {SCENE_DICT} from "../kit/mosslight-scenes.js";
@@ -17,7 +18,7 @@ const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 474
 const TURN = Math.PI * 2;
 
 // The song's own turns, from its score and its loudness. Four slow beats are 2.88 seconds
-const AT = {verse1: 10.1, deep: 21.7, chorus1: 33.1, high: 45.2, shadow: 63, grow: 75, chorus2: 90.4, gate: 101, solo: 112.7, three: 127.2, breath: 134.3, stone: 146, last: 159.4, out: 171, end: 176};
+const AT = {verse1: 10.1, deep: 21.7, chorus1: 33.1, bells: 45.2, high: 54.6, shadow: 63, grow: 75, chorus2: 90.4, gate: 101, solo: 112.7, three: 127.2, breath: 134.3, orchid: 137.6, hush: 143, stone: 146, low: 152.4, last: 159.4, out: 171, end: 176};
 
 // The colours of the wood, one row for each mood
 const MOODS = {
@@ -30,7 +31,7 @@ const MOODS = {
   rings: {crownColour: [0x080a04], mistColour: [0x20280f], gapColour: [0x5a5a24], lampColour: [0xe6ff8a], murk: 0.010, shafts: 0.2},
   morning: {crownColour: [0x33502e], mistColour: [0xa8b98a], gapColour: [0xfff0b4], lampColour: [0xf4ffb0], murk: 0.010, shafts: 1.0},
 };
-const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.verse1 + 6, "teal"], [AT.chorus1 - 1, "teal"], [AT.chorus1 + 3, "amber"], [AT.high + 10, "amber"], [AT.shadow + 1, "shadow"], [AT.chorus2 - 1, "shadow"], [AT.chorus2 + 4, "rain"], [AT.breath - 1.5, "rain"], [AT.breath + 1, "hush"], [AT.stone, "hush"], [AT.stone + 8, "teal"], [AT.last, "teal"], [AT.last + 3, "rings"], [AT.out - 0.8, "rings"], [AT.out + 2, "morning"], [200, "morning"]];
+const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.verse1 + 6, "teal"], [AT.chorus1 - 1, "teal"], [AT.chorus1 + 3, "amber"], [AT.bells + 10, "amber"], [AT.shadow + 1, "shadow"], [AT.chorus2 - 1, "shadow"], [AT.chorus2 + 4, "rain"], [AT.breath - 1.5, "rain"], [AT.breath + 1, "hush"], [AT.stone, "hush"], [AT.stone + 8, "teal"], [AT.last, "teal"], [AT.last + 3, "rings"], [AT.out - 0.8, "rings"], [AT.out + 2, "morning"], [200, "morning"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
@@ -55,6 +56,8 @@ const SHOT_LIST = [
   {from: AT.verse1, eye: [[10, 3.6, 21], [3, 3.6, 16]], aim: [[0, 4.4, -2], [0, 3.6, 0]], fov: 44, back: 0.95},
   {from: AT.deep, near: [-0.40, -0.04]},
   {from: AT.chorus1, eye: [[-15, 7, 15], [-7, 5, 19]], aim: [[0, 4.6, -3], [0, 5.2, -3]], fov: 48, back: 0.95},
+  // along the glass bells beside the pool, then from above at her
+  {from: AT.bells, eye: [[8.4, 2.5, 8.6], [10.6, 3.0, 5.0]], aim: [[16.5, 3.9, -1.5], [16.8, 4.2, -4.0]], fov: 42},
   {from: AT.high, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.8, 0]], fov: 46, back: 0.85},
   {from: AT.shadow, eye: [[-3, 3.0, 19], [1, 3.4, 22]], aim: [[0, 4.4, 0], [0, 7.6, -4]], fov: 48},
   {from: AT.grow, eye: [[5, 3.0, 23], [-3, 3.2, 24]], aim: [[0, 9.5, -5], [0, 12.0, -6]], fov: 58},
@@ -63,7 +66,11 @@ const SHOT_LIST = [
   {from: AT.solo - 1, to: AT.three, turn: [0.62, -0.62], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.4, -2], [0, 4.6, -2]], fov: 48, back: 1.1},
   {from: AT.breath, eye: [[0, 3, 22], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
-  {from: AT.stone, near: [-0.44, -0.10]},
+  // the orchids on the fallen trunk open in the dark, and the balls of stars when the light comes back
+  {from: AT.orchid, eye: [[0.6, 6.2, -13.4], [-1.4, 6.4, -15.4]], aim: [[-2.0, 5.9, -21], [-2.6, 5.9, -21]], fov: 38},
+  {from: AT.hush, eye: [[0, 3, 21], [0, 3, 20]], aim: [[0, 3.6, 0], [0, 3.6, 0]], fov: 44},
+  {from: AT.stone, eye: [[-5.4, 3.0, 5.4], [-8.2, 3.3, 2.0]], aim: [[-15.5, 4.2, -7.0], [-16.0, 4.6, -8.5]], fov: 44},
+  {from: AT.low, near: [-0.44, -0.10]},
   {from: AT.last},
   {from: AT.out, eye: [[-4, 3.6, 19], [-2, 4.0, 14]], aim: [[4, 6.4, -12], [7.2, 8.0, -12]], fov: 40},
 ];
@@ -91,14 +98,41 @@ export async function buildMosslight({renderer, song, study = null}) {
     if (!isFree(x, z, 1.0) || (isFront && far < 25 && Math.abs(x) < 17) || (z < -10 && z > -25 && Math.abs(x) < 24 && far < 27)) continue;
     fernList.push({x, y: floorAt(x, z) - 0.1, z, high: isFront ? 2.4 : 3.2 + 4.6 * hash(number + 70), seed: hash(number + 61)});
   }
-  const ferns = buildFerns(air, fernList);
   const mushrooms = buildMushrooms(air, Array.from({length: 64}, (_, number) => {
     // they stand in clusters, some on the back of the trunk, some lower on its side and some on the ground before it, and no two next to each other are alike
-    const at = log.topAt(clamp(0.05 + 0.90 * (number / 63 + 0.012 * Math.sin(number * 2.1) + 0.02 * (hash(number + 12) - 0.5)))), row = hash(number + 9), size = 0.65 + 2.1 * hash(number + 5) ** 2.2;
+    const at = log.topAt(clamp(0.05 + 0.90 * (number / 63 + 0.012 * Math.sin(number * 2.1) + 0.02 * (hash(number + 12) - 0.5)))), row = hash(number + 9), size = (0.65 + 2.1 * hash(number + 5) ** 2.2) * (at.x > -9 && at.x < 3 ? 0.42 : 1);           // small where the orchids open
     if (row > 0.62) { const x = at.x * 0.92, z = at.z + 3.6 + 1.8 * hash(number + 21); return {x, y: floorAt(x, z) - 0.15, z, size, seed: hash(number + 3)}; }
     const down = row * 2.6;
     return {x: at.x, y: at.y - 0.3 - down * down * 0.42, z: at.z + down - 0.3, size: size * (1 - 0.25 * row), seed: hash(number + 3)};
   }));
+  // ---------- the flowers: glass bells right and left of the pool, orchids on the fallen trunk, balls of stars behind it on the left ----------
+  const flowerLight = buildFlowerLight(), flowerList = [], bellList = [], starList = [], orchidList = [];
+  const addAround = (list, most, first, room, findSpot) => {
+    for (let number = 0; number < 900 && list.length < most; number += 1) {
+      const {x, z, ...more} = findSpot(number + first);
+      if (Math.hypot(x, z) < 15.2 || !isFree(x, z, 0.8) || list.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
+      list.push({x, y: floorAt(x, z) - 0.1, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
+    }
+  };
+  addAround(bellList, 26, 3000, 1.5, (number) => {
+    const isRight = number % 3 > 0, x = isRight ? 13.5 + 9 * hash(number) : -14.5 - 8 * hash(number), z = isRight ? -9 + 12 * hash(number + 1) : -3 + 8 * hash(number + 1);
+    return {x, z, size: 4.2 + 2.2 * hash(number + 2), turn: turnTo(x, z, 9, 5) + 1.2 * (hash(number + 3) - 0.5), way: AT.chorus1 - 4 + 9 * hash(number + 4)};
+  });
+  addAround(starList, 34, 5000, 1.35, (number) => {
+    const isLeft = number % 4 > 0, x = isLeft ? -10.5 - 14 * hash(number) : 12 + 14 * hash(number), z = -15.5 + 13 * hash(number + 1);
+    return {x, z, size: 3.4 + 2.6 * hash(number + 2), turn: hash(number + 3) * TURN, way: AT.chorus2 - 12 + 16 * hash(number + 4)};
+  });
+  for (let number = 0; number < 13; number += 1) {
+    const at = log.topAt(clamp(0.10 + 0.80 * number / 12 + 0.03 * (hash(number + 71) - 0.5))), isFirst = Math.abs(at.x + 5) < 5;
+    orchidList.push({x: at.x, y: at.y - 0.12, z: at.z + 0.5, size: isFirst ? 3.4 : 2.6 + 0.8 * hash(number + 73), turn: turnTo(at.x, at.z, 0, 20) + Math.PI / 2 + 0.3 * (hash(number + 74) - 0.5), way: isFirst ? AT.orchid - 9 + 3 * hash(number + 75) : AT.shadow + 30 * hash(number + 75), seed: hash(number + 76), tone: hash(number + 77)});
+  }
+  for (const [kind, list, tones] of [["bell", bellList, [0x5560ee, 0xa070ee]], ["star", starList, [0xc4f2e6, 0xf4f0c0]], ["orchid", orchidList, [0xf6e6a8, 0xd8c0f2]]]) {
+    const {meshList, setLevels} = buildFlowers(air, kind, list, flowerLight, {tones});
+    flowerList.push({meshList, setLevels, levelList: list.map(({seed}) => seed)});
+  }
+  scene.add(...flowerList.flatMap(({meshList}) => meshList));
+  // no fern covers a flower: the high ones stand further back, and those nearer to the pool stay low
+  const ferns = buildFerns(air, fernList.filter(({x, z}) => [...bellList, ...starList].every((one) => Math.hypot(one.x - x, one.z - z) > 1.7)).map((one) => (Math.hypot(one.x, one.z) < 27 && Math.abs(one.x) > 9 ? {...one, high: Math.min(one.high, 2.1)} : one)));
   const lamps = buildLamps(air, HANGING + SPIRAL + 1), tree = buildShadowTree(air, {x: 2.6, y: 0, z: -11, high: 31, seed: 11});
   scene.add(buildDome(air), ...trunks.meshList, buildFloor(air), pool.mesh, ...log.meshList, ...ferns.meshList, ...mushrooms.meshList, ...lamps.meshList, ...tree.meshList, motes.points);
 
@@ -136,7 +170,10 @@ export async function buildMosslight({renderer, song, study = null}) {
     const step = (from, to, far) => far * clamp((countAt(t) - countAt(from)) / (countAt(to) - countAt(from)));
     air.wave.value = t < AT.breath + 1.5 ? step(2.2, AT.chorus1, 74) : 6 + step(AT.stone, AT.last, 70);
     air.alive.value = t < AT.breath ? 1 : t < AT.breath + 1.5 ? 1 - smooth(AT.breath - 0.2, AT.breath + 1.3, t) : smooth(AT.stone - 1, AT.stone + 5, t);
-    ferns.open.value = step(3, AT.high, 78);
+    ferns.open.value = step(3, AT.bells, 78);
+    flowerLight.bloom.value = t;
+    flowerLight.glow.value = 0.42 + 1.9 * (1 - air.alive.value);                             // in the dark they carry the picture alone
+    for (const {levelList, setLevels} of flowerList) setLevels(levelList.map((share) => song.bandAt(t, share)));
     mushrooms.risen.value = smooth(AT.verse1 + 3, AT.chorus1, t);
     tree.grow.value = t < AT.breath + 1.6 ? clamp((countAt(t) - countAt(AT.shadow + 1.5)) / (countAt(AT.chorus2) - countAt(AT.shadow + 1.5))) : 0;
     tree.light.value = smooth(AT.chorus2 - 0.5, AT.chorus2 + 4.5, t) * (1 - smooth(AT.breath - 0.8, AT.breath + 1.2, t));
@@ -199,7 +236,8 @@ export async function buildMosslight({renderer, song, study = null}) {
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.deep) { facts.view = "first"; dance("arms", 8, {body: mix(0.2, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "deep"; dance("near", AT.deep); }
-    else if (t < AT.high) { facts.view = "amber"; dance("side", AT.chorus1); }
+    else if (t < AT.bells) { facts.view = "amber"; dance("side", AT.chorus1); }
+    else if (t < AT.high) facts.view = "bells";
     else if (t < AT.shadow) { facts.view = "high"; dance("still", AT.high); }
     else if (t < AT.chorus2) { facts.view = "shadow"; dance(t < AT.grow ? "root" : "side", t < AT.grow ? AT.shadow : AT.grow, {glow: 1.1}); }
     else if (t < AT.gate) { facts.view = "tree"; dance("arms", AT.chorus2); }
@@ -213,7 +251,10 @@ export async function buildMosslight({renderer, song, study = null}) {
         const seen = dreamStage.showDancer(number, {move: "arms", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
-    } else if (t < AT.last) { facts.view = "hush"; dance(t < AT.stone ? "root" : "branch",t < AT.stone ? AT.breath : AT.stone, {body: t < AT.stone ? 0.35 : mix(0.4, 1, smooth(AT.stone, AT.stone + 6, t))}, 0.3); }
+    } else if (t >= AT.orchid && t < AT.hush) facts.view = "orchid";
+    else if (t < AT.stone) { facts.view = "hush"; dance("root", AT.breath, {body: 0.35}, 0.3); }
+    else if (t < AT.low) facts.view = "stars";
+    else if (t < AT.last) { facts.view = "low"; dance("branch", AT.low, {}, 0.3); }
     else if (t < AT.out) {
       // the lanes of the year rings carry her: one in the middle, four on an inner ring, eight on an outer one, and the two rings turn against each other
       facts.view = "rings";
