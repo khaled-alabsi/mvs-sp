@@ -97,6 +97,8 @@ export function buildMeadow(air) {
       void main() {
         vec2 p = vWorld.xz; float away = length(vWorld - cameraPosition), wave = noise2(p * 0.12 + vec2(-time * 0.35, 0.0)), stroke = mix(noise2(vec2(p.x * 9.0 + wave * 2.0, p.y * 2.4)) * 0.6 + 0.4 * noise2(p * 14.0), 0.5, smoothstep(30.0, 110.0, away)), patch_ = fbm2(p * 0.07), gust = smoothstep(0.35, 0.8, noise2(p * vec2(0.05, 0.02) + vec2(-time * 0.14, 0.0)));
         vec3 grass = mix(vec3(0.10, 0.17, 0.05), vec3(0.42, 0.52, 0.18), stroke * (0.45 + 0.55 * patch_)); grass = mix(grass, vec3(0.56, 0.50, 0.24) * (0.6 + 0.5 * stroke), 0.45 * smoothstep(0.50, 0.70, patch_)) + vec3(0.05, 0.06, 0.02) * gust;
+        // near the eye the ground lies in the shade of the tufts: short blades, moss and dark earth between them, never one pale green
+        float close = smoothstep(34.0, 12.0, away), short_ = noise2(p * vec2(46.0, 17.0) + 3.0 * noise2(p * 5.0)) * 0.55 + noise2(p * vec2(19.0, 52.0)) * 0.45, moss = fbm2(p * 1.3 + 11.0); grass = mix(grass, mix(mix(vec3(0.07, 0.10, 0.04), vec3(0.26, 0.37, 0.11), smoothstep(0.25, 0.75, short_)), vec3(0.16, 0.13, 0.08), 0.65 * smoothstep(0.56, 0.72, moss)), 0.82 * close);
         // far flowers are only specks of colour
         vec2 seat = floor(p * 3.0); float which = hash2(seat + 3.0), speck = step(0.90 - 0.10 * wild, hash2(seat)) * smoothstep(0.34, 0.20, length(fract(p * 3.0) - 0.5)) * smoothstep(0.46, 0.66, fbm2(p * 0.12 + 5.0)) * smoothstep(20.0, 34.0, away) * smoothstep(150.0, 70.0, away); grass = mix(grass, which < 0.4 ? vec3(0.96, 0.95, 0.88) : which < 0.8 ? vec3(0.98, 0.78, 0.14) : vec3(0.86, 0.46, 0.70), speck * 0.8);
         vec3 n = normalize(vNormal_); if (n.y < 0.0) n = -n; gl_FragColor = vec4(intoAir(lightIt(grass, n, vWorld), vWorld), 1.0);
@@ -107,8 +109,8 @@ export function buildMeadow(air) {
 }
 
 // Tufts of long grass round the dial, over the tower's foot and under the wheels; `wild` lets them grow. `keepList`: [{x, z, r}] places without any
-export function buildGrass(air, keepList = [], count = 15000) {
-  const random = buildRandom(12), BLADES = 7, spot = [], list = [], placeList = [];
+export function buildGrass(air, keepList = [], count = 26000) {
+  const random = buildRandom(12), BLADES = 9, spot = [], list = [], placeList = [];
   for (let blade = 0; blade < BLADES; blade += 1) { const start = spot.length / 3; for (let row = 0; row <= 5; row += 1) for (const v of [-1, 1]) spot.push(row / 5, v, blade); for (let row = 0; row < 5; row += 1) { const at = start + row * 2; list.push(at, at + 1, at + 2, at + 1, at + 3, at + 2); } }
   while (placeList.length < count * 4) {
     const way = random() * Math.PI * 2, far = DIAL + 0.9 + 48 * random() ** 1.9, x = Math.sin(way) * far, z = Math.cos(way) * far;
@@ -126,7 +128,7 @@ export function buildGrass(air, keepList = [], count = 15000) {
       vertexShader: `${NOISE} uniform float flip, wind, time, wild; attribute vec4 aPlace; varying vec3 vWorld, vNormal_; varying float vUp, vSeed, vTall;
         void main() {
           float seed = hash2(aPlace.xz), blade = position.z, turn = blade * 2.4 + seed * 40.0, own = fract(seed * 17.0 + blade * 0.618), high = aPlace.w * (0.6 + 0.6 * own) * (0.55 + 0.80 * wild), u = position.x; vec3 foot = aPlace.xyz, out_ = vec3(cos(turn), 0.0, sin(turn)); float gust = wind * (0.30 + 0.70 * noise2(foot.xz * 0.08 + vec2(-time * 0.8, 0.0))); high *= mix(smoothstep(2.5, 6.0, length(foot.xz - cameraPosition.xz)), 1.0, smoothstep(8.0, 12.0, cameraPosition.y - foot.y));
-          vec3 p = foot + out_ * (0.12 * own + 0.45 * high * u * u * (0.4 + own)) + vec3(0.0, high * u * (1.0 - 0.20 * u), 0.0) + vec3(0.40, 0.0, 0.14) * gust * high * u * u * (1.0 + 0.3 * sin(time * 2.4 + seed * 30.0)); vec3 to = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p)); p += to * position.y * 0.030 * (1.0 + 0.02 * length(cameraPosition - p)) * (1.0 - u * 0.9);
+          vec3 p = foot + out_ * (0.26 * own + 0.45 * high * u * u * (0.4 + own)) + vec3(0.0, high * u * (1.0 - 0.20 * u) - (0.06 + 0.14 * own) * step(u, 0.01), 0.0) + vec3(0.40, 0.0, 0.14) * gust * high * u * u * (1.0 + 0.3 * sin(time * 2.4 + seed * 30.0)); vec3 to = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p)); p += to * position.y * 0.030 * (1.0 + 0.02 * length(cameraPosition - p)) * (1.0 - u * 0.9);
           vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = normalize(cameraPosition - p + out_ * 2.0 + vec3(0.0, 3.0, 0.0)); vUp = u; vSeed = own; vTall = step(0.86, fract(seed * 91.0)); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_GLASS} uniform float flip; varying vec3 vWorld, vNormal_; varying float vUp, vSeed, vTall;

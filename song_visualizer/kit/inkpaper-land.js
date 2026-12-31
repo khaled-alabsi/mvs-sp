@@ -140,6 +140,11 @@ export function buildFloor(air) {
       d *= 1.0 - 0.62 * body * tint * (1.0 - flood); vec3 pigment = mix(vec3(0.06, 0.34, 0.95), vec3(0.50, 0.18, 0.92), smoothstep(0.35, 0.65, noise2(p * 0.16)));
       vec3 colour = dyed(inked(d + hair * 0.05 + 0.02, p * 0.8), pigment, body * (0.75 + 0.9 * thread) + halo * 0.45);
       if (flower > 0.0) { float far = length(p); colour = dyed(colour, mix(vec3(1.0, 0.55, 0.05), mix(vec3(0.95, 0.20, 0.45), vec3(0.42, 0.22, 0.95), smoothstep(5.5, 9.5, far)), smoothstep(1.5, 5.5, far)), 1.5 * smoothstep(0.05, 0.4, flowerInk(p, flower)) * (1.0 - body * 0.5)); } colour = mix(colour, goldColour * (0.7 + 0.5 * thread), gold * 0.55 * body * smoothstep(0.55, 0.75, thread));
+      // at the flood the river would be one flat blue: it is deep in its middle, carries dark and light veils of ink, and thin bright threads run on it with the stream
+      float night = flood * body; if (night > 0.01) {
+        float bend = 1.6 * fbm2(vec2(across * 0.5, stream * 0.10)) + 0.5 * noise2(vec2(across * 1.8, stream * 0.45)), veil = fbm2(vec2(across * 0.9 + 2.0 * bend, stream * 0.13 + 4.0)), lineA = 1.0 - abs(noise2(vec2(across * 1.5 + 2.4 * bend, stream * 0.09)) * 2.0 - 1.0), lineB = 1.0 - abs(noise2(vec2(across * 4.2 + 4.0 * bend, stream * 0.16 + 9.0)) * 2.0 - 1.0), stepA = fwidth(across * 1.5) + 0.004, deep = smoothstep(0.0, 0.85, 1.0 - abs(across) / max(half_, 0.1));
+        colour *= mix(1.0, mix(1.25, 0.42, deep) * mix(0.55, 1.45, smoothstep(0.32, 0.66, veil)), night); vec3 lit_ = mix(vec3(0.30, 0.62, 1.0), vec3(0.78, 0.52, 1.0), smoothstep(0.35, 0.65, noise2(p * 0.16)));
+        colour += lit_ * night * tint * (0.50 * smoothstep(0.95 - stepA, 1.0, lineA) + 0.28 * smoothstep(0.93 - 2.0 * stepA, 1.0, lineB) * exp(-away * 0.03) + 0.05 * smoothstep(0.5, 0.8, veil)) * (0.55 + 0.45 * beat); }
       gl_FragColor = vec4(intoAir(colour, vWorld), (1.0 - glance * mix(0.78, 0.62, body)) * smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR * 0.55).toFixed(1)}, length(p)));
     }`}));
   skin.renderOrder = 1.5;
