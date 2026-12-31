@@ -143,10 +143,11 @@ export async function buildMosslight({renderer, song, study = null}) {
   }
 
   // ---------- the lamps ----------
+  // none hangs before the name, before her or right before the eye
   const hangingList = Array.from({length: HANGING * 3}, (_, number) => {
     const way = hash(number + 1500) * TURN, far = 16 + 46 * hash(number + 1700) ** 1.3;
     return {x: Math.sin(way) * far, z: Math.cos(way) * far, y: 5.5 + 22 * hash(number + 1900) ** 1.2, size: 0.42 + 0.40 * hash(number + 2100), own: hash(number + 2300), tone: hash(number + 2500), far};
-  }).filter(({x, y, z, far}) => isFree(x, z, 0.6) && !(far < 38 && y > 7 && y < 19 && Math.abs(Math.atan2(x + 2, 14 - z) - Math.atan2(trunkList[0].x + 2, 14 - trunkList[0].z)) < 0.24) &&      // none hangs before the name !(z > 3 && far < 30 && Math.abs(x) < 15) && !(Math.abs(x) < 9 && z < 0 && far < 24)).slice(0, HANGING);
+  }).filter(({x, y, z, far}) => isFree(x, z, 0.6) && !(far < 38 && y > 7 && y < 19 && Math.abs(Math.atan2(x + 2, 14 - z) - Math.atan2(trunkList[0].x + 2, 14 - trunkList[0].z)) < 0.24) && !(z > 3 && far < 30 && Math.abs(x) < 15) && !(Math.abs(x) < 9 && z < 0 && far < 24)).slice(0, HANGING);
   function drawLamps(t) {
     const list = [], beat = beatAt(t), rises = smooth(AT.solo - 3, AT.solo + 3, t) * (1 - smooth(AT.breath - 1, AT.breath + 1, t)), eye = camera.position, toEye = Math.atan2(eye.x, eye.z);
     for (const {x, y, z, size: wide, own, tone, far} of hangingList) {

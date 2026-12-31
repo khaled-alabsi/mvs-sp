@@ -87,7 +87,7 @@ function buildNameSheet() {
   pen.textAlign = "center";
   pen.textBaseline = "middle";
   pen.fillText("PJ ABSI", 1024, 270, 1700);
-  return new THREE.CanvasTexture(sheet);
+  return Object.assign(new THREE.CanvasTexture(sheet), {generateMipmaps: false, minFilter: THREE.LinearFilter});      // smaller copies would draw a line round the sheet
 }
 
 // `trunkList`: [{x, z, wide, turn, seed, hasName}]. Returns {meshList, name}: `name.value` 0 to 1 lets the letters grow in the bark of the trunk with `hasName`
