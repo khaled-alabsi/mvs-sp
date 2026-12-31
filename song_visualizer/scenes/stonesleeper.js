@@ -10,7 +10,7 @@ import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
 import {buildAir, buildSky} from "../kit/stonesleeper-air.js";
 import {HAND_DICT} from "../kit/stonesleeper-hands.js";
-import {buildBirds, buildGrass, buildLake, buildLand, buildWoods, heightAt, woodAt} from "../kit/stonesleeper-land.js";
+import {NAME, buildBirds, buildGrass, buildLake, buildLand, buildWoods, heightAt, woodAt} from "../kit/stonesleeper-land.js";
 import {buildFlowers, buildLarch} from "../kit/stonesleeper-plants.js";
 import {SCENE_DICT} from "../kit/stonesleeper-scenes.js";
 
@@ -98,9 +98,12 @@ export async function buildStonesleeper({renderer, song, study = null}) {
 
   // ---------- the mountain ----------
   const land = buildLand(air), lake = buildLake(air), woodList = [];
-  for (let number = 0; woodList.length < 7200 && number < 90000; number += 1) {
-    const x = mix(-135, 185, hash(number + 1)), z = mix(-165, -20, hash(number + 90001)), much = woodAt(x, z);
-    if (hash(number + 180001) > much * 1.25 || Math.hypot(x, z) < 34 || Math.hypot(x - LARCH.x, z - LARCH.z) < 12) continue;
+  // Spruces stand in groves with open slopes between them, and high up they grow thin and small, until none stands in the snow of the summits
+  const grove = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.115 + 2.1 * Math.sin(z * 0.071 + 1) + z * 0.05) * Math.sin(z * 0.128 + 1.7 * Math.sin(x * 0.063 + 2));
+  for (let number = 0; woodList.length < 8600 && number < 160000; number += 1) {
+    const x = mix(-135, 185, hash(number + 1)), z = mix(-165, -20, hash(number + 170001)), high = heightAt(x, z), line = smooth(56, 34, high + 9 * (hash(number + 510001) - 0.5)), much = woodAt(x, z) * (0.05 + 1.35 * smooth(0.40, 0.66, grove(x, z))) * line;
+    if (Math.abs(x - NAME.x) < NAME.wide * 0.62 && Math.abs(high - NAME.y) < NAME.wide * 0.52) continue;          // the letters of his name stay free
+    if (hash(number + 340001) > much * 1.6 || Math.hypot(x, z) < 34 || Math.hypot(x - LARCH.x, z - LARCH.z) < 12) continue;
     woodList.push({x, z, size: mix(2.6, 6.2, hash(number + 270001) ** 1.4) * mix(0.62, 1, smooth(40, 110, Math.hypot(x, z))), seed: hash(number + 360001)});
   }
   const spruces = buildWoods(air, woodList);

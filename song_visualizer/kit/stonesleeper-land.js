@@ -126,11 +126,15 @@ export function buildLand(air) {
       vertexShader: `${GROUND} uniform float flip; varying vec3 vWorld; void main() { vWorld = vec3(position.x, landAt(position.xz).x * flip, position.z); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
       fragmentShader: `${NOISE} ${AIR} ${GROUND} ${THROUGH_LAKE.replace("uniform sampler2D landHigh;", "")} uniform float flip, named; uniform sampler2D letters; varying vec3 vWorld;
         void main() {
-          vec3 at = vWorld * vec3(1.0, flip, 1.0); if (flip < 0.0 ? !isInLake(vWorld) || at.y < 0.0 : (at.y < 0.0 && length(at.xz) < 20.0)) discard;
+          vec3 at = vWorld * vec3(1.0, flip, 1.0); if (flip < 0.0 ? !isInLake(vWorld) || at.y < 0.0 : (at.y < 0.0 && (length(at.xz) < 20.0 || isInLake(vWorld)))) discard;          // through the lake one would see the outside of his hand from behind
           vec2 p = at.xz; vec3 land = landAt(p), n = groundWay(p), eye = cameraPosition * vec3(1.0, flip, 1.0), view = normalize(eye - at); float away = length(eye - at), near_ = smoothstep(60.0, 12.0, away), middle = smoothstep(260.0, 60.0, away);
           // small folds that the shape itself does not have; on steep rock they run down with the water
           float e = 0.35, big = fbm2(p * 0.30 + at.y * 0.12); vec2 fold = vec2(fbm2((p + vec2(e, 0.0)) * 0.30 + at.y * 0.12) - big, fbm2((p + vec2(0.0, e)) * 0.30 + at.y * 0.12) - big) / e; n = normalize(n - vec3(fold.x, 0.0, fold.y) * 1.5 * middle * smoothstep(1.0, 14.0, at.y));
-          float steep = 1.0 - n.y, large = noise2(p * 0.055 + 3.0), small = noise2(p * 0.9 + at.y * 0.5), fine = noise2(p * 7.0 + at.y * 3.0);
+          // measured along the slope and up it, or everything on steep rock is drawn out into streaks
+          vec2 q3 = vec2(p.x + p.y * 0.35, at.y * 1.15 + p.y * 0.6); float steep = 1.0 - n.y, large = noise2(p * 0.055 + 3.0), small = noise2(q3 * 0.9), fine = noise2(q3 * 7.0), pixel = length(fwidth(q3));
+          // rough rock and tussocks: gullies, ledges and stones, each size only as long as the picture can show it
+          float tall = smoothstep(2.0, 10.0, at.y), rough = 1.5 * (fbm2(q3 * vec2(0.34, 0.16) + 40.0) - 0.5) + 0.62 * (noise2(q3 * vec2(1.3, 0.8) + 11.0) - 0.5) * smoothstep(1.4, 0.3, pixel) + 0.30 * (noise2(q3 * 3.1 + 5.0) - 0.5) * smoothstep(0.5, 0.12, pixel) + 0.12 * (noise2(q3 * 8.0) - 0.5) * smoothstep(0.2, 0.05, pixel);
+          { vec3 px = dFdx(at), py = dFdy(at), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), high_ = rough * 1.5 * tall; if (abs(det) > 1e-9) n = normalize(abs(det) * n - sign(det) * (dFdx(high_) * r1 + dFdy(high_) * r2)); }
           // the alp: short grass in many greens, paler on dry backs, with specks of flowers far away
           float stroke = mix(0.5, noise2(vec2(p.x * 9.0 + small * 2.0, p.y * 3.0)), near_); vec3 alp = mix(vec3(0.12, 0.20, 0.07), vec3(0.42, 0.50, 0.20), stroke * 0.45 + 0.55 * large); alp = mix(alp, vec3(0.52, 0.47, 0.24), 0.45 * smoothstep(0.52, 0.72, fbm2(p * 0.10 + 9.0)));
           vec2 seat = floor(p * 2.6); float which = hash2(seat + 3.0), speck = step(0.90, hash2(seat)) * smoothstep(0.36, 0.20, length(fract(p * 2.6) - 0.5)) * smoothstep(0.50, 0.66, fbm2(p * 0.11 + 5.0)) * smoothstep(16.0, 28.0, away) * smoothstep(120.0, 60.0, away) * (1.0 - snow); alp = mix(alp, which < 0.45 ? vec3(0.24, 0.32, 0.92) : which < 0.8 ? vec3(0.95, 0.95, 0.90) : vec3(0.66, 0.42, 0.86), speck * 0.8);
@@ -139,14 +143,22 @@ export function buildLand(air) {
           float bare = smoothstep(0.26, 0.44, steep + 0.16 * (small - 0.5) + 0.12 * (large - 0.5) + 0.0045 * max(at.y - 26.0, 0.0)); bare *= smoothstep(34.0, 66.0, length(p) + 14.0 * (large - 0.5)); vec3 own = mix(alp * (1.0 - 0.45 * smoothstep(0.15, 0.55, steep)), rock, bare); own = mix(own, vec3(0.055, 0.095, 0.060) * (0.7 + 0.7 * small), smoothstep(0.18, 0.55, land.z) * 0.85);
           // the beds have colours of their own, blue slate and rose stone; grass sits on their ledges, and alpine roses drift over the slopes once the snow has gone
           float awake = 1.0 - snow, kind = smoothstep(0.34, 0.66, noise2(vec2(bed * 0.34, large * 2.0 + p.x * 0.012))), ledge = smoothstep(0.50, 0.64, noise2(vec2(bed * 0.85 + 4.0, p.x * 0.07 + p.y * 0.05))) * awake;
-          vec3 beds = mix(vec3(0.12, 0.15, 0.25), vec3(0.60, 0.36, 0.31), kind) * (0.62 + 0.75 * layer) * (1.0 - 0.45 * crack); own = mix(own, beds, bare * 0.62); own = mix(own, alp * 0.80, ledge * bare * 0.85);
-          // measured along the slope and up it, or the clumps are drawn out into streaks where the rock is steep
-          vec2 slope = vec2(p.x + p.y * 0.35, at.y * 1.25 + p.y * 0.35); float heath = smoothstep(0.52, 0.62, fbm2(slope * vec2(0.045, 0.10) + 31.0)) * smoothstep(0.50, 0.62, noise2(slope * 0.85 + 7.0)) * smoothstep(30.0, 60.0, length(p)) * smoothstep(74.0, 44.0, at.y) * awake;
-          own = mix(own, mix(vec3(0.34, 0.07, 0.36), vec3(0.74, 0.34, 0.72), noise2(slope * 2.1)), heath * 0.75);
+          float thin_ = noise2(vec2(bed * 5.0 + 0.8 * small, p.x * 0.10)); vec3 beds = mix(vec3(0.17, 0.20, 0.27), vec3(0.50, 0.37, 0.32), kind) * (0.45 + 0.65 * layer + 0.35 * thin_) * (1.0 - 0.45 * crack); own = mix(own, beds, bare * 0.55); own = mix(own, alp * 0.80, smoothstep(0.35, 0.65, ledge + 0.7 * (small - 0.5) + 0.5 * (fine - 0.5)) * bare * 0.85);
+          // hollows are darker than backs
+          own *= mix(1.0, clamp(0.92 + 0.85 * rough, 0.45, 1.35), tall);
+          // the roses are many small round bushes, close together in the middle of a drift and single at its edge
+          float drift = smoothstep(0.44, 0.66, fbm2(q3 * vec2(0.045, 0.10) + 31.0)) * smoothstep(30.0, 60.0, length(p)) * smoothstep(64.0, 40.0, at.y) * awake, bush = noise2(q3 * 1.5 + 7.0) * 0.65 + 0.35 * noise2(q3 * 4.3 + 2.0), heath = drift * smoothstep(0.78 - 0.42 * drift, 0.90 - 0.42 * drift, bush);
+          own = mix(own, mix(vec3(0.10, 0.10, 0.07), vec3(0.62, 0.22, 0.52), smoothstep(0.35, 0.75, noise2(q3 * 5.1) * 0.6 + 0.4 * bush)), heath * 0.80);
           // stones and wet earth at the water
-          float shore = smoothstep(0.42, 0.10, at.y + 0.25 * (small - 0.5)) * step(length(p), 24.0); own = mix(own, mix(vec3(0.30, 0.28, 0.25), vec3(0.62, 0.58, 0.52), noise2(p * 3.4)) * (0.7 + 0.5 * fine), shore * 0.9); own *= 1.0 - 0.40 * smoothstep(0.28, 0.02, at.y) * step(length(p), 24.0);
+          float shore = smoothstep(0.42, 0.10, at.y + 0.25 * (small - 0.5)) * step(length(p), 24.0);
+          if (shore > 0.01) {
+            // round stones lie side by side, each with a grey of its own and shade in the gaps
+            vec2 bed_ = p * 2.3, cell = floor(bed_); float first = 9.0, second = 9.0, tint = 0.0; vec2 off = vec2(0.0);
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 one = cell + vec2(float(i), float(j)), to = one + 0.5 + 0.38 * (vec2(hash2(one), hash2(one + 17.0)) * 2.0 - 1.0) - bed_; float far_ = length(to); if (far_ < first) { second = first; first = far_; tint = hash2(one + 5.0); off = to; } else second = min(second, far_); }
+            float round_ = smoothstep(0.02, 0.26, second - first); vec3 stone = mix(vec3(0.24, 0.23, 0.22), vec3(0.62, 0.58, 0.52), tint) * (0.82 + 0.36 * fine) * mix(0.28, 1.0, round_); n = normalize(n - vec3(off.x, 0.0, off.y) * 1.1 * shore); own = mix(own, stone, shore * 0.95);
+          } own *= 1.0 - 0.40 * smoothstep(0.28, 0.02, at.y) * step(length(p), 24.0);
           // snow lies where it is flat enough, and goes from below to above
-          float level = mix(66.0, -16.0, snow), white = smoothstep(-7.0, 7.0, at.y - level + 20.0 * (fbm2(p * 0.12 + 2.0) - 0.5) + 7.0 * (small - 0.5)) * smoothstep(0.66, 0.40, steep + 0.14 * (small - 0.5)); vec3 fresh = vec3(0.88, 0.92, 0.98) * (0.94 + 0.08 * fine);
+          float level = mix(66.0, -16.0, snow), white = smoothstep(-7.0, 7.0, at.y - level + 20.0 * (fbm2(q3 * 0.12 + 2.0) - 0.5) + 7.0 * (small - 0.5) - 9.0 * rough * tall) * smoothstep(0.66, 0.40, steep + 0.14 * (small - 0.5)); vec3 fresh = vec3(0.88, 0.92, 0.98) * (0.94 + 0.08 * fine);
           // the letters: snow that has stayed in his name
           vec2 q = vec2(at.x - ${NAME.x.toFixed(1)}, at.y - land.y * breathing - ${NAME.y.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5; float letter = abs(q.x - 0.5) < 0.5 && abs(q.y - 0.5) < 0.5 && n.z > 0.0 ? texture2D(letters, q).a : 0.0; letter = smoothstep(0.42, 0.58, letter + 0.16 * (noise2(p * 1.6 + at.y) - 0.5)); own = mix(own, own * 0.72, named * smoothstep(0.62, 0.20, length(q - 0.5)) * 0.6); white = max(white * (1.0 - 0.7 * named * smoothstep(0.62, 0.40, length(q - 0.5))), letter * named);
           own = mix(own, fresh, white); n = normalize(mix(n, normalize(n + vec3(0.0, 0.8, 0.0)), white * 0.5)); vec3 colour = lightIt(own, n, at) + own * white * skyLow * 0.10; colour += white * near_ * sunColour * sunOn(at) * step(0.985, hash2(floor(p * 9.0))) * pow(max(sin(time * 1.4 + hash2(floor(p * 9.0) + 2.0) * 60.0 + away), 0.0), 8.0) * 1.5; colour += letter * named * (skyLow * 0.16 + sunColour * 0.16 + 0.06);
@@ -191,7 +203,7 @@ export function buildLake(air) {
 // Conifers in layers: `placeList` [{x, z, size, seed}] stand on the ground as it moves. `kind`: "spruce" stays dark; "larch" turns golden in one wave (`gold`), and `setLevels` lets each
 // shine with its pitch
 export function buildWoods(air, placeList, kind = "spruce") {
-  const TIERS = 9, SIDES = 9, spot = [], list = [], levels = new Float32Array(placeList.length);
+  const TIERS = 14, SIDES = 9, spot = [], list = [], levels = new Float32Array(placeList.length);
   for (let tier = 0; tier < TIERS; tier += 1) { const start = spot.length / 3; for (let side = 0; side <= SIDES * 2; side += 1) spot.push(tier, side / SIDES / 2, 1, tier, side / SIDES / 2, 0); for (let side = 0; side < SIDES * 2; side += 1) { const at = start + side * 2; list.push(at, at + 2, at + 1); } }
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
@@ -204,12 +216,14 @@ export function buildWoods(air, placeList, kind = "spruce") {
       vertexShader: `${NOISE} ${GROUND} uniform float flip, time, wind, gold; attribute vec4 aPlace; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec4 vMore; varying float vLevel;
         void main() {
           float seed = aPlace.w, tier = position.x, share = tier / ${TIERS.toFixed(1)}, edge = position.z, round_ = position.y * 6.28318 + seed * 40.0 + tier * 1.3, point = mod(floor(position.y * ${(SIDES * 2).toFixed(1)} + 0.5), 2.0), own = fract(seed * 91.0 + tier * 0.618 + floor(position.y * ${SIDES.toFixed(1)}) * 0.37);
-          float wide = ${isLarch ? "0.20" : "0.185"} * (1.0 - share) * (0.75 + 0.35 * fract(seed * 7.0)) + 0.012, r = edge * wide * mix(0.55, 1.15, point) * (0.8 + 0.4 * own), y = 0.10 + 0.90 * (share + (1.0 - edge) * ${isLarch ? "0.17" : "0.21"}) - edge * wide * ${isLarch ? "0.10" : "0.42"} * point; vec3 p = vec3(cos(round_) * r, min(y, 1.02), sin(round_) * r), n = normalize(vec3(cos(round_), 0.55, sin(round_)));
+          float wide = ${isLarch ? "0.20" : "0.185"} * (1.0 - share) * (0.75 + 0.35 * fract(seed * 7.0)) + 0.012, r = edge * wide * mix(0.45, 1.12, point) * (0.62 + 0.76 * own), y = 0.08 + 0.92 * (share + (1.0 - edge) * ${isLarch ? "0.11" : "0.13"}) - edge * wide * ${isLarch ? "0.16" : "0.46"} * point * (0.6 + 0.8 * fract(own * 7.3)); vec3 p = vec3(cos(round_) * r, min(y, 1.02), sin(round_) * r), n = normalize(vec3(cos(round_), 0.55, sin(round_)));
           float sway = wind * 0.035 * sin(time * 1.1 + aPlace.x * 0.08 + aPlace.y * 0.05) * y * y; p.x += sway; vec3 foot = vec3(aPlace.x, landAt(aPlace.xy).x - 0.10 * aPlace.z * 0.5, aPlace.y); vWorld = foot + p * aPlace.z; vWorld.y *= flip; vNormal_ = n; vMore = vec4(edge, share, seed, point); vLevel = aLevel; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_LAKE} uniform float flip, gold; varying vec3 vWorld, vNormal_; varying vec4 vMore; varying float vLevel;
         void main() {
-          if (flip < 0.0 && !isInLake(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_); float grain = noise2(vec2(vMore.x * 9.0, atan(n.x, n.z) * 12.0 + vMore.y * 40.0));
+          if (flip < 0.0 ? !isInLake(vWorld) : vWorld.y < 0.0 && isInLake(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_); float grain = noise2(vec2(vMore.x * 9.0, atan(n.x, n.z) * 12.0 + vMore.y * 40.0));
+          // twigs, not a skirt of paper: towards its rim every layer falls apart into tufts of needles
+          float twig = noise2(vec2(vMore.x * 5.0 + vMore.z * 30.0, atan(n.x, n.z) * 26.0 + vMore.y * 90.0)); if (twig < 1.05 * smoothstep(0.30, 1.05, vMore.x)) discard;
           vec3 own = ${isLarch ? "mix(vec3(0.10, 0.20, 0.08), vec3(0.26, 0.40, 0.16), vMore.x)" : "mix(vec3(0.035, 0.070, 0.045), vec3(0.13, 0.22, 0.12), vMore.x * 0.7 + 0.3 * grain)"} * (0.75 + 0.5 * vMore.z) * (0.75 + 0.45 * grain); vec3 shine = vec3(0.0);
           ${isLarch ? "float late = smoothstep(0.0, 2.6, gold - vMore.z * 1.2 - length(at.xz) * 0.070); own = mix(own, mix(vec3(0.78, 0.42, 0.06), vec3(1.0, 0.76, 0.20), vMore.x * 0.6 + 0.4 * grain) * (0.75 + 0.4 * vMore.z), late); shine = mix(vec3(0.35, 0.55, 0.20), vec3(1.0, 0.66, 0.16), late) * vLevel * (0.20 + 0.45 * vMore.x);" : ""}
           own = mix(own, vec3(0.88, 0.92, 0.98), smoothstep(0.35, 0.75, snow * 1.15 - 0.25 + 0.012 * at.y * snow + 0.35 * (grain - 0.5) + 0.25 * vMore.x - 0.12) * 0.85); own *= 0.55 + 0.45 * vMore.x; gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, n, at) * ${isLarch ? "0.9" : "0.25"} + shine, at), 1.0);
