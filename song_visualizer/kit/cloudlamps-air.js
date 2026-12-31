@@ -5,7 +5,7 @@ import {buildRandom} from "./song.js";
 import {NOISE as FLAT_NOISE} from "./windowmeadow-land.js";
 
 const TILE = 64;                                        // the block of noise has so many points along each side, and joins itself without a seam
-export const NAME = {x: 0, z: -4, wide: 74, deep: 70};  // where the artist's name lies on the clouds
+export const NAME = {x: -64, z: 0, wide: 74, deep: 70}; // where the artist's name lies on the clouds, beside the rock, which would cover it
 export const NOISE = FLAT_NOISE;
 
 // x: soft noise, y: round heaps like the heads of cauliflower, both 0 to 1
