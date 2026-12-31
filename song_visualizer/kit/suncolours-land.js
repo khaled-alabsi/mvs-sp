@@ -122,9 +122,11 @@ export function buildRiver(air) {
       // clear water: the deeper it is, the more it is turquoise
       colour = mix(colour, vec3(0.10, 0.42, 0.42) * (0.22 * (lowA + lowB) + 0.30 * (colA.ggg + colB.ggg) + skyTop * 0.9) * (0.8 + 0.5 * web), 0.62 * smoothstep(0.0, -7.0, shore));
       vec2 dye = dyeAt(p, riverMid(p.y), riverHalf(p.y)); float much = clamp(dye.x + dye.y, 0.0, 1.0); vec3 ink = dyeColour(dye), day = ink * (lowAt(look) * 0.40 + skyTop * 0.22 + 0.44 * (colA + colB)) * (0.76 + 0.28 * web);
-      colour = mix(colour, day, much * 0.88); colour += ink * much * much * glow * (0.62 + 0.34 * web + 0.22 * beat);
+      colour = mix(colour, day, much * 0.88); colour += pow(ink, vec3(1.0 + 0.55 * glow)) * much * much * glow * (0.46 + 0.24 * web + 0.14 * beat);
+      // the clear water shines turquoise at night: black between two glowing colours reads as lava
+      colour += vec3(0.02, 0.26, 0.30) * glow * (1.0 - much) * (0.55 + 0.9 * web + 0.10 * beat);
       vec3 back = reflect(look, n); colour += (colA * pow(max(dot(back, wayA), 0.0), 260.0) + colB * pow(max(dot(back, wayB), 0.0), 260.0)) * 1.3;
-      gl_FragColor = vec4(intoAir(colour, vWorld), clamp(1.0 - glance * mix(0.96, 0.62 - 0.28 * glow, much), 0.05, 1.0));
+      gl_FragColor = vec4(intoAir(colour, vWorld), clamp(1.0 - glance * mix(0.96 - 0.20 * glow, 0.62 - 0.06 * glow, much), 0.05, 1.0));
     }`}));
   skin.renderOrder = -3.5;
   for (const mesh of [under, wipe, skin]) mesh.frustumCulled = false;

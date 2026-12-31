@@ -85,14 +85,15 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   ringMesh.frustumCulled = false;
   scene.add(ringMesh);
 
-  // One ring leaves her feet on each slow beat, every fourth one stronger. `x`, `z`: her place, seen from the middle of the stage
-  function answerWater(t, {strength = 1, x = 0, z = 0} = {}) {
+  // One ring leaves her feet on each slow beat, every fourth one stronger. `x`, `z`: her place, seen from the middle of the stage.
+  // `places`: [{x, z}, ...] of several dancers, who answer in turn, one beat each
+  function answerWater(t, {strength = 1, x = 0, z = 0, places = [{x, z}]} = {}) {
     const now = lastBeat(t);
     ringUniforms.rings.value.forEach((ring, number) => {
       const born = pulse[now - number];
       if (!born || t < born.t) { ring.w = 0; return; }
-      const age = t - born.t, isStrong = (now - number) % 4 === 0;
-      ring.set(x, z, 0.7 + age * 3.7, born.s * Math.exp(-age * 0.62) * (isStrong ? 1.15 : 0.5) * strength);
+      const age = t - born.t, isStrong = Math.floor((now - number) / places.length) % 4 === 0, place = places[(now - number) % places.length];
+      ring.set(place.x, place.z, 0.7 + age * 3.7, born.s * Math.exp(-age * 0.62) * (isStrong ? 1.15 : 0.5) * strength);
     });
   }
 
