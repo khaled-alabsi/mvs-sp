@@ -117,7 +117,7 @@ const KIND_DICT = {
       if (vPart.x < 0.5) own = mix(vec3(0.24, 0.34, 0.40), mix(tone, vec3(0.5, 0.6, 0.8), 0.5), u);
       else if (vPart.x < 1.5) { own = mix(vec3(0.16, 0.26, 0.30), vec3(0.40, 0.52, 0.58), 0.4 * own_ + 0.4 * u) * (1.0 + 0.7 * ridge); thin = 0.2; rime_ = 0.9; }
       else if (vPart.x < 2.5) { own = mix(tone0 * 0.55, mix(tone0, vec3(0.86, 0.92, 1.0), 0.70), smoothstep(0.1, 1.0, u)) * (0.80 + 0.35 * ridge); thin = 0.3; rime_ = 0.15; shine = mix(tone0, vec3(1.0, 0.70, 0.36), 0.75 * (1.0 - u)) * inside * (0.50 - 0.40 * u); }
-      else if (vPart.x < 3.5) { float tooth = smoothstep(0.75, 1.0, abs(v)); own = mix(mix(tone, vec3(0.62, 0.80, 0.92), 0.70), vec3(0.94, 0.98, 1.0), clamp(0.60 * ridge + 0.75 * tooth + 0.40 * u, 0.0, 1.0)); thin = 0.55; gloss = 0.7; rime_ = 0.55; shine = mix(tone, vec3(1.0, 0.76, 0.46), 0.6) * inside * 0.45 * exp(-u * 4.5); }
+      else if (vPart.x < 3.5) { float tooth = smoothstep(0.75, 1.0, abs(v)); own = mix(mix(tone, vec3(0.50, 0.74, 1.0), 0.25), vec3(0.94, 0.98, 1.0), clamp(0.45 * ridge + 0.75 * tooth + 0.15 * u, 0.0, 1.0)); thin = 0.55; gloss = 0.7; rime_ = 0.30; shine = mix(tone, vec3(1.0, 0.76, 0.46), 0.6) * inside * 0.45 * exp(-u * 4.5) + mix(tone0, tone, u) * inside * 0.30 * (1.0 - 0.6 * tooth); }
       else { own = tone0 * 0.5; rime_ = 0.0; shine = vec3(1.0, 0.62, 0.26) * inside * 0.95; }`},
   // Three flowers of the witch hazel on one bud: each has four long ribbons, rolled up like a watch spring until it opens. `spotList` places one on each knot of a twig
   hazel: {
