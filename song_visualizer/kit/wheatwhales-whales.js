@@ -75,7 +75,7 @@ export function buildWhales(air, count) {
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip, glow, seed, lid; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart;
         float starAt(vec2 p, float many, float big) { vec2 cell = floor(p); float own = hash2(cell + seed); vec2 off = fract(p) - 0.5 - 0.62 * (vec2(fract(own * 31.0), fract(own * 57.0)) - 0.5); float d = length(off), size = big * (0.4 + 0.6 * fract(own * 91.0)); return step(1.0 - many, own) * (smoothstep(size, 0.0, d) + 0.35 * smoothstep(size * 3.2, 0.0, d)) * (0.75 + 0.25 * sin(time * 1.7 + own * 80.0)); }
         void main() {
-          if (flip < 0.0 && !isInFloor(vWorld)) discard;
+          if (flip < 0.0 ? !isInFloor(vWorld) : vWorld.y < 0.0) discard;          // what has dived into the field is gone
           vec3 at = vWorld * vec3(1.0, flip, 1.0), view = normalize(cameraPosition * vec3(1.0, flip, 1.0) - at), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; float u = vAt.x, v = vAt.y, a = v * 3.14159, gloss = 0.10; vec3 own, shine = vec3(0.0);
           float lat = atan(sin(a), abs(cos(a))), side_ = cos(a) > 0.0 ? 0.0 : 40.0; vec2 skin = vPart.x < 0.5 ? vec2(u * 9.0, lat * 1.35 + side_) : vec2(u * 3.0 + 7.0 * vPart.x, v * 1.4 + vPart.y * 5.0); float cloudy = fbm2(skin * 1.6 + seed), fine = fbm2(skin * 9.0 + seed), body_ = vPart.x < 0.5 ? smoothstep(0.03, 0.10, u) : 1.0;
           // at the tip of the nose all lines round the body run together, so its skin is laid on from the front there

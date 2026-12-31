@@ -5,14 +5,15 @@ import {buildRandom} from "./song.js";
 import {NOISE} from "./windowmeadow-land.js";
 
 export {NOISE};
-export const WHALES = 8, WHEAT = 3.6;            // how many shadows there can be, and how high the wheat stands. The height of the water on the track is 0
+const NAME = {x: -27, z: -29, wide: 36, deep: 17};        // the field in which the artist's name is sown with wheat that is still green
+export const WHALES = 8, WHEAT = 3.6;           // how many shadows there can be, and how high the wheat stands. The height of the water on the track is 0
 
 const soft = (low, high, value) => { const share = Math.min(1, Math.max(0, (value - low) / (high - low))); return share * share * (3 - 2 * share); };
 
 // ---------- the cart track ----------
 // Its middle and its half width at a place along it; it widens to a pool where she dances
 export const trackMid = (z) => 5 * Math.sin(z * 0.022);
-const trackHalf = (z) => (3.4 + 4.8 * Math.exp(-((z / 13) ** 2)) + 0.32 * Math.sin(z * 0.7) + 0.18 * Math.sin(z * 1.9 + 1)) * soft(-150, -110, z) * (1 - soft(52, 72, z));
+export const trackHalf = (z) => (3.4 + 8.6 * Math.exp(-((z / 17) ** 2)) + 0.32 * Math.sin(z * 0.7) + 0.18 * Math.sin(z * 1.9 + 1)) * soft(-150, -110, z) * (1 - soft(52, 72, z));
 export const shoreAt = (x, z) => Math.abs(x - trackMid(z)) - trackHalf(z);
 export function fieldAt(x, z) {
   const away = Math.max(0, shoreAt(x, z)), far = Math.hypot(x, z);
@@ -21,14 +22,16 @@ export function fieldAt(x, z) {
 }
 
 export const THROUGH_FLOOR = `
-  float shoreAt(vec2 p) { float z = p.y, half_ = (3.4 + 4.8 * exp(-pow(z / 13.0, 2.0)) + 0.32 * sin(z * 0.7) + 0.18 * sin(z * 1.9 + 1.0)) * smoothstep(-150.0, -110.0, z) * (1.0 - smoothstep(52.0, 72.0, z)); return abs(p.x - 5.0 * sin(z * 0.022)) - half_; }
+  float shoreAt(vec2 p) { float z = p.y, half_ = (3.4 + 8.6 * exp(-pow(z / 17.0, 2.0)) + 0.32 * sin(z * 0.7) + 0.18 * sin(z * 1.9 + 1.0)) * smoothstep(-150.0, -110.0, z) * (1.0 - smoothstep(52.0, 72.0, z)); return abs(p.x - 5.0 * sin(z * 0.022)) - half_; }
   bool isInFloor(vec3 world) { if (world.y > 0.0 || cameraPosition.y < 0.0) return false; vec2 on = mix(cameraPosition.xz, world.xz, cameraPosition.y / (cameraPosition.y - world.y)); return shoreAt(on) < 0.05; }`;
 
 // ---------- the light ----------
 // `airAt`: the sky in a direction; `shadeAt`: how deep a point lies in a whale's shadow; `seaAt`: how much of the wheat is water there; `sunAt`: the sunlight that arrives;
 // `lightIt` lights a surface; `intoAir` lays the haze of the distance over it. One of `whales` is a shadow on the ground: its middle x and z, its heading (0 swims to +z), its length
 export const AIR = `
-  uniform vec3 skyTop, skyLow, mistColour, sunColour, cloudColour, sunWay, seaDeep, seaPale; uniform float time, beat, murk, clouds, stars, seaAll, wind; uniform vec4 whales[${WHALES}]; uniform float dark[${WHALES}];
+  uniform vec3 skyTop, skyLow, mistColour, sunColour, cloudColour, sunWay, seaDeep, seaPale; uniform float time, beat, murk, clouds, stars, seaAll, wind; uniform vec4 whales[${WHALES}]; uniform float dark[${WHALES}]; uniform sampler2D letters;
+  // where the artist's name is sown in green, 1 inside a letter
+  float greenAt(vec2 p) { vec2 at = vec2((p.x - ${NAME.x.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5, 0.5 - (p.y - ${NAME.z.toFixed(1)}) / ${NAME.deep.toFixed(1)}); return at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 ? 0.0 : texture2D(letters, at).a; }
   vec3 airAt(vec3 w, float fine) {
     float h = max(w.y, 0.0), round_ = atan(w.x, -w.z); vec3 colour = mix(skyLow, skyTop, smoothstep(0.0, 0.75, pow(h, 0.8))); float toSun = max(dot(w, sunWay), 0.0);
     if (stars > 0.0) { vec2 at = vec2(round_ * 40.0, asin(clamp(w.y, 0.0, 1.0)) * 40.0), cell = floor(at); float own = hash2(cell); vec2 off = fract(at) - 0.5 - 0.6 * (vec2(fract(own * 31.0), fract(own * 57.0)) - 0.5); colour += vec3(0.9, 0.95, 1.0) * stars * smoothstep(0.03 + 0.09 * pow(fract(own * 73.0), 3.0), 0.0, length(off * vec2(cos(asin(clamp(w.y, 0.0, 1.0))), 1.0))) * step(0.76, own) * (0.35 + 0.65 * fract(own * 41.0)) * (0.7 + 0.3 * sin(time * 2.0 + own * 90.0)) * smoothstep(0.05, 0.3, h); }
@@ -59,18 +62,20 @@ export const AIR = `
     float most = seaAll; for (int n = 0; n < ${WHALES}; n++) if (dark[n] > 0.0) { vec2 q = onWhale(p, whales[n]); float wake = smoothstep(0.45, 0.75, q.x) * smoothstep(2.3, 0.9, q.x) * smoothstep(0.10 + 0.10 * q.x, 0.02, abs(q.y) + 0.03 * sin(q.x * 14.0 - time)); most = max(most, dark[n] * max(whaleAt(q, 0.055), wake * 0.85)); }
     return most;
   }
-  float swellAt(vec2 p) { return 0.50 * sin(dot(p, vec2(0.23, 0.17)) + time * 1.2) + 0.32 * sin(dot(p, vec2(-0.14, 0.41)) + time * 1.7) + 0.18 * sin(dot(p, vec2(0.62, -0.21)) + time * 2.3); }
+  float swellAt(vec2 p) { p += 9.0 * (vec2(noise2(p * 0.045 + 3.0), noise2(p * 0.045 + 17.0)) - 0.5) + 3.0 * (vec2(noise2(p * 0.17 + 5.0), noise2(p * 0.17 + 29.0)) - 0.5); return 0.50 * sin(dot(p, vec2(0.23, 0.17)) + time * 1.2) + 0.32 * sin(dot(p, vec2(-0.14, 0.41)) + time * 1.7) + 0.18 * sin(dot(p, vec2(0.62, -0.21)) + time * 2.3); }
   // the wind as it runs over the field: 0 calm to 1, in long fronts
   float gustAt(vec2 p) { return wind * smoothstep(0.30, 0.78, noise2(p * vec2(0.035, 0.055) + vec2(-time * 0.42, time * 0.10)) * 0.75 + 0.25 * noise2(p * 0.16 + vec2(-time * 0.9, 0.0))); }
-  vec3 seaColour(vec2 p, float up) { float swell = swellAt(p), foam = smoothstep(0.42, 0.86, swell + 0.42 * (noise2(p * 1.7 + time * 0.4) - 0.4)) * smoothstep(0.35, 1.0, up); return mix(mix(seaDeep, seaPale, smoothstep(-0.7, 0.9, swell) * (0.35 + 0.65 * up)), vec3(0.86, 0.95, 0.93), foam * 0.80); }
+  vec3 seaColour(vec2 p, float up) { float swell = swellAt(p), foam = smoothstep(0.55, 0.95, swell + 0.60 * (fbm2(p * vec2(0.5, 1.1) + time * 0.25) - 0.42)) * smoothstep(0.35, 1.0, up); return mix(mix(seaDeep, seaPale, smoothstep(-0.7, 0.9, swell) * (0.35 + 0.65 * up)), vec3(0.86, 0.95, 0.93), foam * 0.80); }
   vec3 sunAt(vec3 world) { return sunColour * (1.0 - 0.88 * shadeAt(world)) * (1.0 - 0.70 * clouds); }
   vec3 lightIt(vec3 own, vec3 n, vec3 sun) { return own * (mix(skyLow, skyTop, 0.35) * (0.30 + 0.16 * n.y) + vec3(0.09, 0.07, 0.03) * (1.0 - clouds) + sun * (0.22 + 1.75 * max(dot(n, sunWay), 0.0))); }
   vec3 intoAir(vec3 colour, vec3 world) { float away = length(world - cameraPosition); return clamp(mix(mix(skyLow, mistColour, 0.7), colour, exp(-away * murk)), 0.0, 4.0); }`;
 
 export function buildAir() {
-  const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value});
-  const air = {time: number(0), beat: number(0), murk: number(0.0016), clouds: number(0.15), stars: number(0), seaAll: number(0), wind: number(1), skyTop: colour(0x1c66c8), skyLow: colour(0xa6d2ee), mistColour: colour(0xdcdcc4), sunColour: colour(0xfff0c8), cloudColour: colour(0xffffff),
-    seaDeep: colour(0x04324e), seaPale: colour(0x1c8f9c), sunWay: {value: new THREE.Vector3(0.30, 0.72, -0.62).normalize()}, whales: {value: Array.from({length: WHALES}, () => new THREE.Vector4(0, 0, 0, 40))}, dark: {value: Array(WHALES).fill(0)}};
+  const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value}), pen = Object.assign(document.createElement("canvas"), {width: 1024, height: 326}).getContext("2d");
+  pen.fillStyle = "#fff"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.font = "900 236px Arial, sans-serif"; pen.letterSpacing = "10px";
+  pen.fillText("PJ ABSI", 517, 172, 1000);
+  const air = {letters: {value: new THREE.CanvasTexture(pen.canvas)},time: number(0), beat: number(0), murk: number(0.0016), clouds: number(0.15), stars: number(0), seaAll: number(0), wind: number(1), skyTop: colour(0x1c66c8), skyLow: colour(0xa6d2ee), mistColour: colour(0xdcdcc4), sunColour: colour(0xfff0c8), cloudColour: colour(0xffffff),
+    seaDeep: colour(0x042a5c), seaPale: colour(0x1c86b4), sunWay: {value: new THREE.Vector3(0.30, 0.72, -0.62).normalize()}, whales: {value: Array.from({length: WHALES}, () => new THREE.Vector4(0, 0, 0, 40))}, dark: {value: Array(WHALES).fill(0)}};
 
   // Lays the shadow of a whale that swims at (x, y, z): it falls where the sun behind the whale points to
   function setShadow(place, {x, y, z, heading, long}, much) {
@@ -79,7 +84,17 @@ export function buildAir() {
     air.dark.value[place] = much;
   }
 
-  return {uniforms: air, setShadow};
+  // How deep the point (x, y, z) lies in the shadow of a body, for the numbers of the program
+  function shadeOn(x, y, z) {
+    const way = air.sunWay.value, far = y / Math.max(way.y, 0.22), px = x - way.x * far, pz = z - way.z * far;
+
+    return Math.max(...air.whales.value.map((one, place) => {
+      const dx = px - one.x, dz = pz - one.y, along = (dx * Math.sin(one.z) + dz * Math.cos(one.z)) / one.w, across = (dx * Math.cos(one.z) - dz * Math.sin(one.z)) / one.w;
+      return air.dark.value[place] * (1 - soft(0.85, 1.15, Math.hypot((along - 0.08) / 0.42, across / 0.125)));
+    }));
+  }
+
+  return {uniforms: air, setShadow, shadeOn};
 }
 
 const VERTEX = "varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }";
@@ -151,7 +166,7 @@ export function buildField(air) {
         // the grain of the ears, which grows finer and then fades with the distance, over wide patches that ripened sooner or later
         float grain = mix(noise2(p * vec2(7.0, 3.0)), 0.5, smoothstep(40.0, 140.0, away)) * 0.6 + 0.4 * mix(noise2(p * vec2(2.2, 0.9)), 0.5, smoothstep(120.0, 420.0, away)), patch_ = fbm2(p * 0.022);
         vec3 ripe = mix(vec3(0.50, 0.31, 0.07), vec3(0.84, 0.57, 0.18), grain); ripe = mix(ripe, vec3(0.60, 0.56, 0.22), 0.40 * smoothstep(0.45, 0.70, patch_)) * mix(1.0, 1.28, gust); vec3 shade = mix(vec3(0.10, 0.075, 0.03), vec3(0.30, 0.21, 0.08), grain), own = mix(shade, ripe, max(far, 0.0));
-        own = mix(own, mix(vec3(0.20, 0.145, 0.085), vec3(0.36, 0.27, 0.16), grain), smoothstep(0.35, 0.05, vCover)); own = mix(own, seaColour(p, mix(0.30, 1.0, far)), sea);
+        own = mix(own, mix(vec3(0.20, 0.145, 0.085), vec3(0.36, 0.27, 0.16), grain), smoothstep(0.35, 0.05, vCover)); own = mix(own, mix(vec3(0.05, 0.13, 0.03), vec3(0.16, 0.32, 0.07), grain), greenAt(p)); own = mix(own, seaColour(p, mix(0.30, 1.0, far)), sea);
         vec3 sun = sunAt(vWorld), n = normalize(vec3(0.25 * (grain - 0.5) + 0.3 * gust, 1.0, 0.25 * (noise2(p * 5.0 + 9.0) - 0.5))); vec3 colour = lightIt(own, n, sun);
         // ears against the light have bright rims
         vec3 look = normalize(vWorld - cameraPosition); colour += sun * mix(vec3(1.0, 0.80, 0.42), vec3(0.55, 0.95, 1.0), sea) * far * 0.30 * pow(max(dot(look, sunWay), 0.0), 3.0) * (0.35 + 0.65 * gust + 0.4 * grain);
@@ -195,11 +210,13 @@ export function buildWheat(air, stalkList, {isFine = true, hasMirror = false} = 
   geometry.instanceCount = stalkList.length;
   const meshList = (hasMirror ? [1, -1] : [1]).map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, flip: {value: flip}}, side: THREE.DoubleSide,
-      vertexShader: `${NOISE} ${AIR} uniform float flip; attribute float aPart, aLevel; attribute vec3 aPlace; attribute vec2 aMore; varying vec3 vWorld, vNormal_, vSun; varying vec2 vAt; varying float vPart, vSeed, vSea, vLevel, vGrain;
+      vertexShader: `${NOISE} ${AIR} uniform float flip; attribute float aPart, aLevel; attribute vec3 aPlace; attribute vec2 aMore; varying vec3 vWorld, vNormal_, vSun; varying vec2 vAt; varying float vPart, vSeed, vSea, vLevel, vGrain, vGreen;
         void main() {
           float seed = aMore.y, high = aMore.x, u = position.x, v = position.y, number = position.z, turn = seed * 43.98, gust = gustAt(aPlace.xz), sea = seaAt(aPlace.xz), swell = swellAt(aPlace.xz);
           // the wind bends it in long fronts; under the shadow it rolls with the waves
-          vec2 lean = vec2(sin(turn), cos(turn)) * 0.10 * high + vec2(0.95, 0.30) * (0.04 + 0.20 * gust + 0.035 * wind * sin(time * 2.3 + seed * 40.0 + aPlace.x * 0.4)) * high * (1.0 - 0.6 * sea) + vec2(0.7, 0.5) * sea * 0.16 * high * cos(dot(aPlace.xz, vec2(0.23, 0.17)) + time * 1.2); high *= 1.0 - 0.10 * gust;
+          vec2 lean = vec2(sin(turn), cos(turn)) * 0.10 * high + vec2(0.95, 0.30) * (0.04 + 0.20 * gust + 0.035 * wind * sin(time * 2.3 + seed * 40.0 + aPlace.x * 0.4)) * high * (1.0 - 0.6 * sea) + vec2(0.7, 0.5) * sea * 0.16 * high * cos(dot(aPlace.xz, vec2(0.23, 0.17)) + time * 1.2); high *= 1.0 - 0.10 * gust; vGreen = greenAt(aPlace.xz);
+          // an eye that stands low in the field parts the stalks round it
+          high *= mix(smoothstep(2.6, 6.0, length(aPlace.xz - cameraPosition.xz)), 1.0, smoothstep(6.0, 9.0, cameraPosition.y));
           vec3 foot = aPlace, top = foot + vec3(lean.x, high, lean.y); top.y += sea * swell * 1.1; vec3 rise = normalize(vec3(lean.x * 1.6, high, lean.y * 1.6)), outward = normalize(vec3(lean.x + 0.3 * sin(turn), 0.0, lean.y + 0.3 * cos(turn))), axis = normalize(rise + outward * (0.35 + 0.5 * fract(seed * 7.0)) - vec3(0.0, 0.25, 0.0)); vec3 side = normalize(cross(axis, vec3(0.0, 1.0, 0.01))), over = cross(side, axis), n = over; vec3 p; float a = v * 3.14159, long_ = 0.74 + 0.22 * fract(seed * 13.0); vGrain = 0.0;
           if (aPart < 0.5) { p = mix(foot, top, u); p.xz -= lean * u * (1.0 - u); vec3 to = normalize(cross(rise, normalize(cameraPosition - p))); p += to * v * 0.020; n = normalize(cameraPosition - p) + to * v; }
           else if (aPart < 1.5) {
@@ -213,13 +230,14 @@ export function buildWheat(air, stalkList, {isFine = true, hasMirror = false} = 
           }
           vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = n; vAt = vec2(u, v); vPart = aPart; vSeed = seed; vSea = sea; vLevel = aLevel; vSun = sunAt(p); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
-      fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip; varying vec3 vWorld, vNormal_, vSun; varying vec2 vAt; varying float vPart, vSeed, vSea, vLevel, vGrain;
+      fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip; varying vec3 vWorld, vNormal_, vSun; varying vec2 vAt; varying float vPart, vSeed, vSea, vLevel, vGrain, vGreen;
         void main() {
           if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), view = normalize(cameraPosition * vec3(1.0, flip, 1.0) - at), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; vec3 own; float up = 1.0, thin = 0.5;
           if (vPart < 0.5) { up = vAt.x; own = mix(vec3(0.34, 0.31, 0.11), vec3(0.82, 0.64, 0.28), smoothstep(0.1, 0.9, up + 0.2 * (vSeed - 0.5))) * mix(0.35, 1.0, smoothstep(0.0, 0.75, up)); }
           else if (vPart < 1.5) { own = mix(vec3(0.90, 0.62, 0.21), vec3(0.42, 0.24, 0.06), max(smoothstep(0.62, 1.0, vGrain), smoothstep(0.10, 0.0, vGrain))) * (0.86 + 0.28 * vSeed); own = mix(own, vec3(0.66, 0.62, 0.26), 0.35 * step(0.8, fract(vSeed * 17.0))); thin = 0.35; }
           else if (vPart < 2.5) { own = mix(vec3(0.86, 0.68, 0.32), vec3(0.98, 0.86, 0.56), vAt.x); thin = 0.9; }
           else { up = 0.55; own = mix(vec3(0.46, 0.43, 0.16), vec3(0.78, 0.62, 0.28), fract(vSeed * 5.0)) * 0.80; }
+          own = mix(own, dot(own, vec3(0.40, 0.45, 0.15)) * vec3(0.32, 0.72, 0.16), vGreen);
           // deep among the stalks little sun arrives; an ear that stands against the sun glows
           float clear_ = mix(0.34, 1.0, smoothstep(${(WHEAT * 0.45).toFixed(2)}, ${(WHEAT * 1.02).toFixed(2)}, at.y + 0.4 * vSeed)); own = mix(own, seaColour(at.xz, up), vSea * 0.94) * mix(clear_, 1.0, 0.5 * vSea); vec3 colour = lightIt(own, n, vSun) + own * vSun * thin * (0.20 + 2.6 * pow(max(dot(-view, sunWay), 0.0), 2.0)) * smoothstep(0.2, 0.9, up);
           colour += mix(vec3(1.0, 0.72, 0.28), vec3(0.45, 0.95, 1.0), vSea) * vLevel * (vPart > 0.5 && vPart < 2.5 ? 1.5 : 0.25); gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
