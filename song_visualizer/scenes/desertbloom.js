@@ -46,9 +46,10 @@ const MOVE_DICT = {
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
 };
 
-// The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.3, 7.6, "h3-crack", {colour: [1.0, 0.42, 0.12], much: 0.55}], [17.6, 20.9, "h3-stream"], [42.0, 45.0, "h3-seed"], [48.6, 51.9, "h3-violet"], [76.0, 79.2, "h3-gold"], [81.6, 84.8, "h3-hands"],
-                   [102.3, 105.8, "h3-dew"], [105.3, 109.0, "h3-rings"], [122.2, 125.4, "h3-face"], [147.6, 151.0, "h3-feet"]];
+// The filmed close views: from, to, the clip, and the air of the hour it stands in. Each dissolves in and out like smoke
+const DUST = {colour: [1.0, 0.42, 0.12], much: 0.55}, DUSK = {colour: [0.34, 0.10, 0.62], light: [1.0, 0.42, 0.30], much: 0.55, spared: 0.9};
+const FILM_LIST = [[4.3, 7.6, "h3-crack", DUST], [17.6, 20.9, "h3-stream"], [42.0, 45.0, "h3-seed"], [48.6, 51.9, "h3-violet"], [76.0, 79.2, "h3-gold", {...DUSK, much: 0.4}], [81.6, 84.8, "h3-hands", DUSK],
+                   [102.3, 105.8, "h3-dew", {...DUSK, much: 0.4}], [105.3, 109.0, "h3-rings", {...DUSK, much: 0.35}], [122.2, 125.4, "h3-face", {...DUSK, much: 0.3}], [147.6, 151.0, "h3-feet"]];
 
 const DANCERS = 9, SPOKES = 8, TALL = 7.5;
 
