@@ -31,8 +31,8 @@ const SHOT_DICT = {
   // she has come in, hangs over her knees and pushes herself up
   bent: showOnce("h3-breathe", 0.1, 4.7, {shake: 0.001}),
   jumping: showFront("h3-jump", {isTopHeld: true, dust: 0.5, play: {path: [[0, 0.1], [9, 4.6]], paces: [0.5, 1]}, viewList: [{rest: [0.5, 1, 1.02], push: 0.05}, {rest: [0.5, 1, 1.3], push: 0.07}], tall: [{rest: [0.5, 1, 1], push: 0.04}, {rest: [0.5, 1, 1.12], push: 0.05}]}),
-  // her run gets slow, and the camera flies all the way round her
-  circle: showOnce("h3-circle", 0.1, 4.7, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
+  // her run gets slow, and the camera flies all the way round her; later than 4.4 s letters stand on her back
+  circle: showOnce("h3-circle", 0.1, 4.4, {isSoft: false,isTopHeld: true, shake: 0.001, viewList: [{rest: [0.5, 1, 1], push: 0.02}], tall: [{rest: [0.5, 1, 1], push: 0}]}),
   facealive: showFace("h3-face"),
   facerage: showStare("h3-face"),
   roaring: showRoar("h3-shout", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
