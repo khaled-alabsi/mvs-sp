@@ -5,6 +5,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildLivingPlants} from "../kit/living-plants.js";
 import {buildFlowers} from "../kit/mosslight-flowers.js";
 import {HAND_DICT} from "../kit/mosslight-hands.js";
 import {buildFerns, buildLamps, buildMushrooms, buildShadowTree} from "../kit/mosslight-plants.js";
@@ -47,7 +48,16 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[5.2, 8.6, "h3-fern"], [19.4, 22.6, "h3-moss"], [43.4, 46.8, "h3-hand"], [61.4, 64.8, "h3-root"], [88.6, 91.6, "h3-bark"], [109.6, 112.8, "h3-face"], [134.6, 138.2, "h3-seedling"], [141.4, 145.0, "h3-mushroom"], [156.6, 159.8, "h3-feet"]];
+const FILM_LIST = [[5.2, 8.6, "h3-fern"], [19.4, 22.6, "h3-mushroom"], [26.6, 30.0, "h3-moss"], [33.0, 38.0, "h3-blink"], [43.4, 46.8, "h3-hand"], [61.4, 64.8, "h3-root"], [72.4, 75.6, "h3-seedling"], [88.6, 91.6, "h3-bark"], [109.6, 112.8, "h3-face"],
+  [137.4, 141.4, "h3-hushfern"], [143.0, 146.8, "h3-waitstone"], [148.6, 152.8, "h3-notalone"], [156.6, 159.8, "h3-feet"]];
+
+// The plants that are alive stand on the bank behind her, one to each side and a third further back, and come out of the ground at the words that speak of them.
+// `aside` is how far from the middle, first in a wide picture, then in a tall one
+const LIVING_LIST = [
+  {clip: "h3-alone-fern", aside: [-11.2, -6.8], z: -11.5, high: 14.5, long: 8, phase: 0.1, comes: 25.5},
+  {clip: "h3-alone-lamps", aside: [12.0, 7.2], z: -11.0, high: 13.0, long: 7, phase: 0.45, comes: 34.0},
+  {clip: "h3-alone-cup", aside: [-19.0, -12.0], z: -8.0, high: 11.0, long: 9, phase: 0.7, comes: 76.0},
+];
 
 const DANCERS = 13, TALL = 7.5, HANGING = 170, SPIRAL = 96;
 
@@ -111,7 +121,7 @@ export async function buildMosslight({renderer, song, study = null}) {
   const addAround = (list, most, first, room, findSpot) => {
     for (let number = 0; number < 900 && list.length < most; number += 1) {
       const {x, z, ...more} = findSpot(number + first);
-      if (Math.hypot(x, z) < 15.2 || !isFree(x, z, 0.8) || list.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
+      if (Math.hypot(x, z) < 15.2 || !isFree(x, z, 0.8) || LIVING_LIST.some((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) < 4.2) || list.some((one) => Math.hypot(one.x - x, one.z - z) < room)) continue;
       list.push({x, y: floorAt(x, z) - 0.1, z, seed: hash(number + first + 5), tone: hash(number + first + 6), ...more});
     }
   };
@@ -138,10 +148,14 @@ export async function buildMosslight({renderer, song, study = null}) {
   scene.add(buildDome(air), ...trunks.meshList, buildFloor(air), pool.mesh, ...log.meshList, ...ferns.meshList, ...mushrooms.meshList, ...lamps.meshList, ...tree.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
-    reach: 13.5, tall: TALL, isGroundOpen: true, ringColours: [[0.80, 1.0, 0.62], [0.24, 0.62, 0.46]], seamColour: [0.42, 0.66, 0.36], sparkColour: [0.80, 1.0, 0.45], rim: 0.6, lights: (beat) => {
-      const around = air.mistColour.value, gap = air.gapColour.value, warm = 0.4 + 0.6 * air.alive.value;
-      return {left: [around.r * 1.6 + 0.06, around.g * 1.7 + 0.08, around.b * 1.7 + 0.08], right: [(0.62 + beat * 0.2) * warm, (0.95 + beat * 0.25) * warm, 0.50 * warm], top: [gap.r * 0.8 + 0.08, gap.g * 0.8 + 0.10, gap.b * 0.8 + 0.10]};
-    }});
+    reach: 13.5, tall: TALL, isGroundOpen: true, ringColours: [[0.80, 1.0, 0.62], [0.24, 0.62, 0.46]], seamColour: [0.42, 0.66, 0.36], sparkColour: [0.80, 1.0, 0.45], rim: 0.6, lights: findLights});
+  const living = buildLivingPlants(scene, dances, LIVING_LIST.map(({aside, z, ...plant}) => ({...plant, x: aside[isTall ? 1 : 0], y: floorAt(aside[isTall ? 1 : 0], z) - 0.15, z, goes: AT.last})));
+
+  // The colours that fall on her and on the living plants from the left, the right and above
+  function findLights(beat) {
+    const around = air.mistColour.value, gap = air.gapColour.value, warm = 0.4 + 0.6 * air.alive.value;
+    return {left: [around.r * 1.6 + 0.06, around.g * 1.7 + 0.08, around.b * 1.7 + 0.08], right: [(0.62 + beat * 0.2) * warm, (0.95 + beat * 0.25) * warm, 0.50 * warm], top: [gap.r * 0.8 + 0.08, gap.g * 0.8 + 0.10, gap.b * 0.8 + 0.10]};
+  }
   let facts = {};
 
   // ---------- the camera ----------
@@ -233,7 +247,10 @@ export async function buildMosslight({renderer, song, study = null}) {
     const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
     facts = {view: "wood", films: covers};
     dreamStage.answerWater(t, {strength: t < 8 ? 0.15 : t >= AT.last + 3 && t < AT.out ? 0.25 : 0.5});
+    living.hide();
     if (covers > 0.985 || t < 8 || study === "wood") return;
+    // in the hush they shine a little by themselves, for hardly a lamp burns there; from high above they would look flat
+    if (t < AT.high || t >= AT.shadow) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.72 + 0.28 * air.alive.value, rim: 0.4});
     const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
     if (t < AT.deep) { facts.view = "first"; dance("arms", 8, {body: mix(0.2, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
     else if (t < AT.chorus1) { facts.view = "deep"; dance("near", AT.deep); }
