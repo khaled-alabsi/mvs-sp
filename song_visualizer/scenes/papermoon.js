@@ -151,8 +151,9 @@ export async function buildPapermoon({renderer, song, study = null}) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
     const back = shot.back ? shot.back + (isTall ? 0 : 0.2) : 1;
     if (shot.from === AT.wheel) {
-      const up = smooth(0, 0.38, share), way = -0.3 + share * 0.9, far = mix(18, 13, up) * (isTall ? 1.1 : 1), high = mix(4, 64, up) * (isTall ? 1.2 : 1);
-      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0, up), 0), fov: 54};
+      const up = smooth(0, 0.34, share), way = -0.3 + share * 0.9, far = mix(18, 50, smooth(0.08, 0.42, share)) * (isTall ? 1.1 : 1), high = mix(4, 44, up) * (isTall ? 1.12 : 1);
+      // it rises over the trees first, then goes back, and no steeper than this: she is filmed from the front, and from straight above she would look pressed flat
+      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 1, up), 0), fov: mix(54, 46, up)};
     }
     if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
     if (shot.turn) {
