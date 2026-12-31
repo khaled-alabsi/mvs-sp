@@ -127,7 +127,14 @@ export async function buildIcebloom({renderer, song, study = null}) {
     flowerList.push({x, y: snowAt(x, z) - 0.12, z, size: wide, turn: hash(number + 80) * TURN, seed: hash(number + 61), far});
   }
   const flowers = buildFlowers(air, flowerList);
-  const icicles = buildIcicles(air, Array.from({length: PITCHES}, (_, number) => { const at = arch.underAt(0.155 + 0.69 * number / 63); return {x: at.x, y: at.y, z: at.z + (hash(number + 9) - 0.5) * 0.7, long: 1.7 + 2.6 * hash(number + 5) ** 1.3, wide: 0.20 + 0.14 * hash(number + 6), seed: hash(number + 3)}; }));
+  // the first 64 sound, one for each pitch; the others hang round them in bunches. `muchAt`: two long curtains with short ice between them, since an even row looks like teeth
+  const muchAt = (share) => 0.16 + 0.95 * Math.exp(-(((share - 0.27) / 0.085) ** 2)) + 0.80 * Math.exp(-(((share - 0.72) / 0.11) ** 2)) + 0.35 * Math.exp(-(((share - 0.50) / 0.03) ** 2));
+  const icicleList = Array.from({length: 330}, (_, number) => {
+    const isLoud = number < PITCHES, near = 0.10 + 0.80 * (isLoud ? (number + 0.9 * (hash(number + 11) - 0.5)) / 63 : hash(number * 3 + 400)), share = Math.min(0.90, Math.max(0.10, near + 0.018 * Math.sin(near * 47))), much = muchAt(share), one = hash(number + 5);
+    const long = isLoud ? 1.1 + much * (1.6 + 4.6 * one ** 1.6) : 0.7 + much * (0.5 + 3.0 * one ** 2.4), wide = (isLoud ? 0.11 : 0.05) + long * (0.030 + 0.018 * hash(number + 6)), at = arch.hangAt(share, 0.9 * (hash(number + 9) - 0.5), 0.2 + 1.6 * wide);
+    return {x: at.x, y: at.y, z: at.z, long, wide, seed: hash(number + 3)};
+  });
+  const icicles = buildIcicles(air, icicleList);
   scene.add(buildSky(air), ...fall.meshList, buildSnow(air), ice.mesh, ...arch.meshList, ...icicles.meshList, ...flowers.meshList, ...plantList.flatMap(({meshList}) => meshList), ...quills.meshList, motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
@@ -174,7 +181,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
     quills.grow.value = t < AT.feathers - 0.5 ? 0 : stepAt(t, AT.feathers - 0.5, AT.feathers + 9);
     quills.gone.value = smooth(AT.chorus2 - 3.5, AT.chorus2 - 0.5, t);
     for (const mesh of quills.meshList) mesh.visible = quills.grow.value > 0 && quills.gone.value < 1;
-    icicles.set((number) => song.bandAt(t, number / 63) * smooth(2, 8, t));
+    icicles.set((number) => number < PITCHES ? song.bandAt(t, number / 63) * smooth(2, 8, t) : 0);
     plantLight.bloom.value = t;
     plantLight.lit.value = 1 - 0.7 * smooth(AT.out - 1, AT.out + 4, t);
     for (const {setLevels, pitchList} of plantList) setLevels(pitchList.map((pitch) => song.bandAt(t, pitch)));

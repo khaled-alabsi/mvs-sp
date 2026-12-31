@@ -69,14 +69,17 @@ export function buildFlowers(air, flowerList) {
 }
 
 // ---------- the arch of ice ----------
-// A bridge of old ice with snow on its back, from which the icicles hang. Returns {meshList, underAt(share)}: the place under it, 0 left foot to 1 right foot
+// A bridge of old ice with snow on its back, from which the icicles hang. Returns {meshList, hangAt(share, side, deep)}: a place `deep` under its skin, `share` 0 left foot to 1 right foot, `side` 0 right under it, above 0 towards the front, in radians
 export function buildArch(air) {
   const WIDE = 1.35, curve = new THREE.CatmullRomCurve3([[-26, -1, -11], [-23.5, 8, -14.5], [-15, 14.6, -18.5], [0, 17.2, -20.5], [15, 14.9, -18.5], [23.5, 8.4, -14.5], [26, -1, -11]].map((one) => new THREE.Vector3(...one)));
   const meshList = buildBoth(air, new THREE.TubeGeometry(curve, 260, WIDE, 40, false), {
     vertexShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float lump(vec3 p) { return sin(p.x * 0.31 + p.y * 0.2) * 0.42 + sin(p.x * 0.77 + p.z * 1.3 + 2.0) * 0.17 + sin(p.x * 1.9 - p.z * 1.7) * 0.07 + sin(p.y * 3.1 + p.x * 0.7) * 0.06; }
-      void main() { float thick = lump(position) + 0.35 * max(normal.y, 0.0) + 0.55 * exp(-max(position.y, 0.0) * 0.35); vWorld = position + normal * thick; vWorld.y *= flip; vNormal_ = normal * vec3(1.0, flip, 1.0); vAt = uv * vec2(62.0, 8.5); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+      // under it the ice has run down and frozen in lobes, on its back the snow lies in drifts
+      float drops(vec3 p) { float one = 0.5 + 0.5 * sin(p.x * 1.7 + 1.3 * sin(p.x * 0.6)), two = 0.5 + 0.5 * sin(p.x * 4.3 + p.z * 3.0 + 2.0 * sin(p.x * 0.9)); return 0.75 * one * one + 0.35 * two * two; }
+      float drifts(vec3 p) { return 0.55 + 0.45 * sin(p.x * 0.55 + 1.0) + 0.20 * sin(p.x * 1.6 + p.z * 0.8); }
+      void main() { float thick = lump(position) + drops(position) * max(-normal.y, 0.0) * smoothstep(3.0, 9.0, position.y) + drifts(position) * max(normal.y, 0.0) + 0.55 * exp(-max(position.y, 0.0) * 0.35); vWorld = position + normal * thick; vWorld.y *= flip; vNormal_ = normal * vec3(1.0, flip, 1.0); vAt = uv * vec2(62.0, 8.5); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
     fragmentShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt;
       void main() {
         vec3 view = normalize(cameraPosition - vWorld); float run = fbm2(vWorld.xy * vec2(1.1, 0.35)), fine = fbm2(vWorld.xy * vec2(4.0, 1.1) + vWorld.z); vec3 n = lean(normalize(vNormal_), vWorld, run * 0.30 + fine * 0.12), back = reflect(-view, n); float snow = smoothstep(0.30, 0.55, n.y * flip + (run - 0.5) * 0.5), edge = pow(1.0 - max(dot(n, view), 0.0), 3.0);
@@ -84,7 +87,18 @@ export function buildArch(air) {
         gl_FragColor = vec4(intoAir(mix(ice, lightIt(vec3(0.88, 0.93, 1.0), n, vWorld), snow), vWorld), 1.0);
       }`});
 
-  return {meshList, underAt: (share) => curve.getPointAt(share).add(new THREE.Vector3(0, -WIDE * 0.72, 0.25))};
+  // The same swelling as in the vertex shader above, so that an icicle grows out of the ice itself and not out of the air before it
+  const lumpAt = (p) => Math.sin(p.x * 0.31 + p.y * 0.2) * 0.42 + Math.sin(p.x * 0.77 + p.z * 1.3 + 2.0) * 0.17 + Math.sin(p.x * 1.9 - p.z * 1.7) * 0.07 + Math.sin(p.y * 3.1 + p.x * 0.7) * 0.06;
+  const dropsAt = (p) => { const one = 0.5 + 0.5 * Math.sin(p.x * 1.7 + 1.3 * Math.sin(p.x * 0.6)), two = 0.5 + 0.5 * Math.sin(p.x * 4.3 + p.z * 3.0 + 2.0 * Math.sin(p.x * 0.9)); return 0.75 * one * one + 0.35 * two * two; };
+  const hangAt = (share, side, deep) => {
+    const ahead = curve.getTangentAt(share), front = new THREE.Vector3().crossVectors(ahead, new THREE.Vector3(0, 1, 0)).normalize(), below = new THREE.Vector3().crossVectors(ahead, front).normalize();
+    if (below.y > 0) below.negate();
+    if (front.z < 0) front.negate();
+    const normal = below.multiplyScalar(Math.cos(side)).addScaledVector(front, Math.sin(side)), spot = curve.getPointAt(share).addScaledVector(normal, WIDE), high = THREE.MathUtils.smoothstep(spot.y, 3, 9);
+    return spot.clone().addScaledVector(normal, lumpAt(spot) + dropsAt(spot) * Math.max(-normal.y, 0) * high + 0.55 * Math.exp(-Math.max(spot.y, 0) * 0.35) - deep);
+  };
+
+  return {meshList, hangAt};
 }
 
 // ---------- icicles ----------
@@ -102,16 +116,18 @@ export function buildIcicles(air, icicleList) {
   const meshList = buildBoth(air, geometry, {
     vertexShader: `attribute vec4 aPlace; attribute vec2 aOwn; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vLevel, vSeed;
       void main() {
-        float way = position.x, u = position.y, long_ = aPlace.w * (0.72 + 0.55 * aLevel), wide = aOwn.x * pow(max(1.0 - u, 0.0), 0.72) * (1.0 + 0.10 * sin(u * long_ * 11.0 + aOwn.y * 9.0) + 0.06 * sin(u * long_ * 23.0)) + 0.02 * step(u, 0.99);
-        vWorld = aPlace.xyz + vec3(sin(way) * wide, -u * long_, cos(way) * wide * 0.85); vWorld.y *= flip; vNormal_ = normalize(vec3(sin(way), (-0.12 + 0.35 * cos(u * long_ * 11.0 + aOwn.y * 9.0)) * flip, cos(way))); vAt = vec2(way, u * long_); vLevel = aLevel; vSeed = aOwn.y;
+        float way = position.x, u = position.y, long_ = aPlace.w * (0.72 + 0.55 * aLevel), wide = aOwn.x * pow(max(1.0 - u, 0.0), 0.72) * (1.0 + 0.06 * sin(u * long_ * 7.0 + aOwn.y * 9.0) + 0.04 * sin(u * long_ * 17.0 + aOwn.y * 40.0)) * (1.0 + 0.9 * exp(-u * long_ * 1.6)) * smoothstep(0.0, 0.012, u) + 0.02 * step(u, 0.99) * step(0.001, u);
+        vWorld = aPlace.xyz + vec3(sin(way) * wide, -u * long_, cos(way) * wide * 0.85); vWorld.y *= flip; vNormal_ = normalize(vec3(sin(way), (-0.12 + 0.18 * cos(u * long_ * 7.0 + aOwn.y * 9.0)) * flip, cos(way))); vAt = vec2(way, u * long_); vLevel = aLevel; vSeed = aOwn.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
     fragmentShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vLevel, vSeed;
       void main() {
         vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vWorld), back = reflect(-view, n); float face = max(dot(n, view), 0.0), bubble = smoothstep(0.78, 0.94, noise2(vec2(vAt.x * 2.0, vAt.y * 5.0) + vSeed * 30.0));
-        vec3 colour = lightIt(mix(vec3(0.26, 0.48, 0.64), vec3(0.88, 0.95, 1.0), 0.30 + 0.5 * bubble), n, vWorld) + airAt(back, 0.0) * (0.15 + 0.75 * pow(1.0 - face, 2.5)) + (skyLow + sunColour * sun) * pow(max(dot(back, normalize(vec3(0.3, 0.6, 0.6))), 0.0), 40.0);
+        // clear ice: the air behind it shines through its middle, milky threads run down in it, and only its edges are bright
+        float thread = smoothstep(0.55, 0.95, noise2(vec2(vAt.x * 5.0, vAt.y * 0.8) + vSeed * 50.0)), rim = pow(1.0 - face, 2.5);
+        vec3 colour = lightIt(mix(vec3(0.10, 0.26, 0.42), vec3(0.72, 0.86, 0.96), clamp(0.08 + 0.35 * bubble + 0.30 * thread + 0.35 * rim + 0.45 * exp(-vAt.y * 2.2), 0.0, 1.0)), n, vWorld) * 0.75 + airAt(refract(-view, n, 0.76), 0.0) * 0.45 * face + airAt(back, 0.0) * (0.15 + 0.95 * rim) + (skyLow + sunColour * sun) * pow(max(dot(back, normalize(vec3(0.3, 0.6, 0.6))), 0.0), 40.0);
         // it glows from inside while its pitch sounds
-        colour += mix(warmColour, vec3(1.0, 0.92, 0.74), vLevel) * vLevel * vLevel * (0.25 + 1.25 * face * face) * (0.8 + 0.5 * bubble) * glow;
+        colour += mix(warmColour, vec3(1.0, 0.72, 0.34), vLevel) * vLevel * vLevel * (0.04 + 1.3 * face * face * face) * (0.7 + 0.6 * bubble) * (0.35 + 0.65 * smoothstep(0.3, 2.2, vAt.y)) * glow;
         gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
       }`});
 
