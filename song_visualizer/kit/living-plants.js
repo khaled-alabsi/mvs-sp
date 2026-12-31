@@ -3,7 +3,8 @@ import {buildDancer} from "./dancing-dancer.js";
 import {clamp, mix, smooth} from "./song.js";
 
 const REST = 0.18;          // the share of a way in which a plant rests at each end of its move, before it goes back
-const NEVER = 1e6;          // a second no song reaches; not Infinity, of which a share cannot be computed
+const FOOT = 0.04;          // the share of a clip's frame that goes into the ground
+const NEVER = 1e6;         // a second no song reaches; not Infinity, of which a share cannot be computed
 
 // The second of the clip at the time `t`: to and fro between `from` and `to`, one way in `long` seconds, slow at both ends
 export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) {
@@ -14,15 +15,16 @@ export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) 
 // A scene's list of living plants as spots for buildLivingPlants: `aside` of each is how far from the middle it stands, first in a wide picture, then in a tall one,
 // and `groundAt(x, z)` gives the height of the ground there. The foot of a plant goes a little into the ground.
 // `moved`: [{from, to, aside}] gives it another place for one shot in which it would stand behind the dancer; both seconds lie on a change of picture, or one sees it jump
-export function placeLivingPlants(plantList, {isTall, groundAt}) {
-  const findPlace = (aside, z) => { const x = aside[isTall ? 1 : 0]; return {x, y: groundAt(x, z) - 0.15}; };
-  return plantList.map(({aside, z, moved = [], ...plant}) => ({...plant, ...findPlace(aside, z), z, moved: moved.map(({from, to, aside: other}) => ({from, to, ...findPlace(other, z)}))}));
+// `water`: the height of a pool before the plants. No part of a clip goes below it, or its lowest strip would be seen again through the water before the bank
+export function placeLivingPlants(plantList, {isTall, groundAt, water = -Infinity}) {
+  const findPlace = ({high, foot = FOOT}, aside, z) => { const x = aside[isTall ? 1 : 0], y = groundAt(x, z) - 0.15; return {x, y, foot: Math.max(0, Math.min(foot, (y - water) / high))}; };
+  return plantList.map(({aside, z, moved = [], ...plant}) => ({...plant, ...findPlace(plant, aside, z), z, moved: moved.map(({from, to, aside: other}) => ({from, to, ...findPlace(plant, other, z)}))}));
 }
 
 // The spot at the time `t`, with the place it takes for the shot that runs then
 function findSpot({moved = [], ...spot}, t) {
   const other = moved.find(({from, to}) => t >= from && t < to);
-  return other ? {...spot, x: other.x, y: other.y} : spot;
+  return other ? {...spot, x: other.x, y: other.y, foot: other.foot} : spot;
 }
 
 // `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
@@ -40,7 +42,7 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
       if (globalThis.watchPlants) globalThis.watchPlants(eye, spotList.filter(({comes = -1, goes = NEVER}) => t > comes + 2 && t < goes - 1).map((spot) => { const {clip, x, z, high} = findSpot(spot, t); return {clip, x, z, high}; }));
       const byDistance = plantList.map(({spot, picture}) => ({spot: findSpot(spot, t), picture})).toSorted((one, two) => Math.hypot(two.spot.x - eye.x, two.spot.z - eye.z) - Math.hypot(one.spot.x - eye.x, one.spot.z - eye.z));
       byDistance.forEach(({spot, picture}, place) => {
-        const {clip, x, y = 0, z, high, foot = 0.04, isTurned = false, comes = -1, goes = NEVER} = spot;
+        const {clip, x, y = 0, z, high, foot = FOOT, isTurned = false, comes = -1, goes = NEVER} = spot;
         const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));
         if (grown < 0.004) { picture.hide(); return; }
         picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, mirror: spot.mirror ?? 0,

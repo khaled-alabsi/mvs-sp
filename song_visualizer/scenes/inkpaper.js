@@ -41,7 +41,7 @@ const FILM_LIST = [[12.6, 15.9, "h3-brush"], [33.0, 36.4, "h3-drop"], [41.0, 44.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
   {clip: "h3-alone-brush", aside: [10.6, 6.8], z: -10.5, high: 14, long: 8, phase: 0.2},
-  {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6},
+  {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.5, -13.6]}, {from: AT.last, to: AT.gold, aside: [-7.8, -10.0]}]},
 ].flatMap((plant, number) => [{...plant, comes: AT.chorus1 + 1 + number * 2.5, goes: AT.breath + 0.6}, {...plant, comes: AT.solo + 1.5 + number * 2}]);
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;

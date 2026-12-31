@@ -151,7 +151,7 @@ export async function buildMosslight({renderer, song, study = null}) {
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 13.5, tall: TALL, isGroundOpen: true, ringColours: [[0.80, 1.0, 0.62], [0.24, 0.62, 0.46]], seamColour: [0.42, 0.66, 0.36], sparkColour: [0.80, 1.0, 0.45], rim: 0.32, lights: findLights});
-  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: floorAt}));
+  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: floorAt, water: 0}));
 
   // The colours that fall on her and on the living plants from the left, the right and above
   function findLights(beat) {

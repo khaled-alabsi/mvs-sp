@@ -46,8 +46,8 @@ const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2
 
 // The plants that are alive stand in the meadow behind her, between the windows. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-beads", aside: [13.6, 6.2], z: -11.4, high: 13, long: 8, phase: 0.3, comes: 15.5},
-  {clip: "h3-alone-wings", aside: [-13.4, -6.2], z: -11.8, high: 14.5, long: 9, phase: 0.7, comes: 42.4},
+  {clip: "h3-alone-beads", aside: [13.6, 6.2], z: -11.4, high: 13, long: 8, phase: 0.3, comes: 15.5, moved: [{from: AT.solo, to: AT.wheel, aside: [13.6, 12.4]}, {from: AT.last, to: AT.silk, aside: [13.6, 8.4]}]},
+  {clip: "h3-alone-wings", aside: [-13.4, -6.2], z: -11.8, high: 14.5, long: 9, phase: 0.7, comes: 42.4, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.4, -12.0]}, {from: AT.last, to: AT.silk, aside: [-13.4, -9.4]}]},
 ];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;

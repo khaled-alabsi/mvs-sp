@@ -53,7 +53,7 @@ const FILM_LIST = [[4.6, 8.0, "h3-bud"], [26.2, 30.0, "h3-meadow"], [33.6, 36.9,
 
 // The plants that are alive stand on the grass behind the pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24},
+  {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24, moved: [{from: AT.three, to: AT.wheel, aside: [-11.0, -7.4]}]},
   {clip: "h3-alone-parasol", aside: [9.8, 7.8], z: -9.4, high: 13.5, long: 9, phase: 0.45, comes: 45},
   {clip: "h3-alone-choir", aside: [19.0, 12.5], z: -12.5, high: 11.5, long: 5.4, phase: 0.7, comes: 51},
 ];
