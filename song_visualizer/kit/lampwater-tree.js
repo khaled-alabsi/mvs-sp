@@ -57,7 +57,7 @@ function growTree(seed, {reach = 12, crown = 8.5, boughs = 7}) {
   return {boughList, spotList};
 }
 
-function buildWoodGeometry(boughList) {
+export function buildWoodGeometry(boughList) {
   const spot = [], out = [], more = [], list = [], up = new THREE.Vector3();
   for (const {pointList, level, seed} of boughList) {
     const sides = [40, 20, 10, 6][level], start = spot.length / 3, first = new THREE.Vector3(), second = new THREE.Vector3(), way = new THREE.Vector3();

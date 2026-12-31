@@ -117,7 +117,7 @@ export function buildHill(air) {
     vertexShader: "varying vec3 vWorld, vNormal_; void main() { vWorld = position; vNormal_ = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
     fragmentShader: `${NOISE} ${AIR} ${THROUGH_POOL} varying vec3 vWorld, vNormal_;
       void main() {
-        vec2 p = vWorld.xz; float far = length(p), shore = far - edgeAt(atan(p.x, p.y)); if (shore < 0.0 || isInPool(vWorld)) discard;        // the far side of the hill lies lower than the water and would show through it
+        vec2 p = vWorld.xz; float far = length(p), shore = far - edgeAt(atan(p.x, p.y)); if (shore < 0.0 || isInPool(vWorld)) discard;      // the far side of the hill lies lower than the water and would show through it
         // grass seen from afar: strokes that lean with the wind, lighter where it bends
         float wind = noise2(p * 0.12 + vec2(time * 0.25, 0.0)), stroke = noise2(vec2(p.x * 9.0 + wind * 2.0, p.y * 2.4)) * 0.6 + 0.4 * noise2(p * 14.0), patch_ = fbm2(p * 0.18);
         vec3 grass = mix(vec3(0.050, 0.085, 0.050), vec3(0.27, 0.37, 0.18), stroke * (0.45 + 0.55 * patch_) + 0.18 * (wind - 0.5)), stone = vec3(0.20, 0.19, 0.18) * (0.6 + 0.6 * noise2(p * 7.0));

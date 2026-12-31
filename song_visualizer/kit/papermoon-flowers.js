@@ -62,7 +62,7 @@ const KIND_DICT = {
         if (kind > 4.5) return mix(top, foot, u) + (normalize(cross(axis, vec3(0.0, 1.0, 0.01))) * cos(a) + axis.yzx * sin(a)) * 0.005 * (1.0 + 0.6 * u);
         vec3 first = normalize(cross(axis, vec3(0.0, 1.0, 0.01))), second = cross(axis, first); float angle = petal / 6.0 * 6.283 + 0.5236; vec3 way = first * cos(angle) + second * sin(angle), side = cross(axis, way);
         if (kind < 2.5) {
-          float lean = mix(0.04, 0.42 + 0.15 * own, ripe), bend = mix(0.05, 2.25 + 0.65 * own, ripe * ripe) * mix(1.0, 0.55 + 0.75 * u, ripe); vec2 at = arc(lean, bend, u) * mix(1.00, 1.30, own); float t = lean + bend * u; vec3 inner = axis * sin(t) - way * cos(t);
+          float lean = mix(0.04, 0.42 + 0.15 * own, ripe), bend = mix(0.05, 1.45 + 0.75 * own, ripe * ripe) * mix(1.0, 0.40 + 0.85 * u, ripe); vec2 at = arc(lean, bend, u) * mix(1.05, 1.45, own); float t = lean + bend * u; vec3 inner = axis * sin(t) - way * cos(t);
           float wide = 0.060 * leafWidth(u, 0.35, 0.40) * 1.45, ripple = 0.020 * sin(u * 34.0 + own * 9.0 + v * 1.2) * abs(v) * ripe * smoothstep(0.05, 0.3, u);
           return foot + (axis * at.x + way * at.y + side * v * wide + inner * (ripple + 0.35 * v * v * wide)) * big;
         }
@@ -138,14 +138,15 @@ const KIND_DICT = {
       if (vPart.x < 0.5) own = mix(vec3(0.26, 0.24, 0.17), vec3(0.42, 0.41, 0.32), noise2(vec2(v * 40.0, u * 26.0)));
       else if (vPart.x < 1.5) {
         // cream inside, a flush of violet that climbs in fine lines from the foot of the outer side
-        float line = 0.5 + 0.5 * sin(v * 26.0 + 2.0 * noise2(vec2(v * 4.0, u * 3.0))), flush = smoothstep(0.80 + 0.12 * line, 0.0, u) * (isBack ? 0.20 : 1.0); vec3 cream = vec3(0.98, 0.95, 0.88);
+        float line = mix(0.5, 0.5 + 0.5 * sin(v * 26.0 + 2.0 * noise2(vec2(v * 4.0, u * 3.0))), 0.12 + 0.55 * near_ * near_), flush = smoothstep(0.80 + 0.12 * line, 0.0, u) * (isBack ? 0.20 : 1.0); vec3 cream = vec3(0.98, 0.95, 0.88);
         own = mix(cream, tone, flush * (0.55 + 0.30 * line)) * (1.0 - 0.06 * line * near_); own *= 0.80; thin = 0.55; gloss = 0.25; shine = own * inside * (0.12 + 0.40 * exp(-u * 2.2));
+        own *= mix(0.42, 1.0, smoothstep(0.0, 0.75, u)) * (isBack ? 0.72 : 1.0);          // deep in the cup and at its foot it is darker
       } else { own = mix(vec3(0.45, 0.52, 0.24), vec3(0.86, 0.70, 0.36), step(0.35, u) * noise2(vec2(v * 16.0, u * 22.0))); shine = own * inside * 0.45; }`},
 };
 
 // The light of the hill: blue from the sky, warm from the paper moons, and what of it goes through a thin petal
 const HILL = {code: `${NOISE} ${AIR} ${THROUGH_POOL}`, order: -5, hide: "if (isInPool(vWorld) != (flip < 0.0)) discard;", colour: `
-  vec3 at = vWorld * vec3(1.0, flip, 1.0), up_ = n * vec3(1.0, flip, 1.0); float high = 0.75 + 0.45 * smoothstep(0.5, 6.0, at.y);
+  vec3 at = vWorld * vec3(1.0, flip, 1.0), up_ = n * vec3(1.0, flip, 1.0); float high = 0.75 + 0.45 * smoothstep(0.5, 6.0, at.y); own *= 1.0 - 0.62 * dawn;                 // pale petals would burn out in the morning sun
   vec3 colour = lightIt(own * 1.25, up_, at, high) + lightIt(own, -up_, at, high) * thin * 0.7 + own * (skyLow * 0.30 + warmColour * 0.05 * glow) + shine;
   colour += gloss * mix(skyLow, warmColour, 0.35) * pow(max(dot(n, normalize(view + vec3(0.0, flip, 0.0))), 0.0), 34.0) * 0.55;`};
 

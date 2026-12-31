@@ -6,7 +6,7 @@ import {buildRandom} from "./song.js";
 const TAU = Math.PI * 2;
 
 // Upright, and upside down under the water. A mirror image is drawn before the real world and only where the pool is
-function buildBoth(air, geometry, {vertexShader, fragmentShader, uniforms = {}}) {
+export function buildBoth(air, geometry, {vertexShader, fragmentShader, uniforms = {}}) {
   return [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...uniforms, flip: {value: flip}}, side: THREE.DoubleSide, vertexShader: `uniform float flip, time; ${vertexShader}`,
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_POOL} uniform float flip; ${fragmentShader.replace("void main() {", "void main() { if (isInPool(vWorld) != (flip < 0.0)) discard;")}`}));
@@ -107,7 +107,11 @@ export function buildTrees(air, treeList) {
 // Two boughs grow from the left and the right and bend into a ring round her. `grow` 0 to 1. Returns {meshList, grow, spotAt(share)}: places along the ring, 0 left foot to 1 right foot
 export function buildGate(air, {z = -3.5, wide = 10.5, high = 14.5} = {}) {
   const grow = {value: 0}, spot = [], normal = [], more = [], list = [], SIDES = 9, STEPS = 90, random = buildRandom(9);
-  const spotAt = (share) => { const way = Math.PI * (1.12 - 1.24 * share); return new THREE.Vector3(Math.cos(way) * wide, high * 0.46 + Math.sin(way) * high * 0.54, z + 1.4 * Math.sin(share * 9)); };
+  const spotAt = (share) => {
+    // both feet stand in the grass of the bank, further out than the ring
+    const way = Math.PI * (1.12 - 1.24 * share), near_ = Math.max(0, 1 - Math.min(share, 1 - share) / 0.12), foot = near_ * near_ * (3 - 2 * near_), x = Math.cos(way) * wide, y = high * 0.46 + Math.sin(way) * high * 0.54;
+    return new THREE.Vector3(x + Math.sign(share < 0.5 ? -1 : 1) * 3.6 * foot, y + (0.1 - y) * foot, z + 1.4 * Math.sin(share * 9));
+  };
   const addTube = (placeAt, thickAt, bornAt, steps, isLeaf = false) => {
     const first = spot.length / 3;
     for (let step = 0; step <= steps; step += 1) {
