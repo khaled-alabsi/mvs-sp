@@ -29,8 +29,10 @@ const BEND = `
 // through), `gloss` and `shine` (light of its own) from `u`, `v`, `vPart`, `vNumber`, `own_`, `tone`, `inside` and `near_`.
 // `spotList`: [{x, y, z, size, turn, way, seed, tone}]: `size` is about how high the plant grows, `way` the moment at which it begins to grow (compared with `light.bloom`).
 // `world`: {code: the scene's noise and light, hide: leaves out what its mirror does not show, colour: `vec3 colour` of a lit point, order: when the mirror image is drawn}.
+// `carry`: for plants that ride on something: the code of `void carryAlong(inout vec3 place, inout vec3 n, float carrier)`, which takes a point from the carrier's own measure into the
+// world. The `x` of such a spot is the carrier's number times 100, plus the place on it.
 // Returns {meshList, setLevels}: upright, and upside down in the mirror; `setLevels(list)` lets each plant shine with its pitch
-export function buildPlants(air, {sheets, place, paint}, spotList, light, {world, isFine = true, tones = [0x5a62f0, 0xb07cf0], growing = 7, opening = [4, 14]}) {
+export function buildPlants(air, {sheets, place, paint}, spotList, light, {world, isFine = true, tones = [0x5a62f0, 0xb07cf0], growing = 7, opening = [4, 14], carry = ""}) {
   const geometry = buildSheetGeometry(sheets(isFine)), levels = new Float32Array(spotList.length);
   geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spotList.flatMap(({x, y, z, size}) => [x, y, z, size])), 4));
   geometry.setAttribute("aOwn", new THREE.InstancedBufferAttribute(new Float32Array(spotList.flatMap(({turn, way, seed, tone}) => [turn, way, seed, tone])), 4));
@@ -39,12 +41,12 @@ export function buildPlants(air, {sheets, place, paint}, spotList, light, {world
   const [tone0, tone1] = tones.map((tone) => ({value: new THREE.Color(tone)}));
   const meshList = [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...light, tone0, tone1, flip: {value: flip}}, side: THREE.DoubleSide,
-      vertexShader: `uniform float flip, time, bloom; attribute vec2 aPart; attribute vec4 aSpot, aOwn; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone; float grown, open_; ${BEND} ${place}
+      vertexShader: `uniform float flip, time, bloom; attribute vec2 aPart; attribute vec4 aSpot, aOwn; attribute float aLevel; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone; float grown, open_; ${carry} ${BEND} ${place}
         void main() {
           float come = bloom - aOwn.y; grown = smoothstep(0.0, ${growing.toFixed(1)}, come); grown = 1.0 - (1.0 - grown) * (1.0 - grown); open_ = clamp(smoothstep(${opening[0].toFixed(1)}, ${opening[1].toFixed(1)}, come) + aLevel * 0.08 * step(6.0, come), 0.0, 1.0);
           float u = position.x, v = position.y, du = u > 0.5 ? -0.02 : 0.02, dv = v > 0.0 ? -0.02 : 0.02; vec3 p = findPlace(u, v), n = cross((findPlace(u, v + dv) - p) / dv, (findPlace(u + du, v) - p) / du);
           n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, 1.0, 0.0); float c = cos(aOwn.x), s = sin(aOwn.x); mat2 spin = mat2(c, s, -s, c); p.xz = spin * p.xz; n.xz = spin * n.xz;
-          vWorld = aSpot.xyz + p * aSpot.w; if (come <= 0.0) vWorld = vec3(0.0, -900.0, 0.0);
+          ${carry ? "float carrier = floor(aSpot.x / 100.0 + 0.5); vWorld = aSpot.xyz - vec3(carrier * 100.0, 0.0, 0.0) + p * aSpot.w; carryAlong(vWorld, n, carrier);" : "vWorld = aSpot.xyz + p * aSpot.w;"} if (come <= 0.0) vWorld = vec3(0.0, -900.0, 0.0);
           vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(u, v); vPart = aPart; vNumber = position.z; vOpen = open_; vLevel = aLevel; vTone = aOwn.w; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
       fragmentShader: `${world.code} uniform float flip, lit; uniform vec3 tone0, tone1; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart; varying float vNumber, vOpen, vLevel, vTone;
