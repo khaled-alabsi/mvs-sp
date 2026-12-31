@@ -79,7 +79,7 @@ export function buildPlum(air, light, {x, y = 0, z, turn = 0, high = 9, lean = 0
 
     return mesh;
   });
-  const blossoms = buildFlowers(air, "plum", spotList, light, {isFine, growing: 4, opening: [1.5, 7]});
+  const blossoms = buildFlowers(air, "plum", spotList, light, {isFine, tones: [0xf0508a, 0xff8a5a], growing: 4, opening: [1.5, 7]});
 
   return {meshList: [...wood, ...blossoms.meshList], setLevels: blossoms.setLevels, setDrawn(share) { drawn.value = share; }, spotList};
 }

@@ -83,7 +83,8 @@ const BAMBOO = {
       float joint = u * 9.0 + 0.3 * fract(vTone * 7.0), ring = smoothstep(0.05, 0.015, abs(fract(joint) - 0.5)), gap = smoothstep(0.045, 0.075, abs(fract(joint) - 0.5)), wet = smoothstep(0.02, -0.02, u - vLevel * 1.05), side_ = smoothstep(0.1, 0.9, 0.5 + 0.5 * sin(v * 3.14159 + 0.8));
       own = vec3((0.16 + 0.24 * side_ + 0.95 * wet) * gap * (0.72 + 0.5 * noise2(vec2(v * 5.0, u * 14.0))) + 0.75 * ring); shine = vec3(wet);
     } else if (vPart.x < 1.5) own = vec3(mix(0.55, 1.15, own_) * (0.75 + 0.4 * noise2(vec2(v * 3.0 + own_ * 9.0, u * 3.0))) * mix(1.0, 0.70, u));
-    else own = vec3(0.70);`,
+    else own = vec3(0.70);
+    thin = -0.75 - 1.1 * shine.r;`,
 };
 
 // `stalkList`: [{x, y, z, size, turn, way, seed, tone}]. Returns {meshList, setLevels}

@@ -43,7 +43,8 @@ const KIND_DICT = {
       if (vPart.x < 0.5) own = vec3(0.55 + 0.35 * noise2(vec2(u * 30.0, v * 2.0)));
       else if (vPart.x < 1.5) { float vein = smoothstep(0.09, 0.0, abs(v)) + 0.8 * smoothstep(0.14, 0.02, abs(fract(u * 4.5 - abs(v) * 1.2) - 0.5)); own = vec3(mix(0.30, 0.72, own_) * (0.70 + 0.45 * noise2(vec2(u * 5.0 + own_ * 9.0, v * 3.0))) + 0.40 * vein * near_); }
       else if (vPart.x < 2.5) { float rib = smoothstep(0.30, 0.02, abs(v)) * smoothstep(0.95, 0.2, u) * 0.10 + smoothstep(0.12, 0.0, abs(abs(v) - 0.5)) * 0.10 * near_; own = vec3(0.02 + 0.58 * edge_ * (0.55 + 0.45 * near_) + rib + 0.55 * smoothstep(0.40, 0.0, u) + 0.10 * vTone * (1.0 - u)); shine = inside * smoothstep(0.35, 1.0, u); }
-      else own = vec3(0.62);`},
+      else own = vec3(0.62);
+      thin = vPart.x < 1.5 ? -0.9 : 0.45 + 0.75 * smoothstep(0.1, 0.9, u);`},
   // Broad petals in three ranks. Each edge is torn on its own, the inner ones are crumpled like silk
   peony: {
     sheets: (fine) => [{kind: 0, rows: 14, cols: 6}, ...rangeOf(15, (number) => [{kind: 1, number, own: chanceOf(number + 5), rows: 12, cols: 8}]), ...rangeOf(6, (number) => [{kind: 3, number, own: chanceOf(number), rows: 8, cols: 6}]), ...rangeOf(5, (number) => [{kind: 4, number, rows: 6, cols: 5}]),
@@ -81,7 +82,8 @@ const KIND_DICT = {
         // a thin torn line, and the wash that gathers only at the foot of each petal
         float w = 1.0 - pow(1.0 - u, 1.7), rim_ = smoothstep(0.93 + 0.05 * noise2(vec2(v * 6.0, own_ * 40.0)), 1.0, max(abs(v) * smoothstep(0.1, 0.5, w), w));
         own = vec3(0.01 + 0.62 * rim_ * (0.6 + 0.4 * near_) + 0.09 * thread * (1.0 - 0.6 * u) + (0.42 + 0.30 * inner_) * exp(-w * 4.2) + 0.05 * smoothstep(0.7, 1.0, u) * noise2(vec2(v * 5.0, own_ * 30.0)) + 0.08 * vTone); shine = inside * smoothstep(0.45, 1.0, u);
-      } else own = vec3(0.50 + 0.3 * edge_);`},
+      } else own = vec3(0.50 + 0.3 * edge_);
+      thin = vPart.x < 1.5 ? -0.9 : 0.35 + 0.65 * noise2(vec2(v * 2.0 + own_ * 9.0, u * 3.0)) + 0.5 * exp(-u * 4.0);`},
   // Strap leaves and three stems. Six petals lie flat behind a small cup with a frilled rim
   narcissus: {
     sheets: (fine) => [...rangeOf(9, (number) => [{kind: 1, number, own: chanceOf(number + 1), rows: 16, cols: 4}]), ...rangeOf(CUPS, (stem) => [{kind: 0, number: stem * 10, own: chanceOf(stem), rows: 18, cols: 6}, {kind: 3, number: stem * 10, own: chanceOf(stem), rows: 10, cols: fine ? 96 : 36}, ...rangeOf(6, (petal) => [{kind: 2, number: stem * 10 + petal, own: chanceOf(stem * 7 + petal), rows: fine ? 16 : 9, cols: fine ? 12 : 6}]), ...rangeOf(6, (thread) => [{kind: 4, number: stem * 10 + thread, own: chanceOf(thread), rows: 4, cols: 4}])])],
@@ -109,7 +111,8 @@ const KIND_DICT = {
       else if (vPart.x < 1.5) own = vec3(mix(0.42, 0.88, own_) * (0.60 + 0.5 * noise2(vec2(v * 3.5 + own_ * 9.0, u * 2.2))) * mix(1.0, 0.62, smoothstep(0.4, 1.0, u)) + 0.20 * edge_);
       else if (vPart.x < 2.5) { float vein = smoothstep(0.30, 0.04, abs(fract(v * 3.5) - 0.5)) * near_ * smoothstep(0.95, 0.4, u); own = vec3(0.03 + 0.66 * edge_ * (0.6 + 0.4 * near_) + 0.10 * vein + 0.30 * exp(-u * 5.0) + 0.07 * vTone); shine = inside * smoothstep(0.5, 1.0, u); }
       else if (vPart.x < 3.5) { float fold = 0.5 + 0.5 * sin(v * 3.14159 * 12.0); own = vec3(0.24 + 0.20 * fold * u + 0.55 * smoothstep(0.88, 0.99, u) + (isBack ? 0.0 : 0.22 * (1.0 - u))); shine = inside; }
-      else own = vec3(0.75);`},
+      else own = vec3(0.75);
+      thin = vPart.x < 1.5 ? -0.9 : vPart.x < 2.5 ? 0.30 + 0.5 * exp(-u * 3.0) : 1.5;`},
   // A plum blossom on bare wood: five round petals like coins, a crown of long threads with dark heads. \`spotList\` sets each one on a bough
   plum: {
     sheets: (fine) => [{kind: 0, rows: 4, cols: 8}, ...rangeOf(5, (number) => [{kind: 1, number, own: chanceOf(number + 1), rows: fine ? 20 : 6, cols: fine ? 14 : 6}]), ...rangeOf(fine ? 14 : 7, (number) => [{kind: 2, number, own: chanceOf(number), rows: fine ? 6 : 3, cols: 1}, {kind: 3, number, own: chanceOf(number), rows: fine ? 6 : 3, cols: fine ? 8 : 4}])],
@@ -128,13 +131,17 @@ const KIND_DICT = {
     paint: `
       if (vPart.x < 0.5) own = vec3(0.90);
       else if (vPart.x < 1.5) { float w = 1.0 - pow(1.0 - u, 2.0), rim_ = smoothstep(0.80, 0.97, max(abs(v) * smoothstep(0.05, 0.3, w), smoothstep(0.80, 1.0, w))); own = vec3(0.03 + 0.62 * rim_ * (0.55 + 0.45 * noise2(vec2(v * 4.0 + own_ * 9.0, w * 5.0))) + 0.34 * exp(-w * 4.5) + 0.08 * vTone); shine = inside * smoothstep(0.4, 1.0, w); }
-      else own = vec3(vPart.x < 2.5 ? 0.60 : 0.95);`},
+      else own = vec3(vPart.x < 2.5 ? 0.60 : 0.95);
+      thin = vPart.x < 1.5 ? 0.55 + 0.6 * exp(-u * 3.0) : 0.4;`},
 };
 
 // Ink on paper: a wash on the side away from the light, a darker line where a sheet turns from the eye, and gold on the edges once gold leaf falls
 export const PAPER = {code: `${NOISE} ${AIR}`, order: -5, hide: "if (vWorld.y * flip < -0.03) discard;", colour: `
   vec3 up_ = n * vec3(1.0, flip, 1.0); float side_ = 0.5 + 0.5 * dot(up_, normalize(vec3(-0.45, 0.75, 0.50))), rim = pow(1.0 - abs(dot(n, view)), 4.0);
-  vec3 colour = inked(own.r + 0.12 * (1.0 - side_) * (1.0 - side_) + 0.16 * rim, vec2(vWorld.x + vWorld.z * 0.7, vWorld.y + vWorld.z * 0.3) * 1.6); colour = mix(colour, goldColour * (0.75 + 0.45 * side_), clamp(shine.r * gold, 0.0, 0.85));`};
+  vec3 colour = inked(own.r + 0.12 * (1.0 - side_) * (1.0 - side_) + 0.16 * rim, vec2(vWorld.x + vWorld.z * 0.7, vWorld.y + vWorld.z * 0.3) * 1.6);
+  // \`thin\`: how much pigment the sheet has drunk. Above nothing it is the plant's own colour, below nothing the jade of leaves and stalks
+  colour = dyed(colour, thin < 0.0 ? vec3(0.06, 0.52, 0.42) : tone, abs(thin) * (0.70 + 0.6 * noise2(vAt * vec2(2.5, 4.0) + own_ * 17.0)));
+  colour = mix(colour, goldColour * (0.75 + 0.45 * side_), clamp(shine.r * gold, 0.0, 0.85));`};
 
-// `kind`: chrysanthemum, peony, narcissus or plum. What `spotList` holds and what comes back stands at buildPlants. `tones` stay grey: only `tone` (0 pale, 1 darker) counts
+// `kind`: chrysanthemum, peony, narcissus or plum. What `spotList` holds and what comes back stands at buildPlants. `tones`: the two pigments between which its flowers lie, seen as far as `air.tint` says
 export const buildFlowers = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {tones: [0x000000, 0xffffff], ...more, world: PAPER});

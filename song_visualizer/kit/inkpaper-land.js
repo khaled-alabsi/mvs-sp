@@ -3,6 +3,7 @@
 import * as THREE from "three";
 
 export const FLOOR = 150;                   // how far the wet paper runs
+export const BLOOMS = 8;                    // how many flowers of wet colour the sheet holds at one time
 
 export const NOISE = `
   float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -17,12 +18,30 @@ export const AIR = `
     float grain = noise2(at * 7.0) * 0.6 + noise2(at * 23.0) * 0.4, stain = smoothstep(0.0, 0.35, flood * 1.35 - 0.55 * noise2(at * 0.45 + 3.0) - 0.30 * noise2(at * 1.6) - 0.15 * grain); d = max(d, 0.0) * (0.78 + 0.44 * grain) * (1.0 - pale);
     return mix(paperColour * exp(-d * vec3(3.15, 2.95, 2.60)), mix(nightColour, paperColour * 0.90, 1.0 - exp(-d * 2.6)), stain);
   }
+  // A pigment in the wet sheet: it takes away the light of the other colours, on the white paper as on what stays white in the flood. \`tint\`: how far the colours have come
+  uniform float tint;
+  vec3 dyed(vec3 colour, vec3 pigment, float much) { return colour * exp(-max(much, 0.0) * tint * (1.0 - pale) * (1.05 - pigment) * 1.7); }
+  // Flowers of wet colour that bleed open on the sheet itself. \`bloomAt\`: the way round, the height, the size and the turn; \`bloomMore\`: how far it is open, how much of its
+  // colour is left, its petals and its seed. The pigment gathers at the wet edge and in fine veins; on the black sheet the flower is light
+  uniform vec4 bloomAt[${BLOOMS}], bloomMore[${BLOOMS}]; uniform vec3 bloomColour[${BLOOMS}];
+  vec3 bloomOn(vec3 colour, float round_, float h) {
+    for (int number = 0; number < ${BLOOMS}; number++) {
+      vec4 at = bloomAt[number], more = bloomMore[number]; if (more.y < 0.004) continue;
+      vec2 p = vec2((round_ - at.x) * cos(h), h - at.y) / at.z; if (dot(p, p) > 2.4) continue;
+      float seed = more.w, a = atan(p.x, p.y) + at.w, far = length(p), petal = pow(abs(cos(a * more.z * 0.5)), 0.55), bleed = fbm2(p * 2.6 + seed * 17.0) - 0.5, fine = noise2(p * 11.0 + seed * 31.0) - 0.5;
+      float edge = more.x * (0.44 + 0.50 * petal * (0.86 + 0.28 * noise2(vec2(floor(a * more.z / 6.28318 + 0.5), seed * 9.0)))) + (0.34 * bleed + 0.07 * fine) * more.x, under = edge - far;
+      float body = smoothstep(0.0, 0.05, under), rim = exp(-max(under, 0.0) * 17.0), vein = smoothstep(0.62, 0.95, noise2(vec2(a * 15.0 + 3.0 * bleed, far * 2.2 + seed * 5.0))) * smoothstep(0.10, 0.45, far), fold = 1.0 - petal, heart = smoothstep(0.24, 0.05, far + 0.10 * bleed), dots = smoothstep(0.62, 0.80, noise2(vec2(a * 9.0, far * 26.0))) * smoothstep(0.34, 0.22, far) * smoothstep(0.10, 0.18, far);
+      float d = body * (0.26 + 0.55 * smoothstep(-0.25, 0.35, bleed) * (1.0 - 0.45 * far) + 0.75 * rim + 0.42 * vein + 0.50 * fold * smoothstep(0.9, 0.2, far) + 0.9 * heart + 0.9 * dots) * more.y;
+      colour = mix(colour * exp(-d * (1.04 - bloomColour[number]) * 1.9), colour + bloomColour[number] * bloomColour[number] * d * 0.85, flood);
+    }
+    return colour;
+  }
   vec3 airBase() { return mix(paperColour * 0.985, nightColour * 1.5, flood); }
   vec3 airAt(vec3 w, float fine) {
     float h = w.y, round_ = atan(w.x, -w.z); vec2 at = vec2(round_ * 6.0, h * 7.0);
     // long pale washes, and the fibres of the paper
     float cloud = smoothstep(0.42, 0.85, fbm2(at * vec2(0.45, 1.1) + vec2(time * 0.010, 0.0))) * smoothstep(0.02, 0.35, h), hair = smoothstep(0.035, 0.0, abs(noise2(at * vec2(3.0, 16.0) + 4.0 * noise2(at * 1.7)) - 0.5)) * step(0.62, noise2(at * 2.3 + 8.0));
-    vec3 colour = inked(cloud * wash * 0.34 + hair * 0.045 * fine + 0.015, at);
+    vec3 colour = bloomOn(inked(cloud * wash * 0.34 + hair * 0.045 * fine + 0.015, at), round_, asin(clamp(h, -1.0, 1.0)));
     // the red sun: one wet round stroke, a little uneven at its edge
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sunWay)); vec2 on = vec2(dot(w, side), dot(w, cross(sunWay, side))); float turn_ = atan(on.x, on.y), far = length(on) + 0.0012 * sin(turn_ * 3.0 + 1.0) + 0.0007 * sin(turn_ * 7.0) + 0.0012 * (noise2(on * 300.0) - 0.5), disc = smoothstep(0.118, 0.112, far) * step(0.0, dot(w, sunWay));
     colour = mix(colour, sunColour * (0.90 + 0.16 * noise2(on * 22.0) + 0.10 * smoothstep(0.08, 0.118, far)), disc * red);
@@ -39,7 +58,7 @@ export const AIR = `
 
 export function buildAir() {
   const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value});
-  return {time: number(0), beat: number(0), flood: number(0), gold: number(0), red: number(0), murk: number(0.008), wash: number(0.4), pale: number(0), circle: number(0), flower: number(0), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
+  return {bloomAt: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 1, 0))}, bloomMore: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 5, 0))}, bloomColour: {value: Array.from({length: BLOOMS}, () => new THREE.Color(0xffffff))}, time: number(0), beat: number(0), flood: number(0), gold: number(0), tint: number(0), red: number(0), murk: number(0.008), wash: number(0.4), pale: number(0), circle: number(0), flower: number(0), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
     paperColour: colour(0xfffbf1), nightColour: colour(0x07090d), goldColour: colour(0xe0ac3e), sunColour: colour(0xc8281c)};
 }
 
@@ -73,7 +92,9 @@ export function buildMountains(air) {
           // dark along the ridge, creases that run down from it, and mist below
           float crease = smoothstep(0.55, 0.85, noise2(vec2(s * 9.0 + under * 7.0 * (noise2(vec2(s * 2.0, 7.0)) - 0.5), under * 5.0))), dry = noise2(vec2(s * 40.0, h * 26.0));
           float d = (0.16 + 0.10 * row) * (0.42 + 1.9 * exp(-under * 26.0) + 0.95 * crease * exp(-under * 5.5) * (0.55 + 0.75 * dry)), mist = smoothstep(0.0, 0.10 + 0.55 * ridge, h) * exp(-under * 2.2);
-          gl_FragColor = vec4(inked(d * 1.35, vec2(s * 3.0, h * 20.0)), here * mist * (flip > 0.0 ? 1.0 : 0.34));
+          // the far rows are violet, the near ones jade; the colour lies in pools and is strongest under the ridge
+          float pool = fbm2(vec2(s * 1.3 + row, h * 5.0)); vec3 pigment = mix(vec3(0.52, 0.24, 0.88), mix(vec3(0.12, 0.42, 0.92), vec3(0.04, 0.60, 0.50), smoothstep(1.6, 4.0, row)), smoothstep(0.0, 1.8, row));
+          gl_FragColor = vec4(dyed(inked(d * 1.35, vec2(s * 3.0, h * 20.0)), pigment, 0.25 + 1.5 * smoothstep(0.30, 0.72, pool) + 0.8 * exp(-under * 9.0)), here * mist * (flip > 0.0 ? 1.0 : 0.34));
         }`}));
     mesh.frustumCulled = false;
     mesh.renderOrder = (flip < 0 ? -8.9 : -3.9) + row * 0.1;
@@ -115,7 +136,10 @@ export function buildFloor(air) {
       float stream = p.y - time * 1.5, thread = fbm2(vec2(across * 2.6 + 1.2 * noise2(vec2(across, stream * 0.30)), stream * 0.22)), rim = smoothstep(0.55, 0.05, abs(abs(across) - half_)) * come;
       float d = body * (0.34 + 0.85 * smoothstep(0.30, 0.75, thread)) + halo * 0.10 + rim * 0.30, hair = smoothstep(0.03, 0.0, abs(noise2(p * vec2(0.9, 5.0) + 3.0 * noise2(p * 0.6)) - 0.5)) * step(0.6, noise2(p * 0.7 + 8.0)) * exp(-away * 0.05);
       d *= 1.0 - 0.85 * smoothstep(0.0, 0.5, flower); if (circle > 0.0) d = max(d, 0.95 * roundStroke(p, 6.3, 0.62, circle)); if (flower > 0.0) d = max(d, flowerInk(p, flower));
-      vec3 colour = inked(d + hair * 0.05 + 0.02, p * 0.8); colour = mix(colour, goldColour * (0.7 + 0.5 * thread), gold * 0.55 * body * smoothstep(0.55, 0.75, thread));
+      // where pigment runs in the river its black is thinner, or it would swallow the colour; the round flower goes from saffron in its heart over rose to violet
+      d *= 1.0 - 0.62 * body * tint * (1.0 - flood); vec3 pigment = mix(vec3(0.06, 0.34, 0.95), vec3(0.50, 0.18, 0.92), smoothstep(0.35, 0.65, noise2(p * 0.16)));
+      vec3 colour = dyed(inked(d + hair * 0.05 + 0.02, p * 0.8), pigment, body * (0.75 + 0.9 * thread) + halo * 0.45);
+      if (flower > 0.0) { float far = length(p); colour = dyed(colour, mix(vec3(1.0, 0.55, 0.05), mix(vec3(0.95, 0.20, 0.45), vec3(0.42, 0.22, 0.95), smoothstep(5.5, 9.5, far)), smoothstep(1.5, 5.5, far)), 1.5 * smoothstep(0.05, 0.4, flowerInk(p, flower)) * (1.0 - body * 0.5)); } colour = mix(colour, goldColour * (0.7 + 0.5 * thread), gold * 0.55 * body * smoothstep(0.55, 0.75, thread));
       gl_FragColor = vec4(intoAir(colour, vWorld), (1.0 - glance * mix(0.78, 0.62, body)) * smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR * 0.55).toFixed(1)}, length(p)));
     }`}));
   skin.renderOrder = 1.5;

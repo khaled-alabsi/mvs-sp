@@ -1,12 +1,13 @@
-// Ink River: a white sheet of paper as wide as a land. One drop falls, runs as a river of ink, and the river draws mountains, a plum tree, a heron, bamboo and a garden. The red
-// dress of one dancer is the only colour, until the solo floods the sheet with black and the morning brings gold leaf and one red sun.
+// Ink River: a white sheet of paper as wide as a land. One drop falls, runs as a river of ink, and the river draws mountains, a plum tree, a heron, bamboo and a garden. Flowers of wet
+// colour open on the empty sheet behind one dancer in red, the first line of the song washes them away, and the river brings the colours back into all that it draws. The solo floods
+// the sheet with black, and the morning brings gold leaf and one red sun.
 import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowers} from "../kit/inkpaper-flowers.js";
 import {HAND_DICT} from "../kit/inkpaper-hands.js";
-import {buildAir, buildFloor, buildMountains, buildSky, riverAt} from "../kit/inkpaper-land.js";
+import {BLOOMS, buildAir, buildFloor, buildMountains, buildSky, riverAt} from "../kit/inkpaper-land.js";
 import {buildBamboo, buildHeron} from "../kit/inkpaper-life.js";
 import {buildPlum} from "../kit/inkpaper-plum.js";
 import {SCENE_DICT} from "../kit/inkpaper-scenes.js";
@@ -43,6 +44,23 @@ const LIVING_LIST = [
   {clip: "h3-alone-brush", aside: [10.6, 6.8], z: -10.5, high: 14, long: 8, phase: 0.2},
   {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.5, -13.6]}, {from: AT.last, to: AT.gold, aside: [-7.8, -10.0]}]},
 ].flatMap((plant, number) => [{...plant, comes: AT.chorus1 + 1 + number * 2.5, goes: AT.breath + 0.6}, {...plant, comes: AT.solo + 1.5 + number * 2}]);
+
+// The flowers of wet colour that bleed open on the paper behind her: when each comes and goes, its way round and its height (first in a wide picture, then in a tall one), its
+// size, its colour and its petals. The voice's "White was the morning" washes the first ones away, and the flood brings new ones. While mountains stand there are none: beside them they would look like stickers in the sky
+const INDIGO = 0x3548d8, VIOLET = 0x8a48d8, JADE = 0x14a088, SAFFRON = 0xf4a01c, POPPY = 0xe8482c, SKY = 0x3a9ee0;
+const BLOOM_LIST = [
+  {comes: 1.6, goes: AT.verse1 - 1, way: [-0.36, -0.10], high: [0.20, 0.34], size: 0.23, colour: INDIGO, petals: 6},
+  {comes: 4.4, goes: AT.verse1 - 0.6, way: [0.42, 0.26], high: [0.26, 0.50], size: 0.19, colour: SAFFRON, petals: 5},
+  {comes: 7.2, goes: AT.verse1 - 0.2, way: [0.02, -0.20], high: [0.38, 0.62], size: 0.16, colour: VIOLET, petals: 7},
+  {comes: 9.9, goes: AT.verse1 - 0.8, way: [-0.70, -0.32], high: [0.31, 0.16], size: 0.18, colour: JADE, petals: 5},
+  {comes: 12.0, goes: AT.verse1 - 0.4, way: [0.72, 0.36], high: [0.15, 0.22], size: 0.20, colour: SKY, petals: 6},
+  {comes: 15.2, goes: AT.verse1, way: [0.22, 0.10], high: [0.12, 0.78], size: 0.13, colour: POPPY, petals: 5},
+  {comes: AT.solo + 1.0, goes: AT.wheel - 1, way: [-0.40, -0.18], high: [0.34, 0.46], size: 0.21, colour: VIOLET, petals: 6},
+  {comes: AT.solo + 2.4, goes: AT.wheel - 1, way: [0.46, 0.22], high: [0.38, 0.62], size: 0.19, colour: JADE, petals: 5},
+  {comes: AT.solo + 3.8, goes: AT.wheel - 1, way: [0.02, -0.02], high: [0.52, 0.80], size: 0.17, colour: SAFFRON, petals: 7},
+  {comes: AT.solo + 5.2, goes: AT.wheel - 1, way: [-0.98, -0.40], high: [0.30, 0.30], size: 0.18, colour: SKY, petals: 5},
+  {comes: AT.solo + 6.6, goes: AT.wheel - 1, way: [1.02, 0.42], high: [0.28, 0.34], size: 0.19, colour: INDIGO, petals: 6},
+];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
@@ -94,7 +112,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
   const silkList = addPatch(18, 5000, 1.9, (number) => { const x = -11.8 - 8.5 * hash(number), z = 0.5 + 8.5 * hash(number + 1); return {x, z, size: 3.7 + 1.3 * hash(number + 2), turn: -0.55 + 0.6 * (hash(number + 3) - 0.5), way: AT.silk - 7 + 6 * hash(number + 4)}; });
   const goldList = addPatch(20, 7000, 1.9, (number) => { const x = 11.5 + 9 * hash(number), z = -15 + 10 * hash(number + 1); return {x, z, size: 4.6 + 1.5 * hash(number + 2), turn: 0.55 + 0.6 * (hash(number + 3) - 0.5), way: AT.gold - 12 + 7 * hash(number + 4)}; });
   const stalkList = Array.from({length: PITCHES}, (_, number) => { const way = -1.12 + 2.24 * number / (PITCHES - 1), far = 23.5 + 2.6 * hash(number + 21); return {x: Math.sin(way) * far * 1.15, y: 0, z: -Math.cos(way) * far, size: 10 + 5 * hash(number + 22), turn: 0, way: AT.chorus2 - 3.5 + 4 * hash(number + 23), seed: hash(number + 24), tone: hash(number + 25)}; });
-  const plantList = [["narcissus", cupList], ["peony", silkList], ["chrysanthemum", goldList]].map(([kind, list]) => ({...buildFlowers(air, kind, list, plantLight), pitchList: list.map(({seed}) => seed)}));
+  const plantList = [["narcissus", cupList, [0xffe040, 0xffc020]], ["peony", silkList, [0xe0508c, 0x8a48d8]], ["chrysanthemum", goldList, [0x3548d8, 0x9a40d0]]].map(([kind, list, tones]) => ({...buildFlowers(air, kind, list, plantLight, {tones}), pitchList: list.map(({seed}) => seed)}));
   const plum = buildPlum(air, plantLight, {...PLUM, high: 10, lean: 0.5, turn: 0.5, opens: [AT.plum + 0.6, 5]}), bamboo = buildBamboo(air, stalkList, plantLight);
   plantList.push({...plum, pitchList: plum.spotList.map(({seed}) => seed)}, {...bamboo, pitchList: stalkList.map((_, number) => number / (PITCHES - 1))});
   scene.add(buildSky(air), ...buildFloor(air), ...buildMountains(air), ...plantList.flatMap(({meshList}) => meshList), ...heron.meshList, motes.points);
@@ -139,7 +157,20 @@ export async function buildInkpaper({renderer, song, study = null}) {
     air.flood.value = smooth(AT.solo - 0.3, AT.solo + 4.2, t) * (1 - smooth(AT.last - 1.5, AT.last + 3.5, t));
     air.gold.value = smooth(AT.last + 2, AT.gold + 5, t);
     air.red.value = smooth(AT.out - 0.5, AT.out + 4.5, t);
+    // the river brings the pigments with it: a breath of them in the first chorus, all of them from the second verse on
+    air.tint.value = 0.55 * smooth(AT.river + 1, AT.chorus1 + 2, t) + 0.45 * smooth(AT.plum, AT.cups, t);
     air.wash.value = mix(0.10, 0.45, smooth(AT.river, AT.chorus1, t)) + 0.45 * air.flood.value;
+    // each flower on the paper opens quickly at first and then ever slower, as a wet drop spreads, and it dries a little paler
+    const seenList = BLOOM_LIST.filter(({comes, goes}) => t > comes && t < goes + 2.6);
+    for (let number = 0; number < BLOOMS; number += 1) {
+      const one = seenList[number], more = air.bloomMore.value[number];
+      more.y = 0;
+      if (!one) continue;
+      const age = t - one.comes, shape = isTall ? 1 : 0, seed = hash(BLOOM_LIST.indexOf(one) + 7);
+      air.bloomAt.value[number].set(one.way[shape], one.high[shape], one.size * (isTall ? 0.92 : 1), seed * TURN + age * 0.006);
+      air.bloomColour.value[number].set(one.colour);
+      more.set(1 - Math.exp(-age / 2.4), (0.80 + 0.20 * Math.exp(-age / 6) + 0.10 * air.beat.value) * smooth(0, 0.5, age) * (1 - smooth(one.goes, one.goes + 2.4, t)), one.petals, seed);
+    }
     // how much of the land stands: it comes with the first chorus, and the flood draws all of it again in one breath
     air.drawn.value = t < AT.silk ? stepAt(t, AT.chorus1 - 0.5, AT.plum - 1.5, 5) : t < AT.solo ? 0 : stepAt(t, AT.solo + 0.5, AT.solo + 7, 5);
     air.run.value = t < AT.river - 3 ? 0 : t < AT.breath + 1.2 ? mix(0.28, 1, smooth(AT.river - 1.5, AT.chorus1 + 5, t)) : t < AT.solo - 0.5 ? 0.30 + 0.12 * smooth(AT.silk, AT.solo, t) : mix(0.42, 1, smooth(AT.solo - 0.5, AT.solo + 4, t));
