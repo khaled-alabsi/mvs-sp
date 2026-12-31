@@ -5,7 +5,7 @@ import {buildRandom} from "./song.js";
 import {NOISE} from "./windowmeadow-land.js";
 
 export {NOISE};
-const NAME = {x: -27, z: -29, wide: 36, deep: 17};        // the field in which the artist's name is sown with wheat that is still green
+const NAME = {x: -25, z: -25, wide: 27, deep: 36};    // the field in which the artist's name is sown with wheat that is still green
 export const WHALES = 8, WHEAT = 3.6;           // how many shadows there can be, and how high the wheat stands. The height of the water on the track is 0
 
 const soft = (low, high, value) => { const share = Math.min(1, Math.max(0, (value - low) / (high - low))); return share * share * (3 - 2 * share); };
@@ -71,9 +71,11 @@ export const AIR = `
   vec3 intoAir(vec3 colour, vec3 world) { float away = length(world - cameraPosition); return clamp(mix(mix(skyLow, mistColour, 0.7), colour, exp(-away * murk)), 0.0, 4.0); }`;
 
 export function buildAir() {
-  const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value}), pen = Object.assign(document.createElement("canvas"), {width: 1024, height: 326}).getContext("2d");
-  pen.fillStyle = "#fff"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.font = "900 236px Arial, sans-serif"; pen.letterSpacing = "10px";
-  pen.fillText("PJ ABSI", 517, 172, 1000);
+  const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value}), pen = Object.assign(document.createElement("canvas"), {width: 1024, height: 1024}).getContext("2d");
+  // two rows of tall letters, since the camera looks along the field and sees them flattened
+  pen.fillStyle = "#fff"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.font = "700 330px Arial, sans-serif"; pen.letterSpacing = "34px"; pen.scale(1, 1.45);
+  pen.fillText("PJ", 529, 190, 990);
+  pen.fillText("ABSI", 529, 535, 990);
   const air = {letters: {value: new THREE.CanvasTexture(pen.canvas)},time: number(0), beat: number(0), murk: number(0.0016), clouds: number(0.15), stars: number(0), seaAll: number(0), wind: number(1), skyTop: colour(0x1c66c8), skyLow: colour(0xa6d2ee), mistColour: colour(0xdcdcc4), sunColour: colour(0xfff0c8), cloudColour: colour(0xffffff),
     seaDeep: colour(0x042a5c), seaPale: colour(0x1c86b4), sunWay: {value: new THREE.Vector3(0.30, 0.72, -0.62).normalize()}, whales: {value: Array.from({length: WHALES}, () => new THREE.Vector4(0, 0, 0, 40))}, dark: {value: Array(WHALES).fill(0)}};
 

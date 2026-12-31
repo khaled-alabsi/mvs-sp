@@ -58,7 +58,7 @@ const SHOT_LIST = [
   {from: 0, eye: [[9.6, 4.9, 20], [7.6, 5.6, 9]], aim: [[13.0, 4.0, 8], [11.5, 4.4, -8]], fov: 44},
   {from: AT.first, eye: [[5.5, 5.4, 27], [1.5, 4.4, 20]], aim: [[0, 4.8, -4], [0, 4.7, 0]], fov: 48, back: 0.98},
   {from: AT.verse1, near: [0.30, 0.02]},
-  {from: AT.shadow, eye: [[-10, 21, 14], [-13, 23, 9]], aim: [[-22, 1, -27], [-22, 0, -24]], fov: 52},
+  {from: AT.shadow, eye: [[-19, 34, 8], [-21, 35, 3]], aim: [[-23, 1, -24], [-23, 0, -23]], fov: 54},
   {from: AT.breath, eye: [[2.6, 1.6, 15], [1.4, 1.5, 13]], aim: [[1, 9, -14], [0, 19, 2]], fov: 60},
   {from: AT.chorus1, eye: [[-3, 3.4, 23], [2.5, 4.2, 25]], aim: [[0, 7.4, -8], [0, 8.4, -10]], fov: 54, back: 0.96},
   {from: AT.corn, eye: [[-3.4, 6.4, 13.4], [-6.0, 6.0, 9.6]], aim: [[-13.4, 4.3, 2.4], [-14.2, 4.6, 0.4]], fov: 40},
@@ -114,11 +114,11 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     const share = clamp((t - (AT.dive - 5.2)) / 9.6), way = share * Math.PI * 1.02, x = mix(34, -17, share), y = -14 + 40 * Math.sin(way), next = Math.cos(way) * 40 * Math.PI * 1.02;
     return {x, y, z: -40 + 6 * share, heading: -Math.PI / 2 + 0.12, pitch: Math.atan2(next, 51), long: 40, glow: 0.8, spread: 0.3, roll: 0.35 * Math.sin(way)};
   };
-  const CALF = (t) => { const way = (t - AT.chorus2) * 0.50 + 2.4, wide = 9.2; return {x: Math.cos(way) * wide, y: 8.6 + 1.7 * Math.sin(way) + 0.4 * Math.sin(t * 1.1), z: -Math.sin(way) * wide, heading: Math.atan2(-Math.sin(way), -Math.cos(way)), roll: -0.30, long: 9.5, glow: 0.9, swim: 0.075, lid: 0.95}; };
+  const CALF = (t) => { const way = (t - AT.chorus2) * 0.50 + 2.4, wide = 9.2; return {x: Math.cos(way) * wide, y: 10.2 - 1.9 * Math.sin(way) + 0.4 * Math.sin(t * 1.1), z: -Math.sin(way) * wide, heading: Math.atan2(-Math.sin(way), -Math.cos(way)), roll: -0.30, long: 9.5, glow: 0.9, swim: 0.075, lid: 0.95}; };
   const SCHOOL = Array.from({length: 7}, (_, number) => ({x: [-30, -16, -4, 9, 21, 33, 2][number], y: [27, 20, 32, 23, 34, 25, 16][number], z: [-46, -30, -62, -40, -74, -52, -22][number], long: [38, 24, 44, 30, 46, 34, 13][number], late: number}));
   // [from, to, the whales of that time]
   const WHALE_LIST = [
-    [AT.shadow - 0.6, AT.breath, [swimmer({at: 37.5, x: -4, y: 40, z: -52, heading: 0.12, speed: 6.4, long: 50, glow: 0.4})]],
+    [AT.shadow - 0.6, AT.breath, [swimmer({at: 41.0, x: -4, y: 40, z: -46, heading: 0.12, speed: 11.5, long: 50, glow: 0.4})]],
     [AT.breath, AT.chorus1, [OVER]],
     [AT.chorus1, AT.corn, [swimmer({at: 52, x: -6, y: 29, z: -66, heading: 1.35, long: 54, glow: 0.45}), swimmer({at: 52, x: 34, y: 38, z: -100, heading: 1.25, long: 60, glow: 0.4}), swimmer({at: 52, x: -40, y: 24, z: -54, heading: 1.40, speed: 3.8, long: 26, glow: 0.5})]],
     [AT.corn, AT.verse2, [swimmer({at: 63, x: -46, y: 30, z: -44, heading: 1.9, long: 46, glow: 0.4})]],
