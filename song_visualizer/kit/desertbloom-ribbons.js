@@ -5,7 +5,7 @@ import {clamp, mix, smooth} from "./song.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 47453.5453; return value - Math.floor(value); };
-const LONG = 160, ACROSS = 6, DROPS = 900;
+const LONG = 220, ACROSS = 12, DROPS = 900;
 const TONE_LIST = [[0.42, 0.16, 0.86], [0.95, 0.58, 0.10]];
 const HIGHEST_BEFORE = 1.8;                 // in front of her a ribbon stays at her knees, however high it winds behind her
 
@@ -18,17 +18,20 @@ export function buildRibbons(scene, light, motes) {
     geometry.setAttribute("along", new THREE.BufferAttribute(along, 2));
     geometry.setIndex(list);
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: {...light, tone: {value: new THREE.Color(...tone)}}, side: THREE.DoubleSide, transparent: true, depthWrite: true,
+      uniforms: {...light, tone: {value: new THREE.Color(...tone)}, otherTone: {value: new THREE.Color(...TONE_LIST[1 - number])}}, side: THREE.DoubleSide, transparent: true, depthWrite: false,
       vertexShader: "attribute vec2 along; varying vec2 vAlong; varying vec3 vWorld; void main() { vAlong = along; vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform float now, glow; uniform vec3 tone, sunWay, sunColour, skyColour; varying vec2 vAlong; varying vec3 vWorld;
+      fragmentShader: `uniform float now, glow; uniform vec3 tone, otherTone, sunWay, sunColour, skyColour; varying vec2 vAlong; varying vec3 vWorld;
         void main() {
           vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld))), view = normalize(cameraPosition - vWorld); if (dot(n, view) < 0.0) n = -n;
-          // thin silk: threads across it, light that shines through, and a soft gloss
-          float thread = 0.94 + 0.06 * sin(vAlong.y * 60.0 + vAlong.x * 40.0), day = dot(n, sunWay);
-          vec3 colour = tone * thread * (skyColour * (0.8 + 0.3 * n.y) + sunColour * (max(day, 0.0) * 0.8 + max(-day, 0.0) * 0.65));
-          colour += sunColour * pow(max(dot(n, normalize(sunWay + view)), 0.0), 24.0) * 0.35 + tone * glow * 0.35;
-          colour *= 0.82 + 0.18 * smoothstep(1.0, 0.85, abs(vAlong.y));
-          gl_FragColor = vec4(colour, 0.93 * smoothstep(0.0, 0.03, vAlong.x) * smoothstep(1.0, 0.97, vAlong.x));
+          // thin silk that goes over into the other ribbon's colour, as her own scarves do: long folds, light that shines through, and a soft gloss
+          float turn = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(vAlong.x * 19.0 + vAlong.y * 0.7)), day = dot(n, sunWay), far = length(cameraPosition - vWorld);
+          float bend = vAlong.y * 7.0 + sin(vAlong.x * 31.0 - now * 0.9) * 1.6 + sin(vAlong.x * 13.0 + 2.0) * 2.0, fold = 0.5 + 0.5 * sin(bend), fine = 0.5 + 0.5 * sin(bend * 2.7 + 1.3);
+          vec3 own = mix(tone, otherTone, turn * 0.85), colour = own * (0.42 + 0.75 * fold + 0.2 * fine) * (skyColour * (0.8 + 0.3 * n.y) + sunColour * (max(day, 0.0) * 0.8 + max(-day, 0.0) * 0.65));
+          colour += sunColour * (pow(max(dot(n, normalize(sunWay + view)), 0.0), 24.0) * 0.35 + pow(fold, 10.0) * 0.12) + own * glow * 0.35;
+          // where the cloth lies flat one sees through it, and close to the camera it is nearly gone, for there it would be a plain band across the picture
+          float thick = mix(0.50, 0.94, 1.0 - fold * 0.75) * smoothstep(1.0, 0.86, abs(vAlong.y) + 0.06 * sin(vAlong.x * 90.0)), near = smoothstep(5.5, 10.5, far);
+          gl_FragColor = vec4(colour, thick * near * smoothstep(0.0, 0.06, vAlong.x) * smoothstep(1.0, 0.95, vAlong.x));
+          if (gl_FragColor.a < 0.01) discard;
         }`,
     }));
     mesh.frustumCulled = false;
@@ -55,10 +58,10 @@ export function buildRibbons(scene, light, motes) {
       for (let step = 0; step <= LONG; step += 1) {
         const own = step / LONG, s = gone + own * Math.max(0.001, grown - gone), at = findPlace(s, number, t, toEye), next = findPlace(s + 0.004, number, t, toEye), way = next.sub(at).normalize();
         // the cloth hangs, leans outward and turns over on itself now and then
-        const roll = Math.sin(s * 9 - t * 1.1 + number * 1.7) * 0.75, out = V(at.x, 0, at.z).normalize(), wide = 0.26 *Math.sin(Math.PI * clamp(own * 0.94 + 0.03)) ** 0.5;
+        const roll = Math.sin(s * 9 - t * 1.1 + number * 1.7) * 0.75, out = V(at.x, 0, at.z).normalize(), wide = (0.36 + 0.14 * Math.sin(s * 23 - t * 0.8 + number * 2)) * Math.sin(Math.PI * clamp(own * 0.94 + 0.03)) ** 0.5;
         const side = V(0, 1, 0).multiplyScalar(Math.cos(roll)).addScaledVector(out, Math.sin(roll)), lean = side.sub(way.multiplyScalar(side.dot(way))).normalize();
         for (let col = 0; col <= ACROSS; col += 1) {
-          const v = col / ACROSS * 2 - 1, fold = Math.sin(v * 3 + s * 30 - t * 2) * 0.05;
+          const v = col / ACROSS * 2 - 1, fold = Math.sin(v * 4 + s * 30 - t * 2) * 0.09;
           spot.set([at.x + lean.x * v * wide + out.x * fold, at.y + lean.y * v * wide, at.z + lean.z * v * wide + out.z * fold], (step * (ACROSS + 1) + col) * 3);
         }
       }

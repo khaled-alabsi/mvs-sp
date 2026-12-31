@@ -39,7 +39,7 @@ const MOOD_LIST = [[0, "dust"], [AT.rain - 1, "dust"], [AT.far - 3, "rain"], [AT
 const MOVE_DICT = {
   swirl: {clip: "eva-swirl", from: 0.1, to: 4.9, beats: 20, isBack: true, tall: 0.535},      // the packer measures up to the ribbons, `tall` is from her hair to her feet
   stride: {clip: "eva-stride", from: 0.1, to: 2.92, beats: 12, isBack: true, tall: 0.69},    // later a scarf leaves the clip
-  open: {clip: "eva-open", from: 0.1, to: 3.4, beats: 12, isBack: true},
+  open: {clip: "eva-open", from: 0.95, to: 4.35, beats: 15, isBack: true, tall: 0.665},      // she looks at us at both ends
   kneel: {clip: "eva-kneel", from: 0.1, to: 4.9, beats: 23, isBack: true},
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   circle: {clip: "eva-circle", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
