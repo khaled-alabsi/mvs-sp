@@ -23,6 +23,9 @@ const TURN = Math.PI * 2;
 const AT = {first: 10.93, verse1: 23.87, shadow: 34.0, breath: 40.9, chorus1: 45.2, corn: 57.68, play: 68.46, verse2: 79.55, eye: 90.27, chorus2: 101.33, oak: 112.03, solo: 122.69, dive: 128.3, wheel: 133.36, last: 144.71, school: 153.6, dusk: 161.4, out: 169.8, end: 179.4};
 
 const MOODS = {
+  dawn: {skyTop: 0x4a62b4, skyLow: 0xf6bca4, mistColour: 0xe8b8b0, cloudColour: 0xffdccc, sunColour: 0xffc490, sun: 1.02, clouds: 0.22, stars: 0.15, wind: 0.6, way: [0.30, 0.40, -0.86]},
+  amber: {skyTop: 0x2f62a8, skyLow: 0xf6d898, mistColour: 0xeccc8c, cloudColour: 0xfff0cc, sunColour: 0xffdc90, sun: 1.14, clouds: 0.20, stars: 0, wind: 0.7, way: [0.02, 0.56, -0.82]},
+  indigo: {skyTop: 0x101f6c, skyLow: 0x7a88e4, mistColour: 0x7c80c8, cloudColour: 0xa4a8f0, sunColour: 0xffdca0, sun: 1.24, clouds: 0.26, stars: 0.35, wind: 1.1, way: [-0.12, 0.60, -0.78]},
   noon: {skyTop: 0x2f78cc, skyLow: 0xc4e0ee, mistColour: 0xe6e0c4, cloudColour: 0xffffff, sunColour: 0xfff0c8, sun: 1.08, clouds: 0.16, stars: 0, wind: 1.0, way: [0.30, 0.72, -0.62]},
   blue: {skyTop: 0x1450b4, skyLow: 0x8cc4ec, mistColour: 0xc4d4d8, cloudColour: 0xffffff, sunColour: 0xfff2d4, sun: 1.12, clouds: 0.10, stars: 0, wind: 0.8, way: [0.16, 0.76, -0.62]},
   thunder: {skyTop: 0x1f4a4c, skyLow: 0x8fb096, mistColour: 0x90a890, cloudColour: 0xb8c8b4, sunColour: 0xffe49a, sun: 1.02, clouds: 0.66, stars: 0, wind: 1.7, way: [-0.34, 0.60, -0.72]},
@@ -30,7 +33,7 @@ const MOODS = {
   rose: {skyTop: 0x2a3c80, skyLow: 0xd6a0b0, mistColour: 0xc49cb0, cloudColour: 0xeeb8b8, sunColour: 0xffbfa0, sun: 0.92, clouds: 0.16, stars: 0.45, wind: 0.45, way: [-0.30, 0.20, -0.93]},
   night: {skyTop: 0x101c4c, skyLow: 0x6a5a90, mistColour: 0x665a8a, cloudColour: 0x8478a8, sunColour: 0xb89cb4, sun: 0.66, clouds: 0.10, stars: 1.0, wind: 0.3, way: [-0.30, 0.20, -0.93]},
 };
-const MOOD_LIST = [[0, "noon"], [AT.breath, "noon"], [AT.chorus1, "blue"], [AT.oak - 3, "blue"], [AT.oak + 3, "thunder"], [AT.wheel - 1.5, "thunder"], [AT.wheel + 1.5, "blue"], [AT.last - 2, "blue"], [AT.last + 1, "gold"], [AT.school + 2, "gold"], [AT.dusk, "rose"], [AT.out - 1, "rose"], [AT.end - 4, "night"], [200, "night"]];
+const MOOD_LIST = [[0, "dawn"], [AT.first + 3, "dawn"], [AT.verse1 + 4, "noon"], [AT.breath, "noon"], [AT.chorus1, "blue"], [AT.play, "blue"], [AT.verse2, "amber"], [AT.eye - 4, "amber"], [AT.eye + 1, "indigo"], [AT.oak - 3, "indigo"], [AT.oak + 3, "thunder"], [AT.wheel - 1.5, "thunder"], [AT.wheel + 1.5, "blue"], [AT.last - 2, "blue"], [AT.last + 1, "gold"], [AT.school + 2, "gold"], [AT.dusk, "rose"], [AT.out - 1, "rose"], [AT.end - 4, "night"], [200, "night"]];
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
