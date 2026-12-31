@@ -47,7 +47,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.3, 7.6, "h3-crack"], [17.6, 20.9, "h3-stream"], [42.0, 45.0, "h3-seed"], [48.6, 51.9, "h3-violet"], [76.0, 79.2, "h3-gold"], [81.6, 84.8, "h3-hands"],
+const FILM_LIST = [[4.3, 7.6, "h3-crack", {colour: [1.0, 0.42, 0.12], much: 0.55}], [17.6, 20.9, "h3-stream"], [42.0, 45.0, "h3-seed"], [48.6, 51.9, "h3-violet"], [76.0, 79.2, "h3-gold"], [81.6, 84.8, "h3-hands"],
                    [102.3, 105.8, "h3-dew"], [105.3, 109.0, "h3-rings"], [122.2, 125.4, "h3-face"], [147.6, 151.0, "h3-feet"]];
 
 const DANCERS = 9, SPOKES = 8, TALL = 7.5;

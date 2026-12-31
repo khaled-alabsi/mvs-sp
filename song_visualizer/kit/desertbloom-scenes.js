@@ -9,5 +9,6 @@ export const SCENE_DICT = {
   "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
   "h3-seed": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
   "h3-violet": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
-  "h3-gold": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]}
+  "h3-gold": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]},
+  "h3-crack": {"frames": 124, "fps": 24.0, "columns": 3, "rows": 5, "sheets": 9, "size": [1248, 704]}
 };

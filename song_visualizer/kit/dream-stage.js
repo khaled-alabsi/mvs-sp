@@ -21,13 +21,15 @@ export function buildSlowBeat(song, {every = 2, first = 0} = {}) {
 
 const FILM_SHADER = {
   vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-  fragmentShader: `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, part; uniform vec3 seam; uniform float between, shown, bright; varying vec2 vAt;
+  fragmentShader: `uniform sampler2D film, nextFilm; uniform vec2 cell, nextCell, grid, part; uniform vec3 seam, air; uniform float between, shown, bright, airy; varying vec2 vAt;
     float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     vec3 read(sampler2D one, vec2 place, vec2 p) { return texture2D(one, vec2((place.x + p.x) / grid.x, 1.0 - (place.y + 1.0 - p.y) / grid.y)).rgb; }
     void main() {
       vec2 p = clamp(0.5 + (vAt - 0.5) * part, 0.004, 0.996);
       vec3 colour = mix(read(film, cell, p), read(nextFilm, nextCell, p), between) * bright;
+      const vec3 EYE = vec3(0.2126, 0.7152, 0.0722);
+      colour = mix(colour, dot(colour, EYE) * air / dot(air, EYE), airy);
       // the middle comes first and the edge last, in soft folds
       float way = 0.55 * length((vAt - 0.5) * vec2(1.0, 0.8)) + 0.45 * (n(vAt * 3.0) * 0.65 + n(vAt * 7.0) * 0.35), open = smoothstep(way - 0.22, way + 0.22, shown * 1.45 - 0.22);
       colour += seam * open * (1.0 - open) * 0.9;
@@ -36,7 +38,8 @@ const FILM_SHADER = {
 };
 
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
-// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip], ...], at most two at once.
+// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], much}], ...], at most two at once;
+// `colour` is the air of that hour, and `much`, 0 to 1, how far the close view takes it on (a blue sky between two golden views would jump).
 // `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
 // `isGroundOpen`: the world draws no ground under the water, so what stands before the water covers her mirror image too.
 // `ringColours`: [near her, far from her]; `seamColour`: the light in the smoke of a close view; `sparkColour`; `lights(beat)`: {left, right, top} on her edges.
@@ -90,7 +93,8 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   // ---------- the filmed close views ----------
   const filmLayers = [0, 1].map(() => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
-                      part: {value: new THREE.Vector2(1, 1)}, seam: {value: new THREE.Color(...seamColour)}, between: {value: 0}, shown: {value: 0}, bright: {value: 1}};
+                      part: {value: new THREE.Vector2(1, 1)}, seam: {value: new THREE.Color(...seamColour)}, between: {value: 0}, shown: {value: 0}, bright: {value: 1},
+                      air: {value: new THREE.Color(1, 1, 1)}, airy: {value: 0}};
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, depthTest: false, ...FILM_SHADER}));
     mesh.frustumCulled = false;
     mesh.visible = false;
@@ -103,7 +107,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   function showFilms(t) {
     for (const {mesh} of filmLayers) mesh.visible = false;
     let covers = 0;
-    filmList.filter(([from, to]) => t >= from && t < to).forEach(([from, to, name], layer) => {
+    filmList.filter(([from, to]) => t >= from && t < to).forEach(([from, to, name, air], layer) => {
       const clip = dances[name];
       if (!clip) return;
       const {mesh, uniforms} = filmLayers[layer], shown = smooth(from, from + FILM_EDGE, t) * (1 - smooth(to - FILM_EDGE, to, t));
@@ -120,6 +124,8 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       const own = clip.size[0] / clip.size[1], near = 1 - 0.05 * (t - from) / (to - from);
       uniforms.part.value.set(Math.min(1, wideness / own) * near, Math.min(1, own / wideness) * near);
       uniforms.shown.value = shown;
+      uniforms.airy.value = air?.much ?? 0;
+      if (air) uniforms.air.value.setRGB(...air.colour);
       mesh.renderOrder = 30 + layer;
       mesh.visible = true;
       covers = Math.max(covers, shown);
