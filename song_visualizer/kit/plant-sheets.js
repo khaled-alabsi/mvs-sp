@@ -42,7 +42,7 @@ const VELVET = `
 
 // `kind`: {sheets(isFine), place, paint}. `place` is the code of `vec3 findPlace(float u, float v)`, which bends the point (u, v) of the part `aPart.x` (its number in
 // `position.z`, its chance in `aPart.y`) into the plant's own measure, with `grown` and `open_` from 0 to 1. `paint` sets `own` (the colour), `thin` (how much light goes
-// through), `gloss` and `shine` (light of its own) from `u`, `v`, `vPart`, `vNumber`, `own_`, `tone`, `inside` and `near_`.
+// through), `gloss`, `shine` (light of its own) and `velvet` (0 for bark and stone, which have no fibres) from `u`, `v`, `vPart`, `vNumber`, `own_`, `tone`, `inside` and `near_`.
 // `spotList`: [{x, y, z, size, turn, way, seed, tone}]: `size` is about how high the plant grows, `way` the moment at which it begins to grow (compared with `light.bloom`).
 // `world`: {code: the scene's noise and light, hide: leaves out what its mirror does not show, colour: `vec3 colour` of a lit point, order: when the mirror image is drawn}.
 // `carry`: for plants that ride on something: the code of `void carryAlong(inout vec3 place, inout vec3 n, float carrier)`, which takes a point from the carrier's own measure into the
@@ -70,11 +70,11 @@ export function buildPlants(air, {sheets, place, paint}, spotList, light, {world
           ${world.hide}
           vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); bool isBack = dot(n, view) < 0.0; if (isBack) n = -n;
           // at the rim of a thin sheet the card reads the place outside of it, far beyond 0 and 1, and a colour worked out from there is a white blot in the picture
-          float u = clamp(vAt.x, 0.0, 1.0), v = clamp(vAt.y, -1.0, 1.0), own_ = vPart.y, near_ = 1.0 - smoothstep(8.0, 30.0, length(cameraPosition - vWorld)), thin = 0.0, gloss = 0.0; vec3 tone = mix(tone0, tone1, vTone), own, shine = vec3(0.0);
+          float u = clamp(vAt.x, 0.0, 1.0), v = clamp(vAt.y, -1.0, 1.0), own_ = vPart.y, near_ = 1.0 - smoothstep(8.0, 30.0, length(cameraPosition - vWorld)), thin = 0.0, gloss = 0.0, velvet = 1.0; vec3 tone = mix(tone0, tone1, vTone), own, shine = vec3(0.0);
           vec3 inside = mix(vec3(1.0, 0.90, 0.62), tone * 1.6 + 0.25, 0.42) * lit * smoothstep(0.15, 0.8, vOpen) * (0.55 + 0.30 * beat + 1.5 * vLevel);
           ${paint}
           ${world.colour}
-          if (flip > 0.0) colour = layVelvet(colour, own, vAt, dot(n, view), near_);
+          if (flip > 0.0) colour = layVelvet(colour, own, vAt, dot(n, view), near_ * velvet);
           gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
         }`}));
     mesh.frustumCulled = false;

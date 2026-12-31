@@ -173,11 +173,13 @@ export function buildRushes(air, keepOut = () => false, count = 5200) {
 
   return [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, flip: {value: flip}}, side: THREE.DoubleSide,
-      vertexShader: `${NOISE} uniform float flip, wind, time; attribute vec4 aPlace; varying vec3 vWorld, vNormal_; varying vec2 vUp;
+      vertexShader: `${NOISE} uniform float flip, wind, time; attribute vec4 aPlace; varying vec3 vWorld, vNormal_; varying vec2 vUp; varying float vClear;
         void main() { float seed = hash2(aPlace.xz), blade = position.z, turn = blade * 2.4 + seed * 40.0, own = fract(seed * 17.0 + blade * 0.618), high = aPlace.w * (0.6 + 0.6 * own), u = position.x; high *= smoothstep(1.2, 3.4, length(aPlace.xz - cameraPosition.xz)); vec3 out_ = vec3(cos(turn), 0.0, sin(turn)); float gust = wind * (0.3 + 0.7 * noise2(aPlace.xz * 0.12 + vec2(-time * 0.6, 0.0)));
-          vec3 p = aPlace.xyz + out_ * (0.14 * own + 0.28 * high * u * u * (0.3 + own)) + vec3(0.0, high * u * (1.0 - 0.10 * u), 0.0) + vec3(0.30, 0.0, 0.10) * gust * high * u * u; vec3 to = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p)); p += to * position.y * 0.026 * (1.0 + 0.020 * length(cameraPosition - p)) * (1.0 - u * 0.85); vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = normalize(cameraPosition - p + out_ * 2.0 + vec3(0.0, 2.0, 0.0)); vUp = vec2(u, own); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
-      fragmentShader: `${NOISE} ${AIR} ${THROUGH_LAKE} uniform float flip; varying vec3 vWorld, vNormal_; varying vec2 vUp;
-        void main() { if (flip < 0.0 && !isInLake(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_), own = mix(vec3(0.12, 0.18, 0.07), mix(vec3(0.36, 0.46, 0.18), vec3(0.72, 0.58, 0.32), step(0.6, vUp.y)), vUp.x) * (0.7 + 0.5 * vUp.y); gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, normalize(cameraPosition - at), at) * vUp.x, at), 1.0); }`}));
+          vec3 p = aPlace.xyz + out_ * (0.14 * own + 0.28 * high * u * u * (0.3 + own)) + vec3(0.0, high * u * (1.0 - 0.10 * u) - (0.10 + 0.14 * own) * step(u, 0.01), 0.0) + vec3(0.30, 0.0, 0.10) * gust * high * u * u; vec3 to = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p)); p += to * position.y * 0.026 * mix(0.40, 1.0, smoothstep(0.4, 1.4, high)) * (1.0 + 0.020 * length(cameraPosition - p)) * (1.0 - u * 0.85); vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = normalize(cameraPosition - p + out_ * 2.0 + vec3(0.0, 2.0, 0.0)); vUp = vec2(u, own); vClear = p.y - aPlace.y - 0.05; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+      fragmentShader: `${NOISE} ${AIR} ${THROUGH_LAKE} uniform float flip; varying vec3 vWorld, vNormal_; varying vec2 vUp; varying float vClear;
+        void main() { if (flip < 0.0 && !isInLake(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_), own = mix(vec3(0.12, 0.18, 0.07), mix(vec3(0.36, 0.46, 0.18), vec3(0.72, 0.58, 0.32), step(0.6, vUp.y)), vUp.x) * (0.7 + 0.5 * vUp.y);
+          // a dry sheath in the colour of the sand at the foot: a dark blade that the sand covers ends in a hard step
+          float bare = smoothstep(0.16 + 0.10 * vUp.y, 0.0, vClear); own = mix(own, vec3(0.62, 0.49, 0.36), bare); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), bare)); gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, normalize(cameraPosition - at), at) * vUp.x, at), 1.0); }`}));
     mesh.frustumCulled = false;
     mesh.renderOrder = flip < 0 ? -5 : 0;
 
