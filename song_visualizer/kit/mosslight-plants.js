@@ -92,7 +92,8 @@ export function buildMushrooms(air, spotList) {
       void main() {
         float come = smoothstep(0.0, 0.35, risen * 1.35 - aSeed), high = (0.62 + 1.05 * aLevel) * come; vec3 p = position * aPlace.w; p.xz *= (0.75 + 0.25 * come + 0.12 * aLevel) * come; p.y *= high;
         float lean_ = (aSeed - 0.5) * 0.5; p.x += lean_ * p.y * p.y * 0.35; p.z += 0.25 * p.y;
-        vWorld = aPlace.xyz + p; vWorld.y *= flip; vNormal_ = normalize(vec3(normal.x, normal.y / max(high, 0.2), normal.z)) * vec3(1.0, flip, 1.0); vAt = uv; vLevel = aLevel * come; vSeed = aSeed; vHigh = position.y;
+        // one that stands above the water: its mirrored stem runs on to the waterline, else a cut end hangs in the pool
+        vWorld = aPlace.xyz + p; if (flip < 0.0 && position.y < 0.02) vWorld.y = min(vWorld.y, -0.1); vWorld.y *= flip; vNormal_ = normalize(vec3(normal.x, normal.y / max(high, 0.2), normal.z)) * vec3(1.0, flip, 1.0); vAt = uv; vLevel = aLevel * come; vSeed = aSeed; vHigh = position.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
     fragmentShader: `varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vLevel, vSeed, vHigh;
@@ -162,12 +163,14 @@ export function buildShadowTree(air, {x = 0, y = 0, z = 0, high = 30, seed = 5} 
   // one row for each order of the wood: the trunk, the boughs, the branches, the twigs. `lasts`: how much of the tree's growth one needs, `end`: how thick its tip still is,
   // `wander`: how far it leaves its way, `sag`: how much its own weight bends its outer half down, `children`: how many grow out of it, from the share `bare` on
   const ORDERS = [{steps: 44, sides: 32, lasts: 0.34, end: 0.42, wander: 0.05, sag: 0, children: 10, bare: 0.36, strands: 0.16}, {steps: 30, sides: 18, lasts: 0.26, end: 0.24, wander: 0.13, sag: 0.055, children: 8, bare: 0.24, strands: 0.10},
-                  {steps: 18, sides: 9, lasts: 0.18, end: 0.24, wander: 0.20, sag: 0.10, children: 6, bare: 0.20, strands: 0}, {steps: 11, sides: 6, lasts: 0.12, end: 0.16, wander: 0.26, sag: 0.13, children: 0, bare: 1, strands: 0}];
+                  {steps: 18, sides: 9, lasts: 0.18, end: 0.24, wander: 0.20, sag: 0.10, children: 6, bare: 0.20, strands: 0}, {steps: 11, sides: 6, lasts: 0.12, end: 0.16, wander: 0.26, sag: 0.13, children: 0, bare: 1, strands: 0},
+                  {steps: 28, sides: 16, lasts: 0.18, end: 0, wander: 0.17, sag: 0, children: 0, bare: 1, strands: 0.10}];   // the last row: a root
+  const barkSpot = [];
   const addBranch = (from, way, lean, long, wide, born, order, isRoot = false) => {
     const {steps, sides, lasts, end, wander, sag, children, bare, strands} = ORDERS[order], at = from.clone(), turn = way.clone().normalize(), first = spot.length / 3, drift = V(0, 0, 0), rowList = [], own = random() * TAU;
     const side = V(0, 0, 1).cross(turn).normalize();
     for (let step = 0; step <= steps; step += 1) {
-      const share = step / steps, taper = isRoot ? 1 - 0.9 * share : 1 - (1 - end) * share, thick = wide * taper * (order === 0 ? 1 + 1.3 * Math.exp(-share * 14) : 1);
+      const share = step / steps, taper = isRoot ? 0.05 + 0.95 * (1 - share) ** 1.6 : 1 - (1 - end) * share, thick = wide * taper * (order === 0 ? 1 + 1.3 * Math.exp(-share * 14) : 1);
       side.addScaledVector(turn, -side.dot(turn)).normalize();                       // carried along without a twist
       const up = turn.clone().cross(side).normalize();
       for (let around = 0; around <= sides; around += 1) {
@@ -178,6 +181,7 @@ export function buildShadowTree(air, {x = 0, y = 0, z = 0, high = 30, seed = 5} 
         normal.push(out.x, out.y, out.z);
         face.push(look.x, look.y, look.z);
         more.push(thick * (1 + wave), born + share * lasts, order);
+        barkSpot.push(around / sides, share * long + own * 9, 2 * Math.max(3, Math.round(TAU * wide * 2.0)), thick);     // round, along, furrows round it, how thick
       }
       if (step < steps) for (let around = 0; around < sides; around += 1) { const here = first + step * (sides + 1) + around; list.push(here, here + 1, here + sides + 2, here, here + sides + 2, here + sides + 1); }
       if (!isRoot && (order === 3 || (order === 2 && share > 0.75)) && share > 0.15) for (let leaf = 0; leaf < 2; leaf += 1) leafList.push(at.x + (random() - 0.5) * 0.5, at.y + (random() - 0.5) * 0.5, at.z + (random() - 0.5) * 0.5, Math.min(0.97, born + share * lasts + 0.05), random());
@@ -187,7 +191,7 @@ export function buildShadowTree(air, {x = 0, y = 0, z = 0, high = 30, seed = 5} 
       if (lean) turn.addScaledVector(lean, 0.30 * (1 - share) ** 2);                  // it leaves its parent in a curve, not in a corner
       if (order === 1) turn.y += 0.05 * (0.55 - share);                               // a bough climbs first
       turn.y -= sag * Math.max(0, share - 0.45) * (isRoot ? 0 : 1);
-      if (isRoot) turn.y = -0.03;
+      if (isRoot) turn.y = -0.02 - 0.45 * Math.exp(-share * 6) - 0.55 * Math.max(0, share - 0.68) / 0.32;   // it leaves the trunk downwards, runs on and dives in
       if (order === 0) turn.lerp(V(-at.x * 0.06, 1, -at.z * 0.06).normalize(), 0.10);  // the trunk finds back to its upright
       turn.normalize();
       at.addScaledVector(turn, long / steps);
@@ -204,30 +208,41 @@ export function buildShadowTree(air, {x = 0, y = 0, z = 0, high = 30, seed = 5} 
   };
   addBranch(V(0, -0.4, 0), V(0.10, 1, 0), null, high * 0.46, high * 0.036, 0, 0);
   // roots that feel their way over the ground first
-  for (let root = 0; root < 9; root += 1) { const angle = root / 9 * TAU + random() * 0.5; addBranch(V(0, 0.35, 0), V(Math.cos(angle), 0, Math.sin(angle) * 0.8), null, high * (0.13 + 0.10 * random()), high * 0.014, 0, 2, true); }
+  for (let root = 0; root < 9; root += 1) { const angle = root / 9 * TAU + random() * 0.5; addBranch(V(Math.cos(angle) * 0.8, 0.95, Math.sin(angle) * 0.8), V(Math.cos(angle), -0.4, Math.sin(angle) * 0.8), null, high * (0.16 + 0.11 * random()), high * (0.014 + 0.006 * random()), 0, 4, true); }
   const geometry = new THREE.BufferGeometry(), grow = {value: 0}, light = {value: 0}, uniforms = {grow, light, stand: {value: new THREE.Vector3(x, y, z)}};
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
   geometry.setAttribute("aMore", new THREE.Float32BufferAttribute(more, 3));
   geometry.setAttribute("aFace", new THREE.Float32BufferAttribute(face, 3));
+  geometry.setAttribute("aBark", new THREE.Float32BufferAttribute(barkSpot, 4));
   geometry.setIndex(list);
   const meshList = buildBoth(air, geometry, {uniforms,
-    vertexShader: `uniform float grow; uniform vec3 stand; attribute vec3 aMore, aFace; varying vec3 vWorld, vNormal_; varying float vBorn, vDepth;
+    vertexShader: `uniform float grow; uniform vec3 stand; attribute vec3 aMore, aFace; attribute vec4 aBark; varying vec3 vWorld, vNormal_; varying vec4 vBark; varying float vBorn;
       void main() {
         // a shoot is a fine point where it grows, and thickens slowly below it
         float ripe = smoothstep(0.0, 0.36, grow * 1.08 - aMore.y); vec3 p = position + normal * aMore.x * (0.02 + 0.98 * ripe); p.x += sin(time * 0.5 + p.y * 0.2) * 0.006 * p.y;
-        vWorld = p + stand; vWorld.y *= flip; vNormal_ = aFace * vec3(1.0, flip, 1.0); vBorn = aMore.y; vDepth = aMore.z;
+        vWorld = p + stand; vWorld.y *= flip; vNormal_ = aFace * vec3(1.0, flip, 1.0); vBorn = aMore.y; vBark = aBark;
         gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
-    fragmentShader: `uniform float grow, light; varying vec3 vWorld, vNormal_; varying float vBorn, vDepth;
+    fragmentShader: `uniform float grow, light; varying vec3 vWorld, vNormal_; varying vec4 vBark; varying float vBorn;
+      // noise that closes round a branch: after n cells it is the same again
+      float ringNoise(vec2 p, float n) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = mod(i.x, n), b = mod(i.x + 1.0, n); return mix(mix(hash2(vec2(a, i.y)), hash2(vec2(b, i.y)), f.x), mix(hash2(vec2(a, i.y + 1.0)), hash2(vec2(b, i.y + 1.0)), f.x), f.y); }
       void main() {
         float tip = grow * 1.08 - vBorn; if (tip < 0.0 || (flip < 0.0 && vWorld.y > 0.0)) discard;
-        vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vWorld); float edge = pow(1.0 - abs(dot(n, view)), 2.5), way = atan(n.x, n.z), high = vWorld.y * flip;
-        // the sap runs in many thin threads under the bark, and light climbs through them
-        float thread = 1.0 - abs(noise2(vec2(way * 5.0 + 0.8 * sin(high * 0.9), high * 0.45)) * 2.0 - 1.0), sap = smoothstep(0.86, 0.99, thread) * (0.35 + 0.65 * smoothstep(0.35, 0.8, noise2(vec2(way * 1.5, high * 0.5 - time * 0.7))));
+        // plates of bark with furrows between them, which run along the branch, fork and close; far away they melt into one tone
+        float cells = floor(vBark.z + 0.5), along = vBark.y, high = vWorld.y * flip, near = 1.0 - smoothstep(0.25, 0.9, fwidth(vBark.x * cells));
+        float round_ = vBark.x * cells + (ringNoise(vec2(vBark.x * cells * 0.5, along * 0.9), cells * 0.5) - 0.5) * 1.5;
+        float wide = abs(ringNoise(vec2(round_, along * 0.8), cells) * 2.0 - 1.0), slim = abs(ringNoise(vec2(round_ * 3.0, along * 3.4), cells * 3.0) * 2.0 - 1.0), grain = ringNoise(vec2(round_ * 7.0, along * 13.0), cells * 7.0);
+        float furrow = (1.0 - smoothstep(0.02, 0.34, wide)) * near, bark = mix(0.55, 0.62 * smoothstep(0.02, 0.42, wide) + 0.24 * smoothstep(0.0, 0.5, slim) + 0.14 * grain, near);
+        vec3 n = normalize(vNormal_), view = normalize(cameraPosition - vWorld); float edge = pow(1.0 - abs(dot(n, view)), 2.5);
+        n = lean(n, vWorld, bark * 0.16 * min(vBark.w, 1.2));
+        float moss = smoothstep(0.55, 0.95, 0.75 * noise2(vec2(vWorld.x + vWorld.z, high) * 0.7) + 0.45 * max(n.y * flip, 0.0) + 0.50 * exp(-max(high, 0.0) * 0.35) - 0.35 * furrow);
+        // light climbs deep in the furrows, a piece here and a piece there
+        float sap = 0.07 * furrow * smoothstep(0.45, 0.85, noise2(vec2(round_ * 0.4, along * 0.5 - time * 0.7)));
         // a shadow with a thin seam of light, whose tips shine while they grow; later the sap itself shines
-        vec3 colour = vec3(0.004, 0.012, 0.010) + lampColour * edge * (0.10 + 0.30 * light) + lampColour * exp(-tip * 34.0) * 0.8 * step(grow, 0.995) + mix(lampColour, vec3(1.0, 0.80, 0.42), 0.35) * sap * light * (1.2 + 0.5 * beat);
-        colour += lightIt(vec3(0.26, 0.21, 0.16) * (0.5 + 0.8 * noise2(vec2(way * 7.0, high * 0.8))), n, vWorld) * light;
+        vec3 colour = vec3(0.004, 0.012, 0.010) + lampColour * edge * 0.10 + lampColour * exp(-tip * 34.0) * 0.8 * step(grow, 0.995) + mix(lampColour, vec3(1.0, 0.80, 0.42), 0.35) * sap * light * (1.2 + 0.5 * beat);
+        vec3 wood = mix(vec3(0.05, 0.04, 0.035), vec3(0.42, 0.34, 0.26), bark * bark) * (0.75 + 0.5 * noise2(vec2(round_ * 0.5, along * 0.4)));
+        colour += lightIt(mix(wood, mix(vec3(0.06, 0.10, 0.04), vec3(0.30, 0.37, 0.13), 0.6 * noise2(vec2(vWorld.x + vWorld.z * 0.6, vWorld.y * 1.6 + vWorld.z) * 5.0) + 0.4 * noise2(vec2(vWorld.x - vWorld.z * 0.6, vWorld.y * 1.6 - vWorld.z) * 13.0)), moss * 0.85), n, vWorld) * light;
         gl_FragColor = vec4(mix(colour, intoAir(colour, vWorld), 0.55), 1.0);
       }`});
   // leaves of light
