@@ -52,8 +52,9 @@ const FILM_LIST = [[12.8, AT.edelweiss, "h3-twig"], [31.8, AT.verse1, "h3-breath
 
 // The plants that are alive stand on his palm behind the lake. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-snowhood", aside: [-11.0, -7.0], z: -16.0, high: 15, long: 9, phase: 0.2, comes: 37.0},
-  {clip: "h3-alone-antler", aside: [12.4, 7.6], z: -20.0, high: 17, long: 8, phase: 0.7, comes: 49.4},
+  {clip: "h3-alone-snowhood", aside: [-11.0, -7.0], z: -16.0, high: 15, long: 9, phase: 0.2, comes: 37.0, moved: [{from: AT.last, to: AT.sun, aside: [-13.8, -10.4]}]},
+  {clip: "h3-alone-antler", aside: [12.4, 7.6], z: -20.0, high: 17, long: 8, phase: 0.7, comes: 49.4,
+    moved: [{from: AT.solo, to: AT.above + 1.5, aside: [12.4, 13.4]}, {from: AT.last, to: AT.sun, aside: [15.2, 10.9]}]},
 ];
 
 const DANCERS = 3, TALL = 7.5;

@@ -57,7 +57,7 @@ const BULB_FLOWER = {clip: "h3-alone-bulbflower", aside: [10.4, 6.8], z: -11.6, 
 const LIVING_LIST = [
   {clip: "h3-alone-twist", aside: [-10.4, -6.8], z: -11.0, high: 14, long: 8, phase: 0.2, comes: 19.4, mirror: 0.45},
   {...BULB_FLOWER, comes: 44.0, goes: AT.lead - 1},
-  {...BULB_FLOWER, comes: AT.chorus2 - 3.5, goes: AT.out - 1},
+  {...BULB_FLOWER, comes: AT.chorus2 - 3.5, goes: AT.out - 1, moved: [{from: AT.last, to: AT.mars, aside: [10.4, 9.0]}]},
 ];
 const DANCERS = 3;
 
