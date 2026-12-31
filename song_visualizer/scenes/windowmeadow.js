@@ -188,8 +188,8 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
     const back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back + 0.2 : 1);
     if (shot.from === AT.wheel) {
-      const up = smooth(0, 0.42, share), way = 0.2 - share * 0.9, far = mix(18, 8.5, up) * (isTall ? 1.1 : 1), high = mix(4, 27, up) * (isTall ? 1.28 : 1);
-      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.8, 0, up), mix(0, 0.6, up)), fov: 52};
+      const up = smooth(0, 0.42, share), way = 0.2 - share * 0.9, far = mix(18, 23, up) * (isTall ? 1.1 : 1), high = mix(4, 16.5, up) * (isTall ? 1.12 : 1);      // no steeper: she is filmed from the front, and from straight above she would look pressed flat
+      return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.8, 0.8, up), 0), fov: mix(52, 46, up)};
     }
     if (shot.from === AT.loose) {
       // before the round window: one pane comes loose, and the eye goes with it

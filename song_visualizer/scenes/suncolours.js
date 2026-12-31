@@ -242,7 +242,7 @@ export async function buildSuncolours({renderer, song, study = null}) {
     else if (t < AT.wheel) {
       facts.view = "solo";
       both("soloHim", "soloHer", AT.solo, 3.0, {beats: Math.min(MOVE_DICT.soloHer.beats - 0.01, clamp((t - AT.solo) / (AT.wheel - AT.solo)) * MOVE_DICT.soloHer.beats)}, 1.0);
-    } else if (t < AT.birds) { facts.view = "wheel"; both("stillHim", "stillHer", AT.wheel, 2.6, {mirror: mix(0.8, 0.2, smooth(4, 8, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 5.5, AT.wheel + 7.5, t)}, 0.5); }
+    } else if (t < AT.birds) { facts.view = "wheel"; both("stillHim", "stillHer", AT.wheel, 2.6, {mirror: mix(0.8, 0.2, smooth(4, 8, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 4.0, AT.wheel + 5.9, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
     else if (t < AT.out) { facts.view = "last"; both("open", "river", AT.last, 2.7); }
     else { facts.view = "out"; both("stillHim", "stillHer", AT.out, 2.6, {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.4, t)}, 0.4); }
   }

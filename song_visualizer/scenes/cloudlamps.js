@@ -227,7 +227,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     else if (t < AT.wheel) {
       facts.view = "solo";
       both("solo", AT.solo, 3.0, {beats: Math.min(MOVE_DICT.soloHer.beats - 0.01, clamp((t - AT.solo) / (AT.wheel - AT.solo)) * MOVE_DICT.soloHer.beats), whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0);
-    } else if (t < AT.last) { facts.view = "wheel"; both("still", AT.wheel, 2.6, {mirror: mix(0.8, 0.2, smooth(3, 6, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 4.0, AT.wheel + 5.6, t)}, 0.5); }
+    } else if (t < AT.last) { facts.view = "wheel"; both("still", AT.wheel, 2.6, {mirror: mix(0.8, 0.2, smooth(3, 6, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 2.2, AT.wheel + 3.7, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
     else if (t < AT.pinks) { facts.view = "last"; both("last", AT.last, 2.7); }
     else { facts.view = "out"; both("still", AT.out, 2.6, {whole: 1 - smooth(AT.end - 5.4, AT.end - 2.4, t)}, 0.4); }
   }

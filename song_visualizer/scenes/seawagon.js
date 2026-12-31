@@ -151,7 +151,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     const back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back - 0.10 : 1);
     if (shot.from === AT.above) {
       // the eye rises until the rails below it are a spiral with both of them in its middle
-      const up = smooth(0, 0.75, share), way = 0.5 - share * 0.7, far = mix(17, 3, up) * (isTall ? 1.1 : 1), high = mix(24, isTall ? 74 : 66, up);
+      const up = smooth(0, 0.75, share), way = 0.5 - share * 0.7, far = mix(13.5, 3, up), high = mix(12.5, isTall ? 74 : 66, up);      // it begins over the water, inside the ring of wagons
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3, 0, up), 0), fov: 54};
     }
     if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
@@ -231,7 +231,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     else if (t < AT.mangrove) { facts.view = "hisNear"; dance(HIM, "hisNear", AT.verse3, {}, 0.4); }
     else if (t < AT.breath) { facts.view = "hold"; both("holdHim", "holdHer", AT.chorus2, 2.5); }
     else if (t < AT.above) { facts.view = "solo"; both("soloHim", "soloHer", AT.solo, 3.0, {beats: Math.min(MOVE_DICT.soloHer.beats - 0.01, clamp((t - AT.solo) / (AT.above - AT.solo)) * MOVE_DICT.soloHer.beats), whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; both("stillHim", "stillHer", AT.above, 2.6, {mirror: 0.2, whole: 1 - smooth(AT.above + 1.4, AT.above + 3.4, t)}, 0.5); }
+    else if (t < AT.last) { facts.view = "above"; both("stillHim", "stillHer", AT.above, 2.6, {mirror: 0.2, whole: 1 - smooth(AT.above + 0.4, AT.above + 1.6, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
     else if (t < AT.lavender) { facts.view = "last"; both("waveHim", "waveHer", AT.last, 2.8); }
     else { facts.view = "out"; both("stillHim", "stillHer", AT.out, 2.7, {whole: smooth(AT.out - 0.1, AT.out + 1.2, t) * (1 - smooth(AT.rise - 1.6, AT.rise - 0.1, t))}, 0.5); }
   }
