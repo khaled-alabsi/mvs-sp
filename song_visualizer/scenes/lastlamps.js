@@ -20,7 +20,6 @@ const SHOT_DICT = {
   horn: showOnce("h3-horn", 0, 4.6, {shake: 0.002, lamp: 0.5}),
   run: showFront("h3-run", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
   away: showAway("h3-away", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
-  side: showFront("h3-side", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}}),
   puddle: showFront("h3-puddle", {play: {path: [[0, 0.1], [7, 4.6]], paces: [0.7, 1]}, dust: 0.5}),
   // what she does at her own party, each stroke, clap, turn and stamp on a beat
   guitar: showFront("h3-guitar", {isTopHeld: true, play: {path: [[0, 0.1], [8, 4.6]], paces: [0.7, 1]}}),
@@ -48,9 +47,9 @@ export async function buildLastlamps({renderer, song}) {
   const at = findTurns(cutter, {full: 4.89, verse1: 20.32, who1: 30.48, chorus1: 40.63, riff: 60.95, verse2: 66.03, who2: 76.19, chorus2: 86.35, solo: 106.67, high: 116.83, ask: 126.98, loud: 134.6, chorus3: 137.14, last: 147.3,
     out: 157.46, crown: 168.0, end: 174.07});
   fill(0, at.full, 99, ["horn"]);
-  fill(at.full, at.verse1, 5, ["run", "street", "side", "square", "puddle"]);
+  fill(at.full, at.verse1, 5, ["run", "street", "puddle", "square", "away"]);
   // "They folded the chairs, they rolled up the line"
-  fill(at.verse1, at.who1, 4, ["street:0", "away", "facealive", "side"]);
+  fill(at.verse1, at.who1, 4, ["street:0", "facealive", "square", "rush"]);
   // "Who's that? Who's that? Still on track!"
   fill(at.who1, at.chorus1, 4, ["facerage", "stomp", "street", "puddle"]);
   fill(at.chorus1, at.riff, 4, ["jumping:0", "square", "roaring", "clap", "rush", "spin", "confetti", "square"]);
@@ -61,7 +60,7 @@ export async function buildLastlamps({renderer, song}) {
   fill(at.chorus2, at.solo, 4, ["jumping", "square", "away", "confetti", "roaring", "street", "spin", "rush"]);
   // the guitar alone in front, the gang claps along: she plays it on nothing, and the lamps play it with her
   fill(at.solo, at.high, 4, ["guitar", "street:1", "clap", "square:0"]);
-  fill(at.high, at.ask, 3, ["puddle", "rush", "side", "square", "guitar", "street"]);
+  fill(at.high, at.ask, 3, ["puddle", "rush", "square", "guitar", "street"]);
   // "Who finished? I finished!", only drums and voice
   fill(at.ask, at.loud, 5, ["bent/7", "facealive"]);
   fill(at.loud, at.chorus3, 5, ["roaring"]);
