@@ -45,7 +45,7 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
         const {clip, x, y = 0, z, high, foot = FOOT, isTurned = false, comes = -1, goes = NEVER} = spot;
         const grown = smooth(comes, comes + 3.5, t) * (1 - smooth(goes - 2, goes, t));
         if (grown < 0.004) { picture.hide(); return; }
-        picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, mirror: spot.mirror ?? 0,
+        picture.show({clip: dances[clip], second: findPlantSecond(spot, t), isSoft: true, x, z, lift: y, high: high * mix(0.55, 1, grown), foot, isTurned, left, right, top, rim, isRimMild: true, mirror: spot.mirror ?? 0,
           body: body * (spot.body ?? 1), whole: clamp(grown * 1.6), edge: 14, eye});
         picture.setOrder(order + place * 0.01);
       });

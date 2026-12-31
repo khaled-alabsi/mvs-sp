@@ -144,7 +144,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5), back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back - 0.10 : 1);
     if (shot.from === AT.above) {
       // the eye rises straight up between the petals until the carousel is a rose that turns, with her in its middle
-      const up = smooth(0, 0.85, share), far = mix(20, 9, up), high = mix(16, isTall ? 104 : 104, up);
+      const up = smooth(0, 0.85, share), far = mix(21, 9, up), high = mix(13, 104, up);
       return {eye: V(0, high, far), aim: V(0, mix(3, 0, up), 0), fov: 56};
     }
     if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
@@ -251,7 +251,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     else if (t < AT.tree) { facts.view = "lead"; dance("lead", AT.lead, {x: isTall ? -1.6 : -2.2}); dreamStage.answerWater(t, {strength: 0.8, places: [{x: isTall ? -1.6 : -2.2, z: 0}]}); }
     else if (t < AT.lions) { facts.view = "lift"; dance("lift", AT.chorus2); }
     else if (t < AT.above) { facts.view = "solo"; dance("solo", AT.solo, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo) / (AT.above - AT.solo)) * MOVE_DICT.solo.beats), whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; dance("round", AT.above, {mirror: 0.2, whole: 1 - smooth(AT.above + 0.9, AT.above + 2.2, t)}, 0.5); }
+    else if (t < AT.last) { facts.view = "above"; dance("round", AT.above, {mirror: 0.2, whole: 1 - smooth(AT.above + 0.3, AT.above + 1.3, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
     else if (t < AT.mars) {
       facts.view = "last";
       const aside = isTall ? 3.6 : 5.6;

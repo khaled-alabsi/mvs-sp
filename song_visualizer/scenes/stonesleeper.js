@@ -217,7 +217,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     else if (t < AT.larch) { facts.view = "near"; dance("near", AT.verse2, {}, 0.4); }
     else if (t < AT.pasque) { facts.view = "look"; dance("look", AT.hush, {}, 0.4); }
     else if (t < AT.above) { facts.view = "solo"; dance("solo", AT.solo, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo) / (AT.above - AT.solo)) * MOVE_DICT.solo.beats), whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; dance("still", AT.above, {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 2.2, AT.above + 4.0, t)}, 0.5); }
+    else if (t < AT.last) { facts.view = "above"; dance("still", AT.above, {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 0.9, AT.above + 2.4, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
     else if (t < AT.sun) {
       // three of her: one before, two a little behind her, and all turn with him
       facts.view = "last";

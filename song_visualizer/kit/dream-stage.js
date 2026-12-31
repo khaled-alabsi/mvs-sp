@@ -178,7 +178,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   function showDancer(number, {move, beats, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
     const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
     const {high, foot} = findMoveSize(own, clip, metres), step = findMoveStep(own, beats);
-    dancer.show({clip, ...step, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
+    dancer.show({clip, ...step, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, isRimMild: true, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
     dancer.mirrored.material.depthTest = isGroundOpen;          // the ground under the water would hide her mirror image, unless the world leaves it open there
     dancer.standing.renderOrder = order;
     dancer.outline.renderOrder = order + 0.01;
