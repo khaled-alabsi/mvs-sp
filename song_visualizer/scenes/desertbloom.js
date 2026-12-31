@@ -37,7 +37,7 @@ const MOOD_LIST = [[0, "dust"], [AT.rain - 1, "dust"], [AT.far - 3, "rain"], [AT
 
 // The moves: the seconds of a clip in which one begins and ends, and how many beats of the song it lasts
 const MOVE_DICT = {
-  swirl: {clip: "eva-swirl", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  swirl: {clip: "eva-swirl", from: 0.1, to: 4.9, beats: 20, isBack: true, tall: 0.535},      // the packer measures up to the ribbons, `tall` is from her hair to her feet
   stride: {clip: "eva-stride", from: 0.1, to: 3.8, beats: 12, isBack: true},
   open: {clip: "eva-open", from: 0.1, to: 3.4, beats: 12, isBack: true},
   kneel: {clip: "eva-kneel", from: 0.1, to: 4.9, beats: 23, isBack: true},
