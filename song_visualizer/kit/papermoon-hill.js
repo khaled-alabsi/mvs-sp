@@ -10,7 +10,7 @@ export const NOISE = `
   float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
   float fbm2(vec2 p) { return noise2(p) * 0.52 + noise2(p * 2.07 + 3.7) * 0.27 + noise2(p * 4.3 + 9.1) * 0.14 + noise2(p * 8.9 + 1.3) * 0.07; }`;
 
-const edgeAt = (way) => POOL + 0.35 * Math.sin(way * 3 + 1) + 0.22 * Math.sin(way * 7 + 0.4);
+export const edgeAt = (way) => POOL + 0.35 * Math.sin(way * 3 + 1) + 0.22 * Math.sin(way * 7 + 0.4);
 const soft = (low, high, value) => { const share = Math.min(1, Math.max(0, (value - low) / (high - low))); return share * share * (3 - 2 * share); };
 export function hillAt(x, z) {
   const far = Math.hypot(x, z), edge = edgeAt(Math.atan2(x, z)), down = Math.max(0, far - 17);
@@ -120,9 +120,9 @@ export function buildHill(air) {
         vec2 p = vWorld.xz; float far = length(p), shore = far - edgeAt(atan(p.x, p.y)); if (shore < 0.0 || isInPool(vWorld)) discard;      // the far side of the hill lies lower than the water and would show through it
         // grass seen from afar: strokes that lean with the wind, lighter where it bends
         float wind = noise2(p * 0.12 + vec2(time * 0.25, 0.0)), stroke = noise2(vec2(p.x * 9.0 + wind * 2.0, p.y * 2.4)) * 0.6 + 0.4 * noise2(p * 14.0), patch_ = fbm2(p * 0.18);
-        vec3 grass = mix(vec3(0.050, 0.085, 0.050), vec3(0.27, 0.37, 0.18), stroke * (0.45 + 0.55 * patch_) + 0.18 * (wind - 0.5)), stone = vec3(0.20, 0.19, 0.18) * (0.6 + 0.6 * noise2(p * 7.0));
-        // flat stones round the water
-        float slab = smoothstep(0.75, 0.6, shore) * step(0.16, abs(fract(atan(p.x, p.y) * 9.0) - 0.5) + 0.12 * noise2(p * 3.0)); vec3 own = mix(grass, stone, slab), field = mix(grass, mix(vec3(0.10, 0.12, 0.07), vec3(0.17, 0.16, 0.09), hash2(floor(p / 26.0))), smoothstep(-30.0, -43.0, vWorld.y));
+        vec3 grass = mix(vec3(0.050, 0.085, 0.050), vec3(0.27, 0.37, 0.18), stroke * (0.45 + 0.55 * patch_) + 0.18 * (wind - 0.5));
+        // wet dark earth between the stones round the water
+        vec3 own = mix(vec3(0.030, 0.032, 0.026) * (0.6 + 0.8 * noise2(p * 9.0)), grass, smoothstep(0.15, 0.80, shore + 0.35 * (noise2(p * 2.6) - 0.5))), field = mix(grass, mix(vec3(0.10, 0.12, 0.07), vec3(0.17, 0.16, 0.09), hash2(floor(p / 26.0))), smoothstep(-30.0, -43.0, vWorld.y));
         gl_FragColor = vec4(intoAir(lightIt(mix(own, field, step(1.0, shore)), normalize(vNormal_ * sign(vNormal_.y + 0.0001)), vWorld, 1.0), vWorld), 1.0);
       }`,
   }));

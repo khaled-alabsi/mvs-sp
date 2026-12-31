@@ -10,7 +10,7 @@ import {HAND_DICT} from "../kit/papermoon-hands.js";
 import {buildFlowers, faceTo} from "../kit/papermoon-flowers.js";
 import {buildAir, buildGrass, buildHill, buildPool, buildSky, buildTown, hillAt, layLight} from "../kit/papermoon-hill.js";
 import {buildMagnolia} from "../kit/papermoon-magnolia.js";
-import {buildGate, buildMoons, buildNameMoon, buildTrees} from "../kit/papermoon-orchard.js";
+import {buildGate, buildMoons, buildNameMoon, buildStones, buildTrees} from "../kit/papermoon-orchard.js";
 import {SCENE_DICT} from "../kit/papermoon-scenes.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
@@ -133,7 +133,7 @@ export async function buildPapermoon({renderer, song, study = null}) {
     return {x: Math.sin(way) * far, z: Math.cos(way) * far, wide: 9 + 6 * hash(number + 13), deep: 8 + 4 * hash(number + 14), high: 7 + 5 * hash(number + 15), roof: 6 + 5 * hash(number + 16), turn: Math.round(hash(number + 17) * 4) * 0.785 + way, seed: hash(number + 18)};
   });
   const town = buildTown(air, houseList);
-  scene.add(buildSky(air), ...buildPool(air), buildHill(air), buildGrass(air, bladeList), town, ...trees.meshList, ...front.meshList, ...gate.meshList, ...moons.meshList, ...nameMoon.meshList, ...flowerList.flatMap(({meshList}) => meshList), motes.points);
+  scene.add(buildSky(air), ...buildPool(air), buildHill(air), buildGrass(air, bladeList), ...buildStones(air), town, ...trees.meshList, ...front.meshList, ...gate.meshList, ...moons.meshList, ...nameMoon.meshList, ...flowerList.flatMap(({meshList}) => meshList), motes.points);
 
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.86, 0.58], [0.46, 0.50, 0.80]], seamColour: [0.62, 0.52, 0.42], sparkColour: [1.0, 0.84, 0.48], rim: 0.6, lights: findLights});
