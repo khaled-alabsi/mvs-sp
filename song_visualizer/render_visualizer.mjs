@@ -16,7 +16,7 @@ import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
 import {drawHeldPictures} from "./held_pictures.mjs";
-import {describeDrawnFiles} from "./loaded_files.mjs";
+import {describeDrawnFiles, startWithSteadyFiles} from "./loaded_files.mjs";
 
 const FOLDER = path.dirname(fileURLToPath(import.meta.url));
 const END_FADE_S = 1.2;
@@ -88,7 +88,8 @@ async function startPage() {
 
   return shots;
 }
-const plan = await startPage();
+const sceneList = options.scenes === "random" ? [] : options.scenes.split(",");
+const plan = await startWithSteadyFiles(() => describeDrawnFiles(FOLDER, sceneList), startPage);
 console.log("plan", JSON.stringify(plan));
 const isCardLost = () => page.evaluate(() => Boolean(window.hasLostCard) || [...document.querySelectorAll("canvas")].some((canvas) => canvas.getContext("webgl2")?.isContextLost()));
 

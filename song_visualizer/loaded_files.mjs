@@ -24,3 +24,15 @@ export async function describeDrawnFiles(folder, sceneList) {
 
   return [...textList, ...sizeList].join("\n");
 }
+
+// Starts a drawing, and starts it once more when one of its files changed while they were being read: a new scene that arrives in these seconds
+// would otherwise leave the old one in the page for the whole video. `describe` gives the text above, `start` what the caller wants back.
+export async function startWithSteadyFiles(describe, start, tries = 20) {
+  for (let count = 1; count <= tries; count += 1) {
+    const before = await describe();
+    const started = await start();
+    if (await describe() === before) return started;
+    console.log("a file changed while the page was loading, it is loaded once more");
+  }
+  throw new Error("the files of this scene change all the time");
+}

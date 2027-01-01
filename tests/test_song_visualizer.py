@@ -339,6 +339,32 @@ def test_a_drawing_never_goes_on_with_pictures_of_other_files_defect(tmp_path: P
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_scene_that_arrives_while_the_page_loads_is_the_one_drawn_defect(tmp_path: Path):
+    # Defect: a finished video of an hour's drawing showed a scene as it was before its change, which arrived in the seconds the drawing started.
+    # Fix: the page is loaded once more when a file of the scene changed while it was loading.
+    result = _run_in_node(f"""
+        import {{mkdir, readFile, writeFile}} from "node:fs/promises";
+        import {{describeDrawnFiles, startWithSteadyFiles}} from "../loaded_files.mjs";
+        console.log = () => {{}};
+        const folder = {json.dumps(str(tmp_path))}, scene = `${{folder}}/scenes/wood.js`;
+        for (const name of ["scenes", "assets"]) await mkdir(`${{folder}}/${{name}}`);
+        await writeFile(scene, "// old");
+        let loads = 0;
+        const load = async () => {{
+          const text = await readFile(scene, "utf8");
+          if (loads++ === 0) await writeFile(scene, "// new");
+          return text;
+        }};
+        const describe = () => describeDrawnFiles(folder, ["wood"]);
+        const drawn = await startWithSteadyFiles(describe, load);
+        const message = await startWithSteadyFiles(describe, () => writeFile(scene, `// ${{loads++}}`), 3).catch((error) => error.message);
+        const loadsInAll = loads;
+        await startWithSteadyFiles(describe, load);
+        process.stdout.write(JSON.stringify({{drawn, message, loadsOfSteady: loads - loadsInAll}}));""")
+    assert result == {"drawn": "// new", "message": "the files of this scene change all the time", "loadsOfSteady": 1}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_a_runner_gets_faster_on_the_beat_where_the_song_does_defect():
     # Defect: a song went from slow to fast and its runner kept the same steps, since a clip went on by one beat on every beat, quiet or loud.
     # Fix: the film finds the song's fast beats, and a clip with `paces` goes on slower on the others; a step still lands on a beat.
