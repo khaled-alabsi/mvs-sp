@@ -41,7 +41,7 @@ const MOOD_LIST = [[0, "dawn"], [AT.first + 3, "dawn"], [AT.verse1 + 4, "noon"],
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
   field: {clip: "eva-field", from: 0.3, to: 4.9, edge: 45},       // her skirt touches the clip's side for a moment: it goes over into air there
-  tide: {clip: "eva-tide", from: 0.6, to: 4.9},                  // from the middle on she stands with her back to us and looks up: only for the chorus in which the whales swim behind her
+  sway: {clip: "eva-sway", from: 0.7, to: 5.0},                  // before it she stands nearly still
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
   lift: {clip: "eva-lift", from: 0.3, to: 4.8},                   // after it her hand touches the clip's side
   look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
@@ -56,7 +56,7 @@ const BED_TIMES = [[AT.first - 4, AT.oak + 2], [AT.solo - 5, AT.wheel + 1.5], [A
 const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[6.4, 9.8, "h3-ear", {heart: 0.56, bright: 1.1, colour: [0.68, 0.42, 0.66], light: [1.0, 0.72, 0.68], much: 0.85, spared: 1}], [29.8, AT.shadow, "h3-secret"], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand", {heart: 0.52, bright: 1.3}], [65.0, AT.play, "h3-bee", {heart: [0.66, 0.60]}], [86.8, AT.eye, "h3-face", {heart: 0.49, bright: 1.35}], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn", {heart: 0.68, part: [0.04, 0.78], colour: [0.22, 0.46, 0.46], light: [0.70, 0.86, 0.76], much: 0.85, spared: 1}], [166.4, AT.out, "h3-poppy", {part: [0.94, 0.06], bright: 1.1, colour: [0.60, 0.42, 0.66], light: [1.0, 0.74, 0.76], much: 0.85, spared: 1}]];
+const FILM_LIST = [[6.4, 9.8, "h3-ear", {heart: 0.56, bright: 1.1, colour: [0.68, 0.42, 0.66], light: [1.0, 0.72, 0.68], much: 0.85, spared: 1}], [29.8, AT.shadow, "h3-secret", {heart: 0.52}], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand", {heart: 0.52, bright: 1.3}], [65.0, AT.play, "h3-bee", {heart: [0.66, 0.60]}], [86.8, AT.eye, "h3-face", {heart: 0.49, bright: 1.35}], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn", {heart: 0.68, part: [0.04, 0.78], colour: [0.22, 0.46, 0.46], light: [0.70, 0.86, 0.76], much: 0.85, spared: 1}], [166.4, AT.out, "h3-poppy", {part: [0.94, 0.06], bright: 1.1, colour: [0.60, 0.42, 0.66], light: [1.0, 0.74, 0.76], much: 0.85, spared: 1}]];
 
 // The plants that are alive stand in the wheat behind her, one on each bank. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
@@ -261,7 +261,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.verse1) { facts.view = "first"; dance("field", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
     else if (t < AT.shadow) { facts.view = "near"; dance("near", [AT.verse1, 30.2], {}, 0.4); }
-    else if (t < AT.corn) { facts.view = "chorus"; dance("tide", [AT.chorus1, AT.corn]); }
+    else if (t < AT.corn) { facts.view = "chorus"; dance("sway", [AT.chorus1, AT.corn]); }
     else if (t < AT.verse2) { facts.view = "calf"; dance("calf", [AT.play, AT.verse2]); }
     else if (t < AT.eye) { facts.view = "look"; dance("look", [AT.verse2, 88.5], {}, 0.4); }
     else if (t < AT.oak) { facts.view = "second"; dance("lift", [AT.chorus2, AT.oak]); }
