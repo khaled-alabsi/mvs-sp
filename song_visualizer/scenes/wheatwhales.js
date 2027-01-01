@@ -50,7 +50,7 @@ const MOVE_DICT = {
   hips: {clip: "makena-hips", from: 0.65, to: 5.0},               // before it she stands still
   look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
-  solo: {clip: "eva-solo", from: 1.2, to: 6.5},                   // before and after it she stands with her arms straight out
+  solo: {clip: "red-wave", from: 0.7, to: 7.9},                   // before it she stands still with her arms out
 };
 
 // The bed of flowers in which she dances: from when to when it stands
