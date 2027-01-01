@@ -109,6 +109,11 @@ const FRAGMENT = `
     for (int n = 1; n <= 7; n++) { vec2 reach = near_ * (1.0 + 3.6 * float(n)); wideLeft += 1.0 - softCover(p - reach); wideRight += 1.0 - softCover(p + reach); }
     // and it takes on the colour of the cloth: a narrow leg lies in it from both sides, and red trousers would turn grey in a blue light
     lit += (leftLight * wideLeft + rightLight * wideRight + 0.25 * (leftLight.g + rightLight.b) * (wideLeft + wideRight)) / 7.0 * cloth * seen.a * rim * solid * (0.05 + sqrt(max(grey, vec3(0.0))) * 0.55) * 0.8;
+    // all these lights together would burn light hair to plain white. Past a height that follows the film's own brightness they are pressed together softly, so its strands stay
+    if (mild > 0.5) {
+      float bright = max(dot(lit, vec3(0.3, 0.59, 0.11)), 0.0001), most = seen.a * 0.26 + grey.r * 0.72, calm = most * 0.55;
+      if (bright > calm) lit *= (calm + (most - calm) * (1.0 - exp((calm - bright) / max(most - calm, 0.0001)))) / bright;
+    }
 
     // a copy made of light: its edge shines, its inside is thin
     float edge = seen.a * clamp(left + right + top * 0.5, 0.0, 1.0);
