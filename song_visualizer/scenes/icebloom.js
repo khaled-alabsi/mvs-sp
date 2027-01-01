@@ -42,7 +42,7 @@ const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.drops, "deep"], [AT.f
 const MOVE_DICT = {
   sway: {clip: "eva-sway", from: 0.1, to: 4.95, beats: 13, isBack: true},
   lift: {clip: "eva-lift", from: 0.1, to: 4.1, beats: 12, isBack: true},
-  frost: {clip: "eva-frost", from: 0.1, to: 4.9, beats: 14, isBack: true},
+  frost: {clip: "eva-frost", from: 0.6, to: 4.95, beats: 14, isBack: true},
   reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
   breathe: {clip: "eva-breathe", from: 0.1, to: 4.55, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
