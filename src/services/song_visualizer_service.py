@@ -87,6 +87,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                             "leaf, while a woman in red with black silk bands dances in a bed of glowing flowers; a round paper flower with one calm eye and a brush with two stand behind her"),
                ("windowmeadow", "a slow dancing video, a spring meadow with five tall church windows whose coloured panes fly away as butterflies and come home at the end, while a woman in an "
                                 "ivory dress dances in a bed of glowing flowers; a plant of felt beads and a furry blue one with patterned wings watch her with calm eyes"),
+               ("wheatwhales", "a slow dancing video, a ripe wheat field over which whales swim through the sky from dawn to the first stars, while two women in blue, emerald and "
+                               "poppy red dance in a bed of glowing flowers; an ear of wheat with two calm eyes and a blue thistle with one stand behind them"),
                ("embergarden", "a night garden whose flowers are made of embers grows with the song; in loud parts a river winds through the air, "
                                "the view dives from flower into flower or a great tree drops fruit of light"),
                ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
