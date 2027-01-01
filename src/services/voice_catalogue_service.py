@@ -1,4 +1,4 @@
-"""The voices a voice server offers: the built-in voices of Kokoro, Piper, Pocket TTS (Turkish and English), tiny-voca,
+"""The voices a voice server offers: the built-in voices of Kokoro, Piper, Pocket TTS (Turkish and English), EMA Lightning, tiny-voca,
 Chatterbox, Ming and Nano, the stock voices of ZONOS3-Mini and VelvetVoice, and the sounds a person saved to copy a voice
 from; `GET /v1/voices` answers this list."""
 
@@ -10,6 +10,7 @@ import re
 import numpy as np
 
 import config
+from services import ema_speech_service
 from services import ming_speech_service
 from services import higgs_speech_service
 from services import nano_speech_service
@@ -95,6 +96,13 @@ def _list_pocket_turkish_voices() -> list[dict]:
     return voice_list
 
 
+def _list_ema_voices() -> list[dict]:
+    """Give me EMA Lightning's one voice, none when it cannot speak on this machine."""
+
+    return [_build_stock_voice(engine=ema_speech_service.EMA_ENGINE, voice_id=name, label="EMA Lightning, Turkish", language="tr")
+            for name in ema_speech_service.list_voice_names()]
+
+
 def _list_pocket_english_voices() -> list[dict]:
     """Give me the voices of Pocket TTS English by the studio's names (`pocket-jean`), none when its package is not installed."""
 
@@ -158,7 +166,7 @@ def list_voices() -> list[dict]:
     `engine` alone; the built-in voices of Kokoro, Piper, Pocket TTS, tiny-voca, Chatterbox, Ming and Nano are of this kind) or
     a saved sound (`kind` `saved`, `id` `clone:<name>`, spoken by every engine in `engine_list`)."""
 
-    voice_list = [*_list_kokoro_voices(), *_list_piper_voices(), *_list_pocket_turkish_voices(),
+    voice_list = [*_list_kokoro_voices(), *_list_piper_voices(), *_list_pocket_turkish_voices(), *_list_ema_voices(),
                   *_list_pocket_english_voices(), *_list_tiny_voca_voices(), *_list_chatterbox_voices(),
                   *_list_ming_voices(), *_list_nano_voices(), *_list_higgs_voices()]
     for engine in STOCK_ENGINE_LIST:

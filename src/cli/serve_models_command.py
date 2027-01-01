@@ -24,6 +24,7 @@ from models.server_model_spec import ServerModelSpec
 from services import background_removal_service
 from services import chatterbox_speech_service
 from services import device_service
+from services import ema_speech_service
 from services import ideogram_image_service
 from services import image_generation_service
 from services import ming_speech_service
@@ -89,7 +90,7 @@ def _find_unavailable_reason(model_id: str,
                              backend: str) -> str | None:
     """Give me why this machine cannot run the model `model_id`, or None: only a music model or Ideogram can need a chip or
     a program this machine lacks, the presenters need FlashHead's or Wan2GP's folder named in the settings, Pocket TTS
-    Turkish its downloaded model, Ming its program named in the settings, Nano its server running and Velvet its package."""
+    Turkish its downloaded model, EMA Lightning its model and its package, Ming its program named in the settings, Nano its server running and Velvet its package."""
 
     ideogram_name_list = [spec.name for spec in image_generation_service.MODEL_LIST if spec.runner == "ideogram"]
     if model_id in ideogram_name_list:
@@ -108,6 +109,8 @@ def _find_unavailable_reason(model_id: str,
         return voice_split_service.find_unavailable_reason()
     if model_id == pocket_speech_service.POCKET_ENGINE:
         return pocket_speech_service.find_unavailable_reason()
+    if model_id == ema_speech_service.EMA_ENGINE:
+        return ema_speech_service.find_unavailable_reason()
     if model_id == ming_speech_service.MING_ENGINE:
         return ming_speech_service.find_unavailable_reason(ming_settings=config.settings.narration.ming)
     if model_id == nano_speech_service.NANO_ENGINE:
@@ -187,6 +190,9 @@ def build_residency_dict(device: HostDeviceSpec) -> dict[str, ModelResidencySpec
         ModelResidencySpec(model_id="pocket", kind="speech", memory_control=server_control,
                            is_loaded=pocket_speech_service.is_pocket_loaded, load=pocket_speech_service.load_pocket,
                            unload=pocket_speech_service.release_pocket),
+        ModelResidencySpec(model_id="ema", kind="speech", memory_control=server_control,
+                           is_loaded=ema_speech_service.is_ema_loaded, load=ema_speech_service.load_ema,
+                           unload=ema_speech_service.release_ema),
         ModelResidencySpec(model_id="pocket_en", kind="speech", memory_control=server_control,
                            is_loaded=pocket_english_speech_service.is_pocket_english_loaded,
                            load=pocket_english_speech_service.load_pocket_english,

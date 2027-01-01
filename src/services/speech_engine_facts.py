@@ -43,6 +43,15 @@ ENGINE_FACT_DICT = {
         "does": "A small Turkish voice (about 110 million parameters) that takes one of five emotions for each line, "
                 "on the processor",
     },
+    "ema": {
+        "kind": "speech",
+        "full_name": "EMA Lightning",
+        "maker": "canberkkkkkk",
+        "repository": "canberkkkkkk/ema-lightning",
+        "licence": "Apache 2.0",
+        "does": "A small Turkish voice with one speaker and no moods, on the processor; numbers, dates and units are written "
+                "out as words before it speaks",
+    },
     "pocket_en": {
         "kind": "speech",
         "full_name": "Pocket TTS",

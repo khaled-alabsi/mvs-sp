@@ -15,6 +15,7 @@ import config
 from config import Zonos3SteerSettings
 from models.speech_request import SpeechRequest
 from services import chatterbox_speech_service
+from services import ema_speech_service
 from services import memory_release_service
 from services import ming_speech_service
 from services import higgs_speech_service
@@ -281,6 +282,22 @@ def _speak_pocket(text: str,
     return samples, sample_rate
 
 
+def _speak_ema(text: str,
+               voice: str,
+               speed: float,
+               language: str,
+               mood: str) -> tuple[np.ndarray, int]:
+    # EMA Lightning has no mood control: `mood` is taken only so every engine is called the same way. It takes the speed itself
+    if language != "tr":
+        raise NarrationUnavailable(f"EMA Lightning speaks only Turkish, not {language!r}: set another engine for it")
+    if voice != ema_speech_service.EMA_VOICE:
+        raise NarrationUnavailable(f"EMA Lightning has only the voice {ema_speech_service.EMA_VOICE!r}, not {voice!r}: ask for it")
+    try:
+        return ema_speech_service.speak_ema(text=text, speed=speed)
+    except ema_speech_service.EmaUnavailable as unavailable:
+        raise NarrationUnavailable(str(unavailable)) from unavailable
+
+
 def _speak_pocket_english(text: str,
                           voice: str,
                           speed: float,
@@ -388,6 +405,7 @@ def _speak_velvet(text: str,
 ENGINES = {"kokoro": _speak_kokoro, "piper": _speak_piper,    # engine name -> the function that speaks with it
            "chatterbox": _speak_chatterbox, "pocket": _speak_pocket,
            "tiny-voca": _speak_tiny_voca, "ming": _speak_ming, "nano": _speak_nano,
+           ema_speech_service.EMA_ENGINE: _speak_ema,
            higgs_speech_service.HIGGS_ENGINE: _speak_higgs,
            pocket_english_speech_service.POCKET_ENGLISH_ENGINE: _speak_pocket_english,
            zonos3_speech_service.ZONOS3_ENGINE: _speak_zonos3,
