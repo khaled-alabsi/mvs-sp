@@ -44,7 +44,8 @@ const FILM_SHADER = {
 };
 
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
-// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright, heart}], ...], at most two at once;
+// `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright, part, heart}], ...], at most two at once;
+// `part`, [0.04, 0.96] when it is left out: from which share of its clip to which the close view plays, for a clip with a fault at one end;
 // `heart`, 0 to 1 from left to right: the middle of what a tall picture shows of a wide clip, for a flower that stands beside the clip's own middle;
 // `spared`, 0 to 1: how far warm things, such as yellow petals and skin, keep their own colour;
 // `colour` is the air of that hour in the shadows, `light` in the bright parts (the same without it), and `much`, 0 to 1, how far the close view takes them on (a blue sky between two golden views would jump).
@@ -68,7 +69,8 @@ export function findLens({focus, focusTall = focus, isAimSharp = false, much = 0
   const layer = isTall ? focusTall : focus, own = layer ? mix(layer[0], layer[1], share) : 0;
   const far = isAimSharp && aim ? eye.distanceTo(aim) + own : layer ? own : Math.hypot(eye.x, eye.y - HIPS, eye.z);
 
-  return {focus: far, much: much * (1 - covers)};
+  // gone before a close view is solid: the lens measures the world behind it, and would draw the dancer's outline into its picture
+  return {focus: far, much: much * (1 - smooth(0, 0.6, covers))};
 }
 
 export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmList = [], wideness, dancers = 1, water = 0, middle = {x: 0, z: 0}, reach = 18.4, tall = 7.5,
@@ -132,7 +134,8 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       if (t > from + FILM_EDGE / 2 && t < to - FILM_EDGE / 2) globalThis.watchFilm?.(name);
       if (!clip) { globalThis.watchMissingClip?.(name); return; }       // left out while it is not filmed yet; check_dancer_places.mjs names it
       const {mesh, uniforms} = filmLayers[layer], shown = smooth(from, from + FILM_EDGE, t) * (1 - smooth(to - FILM_EDGE, to, t));
-      const frameAt = clamp((t - from) / (to - from) * 0.92 + 0.04, 0, 1) * (clip.frames - 1), frame = Math.floor(frameAt), sheet = clip.columns * clip.rows;
+      const [first, last] = air?.part ?? [0.04, 0.96];
+      const frameAt = clamp(mix(first, last, (t - from) / (to - from)), 0, 1) * (clip.frames - 1), frame = Math.floor(frameAt), sheet = clip.columns * clip.rows;
       const lay = (number, picture, cell) => {
         uniforms[picture].value = clip.sheetList[Math.floor(number / sheet)];
         keepOnCard(recentFilms, uniforms[picture].value, KEPT_FILM_SHEETS);
