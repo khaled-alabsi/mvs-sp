@@ -45,7 +45,7 @@ const MOVE_DICT = {
   frost: {clip: "eva-frost", from: 0.1, to: 4.9, beats: 14, isBack: true},
   reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
-  breathe: {clip: "eva-breathe", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
+  breathe: {clip: "eva-breathe", from: 0.1, to: 4.55, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
   still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 9, isBack: true},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 21},
 };
@@ -74,8 +74,8 @@ const SHOT_LIST = [
   {from: AT.verse1, eye: [[10, 3.4, 20], [3, 3.6, 16]], aim: [[0, 4.6, -2], [0, 3.8, 0]], fov: 44, back: 0.95},
   {from: AT.drops, eye: [[8.5, 2.3, 7.5], [10.6, 1.8, 4.4]], aim: [[16.5, 1.7, -1], [16.8, 1.7, -1.4]], aimTall: [[17.7, 1.8, 0.1], [17.8, 1.9, -0.3]], fov: 40, focus: [8.0, 4.4], much: 0.030},
   {from: AT.fall, eye: [[-15, 6, 15], [-6, 5, 19]], aim: [[0, 4.8, -3], [0, 5.4, -3]], fov: 48, back: 0.95},
-  {from: AT.near, near: [-0.38, -0.04], much: 0.020},
-  {from: AT.sun, near: [0.40, 0.04], much: 0.020},
+  {from: AT.near, near: [-0.38, -0.04], closeTall: 1.10, much: 0.020},
+  {from: AT.sun, near: [0.40, 0.04], closeTall: 1.10, much: 0.020},
   {from: AT.chorus1, eye: [[12, 10, 12], [2, 13, 13]], aim: [[0, 2.0, 0], [0, 1.4, 0]], fov: 46, back: 0.85},
   {from: AT.roses, eye: [[-6.0, 2.7, 8.5], [-9.4, 2.5, 6.0]], aim: [[-16.2, 2.2, 1.5], [-16.4, 2.3, 1.6]], fov: 42, focus: [8.4, 4.8], much: 0.030},
   {from: AT.north, near: [-0.34, 0.02], closeTall: 1.24, much: 0.020},

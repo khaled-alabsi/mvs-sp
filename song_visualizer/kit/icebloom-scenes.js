@@ -2,7 +2,7 @@
 export const SCENE_DICT = {
   "eva-lift": {"frames": 213, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 8, "size": [576, 1024], "tall": 0.54, "foot": 0.085, "feet": [0.098, 0.114, 0.112, 0.104, 0.101, 0.09, 0.083, 0.083, 0.073]},
   "eva-frost": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
-  "eva-breathe": {"frames": 124, "fps": 24.0, "columns": 7, "rows": 4, "sheets": 5, "size": [576, 1024], "tall": 0.728, "foot": 0.087},
+  "eva-breathe": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-reach": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-sink": {"frames": 213, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 8, "size": [576, 1024], "tall": 0.757, "foot": 0.03, "feet": [0.022, 0.022, 0.023, 0.029, 0.031, 0.077, 0.071, 0.071, 0.072]},
   "eva-near": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
