@@ -43,8 +43,8 @@ const FILM_LIST = [[13.5, 17.0, "h3-brush"], [33.0, 36.4, "h3-drop"], [41.0, 44.
 // The plants that are alive stand behind her at the river. They are washed out in the quiet part like all that is drawn, and the flood of the solo brings them back.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-brush", aside: [10.6, 6.8], z: -10.5, high: 14, long: 8, phase: 0.2},
-  {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.5, -13.6]}, {from: AT.last, to: AT.gold, aside: [-13.0, -10.0]}]},
+  {clip: "h3-alone-brush", aside: [10.6, 6.8], z: -10.5, high: 20, long: 5, phase: 0.2, from: 0.3, to: 2.4, foot: 0.19, moved: [{from: AT.gold - 0.5, to: AT.out - 1, aside: [44, 44]}]},
+  {clip: "h3-alone-paper", aside: [-9.4, -6.4], z: -12.5, high: 20, long: 9, phase: 0.6, foot: 0.15, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.5, -13.6]}, {from: AT.last, to: AT.gold, aside: [-13.0, -10.0]}]},
 ].flatMap((plant, number) => [{...plant, comes: AT.chorus1 + 1 + number * 2.5, goes: AT.breath + 0.6}, {...plant, comes: AT.solo + 1.5 + number * 2}]);
 
 // The flowers of wet colour that bleed open on the paper behind her: when each comes and goes, its way round and its height (first in a wide picture, then in a tall one), its

@@ -17,5 +17,7 @@ export const SCENE_DICT = {
   "h3-bell": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-open-wheel": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]},
   "h3-tassel": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-open-bowl": {"frames": 247, "fps": 48.0, "columns": 3, "rows": 5, "sheets": 17, "size": [1248, 704]}
+  "h3-open-bowl": {"frames": 247, "fps": 48.0, "columns": 3, "rows": 5, "sheets": 17, "size": [1248, 704]},
+  "h3-alone-brush": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1280], "tall": 0.726, "foot": 0.079, "feet": [0.079, 0.079, 0.079, 0.079, 0.079, 0.078, 0.078, 0.077, 0.078, 0.079, 0.079]},
+  "h3-alone-paper": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.755, "foot": 0.075, "feet": [0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075]}
 };

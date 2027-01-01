@@ -62,7 +62,7 @@ const FILM_LIST = [[13.8, AT.verse1, "h3-mane"], [39.4, AT.near, "h3-holly"], [5
 // The bulb flower leaves its place while the white horse stands there
 const BULB_FLOWER = {clip: "h3-alone-bulbflower", aside: [10.4, 6.8], z: -11.6, high: 14, long: 9, phase: 0.7, mirror: 0.45};
 const LIVING_LIST = [
-  {clip: "h3-alone-twist", aside: [-10.4, -6.8], z: -11.0, high: 14, long: 8, phase: 0.2, comes: 19.4, mirror: 0.45},
+  {clip: "h3-alone-twist", aside: [-10.4, -6.8], z: -11.0, high: 14, long: 8, phase: 0.2, comes: 19.4, mirror: 0.45, moved: [{from: AT.last, to: AT.mars, aside: [-10.4, -9.5]}]},
   {...BULB_FLOWER, comes: 44.0, goes: AT.lead - 1},
   {...BULB_FLOWER, comes: AT.chorus2 - 3.5, goes: AT.out - 1, moved: [{from: AT.last, to: AT.mars, aside: [10.4, 9.0]}]},
 ];

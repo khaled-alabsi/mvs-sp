@@ -62,9 +62,9 @@ const FILM_LIST = [[7.8, AT.ridge, "h3-bell"], [30.0, AT.palms, "h3-water"], [36
 
 // The plants that are alive stand in the sand behind the pool. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-elder", aside: [-8.2, -7.0], z: -13.4, high: 15, long: 9, phase: 0.2, comes: 23.4},
+  {clip: "h3-alone-elder", aside: [-8.2, -7.0], z: -13.4, high: 15, long: 9, phase: 0.2, comes: 23.4, moved: [{from: AT.last, to: AT.sky, aside: [-8.2, -9.7]}]},
   {clip: "h3-alone-starball", aside: [8.2, 7.0], z: -13.4, high: 14, long: 8, phase: 0.7, comes: 45.0,
-    moved: [{from: AT.chorus1, to: AT.name, aside: [10.9, 9.7]}, {from: AT.last, to: AT.sky, aside: [9.9, 8.7]}]},
+    moved: [{from: AT.chorus1, to: AT.name, aside: [10.9, 9.7]}, {from: AT.last, to: AT.sky, aside: [9.9, 10.9]}]},
 ];
 const DANCERS = 2, HIM = 0, HER = 1;
 
