@@ -45,7 +45,7 @@ const FILM_SHADER = {
 
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
 // `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright, part, heart}], ...], at most two at once;
-// `part`, [0.04, 0.96] when it is left out: from which share of its clip to which the close view plays, for a clip with a fault at one end;
+// `part`, [0.04, 0.96] when it is left out: from which share of its clip to which the close view plays, for a clip with a fault at one end; [0.94, 0.06] plays it backwards, so that a flower filmed while it opens shuts;
 // `heart`, 0 to 1 from left to right: the middle of what a tall picture shows of a wide clip, for a flower that stands beside the clip's own middle; [0.6, 0.3] follows a thing that flies off;
 // `spared`, 0 to 1: how far warm things, such as yellow petals and skin, keep their own colour;
 // `colour` is the air of that hour in the shadows, `light` in the bright parts (the same without it), and `much`, 0 to 1, how far the close view takes them on (a blue sky between two golden views would jump).

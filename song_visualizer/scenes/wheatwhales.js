@@ -56,7 +56,7 @@ const BED_TIMES = [[AT.first - 4, AT.oak + 2], [AT.solo - 5, AT.wheel + 1.5], [A
 const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[6.4, 9.8, "h3-ear", {heart: 0.56, bright: 1.1, colour: [0.68, 0.42, 0.66], light: [1.0, 0.72, 0.68], much: 0.85, spared: 1}], [29.8, AT.shadow, "h3-secret"], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand", {heart: 0.52, bright: 1.3}], [65.0, AT.play, "h3-bee", {heart: [0.66, 0.60]}], [86.8, AT.eye, "h3-face", {heart: 0.49, bright: 1.35}], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn", {heart: 0.68, part: [0.04, 0.78], colour: [0.22, 0.46, 0.46], light: [0.70, 0.86, 0.76], much: 0.85, spared: 1}], [166.4, AT.out, "h3-poppy"]];
+const FILM_LIST = [[6.4, 9.8, "h3-ear", {heart: 0.56, bright: 1.1, colour: [0.68, 0.42, 0.66], light: [1.0, 0.72, 0.68], much: 0.85, spared: 1}], [29.8, AT.shadow, "h3-secret"], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand", {heart: 0.52, bright: 1.3}], [65.0, AT.play, "h3-bee", {heart: [0.66, 0.60]}], [86.8, AT.eye, "h3-face", {heart: 0.49, bright: 1.35}], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn", {heart: 0.68, part: [0.04, 0.78], colour: [0.22, 0.46, 0.46], light: [0.70, 0.86, 0.76], much: 0.85, spared: 1}], [166.4, AT.out, "h3-poppy", {part: [0.94, 0.06], bright: 1.1, colour: [0.60, 0.42, 0.66], light: [1.0, 0.74, 0.76], much: 0.85, spared: 1}]];
 
 // The plants that are alive stand in the wheat behind her, one on each bank. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
