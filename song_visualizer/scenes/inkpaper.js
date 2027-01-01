@@ -66,6 +66,12 @@ const BLOOM_LIST = [
 // The bed of flowers in which she dances: from when to when it stands. The first line of the song washes it away, the river brings it back, and so does the flood of the solo
 const BED_TIMES = [[2.0, AT.verse1 + 0.5], [AT.river + 4, AT.breath - 1.2], [AT.solo - 4.2, AT.wheel + 0.6], [AT.last - 4, AT.end - 8]];
 
+// Two plants of the bed are filmed as buds that open once while she dances beside them: in the first chorus, and again in the last one
+const BUD_LIST = [
+  {clip: "h3-open-wheel", aside: [-5.9, -4.5], z: -3.4, high: 8.5, opens: 7, wait: 0.6, moved: [{from: AT.last, to: AT.gold, aside: [-9.0, -7.0]}]},
+  {clip: "h3-open-bowl", aside: [6.8, 4.9], z: 0.8, high: 3.6, opens: 6, wait: 2.6, moved: [{from: AT.last, to: AT.gold, aside: [8.6, 6.4]}]},
+].flatMap(({wait, ...plant}) => [{...plant, comes: AT.chorus1 + wait, goes: AT.breath - 0.2}, {...plant, comes: AT.last + wait, goes: AT.end - 7}]);
+
 // Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
 const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
@@ -82,9 +88,9 @@ const SHOT_LIST = [
   {from: AT.near, near: [0.30, 0.02], much: 0.018},
   {from: AT.verse1, eye: [[9, 3.0, 17], [-2, 3.8, 18]], aim: [[0, 4.4, 0], [0, 4.2, 0]], fov: 46, back: 0.95},
   {from: AT.river, eye: [[9.0, 2.6, 17], [6.0, 4.6, 17]], aim: [[1.0, 0.4, -12], [2.2, 1.6, -12]], fov: 50},
-  {from: AT.chorus1, eye: [[-3, 3.0, 19], [3, 4.2, 23]], aim: [[0, 5.6, -4], [0, 7.4, -8]], fov: 54, back: 0.95},
+  {from: AT.chorus1, eye: [[-3, 3.0, 19], [3, 4.2, 23]], aim: [[0, 5.6, -4], [0, 7.4, -8]], fov: 54, back: 0.95, backWide: 0.80},
   {from: AT.plum, eye: [[-2.4, 2.4, 9.0], [-7.4, 5.0, 4.6]], aim: [[-11.6, 4.4, -6.5], [-12.6, 6.4, -6.5]], fov: 52, isAimSharp: true, much: 0.026},
-  {from: AT.verse2, eye: [[3, 2.6, 20], [-2, 4.6, 22]], aim: [[0, 4.6, -2], [0, 6.8, -4]], fov: 50, back: 0.95},
+  {from: AT.verse2, eye: [[3, 2.6, 20], [-2, 4.6, 22]], aim: [[0, 4.6, -2], [0, 6.8, -4]], fov: 50, back: 0.95, backWide: 0.84},
   {from: AT.cups, eye: [[5.6, 2.2, 9.4], [8.4, 2.5, 7.4]], aim: [[13.6, 2.2, 1.6], [14.4, 2.6, 1.4]], fov: 42, isAimSharp: true, focus: [-3.4, -2.8], much: 0.028},
   {from: AT.look, near: [-0.40, -0.04], much: 0.018},
   {from: AT.chorus2, eye: [[8, 3.2, 19], [-4, 3.6, 21]], aim: [[0, 5.0, -8], [0, 5.6, -9]], fov: 52},
@@ -128,7 +134,8 @@ export async function buildInkpaper({renderer, song, study = null}) {
     reach: 14, tall: TALL, isGroundOpen: true, seamColour: [0.10, 0.10, 0.10], sparkColour: [-0.9, -0.88, -0.8], rim: 0.28, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0}));
 
-  const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 3, livingList: LIVING_LIST}), {time: air.time, mirror: 0.25});
+  const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 3, livingList: [...LIVING_LIST, ...BUD_LIST]}), {time: air.time, mirror: 0.25});
+  const buds = buildLivingPlants(scene, dances, placeLivingPlants(BUD_LIST.map((bud) => ({...bud, mirror: 0.25})), {isTall, groundAt: () => 0}));
 
   // The light that falls on her and on the living plants from the left, the right and above
   function findLights(beat) {
@@ -234,7 +241,9 @@ export async function buildInkpaper({renderer, song, study = null}) {
     // from above they would look flat, and at the end the paper is white again
     if (covers < 0.985 && study !== "land" && !(t > AT.wheel + 1 && t < AT.last) && t < AT.out) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.28});
     bed.hide();
+    buds.hide();
     if (covers > 0.985 || drawn || study === "land") return;
+    if (t < AT.wheel + 2.5 || t >= AT.last) buds.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1.1, rim: 0.28});
     if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), dancers: t >= AT.last && t < AT.gold ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined, glow: 0.25 + 0.20 * beatAt(t) + 0.35 * air.flood.value});
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     const dance = (move, seconds, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength: spark, colour: [0.9 * sign, 0.88 * sign, 0.8 * sign]});
