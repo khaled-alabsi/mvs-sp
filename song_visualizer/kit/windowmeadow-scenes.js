@@ -1,7 +1,7 @@
-// STAND-INS until the film's own scenes are filmed: copies of another film's dances. pack_moving_scenes.py writes this file new
+// Written by media-vibe-studio's scripts/song-videos/pack_moving_scenes.py: the film's moving scenes, and how their frames lie in the sheets
 export const SCENE_DICT = {
-  "eva-open": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.688, "foot": 0.068, "feet": [0.126, 0.117, 0.116, 0.114, 0.084, 0.081, 0.077, 0.067, 0.057, 0.056, 0.044]},
-  "eva-catch": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.725, "foot": 0.069, "feet": [0.089, 0.089, 0.089, 0.09, 0.09, 0.094, 0.098, 0.066, 0.065, 0.066, 0.069]},
+  "eva-open": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.581, "foot": 0.074, "feet": [0.081, 0.079, 0.073, 0.073, 0.074, 0.074, 0.104, 0.109, 0.116, 0.121, 0.136]},
+  "eva-catch": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.593, "foot": 0.07, "feet": [0.097, 0.089, 0.088, 0.096, 0.077, 0.066, 0.066, 0.067, 0.067, 0.072, 0.076]},
   "eva-land": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.725, "foot": 0.069, "feet": [0.089, 0.089, 0.089, 0.09, 0.09, 0.094, 0.098, 0.066, 0.065, 0.066, 0.069]},
   "eva-flutter": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.688, "foot": 0.068, "feet": [0.126, 0.117, 0.116, 0.114, 0.084, 0.081, 0.077, 0.067, 0.057, 0.056, 0.044]},
   "eva-look": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
