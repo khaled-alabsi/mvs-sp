@@ -60,9 +60,9 @@ const FILM_LIST = [[17.6, AT.verse1, "h3-ink"], [29.0, AT.sunrise, "h3-hisface"]
 
 // The plants that are alive stand on cushions in the river, the red one on his side and the golden one on hers. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-red", aside: [-11.6, -7.0], z: -10.5, high: 14, long: 8, phase: 0.2, comes: 23.0, mirror: 0.5, moved: [{from: AT.solo, to: AT.wheel + 2.5, aside: [-11.6, -11.6]}]},
+  {clip: "h3-alone-red", aside: [-11.6, -7.0], z: -10.5, high: 14, long: 8, phase: 0.2, comes: 23.0, mirror: 0.5, moved: [{from: AT.chorus1, to: AT.verse3, aside: [-11.6, -9.5]}, {from: AT.solo, to: AT.wheel + 2.5, aside: [-11.6, -11.6]}]},
   {clip: "h3-alone-gold", aside: [11.8, 7.2], z: -11.5, high: 14, long: 9, phase: 0.7, comes: 42.8, mirror: 0.5,
-    moved: [{from: AT.chorus1, to: AT.verse3, aside: [11.8, 9.4]}, {from: AT.solo, to: AT.wheel + 2.5, aside: [11.8, 12.8]}]},
+    moved: [{from: AT.chorus1, to: AT.verse3, aside: [11.8, 10.9]}, {from: AT.solo, to: AT.wheel + 2.5, aside: [11.8, 12.8]}, {from: AT.last, to: AT.out, aside: [11.8, 9.7]}]},
 ];
 
 const DANCERS = 2, TALL = 7.5, STONES = 64, HIM = 0, HER = 1;
