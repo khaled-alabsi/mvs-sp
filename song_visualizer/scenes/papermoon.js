@@ -54,8 +54,8 @@ const FILM_LIST = [[4.6, 8.0, "h3-bud", {heart: 0.53}], [26.2, 30.0, "h3-meadow"
 // The plants that are alive stand on the grass behind the pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
   {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24, moved: [{from: AT.three, to: AT.wheel, aside: [-11.0, -7.4]}]},
-  {clip: "h3-alone-parasol", aside: [9.8, 7.8], z: -9.4, high: 13.5, long: 9, phase: 0.45, comes: 45},
-  {clip: "h3-alone-choir", aside: [14.2, 12.0], z: -9.5, high: 13.0, long: 5.4, phase: 0.7, comes: 51, moved: [{from: AT.vines, to: 999, aside: [90, 12.0]}]}, // in the wide picture the vines stand there later, so it is out of sight then
+  {clip: "h3-alone-parasol", aside: [9.0, 7.4], z: -9.4, high: 11.5, foot: 0.06, long: 9, phase: 0.45, comes: 45, moved: [{from: AT.three, to: AT.wheel, aside: [11.7, 7.4]}, {from: AT.morning, to: 999, aside: [90, 7.4]}]}, // in the morning the moon with the name hangs there in the wide picture
+  {clip: "h3-alone-choir", aside: [15.0, 12.6], z: -9.5, high: 13.0, long: 5.4, phase: 0.7, comes: 51, moved: [{from: AT.vines, to: 999, aside: [90, 12.6]}]}, // in the wide picture the vines stand there later, so it is out of sight then
 ];
 
 // The parts that belong to a plant alone: she is not in them
