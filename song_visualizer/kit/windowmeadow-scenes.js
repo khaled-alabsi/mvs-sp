@@ -10,5 +10,6 @@ export const SCENE_DICT = {
   "h3-crack": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-wing": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-drop": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-face": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
+  "h3-face": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-leaf": {"frames": 247, "fps": 48.0, "columns": 2, "rows": 3, "sheets": 42, "size": [1872, 1056]}
 };

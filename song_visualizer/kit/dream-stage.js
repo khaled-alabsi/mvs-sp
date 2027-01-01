@@ -46,7 +46,7 @@ const FILM_SHADER = {
 // `place`: the world's {scene, camera, motes, time, pulse, lastBeat, beatAt}; `time` is a uniform.
 // `dances`: from loadDances; `moveDict`: {name: {clip, from, to, beats, isBack}}; `handDict`: from find_dance_hands.py; `filmList`: [[from, to, clip, {colour: [r, g, b], light: [r, g, b], much, spared, bright, part, heart}], ...], at most two at once;
 // `part`, [0.04, 0.96] when it is left out: from which share of its clip to which the close view plays, for a clip with a fault at one end;
-// `heart`, 0 to 1 from left to right: the middle of what a tall picture shows of a wide clip, for a flower that stands beside the clip's own middle;
+// `heart`, 0 to 1 from left to right: the middle of what a tall picture shows of a wide clip, for a flower that stands beside the clip's own middle; [0.6, 0.3] follows a thing that flies off;
 // `spared`, 0 to 1: how far warm things, such as yellow petals and skin, keep their own colour;
 // `colour` is the air of that hour in the shadows, `light` in the bright parts (the same without it), and `much`, 0 to 1, how far the close view takes them on (a blue sky between two golden views would jump).
 // `water`: the height of the mirroring ground; `middle`: {x, z} of the stage; `reach`: how far the rings run; `tall`: her height in the world.
@@ -146,9 +146,10 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       uniforms.between.value = frameAt - frame;
       uniforms.grid.value.set(clip.columns, clip.rows);
       // the picture fills the frame, and comes nearer by a twentieth while it stands
-      const own = clip.size[0] / clip.size[1], near = 1 - 0.05 * (t - from) / (to - from);
+      const own = clip.size[0] / clip.size[1], way = (t - from) / (to - from), near = 1 - 0.05 * way;
+      const heart = Array.isArray(air?.heart) ? mix(air.heart[0], air.heart[1], way * way) : air?.heart ?? 0.5;
       const {x: partWide} = uniforms.part.value.set(Math.min(1, wideness / own) * near, Math.min(1, own / wideness) * near);
-      uniforms.heart.value.x = wideness < own ? clamp(air?.heart ?? 0.5, partWide / 2, 1 - partWide / 2) : 0.5;
+      uniforms.heart.value.x = wideness < own ? clamp(heart, partWide / 2, 1 - partWide / 2) : 0.5;
       uniforms.shown.value = shown;
       uniforms.airy.value = air?.much ?? 0;
       uniforms.spared.value = air?.spared ?? 0;
