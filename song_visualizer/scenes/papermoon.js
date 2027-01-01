@@ -55,7 +55,7 @@ const FILM_LIST = [[4.6, 8.0, "h3-bud", {heart: 0.53}], [26.2, 30.0, "h3-meadow"
 const LIVING_LIST = [
   {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24, moved: [{from: AT.three, to: AT.wheel, aside: [-11.0, -7.4]}]},
   {clip: "h3-alone-parasol", aside: [9.8, 7.8], z: -9.4, high: 13.5, long: 9, phase: 0.45, comes: 45},
-  {clip: "h3-alone-choir", aside: [19.0, 12.5], z: -12.5, high: 11.5, long: 5.4, phase: 0.7, comes: 51},
+  {clip: "h3-alone-choir", aside: [14.2, 12.0], z: -9.5, high: 13.0, long: 5.4, phase: 0.7, comes: 51, moved: [{from: AT.vines, to: 999, aside: [90, 12.0]}]}, // in the wide picture the vines stand there later, so it is out of sight then
 ];
 
 // The parts that belong to a plant alone: she is not in them
