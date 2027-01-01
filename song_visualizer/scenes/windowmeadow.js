@@ -42,7 +42,7 @@ const MOVE_DICT = {
   catch: {clip: "eva-catch", from: 0.1, to: 2.85, edge: 60},      // her skirt touches the clip's side for a moment: it goes over into air there. After it one would look under her raised leg
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
   land: {clip: "eva-land", from: 0.1, to: 3.8},                   // after it she stands still
-  flutter: {clip: "eva-flutter", from: 0.1, to: 4.9},
+  flutter: {clip: "eva-flutter", from: 0.45, to: 3.05},           // it ends with sunken wings. After it she holds both arms straight out, which reads as a cross before church windows
   look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
   wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
   near: {clip: "eva-near", from: 0.65, to: 3.0, ...NEAR_BODY},
@@ -302,7 +302,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     } else if (t < AT.silk) {
       facts.view = "three";
       THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "flutter", scene: [AT.last + late * 0.7 - 1.0, AT.silk + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
-    } else { facts.view = "out"; dance("flutter", [AT.out, AT.end], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
+    } else { facts.view = "out"; dance("flutter", [AT.out, AT.end - 4.0], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
   }
 
   // The picture comes out of white light and goes back into it
