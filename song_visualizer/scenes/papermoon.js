@@ -1,6 +1,7 @@
 // Orchard of Paper Moons: a hill at night whose silver fruit trees carry round moons of paper. They unfold from buds, glow with the slow beats, bend into a gate round one
 // dancer in green, and at the end the whole orchard lets go and they fly over the roofs of the town in the valley, until the morning comes.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
@@ -310,7 +311,7 @@ export async function buildPapermoon({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t >= AT.verse1 && t < AT.morning ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
