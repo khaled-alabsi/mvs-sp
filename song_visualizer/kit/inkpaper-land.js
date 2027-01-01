@@ -58,7 +58,7 @@ export const AIR = `
 
 export function buildAir() {
   const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value});
-  return {bloomAt: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 1, 0))}, bloomMore: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 5, 0))}, bloomColour: {value: Array.from({length: BLOOMS}, () => new THREE.Color(0xffffff))}, time: number(0), beat: number(0), flood: number(0), gold: number(0), tint: number(0), red: number(0), murk: number(0.008), wash: number(0.4), pale: number(0), circle: number(0), flower: number(0), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
+  return {bloomAt: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 1, 0))}, bloomMore: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 5, 0))}, bloomColour: {value: Array.from({length: BLOOMS}, () => new THREE.Color(0xffffff))}, time: number(0), beat: number(0), flood: number(0), gold: number(0), tint: number(0), red: number(0), murk: number(0.008), wash: number(0.4), pale: number(0), flower: number(0), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
     paperColour: colour(0xfffbf1), nightColour: colour(0x07090d), goldColour: colour(0xe0ac3e), sunColour: colour(0xc8281c)};
 }
 
@@ -105,12 +105,7 @@ export function buildMountains(air) {
 
 // Where the middle of the river lies at the depth z, and how the shader asks for it
 export const riverAt = (z) => 5.5 * Math.sin(z * 0.075 + 0.6) + 2.2 * Math.sin(z * 0.19 + 2.0);
-const RIVER = `uniform float run, wide, circle, flower; float riverAt(float z) { return 5.5 * sin(z * 0.075 + 0.6) + 2.2 * sin(z * 0.19 + 2.0); }
-  // A round stroke that one breath draws: wet where it begins, dry and split into hairs where it ends. \`share\`: how far it has come
-  float roundStroke(vec2 p, float middle, float thick, float share) {
-    float way = fract(atan(p.x, p.y) / 6.28318 + 0.06), far = length(p) - middle * (1.0 + 0.035 * sin(way * 9.0)) + 0.10 * (noise2(p * 1.3) - 0.5), press = thick * (0.45 + 0.75 * sin(3.14159 * min(way * 1.15 + 0.08, 1.0))), hairs = noise2(vec2(far * 16.0, way * 7.0)) * 0.7 + 0.3 * noise2(vec2(far * 40.0, way * 11.0));
-    return smoothstep(press, press * 0.55, abs(far)) * smoothstep(0.0, 0.015, share - way) * mix(1.0, smoothstep(0.30, 0.62, hairs), smoothstep(0.25, 0.9, way)) * (0.55 + 0.6 * noise2(p * 2.2));
-  }
+const RIVER = `uniform float run, wide, flower; float riverAt(float z) { return 5.5 * sin(z * 0.075 + 0.6) + 2.2 * sin(z * 0.19 + 2.0); }
   // A flower with eight petals seen from above, each petal a stroke that leaves the middle and comes back to it
   float flowerInk(vec2 p, float share) {
     float round_ = atan(p.x, p.y), far = length(p), petal = abs(cos(round_ * 4.0)), rim = 3.2 + 7.4 * pow(petal, 0.62), inner_ = 1.6 + 4.2 * pow(petal, 1.3), press = 0.20 + 0.16 * noise2(p * 0.9), come = share * 13.0 - far, dry = 0.55 + 0.6 * noise2(p * 2.4);
@@ -135,7 +130,7 @@ export function buildFloor(air) {
       float come = smoothstep(0.0, 6.0, run * 170.0 - 110.0 - p.y + 5.0 * noise2(p * 0.7) - 0.06 * across * across), body = smoothstep(half_ + 0.35, half_ - 0.25, abs(across)) * come, halo = smoothstep(half_ + 2.6, half_, abs(across)) * come;
       float stream = p.y - time * 1.5, thread = fbm2(vec2(across * 2.6 + 1.2 * noise2(vec2(across, stream * 0.30)), stream * 0.22)), rim = smoothstep(0.55, 0.05, abs(abs(across) - half_)) * come;
       float d = body * (0.34 + 0.85 * smoothstep(0.30, 0.75, thread)) + halo * 0.10 + rim * 0.30, hair = smoothstep(0.03, 0.0, abs(noise2(p * vec2(0.9, 5.0) + 3.0 * noise2(p * 0.6)) - 0.5)) * step(0.6, noise2(p * 0.7 + 8.0)) * exp(-away * 0.05);
-      d *= 1.0 - 0.85 * smoothstep(0.0, 0.5, flower); if (circle > 0.0) d = max(d, 0.95 * roundStroke(p, 6.3, 0.62, circle)); if (flower > 0.0) d = max(d, flowerInk(p, flower));
+      d *= 1.0 - 0.85 * smoothstep(0.0, 0.5, flower); if (flower > 0.0) d = max(d, flowerInk(p, flower));
       // where pigment runs in the river its black is thinner, or it would swallow the colour; the round flower goes from saffron in its heart over rose to violet
       d *= 1.0 - 0.62 * body * tint * (1.0 - flood); vec3 pigment = mix(vec3(0.06, 0.34, 0.95), vec3(0.50, 0.18, 0.92), smoothstep(0.35, 0.65, noise2(p * 0.16)));
       vec3 colour = dyed(inked(d + hair * 0.05 + 0.02, p * 0.8), pigment, body * (0.75 + 0.9 * thread) + halo * 0.45);

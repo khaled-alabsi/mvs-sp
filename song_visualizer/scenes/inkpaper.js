@@ -184,7 +184,6 @@ export async function buildInkpaper({renderer, song, study = null}) {
     air.drawn.value = t < AT.silk ? stepAt(t, AT.chorus1 - 0.5, AT.plum - 1.5, 5) : t < AT.solo ? 0 : stepAt(t, AT.solo + 0.5, AT.solo + 7, 5);
     air.run.value = t < AT.river - 3 ? 0 : t < AT.breath + 1.2 ? mix(0.28, 1, smooth(AT.river - 1.5, AT.chorus1 + 5, t)) : t < AT.solo - 0.5 ? 0.30 + 0.12 * smooth(AT.silk, AT.solo, t) : mix(0.42, 1, smooth(AT.solo - 0.5, AT.solo + 4, t));
     air.wide.value = 0.75 + 0.35 * smooth(AT.chorus1, AT.verse2, t) + 0.9 * air.flood.value;
-    air.circle.value = t < AT.verse2 ? stepAt(t, AT.chorus1 + 1, AT.plum - 1) * (t < AT.plum ? 1 : 0) : t > AT.last ? stepAt(t, AT.last + 1, AT.gold - 3.5) * (t < AT.gold ? 1 : 0) : 0;
     air.flower.value = smooth(AT.wheel + 1.0, AT.wheel + 6.5, t) * (t < AT.last ? 1 : 0);
     plum.setDrawn(t < AT.plum - 1 ? 0 : t < AT.breath + 1.2 ? smooth(AT.plum - 0.8, AT.plum + 5.5, t) : t < AT.solo ? 0 : 1);
     plantLight.bloom.value = t;
