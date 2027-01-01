@@ -53,6 +53,10 @@ const MOVE_DICT = {
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   restHer: {clip: "eva-rest", from: 0.1, to: 4.9},
   restHim: {clip: "him-rest", from: 0.1, to: 4.9},
+  rideHer: {clip: "eva-ride", from: 0.1, to: 4.9},
+  rideHim: {clip: "him-ride", from: 0.1, to: 4.9},
+  lastHer: {clip: "eva-last", from: 0.1, to: 4.9},
+  lastHim: {clip: "him-last", from: 0.1, to: 4.9},
 };
 // When the flower bed round the dancers grows and when it sinks back into the sand
 const BED_TIMES = [[AT.verse1 - 4, AT.palms + 1], [AT.verse2 - 5, AT.rose + 1], [AT.chorus1 - 5, AT.name + 1], [AT.verse3 - 5, AT.aloe + 1], [AT.near2 - 4, AT.queen + 1], [AT.solo - 3, AT.above + 1], [AT.last - 5, AT.sky + 1], [AT.out - 4, 999]];
@@ -246,11 +250,11 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     else if (t < AT.name) { facts.view = "chorus"; both("leadHim", "leadHer", [AT.chorus1, AT.name], 3.0); }
     else if (t < AT.aloe) { facts.view = "hisNear"; dance(HIM, "hisNear", [AT.verse3, AT.aloe], {}, 0.4); }
     else if (t < AT.chorus2) { facts.view = "herNear"; dance(HER, "herNear", [AT.near2, AT.near2 + 8], {}, 0.4); }
-    else if (t < AT.queen) { facts.view = "chorus2"; both("leadHim", "leadHer", [AT.chorus2, AT.queen], 2.7); }
+    else if (t < AT.queen) { facts.view = "chorus2"; both("rideHim", "rideHer", [AT.chorus2, AT.queen], 2.7); }
     else if (t < AT.his) { facts.view = "solo"; dance(HER, "soloHer", [AT.solo, AT.solo + 11], {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
     else if (t < AT.above) { facts.view = "his"; dance(HIM, "soloHim", [AT.his, AT.his + 10.5], {whole: smooth(AT.his - 0.1, AT.his + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; both("restHim", "restHer", [AT.above, AT.above + 6.5], 2.6, {mirror: 0.2, whole: 1 - smooth(AT.above + 1.0, AT.above + 2.4, t)}, 0.5); }
-    else if (t < AT.sky) { facts.view = "last"; both("leadHim", "silk", [AT.last, AT.sky], 2.9); }
+    else if (t < AT.last) { facts.view = "above"; }      // the caravan alone: seen so steeply from above, dancers would look pressed flat
+    else if (t < AT.sky) { facts.view = "last"; both("lastHim", "lastHer", [AT.last, AT.sky], 2.9); }
     else { facts.view = "out"; both("restHim", "restHer", [AT.out, AT.end], 2.6, {whole: smooth(AT.out - 0.1, AT.out + 1.2, t)}, 0.5); }
     if (t < AT.above + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.25 + 0.18 * beatAt(t), dancers: places});
   }

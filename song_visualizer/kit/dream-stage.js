@@ -188,6 +188,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   // when it starts again or runs backwards before the picture changes. What it returns goes to trailSparks
   function showDancer(number, {move, scene: seconds = null, beats = 0, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
     const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
+    if (!clip) { globalThis.watchMissingClip?.(own.clip); dancer.hide(); return null; }       // left out while it is not filmed yet; check_dancer_places.mjs names it
     const {high, foot} = findMoveSize(own, clip, metres), step = seconds ? {second: findSceneSecond(own, seconds, t)} : findMoveStep(own, beats);
     dancer.show({clip, ...step, isOnce: true, name: own.clip, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, isRimMild: true, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
     dancer.mirrored.material.depthTest = isGroundOpen;          // the ground under the water would hide her mirror image, unless the world leaves it open there
@@ -205,7 +206,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   // Sparks that hang in the air where her hands went by. `handDict` holds, eight times a second, the two outermost points of her outline.
   // Each spark is born at a moment of its own and stays at that place: one that keeps its age instead flies after the hand, and the four moments a picture is made of show it as four dots
   function trailSparks(seen, t, {strength = 1, seconds = 1.5, colour = sparkColour, fall = 0.28} = {}) {
-    const track = handDict[seen.name];
+    const track = handDict[seen?.name];
     if (!track) return;
     const wide = seen.high * seen.clip.size[0] / seen.clip.size[1];
     const across = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();

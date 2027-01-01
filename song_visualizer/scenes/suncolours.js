@@ -50,6 +50,11 @@ const MOVE_DICT = {
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   river: {clip: "eva-river", from: 0.1, to: 4.9},
+  wheelHer: {clip: "eva-wheel", from: 0.1, to: 4.9},
+  wheelHim: {clip: "him-wheel", from: 0.1, to: 4.9},
+  lastHim: {clip: "him-last", from: 0.1, to: 4.9},
+  outHer: {clip: "eva-out", from: 0.1, to: 4.9},
+  outHim: {clip: "him-out", from: 0.1, to: 4.9},
 };
 
 // The bed of flowers in which both dance: from when to when it stands
@@ -253,9 +258,9 @@ export async function buildSuncolours({renderer, song, study = null}) {
     else if (t < AT.wheel) {
       facts.view = "solo";
       both("soloHim", "soloHer", [AT.solo, AT.wheel], 3.0, {}, 1.0);
-    } else if (t < AT.birds) { facts.view = "wheel"; both("crossHim", "crossHer", [AT.wheel, AT.wheel + 7], 2.6, {mirror: mix(0.8, 0.2, smooth(4, 8, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 4.0, AT.wheel + 5.9, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
-    else if (t < AT.out) { facts.view = "last"; both("open", "river", [AT.last, AT.out], 2.7); }
-    else { facts.view = "out"; both("pourHim", "pourHer", [AT.out, AT.end], 2.6, {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.4, t)}, 0.4); }
+    } else if (t < AT.birds) { facts.view = "wheel"; both("wheelHim", "wheelHer", [AT.wheel, AT.wheel + 7], 2.6, {mirror: mix(0.8, 0.2, smooth(4, 8, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 4.0, AT.wheel + 5.9, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
+    else if (t < AT.out) { facts.view = "last"; both("lastHim", "river", [AT.last, AT.out], 2.7); }
+    else { facts.view = "out"; both("outHim", "outHer", [AT.out, AT.end], 2.6, {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.4, t)}, 0.4); }
     if (t < AT.wheel + 4.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.28 + 0.20 * beatAt(t), dancers: places});
   }
 

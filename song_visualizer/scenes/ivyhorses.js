@@ -51,6 +51,10 @@ const MOVE_DICT = {
   solo: {clip: "eva-solo", from: 0.1, to: 8.2},
   round: {clip: "eva-round", from: 0.1, to: 4.9},
   rise: {clip: "eva-rise", from: 0.1, to: 4.9},
+  open: {clip: "eva-open", from: 0.1, to: 4.9},
+  lastEva: {clip: "eva-last", from: 0.1, to: 4.9},
+  lastZuri: {clip: "zuri-last", from: 0.1, to: 4.9},
+  lastMakena: {clip: "makena-last", from: 0.1, to: 4.9},
 };
 // When the flower bed round her grows and when it sinks back into the floor
 const BED_TIMES = [[AT.verse1 - 4, AT.holly + 1], [AT.near - 5, AT.rose + 1], [AT.lead - 5, AT.tree + 1], [AT.chorus2 - 5, AT.lions + 1], [AT.solo - 3, AT.above + 1], [AT.last - 5, AT.mars + 1], [AT.out - 4, 999]];
@@ -263,17 +267,17 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     else if (t < AT.rose) { facts.view = "turn"; dance("round", [TURNED, AT.rose]); }
     else if (t < AT.tree) { facts.view = "lead"; const x = isTall ? -1.6 : -2.2; places = [{x, z: 0}]; dance("lead", [AT.lead, AT.tree], {x}); dreamStage.answerWater(t, {strength: 0.8, places}); }
     else if (t < LIFTED) { facts.view = "lift"; dance("lift", [AT.chorus2, AT.chorus2 + 8]); }
-    else if (t < AT.lions) { facts.view = "lift"; dance("field", [LIFTED, AT.lions]); }
+    else if (t < AT.lions) { facts.view = "lift"; dance("open", [LIFTED, AT.lions]); }
     else if (t < AT.above) { facts.view = "solo"; dance("solo", [AT.solo, AT.above], {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; dance("rise", [AT.above, AT.above + 6.5], {mirror: 0.2, whole: 1 - smooth(AT.above + 0.3, AT.above + 1.3, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
+    else if (t < AT.last) { facts.view = "above"; }      // the carousel alone: seen so steeply from above, a dancer would look pressed flat
     else if (t < AT.mars) {
       facts.view = "last";
       const aside = isTall ? 3.6 : 4.9, seconds = [AT.last, AT.mars];
       places = [{x: 0, z: 0.8}, {x: -aside, z: -3}, {x: aside, z: -3}];
       dreamStage.answerWater(t, {strength: 0.8, places});
-      dance("turn", seconds, {x: -aside, z: -3}, 0.5, 1);
-      dance("lift", seconds, {x: aside, z: -3, isTurned: true}, 0.5, 2);
-      dance("round", seconds, {x: 0, z: 0.8}, 0.8, 0);
+      dance("lastZuri", seconds, {x: -aside, z: -3}, 0.5, 1);
+      dance("lastMakena", seconds, {x: aside, z: -3, isTurned: true}, 0.5, 2);
+      dance("lastEva", seconds, {x: 0, z: 0.8}, 0.8, 0);
     } else { facts.view = "out"; const x = isTall ? -1.4 : -2.0; places = [{x, z: 0}]; dance("rise", [AT.out, AT.end + 1.5], {x, whole: smooth(AT.out - 0.1, AT.out + 1.0, t)}, 0.5); dreamStage.answerWater(t, {strength: 0.6, places}); }
     if (t < AT.above + 1.4 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.25 + 0.18 * beatAt(t), dancers: places});
   }

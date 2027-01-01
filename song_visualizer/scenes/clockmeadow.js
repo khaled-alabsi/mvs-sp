@@ -46,6 +46,7 @@ const MOVE_DICT = {
   last: {clip: "eva-last", from: 0.1, to: 4.9},
   tick: {clip: "eva-tick", from: 0.1, to: 4.9},
   dusk: {clip: "eva-dusk", from: 0.1, to: 4.9},
+  above: {clip: "eva-above", from: 0.1, to: 4.9},
 };
 
 // The bed of flowers in which she dances: from when to when it stands
@@ -242,16 +243,15 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     else if (t < AT.bee) { facts.view = "turn"; dance("turn", [AT.verse2, AT.bee]); }
     else if (t < AT.climb) { facts.view = "look"; dance("look", [AT.chorus2, AT.climb], {}, 0.4); }
     else if (t < AT.above) { facts.view = "solo"; dance("solo", [AT.solo, AT.above], {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; dance("dial", [AT.above, AT.above + 6.5], {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 1.1, AT.above + 2.6, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
+    else if (t < AT.last) { facts.view = "above"; dance("above", [AT.above, AT.above + 6.5], {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 1.1, AT.above + 2.6, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
     else if (t < AT.seeds) {
-      // three of her: one before, two a little behind her
+      // both women side by side
       facts.view = "last";
-      const aside = isTall ? 3.7 : 4.9, seconds = [AT.last, AT.seeds];
-      places = [{x: 0, z: 0.8}, {x: -aside, z: -3}, {x: aside, z: -3}];
+      const aside = isTall ? 2.1 : 2.8, seconds = [AT.last, AT.seeds];
+      places = [{x: aside, z: 0.5}, {x: -aside, z: -0.5}];
       dreamStage.answerWater(t, {strength: 0.6, places});
-      dance("tick", seconds, {x: -aside, z: -3}, 0.5, 1);
-      dance("turn", seconds, {x: aside, z: -3, isTurned: true}, 0.5, 2);
-      dance("last", seconds, {x: 0, z: 0.8}, 0.8, 0);
+      dance("tick", seconds, {x: -aside, z: -0.5}, 0.6, 1);
+      dance("last", seconds, {x: aside, z: 0.5, isTurned: true}, 0.8, 0);
     } else { facts.view = "dusk"; dance("dusk", [AT.dusk, AT.end - 1.5], {whole: smooth(AT.dusk - 0.1, AT.dusk + 1.2, t) * (1 - smooth(AT.end - 4.6, AT.end - 2.2, t))}, 0.6); }
     if (t < AT.above + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.25 + 0.18 * beatAt(t), dancers: places});
   }

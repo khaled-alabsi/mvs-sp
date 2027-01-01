@@ -43,7 +43,11 @@ const MOVE_DICT = {
   field: {clip: "eva-field", from: 0.3, to: 4.9, edge: 45},       // her skirt touches the clip's side for a moment: it goes over into air there
   sway: {clip: "eva-sway", from: 0.7, to: 5.0},                  // before it she stands nearly still
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
-  lift: {clip: "eva-lift", from: 0.3, to: 4.8},                   // after it her hand touches the clip's side
+  circle: {clip: "zuri-circle", from: 0.1, to: 4.9},
+  rise: {clip: "zuri-rise", from: 0.1, to: 4.9},
+  shoulders: {clip: "zuri-shoulders", from: 0.1, to: 4.9},
+  open: {clip: "zuri-open", from: 0.1, to: 4.9},
+  hips: {clip: "makena-hips", from: 0.1, to: 4.9},
   look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
   solo: {clip: "eva-solo", from: 0.1, to: 6.1},
@@ -52,8 +56,8 @@ const MOVE_DICT = {
 // The bed of flowers in which she dances: from when to when it stands
 const BED_TIMES = [[AT.first - 4, AT.oak + 2], [AT.solo - 5, AT.wheel + 1.5], [AT.last - 4, 999]];
 
-// Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
-const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
+// Where the two women stand when they dance together, and what each one dances: near enough to each other that the flowers stand round both
+const PAIR_LIST = [[-2.8, -0.4, "open"], [2.8, 0.4, "hips"]], PAIR_TALL = 0.78;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[6.4, 9.8, "h3-ear", {heart: 0.56, bright: 1.1, colour: [0.68, 0.42, 0.66], light: [1.0, 0.72, 0.68], much: 0.85, spared: 1}], [29.8, AT.shadow, "h3-secret", {heart: 0.535}], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand", {heart: 0.52, bright: 1.3}], [65.0, AT.play, "h3-bee", {heart: [0.66, 0.60]}], [86.8, AT.eye, "h3-face", {heart: 0.49, bright: 1.35}], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn", {heart: 0.68, part: [0.04, 0.78], colour: [0.22, 0.46, 0.46], light: [0.70, 0.86, 0.76], much: 0.85, spared: 1}], [166.4, AT.out, "h3-poppy", {part: [0.94, 0.06], bright: 1.1, colour: [0.60, 0.42, 0.66], light: [1.0, 0.74, 0.76], much: 0.85, spared: 1}]];
@@ -257,21 +261,21 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     if (!(t > AT.wheel + 1 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const spark = tint.setHSL(0.10 + 0.06 * Math.sin(t * 0.3), 0.85, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
     if (t < AT.wheel + 3.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.22 + 0.18 * beatAt(t),
-      dancers: [...(t >= AT.last && t < AT.school ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : [{x: 0, z: 0}]), ...(isTall ? [] : findHeadPlaces(livingSpots, t))]});
+      dancers: [...(t >= AT.last && t < AT.school ? PAIR_LIST.map(([aside, z]) => ({x: aside * (isTall ? PAIR_TALL : 1), z})) : [{x: 0, z: 0}]), ...(isTall ? [] : findHeadPlaces(livingSpots, t))]});
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.verse1) { facts.view = "first"; dance("field", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
     else if (t < AT.shadow) { facts.view = "near"; dance("near", [AT.verse1, 30.2], {}, 0.4); }
     else if (t < AT.corn) { facts.view = "chorus"; dance("sway", [AT.chorus1, AT.corn]); }
-    else if (t < AT.verse2) { facts.view = "calf"; dance("calf", [AT.play, AT.verse2]); }
+    else if (t < AT.verse2) { facts.view = "calf"; dance("circle", [AT.play, AT.verse2]); }
     else if (t < AT.eye) { facts.view = "look"; dance("look", [AT.verse2, 88.5], {}, 0.4); }
-    else if (t < AT.oak) { facts.view = "second"; dance("lift", [AT.chorus2, AT.oak]); }
+    else if (t < AT.oak) { facts.view = "second"; dance("rise", [AT.chorus2, AT.oak]); }
     else if (t < AT.wheel) {
       facts.view = "solo";
       dance("solo", [AT.solo, AT.wheel], {}, 1.0);
-    } else if (t < AT.last) { facts.view = "wheel"; dance("field", [AT.wheel, AT.last], {mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
+    } else if (t < AT.last) { facts.view = "wheel"; dance("shoulders", [AT.wheel, AT.last], {mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
     else if (t < AT.school) {
-      facts.view = "three";
-      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "lift", scene: [AT.last + late * 0.7 - 1.0, AT.school + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+      facts.view = "pair";
+      PAIR_LIST.forEach(([aside, z, move], number) => dreamStage.showDancer(number, {move, scene: [AT.last, AT.school], x: aside * (isTall ? PAIR_TALL : 1), z, order: 3 + number * 0.1}, t));
     } else { facts.view = "out"; dance("calf", [AT.out, AT.end], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
   }
 

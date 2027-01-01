@@ -49,6 +49,9 @@ const MOVE_DICT = {
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   waveHer: {clip: "eva-wave", from: 0.1, to: 4.9},
   waveHim: {clip: "him-wave", from: 0.1, to: 4.9},
+  swing: {clip: "him-swing", from: 0.1, to: 4.9},
+  outHer: {clip: "eva-out", from: 0.1, to: 4.9},
+  outHim: {clip: "him-out", from: 0.1, to: 4.9},
 };
 
 // The bed of flowers in which they dance: from when to when it stands
@@ -236,13 +239,13 @@ export async function buildSeawagon({renderer, song, study = null}) {
     // the seconds are those in which the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.roof) { facts.view = "him"; dance(HIM, "rails", [AT.verse1, AT.roof], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.pea) { facts.view = "her"; dance(HER, "herNear", [AT.verse2, AT.pea], {}, 0.4); }
-    else if (t < AT.name) { facts.view = "chorus"; both("rails", "sail", [AT.chorus1, 73.6], 3.3); }
+    else if (t < AT.name) { facts.view = "chorus"; both("swing", "sail", [AT.chorus1, 73.6], 3.3); }
     else if (t < AT.mangrove) { facts.view = "hisNear"; dance(HIM, "hisNear", [88.8, 95.5], {}, 0.4); }
     else if (t < AT.breath) { facts.view = "hold"; both("holdHim", "holdHer", [AT.chorus2, AT.breath], 2.5); }
     else if (t < AT.above) { facts.view = "solo"; both("soloHim", "soloHer", [AT.solo, AT.above], 3.0, {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; both("holdHim", "holdHer", [AT.above, AT.above + 6.5], 2.6, {mirror: 0.2, whole: 1 - smooth(AT.above + 0.4, AT.above + 1.6, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
+    else if (t < AT.last) { facts.view = "above"; }      // the spiral of the train alone: seen so steeply from above, dancers would look pressed flat
     else if (t < AT.lavender) { facts.view = "last"; both("waveHim", "waveHer", [AT.last, AT.lavender], 2.8); }
-    else { facts.view = "out"; both("holdHim", "holdHer", [AT.out, AT.rise], 2.7, {whole: smooth(AT.out - 0.1, AT.out + 1.2, t) * (1 - smooth(AT.rise - 1.6, AT.rise - 0.1, t))}, 0.5); }
+    else { facts.view = "out"; both("outHim", "outHer", [AT.out, AT.rise], 2.7, {whole: smooth(AT.out - 0.1, AT.out + 1.2, t) * (1 - smooth(AT.rise - 1.6, AT.rise - 0.1, t))}, 0.5); }
     if (t < AT.above + 2 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.28 + 0.20 * beatAt(t), dancers: places});
   }
 

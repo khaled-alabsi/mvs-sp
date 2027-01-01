@@ -229,16 +229,15 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     else if (t < AT.larch) { facts.view = "near"; dance("near", [AT.verse2, AT.larch], {}, 0.4); }
     else if (t < AT.pasque) { facts.view = "look"; dance("look", [AT.hush, AT.pasque], {}, 0.4); }
     else if (t < AT.above) { facts.view = "solo"; dance("solo", [AT.solo, AT.above], {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; dance("wake", [AT.above, AT.above + 6.5], {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 0.9, AT.above + 2.4, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
+    else if (t < AT.last) { facts.view = "above"; }      // the sleeper alone: seen so steeply from above, a dancer would look pressed flat
     else if (t < AT.sun) {
-      // three of her: one before, two a little behind her, and all turn with him
+      // both women side by side, and both turn with him
       facts.view = "last";
-      const aside = isTall ? 3.6 : 4.9, seconds = [AT.last, AT.sun];
-      places = [{x: 0, z: 0.8}, {x: -aside, z: -3}, {x: aside, z: -3}];
+      const aside = isTall ? 2.2 : 3.0, seconds = [AT.last, AT.sun];
+      places = [{x: aside, z: 0.5}, {x: -aside, z: -0.5}];
       dreamStage.answerWater(t, {strength: 0.7, places});
-      dance("breathe", seconds, {x: -aside, z: -3}, 0.5, 1);
-      dance("turn", seconds, {x: aside, z: -3, isTurned: true}, 0.5, 2);
-      dance("roll", seconds, {x: 0, z: 0.8}, 0.8, 0);
+      dance("breathe", seconds, {x: -aside, z: -0.5}, 0.6, 1);
+      dance("roll", seconds, {x: aside, z: 0.5, isTurned: true}, 0.8, 0);
     } else { facts.view = "alone"; dance("rise", [AT.alone, AT.end - 0.5], {whole: smooth(AT.alone - 0.1, AT.alone + 1.2, t) * (1 - smooth(AT.end - 3.2, AT.end - 1.4, t))}, 0.6); }
     if (t < AT.above + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.25 + 0.18 * beatAt(t), dancers: places});
   }
