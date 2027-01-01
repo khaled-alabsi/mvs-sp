@@ -16,5 +16,6 @@ export const SCENE_DICT = {
   "eva-sway": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.771, "foot": 0.034, "feet": [0.034, 0.034, 0.034, 0.034, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035]},
   "h3-strawbells": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-moonthistle": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-alone-ear": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]}
+  "h3-alone-ear": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]},
+  "h3-alone-thistle": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.913, "foot": 0.017, "feet": [0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017]}
 };

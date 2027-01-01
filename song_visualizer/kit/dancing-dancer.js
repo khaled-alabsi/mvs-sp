@@ -219,14 +219,14 @@ export function buildDancer(parent, {order = 3} = {}) {
     // floor, `flash`: what light cloth throws back, `sand`: a body of falling sand in the colour `top`, `mirrors`: a body of small mirrors, of which the share `missing` has come off,
     // `threads`: a body of silk threads in the wind. `eye`: the camera, to which she always turns. In a place that draws its own mirror image, `mirror` is 0
     // `isBeforeAll`: nothing of the place hides her, for a giant whose head would stand in a fold of the rock
-    // `isOnce`: this dance may play only once in a scene, and the check is told the second of it that is seen
+    // `isOnce`: this dance may play only once, and the check is told its `name` and the second of it that is seen
     // `root`: the share of the clip's height at which the ground begins, for a plant: it ends there in uneven tufts
     // `seam`: how much of the picture at `seamSecond` is mixed in, both from findMoveStep. `edge`: over how many points of the clip its sides and its top fade out
     show({clip, second, seam = 0, seamSecond = 0, edge = 26, x = 0, z = 0, lift = 0, high = 2.2, foot = 0.1, isTurned = false, isSoft = false, body = 1, rim = 1, ghost = 0, ghostColour = BLACK, sparks = 0, slices = 0,
           scan = 0, scanAt = 0, flash = 0, sand = 0, mirrors = 0, missing = 0, threads = 0, root = 0, isRimMild = false, left = BLACK, right = BLACK,
-          top = BLACK, mirror = 0.4, whole = 1, seed = 0, isBeforeAll = false, isOnce = false, eye}) {
+          top = BLACK, mirror = 0.4, whole = 1, seed = 0, isBeforeAll = false, isOnce = false, name, eye}) {
       const place = clamp(second * clip.fps + 1e-3, 0, clip.frames - 1), frame = Math.floor(place), wide = (high * clip.size[0]) / clip.size[1], below = findFoot(foot, second);
-      placed = {x, z, lift, tall: high * (1 - Math.max(0, below)) * 0.9, whole, clip: clip.sheetList[0].uuid, ...(isOnce && {second})};
+      placed = {x, z, lift, tall: high * (1 - Math.max(0, below)) * 0.9, whole, clip: clip.sheetList[0].uuid, ...(isOnce && {second, name})};
       for (const mesh of [standing, mirrored]) {
         const isMirror = mesh === mirrored, {uniforms} = mesh.material;
         mesh.visible = whole > 0.002 && (!isMirror || mirror > 0.002);

@@ -61,7 +61,7 @@ const FILM_LIST = [[6.4, 9.8, "h3-ear", {heart: 0.56, bright: 1.1, colour: [0.68
 // The plants that are alive stand in the wheat behind her, one on each bank. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
   {clip: "h3-alone-ear", aside: [-10.4, -6.2], z: -10.5, high: 20, long: 8, phase: 0.2, comes: 12.5, moved: [{from: AT.verse1, to: AT.shadow, aside: [-10.4, -13]}, {from: AT.verse2, to: AT.eye, aside: [-10.4, -13]}, {from: AT.last, to: AT.school, aside: [-10.4, -10.4]}]},
-  {clip: "h3-alone-thistle", aside: [10.8, 6.6], z: -11.5, high: 19, long: 9, phase: 0.65, comes: 46.5, moved: [{from: AT.last, to: AT.school, aside: [10.8, 9.1]}]},
+  {clip: "h3-alone-thistle", aside: [10.8, 6.6], z: -11.5, high: 19, long: 9, phase: 0.65, comes: 46.5, moved: [{from: AT.verse2, to: AT.eye, aside: [10.8, 13]}, {from: AT.last, to: AT.school, aside: [10.8, 9.1]}]},
 ];
 
 const DANCERS = 3, TALL = 7.5, PITCHES = 64;
