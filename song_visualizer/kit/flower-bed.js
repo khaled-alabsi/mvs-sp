@@ -37,15 +37,22 @@ export function layBed({tallList, lowList, isTall, seed = 1, isFree = () => true
   })).filter(({x, z}) => isFree(x, z));
 }
 
-// How much of a plant may be seen from `eye`, 0 to 1, while she stands in `middle`: one between the eye and her body stays in the ground
-export function findRoom({x, z, high, wide}, eye, middle = {x: 0, z: 0}) {
+// Gives `grownAt` for second `t`. `timeList`: [[from, to]], when the bed stands. Each plant comes on a slow beat of its own, and all sink together afterwards. `countAt`: from buildSlowBeat
+export function findBedGrowth(t, timeList, countAt) {
+  const stands = timeList.find(([from, to]) => t >= from && t < to + 2);
+
+  return (_, wait) => stands ? smooth(0, 4, countAt(t) - countAt(stands[0]) - wait * 4.5) * (1 - smooth(stands[1], stands[1] + 1.6, t + wait * 0.5)) : 0;
+}
+
+// How much of a plant may be seen from `eye`, 0 to 1, while she stands in `middle`: one between the eye and her body is gone. `middle` can also be another thing to keep in
+// sight, such as letters far behind: `room` is how many times as wide as she it is, `above` how high over the ground it begins
+export function findRoom({x, z, high, wide}, eye, {room = 1, above = 0, ...middle} = {x: 0, z: 0}) {
   const toX = eye.x - middle.x, toZ = eye.z - middle.z, far = Math.hypot(toX, toZ), before = ((x - middle.x) * toX + (z - middle.z) * toZ) / far, own = Math.hypot(eye.x - x, eye.z - z);
   const whole = smooth(...NEAREST, own);
   if (before <= 0.3 || whole === 0) return whole;
   const nearer = far / Math.max(0.5, far - before), aside = Math.abs((x - middle.x) * toZ - (z - middle.z) * toX) / far, edge = (aside - wide / 2) * nearer, top = eye.y + (high - eye.y) * nearer;
 
-  // a plant that has little room is gone: a tiny one alone before her feet looks lost
-  return whole * smooth(0.35, 0.80, Math.max(smooth(...BODY, edge), 1 - smooth(SHINS[1], SHINS[0], top)));
+  return whole * smooth(0.48, 0.64, Math.max(smooth(...BODY, edge / room), 1 - smooth(SHINS[1], SHINS[0], top - above)));
 }
 
 const VERTEX = `uniform float time, lean, seed, grown; varying vec2 vAt; varying float vHigh;
@@ -93,19 +100,22 @@ export function buildFlowerBed(parent, bed, spotList, {time, middle = {x: 0, z: 
   return {
     count: plantList.length,
     hide,
-    // `body`: how bright the plants are, `glow`: how much their petals shine by themselves, `air`: [colour, density] takes far plants into the air of the place
-    show(t, {eye, left, right, top, grownAt, body = 1, glow = 0.3, air = null}) {
+    // `body`: how bright the plants are, `glow`: how much their petals shine by themselves, `air`: [colour, density] takes far plants into the air of the place.
+    // `dancers`: where each dancer stands, when there is more than the one in the middle: no plant stands before any of them
+    show(t, {eye, left, right, top, grownAt, body = 1, glow = 0.3, air = null, dancers = [middle]}) {
       const toX = eye.x - middle.x, toZ = eye.z - middle.z, far = Math.hypot(toX, toZ);
       const seenList = plantList.map((plant, number) => {
         const {x, z} = plant.spot;
-        return {...plant, grown: clamp(grownAt(number, plant.spot.wait)) * findRoom(plant.spot, eye, middle), along: ((x - middle.x) * toX + (z - middle.z) * toZ) / far, own: Math.hypot(eye.x - x, eye.z - z)};
+        // one that has little room fades at nearly its own size: a tiny one among large ones looks lost
+        const room = Math.min(...dancers.map((place) => findRoom(plant.spot, eye, place)));
+        return {...plant, room, grown: clamp(grownAt(number, plant.spot.wait)) * mix(0.7, 1, room), along: ((x - middle.x) * toX + (z - middle.z) * toZ) / far, own: Math.hypot(eye.x - x, eye.z - z)};
       }).toSorted((one, two) => two.own - one.own);
-      seenList.forEach(({spot, foot, meshList, grown, along, own}, place) => meshList.forEach((mesh, image) => {
+      seenList.forEach(({spot, foot, meshList, room, grown, along, own}, place) => meshList.forEach((mesh, image) => {
         const {uniforms} = mesh.material, flip = image ? -1 : 1, turn = Math.atan2(eye.x - spot.x, eye.z - spot.z), shift = (0.5 - foot) * spot.wide;
-        mesh.visible = grown > 0.02;
+        mesh.visible = grown > 0.02 && room > 0.02;
         if (!mesh.visible) return;
         uniforms.grown.value = grown;
-        uniforms.whole.value = smooth(0.02, 0.20, grown) * (image ? mirror : 1);
+        uniforms.whole.value = smooth(0.02, 0.20, grown) * room * (image ? mirror : 1);
         uniforms.body.value = body;
         uniforms.glow.value = glow;
         uniforms.leftLight.value.setRGB(...left);

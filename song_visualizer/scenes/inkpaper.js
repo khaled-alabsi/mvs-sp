@@ -6,7 +6,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowers} from "../kit/inkpaper-flowers.js";
-import {buildFlowerBed, layBed, loadBed} from "../kit/flower-bed.js";
+import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {BED_DICT} from "../kit/inkpaper-bed.js";
 import {HAND_DICT} from "../kit/inkpaper-hands.js";
 import {BLOOMS, buildAir, buildFloor, buildMountains, buildSky, riverAt} from "../kit/inkpaper-land.js";
@@ -64,7 +64,10 @@ const BLOOM_LIST = [
 ];
 
 // The bed of flowers in which she dances: from when to when it stands. The first line of the song washes it away, the river brings it back, and so does the flood of the solo
-const BED_TIMES = [[2.0, AT.verse1 + 0.5], [AT.river + 4, AT.breath - 1.2], [AT.solo - 2.2, AT.wheel + 0.6], [AT.last - 4, AT.end - 8]];
+const BED_TIMES = [[2.0, AT.verse1 + 0.5], [AT.river + 4, AT.breath - 1.2], [AT.solo - 4.2, AT.wheel + 0.6], [AT.last - 4, AT.end - 8]];
+
+// Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
+const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
@@ -127,11 +130,6 @@ export async function buildInkpaper({renderer, song, study = null}) {
 
   const lowList = ["bed-button", "bed-bowl"].filter((id) => BED_DICT[id]), tallList = Object.keys(BED_DICT).filter((id) => !lowList.includes(id));
   const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({tallList, lowList, isTall, seed: 3}), {time: air.time, mirror: 0.25});
-  // each plant grows on a slow beat of its own, and all of them sink together when the water takes them
-  const findGrown = (t) => {
-    const stands = BED_TIMES.find(([from, to]) => t >= from && t < to + 2);
-    return (_, wait) => stands ? smooth(0, 5, countAt(t) - countAt(stands[0]) - wait * 7) * (1 - smooth(stands[1], stands[1] + 1.6, t + wait * 0.5)) : 0;
-  };
 
   // The light that falls on her and on the living plants from the left, the right and above
   function findLights(beat) {
@@ -239,7 +237,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
     if (covers < 0.985 && study !== "land" && !(t > AT.wheel + 1 && t < AT.last) && t < AT.out) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.28});
     bed.hide();
     if (covers > 0.985 || drawn || study === "land") return;
-    if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findGrown(t), glow: 0.25 + 0.20 * beatAt(t) + 0.35 * air.flood.value});
+    if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), dancers: t >= AT.last && t < AT.gold ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined, glow: 0.25 + 0.20 * beatAt(t) + 0.35 * air.flood.value});
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     const dance = (move, seconds, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength: spark, colour: [0.9 * sign, 0.88 * sign, 0.8 * sign]});
     if (t < AT.near) { facts.view = "first"; dance("brush", [1.5, 14.2], {whole: smooth(1.5, 5.6, t)}, 0); }
@@ -263,7 +261,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
       dance("wing", [AT.wheel, AT.last], {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
     } else if (t < AT.gold) {
       facts.view = "three";
-      [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "circle", scene: [AT.last + late * 0.7 - 1.0, AT.gold + late * 0.7 - 1.4], x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "circle", scene: [AT.last + late * 0.7 - 1.0, AT.gold + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
     } else { facts.view = "out"; dance("solo", [AT.out, AT.end], {x: isTall ? -0.8 : -3.0, whole: 1 - smooth(AT.end - 5, AT.end - 1.5, t)}, 0.4); }
   }
 
