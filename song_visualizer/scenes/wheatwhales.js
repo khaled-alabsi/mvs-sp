@@ -47,7 +47,7 @@ const MOVE_DICT = {
   rise: {clip: "zuri-rise", from: 0.1, to: 4.9},
   shoulders: {clip: "zuri-shoulders", from: 0.65, to: 4.75},       // before and after it she stands still
   open: {clip: "zuri-open", from: 0.75, to: 4.9},                 // a deep bow, then both hands on her chest and a smile
-  hips: {clip: "makena-hips", from: 0.1, to: 4.9},
+  hips: {clip: "makena-hips", from: 0.65, to: 5.0},               // before it she stands still
   look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
   solo: {clip: "eva-solo", from: 1.2, to: 6.5},                   // before and after it she stands with her arms straight out
