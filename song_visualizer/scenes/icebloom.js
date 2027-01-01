@@ -59,7 +59,9 @@ const LIVING_LIST = [
   // `to`: after 1.4 s the cups lean out of their clip, which would cut them off straight
   {clip: "h3-alone-cups", aside: [-10.6, -5.9], z: -11.5, high: 10.5, to: 1.4, long: 4, phase: 0.1, comes: 27,
     moved: [{from: AT.three, to: AT.solo - 1, aside: [-5.4, -20]}, {from: AT.solo - 1, to: AT.wheel, aside: [-10.6, -12.0]}]},
-  {clip: "h3-alone-tree", aside: [11.4, 7.4], z: -11.5, high: 14.0, long: 9, phase: 0.45, comes: 38, moved: [{from: AT.solo - 1, to: AT.wheel, aside: [11.4, 12.0]}]},
+  // `from`, `to` and `foot`: only between these seconds the part of its moss that the clip's sides cut lies in the snow
+  {clip: "h3-alone-tree", aside: [11.4, 6.6], z: -11.5, high: 12.5, from: 1.25, to: 2.9, long: 6, foot: 0.042, phase: 0.45, comes: 38,
+    moved: [{from: AT.three, to: AT.solo - 1, aside: [5.0, 20]}, {from: AT.solo - 1, to: AT.wheel, aside: [11.4, 12.0]}]},
   {clip: "h3-alone-hood", aside: [19.5, 12.5], z: -9.5, high: 11.5, long: 7, phase: 0.7, comes: 84},
 ];
 
