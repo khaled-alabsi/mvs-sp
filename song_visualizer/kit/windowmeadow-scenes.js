@@ -6,7 +6,7 @@ export const SCENE_DICT = {
   "eva-flutter": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.753, "foot": 0.03, "feet": [0.03, 0.03, 0.03, 0.03, 0.031, 0.031, 0.031, 0.03, 0.03, 0.03, 0.03]},
   "eva-look": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-near": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
-  "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
+  "eva-solo": {"frames": 315, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 12, "size": [576, 1024], "tall": 0.674, "foot": 0.113, "feet": [0.151, 0.146, 0.14, 0.085, 0.073, 0.072, 0.072, 0.113, 0.145, 0.162, 0.17, 0.174, 0.192, 0.193]},
   "h3-crack": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-wing": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-drop": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},

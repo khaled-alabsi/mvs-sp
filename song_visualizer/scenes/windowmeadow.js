@@ -42,12 +42,12 @@ const MOVE_DICT = {
   catch: {clip: "eva-catch", from: 0.1, to: 2.85, edge: 60},      // her skirt touches the clip's side for a moment: it goes over into air there. After it one would look under her raised leg
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
   land: {clip: "eva-land", from: 1.5, to: 3.8},                  // before it both arms are spread wide, which reads as a cross in front of the round window; after it she stands still
-  flutter: {clip: "eva-flutter", from: 0.45, to: 3.05},           // it ends with sunken wings. After it she holds both arms straight out, which reads as a cross before church windows
   look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
   wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
   near: {clip: "eva-near", from: 0.65, to: 3.0, ...NEAR_BODY},
   unveil: {clip: "eva-near", from: 3.05, to: 3.87, ...NEAR_BODY}, // her hands open from her face. After it her head bends back out of sight
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4},
+  solo: {clip: "eva-solo", from: 0.1, to: 6.45},
+  rise: {clip: "eva-solo", from: 0.75, to: 5.35},                // she lifts one arm over her head, steps and turns. It begins and ends with her face
 };
 
 // The bed of flowers in which she dances: from when to when it stands. The grey rain takes it, and the sun after the storm brings it back
@@ -301,8 +301,8 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
       dance("land", [AT.wheel, AT.last - 0.6], {order: 3.6, whole: 1 - smooth(AT.last - 1.1, AT.last - 0.6, t), metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
     } else if (t < AT.silk) {
       facts.view = "three";
-      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "flutter", scene: [AT.last + late * 0.7 - 1.0, AT.silk + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
-    } else { facts.view = "out"; dance("flutter", [AT.out, AT.end - 4.0], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
+      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "rise", scene: [AT.last + late * 0.7 - 1.0, AT.silk + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+    } else { facts.view = "out"; dance("catch", [AT.out, AT.end - 4.0], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
   }
 
   // The picture comes out of white light and goes back into it
