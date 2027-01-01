@@ -11,7 +11,7 @@ export const NOISE = `
   float fbm2(vec2 p) { return noise2(p) * 0.52 + noise2(p * 2.07 + 3.7) * 0.27 + noise2(p * 4.3 + 9.1) * 0.14 + noise2(p * 8.9 + 1.3) * 0.07; }`;
 
 export const AIR = `
-  uniform vec3 paperColour, nightColour, goldColour, sunColour, sunWay; uniform float time, beat, flood, gold, red, murk, wash, pale;
+  uniform vec3 paperColour, nightColour, goldColour, sunColour, sunWay; uniform float time, beat, flood, gold, red, murk, wash, pale; uniform sampler2D nameSheet;
   // Thin ink lets the paper through: a little is grey, much is a cool black. At the flood the sheet is black and the drawing is what stays white; the black comes in stains.
   // \`pale\`: how far everything drawn has been washed out again
   vec3 inked(float d, vec2 at) {
@@ -44,7 +44,9 @@ export const AIR = `
     vec3 colour = bloomOn(inked(cloud * wash * 0.34 + hair * 0.045 * fine + 0.015, at), round_, asin(clamp(h, -1.0, 1.0)));
     // the red sun: one wet round stroke, a little uneven at its edge
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sunWay)); vec2 on = vec2(dot(w, side), dot(w, cross(sunWay, side))); float turn_ = atan(on.x, on.y), far = length(on) + 0.0012 * sin(turn_ * 3.0 + 1.0) + 0.0007 * sin(turn_ * 7.0) + 0.0012 * (noise2(on * 300.0) - 0.5), disc = smoothstep(0.118, 0.112, far) * step(0.0, dot(w, sunWay));
-    colour = mix(colour, sunColour * (0.90 + 0.16 * noise2(on * 22.0) + 0.10 * smoothstep(0.08, 0.118, far)), disc * red);
+    // the artist's name is left open in the red, like the letters of a stamp, a little eaten at their edges
+    float open_ = smoothstep(0.42, 0.58, texture2D(nameSheet, vec2(0.5 - on.x / 0.20, 0.5 + on.y / 0.10)).r - 0.22 * (noise2(on * 520.0) - 0.5)) * step(abs(on.x), 0.099) * step(abs(on.y), 0.049) * smoothstep(0.55, 1.0, red);
+    colour = mix(colour, sunColour * (0.90 + 0.16 * noise2(on * 22.0) + 0.10 * smoothstep(0.08, 0.118, far)), disc * red * (1.0 - 0.94 * open_));
     // gold leaf: thin squares with torn edges that settle on the sheet
     float leaf = 0.0, bright = 0.0;
     for (int size = 0; size < 3; size++) {
@@ -56,9 +58,23 @@ export const AIR = `
   }
   vec3 intoAir(vec3 colour, vec3 world) { float away = max(length(world - cameraPosition) - 9.0, 0.0); return mix(airBase(), colour, exp(-away * murk)); }`;
 
+/** The artist's name, white on black, for the red sun of the last part. */
+function drawName() {
+  const sheet = Object.assign(document.createElement("canvas"), {width: 1024, height: 512}), pen = sheet.getContext("2d");
+  pen.fillStyle = "#000";
+  pen.fillRect(0, 0, 1024, 512);
+  pen.fillStyle = "#fff";
+  pen.font = "700 220px Georgia, serif";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillText("PJ ABSI", 512, 266, 860);
+
+  return Object.assign(new THREE.CanvasTexture(sheet), {generateMipmaps: false, minFilter: THREE.LinearFilter});
+}
+
 export function buildAir() {
   const colour = (value) => ({value: new THREE.Color(value)}), number = (value) => ({value});
-  return {bloomAt: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 1, 0))}, bloomMore: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 5, 0))}, bloomColour: {value: Array.from({length: BLOOMS}, () => new THREE.Color(0xffffff))}, time: number(0), beat: number(0), flood: number(0), gold: number(0), tint: number(0), red: number(0), murk: number(0.008), wash: number(0.4), pale: number(0), flower: number(0), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
+  return {nameSheet: {value: drawName()}, bloomAt: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 1, 0))}, bloomMore: {value: Array.from({length: BLOOMS}, () => new THREE.Vector4(0, 0, 5, 0))}, bloomColour: {value: Array.from({length: BLOOMS}, () => new THREE.Color(0xffffff))}, time: number(0), beat: number(0), flood: number(0), gold: number(0), tint: number(0), red: number(0), murk: number(0.008), wash: number(0.4), pale: number(0), flower: number(0), drawn: number(0), run: number(0), wide: number(1), sunWay: {value: new THREE.Vector3(0.25, 0.30, -0.92).normalize()},
     paperColour: colour(0xfffbf1), nightColour: colour(0x07090d), goldColour: colour(0xe0ac3e), sunColour: colour(0xc8281c)};
 }
 

@@ -34,7 +34,7 @@ const MOVE_DICT = {
   wing: {clip: "eva-wing", from: 0.9, to: 4.9, edge: 60},      // her long silk leaves the clip for a moment: it goes over into air there
   look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
   near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4},
+  solo: {clip: "eva-solo", from: 0.85, to: 7.9},               // one of her silk bands leaves the clip before that
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
