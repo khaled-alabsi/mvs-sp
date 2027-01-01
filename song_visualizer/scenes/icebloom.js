@@ -64,7 +64,7 @@ const LIVING_LIST = [
     moved: [{from: AT.chorus2, to: AT.thistles, aside: [11.4, 20]}, {from: AT.three, to: AT.solo - 1, aside: [5.0, 20]}, {from: AT.solo - 1, to: AT.wheel, aside: [11.4, 12.0]}]},
   // its moss is as wide as the clip, so only the tips of it look out of the snow; after 1.25 s the fur touches the clip's side. In a tall picture it has the tree's place for one chorus
   {clip: "h3-alone-hood", aside: [17.6, 20], z: -9.5, high: 11.5, to: 1.25, long: 5, foot: 0.135, phase: 0.7, comes: 84,
-    moved: [{from: AT.chorus2, to: AT.thistles, aside: [17.6, 6.4]}, {from: AT.three, to: AT.solo - 1, aside: [15.2, 20]}, {from: AT.solo - 1, to: AT.wheel, aside: [30, 30]}]},
+    moved: [{from: AT.chorus2, to: AT.thistles, aside: [17.6, 6.4]}, {from: AT.three, to: AT.wheel, aside: [30, 30]}]},
 ];
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
