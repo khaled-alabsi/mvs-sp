@@ -141,7 +141,9 @@ export const PAPER = {code: `${NOISE} ${AIR}`, order: -5, hide: "if (vWorld.y * 
   vec3 colour = inked(own.r + 0.12 * (1.0 - side_) * (1.0 - side_) + 0.16 * rim, vec2(vWorld.x + vWorld.z * 0.7, vWorld.y + vWorld.z * 0.3) * 1.6);
   // \`thin\`: how much pigment the sheet has drunk. Above nothing it is the plant's own colour, below nothing the jade of leaves and stalks
   colour = dyed(colour, thin < 0.0 ? vec3(0.06, 0.52, 0.42) : tone, abs(thin) * (0.70 + 0.6 * noise2(vAt * vec2(2.5, 4.0) + own_ * 17.0)));
-  colour = mix(colour, goldColour * (0.75 + 0.45 * side_), clamp(shine.r * gold, 0.0, 0.85));`};
+  colour = mix(colour, goldColour * (0.75 + 0.45 * side_), clamp(shine.r * gold, 0.0, 0.85));
+  // the brush lifts before it reaches the wet paper: every plant runs out into mist at its foot
+  colour = mix(airBase(), colour, smoothstep(0.02, 1.15, vWorld.y * flip + 0.55 * (noise2(vWorld.xz * 1.3) - 0.5)));`};
 
 // `kind`: chrysanthemum, peony, narcissus or plum. What `spotList` holds and what comes back stands at buildPlants. `tones`: the two pigments between which its flowers lie, seen as far as `air.tint` says
 export const buildFlowers = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {tones: [0x000000, 0xffffff], ...more, world: PAPER});

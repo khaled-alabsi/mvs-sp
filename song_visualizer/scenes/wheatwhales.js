@@ -119,7 +119,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
   // One that swims a straight way: where it is at the second `at`, how fast it goes, and which way
   const swimmer = ({at, x, y, z, heading, speed = 3.2, ...more}) => (t) => ({x: x + Math.sin(heading) * speed * (t - at), y: y + 0.8 * Math.sin(t * 0.35 + x), z: z + Math.cos(heading) * speed * (t - at), heading, ...more});
   const OVER = swimmer({at: 42.9, x: -1.5, y: 25, z: -29, heading: 0.10, speed: 6.4, long: 58, glow: 0.7});
-  const EYED = swimmer({at: AT.eye + 5.8, x: 6, y: 17, z: -14, heading: -1.15, speed: 1.0, long: 52, glow: 0.55, swim: 0.03});
+  const EYED = swimmer({at: AT.eye + 5.8, x: 6, y: 17, z: -14, heading: -1.15, speed: 1.0, long: 52, glow: 0.55, swim: 0.03, spread: -0.85});
   const DIVER = (t) => {
     // it rises out of the clouds on the right, bends over and goes down into the wheat behind her
     const share = clamp((t - (AT.dive - 5.2)) / 9.6), way = share * Math.PI * 1.02, x = mix(34, -17, share), y = -14 + 40 * Math.sin(way), next = Math.cos(way) * 40 * Math.PI * 1.02;

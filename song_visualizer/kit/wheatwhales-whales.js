@@ -23,8 +23,8 @@ const SHAPE = `
     float a = v * 3.14159;
     if (kind < 0.5) { vec3 p = skinAt(u, a); float ridge = smoothstep(0.10, 0.0, abs(a - 1.5708)) * smoothstep(0.55, 0.62, u); p.y += ridge * (0.040 * exp(-pow((u - 0.655) / 0.030, 2.0)) * smoothstep(0.72, 0.60, u) + 0.004);
       // round the eye the finer patch lies over it
-      p.xy *= 1.0 - 0.10 * smoothstep(0.27, 0.22, length(vec2((u - ${EYE[0].toFixed(3)}) * 7.6, atan(sin(a), abs(cos(a))) - ${EYE[1].toFixed(2)}))); return p; }
-    if (kind > 5.5) { vec3 p = skinAt(${EYE[0].toFixed(3)} + u * 0.30 * cos(a) / 7.6, ${EYE[1].toFixed(2)} + u * 0.30 * sin(a)); p.x *= way; return p; }
+      p.xy *= 1.0 - 0.10 * smoothstep(0.297, 0.25, length(vec2((u - ${EYE[0].toFixed(3)}) * 7.6, atan(sin(a), abs(cos(a))) - ${EYE[1].toFixed(2)}))); return p; }
+    if (kind > 5.5) { vec3 p = skinAt(${EYE[0].toFixed(3)} + u * 0.30 * cos(a) / 7.6, ${EYE[1].toFixed(2)} + u * 0.30 * sin(a)); p.xy *= 1.0 + 0.0022 * smoothstep(1.0, 0.45, u); p.x *= way; return p; }
     if (kind < 1.5) {
       // the arm: a long blade with knuckles on its front edge, which rows slowly
       float row = spread + 0.20 * sin(phase * 0.5 + 0.6), bend = -0.35 * u * u + 0.22 * u * u * sin(phase * 0.5), chord = 0.046 * pow(max(1.0 - pow(u, 3.2), 0.0), 0.5) * (0.62 + 0.55 * smoothstep(0.0, 0.25, u)) * (1.0 + 0.10 * sin(u * 34.0) * smoothstep(-0.2, 1.0, cos(a)));
@@ -47,11 +47,11 @@ function buildWhaleGeometry() {
   const spot = [], part = [], list = [];
   const addSheet = (kind, way, rows, cols) => {
     const start = spot.length / 3;
-    for (let row = 0; row <= rows; row += 1) for (let col = 0; col <= cols; col += 1) { spot.push(kind ? row / rows : (row / rows) ** 1.15, col / cols * 2 - 1, 0); part.push(kind, way); }
+    for (let row = 0; row <= rows; row += 1) for (let col = 0; col <= cols; col += 1) { spot.push(kind === 1 ? 1 - (1 - row / rows) ** 1.7 : kind ? row / rows : (row / rows) ** 1.15, col / cols * 2 - 1, 0); part.push(kind, way); }
     for (let row = 0; row < rows; row += 1) for (let col = 0; col < cols; col += 1) { const at = start + row * (cols + 1) + col; list.push(at, at + 1, at + cols + 1, at + 1, at + cols + 2, at + cols + 1); }
   };
-  addSheet(0, 1, 220, 216);
-  for (const way of [1, -1]) { addSheet(6, way, 40, 72); addSheet(1, way, 60, 26); addSheet(2, way, 34, 26); addSheet(3, way, 18, 32); addSheet(4, way, 8, 16); addSheet(5, way, 8, 16); }
+  addSheet(0, 1, 240, 360);
+  for (const way of [1, -1]) { addSheet(6, way, 56, 120); addSheet(1, way, 72, 40); addSheet(2, way, 34, 26); addSheet(3, way, 18, 32); addSheet(4, way, 8, 16); addSheet(5, way, 8, 16); }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
   geometry.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 2));
@@ -66,18 +66,19 @@ export function buildWhales(air, count) {
   const geometry = buildWhaleGeometry(), whaleList = Array.from({length: count}, (_, place) => ({phase: {value: 0}, swim: {value: 0.05}, lid: {value: 0.7}, spread: {value: 0}, glow: {value: 0.5}, seed: {value: place * 3.7}, stand: {value: new THREE.Vector4(0, 0, 0, 40)}, turn: {value: new THREE.Matrix3()}}));
   const pairList = whaleList.map((own) => [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...own, flip: {value: flip}}, side: THREE.DoubleSide,
-      vertexShader: `${SHAPE} uniform float flip; attribute vec2 aPart; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart;
+      vertexShader: `${SHAPE} uniform float flip; attribute vec2 aPart; centroid varying vec3 vWorld, vNormal_; centroid varying vec2 vAt; varying vec2 vPart;
         void main() {
-          float u = position.x, v = position.y, du = u > 0.5 ? -0.0025 : 0.0025, dv = v > 0.0 ? -0.004 : 0.004; vec3 p = placeAt(u, v, aPart.x, aPart.y), n = cross((placeAt(u + du, v, aPart.x, aPart.y) - p) / du, (placeAt(u, v + dv, aPart.x, aPart.y) - p) / dv);
+          // in the middle of the eye all lines meet, so its bend is taken a little beside it
+          float u = position.x, v = position.y, du = u > 0.5 ? -0.0025 : 0.0025, dv = v > 0.0 ? -0.004 : 0.004, beside = aPart.x > 2.5 && aPart.x < 3.5 ? max(u, 0.03) : u; vec3 p = placeAt(u, v, aPart.x, aPart.y), q = placeAt(beside, v, aPart.x, aPart.y), n = cross((placeAt(beside + du, v, aPart.x, aPart.y) - q) / du, (placeAt(beside, v + dv, aPart.x, aPart.y) - q) / dv);
           n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, 0.0, u < 0.5 ? 1.0 : -1.0); vWorld = stand.xyz + turn * p * stand.w; vWorld.y *= flip; vNormal_ = turn * n; vAt = vec2(u, v); vPart = aPart;
           if (aPart.x > 5.5) { float a = v * 3.14159, lat = ${EYE[1].toFixed(2)} + u * 0.30 * sin(a); vAt = vec2(${EYE[0].toFixed(3)} + u * 0.30 * cos(a) / 7.6, aPart.y > 0.0 ? lat / 3.14159 : 1.0 - lat / 3.14159); vPart.x = 0.0; } gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
-      fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip, glow, seed, lid; varying vec3 vWorld, vNormal_; varying vec2 vAt, vPart;
+      fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip, glow, seed, lid; centroid varying vec3 vWorld, vNormal_; centroid varying vec2 vAt; varying vec2 vPart;
         float starAt(vec2 p, float many, float big) { vec2 cell = floor(p); float own = hash2(cell + seed); vec2 off = fract(p) - 0.5 - 0.62 * (vec2(fract(own * 31.0), fract(own * 57.0)) - 0.5); float d = length(off), size = big * (0.4 + 0.6 * fract(own * 91.0)); return step(1.0 - many, own) * (smoothstep(size, 0.0, d) + 0.35 * smoothstep(size * 3.2, 0.0, d)) * (0.75 + 0.25 * sin(time * 1.7 + own * 80.0)); }
         void main() {
           if (flip < 0.0 ? !isInFloor(vWorld) : vWorld.y < 0.0) discard;          // what has dived into the field is gone
           vec3 at = vWorld * vec3(1.0, flip, 1.0), view = normalize(cameraPosition * vec3(1.0, flip, 1.0) - at), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; float u = vAt.x, v = vAt.y, a = v * 3.14159, gloss = 0.10; vec3 own, shine = vec3(0.0);
-          float lat = atan(sin(a), abs(cos(a))), side_ = cos(a) > 0.0 ? 0.0 : 40.0; vec2 skin = vPart.x < 0.5 ? vec2(u * 9.0, lat * 1.35 + side_) : vec2(u * 3.0 + 7.0 * vPart.x, v * 1.4 + vPart.y * 5.0); float cloudy = fbm2(skin * 1.6 + seed), fine = fbm2(skin * 9.0 + seed), body_ = vPart.x < 0.5 ? smoothstep(0.03, 0.10, u) : 1.0;
+          float lat = atan(sin(a), abs(cos(a))), side_ = cos(a) > 0.0 ? 0.0 : 40.0; vec2 skin = vPart.x < 0.5 ? vec2(u * 9.0, lat * 1.35 + side_) : vec2(u * 7.0 + 7.0 * vPart.x, v * 1.4 + vPart.y * 5.0); float cloudy = fbm2(skin * 1.6 + seed), fine = fbm2(skin * 9.0 + seed), body_ = vPart.x < 0.5 ? smoothstep(0.03, 0.10, u) : 1.0;
           // at the tip of the nose all lines round the body run together, so its skin is laid on from the front there
           vec2 front = vec2(cos(a), sin(a)) * pow(u, 0.5) * 2.6; cloudy = mix(fbm2(front * 1.6 + 20.0 + seed), cloudy, body_); fine = mix(fbm2(front * 9.0 + 20.0 + seed), fine, body_);
           vec3 back_ = mix(vec3(0.075, 0.115, 0.165), vec3(0.17, 0.235, 0.30), cloudy), pale = mix(vec3(0.46, 0.52, 0.55), vec3(0.70, 0.73, 0.72), cloudy);
@@ -89,12 +90,12 @@ export function buildWhales(air, count) {
             vec2 knob = fract(vec2(u * 44.0, lat * 7.0 + side_)) - 0.5; float bump = smoothstep(0.30, 0.10, length(knob)) * step(0.62, hash2(floor(vec2(u * 44.0, lat * 7.0 + side_)) + seed)) * smoothstep(0.20, 0.12, u) * smoothstep(0.15, 0.45, lat); own = mix(own, own * 1.6 + 0.02, bump);
             vec2 q = mat2(0.86, -0.5, 0.5, 0.86) * skin; float scratch = smoothstep(0.045, 0.0, abs(fract(q.y * 1.7 + 0.3 * noise2(q * 0.7)) - 0.5)) * smoothstep(0.62, 0.80, noise2(q * vec2(0.9, 2.3) + 4.0 + seed)); own += 0.07 * scratch;
             float d = length(vec2((u - ${EYE[0].toFixed(3)}) * 7.6, lat - ${EYE[1].toFixed(2)})); own *= 1.0 - 0.60 * smoothstep(0.15, 0.09, d) - 0.22 * smoothstep(0.34, 0.12, d) * pow(abs(sin(d * 31.0 + 1.5 * noise2(skin * 6.0))), 3.0); own += 0.05 * smoothstep(0.30, 0.16, d) * smoothstep(0.10, 0.16, d);
-          } else if (vPart.x < 1.5) { own = mix(back_, pale, smoothstep(0.35, 0.65, cloudy * 0.6 + 0.35 * step(sin(a), 0.0) + 0.12)) * (0.86 + 0.28 * fine); }
+          } else if (vPart.x < 1.5) { own = mix(back_, pale, smoothstep(0.35, 0.65, cloudy * 0.6 + 0.42 * smoothstep(0.10, -0.25, sin(a)) + 0.02)) * (0.86 + 0.28 * fine); }
           else if (vPart.x < 2.5) { own = mix(back_, pale, 0.75 * step(sin(a), 0.0) * smoothstep(0.35, 0.60, cloudy)) * (0.86 + 0.28 * fine); }
           else if (vPart.x < 3.5) {
             // the eye: a dark ring, a brown iris with fine rays, a wide lying pupil, and the sky in it
-            float polar = u * 1.45; vec2 on = vec2(cos(a), sin(a)) * polar; float r = length(on), pupil = length(on * vec2(0.72, 1.25)), ray = noise2(vec2(a * 9.0, r * 3.0)) * 0.6 + 0.4 * noise2(vec2(a * 26.0, r * 6.0)); own = mix(vec3(0.24, 0.11, 0.035), vec3(0.72, 0.42, 0.13), ray * smoothstep(0.24, 0.62, r)); own = mix(own, vec3(0.055, 0.04, 0.035), smoothstep(0.62, 0.78, r)); own = mix(own, vec3(0.30, 0.27, 0.25), smoothstep(0.92, 1.15, r) * 0.6); own = mix(vec3(0.004, 0.006, 0.012), own, smoothstep(0.27, 0.32, pupil));
-            vec3 mirror = reflect(-view, n); shine = airAt(vec3(mirror.x, abs(mirror.y), mirror.z), 0.6) * (0.05 + 0.45 * pow(1.0 - max(dot(n, view), 0.0), 3.0)) + vec3(1.0) * smoothstep(0.17, 0.09, length(on - vec2(0.22, 0.34))) * 0.9 + vec3(0.7, 0.85, 1.0) * smoothstep(0.10, 0.03, length(on - vec2(-0.26, -0.22))) * 0.35; gloss = 1.0;
+            float polar = u * 1.45; vec2 on = vec2(cos(a), sin(a)) * polar; float r = length(on), pupil = length(on * vec2(0.72, 1.25)), ray = noise2(vec2(abs(a) * 9.0, r * 3.0)) * 0.6 + 0.4 * noise2(vec2(abs(a) * 26.0, r * 6.0)); own = mix(vec3(0.24, 0.11, 0.035), vec3(0.72, 0.42, 0.13), ray * smoothstep(0.24, 0.62, r)); own = mix(own, vec3(0.055, 0.04, 0.035), smoothstep(0.62, 0.78, r)); own = mix(own, vec3(0.30, 0.27, 0.25), smoothstep(0.92, 1.15, r) * 0.6); own = mix(vec3(0.004, 0.006, 0.012), own, smoothstep(0.27, 0.32, pupil));
+            vec3 mirror = reflect(-view, n); shine = airAt(normalize(vec3(mirror.x, 0.30 + abs(mirror.y), mirror.z)), 0.6) * (0.05 + 0.45 * pow(1.0 - max(dot(n, view), 0.0), 3.0)) + vec3(1.0) * smoothstep(0.17, 0.09, length(on - vec2(0.22, 0.34))) * 0.9 + vec3(0.7, 0.85, 1.0) * smoothstep(0.10, 0.03, length(on - vec2(-0.26, -0.22))) * 0.35; gloss = 1.0;
           } else own = back_ * (0.62 + 0.55 * fine) * (0.8 + 0.4 * pow(abs(sin(u * 14.0)), 2.0));
           // the stars on its skin: a bright river along the flank and single ones all over
           if (vPart.x < 2.5) { float river = vPart.x < 0.5 ? exp(-pow((lat - 0.22 - 0.30 * sin(u * 5.0 + seed)) / 0.30, 2.0)) * smoothstep(0.16, 0.34, u) * smoothstep(1.0, 0.80, u) : 0.5; float far = length(cameraPosition - vWorld), near_ = smoothstep(180.0, 60.0, far); vec3 light = vec3(0.70, 0.90, 1.0) * (mix(starAt(front * 3.0, 0.20, 0.13), starAt(skin * 3.0, 0.20, 0.13), body_) * 1.2 + near_ * river * starAt(skin * 9.0 + 5.0, 0.45, 0.20) * 0.9) + mix(vec3(0.25, 0.55, 0.95), vec3(0.95, 0.70, 0.45), fbm2(skin * 1.1 + 9.0)) * river * smoothstep(0.35, 0.75, fbm2(skin * 2.4 + 3.0)) * 0.42; shine += light * glow * (0.80 + 0.50 * beat); }
