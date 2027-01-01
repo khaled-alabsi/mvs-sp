@@ -5,6 +5,6 @@ export const SCENE_DICT = {
   "eva-lift": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.725, "foot": 0.069, "feet": [0.089, 0.089, 0.089, 0.09, 0.09, 0.094, 0.098, 0.066, 0.065, 0.066, 0.069]},
   "eva-calf": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.774, "foot": 0.034, "feet": [0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.033, 0.033, 0.033]},
   "eva-look": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
-  "eva-near": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
+  "eva-near": {"frames": 425, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 17, "size": [768, 768]},
   "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]}
 };

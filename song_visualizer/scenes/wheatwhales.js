@@ -45,7 +45,7 @@ const MOVE_DICT = {
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
   lift: {clip: "eva-lift", from: 0.1, to: 4.9},
   look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
-  near: {clip: "eva-near", from: 0.1, to: 3.5, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
   solo: {clip: "eva-solo", from: 0.1, to: 6.1},
 };
 
@@ -260,7 +260,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
       dancers: [...(t >= AT.last && t < AT.school ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : [{x: 0, z: 0}]), ...(isTall ? [] : findHeadPlaces(livingSpots, t))]});
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.verse1) { facts.view = "first"; dance("field", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
-    else if (t < AT.shadow) { facts.view = "near"; dance("near", [AT.verse1, 31.5], {}, 0.4); }
+    else if (t < AT.shadow) { facts.view = "near"; dance("near", [AT.verse1, 30.2], {}, 0.4); }
     else if (t < AT.corn) { facts.view = "chorus"; dance("tide", [AT.chorus1, AT.corn]); }
     else if (t < AT.verse2) { facts.view = "calf"; dance("calf", [AT.play, AT.verse2]); }
     else if (t < AT.eye) { facts.view = "look"; dance("look", [AT.verse2, 88.5], {}, 0.4); }
