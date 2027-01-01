@@ -46,8 +46,8 @@ const MOVE_DICT = {
   reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
   breathe: {clip: "eva-breathe", from: 0.1, to: 4.55, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
-  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 9, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 21},
+  still: {clip: "eva-solo", from: 5.9, to: 7.7, beats: 6, isBack: true},
+  solo: {clip: "eva-solo", from: 0.1, to: 7.85, beats: 21},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke

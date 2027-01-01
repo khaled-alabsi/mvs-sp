@@ -5,7 +5,7 @@ export const SCENE_DICT = {
   "eva-breathe": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-reach": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
   "eva-near": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
-  "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
+  "eva-solo": {"frames": 383, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 14, "size": [576, 1024], "tall": 0.631, "foot": 0.12, "feet": [0.215, 0.215, 0.215, 0.219, 0.213, 0.208, 0.185, 0.182, 0.177, 0.177, 0.148, 0.13, 0.103, 0.092, 0.075, 0.057]},
   "h3-flake": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-sleeve": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-iceflower": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
