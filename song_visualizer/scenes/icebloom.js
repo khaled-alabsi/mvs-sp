@@ -87,7 +87,7 @@ const SHOT_LIST = [
   {from: AT.three, eye: [[4, 3.2, 21], [-3, 3.8, 19]], aim: [[0, 4.6, -2], [0, 4.8, -2]], fov: 48, back: 1.1, backWide: 0.82},
   {from: AT.solo - 1, to: AT.wheel, turn: [0.58, -0.58], far: [17.5, 15.4], high: [3.0, 5.2], fov: 48, back: 0.8},
   {from: AT.wheel},
-  {from: AT.last, near: [0.34, -0.02], much: 0.020},
+  {from: AT.last, near: [0.34, -0.02], closeTall: 1.24, much: 0.020},
   {from: AT.out, eye: [[-3, 3.4, 21], [-1, 3.6, 18]], aim: [[1.5, 5.4, -8], [3.0, 6.0, -10]], fov: 46},
 ];
 
@@ -156,7 +156,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
       const up = smooth(0, 0.42, share), way = -0.2 + share * 0.9, far = mix(18, 23, up) * (isTall ? 1.1 : 1), high = mix(4, 16.5, up) * (isTall ? 1.12 : 1);      // no steeper: she is filmed from the front, and from straight above she would look pressed flat
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(3.6, 0.8, up), 0), fov: mix(52, 46, up)};
     }
-    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
+    if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near, close: isTall ? shot.closeTall : 1}), shot, soft};
     if (shot.turn) {
       const way = mix(...shot.turn, soft), far = mix(...shot.far, Math.sin(Math.PI * share)) * back;
       return {eye: V(Math.sin(way) * far, mix(...shot.high, share), Math.cos(way) * far), aim: V(0, 4.3, 0), fov: shot.fov};
