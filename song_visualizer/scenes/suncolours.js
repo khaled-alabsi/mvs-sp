@@ -1,6 +1,7 @@
 // Two Suns, One River: a red sun rises over the clay bank on the left and a golden one over the grass bank on the right. Their colours run into the river between them and meet in its middle.
 // He dances on the red side, she on the golden one, then both together. When the suns go down one drop falls, and from then on the river shines by itself.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -270,7 +271,7 @@ export async function buildSuncolours({renderer, song, study = null}) {
     dreamStage.hideDancers();
     setAir(t);
     letDropFall(t);
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

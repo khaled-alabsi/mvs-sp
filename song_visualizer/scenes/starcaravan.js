@@ -1,6 +1,7 @@
 // Caravan of Stars: a caravan leaves a well at dusk with sixty-four bells on its rope. When night falls its camels turn into stars. He dances at the pool, she with her silk, then both among the
 // camels; at the end the caravan walks off the crest of the dune into the sky, and a silver morning comes.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -265,7 +266,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

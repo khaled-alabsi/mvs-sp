@@ -1,6 +1,7 @@
 // Old Carousel, Slow Stars: a carousel sleeps in a meadow by the sea under ivy. It begins to turn, its lamps cough and glow, its white horse steps off the boards and walks up the night; the
 // roof opens like a rose, horses and lions circle in the air, and for a moment they all walk over red dust as on Mars.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -287,7 +288,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
   const draw = (t) => {
     motes.clear();
     dreamStage.hideDancers();
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     setAir(t, eye);
     camera.position.copy(eye);
     camera.fov = fov;

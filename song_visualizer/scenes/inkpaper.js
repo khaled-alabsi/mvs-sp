@@ -2,6 +2,7 @@
 // colour open on the empty sheet behind one dancer in red, the first line of the song washes them away, and the river brings the colours back into all that it draws. The solo floods
 // the sheet with black, and the morning brings gold leaf and one red sun.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -280,7 +281,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t >= AT.red && t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

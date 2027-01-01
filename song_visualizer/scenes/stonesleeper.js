@@ -1,6 +1,7 @@
 // The Mountain Turns in Its Sleep: a giant of stone lies on his side round a valley and breathes, and she dances on the shallow lake in his open hand. Snow melts, edelweiss, gentians and pasque
 // flowers open on his palm, the larches on his arm turn golden in one wave, and in the last chorus he rolls over, his shoulder sinks and the sun comes out behind it.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -253,7 +254,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.rise ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

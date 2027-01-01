@@ -1,6 +1,7 @@
 // Glass Butterflies: old coloured windows stand alone in a summer meadow, and the sun throws their colours on grass, tiles, flowers and on her. One pane after the other comes loose, folds
 // into two wings and flies, until in the solo all windows let go at once. At the end the wings come home, and the windows are whole again.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -304,7 +305,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

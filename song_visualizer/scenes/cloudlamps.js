@@ -7,6 +7,7 @@ import {ROCK, buildCliff, buildGrass, buildLighthouse, buildRing, buildRock, cli
 import {buildPine} from "../kit/cloudlamps-pine.js";
 import {buildFlowers} from "../kit/cloudlamps-plants.js";
 import {SCENE_DICT} from "../kit/cloudlamps-scenes.js";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -253,7 +254,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

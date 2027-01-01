@@ -1,6 +1,7 @@
 // Whales Over the Wheat: whales as large as hills swim slowly through the summer sky over a field, and where their shadow lies the wheat turns into a sea. She dances in a flooded cart
 // track between the ears. In the solo a whale dives into the field and the ears splash up; at the end the poppies shut, the first stars come, and one whale swims home.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -286,7 +287,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     dreamStage.hideDancers();
     setAir(t);
     swimWhales(t);
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

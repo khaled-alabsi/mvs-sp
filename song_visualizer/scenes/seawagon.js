@@ -1,6 +1,7 @@
 // Slow Train Across the Water: a train of open wooden wagons with gardens on their roofs rolls over rails that lie a hand's breadth under a calm sea. He dances in the silver noon, she in the
 // amber evening, both under the moon. In the quietest moment the train stands still and one lamp burns; at the end it leaves the water and climbs into the morning.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
@@ -256,7 +257,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     motes.clear();
     dreamStage.hideDancers();
     setAir(t);
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);
