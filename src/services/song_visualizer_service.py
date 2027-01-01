@@ -79,6 +79,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                              "on the water under a blossoming tree; filmed close views of a lamp, a drop, a stone, her hand and her face stand between the drawn ones"),
                ("mosslight", "a slow dancing video, a wood of giant trees round a dark pool in which green lamps hang and a tree grows out of the water, while a woman in copper silk "
                              "dances; small living plants of felt and moss with calm eyes stand on the bank, and filmed close views of them stand between the drawn ones"),
+               ("papermoon", "a slow dancing video, an orchard at night whose trees carry paper moons as lanterns, which rise into the sky until the morning, while a woman in a green dress "
+                             "dances on a round pool; a flower with one calm eye and a lace parasol stand on its bank, and filmed close views stand between the drawn ones"),
                ("embergarden", "a night garden whose flowers are made of embers grows with the song; in loud parts a river winds through the air, "
                                "the view dives from flower into flower or a great tree drops fruit of light"),
                ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
