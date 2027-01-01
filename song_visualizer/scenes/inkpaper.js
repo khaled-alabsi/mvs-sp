@@ -48,15 +48,15 @@ const LIVING_LIST = [
 ].flatMap((plant, number) => [{...plant, comes: AT.chorus1 + 1 + number * 2.5, goes: AT.breath + 0.6}, {...plant, comes: AT.solo + 1.5 + number * 2}]);
 
 // The flowers of wet colour that bleed open on the paper behind her: when each comes and goes, its way round and its height (first in a wide picture, then in a tall one), its
-// size, its colour and its petals. The voice's "White was the morning" washes the first ones away, and the flood brings new ones. While mountains stand there are none: beside them they would look like stickers in the sky
+// size, its colour and its petals. While the voice sings "White was the morning", the first ones dry one after the other, and the flood brings new ones. While mountains stand there are none: beside them they would look like stickers in the sky
 const INDIGO = 0x3548d8, VIOLET = 0x8a48d8, JADE = 0x14a088, SAFFRON = 0xf4a01c, POPPY = 0xe8482c, SKY = 0x3a9ee0;
 const BLOOM_LIST = [
-  {comes: 1.6, goes: AT.verse1 - 1, way: [-0.36, -0.10], high: [0.20, 0.34], size: 0.23, colour: INDIGO, petals: 6},
-  {comes: 4.4, goes: AT.verse1 - 0.6, way: [0.42, 0.26], high: [0.26, 0.50], size: 0.19, colour: SAFFRON, petals: 5},
-  {comes: 7.2, goes: AT.verse1 - 0.2, way: [0.02, -0.20], high: [0.38, 0.62], size: 0.16, colour: VIOLET, petals: 7},
-  {comes: 9.9, goes: AT.verse1 - 0.8, way: [-0.70, -0.32], high: [0.31, 0.16], size: 0.18, colour: JADE, petals: 5},
-  {comes: 12.0, goes: AT.verse1 - 0.4, way: [0.72, 0.36], high: [0.15, 0.22], size: 0.20, colour: SKY, petals: 6},
-  {comes: 15.2, goes: AT.verse1, way: [0.22, 0.10], high: [0.12, 0.78], size: 0.13, colour: POPPY, petals: 5},
+  {comes: 1.6, goes: AT.verse1 + 4.0, way: [-0.36, -0.10], high: [0.20, 0.34], size: 0.23, colour: INDIGO, petals: 6},
+  {comes: 4.4, goes: AT.verse1 + 6.6, way: [0.42, 0.26], high: [0.26, 0.50], size: 0.19, colour: SAFFRON, petals: 5},
+  {comes: 7.2, goes: AT.verse1 + 9.2, way: [0.02, -0.20], high: [0.38, 0.62], size: 0.16, colour: VIOLET, petals: 7},
+  {comes: 9.9, goes: AT.verse1 + 1.4, way: [-0.70, -0.32], high: [0.31, 0.16], size: 0.18, colour: JADE, petals: 5},
+  {comes: 12.0, goes: AT.verse1 + 2.8, way: [0.72, 0.36], high: [0.15, 0.22], size: 0.20, colour: SKY, petals: 6},
+  {comes: 15.2, goes: AT.verse1 + 8.0, way: [0.22, 0.10], high: [0.12, 0.78], size: 0.13, colour: POPPY, petals: 5},
   {comes: AT.solo + 1.0, goes: AT.wheel - 1, way: [-0.40, -0.18], high: [0.34, 0.46], size: 0.21, colour: VIOLET, petals: 6},
   {comes: AT.solo + 2.4, goes: AT.wheel - 1, way: [0.46, 0.22], high: [0.38, 0.62], size: 0.19, colour: JADE, petals: 5},
   {comes: AT.solo + 3.8, goes: AT.wheel - 1, way: [0.02, -0.02], high: [0.52, 0.80], size: 0.17, colour: SAFFRON, petals: 7},
@@ -64,8 +64,8 @@ const BLOOM_LIST = [
   {comes: AT.solo + 6.6, goes: AT.wheel - 1, way: [1.02, 0.42], high: [0.28, 0.34], size: 0.19, colour: INDIGO, petals: 6},
 ];
 
-// The bed of flowers in which she dances: from when to when it stands. The first line of the song washes it away, the river brings it back, and so does the flood of the solo
-const BED_TIMES = [[2.0, AT.verse1 + 0.5], [AT.river + 4, AT.breath - 1.2], [AT.solo - 4.2, AT.wheel + 0.6], [AT.last - 4, AT.end - 8]];
+// The bed of flowers in which she dances: from when to when it stands. The drop of ink takes it away, the river brings it back with its first stroke, and so does the flood of the solo
+const BED_TIMES = [[2.0, AT.river - 2.9], [AT.river - 2.4, AT.breath - 1.2], [AT.solo - 4.2, AT.wheel + 0.6], [AT.last - 4, AT.end - 8]];
 
 // Two plants of the bed are filmed as buds that open once while she dances beside them: in the first chorus, and again in the last one
 const BUD_LIST = [
@@ -243,9 +243,10 @@ export async function buildInkpaper({renderer, song, study = null}) {
     if (covers < 0.985 && study !== "land" && !(t > AT.wheel + 1 && t < AT.last) && t < AT.out) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.28});
     bed.hide();
     buds.hide();
-    if (covers > 0.985 || drawn || study === "land") return;
+    if (covers > 0.985 || (drawn && drawn[0] !== "river") || study === "land") return;
     if (t < AT.wheel + 2.5 || t >= AT.last) buds.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1.1, rim: 0.28});
     if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), dancers: t >= AT.last && t < AT.gold ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined, glow: 0.25 + 0.20 * beatAt(t) + 0.35 * air.flood.value});
+    if (drawn) return;          // at the river the flowers grow, and she is not there yet
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     const dance = (move, seconds, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength: spark, colour: [0.9 * sign, 0.88 * sign, 0.8 * sign]});
     if (t < AT.near) { facts.view = "first"; dance("brush", [1.5, 14.2], {whole: smooth(1.5, 5.6, t)}, 0); }
