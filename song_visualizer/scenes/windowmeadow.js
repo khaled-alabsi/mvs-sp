@@ -44,8 +44,7 @@ const MOVE_DICT = {
   land: {clip: "eva-land", from: 1.5, to: 3.8},                  // before it both arms are spread wide, which reads as a cross in front of the round window; after it she stands still
   look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
   wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
-  near: {clip: "eva-near", from: 0.65, to: 3.0, ...NEAR_BODY},
-  unveil: {clip: "eva-near", from: 3.05, to: 3.87, ...NEAR_BODY}, // her hands open from her face. After it her head bends back out of sight
+  near: {clip: "eva-near", from: 0.65, to: 2.5, ...NEAR_BODY},    // after it her hands pass her face, and a second, crooked face shows through them
   solo: {clip: "eva-solo", from: 0.1, to: 6.45},
   rise: {clip: "eva-solo", from: 0.75, to: 5.35},                // she lifts one arm over her head, steps and turns. It begins and ends with her face
 };
@@ -280,7 +279,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     const spark = tint.setHSL((t * 0.03) % 1, 0.75, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
     if (t < AT.verse1) { facts.view = "first"; dance("open", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
     else if (t < 27.5) { facts.view = "near"; dance("near", [AT.verse1, 26.2], {}, 0.4); }
-    else if (t < AT.colours) { facts.view = "near"; dance("unveil", [29.0, AT.colours], {}, 0.4); }   // the beads stand between the two parts of this dance
+    else if (t < AT.colours) { facts.view = "near"; dance("wave", [29.0, AT.colours], {}, 0.4); }     // the beads stand between the two dances
     else if (t < 48.6) { facts.view = "chorus"; dance("catch", [AT.chorus1, 48.0]); }
     else if (t < AT.lamps) { facts.view = "chorus"; dance("caught", [49.2, AT.lamps]); }          // the close view stands between the two parts of this dance
     else if (t < AT.verse2) { facts.view = "wings"; dance("land", [AT.wings, AT.verse2]); }
