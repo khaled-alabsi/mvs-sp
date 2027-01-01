@@ -41,7 +41,7 @@ const MOVE_DICT = {
   open: {clip: "eva-open", from: 0.1, to: 4.65},
   catch: {clip: "eva-catch", from: 0.1, to: 2.85, edge: 60},      // her skirt touches the clip's side for a moment: it goes over into air there. After it one would look under her raised leg
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
-  land: {clip: "eva-land", from: 1.5, to: 3.8},                   // before it both arms are spread wide, which reads as a cross in front of the round window; after it she stands still
+  land: {clip: "eva-land", from: 1.5, to: 3.8},                  // before it both arms are spread wide, which reads as a cross in front of the round window; after it she stands still
   flutter: {clip: "eva-flutter", from: 0.45, to: 3.05},           // it ends with sunken wings. After it she holds both arms straight out, which reads as a cross before church windows
   look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
   wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
@@ -298,7 +298,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
       Array.from({length: PETALS}, (_, number) => { const way = number / PETALS * TURN; return {number, x: Math.sin(way) * 7.8, z: Math.cos(way) * 7.8}; })
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
         .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "open" : "catch", scene: [AT.wheel + 1 + number * 0.25, AT.last + number * 0.25], x, z, metres: 5.0, mirror: 0.12, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dance("land", [AT.wheel, AT.last], {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
+      dance("land", [AT.wheel, AT.last - 0.6], {order: 3.6, whole: 1 - smooth(AT.last - 1.1, AT.last - 0.6, t), metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
     } else if (t < AT.silk) {
       facts.view = "three";
       THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "flutter", scene: [AT.last + late * 0.7 - 1.0, AT.silk + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
