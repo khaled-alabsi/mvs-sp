@@ -41,7 +41,7 @@ const MOVE_DICT = {
   open: {clip: "eva-open", from: 0.1, to: 4.65},
   catch: {clip: "eva-catch", from: 0.1, to: 2.85, edge: 60},      // her skirt touches the clip's side for a moment: it goes over into air there. After it one would look under her raised leg
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
-  land: {clip: "eva-land", from: 0.1, to: 3.8},                   // after it she stands still
+  land: {clip: "eva-land", from: 1.5, to: 3.8},                   // before it both arms are spread wide, which reads as a cross in front of the round window; after it she stands still
   flutter: {clip: "eva-flutter", from: 0.45, to: 3.05},           // it ends with sunken wings. After it she holds both arms straight out, which reads as a cross before church windows
   look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
   wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
@@ -57,7 +57,7 @@ const BED_TIMES = [[9, AT.fans + 2], [AT.solo - 1.5, AT.wheel - 1.2], [AT.last -
 const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [78.9, 82.2, "h3-face", {part: [0.5, 0.96], bright: 1.3}], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf", {part: [0.15, 0.78], heart: [0.63, 0.28]}], [119.7, 123.0, "h3-hand"]];
+const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [78.9, 82.2, "h3-face", {part: [0.5, 0.96], bright: 1.3}], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf", {part: [0.15, 0.78], heart: [0.63, 0.28]}], [118.2, 121.5, "h3-hand", {heart: 0.66, bright: 1.25, colour: [0.46, 0.52, 0.60], light: [0.60, 0.62, 0.66], much: 0.55, spared: 1}]];
 
 // The plants that are alive stand in the meadow behind her, between the windows. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
@@ -287,7 +287,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     else if (t < 80.5) { facts.view = "look"; dance("look", [AT.verse2, 79.2], {}, 0.4); }
     else if (t < AT.lace) { facts.view = "look"; dance("wave", [81.9, AT.lace], {}, 0.4); }        // the close view of her face stands between the two parts of this dance
     else if (t < AT.fans) { facts.view = "ring"; dance("open", [AT.chorus2, AT.fans]); }
-    else if (t < AT.solo) { facts.view = "breath"; dance("land", [AT.breath, AT.solo], {}, 0.1); }
+    else if (t < AT.solo) { facts.view = "breath"; if (t > 121.2) dance("land", [121.2, AT.solo], {}, 0.1); }   // the rain alone, the hand, then she
     else if (t < AT.wheel) {
       facts.view = "solo";
       dance("solo", [AT.solo, AT.wheel], {}, 1.0);
