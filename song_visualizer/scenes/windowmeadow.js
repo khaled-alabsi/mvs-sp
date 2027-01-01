@@ -6,7 +6,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
-import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
+import {buildLivingPlants, findHeadPlaces, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -197,7 +197,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
   let warm = [1, 1, 1];
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: FLOOR - 0.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.40, 0.34], [0.20, 0.22, 0.26]], seamColour: [0.9, 0.85, 0.7], sparkColour: [1.0, 0.85, 0.45], rim: 0.55, lights: (beat) => brighten(findLights(beat, warm))});
-  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}));
+  const livingSpots = placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}), living = buildLivingPlants(scene, dances, livingSpots);
 
   const bed = buildFlowerBed(scene, await loadBed("windowmeadow", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 11, livingList: LIVING_LIST}), {time: air.time, mirror: 0.12});
 
@@ -275,7 +275,7 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
     if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.22 + 0.18 * beatAt(t),
-      dancers: t >= AT.last && t < AT.silk ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined});
+      dancers: [...(t >= AT.last && t < AT.silk ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : [{x: 0, z: 0}]), ...(isTall ? [] : findHeadPlaces(livingSpots, t))]});
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     const spark = tint.setHSL((t * 0.03) % 1, 0.75, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
     if (t < AT.verse1) { facts.view = "first"; dance("open", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }

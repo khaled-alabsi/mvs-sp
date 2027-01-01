@@ -30,6 +30,12 @@ function findSpot({moved = [], ...spot}, t) {
   return other ? {...spot, x: other.x, y: other.y, foot: other.foot} : spot;
 }
 
+// The heads of the living plants that stand at the time `t`, as places for the `dancers` of a flower bed's show: no plant of the bed then stands before such a head.
+// `room`: how many times as wide as a dancer a head is, `head`: the share of a plant's height at which its head begins
+export function findHeadPlaces(spotList, t, {room = 1.3, head = 0.5} = {}) {
+  return spotList.filter(({comes = -1, goes = NEVER}) => t > comes && t < goes).map((spot) => { const {x, y, z, high} = findSpot(spot, t); return {x, z, room, above: y + high * head}; });
+}
+
 // `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, opens, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
 // high the whole frame of its clip stands in the world, `foot` the share of the frame below its ground. It grows out of the ground at the second `comes` and sinks back at `goes`.
 // Returns {show(t, {eye, left, right, top, body}), hide()}. The furthest one is drawn first, since they all are soft at their edges
