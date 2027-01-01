@@ -40,7 +40,7 @@ const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.drops, "deep"], [AT.f
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
-  sway: {clip: "eva-sway", from: 0.1, to: 4.95, beats: 13, isBack: true, tall: 0.727},      // from her boots to her hair: the sheets measure her up to her raised hands
+  sway: {clip: "eva-sway", from: 0.1, to: 4.95, beats: 13, isBack: true},
   lift: {clip: "eva-lift", from: 0.1, to: 4.1, beats: 12, isBack: true},
   frost: {clip: "eva-frost", from: 0.1, to: 4.9, beats: 14, isBack: true},
   reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
