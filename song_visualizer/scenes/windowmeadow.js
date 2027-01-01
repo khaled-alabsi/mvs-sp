@@ -57,7 +57,7 @@ const BED_TIMES = [[9, AT.fans + 2], [AT.solo - 1.5, AT.wheel - 1.2], [AT.last -
 const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [78.9, 82.2, "h3-face", {part: [0.5, 0.96], bright: 1.3}], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf", {part: [0.15, 0.78], heart: [0.63, 0.28]}], [118.2, 121.5, "h3-hand", {heart: 0.66, bright: 1.25, colour: [0.46, 0.52, 0.60], light: [0.60, 0.62, 0.66], much: 0.55, spared: 1}]];
+const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads", {heart: [0.30, 0.68]}], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [78.9, 82.2, "h3-face", {part: [0.5, 0.96], bright: 1.3}], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf", {part: [0.15, 0.78], heart: [0.63, 0.28]}], [118.2, 121.5, "h3-hand", {heart: 0.66, bright: 1.25, colour: [0.46, 0.52, 0.60], light: [0.60, 0.62, 0.66], much: 0.55, spared: 1}]];
 
 // The plants that are alive stand in the meadow behind her, between the windows. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
