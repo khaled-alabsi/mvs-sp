@@ -179,7 +179,8 @@ export function buildRushes(air, keepOut = () => false, count = 5200) {
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_LAKE} uniform float flip; varying vec3 vWorld, vNormal_; varying vec2 vUp; varying float vClear;
         void main() { if (flip < 0.0 && !isInLake(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0), n = normalize(vNormal_), own = mix(vec3(0.12, 0.18, 0.07), mix(vec3(0.36, 0.46, 0.18), vec3(0.72, 0.58, 0.32), step(0.6, vUp.y)), vUp.x) * (0.7 + 0.5 * vUp.y);
           // a dry sheath in the colour of the sand at the foot: a dark blade that the sand covers ends in a hard step
-          float bare = smoothstep(0.16 + 0.10 * vUp.y, 0.0, vClear); own = mix(own, vec3(0.62, 0.49, 0.36), bare); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), bare)); gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, normalize(cameraPosition - at), at) * vUp.x, at), 1.0); }`}));
+          // At the water the sand is wet and dark, and so is the foot; in the mirror it stays dark too
+          float bare = smoothstep(0.16 + 0.10 * vUp.y, 0.0, vClear), dry = flip > 0.0 ? smoothstep(0.15, 0.95, at.y) : 0.0; own = mix(own, vec3(0.62, 0.49, 0.36) * mix(0.30, 1.0, dry), bare); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), bare * dry)); gl_FragColor = vec4(intoAir(lightIt(own, n, at) + throughIt(own, normalize(cameraPosition - at), at) * vUp.x, at), 1.0); }`}));
     mesh.frustumCulled = false;
     mesh.renderOrder = flip < 0 ? -5 : 0;
 

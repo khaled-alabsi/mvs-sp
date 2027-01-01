@@ -35,7 +35,7 @@ function partAt(x, z, [from, to, k]) {
 
 // A finger: a flat round back with full sides, a round tip, and narrower at its joints
 function fingerAt(x, z, [from, to, k]) {
-  const dx = to[0] - from[0], dz = to[1] - from[1], share = clamp(((x - from[0]) * dx + (z - from[1]) * dz) / (dx * dx + dz * dz)), wide = mix(from[3], to[3], share) * (0.90 + 0.12 * Math.abs(Math.sin(share * Math.PI * 3)) ** 0.6), off = Math.hypot(x - from[0] - dx * share, z - from[1] - dz * share) / wide;
+  const dx = to[0] - from[0], dz = to[1] - from[1], share = clamp(((x - from[0]) * dx + (z - from[1]) * dz) / (dx * dx + dz * dz)), wide = mix(from[3], to[3], share) * (0.90 + 0.12 * Math.abs(Math.sin(share * Math.PI * 3)) ** 0.6) * (1 + 0.24 * (noise(x * 0.24 + 9, z * 0.24) - 0.5) + 0.10 * (noise(x * 0.8, z * 0.8 + 3) - 0.5)), off = Math.hypot(x - from[0] - dx * share, z - from[1] - dz * share) / wide;
 
   return mix(FLOOR - k, mix(from[2], to[2], share * share), (1 - soft(0.55, 1.45, off)) * (1 - 0.05 * off * off));
 }
@@ -131,7 +131,8 @@ export function buildLand(air) {
           // small folds that the shape itself does not have; on steep rock they run down with the water
           float e = 0.35, big = fbm2(p * 0.30 + at.y * 0.12); vec2 fold = vec2(fbm2((p + vec2(e, 0.0)) * 0.30 + at.y * 0.12) - big, fbm2((p + vec2(0.0, e)) * 0.30 + at.y * 0.12) - big) / e; n = normalize(n - vec3(fold.x, 0.0, fold.y) * 1.5 * middle * smoothstep(1.0, 14.0, at.y));
           // measured along the slope and up it, or everything on steep rock is drawn out into streaks
-          vec2 q3 = vec2(p.x + p.y * 0.35, at.y * 1.15 + p.y * 0.6); float steep = 1.0 - n.y, large = noise2(p * 0.055 + 3.0), small = noise2(q3 * 0.9), fine = noise2(q3 * 7.0), pixel = length(fwidth(q3));
+          // The slopes look at the eye, so height and depth are taken against each other: added up, they would cancel out on just these slopes
+          vec2 q3 = vec2(p.x + p.y * 0.35, at.y * 1.15 - p.y * 0.6); float steep = 1.0 - n.y, large = noise2(p * 0.055 + 3.0), small = noise2(q3 * 0.9), fine = noise2(q3 * 7.0), pixel = length(fwidth(q3));
           // rough rock and tussocks: gullies, ledges and stones, each size only as long as the picture can show it
           float tall = smoothstep(2.0, 10.0, at.y), rough = 1.5 * (fbm2(q3 * vec2(0.34, 0.16) + 40.0) - 0.5) + 0.62 * (noise2(q3 * vec2(1.3, 0.8) + 11.0) - 0.5) * smoothstep(1.4, 0.3, pixel) + 0.30 * (noise2(q3 * 3.1 + 5.0) - 0.5) * smoothstep(0.5, 0.12, pixel) + 0.12 * (noise2(q3 * 8.0) - 0.5) * smoothstep(0.2, 0.05, pixel);
           { vec3 px = dFdx(at), py = dFdy(at), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), high_ = rough * 1.5 * tall; if (abs(det) > 1e-9) n = normalize(abs(det) * n - sign(det) * (dFdx(high_) * r1 + dFdy(high_) * r2)); }
@@ -158,7 +159,10 @@ export function buildLand(air) {
             float round_ = smoothstep(0.02, 0.26, second - first); vec3 stone = mix(vec3(0.24, 0.23, 0.22), vec3(0.62, 0.58, 0.52), tint) * (0.82 + 0.36 * fine) * mix(0.28, 1.0, round_); n = normalize(n - vec3(off.x, 0.0, off.y) * 1.1 * shore); own = mix(own, stone, shore * 0.95);
           } own *= 1.0 - 0.40 * smoothstep(0.28, 0.02, at.y) * step(length(p), 24.0);
           // snow lies where it is flat enough, and goes from below to above
-          float level = mix(66.0, -16.0, snow), white = smoothstep(-7.0, 7.0, at.y - level + 20.0 * (fbm2(q3 * 0.12 + 2.0) - 0.5) + 7.0 * (small - 0.5) - 9.0 * rough * tall) * smoothstep(0.66, 0.40, steep + 0.14 * (small - 0.5)); vec3 fresh = vec3(0.88, 0.92, 0.98) * (0.94 + 0.08 * fine);
+          float level = mix(66.0, -16.0, snow), white = smoothstep(-7.0, 7.0, at.y - level + 20.0 * (fbm2(q3 * 0.12 + 2.0) - 0.5) + 7.0 * (small - 0.5) - 9.0 * rough * tall) * smoothstep(0.66, 0.40, steep + 0.14 * (small - 0.5) + tall * (0.34 * rough + 0.30 * (noise2(q3 * vec2(0.55, 0.34) + 23.0) - 0.5) + 0.16 * (noise2(q3 * 2.3 + 3.0) - 0.5))); vec3 fresh = vec3(0.88, 0.92, 0.98) * (0.94 + 0.08 * fine);
+          // near the eye the snow lies in small drifts, with crumbs on them, and the turf looks out where it is thin
+          float low_ = (1.0 - tall) * smoothstep(70.0, 25.0, away), thin2 = fbm2(p * 0.62 + 60.0) + 0.16 * (noise2(p * 5.0) - 0.5); white *= 1.0 - 0.88 * low_ * smoothstep(0.53, 0.64, thin2);
+          if (low_ * white > 0.01) { float lay_ = 0.55 * fbm2(p * 1.2 + 8.0) + 0.10 * noise2(p * 5.3) + 0.035 * noise2(p * 15.0) * near_ - 0.5 * smoothstep(0.44, 0.60, thin2); vec3 px = dFdx(at), py = dFdy(at), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); if (abs(det) > 1e-9) n = normalize(abs(det) * n - sign(det) * low_ * 0.8 * (dFdx(lay_) * r1 + dFdy(lay_) * r2)); fresh *= 0.72 + 0.50 * clamp(lay_ + 0.25, 0.0, 1.0); }
           // the letters: snow that has stayed in his name
           vec2 q = vec2(at.x - ${NAME.x.toFixed(1)}, at.y - land.y * breathing - ${NAME.y.toFixed(1)}) / ${NAME.wide.toFixed(1)} + 0.5; float letter = abs(q.x - 0.5) < 0.5 && abs(q.y - 0.5) < 0.5 && n.z > 0.0 ? texture2D(letters, q).a : 0.0; letter = smoothstep(0.42, 0.58, letter + 0.16 * (noise2(p * 1.6 + at.y) - 0.5)); own = mix(own, own * 0.72, named * smoothstep(0.62, 0.20, length(q - 0.5)) * 0.6); white = max(white * (1.0 - 0.7 * named * smoothstep(0.62, 0.40, length(q - 0.5))), letter * named);
           own = mix(own, fresh, white); n = normalize(mix(n, normalize(n + vec3(0.0, 0.8, 0.0)), white * 0.5)); vec3 colour = lightIt(own, n, at) + own * white * skyLow * 0.10; colour += white * near_ * sunColour * sunOn(at) * step(0.985, hash2(floor(p * 9.0))) * pow(max(sin(time * 1.4 + hash2(floor(p * 9.0) + 2.0) * 60.0 + away), 0.0), 8.0) * 1.5; colour += letter * named * (skyLow * 0.16 + sunColour * 0.16 + 0.06);
