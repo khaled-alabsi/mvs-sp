@@ -6,7 +6,7 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
-import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
+import {buildLivingPlants, findHeadPlaces, placeLivingPlants} from "../kit/living-plants.js";
 import {BED_DICT} from "../kit/wheatwhales-bed.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
@@ -60,8 +60,8 @@ const FILM_LIST = [[6.4, 9.8, "h3-ear"], [29.8, AT.shadow, "h3-secret"], [37.8, 
 
 // The plants that are alive stand in the wheat behind her, one on each bank. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-ear", aside: [-10.4, -6.2], z: -10.5, high: 16, long: 8, phase: 0.2, comes: 12.5, moved: [{from: AT.last, to: AT.school, aside: [-10.4, -8.4]}]},
-  {clip: "h3-alone-thistle", aside: [10.8, 6.6], z: -11.5, high: 15, long: 9, phase: 0.65, comes: 46.5, moved: [{from: AT.last, to: AT.school, aside: [10.8, 9.1]}]},
+  {clip: "h3-alone-ear", aside: [-10.4, -6.2], z: -10.5, high: 20, long: 8, phase: 0.2, comes: 12.5, moved: [{from: AT.last, to: AT.school, aside: [-10.4, -8.4]}]},
+  {clip: "h3-alone-thistle", aside: [10.8, 6.6], z: -11.5, high: 19, long: 9, phase: 0.65, comes: 46.5, moved: [{from: AT.last, to: AT.school, aside: [10.8, 9.1]}]},
 ];
 
 const DANCERS = 3, TALL = 7.5, PITCHES = 64;
@@ -170,7 +170,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
   let shade = 0;
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 10.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.38, 0.26], [0.18, 0.24, 0.28]], seamColour: [1.0, 0.86, 0.58], sparkColour: [1.0, 0.82, 0.40], rim: 0.55, lights: findLights});
-  const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: fieldAt}));
+  const livingSpots = placeLivingPlants(LIVING_LIST, {isTall, groundAt: fieldAt}), living = buildLivingPlants(scene, dances, livingSpots);
 
   const bed = buildFlowerBed(scene, await loadBed("wheatwhales", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 14, livingList: LIVING_LIST}), {time: air.time, mirror: 0.2});
 
@@ -257,7 +257,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     if (!(t > AT.wheel + 1 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     const spark = tint.setHSL(0.10 + 0.06 * Math.sin(t * 0.3), 0.85, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
     if (t < AT.wheel + 3.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.22 + 0.18 * beatAt(t),
-      dancers: t >= AT.last && t < AT.school ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined});
+      dancers: [...(t >= AT.last && t < AT.school ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : [{x: 0, z: 0}]), ...(isTall ? [] : findHeadPlaces(livingSpots, t))]});
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.verse1) { facts.view = "first"; dance("field", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
     else if (t < AT.shadow) { facts.view = "near"; dance("near", [AT.verse1, 31.5], {}, 0.4); }
