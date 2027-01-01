@@ -475,9 +475,10 @@ def test_a_filmed_bud_opens_once_and_stays_open():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
-def test_the_camera_comes_near_a_dancer_in_a_wide_picture_defect():
-    # Defect: a distance that suits a tall picture left the dancer and the flowers round her small in the lower half of a wide one.
-    # Fix: the eye and its aim go towards her together until she takes her share of the height; a view from above and one of a far thing stay.
+def test_the_camera_comes_near_a_dancer_in_both_shapes_defect():
+    # Defect: the dancer and the flowers round her stood small in the lower half of a wide picture, and under a high empty sky in a tall one.
+    # Fix: the eye and its aim go towards her together until she takes her share of the height, with the wider lens of a tall picture counted in; a view
+    # from above and one of a far thing stay.
     wide, tall, above, away = _run_in_node("""
         import {comeNear} from "./dance-distance.js";
         const point = (x, y, z) => ({x, y, z, clone() { return point(this.x, this.y, this.z); }, set(...to) { [this.x, this.y, this.z] = to; }});
@@ -485,7 +486,8 @@ def test_the_camera_comes_near_a_dancer_in_a_wide_picture_defect():
         console.log(JSON.stringify([show([0, 4, 30], [0, 6, 0]), show([0, 4, 30], [0, 6, 0], true), show([0, 16, 24], [0, 1, 0]), show([0, 4, 30], [18, 6, 0])]));""")
     assert wide[2] == pytest.approx(7.5 / (2 * 0.43 * 0.4663), abs=0.01)
     assert (wide[4] - wide[1]) / (wide[5] - wide[2]) == pytest.approx((6 - 4) / (0 - 30))
-    assert tall == [0, 4, 30, 0, 6, 0]
+    # the lens of a tall picture sees 1.45 times as much: 72.5 degrees
+    assert tall[2] == pytest.approx(7.5 / (2 * 0.33 * 0.7332), abs=0.01)
     assert above == [0, 16, 24, 0, 1, 0]
     assert away == [0, 4, 30, 18, 6, 0]
 

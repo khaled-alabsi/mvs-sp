@@ -1,6 +1,7 @@
 // Warm Hands, White Winter: a waterfall that froze in the middle of a word, and a frozen pool on which one dancer in red wool moves. Frost grows in feathers from her feet,
 // flowers of clear ice open round her and glow from their hearts, light climbs up inside the fall, and at the end the first sun shines through it.
 import * as THREE from "three";
+import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
@@ -272,7 +273,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
   scene.add(veil);
 
   const draw = (t) => {
-    const {eye, aim, fov, shot = {}, soft = 0} = findCamera(t);
+    const {eye, aim, fov, shot = {}, soft = 0} = t >= AT.verse1 && t < AT.out ? comeNear(findCamera(t), {isTall}) : findCamera(t);
     camera.position.copy(eye);
     camera.fov = fov;
     camera.lookAt(aim);

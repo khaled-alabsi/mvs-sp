@@ -7,9 +7,7 @@ import {RenderPass} from "three/addons/postprocessing/RenderPass.js";
 import {ShaderPass} from "three/addons/postprocessing/ShaderPass.js";
 import {UnrealBloomPass} from "three/addons/postprocessing/UnrealBloomPass.js";
 import {SoftFocusPass} from "./soft-focus.js";
-
-// A tall picture shows only a third of a wide one's width, so its camera sees `tallWider` times as much, but never more than this
-const TALL_FOV_MOST = 95;
+import {findTallFov} from "./dance-distance.js";
 
 // Colours split at the edges on a hard hit, darker corners, a little grain
 const LENS = {
@@ -105,7 +103,7 @@ export function buildStage(renderer, {fov = 60, glow = 0.7, glowRadius = 0.6, gl
     lens.uniforms.split.value = split;
     lens.uniforms.seed.value = (t * 60) % 97;
     const sceneFov = camera.fov;
-    if (isTall) camera.fov = Math.min(TALL_FOV_MOST, sceneFov * tallWider);
+    if (isTall) camera.fov = findTallFov(sceneFov, tallWider);
     camera.updateProjectionMatrix();
     composer.render();
     camera.fov = sceneFov;
