@@ -44,8 +44,8 @@ const MOVE_DICT = {
   whirl: {clip: "eva-whirl", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
   turnround: {clip: "eva-turnround", from: 0.1, to: 4.4, beats: 15, isBack: true, ...NEAR_BODY},
-  still: {clip: "eva-solo", from: 0.1, to: 2.2, beats: 11, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 22},
+  still: {clip: "eva-solo", from: 3.7, to: 5.75, beats: 11, isBack: true},
+  solo: {clip: "eva-solo", from: 0.1, to: 5.75, beats: 22, isBack: true},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
