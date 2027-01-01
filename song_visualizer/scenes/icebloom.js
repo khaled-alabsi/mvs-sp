@@ -38,20 +38,20 @@ const MOODS = {
 };
 const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.drops, "deep"], [AT.fall - 1, "deep"], [AT.fall + 4, "white"], [AT.near - 1, "white"], [AT.near + 4, "deep"], [AT.roses - 1, "deep"], [AT.roses + 5, "north"], [AT.breath - 1.5, "north"], [AT.breath + 1.2, "hush"], [AT.feathers - 1, "hush"], [AT.feathers + 5, "violet"], [AT.chorus2 - 1, "violet"], [AT.chorus2 + 4, "ember"], [AT.three - 1, "ember"], [AT.three + 4, "deep"], [AT.solo - 1, "deep"], [AT.solo + 3, "north"], [AT.wheel - 1, "north"], [AT.wheel + 3, "ember"], [AT.last - 1, "ember"], [AT.last + 3, "violet"], [AT.out - 2, "violet"], [AT.out + 3.5, "gold"], [200, "gold"]];
 
-// The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
+// The moves: the seconds of a clip in which one begins and ends. Each plays once, forwards, in its scene
 const MOVE_DICT = {
-  sway: {clip: "eva-sway", from: 0.1, to: 4.95, beats: 13, isBack: true},
-  lift: {clip: "eva-lift", from: 0.1, to: 4.1, beats: 12, isBack: true},
-  frost: {clip: "eva-frost", from: 0.6, to: 4.95, beats: 14, isBack: true},
-  reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
-  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
-  breathe: {clip: "eva-breathe", from: 0.1, to: 4.55, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},
-  still: {clip: "eva-solo", from: 5.9, to: 7.7, beats: 6, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 7.85, beats: 21},
+  sway: {clip: "eva-sway", from: 0.1, to: 4.95},
+  lift: {clip: "eva-lift", from: 0.1, to: 4.1},
+  frost: {clip: "eva-frost", from: 0.6, to: 4.95},
+  reach: {clip: "eva-reach", from: 0.1, to: 4.9, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
+  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY, edge: 14},
+  breathe: {clip: "eva-breathe", from: 0.1, to: 4.55, ...NEAR_BODY, edge: 14},
+  rest: {clip: "eva-solo", from: 3.2, to: 7.7},
+  solo: {clip: "eva-solo", from: 0.1, to: 7.85},
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [33.4, 37.2, "h3-cups"], [47.0, 50.2, "h3-iceflower"], [61.8, 65.0, "h3-icicle"], [73.0, 76.6, "h3-tree", {heart: 0.43}], [80.6, 84.0, "h3-hands"], [88.6, 92.0, "h3-frost"], [97.4, 101.6, "h3-handflower", {heart: 0.45}], [106.9, 110.1, "h3-branch"], [123.0, 126.2, "h3-face"],
+const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [36.8, 40.6, "h3-cups"], [47.0, 50.2, "h3-iceflower"], [61.8, 65.0, "h3-icicle"], [73.0, 76.6, "h3-tree", {heart: 0.43}], [80.6, 84.0, "h3-hands"], [88.6, 92.0, "h3-frost"], [97.4, 101.6, "h3-handflower", {heart: 0.45}], [106.9, 110.1, "h3-branch"], [123.0, 126.2, "h3-face"],
   [155.4, 158.6, "h3-feet"], [166.4, 170.2, "h3-hood", {heart: 0.36}]];
 
 // The plants that are alive stand in the snow behind the frozen pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
@@ -211,7 +211,7 @@ export async function buildIcebloom({renderer, song, study = null}) {
 
   // ---------- one moment ----------
   function drawDance(t) {
-    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    const covers = dreamStage.showFilms(t);
     facts = {view: "winter", films: covers};
     dreamStage.answerWater(t, {strength: t < 7 ? 0.12 : t >= AT.wheel + 3 && t < AT.last ? 0.22 : 0.42});
     const plant = PLANT_LIST.find(([, from, to]) => t >= from && t < to);
@@ -220,34 +220,35 @@ export async function buildIcebloom({renderer, song, study = null}) {
     if (covers > 0.985 || t < 7 || plant || study === "winter") return;
     // from high above they would look flat: they are there only while the eye is near the ground
     if (t < AT.chorus1 || (t >= AT.north && t < AT.wheel) || t >= AT.last) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.6 + 0.4 * clamp(air.glow.value), rim: 0.4});
-    const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
-    if (t < AT.fall) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
-    else if (t < AT.near) { facts.view = "fall"; dance("frost", AT.fall); }
-    else if (t < AT.chorus1) { facts.view = "near"; dance("breathe", AT.near); }
-    else if (t < AT.north) { facts.view = "chorus"; dance("sway", AT.chorus1); }
-    else if (t < AT.breath) { facts.view = "north"; dance("reach", AT.north); }
-    else if (t < AT.feathers) { facts.view = "hush"; dance("sway", AT.breath,{body: 0.5}, 0.2); }
-    else if (t < AT.chorus2) { facts.view = "quills"; dance("frost", AT.feathers,{body: mix(0.6, 1, smooth(AT.feathers, AT.feathers + 3, t))}); }
-    else if (t < AT.three) { facts.view = "climb"; dance("lift", AT.chorus2); }
+    // `seconds`: from when to when the dance plays once. A close view stands where one ends and another begins; a dance that is longer than its scene goes on till the picture changes
+    const dance = (move, seconds, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength: spark});
+    if (t < AT.fall) { facts.view = "first"; dance("lift", [7, AT.drops], {body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
+    else if (t < AT.near) { facts.view = "fall"; dance("frost", [AT.fall, 37.4]); }
+    else if (t < AT.chorus1) { facts.view = "near"; if (t < 48.6) dance("breathe", [AT.near, 48]); else dance("near", [49.4, 58]); }
+    else if (t < AT.north) { facts.view = "chorus"; dance("sway", [AT.chorus1, 62.4]); }
+    else if (t < AT.breath) { facts.view = "north"; dance("reach", [AT.north, 78]); }
+    else if (t < AT.feathers) { facts.view = "hush"; dance("rest", [AT.breath, 85], {body: 0.5}, 0.2); }
+    else if (t < AT.chorus2) { facts.view = "quills"; if (t < 90.3) dance("frost", [AT.feathers, 92]); else dance("lift", [91.4, 99]); }
+    else if (t < AT.three) { facts.view = "climb"; dance("sway", [AT.chorus2, AT.thistles]); }
     else if (t < AT.solo - 1) {
       facts.view = "three";
       [[-7.9, -4.5, 1], [7.9, -5.0, 2], [0, 1.2, 0]].forEach(([aside, z, late], number) => {
-        const seen = dreamStage.showDancer(number, {move: "sway", beats: beatsFrom(AT.three) + 1 - late, x: aside * (isTall ? 0.68 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
+        const seen = dreamStage.showDancer(number, {move: "frost", scene: [AT.three + late * 0.8 - 0.8, AT.solo + late * 0.8 + 1], x: aside * (isTall ? 0.68 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
     } else if (t < AT.wheel) {
       facts.view = "solo";
-      dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.wheel - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
+      dance("solo", [AT.solo - 1, AT.wheel], {}, 1.1);
     } else if (t < AT.last) {
       // one of her in each petal of the giant flower of frost, and one in its middle
       facts.view = "wheel";
       const eye = camera.position, here = smooth(4.5, 7, t - AT.wheel) * (1 - smooth(AT.last - 1.4, AT.last - 0.3, t));
       Array.from({length: PETALS}, (_, number) => { const way = (number + 0.5) / PETALS * TURN; return {number, x: Math.sin(way) * 8.2, z: Math.cos(way) * 8.2}; })
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
-        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "lift" : "frost", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.0, mirror: 0.15, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dance("still", AT.wheel,{order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
-    } else if (t < AT.out) { facts.view = "last"; dance("near", AT.last); }
-    else { facts.view = "out"; dance("still", AT.out,{x: isTall ? -0.8 : -3.0, z: isTall ? -1 : 0}, 0.4); }
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "lift" : "frost", scene: [AT.wheel + 3 + number * 0.25, AT.last + number * 0.25], x, z, metres: 5.0, mirror: 0.15, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dance("sway", [AT.wheel, AT.last], {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
+    } else if (t < AT.out) { facts.view = "last"; dance("near", [AT.last, 167.5]); }
+    else { facts.view = "out"; dance("rest", [AT.out, 180], {x: isTall ? -0.8 : -3.0, z: isTall ? -1 : 0}, 0.4); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,

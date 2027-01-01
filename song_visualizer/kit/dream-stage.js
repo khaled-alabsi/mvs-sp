@@ -10,7 +10,7 @@ const RINGS = 7, SPARKS = 420;
 const FILM_EDGE = 0.45;                   // seconds in which a close view comes and goes
 const KEPT_FILM_SHEETS = 5;               // on the card: two close views that dissolve into each other show at most four sheets at once
 const WIDEST_JUMP = 0.12;                // of her height, in an eighth of a second: no hand is faster
-const STILL_SPARKS = 0.10;               // how bright the sparks of a hand that holds still are, beside those of one that flies
+const STILL_SPARKS = 0.10;              // how bright the sparks of a hand that holds still are, beside those of one that flies
 
 // The slow beat, every second measured one: its hits, the last hit before a moment, how strongly it still sounds, and the count of beats with its fraction
 export function buildSlowBeat(song, {every = 2, first = 0} = {}) {
@@ -176,17 +176,22 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
 
   const hideDancers = () => { for (const dancer of dancerList) dancer.hide(); };
 
-  // `beats`: slow beats since the move began. What it returns goes to trailSparks
-  function showDancer(number, {move, beats, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
+  // The second of the clip at `moment` when a move plays once, forwards, from the beginning of its scene to the end, with the slow beats. It never starts again and never runs
+  // backwards: a viewer sees both at once
+  const findSceneSecond = ({from, to}, [start, end], moment) => from + (to - from) * clamp((countAt(moment) - countAt(start)) / (countAt(end) - countAt(start)));
+
+  // `scene`: [from, to], the seconds of the song in which the move plays once. Without it `beats`, the slow beats since the move began, loops the move, which the check refuses
+  // when it starts again or runs backwards before the picture changes. What it returns goes to trailSparks
+  function showDancer(number, {move, scene: seconds = null, beats = 0, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
     const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
-    const {high, foot} = findMoveSize(own, clip, metres), step = findMoveStep(own, beats);
-    dancer.show({clip, ...step, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, isRimMild: true, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
+    const {high, foot} = findMoveSize(own, clip, metres), step = seconds ? {second: findSceneSecond(own, seconds, t)} : findMoveStep(own, beats);
+    dancer.show({clip, ...step, isOnce: true, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, isRimMild: true, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
     dancer.mirrored.material.depthTest = isGroundOpen;          // the ground under the water would hide her mirror image, unless the world leaves it open there
     dancer.standing.renderOrder = order;
     dancer.outline.renderOrder = order + 0.01;
 
     // the second of the clip that was seen so many seconds ago, or null before the move began
-    const secondAgo = (ago) => { const earlier = beats - (countAt(t) - countAt(t - ago)); return earlier < 0 ? null : findMoveStep(own, earlier).second; };
+    const secondAgo = (ago) => { if (seconds) return t - ago < seconds[0] ? null : findSceneSecond(own, seconds, t - ago); const earlier = beats - (countAt(t) - countAt(t - ago)); return earlier < 0 ? null : findMoveStep(own, earlier).second; };
 
     return {clip, second: step.second, secondAgo, high, foot, x, z, lift, isTurned, name: own.clip};
   }
