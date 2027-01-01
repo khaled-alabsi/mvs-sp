@@ -42,7 +42,7 @@ const MOOD_LIST = [[0, "dawn"], [2.0, "dawn"], [AT.papyrus, "red"], [AT.sunrise 
 const MOVE_DICT = {
   open: {clip: "him-open", from: 0.1, to: 4.9},
   gold: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
-  pourHer: {clip: "eva-pour", from: 0.1, to: 4.9},
+  pourHer: {clip: "eva-pour", from: 0.45, to: 5.1},              // one slow turn: it begins with her arm opening and ends with her smile
   pourHim: {clip: "him-pour", from: 0.1, to: 4.9},
   pair: {clip: "pair-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   crossHer: {clip: "eva-cross", from: 0.1, to: 4.9},
