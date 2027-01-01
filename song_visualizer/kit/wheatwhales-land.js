@@ -137,7 +137,9 @@ export function buildTrack(air) {
       vec3 bed = mix(vec3(0.20, 0.145, 0.085), vec3(0.42, 0.32, 0.20), clay) * (1.0 - 0.35 * rut); bed = mix(bed, vec3(0.34, 0.29, 0.22) * (0.7 + 0.5 * hash2(floor(p * 2.2))), pebble * 0.8); bed = mix(bed, vec3(0.74, 0.58, 0.28), straw * 0.7);
       vec3 sun = sunAt(vWorld); float deep = smoothstep(0.0, -1.4, shore), light = pow(1.0 - abs(noise2(p * 1.6 + slope * 30.0 + time * 0.25) * 2.0 - 1.0), 5.0); vec3 colour = lightIt(bed, vec3(0.0, 1.0, 0.0), sun) * (0.80 + 0.9 * light * deep * dot(sun, vec3(0.33))); float sea = seaAt(p); colour = mix(colour, seaColour(p, 0.6) * (skyLow * 0.5 + sun * 0.5), sea * 0.75);
       vec3 back = reflect(look, n); colour += sunColour * pow(max(dot(back, sunWay), 0.0), 420.0) * 1.5 * (1.0 - clouds) * (1.0 - shadeAt(vWorld));
-      gl_FragColor = vec4(intoAir(colour, vWorld), clamp(1.0 - glance * 0.96, 0.05, 1.0) * mix(1.0, 0.96, deep));
+      // from high up one sees the mirrored sky in the middle of the water, and the clay only near the bank: else the track looks like mud
+      float high = smoothstep(7.5, 16.0, cameraPosition.y) * smoothstep(0.0, -2.2, shore);
+      gl_FragColor = vec4(intoAir(colour, vWorld), clamp(1.0 - glance * 0.96, 0.05, 1.0) * mix(1.0, 0.96, deep) * (1.0 - 0.72 * high));
     }`}));
   skin.renderOrder = -3.5;
   for (const mesh of [under, wipe, skin]) mesh.frustumCulled = false;
