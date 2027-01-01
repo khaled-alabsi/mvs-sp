@@ -44,7 +44,7 @@ const MOVE_DICT = {
   sway: {clip: "eva-sway", from: 0.7, to: 5.0},                  // before it she stands nearly still
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
   circle: {clip: "zuri-circle", from: 0.85, to: 5.0},             // before it she stands still
-  rise: {clip: "zuri-rise", from: 0.1, to: 4.9},
+  step: {clip: "zuri-step", from: 0.6, to: 5.0},
   shoulders: {clip: "zuri-shoulders", from: 0.65, to: 4.75},       // before and after it she stands still
   open: {clip: "zuri-open", from: 0.75, to: 4.9},                 // a deep bow, then both hands on her chest and a smile
   hips: {clip: "makena-hips", from: 0.65, to: 5.0},               // before it she stands still
@@ -268,7 +268,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     else if (t < AT.corn) { facts.view = "chorus"; dance("sway", [AT.chorus1, AT.corn]); }
     else if (t < AT.verse2) { facts.view = "calf"; dance("circle", [AT.play, AT.verse2]); }
     else if (t < AT.eye) { facts.view = "look"; dance("look", [AT.verse2, 88.5], {}, 0.4); }
-    else if (t < AT.oak) { facts.view = "second"; dance("rise", [AT.chorus2, AT.oak]); }
+    else if (t < AT.oak) { facts.view = "second"; dance("step", [AT.chorus2, AT.oak]); }
     else if (t < AT.wheel) {
       facts.view = "solo";
       dance("solo", [AT.solo, AT.wheel], {whole: 1 - smooth(AT.wheel - 1.3, AT.wheel - 0.1, t)}, 1.0);            // she goes over into air, and the other one comes while the camera rises
