@@ -5,7 +5,7 @@ export const SCENE_DICT = {
   "eva-calf": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.774, "foot": 0.034, "feet": [0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.033, 0.033, 0.033]},
   "eva-look": {"frames": 493, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 20, "size": [768, 768]},
   "eva-near": {"frames": 425, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 17, "size": [768, 768]},
-  "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
+  "eva-solo": {"frames": 383, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 24, "size": [832, 1024], "tall": 0.778, "foot": 0.028, "feet": [0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028]},
   "h3-ear": {"frames": 247, "fps": 48.0, "columns": 2, "rows": 3, "sheets": 42, "size": [1872, 1056]},
   "h3-bee": {"frames": 247, "fps": 48.0, "columns": 2, "rows": 3, "sheets": 42, "size": [1872, 1056]},
   "h3-hand": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
@@ -18,5 +18,6 @@ export const SCENE_DICT = {
   "h3-moonthistle": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-alone-ear": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]},
   "h3-alone-thistle": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.913, "foot": 0.017, "feet": [0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017, 0.017]},
-  "zuri-circle": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.766, "foot": 0.027, "feet": [0.027, 0.027, 0.027, 0.027, 0.027, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03]}
+  "zuri-circle": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.766, "foot": 0.027, "feet": [0.027, 0.027, 0.027, 0.027, 0.027, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03]},
+  "zuri-shoulders": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.78, "foot": 0.027, "feet": [0.027, 0.027, 0.027, 0.027, 0.027, 0.027, 0.027, 0.027, 0.027, 0.027, 0.027]}
 };

@@ -45,12 +45,12 @@ const MOVE_DICT = {
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
   circle: {clip: "zuri-circle", from: 0.85, to: 5.0},             // before it she stands still
   rise: {clip: "zuri-rise", from: 0.1, to: 4.9},
-  shoulders: {clip: "zuri-shoulders", from: 0.1, to: 4.9},
+  shoulders: {clip: "zuri-shoulders", from: 0.65, to: 4.75},       // before and after it she stands still
   open: {clip: "zuri-open", from: 0.1, to: 4.9},
   hips: {clip: "makena-hips", from: 0.1, to: 4.9},
   look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
-  solo: {clip: "eva-solo", from: 0.1, to: 8.1},
+  solo: {clip: "eva-solo", from: 1.2, to: 6.5},                   // before and after it she stands with her arms straight out
 };
 
 // The bed of flowers in which she dances: from when to when it stands
@@ -271,8 +271,8 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     else if (t < AT.oak) { facts.view = "second"; dance("rise", [AT.chorus2, AT.oak]); }
     else if (t < AT.wheel) {
       facts.view = "solo";
-      dance("solo", [AT.solo, AT.wheel], {}, 1.0);
-    } else if (t < AT.last) { facts.view = "wheel"; dance("shoulders", [AT.wheel, AT.last], {mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
+      dance("solo", [AT.solo, AT.wheel], {whole: 1 - smooth(AT.wheel - 1.3, AT.wheel - 0.1, t)}, 1.0);            // she goes over into air, and the other one comes while the camera rises
+    } else if (t < AT.last) { facts.view = "wheel"; dance("shoulders", [AT.wheel + 0.5, AT.last], {whole: smooth(AT.wheel + 0.5, AT.wheel + 1.9, t), mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
     else if (t < AT.school) {
       facts.view = "pair";
       PAIR_LIST.forEach(([aside, z, move], number) => dreamStage.showDancer(number, {move, scene: [AT.last, AT.school], x: aside * (isTall ? PAIR_TALL : 1), z, order: 3 + number * 0.1}, t));
