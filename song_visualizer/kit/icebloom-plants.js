@@ -141,7 +141,9 @@ const WINTER = {code: `${NOISE} ${AIR}`, order: -1, hide: "if (flip < 0.0 && vWo
   vec3 up_ = n * vec3(1.0, flip, 1.0); float grain = noise2(vec2(u * 46.0, v * 21.0 + vNumber * 3.7)), sugar = smoothstep(0.55, 0.95, 0.62 * grain + 0.34 * max(up_.y, 0.0) + 0.20 * abs(v)) * rime_; own = mix(own, vec3(0.86, 0.93, 1.0), sugar * 0.85) * (1.0 - 0.38 * sun) * mix(1.0, 0.46, smoothstep(0.12, 0.42, skyLow.g)); shine *= mix(1.0, 0.45, smoothstep(0.12, 0.42, skyLow.g));          // under a white sky pale petals would burn out
   vec3 colour = lightIt(own * 1.15, up_, vWorld) + lightIt(own, -up_, vWorld) * thin * 0.65 + own * (skyLow * 0.26 + mistColour * 0.06) + shine * glow; float edge = pow(1.0 - max(dot(n, view), 0.0), 2.6);
   colour += airAt(reflect(-view, n), 0.0) * gloss * (0.06 + 0.55 * edge) + mix(skyLow, warmColour, 0.30) * gloss * pow(max(dot(n, normalize(view + vec3(0.25, flip, 0.35))), 0.0), 48.0) * 0.8;
-  colour += (skyLow * 1.6 + warmColour * glow * 0.4) * step(0.93, noise2(vec2(u * 90.0, v * 47.0 + vNumber))) * sugar * near_ * pow(0.5 + 0.5 * sin(time * 0.9 + grain * 70.0 + dot(cameraPosition.xz, vec2(1.7, 1.1))), 6.0);`};
+  colour += (skyLow * 1.6 + warmColour * glow * 0.4) * step(0.93, noise2(vec2(u * 90.0, v * 47.0 + vNumber))) * sugar * near_ * pow(0.5 + 0.5 * sin(time * 0.9 + grain * 70.0 + dot(cameraPosition.xz, vec2(1.7, 1.1))), 6.0);
+  // fresh snow lies round every foot that stands on the ground (\`stands_\`)
+  float piled = stands_ * smoothstep(0.46, 0.08, vFoot + 0.22 * (noise2(vWorld.xz * 6.0) - 0.5) + 0.10 * (grain - 0.5)); colour = mix(colour, lightIt(vec3(0.88, 0.93, 1.0), normalize(vec3(0.35 * up_.x, 1.0, 0.35 * up_.z)), vWorld) + vec3(0.10, 0.20, 0.34) * skyLow * 0.8, piled); velvet *= 1.0 - piled;`};
 
 // `kind`: snowdrop, winterrose, thistle or hazel. What `spotList` holds and what comes back stands at buildPlants
-export const buildWinterPlants = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {...more, world: WINTER});
+export const buildWinterPlants = (air, kind, spotList, light, more = {}) => buildPlants(air, KIND_DICT[kind], spotList, light, {...more, world: {...WINTER, hide: `${WINTER.hide} const float stands_ = ${kind === "hazel" ? "0.0" : "1.0"};`}});

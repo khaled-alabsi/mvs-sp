@@ -39,7 +39,7 @@ export function buildFlowers(air, flowerList) {
   const state = addInstances(geometry, "aState", 2, new Float32Array(flowerList.length * 2)).setUsage(THREE.DynamicDrawUsage);
   geometry.instanceCount = flowerList.length;
   const meshList = buildBoth(air, geometry, {
-    vertexShader: `attribute vec4 aPlace; attribute vec2 aOwn, aState; varying vec3 vWorld, vNormal_; varying vec4 vAt; varying float vWarm, vSeed;
+    vertexShader: `attribute vec4 aPlace; attribute vec2 aOwn, aState; varying vec3 vWorld, vNormal_; varying vec4 vAt; varying float vWarm, vSeed, vFoot;
       vec3 on(float u, float v, float petal) {
         float inner = step(4.5, petal), way = petal * ${(TAU / 4.5).toFixed(5)} + inner * 0.6 + aOwn.x, open = aState.x * mix(1.0, 0.72, inner);
         // the petal bends outward along its way, more the more it is open
@@ -51,9 +51,9 @@ export function buildFlowers(air, flowerList) {
         float high = 0.35 + 0.65 * smoothstep(0.0, 0.25, aState.x); vec3 p, n;
         if (position.z < -0.5) { float way = position.y * 6.28318, wide = mix(0.075, 0.045, position.x) + 0.07 * smoothstep(0.86, 1.0, position.x); p = vec3(sin(way) * wide + 0.06 * sin(position.x * 3.0 + aOwn.y * 9.0), position.x, cos(way) * wide); n = vec3(sin(way), 0.0, cos(way)); vAt = vec4(position.x, position.y, 0.0, 1.0); }
         else { p = on(position.x, position.y, position.z); n = normalize(cross(on(position.x, position.y + 0.05, position.z) - p, on(position.x + 0.05, position.y, position.z) - p)); vAt = vec4(position.x, position.y, position.z, 0.0); }
-        p.y *= high; vWorld = aPlace.xyz + p * aPlace.w * smoothstep(0.0, 0.05, aState.x); vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vWarm = aState.y; vSeed = aOwn.y; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        p.y *= high; vFoot = p.y * aPlace.w; vWorld = aPlace.xyz + p * aPlace.w * smoothstep(0.0, 0.05, aState.x); vWorld.y *= flip; vNormal_ = n * vec3(1.0, flip, 1.0); vWarm = aState.y; vSeed = aOwn.y; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
-    fragmentShader: `varying vec3 vWorld, vNormal_; varying vec4 vAt; varying float vWarm, vSeed;
+    fragmentShader: `varying vec3 vWorld, vNormal_; varying vec4 vAt; varying float vWarm, vSeed, vFoot;
       void main() {
         vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; float u = vAt.x, v = vAt.y, edge = pow(1.0 - max(dot(n, view), 0.0), 2.2);
         // veins of frost from the foot to the rim, a white rim, small bubbles
@@ -62,6 +62,8 @@ export function buildFlowers(air, flowerList) {
         vec3 colour = lightIt(own, n, vWorld) + airAt(back, 0.0) * (0.12 + 0.80 * edge) + (skyLow + sunColour * sun) * pow(max(dot(back, normalize(vec3(0.3, 0.7, 0.5))), 0.0), 50.0);
         // the warm heart shines through the petals, most at their foot
         float heart = vAt.w > 0.5 ? smoothstep(0.55, 1.0, u) * 0.6 : exp(-u * 2.3) * 1.35 + 0.22 * vein + 0.25 * rim * (1.0 - u); colour += mix(warmColour, vec3(1.0, 0.88, 0.60), 0.35 * exp(-u * 4.0)) * heart * vWarm * (1.0 + beat * 0.35);
+        // fresh snow lies round the foot of the stem
+        colour = mix(colour, lightIt(vec3(0.88, 0.93, 1.0), normalize(vec3(0.35 * n.x, 1.0, 0.35 * n.z)), vWorld) + vec3(0.10, 0.20, 0.34) * skyLow * 0.8, step(0.5, vAt.w) * smoothstep(0.46, 0.08, vFoot + 0.22 * (noise2(vWorld.xz * 6.0) - 0.5)));
         gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
       }`});
 
