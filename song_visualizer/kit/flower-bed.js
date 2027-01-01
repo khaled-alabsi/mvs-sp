@@ -23,17 +23,17 @@ export async function loadBed(effect, bedDict) {
   return Object.fromEntries(entryList);
 }
 
-// Where the plants stand round the middle: three rings, each with its kinds in turn. `tallList` and `lowList`: names of the bed. `isFree(x, z)` says whether a plant may stand there.
-// A tall picture is narrow, so there the rings are pressed together at the sides
-export function layBed({tallList, lowList, isTall, seed = 1, isFree = () => true}) {
-  const ringList = [
+// Where the plants of `bedDict` stand round the middle: three rings, each with its kinds in turn. A plant wider than high is a low one, for the inner ring. `isFree(x, z)` says whether
+// a plant may stand there. A tall picture is narrow, so there the rings are pressed together at the sides
+export function layBed({bedDict, isTall, seed = 1, isFree = () => true}) {
+  const nameList = Object.keys(bedDict), isLow = (id) => bedDict[id].size[0] > bedDict[id].size[1], lowList = nameList.filter(isLow), tallList = nameList.filter((id) => !isLow(id)), ringList = [
     {kinds: lowList, count: 11, far: [5.0, 6.6], high: [1.9, 2.9]},
     {kinds: tallList, count: 11, far: [6.4, 8.0], high: [5.0, 7.6]},
     {kinds: tallList, count: 13, far: [9.0, 11.5], high: [6.5, 9.5]},
   ], aside = isTall ? 0.74 : 1.0;
   return ringList.flatMap(({kinds, count, far, high}, ring) => Array.from({length: count}, (_, number) => {
     const own = seed * 1000 + ring * 100 + number, way = (number + 0.55 * (hash(own) - 0.5) + ring * 0.37) / count * Math.PI * 2, out = mix(...far, hash(own + 31));
-    return {kind: kinds[(number * 2 + ring) % kinds.length], x: Math.sin(way) * out * aside, z: Math.cos(way) * out, high: mix(...high, hash(own + 47)), isTurned: hash(own + 59) > 0.5, seed: hash(own + 71), wait: hash(own + 83)};
+    return {kind: kinds[(number * (kinds.length % 2 ? 2 : 1) + ring) % kinds.length], x: Math.sin(way) * out * aside, z: Math.cos(way) * out, high: mix(...high, hash(own + 47)), isTurned: hash(own + 59) > 0.5, seed: hash(own + 71), wait: hash(own + 83)};
   })).filter(({x, z}) => isFree(x, z));
 }
 

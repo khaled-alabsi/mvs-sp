@@ -30,7 +30,7 @@ const MOVE_DICT = {
   brush: {clip: "eva-brush", from: 0.1, to: 4.9},
   circle: {clip: "eva-circle", from: 0.1, to: 4.9},
   bow: {clip: "eva-bow", from: 0.1, to: 4.9},
-  wing: {clip: "eva-wing", from: 0.1, to: 4.9},
+  wing: {clip: "eva-wing", from: 0.9, to: 4.9, edge: 60},      // her long silk leaves the clip for a moment: it goes over into air there
   look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
   near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   solo: {clip: "eva-solo", from: 0.1, to: 8.4},
@@ -43,7 +43,7 @@ const FILM_LIST = [[13.5, 17.0, "h3-brush"], [33.0, 36.4, "h3-drop"], [41.0, 44.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
   {clip: "h3-alone-brush", aside: [10.6, 6.8], z: -10.5, high: 14, long: 8, phase: 0.2},
-  {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.5, -13.6]}, {from: AT.last, to: AT.gold, aside: [-7.8, -10.0]}]},
+  {clip: "h3-alone-paper", aside: [-7.8, -5.4], z: -14.5, high: 13, long: 9, phase: 0.6, moved: [{from: AT.solo, to: AT.wheel, aside: [-13.5, -13.6]}, {from: AT.last, to: AT.gold, aside: [-13.0, -10.0]}]},
 ].flatMap((plant, number) => [{...plant, comes: AT.chorus1 + 1 + number * 2.5, goes: AT.breath + 0.6}, {...plant, comes: AT.solo + 1.5 + number * 2}]);
 
 // The flowers of wet colour that bleed open on the paper behind her: when each comes and goes, its way round and its height (first in a wide picture, then in a tall one), its
@@ -128,8 +128,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
     reach: 14, tall: TALL, isGroundOpen: true, seamColour: [0.10, 0.10, 0.10], sparkColour: [-0.9, -0.88, -0.8], rim: 0.28, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0}));
 
-  const lowList = ["bed-button", "bed-bowl"].filter((id) => BED_DICT[id]), tallList = Object.keys(BED_DICT).filter((id) => !lowList.includes(id));
-  const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({tallList, lowList, isTall, seed: 3}), {time: air.time, mirror: 0.25});
+  const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 3}), {time: air.time, mirror: 0.25});
 
   // The light that falls on her and on the living plants from the left, the right and above
   function findLights(beat) {
