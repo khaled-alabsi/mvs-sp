@@ -41,7 +41,7 @@ const MOOD_LIST = [[0, "dawn"], [AT.first + 3, "dawn"], [AT.verse1 + 4, "noon"],
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
   field: {clip: "eva-field", from: 0.3, to: 4.9, edge: 45},       // her skirt touches the clip's side for a moment: it goes over into air there
-  tide: {clip: "eva-tide", from: 0.1, to: 4.9},
+  tide: {clip: "eva-tide", from: 0.6, to: 4.9},                  // from the middle on she stands with her back to us and looks up: only for the chorus in which the whales swim behind her
   calf: {clip: "eva-calf", from: 0.1, to: 4.9},
   lift: {clip: "eva-lift", from: 0.1, to: 4.9},
   look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
