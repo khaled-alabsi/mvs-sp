@@ -7,8 +7,10 @@ const FOOT = 0.04;          // the share of a clip's frame that goes into the gr
 const SUNK = 0.15;          // so deep a plant's foot lies under the ground; right over the ground it ends in uneven tufts
 const NEVER = 1e6;        // a second no song reaches; not Infinity, of which a share cannot be computed
 
-// The second of the clip at the time `t`: to and fro between `from` and `to`, one way in `long` seconds, slow at both ends
-export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0}, t) {
+// The second of the clip at the time `t`: to and fro between `from` and `to`, one way in `long` seconds, slow at both ends.
+// With `opens` the clip plays once instead, from its beginning at the second `comes` on, in `opens` seconds, and its last picture stays: a bud that opens does not close again
+export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0, opens = 0, comes = 0}, t) {
+  if (opens > 0) return mix(from, to, smooth(comes, comes + opens, t));
   const way = ((t / long + phase * 2) % 2 + 2) % 2, share = way < 1 ? way : 2 - way;
   return mix(from, to, smooth(REST, 1 - REST, share));
 }
@@ -28,7 +30,7 @@ function findSpot({moved = [], ...spot}, t) {
   return other ? {...spot, x: other.x, y: other.y, foot: other.foot} : spot;
 }
 
-// `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
+// `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, opens, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
 // high the whole frame of its clip stands in the world, `foot` the share of the frame below its ground. It grows out of the ground at the second `comes` and sinks back at `goes`.
 // Returns {show(t, {eye, left, right, top, body}), hide()}. The furthest one is drawn first, since they all are soft at their edges
 export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {

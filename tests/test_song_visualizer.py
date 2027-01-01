@@ -436,6 +436,19 @@ def test_a_clip_played_once_is_sharp_when_its_film_asks_for_it_defect():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
+def test_a_filmed_bud_opens_once_and_stays_open():
+    plants_path = config.PLAYBOOK_ROOT / "song_visualizer" / "kit" / "living-plants.js"
+    plants_text = plants_path.read_text(encoding="utf-8").replace('import {buildDancer} from "./dancing-dancer.js";', "const buildDancer = null;")
+    opening_list, swaying_list = _run_in_node(plants_text + """
+        const showSeconds = (spot) => Array.from({length: 40}, (_, second) => findPlantSecond(spot, second));
+        console.log(JSON.stringify([showSeconds({from: 0.1, to: 4.9, comes: 10, opens: 8}), showSeconds({from: 0.1, to: 4.9, long: 8})]));""")
+    assert opening_list[:11] == [0.1] * 11
+    assert opening_list == sorted(opening_list)
+    assert opening_list[18:] == [4.9] * 22
+    assert swaying_list != sorted(swaying_list)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on this computer")
 def test_each_lamp_of_a_place_burns_whole_with_its_own_sound_defect():
     # Defect: the light of the song lay in straight stripes over a swimming pool, so a stripe's edge cut lamps into a lit half and a dark one.
     # Fix: a point on a lamp takes all its light from that lamp, whose one sound lights it whole or leaves it dark.
