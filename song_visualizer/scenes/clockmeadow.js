@@ -11,6 +11,8 @@ import {buildFallenDial, buildPendulum, buildSeeds, buildStandingHand, buildWhee
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {BED_DICT} from "../kit/clockmeadow-bed.js";
+import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
@@ -33,18 +35,20 @@ const MOODS = {
 };
 const MOOD_LIST = [[0, "brass"], [AT.shoot - 0.1, "brass"], [AT.shoot, "noon"], [AT.verse2 - 3, "noon"], [AT.verse2, "honey"], [AT.name - 2, "honey"], [AT.chorus2, "wine"], [AT.breath - 0.4, "wine"], [AT.breath + 0.8, "breath"], [AT.tree - 0.2, "breath"], [AT.tree + 3, "clear"], [AT.above - 1, "clear"], [AT.above + 3, "noon"], [AT.last - 0.1, "noon"], [AT.last, "honey"], [AT.seeds, "honey"], [AT.dusk + 1.5, "dusk"], [200, "dusk"]];
 
-// The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
+// The moves: the seconds of a clip in which one begins and ends. Each plays once, forwards, in its scene
 const MOVE_DICT = {
-  dial: {clip: "eva-dial", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
-  turn: {clip: "eva-turn", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  look: {clip: "eva-look", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.2, beats: 18},
-  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 7, isBack: true},
-  last: {clip: "eva-last", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  tick: {clip: "eva-tick", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  dusk: {clip: "eva-dusk", from: 0.1, to: 4.9, beats: 13, isBack: true},
+  dial: {clip: "eva-dial", from: 0.1, to: 4.9},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  turn: {clip: "eva-turn", from: 0.1, to: 4.9},
+  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  solo: {clip: "eva-solo", from: 0.1, to: 8.2},
+  last: {clip: "eva-last", from: 0.1, to: 4.9},
+  tick: {clip: "eva-tick", from: 0.1, to: 4.9},
+  dusk: {clip: "eva-dusk", from: 0.1, to: 4.9},
 };
+
+// The bed of flowers in which she dances: from when to when it stands
+const BED_TIMES = [[AT.verse1 - 4, AT.shoot + 1], [AT.chorus1 - 5, AT.dials + 1], [AT.verse2 - 5, AT.bee + 1], [AT.chorus2 - 5, AT.climb + 1], [AT.solo - 3, AT.above + 1], [AT.last - 5, AT.seeds + 1], [AT.dusk - 4, 999]];
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[7.6, AT.works, "h3-pendulum"], [21.0, AT.verse1, "h3-rain"], [35.2, 38.8, "h3-seedeye"], [43.6, AT.chorus1, "h3-face"], [61.6, 65.0, "h3-shoots"], [67.2, AT.verse2, "h3-clock"], [83.8, AT.name, "h3-bee"], [95.0, 98.2, "h3-hand"], [100.8, 104.4, "h3-pillow"], [121.0, AT.solo, "h3-blossom"], [164.0, AT.dusk, "h3-seeds"]];
@@ -140,6 +144,8 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     reach: 13.4, tall: TALL, isGroundOpen: true, ringColours: [[0.50, 0.38, 0.18], [0.24, 0.36, 0.20]], seamColour: [1.0, 0.86, 0.55], sparkColour: [1.0, 0.84, 0.46], rim: 0.45, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}));
 
+  const bed = buildFlowerBed(scene, await loadBed("clockmeadow", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 23, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3});
+
   // The light on her and on the living plants: the low sun behind them lights one edge, the meadow the other, and the sky lights from above
   function findLights(beat) {
     const {skyLow, skyTop, sunColour, sunWay} = air, part = ["r", "g", "b"], sunOn = (side) => 0.35 + 0.55 * clamp(side * sunWay.value.x * 1.4 + 0.4), one = (side) => part.map((name) => 0.16 + skyLow.value[name] * 0.38 + sunColour.value[name] * sunOn(side) * (0.8 + beat * 0.08));
@@ -217,31 +223,36 @@ export async function buildClockmeadow({renderer, song, study = null}) {
 
   // ---------- one moment ----------
   function drawDance(t) {
-    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    const covers = dreamStage.showFilms(t);
     facts = {view: "pendulum", films: covers, isDancing: false};
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     dreamStage.answerWater(t, {strength: drawn ? 0 : 0.6});
     if (drawn) facts.view = drawn[0];
     living.hide();
+    bed.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
     if (!(t > AT.above + 1.5 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
-    const dance = (move, start, more = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, beats: beatsFrom(start), order: 3 + number * 0.1, ...more}, t), t, {strength});
-    if (t < AT.shoot) { facts.view = "dial"; dance("dial", AT.verse1, {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
-    else if (t < AT.dials) { facts.view = "near"; dance("near", AT.chorus1, {}, 0.4); }
-    else if (t < AT.bee) { facts.view = "turn"; dance("turn", AT.verse2); }
-    else if (t < AT.climb) { facts.view = "look"; dance("look", AT.chorus2, {}, 0.4); }
-    else if (t < AT.above) { facts.view = "solo"; dance("solo", AT.solo, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo) / (AT.above - AT.solo)) * MOVE_DICT.solo.beats), whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
-    else if (t < AT.last) { facts.view = "above"; dance("still", AT.above, {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 1.1, AT.above + 2.6, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
+    // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
+    const dance = (move, seconds, more = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...more}, t), t, {strength});
+    let places;
+    if (t < AT.shoot) { facts.view = "dial"; dance("dial", [AT.verse1, AT.shoot], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
+    else if (t < AT.dials) { facts.view = "near"; dance("near", [AT.chorus1, AT.dials], {}, 0.4); }
+    else if (t < AT.bee) { facts.view = "turn"; dance("turn", [AT.verse2, AT.bee]); }
+    else if (t < AT.climb) { facts.view = "look"; dance("look", [AT.chorus2, AT.climb], {}, 0.4); }
+    else if (t < AT.above) { facts.view = "solo"; dance("solo", [AT.solo, AT.above], {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0); }
+    else if (t < AT.last) { facts.view = "above"; dance("dial", [AT.above, AT.above + 6.5], {mirror: mix(0.8, 0.2, smooth(2, 5, t - AT.above)), whole: 1 - smooth(AT.above + 1.1, AT.above + 2.6, t)}, 0.5); }      // gone before the camera looks down too steeply: she would look pressed flat
     else if (t < AT.seeds) {
       // three of her: one before, two a little behind her
       facts.view = "last";
-      const aside = isTall ? 3.7 : 5.6;
-      dreamStage.answerWater(t, {strength: 0.6, places: [{x: 0, z: 0.8}, {x: -aside, z: -3}, {x: aside, z: -3}]});
-      dance("tick", AT.last, {x: -aside, z: -3}, 0.5, 1);
-      dance("turn", AT.last, {x: aside, z: -3, isTurned: true}, 0.5, 2);
-      dance("last", AT.last, {x: 0, z: 0.8}, 0.8, 0);
-    } else { facts.view = "dusk"; dance("dusk", AT.dusk, {whole: smooth(AT.dusk - 0.1, AT.dusk + 1.2, t) * (1 - smooth(AT.end - 4.6, AT.end - 2.2, t))}, 0.6); }
+      const aside = isTall ? 3.7 : 4.9, seconds = [AT.last, AT.seeds];
+      places = [{x: 0, z: 0.8}, {x: -aside, z: -3}, {x: aside, z: -3}];
+      dreamStage.answerWater(t, {strength: 0.6, places});
+      dance("tick", seconds, {x: -aside, z: -3}, 0.5, 1);
+      dance("turn", seconds, {x: aside, z: -3, isTurned: true}, 0.5, 2);
+      dance("last", seconds, {x: 0, z: 0.8}, 0.8, 0);
+    } else { facts.view = "dusk"; dance("dusk", [AT.dusk, AT.end - 1.5], {whole: smooth(AT.dusk - 0.1, AT.dusk + 1.2, t) * (1 - smooth(AT.end - 4.6, AT.end - 2.2, t))}, 0.6); }
+    if (t < AT.above + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.25 + 0.18 * beatAt(t), dancers: places});
   }
 
   // The picture comes out of a pale haze before the first tick and goes into the blue of the night

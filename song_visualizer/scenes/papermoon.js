@@ -5,7 +5,9 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
+import {BED_DICT} from "../kit/papermoon-bed.js";
 import {HAND_DICT} from "../kit/papermoon-hands.js";
 import {buildFlowers, faceTo} from "../kit/papermoon-flowers.js";
 import {buildAir, buildGrass, buildHill, buildPool, buildSky, buildTown, hillAt, layLight} from "../kit/papermoon-hill.js";
@@ -36,24 +38,30 @@ const MOODS = {
 };
 const MOOD_LIST = [[0, "silver"], [AT.near, "silver"], [AT.chorus1 + 3, "blue"], [AT.high + 6, "blue"], [AT.verse2 + 3, "violet"], [AT.chorus2 - 1, "violet"], [AT.chorus2 + 4, "lamp"], [AT.breath - 1, "lamp"], [AT.breath + 1, "hush"], [AT.solo - 0.6, "hush"], [AT.solo + 2.5, "deep"], [AT.sky + 5, "deep"], [AT.morning + 5, "morning"], [200, "morning"]];
 
-// The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
+// The moves: the seconds of a clip in which one begins and ends. Each plays once, forwards, in its scene
 const MOVE_DICT = {
-  round: {clip: "eva-round", from: 1.2, to: 4.3, beats: 12, isBack: true},
-  twirl: {clip: "eva-twirl", from: 0.1, to: 4.9, beats: 15, isBack: true},
-  pick: {clip: "eva-pick", from: 0.1, to: 4.9, beats: 17, isBack: true},
-  whirl: {clip: "eva-whirl", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
-  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 15, isBack: true, ...NEAR_BODY},
-  turnround: {clip: "eva-turnround", from: 0.1, to: 4.4, beats: 15, isBack: true, ...NEAR_BODY},
-  still: {clip: "eva-solo", from: 3.7, to: 5.75, beats: 11, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 5.75, beats: 22, isBack: true},
+  round: {clip: "eva-round", from: 1.2, to: 4.3},
+  twirl: {clip: "eva-twirl", from: 0.1, to: 4.9},
+  pick: {clip: "eva-pick", from: 0.1, to: 4.9},
+  whirl: {clip: "eva-whirl", from: 0.1, to: 4.9, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  turnround: {clip: "eva-turnround", from: 0.1, to: 4.4, ...NEAR_BODY},
+  still: {clip: "eva-solo", from: 3.7, to: 5.75},
+  solo: {clip: "eva-solo", from: 0.1, to: 5.75},
 };
+
+// The bed of flowers in which she dances: from when to when it stands. It sinks in the quiet part and before one looks down from high above
+const BED_TIMES = [[6, AT.breath - 1.2], [AT.solo - 3, AT.wheel + 0.6], [AT.sky - 5, 999]];
+
+// Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
+const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[4.6, 8.0, "h3-bud", {heart: 0.53}], [26.2, 30.0, "h3-meadow", {heart: 0.33}], [33.6, 36.9, "h3-moon", {heart: 0.74}], [47.8, 51.8, "h3-choir"], [60.2, 63.4, "h3-feet"], [74.4, 77.8, "h3-hands", {heart: 0.52}], [81.8, 85.2, "h3-roofs", {heart: 0.53}], [86.6, 90.4, "h3-parasol", {heart: 0.5}], [97.0, 101.0, "h3-watcher", {heart: 0.31}], [108.4, 111.4, "h3-string", {heart: 0.55}], [111.0, 114.2, "h3-pool"], [150.4, 153.6, "h3-face"], [166.6, 170.0, "h3-blossom"]];
 
 // The plants that are alive stand on the grass behind the pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
-  {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24, moved: [{from: AT.three, to: AT.wheel, aside: [-11.0, -7.4]}]},
+  {clip: "h3-alone-watcher", aside: [-9.4, -7.4], z: -9.4, high: 14.0, long: 8, phase: 0.1, comes: 24, moved: [{from: AT.three, to: AT.wheel, aside: [-11.0, -10.6]}]},
   {clip: "h3-alone-parasol", aside: [9.0, 7.4], z: -9.4, high: 11.5, foot: 0.06, long: 9, phase: 0.45, comes: 45, moved: [{from: AT.three, to: AT.wheel, aside: [11.7, 7.4]}, {from: AT.morning, to: 999, aside: [90, 7.4]}]}, // in the morning the moon with the name hangs there in the wide picture
   {clip: "h3-alone-choir", aside: [15.0, 12.6], z: -9.5, high: 13.0, long: 5.4, phase: 0.7, comes: 51, moved: [{from: AT.vines, to: 999, aside: [90, 12.6]}]}, // in the wide picture the vines stand there later, so it is out of sight then
 ];
@@ -138,6 +146,8 @@ export async function buildPapermoon({renderer, song, study = null}) {
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.86, 0.58], [0.46, 0.50, 0.80]], seamColour: [0.62, 0.52, 0.42], sparkColour: [1.0, 0.84, 0.48], rim: 0.6, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: hillAt}));
+
+  const bed = buildFlowerBed(scene, await loadBed("papermoon", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 5, livingList: LIVING_LIST}), {time: air.time, mirror: 0.35});
 
   // The colours that fall on her and on the living plants from the left, the right and above
   function findLights(beat) {
@@ -248,31 +258,37 @@ export async function buildPapermoon({renderer, song, study = null}) {
 
   // ---------- one moment ----------
   function drawDance(t) {
-    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    const covers = dreamStage.showFilms(t);
     facts = {...facts, view: "hill", films: covers};
     dreamStage.answerWater(t, {strength: t < 8 ? 0.12 : t >= AT.wheel + 3 && t < AT.sky ? 0.3 : 0.5});
     const plant = PLANT_LIST.find(([, from, to]) => t >= from && t < to);
     if (plant) facts.view = plant[0];
     living.hide();
-    if (covers > 0.985 || t < 8 || plant || study === "hill") return;
+    bed.hide();
+    if (covers > 0.985 || plant || study === "hill") return;
+    if (!(t >= AT.wish + 8 && t < AT.chorus2) && !(t >= AT.wheel + 2.5 && t < AT.sky)) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.9, glow: 0.35 + 0.25 * beatAt(t),
+      // in the morning no plant stands before the moon with the name either
+      dancers: t >= AT.three && t < AT.wheel ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : t >= AT.morning - 3 ? [{x: isTall ? -1.2 : -1.6, z: 0}, {x: isTall ? 2.5 : 5.4, z: isTall ? 1.2 : 1.6}] : undefined});
+    if (t < 8) return;
     // from high above they would look flat: they are there only while the eye is near the ground
     if (t < AT.high || (t >= AT.verse2 && t < AT.wish) || (t >= AT.chorus2 && t < AT.wheel) || t >= AT.sky) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.6 + 0.4 * clamp(air.glow.value), rim: 0.4});
-    const dance = (move, start, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength: spark});
-    if (t < AT.near) { facts.view = "first"; dance("round", 8, {body: mix(0.25, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
-    else if (t < AT.chorus1) { facts.view = "near"; dance(t < AT.bough ? "near" : "turnround", t < AT.bough ? AT.near : AT.bough); }
-    else if (t < AT.high) { facts.view = "chorus"; dance("twirl", AT.chorus1); }
-    else if (t < AT.verse2) { facts.view = "high"; dance("round", AT.high); }
-    else if (t < AT.wish) { facts.view = "violet"; dance("whirl", AT.verse2); }
-    else if (t < AT.chorus2) { facts.view = "wish"; dance("pick", AT.wish); }
-    else if (t < AT.breath) { facts.view = "gate"; dance("twirl", AT.chorus2); }
-    else if (t < AT.solo - 1) { facts.view = "hush"; dance("still", AT.breath,{body: 0.35}, 0.2); }
+    // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
+    const dance = (move, seconds, more = {}, spark = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength: spark});
+    if (t < AT.near) { facts.view = "first"; dance("round", [8, AT.lilies], {body: mix(0.25, 0.9, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(8, 10.5, t)}, 0.4); }
+    else if (t < AT.chorus1) { facts.view = "near"; if (t < AT.bough) dance("near", [AT.near, AT.bough]); else dance("turnround", [AT.bough, 37.4]); }
+    else if (t < AT.high) { facts.view = "chorus"; dance("twirl", [AT.chorus1, AT.high]); }
+    else if (t < AT.verse2) { facts.view = "high"; dance("round", [AT.high, AT.irises]); }
+    else if (t < AT.wish) { facts.view = "violet"; dance("whirl", [AT.verse2, 78]); }
+    else if (t < AT.chorus2) { facts.view = "wish"; if (t < 84) dance("pick", [AT.wish, 84]); }          // then the eye flies with the moon over the roofs, and she is left behind
+    else if (t < AT.breath) { facts.view = "gate"; dance("twirl", [AT.chorus2, AT.vines]); }
+    else if (t < AT.solo - 1) { facts.view = "hush"; dance("still", [AT.breath, AT.solo], {body: 0.35}, 0.2); }
     else if (t < AT.three) {
       facts.view = "solo";
-      dance("solo", AT.solo - 1, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo + 1) / (AT.three - AT.solo + 1)) * MOVE_DICT.solo.beats)}, 1.1);
+      dance("solo", [AT.solo - 0.4, AT.three], {}, 1.1);
     } else if (t < AT.wheel) {
       facts.view = "three";
-      [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {
-        const seen = dreamStage.showDancer(number, {move: "round", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
+      THREE_LIST.forEach(([aside, z, late], number) => {
+        const seen = dreamStage.showDancer(number, {move: "pick", scene: [AT.three + late * 0.7 - 0.8, AT.wheel + late * 0.7], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
     } else if (t < AT.sky) {
@@ -281,10 +297,10 @@ export async function buildPapermoon({renderer, song, study = null}) {
       const eye = camera.position, here = smooth(3.6, 5.6, t - AT.wheel);        // each stays at her arm, and the camera flies round them
       Array.from({length: ARMS}, (_, number) => ({number, x: Math.sin(armAt(number, 17) + 0.05) * 10.2, z: Math.cos(armAt(number, 17) + 0.05) * 10.2}))
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
-        .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: number % 2 ? "pick" : "twirl", beats: beatsFrom(AT.wheel) + number, x, z, metres: 10.5, mirror: 0.35, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dreamStage.showDancer(ARMS, {move: "still", beats: beatsFrom(AT.wheel), order: 3.6, metres: mix(TALL, 11, smooth(1, 6, t - AT.wheel))}, t);
-    } else if (t < AT.morning) { facts.view = "sky"; dance("pick", AT.sky); }
-    else { facts.view = "morning"; dance("still", AT.morning,{x: isTall ? -1.2 : -1.6}, 0.4); }
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order, {move: "round", scene: [AT.wheel + 2.6 + number * 0.25, AT.sky + number * 0.25], x, z, metres: 10.5, mirror: 0.35, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dreamStage.showDancer(ARMS, {move: "solo", scene: [AT.wheel, AT.sky], order: 3.6, metres: mix(TALL, 11, smooth(1, 6, t - AT.wheel))}, t);
+    } else if (t < AT.morning) { facts.view = "sky"; dance("pick", [AT.sky, AT.morning]); }
+    else { facts.view = "morning"; dance("twirl", [AT.morning, 178], {x: isTall ? -1.2 : -1.6}, 0.4); }
   }
 
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms: {dark: {value: 0}}, transparent: true, depthTest: false, depthWrite: false,
