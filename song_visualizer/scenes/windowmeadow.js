@@ -42,8 +42,7 @@ const MOVE_DICT = {
   catch: {clip: "eva-catch", from: 0.1, to: 2.85, edge: 60},      // her skirt touches the clip's side for a moment: it goes over into air there. After it one would look under her raised leg
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
   land: {clip: "eva-land", from: 1.5, to: 3.8},                  // before it both arms are spread wide, which reads as a cross in front of the round window; after it she stands still
-  look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
-  wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
+  look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},    // after it she lifts a hand out of the clip, which cuts it off at the wrist
   near: {clip: "eva-near", from: 0.65, to: 2.5, ...NEAR_BODY},    // after it her hands pass her face, and a second, crooked face shows through them
   solo: {clip: "eva-solo", from: 0.1, to: 6.45},
   rise: {clip: "eva-solo", from: 0.75, to: 5.35},                // she lifts one arm over her head, steps and turns. It begins and ends with her face
@@ -279,12 +278,12 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     const spark = tint.setHSL((t * 0.03) % 1, 0.75, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
     if (t < AT.verse1) { facts.view = "first"; dance("open", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
     else if (t < 27.5) { facts.view = "near"; dance("near", [AT.verse1, 26.2], {}, 0.4); }
-    else if (t < AT.colours) { facts.view = "near"; dance("wave", [29.0, AT.colours], {}, 0.4); }     // the beads stand between the two dances
+    else if (t < AT.colours) { facts.view = "near"; dance("look", [29.0, AT.colours], {}, 0.4); }     // the beads stand between the two dances
     else if (t < 48.6) { facts.view = "chorus"; dance("catch", [AT.chorus1, 48.0]); }
     else if (t < AT.lamps) { facts.view = "chorus"; dance("caught", [49.2, AT.lamps]); }          // the close view stands between the two parts of this dance
     else if (t < AT.verse2) { facts.view = "wings"; dance("land", [AT.wings, AT.verse2]); }
     else if (t < 80.5) { facts.view = "look"; dance("look", [AT.verse2, 79.2], {}, 0.4); }
-    else if (t < AT.lace) { facts.view = "look"; dance("wave", [81.9, AT.lace], {}, 0.4); }        // the close view of her face stands between the two parts of this dance
+    else if (t < AT.lace) { facts.view = "look"; dance("near", [81.9, AT.lace], {}, 0.4); }        // the close view of her face stands between the two dances
     else if (t < AT.fans) { facts.view = "ring"; dance("open", [AT.chorus2, AT.fans]); }
     else if (t < AT.solo) { facts.view = "breath"; if (t > 121.2) dance("land", [121.2, AT.solo], {}, 0.1); }   // the rain alone, the hand, then she
     else if (t < AT.wheel) {
