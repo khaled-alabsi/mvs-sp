@@ -16,5 +16,6 @@ export const SCENE_DICT = {
   "h3-paperball": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-bell": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-open-wheel": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]},
-  "h3-tassel": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
+  "h3-tassel": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-open-bowl": {"frames": 247, "fps": 48.0, "columns": 3, "rows": 5, "sheets": 17, "size": [1248, 704]}
 };

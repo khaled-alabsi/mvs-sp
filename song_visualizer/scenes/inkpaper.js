@@ -70,7 +70,7 @@ const BED_TIMES = [[2.0, AT.verse1 + 0.5], [AT.river + 4, AT.breath - 1.2], [AT.
 // Two plants of the bed are filmed as buds that open once while she dances beside them: in the first chorus, and again in the last one
 const BUD_LIST = [
   {clip: "h3-open-wheel", aside: [-5.9, -4.5], z: -3.4, high: 9.2, foot: 0.09, opens: 7, wait: 0.6, moved: [{from: AT.last, to: AT.gold, aside: [-9.0, -7.0]}]},
-  {clip: "h3-open-bowl", aside: [6.8, 4.9], z: 0.8, high: 3.6, opens: 6, wait: 2.6, moved: [{from: AT.last, to: AT.gold, aside: [8.6, 6.4]}]},
+  {clip: "h3-open-bowl", aside: [6.8, 4.9], z: 0.8, high: 4.0, foot: 0.10, opens: 6, wait: 2.6, moved: [{from: AT.last, to: AT.gold, aside: [8.6, 6.4]}]},
 ].flatMap(({wait, ...plant}) => [{...plant, comes: AT.chorus1 + wait, goes: AT.breath - 0.2}, {...plant, comes: AT.last + wait, goes: AT.end - 7}]);
 
 // Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
