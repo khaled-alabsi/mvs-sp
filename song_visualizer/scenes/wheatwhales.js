@@ -43,14 +43,14 @@ const MOVE_DICT = {
   field: {clip: "eva-field", from: 0.3, to: 4.9, edge: 45},       // her skirt touches the clip's side for a moment: it goes over into air there
   sway: {clip: "eva-sway", from: 0.7, to: 5.0},                  // before it she stands nearly still
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
-  circle: {clip: "zuri-circle", from: 0.1, to: 4.9},
+  circle: {clip: "zuri-circle", from: 0.85, to: 5.0},             // before it she stands still
   rise: {clip: "zuri-rise", from: 0.1, to: 4.9},
   shoulders: {clip: "zuri-shoulders", from: 0.1, to: 4.9},
   open: {clip: "zuri-open", from: 0.1, to: 4.9},
   hips: {clip: "makena-hips", from: 0.1, to: 4.9},
   look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
-  solo: {clip: "eva-solo", from: 0.1, to: 6.1},
+  solo: {clip: "eva-solo", from: 0.1, to: 8.1},
 };
 
 // The bed of flowers in which she dances: from when to when it stands
