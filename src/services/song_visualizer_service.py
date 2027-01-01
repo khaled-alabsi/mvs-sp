@@ -83,6 +83,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                              "dances on a round pool; a flower with one calm eye and a lace parasol stand on its bank, and filmed close views stand between the drawn ones"),
                ("icebloom", "a slow dancing video, a valley of snow before a frozen waterfall where flowers of frost open round a woman in a red wool dress who dances; lichen cups, a felt "
                             "tree and two fur hoods with calm eyes stand in the snow, and filmed close views stand between the drawn ones"),
+               ("inkpaper", "a slow dancing video, an empty white sheet on which a river of ink draws mountains, bamboo and a heron, until ink floods it black and a red sun rises over gold "
+                            "leaf, while a woman in red with black silk bands dances in a bed of glowing flowers; a round paper flower with one calm eye and a brush with two stand behind her"),
                ("embergarden", "a night garden whose flowers are made of embers grows with the song; in loud parts a river winds through the air, "
                                "the view dives from flower into flower or a great tree drops fruit of light"),
                ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
