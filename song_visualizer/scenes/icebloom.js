@@ -52,7 +52,7 @@ const MOVE_DICT = {
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [33.4, 37.2, "h3-cups"], [47.0, 50.2, "h3-iceflower"], [61.8, 65.0, "h3-icicle"], [73.0, 76.6, "h3-tree", {heart: 0.43}], [80.6, 84.0, "h3-hands"], [88.6, 92.0, "h3-frost"], [97.4, 101.6, "h3-handflower", {heart: 0.45}], [106.9, 110.1, "h3-branch"], [123.0, 126.2, "h3-face"],
-  [155.4, 158.6, "h3-feet"], [166.4, 170.2, "h3-hood"]];
+  [155.4, 158.6, "h3-feet"], [166.4, 170.2, "h3-hood", {heart: 0.36}]];
 
 // The plants that are alive stand in the snow behind the frozen pool. `aside`: how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
