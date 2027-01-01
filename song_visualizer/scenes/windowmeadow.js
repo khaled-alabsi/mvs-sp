@@ -41,7 +41,7 @@ const MOVE_DICT = {
   open: {clip: "eva-open", from: 0.1, to: 4.65},
   catch: {clip: "eva-catch", from: 0.1, to: 2.85, edge: 60},      // her skirt touches the clip's side for a moment: it goes over into air there. After it one would look under her raised leg
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
-  land: {clip: "eva-land", from: 0.1, to: 4.9},
+  land: {clip: "eva-land", from: 0.1, to: 3.8},                   // after it she stands still
   flutter: {clip: "eva-flutter", from: 0.1, to: 4.9},
   look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
   near: {clip: "eva-near", from: 0.65, to: 3.0, ...NEAR_BODY},
