@@ -4,7 +4,9 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
+import {BED_DICT} from "../kit/wheatwhales-bed.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
@@ -37,15 +39,20 @@ const MOOD_LIST = [[0, "dawn"], [AT.first + 3, "dawn"], [AT.verse1 + 4, "noon"],
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
-  field: {clip: "eva-field", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  tide: {clip: "eva-tide", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  calf: {clip: "eva-calf", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  lift: {clip: "eva-lift", from: 0.1, to: 4.9, beats: 13, isBack: true},
-  look: {clip: "eva-look", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY},
-  near: {clip: "eva-near", from: 0.1, to: 3.5, beats: 10,isBack: true, ...NEAR_BODY},
-  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 8, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 6.1, beats: 16},
+  field: {clip: "eva-field", from: 0.1, to: 4.9},
+  tide: {clip: "eva-tide", from: 0.1, to: 4.9},
+  calf: {clip: "eva-calf", from: 0.1, to: 4.9},
+  lift: {clip: "eva-lift", from: 0.1, to: 4.9},
+  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 3.5, ...NEAR_BODY},
+  solo: {clip: "eva-solo", from: 0.1, to: 6.1},
 };
+
+// The bed of flowers in which she dances: from when to when it stands
+const BED_TIMES = [[AT.first - 4, AT.oak + 2], [AT.solo - 5, AT.wheel + 1.5], [AT.last - 4, 999]];
+
+// Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
+const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[6.4, 9.8, "h3-ear"], [29.8, AT.shadow, "h3-secret"], [37.8, 41.2, "h3-strawbells"], [52.6, 55.8, "h3-hand"], [65.0, AT.play, "h3-bee"], [86.8, AT.eye, "h3-face"], [97.2, AT.chorus2, "h3-moonthistle"], [119.3, AT.solo, "h3-acorn"], [166.4, AT.out, "h3-poppy"]];
@@ -164,6 +171,8 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     reach: 10.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.38, 0.26], [0.18, 0.24, 0.28]], seamColour: [1.0, 0.86, 0.58], sparkColour: [1.0, 0.82, 0.40], rim: 0.55, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: fieldAt}));
 
+  const bed = buildFlowerBed(scene, await loadBed("wheatwhales", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 14, livingList: LIVING_LIST}), {time: air.time, mirror: 0.2});
+
   // The light on her and on the living plants. The sun stands behind them; under a whale only the blue of the sky is left
   function findLights(beat) {
     const low = air.skyLow.value, sun = air.sunColour.value, bright = (1 - 0.7 * air.clouds.value) * (1 - 0.80 * shade);
@@ -234,31 +243,35 @@ export async function buildWheatwhales({renderer, song, study = null}) {
 
   // ---------- one moment ----------
   function drawDance(t) {
-    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    const covers = dreamStage.showFilms(t);
     facts = {view: "field", films: covers, isDancing: false};
     dreamStage.answerWater(t, {strength: t < AT.first ? 0 : t >= AT.wheel + 2 && t < AT.last ? 0.3 : 0.7});
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     if (drawn) facts.view = drawn[0];
     living.hide();
+    bed.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
     shade = shadeOn(0, 4, 0);
     if (!(t > AT.wheel + 1 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
-    const spark = tint.setHSL(0.10 + 0.06 * Math.sin(t * 0.3), 0.85, 0.62), dance = (move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
-    if (t < AT.verse1) { facts.view = "first"; dance("field", AT.first, {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
-    else if (t < AT.shadow) { facts.view = "near"; dance("near", AT.verse1, {}, 0.4); }
-    else if (t < AT.corn) { facts.view = "chorus"; dance("tide", AT.chorus1); }
-    else if (t < AT.verse2) { facts.view = "calf"; dance("calf", AT.play); }
-    else if (t < AT.eye) { facts.view = "look"; dance("look", AT.verse2, {}, 0.4); }
-    else if (t < AT.oak) { facts.view = "second"; dance("lift", AT.chorus2); }
+    const spark = tint.setHSL(0.10 + 0.06 * Math.sin(t * 0.3), 0.85, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
+    if (t < AT.wheel + 3.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.22 + 0.18 * beatAt(t),
+      dancers: t >= AT.last && t < AT.school ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined});
+    // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
+    if (t < AT.verse1) { facts.view = "first"; dance("field", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
+    else if (t < AT.shadow) { facts.view = "near"; dance("near", [AT.verse1, 31.5], {}, 0.4); }
+    else if (t < AT.corn) { facts.view = "chorus"; dance("tide", [AT.chorus1, AT.corn]); }
+    else if (t < AT.verse2) { facts.view = "calf"; dance("calf", [AT.play, AT.verse2]); }
+    else if (t < AT.eye) { facts.view = "look"; dance("look", [AT.verse2, 88.5], {}, 0.4); }
+    else if (t < AT.oak) { facts.view = "second"; dance("lift", [AT.chorus2, AT.oak]); }
     else if (t < AT.wheel) {
       facts.view = "solo";
-      dance("solo", AT.solo, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo) / (AT.wheel - AT.solo)) * MOVE_DICT.solo.beats)}, 1.0);
-    } else if (t < AT.last) { facts.view = "wheel"; dance("still", AT.wheel, {mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
+      dance("solo", [AT.solo, AT.wheel], {}, 1.0);
+    } else if (t < AT.last) { facts.view = "wheel"; dance("field", [AT.wheel, AT.last], {mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
     else if (t < AT.school) {
       facts.view = "three";
-      [[-6.0, -4.5, 1], [6.0, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "lift", beats: beatsFrom(AT.last) + 2 - late, x: aside * (isTall ? 0.62 : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
-    } else { facts.view = "out"; dance("still", AT.out, {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
+      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "tide", scene: [AT.last + late * 0.7 - 1.0, AT.school + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+    } else { facts.view = "out"; dance("calf", [AT.out, AT.end], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
   }
 
   // The picture comes out of the white of noon and ends in the blue of the night

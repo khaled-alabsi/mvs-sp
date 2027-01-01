@@ -4,10 +4,12 @@ import * as THREE from "three";
 import {loadDances} from "../kit/dancing-dancer.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
 import {buildFlowerLight} from "../kit/plant-sheets.js";
 import {clamp, mix, smooth} from "../kit/song.js";
 import {buildStage} from "../kit/stage.js";
+import {BED_DICT} from "../kit/windowmeadow-bed.js";
 import {HAND_DICT} from "../kit/windowmeadow-hands.js";
 import {FLOOR, WINDOW_LIST, buildAir, buildFloor, buildGrass, buildMeadow, buildSky, buildWildFlowers, buildWindows, meadowAt} from "../kit/windowmeadow-land.js";
 import {buildFlowers, buildGinkgo} from "../kit/windowmeadow-plants.js";
@@ -33,17 +35,22 @@ const MOODS = {
 };
 const MOOD_LIST = [[0, "dawn"], [AT.first, "dawn"], [AT.colours, "morning"], [AT.chorus1, "noon"], [AT.chimes, "noon"], [AT.lace, "honey"], [AT.fans + 5, "honey"], [AT.breath + 1.5, "rain"], [AT.solo - 1.2, "rain"], [AT.solo + 1.6, "storm"], [AT.wheel, "storm"], [AT.last + 1, "noon"], [AT.silk, "gold"], [200, "gold"]];
 
-// The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
+// The moves: the seconds of a clip in which one begins and ends. Each plays once, forwards, in its scene
 const MOVE_DICT = {
-  open: {clip: "eva-open", from: 0.1, to: 4.9, beats: 14, isBack: true},
-  catch: {clip: "eva-catch", from: 0.1, to: 4.9, beats: 14, isBack: true},
-  land: {clip: "eva-land", from: 0.1, to: 4.9, beats: 14, isBack: true},
-  flutter: {clip: "eva-flutter", from: 0.1, to: 4.9, beats: 14, isBack: true},
-  look: {clip: "eva-look", from: 0.1, to: 4.9, beats: 14, isBack: true, ...NEAR_BODY},
-  near: {clip: "eva-near", from: 0.1, to: 4.9, beats: 14, isBack: true, ...NEAR_BODY},
-  still: {clip: "eva-solo", from: 0.1, to: 2.4, beats: 9, isBack: true},
-  solo: {clip: "eva-solo", from: 0.1, to: 8.4, beats: 20},
+  open: {clip: "eva-open", from: 0.1, to: 4.9},
+  catch: {clip: "eva-catch", from: 0.1, to: 4.9},
+  land: {clip: "eva-land", from: 0.1, to: 4.9},
+  flutter: {clip: "eva-flutter", from: 0.1, to: 4.9},
+  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  solo: {clip: "eva-solo", from: 0.1, to: 8.4},
 };
+
+// The bed of flowers in which she dances: from when to when it stands. The grey rain takes it, and the sun after the storm brings it back
+const BED_TIMES = [[9, AT.fans + 2], [AT.solo - 1.5, AT.wheel + 0.6], [AT.last - 4, 999]];
+
+// Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
+const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
 const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [71.9, AT.verse2, "h3-face"], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf"], [119.7, 123.0, "h3-hand"]];
@@ -188,6 +195,8 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     reach: FLOOR - 0.8, tall: TALL, isGroundOpen: true, ringColours: [[0.42, 0.40, 0.34], [0.20, 0.22, 0.26]], seamColour: [0.9, 0.85, 0.7], sparkColour: [1.0, 0.85, 0.45], rim: 0.55, lights: (beat) => findLights(beat, warm)});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}));
 
+  const bed = buildFlowerBed(scene, await loadBed("windowmeadow", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 11, livingList: LIVING_LIST}), {time: air.time, mirror: 0.12});
+
   // The light on her and on the living plants. The colours of the window that stands between her and the sun lie on her, stronger on the side of the sun
   function findLights(beat, thrown = [1, 1, 1]) {
     const low = air.skyLow.value, sun = air.sunColour.value, bright = 1 - 0.75 * air.clouds.value;
@@ -249,38 +258,42 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
 
   // ---------- one moment ----------
   function drawDance(t) {
-    const covers = dreamStage.showFilms(t), beatsFrom = (second) => countAt(t) - countAt(second);
+    const covers = dreamStage.showFilms(t);
     facts = {view: "meadow", films: covers, isDancing: false};
     dreamStage.answerWater(t, {strength: t < AT.first ? 0 : t >= AT.wheel + 2 && t < AT.last ? 0.15 : 0.6});
     const drawn = DRAWN_LIST.find(([, from, to]) => t >= from && t < to);
     if (drawn) facts.view = drawn[0];
     living.hide();
     if (covers < 0.985 && study !== "land" && !(t > AT.wheel + 1 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
+    bed.hide();
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
-    const spark = tint.setHSL((t * 0.03) % 1, 0.75, 0.62), dance = (move, start, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, beats: beatsFrom(start), ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
-    if (t < AT.verse1) { facts.view = "first"; dance("open", AT.first, {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
-    else if (t < AT.colours) { facts.view = "near"; dance("near", AT.verse1, {}, 0.4); }
-    else if (t < AT.lamps) { facts.view = "chorus"; dance("catch", AT.chorus1); }
-    else if (t < AT.verse2) { facts.view = "wings"; dance("flutter", AT.wings); }
-    else if (t < AT.lace) { facts.view = "look"; dance("look", AT.verse2, {}, 0.4); }
-    else if (t < AT.fans) { facts.view = "ring"; dance("open", AT.chorus2); }
-    else if (t < AT.solo) { facts.view = "breath"; dance("land", AT.breath, {}, 0.1); }
+    if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.22 + 0.18 * beatAt(t),
+      dancers: t >= AT.last && t < AT.silk ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : undefined});
+    // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
+    const spark = tint.setHSL((t * 0.03) % 1, 0.75, 0.62), dance = (move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(0, {move, scene: seconds, ...more}, t), t, {strength, colour: [spark.r, spark.g, spark.b]});
+    if (t < AT.verse1) { facts.view = "first"; dance("open", [AT.first, AT.verse1], {whole: smooth(AT.first - 0.1, AT.first + 1.6, t)}); }
+    else if (t < AT.colours) { facts.view = "near"; dance("near", [AT.verse1, AT.colours], {}, 0.4); }
+    else if (t < AT.lamps) { facts.view = "chorus"; dance("catch", [AT.chorus1, AT.lamps]); }
+    else if (t < AT.verse2) { facts.view = "wings"; dance("flutter", [AT.wings, AT.verse2]); }
+    else if (t < AT.lace) { facts.view = "look"; dance("look", [AT.verse2, AT.lace], {}, 0.4); }
+    else if (t < AT.fans) { facts.view = "ring"; dance("open", [AT.chorus2, AT.fans]); }
+    else if (t < AT.solo) { facts.view = "breath"; dance("land", [AT.breath, AT.solo], {}, 0.1); }
     else if (t < AT.wheel) {
       facts.view = "solo";
-      dance("solo", AT.solo, {beats: Math.min(MOVE_DICT.solo.beats - 0.01, clamp((t - AT.solo) / (AT.wheel - AT.solo)) * MOVE_DICT.solo.beats)}, 1.0);
+      dance("solo", [AT.solo, AT.wheel], {}, 1.0);
     } else if (t < AT.last) {
       // one of her in every second field of the round window, and one in its middle
       facts.view = "wheel";
       const eye = camera.position, here = smooth(3.0, 5.2, t - AT.wheel) * (1 - smooth(AT.last - 1.2, AT.last - 0.2, t));
       Array.from({length: PETALS}, (_, number) => { const way = number / PETALS * TURN; return {number, x: Math.sin(way) * 7.8, z: Math.cos(way) * 7.8}; })
         .sort((one, two) => Math.hypot(two.x - eye.x, two.z - eye.z) - Math.hypot(one.x - eye.x, one.z - eye.z))
-        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "open" : "catch", beats: beatsFrom(AT.wheel) + number, x, z, metres: 5.0, mirror: 0.12, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
-      dance("still", AT.wheel, {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
+        .forEach(({number, x, z}, order) => dreamStage.showDancer(order + 1, {move: number % 2 ? "open" : "catch", scene: [AT.wheel + 1 + number * 0.25, AT.last + number * 0.25], x, z, metres: 5.0, mirror: 0.12, whole: here, isTurned: number % 4 > 1, order: 3 + order * 0.05}, t));
+      dance("land", [AT.wheel, AT.last], {order: 3.6, metres: mix(TALL, 5.6, smooth(1, 6, t - AT.wheel)), mirror: mix(0.8, 0.2, smooth(1, 6, t - AT.wheel))}, 0.5);
     } else if (t < AT.silk) {
       facts.view = "three";
-      [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "flutter", beats: beatsFrom(AT.last) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
-    } else { facts.view = "out"; dance("still", AT.out, {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
+      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "flutter", scene: [AT.last + late * 0.7 - 1.0, AT.silk + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+    } else { facts.view = "out"; dance("catch", [AT.out, AT.end], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
   }
 
   // The picture comes out of white light and goes back into it

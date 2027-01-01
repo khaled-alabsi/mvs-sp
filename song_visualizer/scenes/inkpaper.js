@@ -128,7 +128,7 @@ export async function buildInkpaper({renderer, song, study = null}) {
     reach: 14, tall: TALL, isGroundOpen: true, seamColour: [0.10, 0.10, 0.10], sparkColour: [-0.9, -0.88, -0.8], rim: 0.28, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0}));
 
-  const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 3}), {time: air.time, mirror: 0.25});
+  const bed = buildFlowerBed(scene, await loadBed("inkpaper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 3, livingList: LIVING_LIST}), {time: air.time, mirror: 0.25});
 
   // The light that falls on her and on the living plants from the left, the right and above
   function findLights(beat) {

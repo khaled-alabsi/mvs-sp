@@ -8,7 +8,8 @@ const ROWS = 14;                       // bends of one plant in the wind, from i
 const SUNK = 0.03;                     // the share of a plant's height that goes into the ground, where it ends in uneven tufts
 const BODY = [1.9, 3.2];               // how far from her middle a plant's near edge is seen, when it is gone and when it is whole: it never stands before her body
 const SHINS = [1.5, 0.8];              // a plant before her may stand there when its top is seen no higher on her than this
-const NEAREST = [4.5, 7.5];            // so near to the camera a plant is gone, and so far it is whole
+const LIVING_ROOM = 3.4;               // no plant of the bed stands nearer to a living one
+const NEAREST = [4.5, 7.5];           // so near to the camera a plant is gone, and so far it is whole
 
 // `bedDict` is what pack_flower_bed.py wrote: {id: {size, stem}}
 export async function loadBed(effect, bedDict) {
@@ -23,9 +24,9 @@ export async function loadBed(effect, bedDict) {
   return Object.fromEntries(entryList);
 }
 
-// Where the plants of `bedDict` stand round the middle: three rings, each with its kinds in turn. A plant wider than high is a low one, for the inner ring. `isFree(x, z)` says whether
-// a plant may stand there. A tall picture is narrow, so there the rings are pressed together at the sides
-export function layBed({bedDict, isTall, seed = 1, isFree = () => true}) {
+// Where the plants of `bedDict` stand round the middle: three rings, each with its kinds in turn. A plant wider than high is a low one, for the inner ring. `livingList`: the scene's
+// living plants, which keep their room. A tall picture is narrow, so there the rings are pressed together at the sides
+export function layBed({bedDict, isTall, seed = 1, livingList = []}) {
   const nameList = Object.keys(bedDict), isLow = (id) => bedDict[id].size[0] > bedDict[id].size[1], lowList = nameList.filter(isLow), tallList = nameList.filter((id) => !isLow(id)), ringList = [
     {kinds: lowList, count: 11, far: [5.0, 6.6], high: [1.9, 2.9]},
     {kinds: tallList, count: 11, far: [6.4, 8.0], high: [5.0, 7.6]},
@@ -34,7 +35,7 @@ export function layBed({bedDict, isTall, seed = 1, isFree = () => true}) {
   return ringList.flatMap(({kinds, count, far, high}, ring) => Array.from({length: count}, (_, number) => {
     const own = seed * 1000 + ring * 100 + number, way = (number + 0.55 * (hash(own) - 0.5) + ring * 0.37) / count * Math.PI * 2, out = mix(...far, hash(own + 31));
     return {kind: kinds[(number * (kinds.length % 2 ? 2 : 1) + ring) % kinds.length], x: Math.sin(way) * out * aside, z: Math.cos(way) * out, high: mix(...high, hash(own + 47)), isTurned: hash(own + 59) > 0.5, seed: hash(own + 71), wait: hash(own + 83)};
-  })).filter(({x, z}) => isFree(x, z));
+  })).filter(({x, z}) => livingList.every((one) => Math.hypot(one.aside[isTall ? 1 : 0] - x, one.z - z) > LIVING_ROOM));
 }
 
 // Gives `grownAt` for second `t`. `timeList`: [[from, to]], when the bed stands. Each plant comes on a slow beat of its own, and all sink together afterwards. `countAt`: from buildSlowBeat
