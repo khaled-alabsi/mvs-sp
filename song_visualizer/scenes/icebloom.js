@@ -40,7 +40,7 @@ const MOOD_LIST = [[0, "night"], [AT.verse1, "night"], [AT.drops, "deep"], [AT.f
 
 // The moves: the seconds of a clip in which one begins and ends, and how many slow beats it lasts
 const MOVE_DICT = {
-  sink: {clip: "eva-sink", from: 0.1, to: 3.0, beats: 11, isBack: true},
+  sway: {clip: "eva-sway", from: 0.1, to: 4.95, beats: 13, isBack: true, tall: 0.727},      // from her boots to her hair: the sheets measure her up to her raised hands
   lift: {clip: "eva-lift", from: 0.1, to: 4.1, beats: 12, isBack: true},
   frost: {clip: "eva-frost", from: 0.1, to: 4.9, beats: 14, isBack: true},
   reach: {clip: "eva-reach", from: 0.1, to: 4.9, beats: 13, isBack: true, ...NEAR_BODY, edge: 14},      // her hands come near the clip's sides: a wide edge would fade them
@@ -219,15 +219,15 @@ export async function buildIcebloom({renderer, song, study = null}) {
     if (t < AT.fall) { facts.view = "first"; dance("lift", 7,{body: mix(0.3, 0.95, smooth(AT.verse1, AT.verse1 + 6, t)), whole: smooth(7, 9.5, t)}, 0.4); }
     else if (t < AT.near) { facts.view = "fall"; dance("frost", AT.fall); }
     else if (t < AT.chorus1) { facts.view = "near"; dance("breathe", AT.near); }
-    else if (t < AT.north) { facts.view = "chorus"; dance("sink", AT.chorus1); }
+    else if (t < AT.north) { facts.view = "chorus"; dance("sway", AT.chorus1); }
     else if (t < AT.breath) { facts.view = "north"; dance("reach", AT.north); }
-    else if (t < AT.feathers) { facts.view = "hush"; dance("sink", AT.breath,{body: 0.5}, 0.2); }
+    else if (t < AT.feathers) { facts.view = "hush"; dance("sway", AT.breath,{body: 0.5}, 0.2); }
     else if (t < AT.chorus2) { facts.view = "quills"; dance("frost", AT.feathers,{body: mix(0.6, 1, smooth(AT.feathers, AT.feathers + 3, t))}); }
     else if (t < AT.three) { facts.view = "climb"; dance("lift", AT.chorus2); }
     else if (t < AT.solo - 1) {
       facts.view = "three";
-      [[-6.6, -4.5, 1], [6.6, -5.5, 2], [0, 2, 0]].forEach(([aside, z, late], number) => {
-        const seen = dreamStage.showDancer(number, {move: "sink", beats: beatsFrom(AT.three) + 2 - late, x: aside * (isTall ? 0.6 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
+      [[-7.9, -4.5, 1], [7.9, -5.0, 2], [0, 1.2, 0]].forEach(([aside, z, late], number) => {
+        const seen = dreamStage.showDancer(number, {move: "sway", beats: beatsFrom(AT.three) + 1 - late, x: aside * (isTall ? 0.68 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
     } else if (t < AT.wheel) {
