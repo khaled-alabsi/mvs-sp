@@ -38,7 +38,7 @@ const MOVE_DICT = {
 };
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[13.5, 17.0, "h3-brush"], [33.0, 36.4, "h3-drop"], [41.0, 44.4, "h3-sleeve"], [60.2, 64.2, "h3-paperball"], [74.0, 77.6, "h3-bell"], [79.6, 83.0, "h3-tassel"], [86.2, 89.4, "h3-face"], [108.4, 111.7, "h3-peony"], [142.0, 145.3, "h3-gold"]];
+const FILM_LIST = [[13.5, 17.0, "h3-brush"], [33.0, 36.4, "h3-drop"], [41.0, 44.4, "h3-sleeve", {heart: 0.60}], [60.2, 64.2, "h3-paperball"], [74.0, 77.6, "h3-bell"], [79.6, 83.0, "h3-tassel"], [86.2, 89.4, "h3-face"], [108.4, 111.7, "h3-peony"], [142.0, 145.3, "h3-gold"]];
 
 // The plants that are alive stand behind her at the river. They are washed out in the quiet part like all that is drawn, and the flood of the solo brings them back.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
