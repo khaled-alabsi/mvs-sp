@@ -43,7 +43,7 @@ const MOVE_DICT = {
   field: {clip: "eva-field", from: 0.3, to: 4.9, edge: 45},       // her skirt touches the clip's side for a moment: it goes over into air there
   tide: {clip: "eva-tide", from: 0.6, to: 4.9},                  // from the middle on she stands with her back to us and looks up: only for the chorus in which the whales swim behind her
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
-  lift: {clip: "eva-lift", from: 0.1, to: 4.9},
+  lift: {clip: "eva-lift", from: 0.3, to: 4.8},                   // after it her hand touches the clip's side
   look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
   solo: {clip: "eva-solo", from: 0.1, to: 6.1},
@@ -271,7 +271,7 @@ export async function buildWheatwhales({renderer, song, study = null}) {
     } else if (t < AT.last) { facts.view = "wheel"; dance("field", [AT.wheel, AT.last], {mirror: mix(0.8, 0.3, smooth(1, 6, t - AT.wheel))}, 0.5); }
     else if (t < AT.school) {
       facts.view = "three";
-      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "tide", scene: [AT.last + late * 0.7 - 1.0, AT.school + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
+      THREE_LIST.forEach(([aside, z, late], number) => dreamStage.showDancer(number, {move: "lift", scene: [AT.last + late * 0.7 - 1.0, AT.school + late * 0.7 - 1.4], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1}, t));
     } else { facts.view = "out"; dance("calf", [AT.out, AT.end], {whole: 1 - smooth(AT.end - 4.4, AT.end - 1.2, t)}, 0.4); }
   }
 
