@@ -39,12 +39,12 @@ const BLOSSOM = {
       bool isGreen = kind < 1.5; float angle = (number + (isGreen ? 0.5 : 0.0)) * 1.25664, ripe = isGreen ? smoothstep(0.0, 0.6, open_) : smoothstep(0.15, 1.0, open_); vec3 way = first * cos(angle) + second * sin(angle), side = cross(down, way); float w = 1.0 - pow(1.0 - u, 1.5);
       float lean = mix(1.10, isGreen ? 1.35 : 1.15, ripe), bend = mix(-1.95, isGreen ? 1.9 : 1.05 + 0.25 * own, ripe), long_ = isGreen ? 0.62 : mix(0.56, 0.78, ripe); vec2 at = arc(lean, bend, w) * long_; float t = lean + bend * w; vec3 inner = down * sin(t) - way * cos(t);
       float wide = isGreen ? 0.21 * pow(sin(3.14159 * pow(clamp(w * 0.92 + 0.06, 0.0, 1.0), 0.8)), 0.6) : mix(0.24, 0.47, ripe) * smoothstep(-0.12, 0.55, w) * pow(max(1.0 - pow(w, 5.0), 0.0), 0.5), crease = isGreen ? 0.0 : (0.030 * sin(v * 9.0 + own * 30.0) + 0.020 * sin(v * 17.0 + w * 9.0 + own * 60.0) + 0.016 * sin(w * 21.0 + v * 5.0)) * smoothstep(0.25, 1.0, max(w, abs(v))) * ripe;
-      return foot + (down * (at.x + (isGreen ? 0.0 : 0.015)) + way * (0.02 + at.y) + side * v * wide + inner * (crease + 0.10 * v * v * wide - (isGreen ? 0.02 : 0.0))) * big;
+      return foot + (down * (at.x + (isGreen ? 0.0 : 0.015)) + way * (0.02 + at.y) + side * v * wide + inner * (crease + 0.34 * v * v * wide - (isGreen ? 0.02 : 0.0))) * big;
     }`,
   paint: `
     if (vPart.x < 0.5) own = vec3(0.36, 0.46, 0.18);
     else if (vPart.x < 1.5) { own = isBack ? vec3(0.42, 0.52, 0.22) : vec3(0.86, 0.84, 0.62); own *= 0.92 + 0.12 * sin(v * 22.0); thin = 0.4; }
-    else if (vPart.x < 2.5) { float vein = smoothstep(0.30, 0.05, abs(fract(v * 4.5 + 0.25 * sin(u * 9.0 + own_ * 20.0)) - 0.5)) * near_; own = mix(tone * vec3(0.92, 0.94, 0.80), tone, smoothstep(0.05, 0.5, u)) * (1.0 - 0.09 * vein); thin = 0.95; gloss = 0.15; shine = vec3(0.16, 0.13, 0.10) * (0.25 + 2.2 * vLevel) * vOpen; }
+    else if (vPart.x < 2.5) { float vein = smoothstep(0.30, 0.05, abs(fract(v * 4.5 + 0.25 * sin(u * 9.0 + own_ * 20.0)) - 0.5)) * near_; float hollow = noise2(vec2(v * 3.0 + own_ * 20.0, u * 5.0)); own = mix(tone * vec3(0.52, 0.50, 0.26), tone, smoothstep(0.02, 0.62, u)) * (1.0 - 0.22 * vein) * (0.72 + 0.42 * hollow); own = mix(own, tone * vec3(0.94, 0.58, 0.52), 0.45 * smoothstep(0.72, 1.0, max(u, abs(v)))); thin = 0.55; gloss = 0.15; shine = vec3(0.10, 0.07, 0.05) * (0.1 + 2.2 * vLevel) * vOpen; }
     else if (vPart.x < 3.5) { own = mix(vec3(0.98, 0.95, 0.84), vec3(0.96, 0.70, 0.24), smoothstep(0.84, 0.90, u)); thin = 0.6; shine = vec3(0.30, 0.18, 0.05) * smoothstep(0.84, 0.90, u) * (0.2 + 1.6 * vLevel); }
     else own = vec3(0.94, 0.92, 0.78);`,
 };
@@ -108,7 +108,7 @@ export function buildBaobab(air, light, {x, y = 0, z, turn = 0, high = 36, seed 
     return mesh;
   });
   const leafList = tuftList.flatMap((tuft) => Array.from({length: perTuft}, () => setSpot(tuft, high * 0.028, leaf, opens))), low = tuftList.filter((tuft) => tuft.isTip).sort((one, two) => (one.at.y - two.at.y) - (Math.hypot(one.at.x, one.at.z) - Math.hypot(two.at.x, two.at.z)) * 0.8).slice(0, blossoms * 2), blossomList = low.filter((_, number) => number % 2 === 0).map((tuft) => setSpot({...tuft, at: tuft.at.clone().setY(tuft.at.y - high * 0.022)}, 0, 0.085, blooms));
-  const leaves = buildPlants(air, LEAF, leafList, light, {isFine: false, tones, growing: 3, opening: [0.5, 3.5], world: RIVER}), flowers = buildPlants(air, BLOSSOM, blossomList, light, {tones: [0xfff4e2, 0xffe6d0], growing: 4, opening: [2, 8], world: RIVER});
+  const leaves = buildPlants(air, LEAF, leafList, light, {isFine: false, tones, growing: 3, opening: [0.5, 3.5], world: RIVER}), flowers = buildPlants(air, BLOSSOM, blossomList, light, {tones: [0xf4e6cc, 0xf0cfc0], growing: 4, opening: [2, 8], world: RIVER});
 
   return {meshList: [...wood, ...leaves.meshList, ...flowers.meshList], spotList: blossomList, setLevels: flowers.setLevels};
 }

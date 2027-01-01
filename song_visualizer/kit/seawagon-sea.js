@@ -47,9 +47,9 @@ export const AIR = `
     // long still clouds that lie flat over the horizon, and a few high thin ones
     vec2 q = vec2(round_ * 1.4 + time * 0.0022, h * 8.0); float heap = fbm2(q * vec2(1.3, 1.5) + 4.0) * 0.70 + fbm2(q * vec2(4.6, 4.2) + 9.0) * 0.30, cover = smoothstep(0.62 - 0.20 * clouds, 0.78 - 0.20 * clouds, heap) * smoothstep(0.015, 0.09, h) * smoothstep(0.95, 0.30, h), under = clamp(0.5 + 5.0 * (heap - fbm2((q + vec2(0.0, 0.18)) * vec2(1.3, 1.5) + 4.0) * 0.70 - fbm2((q + vec2(0.0, 0.10)) * vec2(4.6, 4.2) + 9.0) * 0.30), 0.0, 1.0);
     colour = mix(colour, mix(cloudColour, cloudColour * 0.70 + sunColour * (0.35 + 0.8 * pow(toSun, 4.0)), under), cover * 0.80);
-    // low islands far away, each a flat green back with single round crowns on it, half lost in the haze
+    // low islands far away, each a low green back under an uneven line of trees, half lost in the haze
     for (int row = 0; row < 2; row++) {
-      float r = float(1 - row), way = round_ * (1.6 - 0.4 * r) + r * 2.3, isle = smoothstep(0.56, 0.72, noise2(vec2(way * 2.2 + 11.0, r * 7.0))), seat = way * 26.0, own = hash2(vec2(floor(seat), r)), crown = sqrt(max(0.0, 1.0 - pow((fract(seat) - 0.5) / (0.30 + 0.20 * own), 2.0))), ridge = isle * (0.004 + 0.012 * isle + (0.004 + 0.007 * own) * crown + 0.003 * noise2(vec2(seat * 3.0, r)));
+      float r = float(1 - row), way = round_ * (1.6 - 0.4 * r) + r * 2.3, isle = smoothstep(0.56, 0.72, noise2(vec2(way * 2.2 + 11.0, r * 7.0))), seat = way * 26.0, own = noise2(vec2(seat * 1.7 + 30.0 * w.y, r + 3.0)), ridge = isle * (0.003 + 0.010 * isle * (0.45 + 0.85 * noise2(vec2(way * 7.0 + 5.0, r))) + 0.0070 * pow(noise2(vec2(seat * 1.1, r)), 1.5) + 0.0034 * noise2(vec2(seat * 4.3, r + 1.0)) + 0.0018 * noise2(vec2(seat * 13.0, r + 2.0)));
       vec3 green = mix(vec3(0.10, 0.20, 0.14), vec3(0.24, 0.34, 0.18), own) * (skyLow * 0.55 + sunColour * 0.5); colour = mix(colour, mix(green, mistColour, 0.38 + r * 0.26), smoothstep(ridge + 0.0010, ridge - 0.0010, w.y) * step(0.001, ridge));
     }
     return mix(colour, mistColour + sunColour * 0.12 * pow(toSun, 4.0), 0.55 * exp(-h * 40.0));

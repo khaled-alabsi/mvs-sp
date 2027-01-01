@@ -10,9 +10,11 @@ const rangeOf = (count, build) => Array.from({length: count}, (_, number) => bui
 const KIND_DICT = {
   // Stalks with three edges stand up out of the water. Each first carries a closed tuft; it opens into a ball of long threads with a brown grain at their ends
   papyrus: {
-    sheets: (fine) => rangeOf(STALKS, (stalk) => [{kind: 0, number: stalk * 100, own: chanceOf(stalk), rows: 16, cols: 6}, {kind: 3, number: stalk * 100, own: 0.5, rows: 8, cols: 9},
+    // the mat of roots that all stalks of a plant grow out of, and the brown scales round the foot of each stalk
+    sheets: (fine) => [{kind: 5, number: 0, own: 0.5, rows: fine ? 14 : 7, cols: fine ? 48 : 20}, ...rangeOf(STALKS, (stalk) => [{kind: 0, number: stalk * 100, own: chanceOf(stalk), rows: 16, cols: 6},
+      ...rangeOf(5, (scale) => [{kind: 4, number: stalk * 100 + scale, own: chanceOf(stalk * 5 + scale + 0.7), rows: 9, cols: 5}]), {kind: 3, number: stalk * 100, own: 0.5, rows: 8, cols: 9},
       ...rangeOf(5, (leaf) => [{kind: 1, number: stalk * 100 + leaf, own: chanceOf(stalk * 3 + leaf), rows: 10, cols: 4}]),
-      ...rangeOf(fine ? 96 : 34, (ray) => [{kind: 2, number: stalk * 100 + ray, own: chanceOf(ray * 5 + stalk + 0.3), rows: fine ? 14 : 8, cols: 2}])]),
+      ...rangeOf(fine ? 96 : 34, (ray) => [{kind: 2, number: stalk * 100 + ray, own: chanceOf(ray * 5 + stalk + 0.3), rows: fine ? 14 : 8, cols: 2}])])],
     place: `
       uniform float wind;
       vec3 stalkAt(float stalk, float s) {
@@ -21,6 +23,9 @@ const KIND_DICT = {
       }
       vec3 findPlace(float u, float v) {
         float kind = aPart.x, own = aPart.y, number = position.z, a = v * 3.14159, stalk = floor(number / 100.0 + 0.001), one = number - stalk * 100.0;
+        if (kind > 4.5) { float far = u * 0.135 * (1.0 + 0.20 * sin(a * 3.0 + aOwn.z * 20.0) + 0.10 * sin(a * 7.0 + aOwn.z * 50.0) + 0.05 * sin(a * 17.0)); return vec3(cos(a) * far, (0.034 * (1.0 - u * u) * (1.0 + 0.35 * sin(a * 5.0 + u * 9.0) + 0.20 * sin(a * 13.0 - u * 17.0)) - 0.030 * u * u) * grown, sin(a) * far); }
+        // a scale of the foot: it lies round its stalk below, and its dry point stands off
+        if (kind > 3.5) { float turn = one * 1.2566 + stalk * 2.0, long_ = (0.10 + 0.10 * own) * grown; vec3 out_ = vec3(cos(turn), 0.0, sin(turn)), side = vec3(-out_.z, 0.0, out_.x); return stalkAt(stalk, u * long_) + out_ * (0.0175 - 0.003 * u + 0.030 * own * u * u * u) + side * v * 0.0150 * pow(max(1.0 - u, 0.0), 0.6) - out_ * v * v * 0.006; }
         // three edges
         if (kind < 0.5) return stalkAt(stalk, u) + vec3(cos(a), 0.0, sin(a)) * mix(0.0150, 0.0070, u) * (1.0 + 0.22 * cos(a * 3.0));
         vec3 top = stalkAt(stalk, 1.0), axis = normalize(top - stalkAt(stalk, 0.92) + vec3(0.0, 0.001, 0.0)), first = normalize(cross(axis, vec3(0.0, 0.0, 1.0))), second = cross(axis, first); float ripe = clamp(open_ * 1.5 - stalk * 0.12, 0.0, 1.0), big = smoothstep(0.65, 1.0, grown) * (1.0 - 0.05 * stalk);
@@ -35,7 +40,12 @@ const KIND_DICT = {
       if (vPart.x < 0.5) { own = mix(vec3(0.13, 0.27, 0.09), vec3(0.32, 0.50, 0.18), u) * (0.86 + 0.28 * pow(abs(cos(v * 4.712)), 2.0)); gloss = 0.35; thin = 0.25; }
       else if (vPart.x < 1.5) { own = mix(vec3(0.24, 0.40, 0.14), vec3(0.58, 0.42, 0.20), smoothstep(0.4, 1.0, u)); thin = 0.5; }
       else if (vPart.x < 2.5) { float grain = smoothstep(0.85, 0.89, u); own = mix(mix(vec3(0.30, 0.50, 0.14), vec3(0.62, 0.74, 0.26), smoothstep(0.0, 0.7, u)), mix(vec3(0.72, 0.44, 0.16), tone, 0.5), grain) * (0.8 + 0.4 * own_); thin = 0.9; shine = tone * grain * (0.05 + 1.6 * vLevel) * vOpen; }
-      else own = mix(vec3(0.40, 0.44, 0.18), vec3(0.50, 0.34, 0.16), u);`},
+      else if (vPart.x < 3.5) own = mix(vec3(0.40, 0.44, 0.18), vec3(0.50, 0.34, 0.16), u);
+      else if (vPart.x < 4.5) { own = mix(vec3(0.11, 0.07, 0.05), vec3(0.42, 0.27, 0.13), u) * (0.75 + 0.5 * noise2(vec2(v * 9.0, u * 2.0 + vPart.y * 30.0))); thin = 0.3; }
+      // wet roots matted together, darkest at the water
+      else { vec2 on = vWorld.xz; own = mix(vec3(0.05, 0.035, 0.03), vec3(0.22, 0.15, 0.09), noise2(on * vec2(26.0, 9.0) + 4.0 * noise2(on * 3.0)) * (1.0 - 0.7 * u)); velvet = 0.0; gloss = 0.25; }
+      // the foot of each stalk is wet and brown
+      if (vPart.x < 0.5) own = mix(vec3(0.15, 0.11, 0.06), own, smoothstep(0.0, 0.22, u));`},
   // Round glossy leaves whose stalks are swollen like small floats. From the middle comes a spike; its six sheeted blossoms open from below, the upper sheet with a yellow eye
   hyacinth: {
     sheets: (fine) => [...rangeOf(LEAVES, (leaf) => [{kind: 0, number: leaf, own: chanceOf(leaf), rows: 16, cols: fine ? 12 : 7}, {kind: 1, number: leaf, own: chanceOf(leaf), rows: fine ? 18 : 9, cols: fine ? 16 : 8}]), {kind: 5, rows: 14, cols: 7},
@@ -103,7 +113,7 @@ const KIND_DICT = {
     paint: `
       if (vPart.x < 0.5) { own = mix(vec3(0.16, 0.30, 0.16), vec3(0.32, 0.48, 0.24), u); gloss = 0.3; }
       else if (vPart.x < 1.5) { float rib = smoothstep(0.075, 0.02, abs(v)), line = 0.5 + 0.5 * sin((u * 34.0 + abs(v) * 7.0) * 3.14159); own = mix(vec3(0.07, 0.25, 0.14), vec3(0.18, 0.42, 0.22), 0.4 * u + 0.4 * own_) * (1.0 - 0.12 * line * near_); own = mix(own, vec3(0.62, 0.52, 0.30), rib * 0.75); own = mix(own, vec3(0.52, 0.24, 0.16), 0.5 * smoothstep(0.95, 1.0, abs(v))); thin = 0.6; gloss = 0.35; }
-      else if (vPart.x < 2.5) { float line = noise2(vec2(v * 9.0, u * 1.5)); own = mix(tone * vec3(1.0, 0.72, 0.6), tone, smoothstep(0.0, 0.45, u)) * (0.90 + 0.20 * line); own = mix(own, vec3(1.0, 0.72, 0.20), 0.35 * smoothstep(0.6, 1.0, u)); thin = 1.0; gloss = 0.25; }
+      else if (vPart.x < 2.5) { float line = noise2(vec2(v * 9.0, u * 1.5)); float ridge = smoothstep(0.16, 0.0, abs(v)); own = mix(tone * vec3(0.42, 0.20, 0.16), tone, smoothstep(0.0, 0.55, u)) * (0.72 + 0.44 * line) * (1.0 - 0.34 * ridge * near_) * (0.86 + 0.22 * own_); own = mix(own, vec3(1.0, 0.70, 0.18), 0.5 * smoothstep(0.62, 1.0, u)); own = mix(own, vec3(0.98, 0.62, 0.20), 0.45 * smoothstep(0.70, 1.0, abs(v))); thin = 0.7; gloss = 0.3; }
       else if (vPart.x < 3.5) { float lip = smoothstep(0.62, 0.95, abs(v)); own = mix(vec3(0.20, 0.38, 0.24), vec3(0.42, 0.50, 0.32), 0.5 + 0.5 * noise2(vec2(v * 20.0, u * 3.0))); own = mix(own, vec3(0.80, 0.20, 0.20), lip * (0.95 - 0.35 * u)); own = mix(own, vec3(0.62, 0.34, 0.30), 0.6 * smoothstep(0.70, 1.0, u)); gloss = 0.45; thin = 0.2; }
       else if (vPart.x < 4.5) { own = mix(vec3(0.14, 0.16, 0.72), vec3(0.10, 0.22, 0.95), smoothstep(0.3, 0.7, u)); own = mix(own, vec3(0.70, 0.76, 1.0), 0.4 * smoothstep(0.12, 0.0, abs(v)) * smoothstep(0.4, 0.8, u)); thin = 0.5; gloss = 0.4; shine = vec3(0.02, 0.04, 0.22) * (0.5 + 3.0 * vLevel); }
       else { own = mix(vec3(0.20, 0.36, 0.20), vec3(0.42, 0.44, 0.28), smoothstep(0.6, 1.0, u)); gloss = 0.3; }`},

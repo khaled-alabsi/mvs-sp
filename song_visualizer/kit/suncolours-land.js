@@ -48,7 +48,7 @@ export const AIR = `
     vec3 burn = colA * smoothstep(0.75, -0.55, w.x) + colB * smoothstep(-0.75, 0.55, w.x); colour = mix(colour, mix(cloudColour, cloudColour * 0.55 + burn * 0.55 + low * 0.25, under), cover * (0.35 + 0.55 * clouds));
     // far land: table mountains on the left, round hills on the right
     for (int row = 0; row < 3; row++) {
-      float r = float(2 - row), bumpy = fbm2(vec2(round_ * (2.6 - r * 0.4) + r * 17.0, r * 5.0)), table_ = smoothstep(0.40, 0.47, noise2(vec2(round_ * 5.2 + r * 7.0, r * 3.0))) * (0.55 + 0.45 * noise2(vec2(floor(round_ * 5.0), r))), isLeft = smoothstep(0.10, -0.12, round_), ridge = 0.010 + 0.012 * r + mix((0.030 + 0.010 * r) * bumpy, (0.026 + 0.014 * r) * table_ + 0.006 * bumpy, isLeft);
+      float r = float(2 - row), bumpy = fbm2(vec2(round_ * (2.6 - r * 0.4) + r * 17.0, r * 5.0)), rise = noise2(vec2(round_ * 5.2 + r * 7.0, r * 3.0)) + 0.035 * (noise2(vec2(round_ * 60.0, r)) - 0.5), table_ = (0.45 * smoothstep(0.30, 0.50, rise) + 0.55 * smoothstep(0.455, 0.485, rise)) * (0.62 + 0.40 * noise2(vec2(round_ * 3.1 + 4.0, r))) + 0.05 * noise2(vec2(round_ * 42.0, r + 5.0)) * smoothstep(0.45, 0.5, rise), isLeft = smoothstep(0.10, -0.12, round_), ridge = 0.010 + 0.012 * r + mix((0.030 + 0.010 * r) * bumpy, (0.026 + 0.014 * r) * table_ + 0.006 * bumpy, isLeft);
       vec3 land = mix(vec3(0.36, 0.30, 0.12), vec3(0.40, 0.15, 0.09) * (0.8 + 0.4 * step(0.5, fract(w.y * 160.0))), isLeft) * (low * 0.45 + 0.25 * (colA + colB)); colour = mix(colour, mix(land, low, 0.30 + r * 0.22), smoothstep(ridge + 0.0014, ridge - 0.0014, w.y));
     }
     return colour;
@@ -155,7 +155,10 @@ export function buildBanks(air) {
           if (flip < 0.0 && !isInFloor(vWorld)) discard; vec3 at = vWorld * vec3(1.0, flip, 1.0); if (flip > 0.0 && shoreAt(at.xz) < -0.2) discard; vec2 p = at.xz; float away = length(vWorld - cameraPosition), wet = smoothstep(1.6, 0.0, shoreAt(p) + 0.6 * noise2(p * 0.8)), fine = mix(noise2(p * 2.6), 0.5, smoothstep(30.0, 110.0, away)), wide = fbm2(p * 0.09);
           // layers of clay on the left, and grass that grows in tufts on the right
           float layer = fract(at.y * 0.62 + 0.35 * noise2(p * 0.12)); vec3 clay = mix(vec3(0.48, 0.17, 0.08), vec3(0.72, 0.32, 0.16), smoothstep(0.2, 0.7, wide + 0.25 * (fine - 0.5))); clay = mix(clay, vec3(0.80, 0.50, 0.32), 0.45 * smoothstep(0.78, 0.86, layer) * (1.0 - vNormal_.y * 0.4));
-          vec3 grass = mix(vec3(0.42, 0.32, 0.09), vec3(0.78, 0.58, 0.20), smoothstep(0.25, 0.75, 0.6 * wide + 0.4 * fine)); vec3 own = mix(clay, grass, smoothstep(-0.2, 0.2, vSide)); own *= mix(1.0, 0.48, wet);
+          vec3 grass = mix(vec3(0.42, 0.32, 0.09), vec3(0.78, 0.58, 0.20), smoothstep(0.25, 0.75, 0.6 * wide + 0.4 * fine));
+          // near the eye the ground between the tufts is dark: old stalks and earth in the shade of the grass
+          float close = smoothstep(46.0, 14.0, away), short_ = noise2(p * vec2(46.0, 17.0) + 3.0 * noise2(p * 5.0)) * 0.55 + noise2(p * vec2(19.0, 52.0)) * 0.45; grass = mix(grass, mix(vec3(0.10, 0.08, 0.03), vec3(0.40, 0.33, 0.11), smoothstep(0.25, 0.75, short_)), 0.86 * close); clay = mix(clay, clay * mix(0.35, 0.95, smoothstep(0.25, 0.75, short_)), 0.7 * close * smoothstep(0.4, 1.6, shoreAt(p)));
+          vec3 own = mix(clay, grass, smoothstep(-0.2, 0.2, vSide)); own *= mix(1.0, 0.48, wet);
           vec3 n = normalize(vNormal_ + 0.35 * vec3(fine - 0.5, 0.0, noise2(p * 2.6 + 7.0) - 0.5)); gl_FragColor = vec4(intoAir(lightIt(own, n * vec3(1.0, flip, 1.0) * vec3(1.0, flip, 1.0), at), vWorld), 1.0);
         }`}));
     mesh.frustumCulled = false;
@@ -166,8 +169,8 @@ export function buildBanks(air) {
 }
 
 // Tufts of long grass along both banks: `count` of them, red gold on the left and gold on the right
-export function buildGrass(air, seed, count = 26000) {
-  const random = buildRandom(seed), BLADES = 7, spot = [], list = [], place = [];
+export function buildGrass(air, seed, count = 40000) {
+  const random = buildRandom(seed), BLADES = 9, spot = [], list = [], place = [];
   for (let blade = 0; blade < BLADES; blade += 1) { const start = spot.length / 3; for (let row = 0; row <= 5; row += 1) for (const v of [-1, 1]) spot.push(row / 5, v, blade); for (let row = 0; row < 5; row += 1) { const at = start + row * 2; list.push(at, at + 1, at + 2, at + 1, at + 3, at + 2); } }
   for (let number = 0; number < count; number += 1) {
     const z = 40 - 170 * random() ** 1.25, side = random() < 0.42 ? -1 : 1, away = 0.15 + 60 * random() ** (side < 0 ? 3.4 : 2.2), x = riverMid(z) + side * (riverHalf(z) + away);
@@ -185,7 +188,7 @@ export function buildGrass(air, seed, count = 26000) {
         void main() {
           float seed = hash2(aPlace.xz), blade = position.z, turn = blade * 2.4 + seed * 40.0, own = fract(seed * 17.0 + blade * 0.618), high = aPlace.w * (0.6 + 0.6 * own), u = position.x; vec3 out_ = vec3(cos(turn), 0.0, sin(turn)); float gust = wind * (0.35 + 0.65 * noise2(aPlace.xz * 0.08 + vec2(-time * 0.7, 0.0)));
           high *= mix(smoothstep(2.0, 5.0, length(aPlace.xz - cameraPosition.xz)), 1.0, smoothstep(6.0, 9.0, cameraPosition.y));
-          vec3 p = aPlace.xyz + out_ * (0.10 * own + 0.45 * high * u * u * (0.4 + own)) + vec3(0.0, high * u * (1.0 - 0.20 * u), 0.0) + vec3(0.30, 0.0, 0.12) * gust * high * u * u * (1.0 + 0.3 * sin(time * 2.4 + seed * 30.0)); vec3 to = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p)); p += to * position.y * 0.028 * (1.0 + 0.02 * length(cameraPosition - p)) * (1.0 - u * 0.9);
+          vec3 p = aPlace.xyz + out_ * (0.26 * own + 0.45 * high * u * u * (0.4 + own)) + vec3(0.0, high * u * (1.0 - 0.20 * u) - (0.06 + 0.14 * own) * step(u, 0.01), 0.0) + vec3(0.30, 0.0, 0.12) * gust * high * u * u * (1.0 + 0.3 * sin(time * 2.4 + seed * 30.0)); vec3 to = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p)); p += to * position.y * 0.028 * (1.0 + 0.02 * length(cameraPosition - p)) * (1.0 - u * 0.9);
           vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = normalize(cameraPosition - p + out_ * 2.0 + vec3(0.0, 3.0, 0.0)); vUp = u; vSeed = own; vLeft = step(aPlace.x, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
         }`,
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip; varying vec3 vWorld, vNormal_; varying float vUp, vSeed, vLeft;
