@@ -43,7 +43,8 @@ const MOVE_DICT = {
   caught: {clip: "eva-catch", from: 3.75, to: 4.9},
   land: {clip: "eva-land", from: 0.1, to: 3.8},                   // after it she stands still
   flutter: {clip: "eva-flutter", from: 0.1, to: 4.9},
-  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  look: {clip: "eva-look", from: 0.3, to: 2.3, ...NEAR_BODY},
+  wave: {clip: "eva-look", from: 2.3, to: 3.65, ...NEAR_BODY},    // after it her skirt flies out of the clip's side
   near: {clip: "eva-near", from: 0.65, to: 3.0, ...NEAR_BODY},
   unveil: {clip: "eva-near", from: 3.05, to: 3.87, ...NEAR_BODY}, // her hands open from her face. After it her head bends back out of sight
   solo: {clip: "eva-solo", from: 0.1, to: 8.4},
@@ -56,7 +57,7 @@ const BED_TIMES = [[9, AT.fans + 2], [AT.solo - 1.5, AT.wheel - 1.2], [AT.last -
 const THREE_LIST = [[-4.7, -3.2, 1], [4.7, -3.9, 2], [0, 2, 0]], THREE_TALL = 0.84;
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [71.9, AT.verse2, "h3-face"], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf"], [119.7, 123.0, "h3-hand"]];
+const FILM_LIST = [[10.9, AT.first, "h3-crack"], [25.6, 29.4, "h3-beads"], [32.2, 35.6, "h3-wing"], [47.0, 50.2, "h3-drop"], [53.0, 57.0, "h3-openhand"], [78.9, 82.2, "h3-face"], [91.2, 95.2, "h3-storywing"], [103.7, AT.fans, "h3-leaf"], [119.7, 123.0, "h3-hand"]];
 
 // The plants that are alive stand in the meadow behind her, between the windows. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
@@ -283,7 +284,8 @@ export async function buildWindowmeadow({renderer, song, study = null}) {
     else if (t < 48.6) { facts.view = "chorus"; dance("catch", [AT.chorus1, 48.0]); }
     else if (t < AT.lamps) { facts.view = "chorus"; dance("caught", [49.2, AT.lamps]); }          // the close view stands between the two parts of this dance
     else if (t < AT.verse2) { facts.view = "wings"; dance("flutter", [AT.wings, AT.verse2]); }
-    else if (t < AT.lace) { facts.view = "look"; dance("look", [AT.verse2, AT.lace], {}, 0.4); }
+    else if (t < 80.5) { facts.view = "look"; dance("look", [AT.verse2, 79.2], {}, 0.4); }
+    else if (t < AT.lace) { facts.view = "look"; dance("wave", [81.9, AT.lace], {}, 0.4); }        // the close view of her face stands between the two parts of this dance
     else if (t < AT.fans) { facts.view = "ring"; dance("open", [AT.chorus2, AT.fans]); }
     else if (t < AT.solo) { facts.view = "breath"; dance("land", [AT.breath, AT.solo], {}, 0.1); }
     else if (t < AT.wheel) {
