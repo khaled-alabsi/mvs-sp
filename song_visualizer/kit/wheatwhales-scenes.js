@@ -4,7 +4,7 @@ export const SCENE_DICT = {
   "eva-tide": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.655, "foot": 0.111, "feet": [0.17, 0.168, 0.14, 0.139, 0.121, 0.115, 0.112, 0.11, 0.109, 0.08, 0.069]},
   "eva-lift": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.614, "foot": 0.08, "feet": [0.094, 0.077, 0.077, 0.077, 0.083, 0.083, 0.085, 0.102, 0.106, 0.08, 0.079]},
   "eva-calf": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.774, "foot": 0.034, "feet": [0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.033, 0.033, 0.033]},
-  "eva-look": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 5, "sheets": 10, "size": [768, 768]},
+  "eva-look": {"frames": 493, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 20, "size": [768, 768]},
   "eva-near": {"frames": 425, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 17, "size": [768, 768]},
   "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
   "h3-ear": {"frames": 247, "fps": 48.0, "columns": 2, "rows": 3, "sheets": 42, "size": [1872, 1056]}

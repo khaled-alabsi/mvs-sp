@@ -44,7 +44,7 @@ const MOVE_DICT = {
   tide: {clip: "eva-tide", from: 0.6, to: 4.9},                  // from the middle on she stands with her back to us and looks up: only for the chorus in which the whales swim behind her
   calf: {clip: "eva-calf", from: 0.35, to: 4.3},                 // before and after it she stands nearly still
   lift: {clip: "eva-lift", from: 0.3, to: 4.8},                   // after it her hand touches the clip's side
-  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  look: {clip: "eva-look", from: 0.6, to: 4.5, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her: she lifts her skirt and smiles at the end, after which the skirt touches the clip's side
   near: {clip: "eva-near", from: 1.7, to: 4.35, ...NEAR_BODY},   // before it she turns round with her back to us. It ends with her smile
   solo: {clip: "eva-solo", from: 0.1, to: 6.1},
 };
