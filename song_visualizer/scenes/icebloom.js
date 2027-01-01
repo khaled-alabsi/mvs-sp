@@ -5,6 +5,8 @@ import {loadDances} from "../kit/dancing-dancer.js";
 import {readMood} from "../kit/desertbloom-land.js";
 import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
+import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
+import {BED_DICT} from "../kit/icebloom-bed.js";
 import {buildArch, buildFlowers, buildIcicles, buildQuills} from "../kit/icebloom-flowers.js";
 import {HAND_DICT} from "../kit/icebloom-hands.js";
 import {buildHazel} from "../kit/icebloom-hazel.js";
@@ -58,14 +60,20 @@ const FILM_LIST = [[4.4, 7.8, "h3-flake"], [23.6, 26.8, "h3-sleeve"], [36.8, 40.
 const LIVING_LIST = [
   // `to`: after 1.4 s the cups lean out of their clip, which would cut them off straight
   {clip: "h3-alone-cups", aside: [-10.6, -5.9], z: -11.5, high: 10.5, to: 1.4, long: 4, phase: 0.1, comes: 27,
-    moved: [{from: AT.three, to: AT.solo - 1, aside: [-5.4, -20]}, {from: AT.solo - 1, to: AT.wheel, aside: [-10.6, -20]}]},
+    moved: [{from: AT.three, to: AT.solo - 1, aside: [-11.4, -20]}, {from: AT.solo - 1, to: AT.wheel, aside: [-10.6, -20]}]},
   // `from`, `to` and `foot`: only between these seconds the part of its moss that the clip's sides cut lies in the snow
   {clip: "h3-alone-tree", aside: [11.4, 6.6], z: -11.5, high: 12.5, from: 1.25, to: 2.9, long: 6, foot: 0.042, phase: 0.45, comes: 38,
-    moved: [{from: AT.chorus2, to: AT.thistles, aside: [11.4, 20]}, {from: AT.three, to: AT.solo - 1, aside: [5.0, 20]}, {from: AT.solo - 1, to: AT.wheel, aside: [11.4, 12.0]}]},
+    moved: [{from: AT.chorus2, to: AT.thistles, aside: [11.4, 20]}, {from: AT.three, to: AT.solo - 1, aside: [11.4, 20]}, {from: AT.solo - 1, to: AT.wheel, aside: [11.4, 12.0]}]},
   // its moss is as wide as the clip, so only the tips of it look out of the snow; after 1.25 s the fur touches the clip's side. In a tall picture it has the tree's place for one chorus
   {clip: "h3-alone-hood", aside: [17.6, 20], z: -9.5, high: 11.5, to: 1.25, long: 5, foot: 0.135, phase: 0.7, comes: 84,
     moved: [{from: AT.chorus2, to: AT.thistles, aside: [17.6, 6.4]}, {from: AT.three, to: AT.wheel, aside: [30, 30]}]},
 ];
+
+// The bed of flowers in which she dances on the frozen pool: from when to when it stands. The cold of the quiet part takes it, and the feathers of frost bring it back
+const BED_TIMES = [[5, AT.breath - 1.2], [AT.feathers - 3, AT.wheel + 0.6], [AT.last - 6, 999]];
+
+// Where the three of her stand, and how late each one dances: near enough to each other that the flowers stand round all of them
+const THREE_LIST = [[-4.9, -3.2, 1], [4.9, -3.9, 2], [0, 1.6, 0]], THREE_TALL = 0.84;
 
 const PETALS = 8, DANCERS = PETALS + 1, TALL = 7.5, PITCHES = 64;
 
@@ -146,6 +154,8 @@ export async function buildIcebloom({renderer, song, study = null}) {
     reach: 13.2, tall: TALL, isGroundOpen: true, ringColours: [[1.0, 0.80, 0.50], [0.42, 0.66, 0.95]], seamColour: [0.55, 0.66, 0.80], sparkColour: [1.0, 0.84, 0.52], rim: 0.6, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: snowAt}));
 
+  const bed = buildFlowerBed(scene, await loadBed("icebloom", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 8, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3});
+
   // The colours that fall on her and on the living plants from the left, the right and above
   function findLights(beat) {
     const low = air.skyLow.value, sun = air.sun.value, warm = 0.25 + 0.7 * air.glow.value;
@@ -217,7 +227,11 @@ export async function buildIcebloom({renderer, song, study = null}) {
     const plant = PLANT_LIST.find(([, from, to]) => t >= from && t < to);
     if (plant) facts.view = plant[0];
     living.hide();
-    if (covers > 0.985 || t < 7 || plant || study === "winter") return;
+    bed.hide();
+    if (covers > 0.985 || plant || study === "winter") return;
+    if (t < AT.wheel + 2.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.9, glow: 0.35 + 0.25 * beatAt(t),
+      dancers: t >= AT.three && t < AT.solo - 1 ? THREE_LIST.map(([aside, z]) => ({x: aside * (isTall ? THREE_TALL : 1), z})) : t < AT.out - 1 || isTall ? undefined : [{x: -3.0, z: 0}, {x: 5.2, z: -22, room: 2.9, above: 5.2}]});     // the name on the ice stays in sight
+    if (t < 7) return;
     // from high above they would look flat: they are there only while the eye is near the ground
     if (t < AT.chorus1 || (t >= AT.north && t < AT.wheel) || t >= AT.last) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 0.6 + 0.4 * clamp(air.glow.value), rim: 0.4});
     // `seconds`: from when to when the dance plays once. A close view stands where one ends and another begins; a dance that is longer than its scene goes on till the picture changes
@@ -232,8 +246,8 @@ export async function buildIcebloom({renderer, song, study = null}) {
     else if (t < AT.three) { facts.view = "climb"; dance("sway", [AT.chorus2, AT.thistles]); }
     else if (t < AT.solo - 1) {
       facts.view = "three";
-      [[-7.9, -4.5, 1], [7.9, -5.0, 2], [0, 1.2, 0]].forEach(([aside, z, late], number) => {
-        const seen = dreamStage.showDancer(number, {move: "frost", scene: [AT.three + late * 0.8 - 0.8, AT.solo + late * 0.8 + 1], x: aside * (isTall ? 0.68 : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
+      THREE_LIST.forEach(([aside, z, late], number) => {
+        const seen = dreamStage.showDancer(number, {move: "frost", scene: [AT.three + late * 0.8 - 0.8, AT.solo + late * 0.8 + 1], x: aside * (isTall ? THREE_TALL : 1), z, isTurned: number === 1, order: 3 + number * 0.1, body: 1 - late * 0.12}, t);
         dreamStage.trailSparks(seen, t, {strength: 0.7});
       });
     } else if (t < AT.wheel) {
