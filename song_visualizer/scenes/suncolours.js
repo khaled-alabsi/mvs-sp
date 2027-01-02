@@ -85,7 +85,7 @@ const SHOT_LIST = [
   {from: AT.sunrise, eye: [[-4, 3.0, 22], [0, 5.2, 15]], aim: [[13, 6.4, -28], [15, 7.6, -30]], fov: 52},
   {from: AT.verse2, near: [0.28, 0.02], much: 0.020},
   {from: AT.meet, eye: [[0, 31, 8], [0, 35, -2]], aim: [[0, 0, -14], [0, 0, -14]], fov: 52},
-  {from: AT.raft, eye: [[6.0, 4.2, 17.5], [8.6, 3.4, 13.6]], aim: [[15.5, 1.6, 5.4], [16.2, 1.7, 5.0]], fov: 42, isAimSharp: true, much: 0.030},
+  {from: AT.raft, eye: [[6.0, 4.2, 17.5], [8.6, 3.4, 13.6]], aim: [[15.5, 1.6, 5.4], [16.2, 1.7, 5.0]], fov: 42, isAimSharp: true, focus: [-3.4, -2.8], much: 0.018},
   {from: AT.chorus1, eye: [[-5, 3.6, 25], [4, 4.8, 23]], aim: [[0, 5.4, 0], [0, 5.8, -2]], fov: 52, back: 1.0, backWide: 0.92},
   {from: AT.verse3, near: [-0.26, 0.10], much: 0.020},
   {from: AT.baobab, eye: [[6, 5.4, 16], [15, 6.0, -2]], aim: [[26, 11, -26], [36, 15, -34]], fov: 52},
