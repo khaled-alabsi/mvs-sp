@@ -40,15 +40,15 @@ const MOOD_LIST = [[0, "dawn"], [2.0, "dawn"], [AT.papyrus, "red"], [AT.sunrise 
 
 // The moves: the seconds of a clip in which one begins and ends, and how many beats it lasts
 const MOVE_DICT = {
-  open: {clip: "him-open", from: 0.1, to: 4.2},                   // from 3.1 to 3.6 s the clip's side cuts his fingers: the close view of his face lies over it
+  open: {clip: "his-open", from: 0.35, to: 5.0},
   gold: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her
   pourHer: {clip: "eva-pour", from: 0.45, to: 5.1},              // one slow turn: it begins with her arm opening and ends with her smile
   pourHim: {clip: "him-pour", from: 0.1, to: 4.3},               // from 4.4 s on his left sleeve turns into stripes
-  pair: {clip: "pair-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  pair: {clip: "pair-sway", from: 0.5, to: 5.0, ...NEAR_BODY},   // they begin to sway at 0.5 s
   crossHer: {clip: "zuri-cross", from: 0.35, to: 5.1},
   crossHim: {clip: "his-cross", from: 0.6, to: 4.7},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
-  soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
+  soloHim: {clip: "his-solo", from: 0.1, to: 8.2},
   river: {clip: "zuri-river", from: 0.3, to: 5.0},
   wheelHer: {clip: "eva-wheel", from: 0.45, to: 4.9},
   wheelHim: {clip: "him-wheel", from: 0.8, to: 4.95},            // he begins to move at 0.8 s
