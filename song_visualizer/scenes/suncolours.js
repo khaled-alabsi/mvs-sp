@@ -47,7 +47,7 @@ const MOVE_DICT = {
   pair: {clip: "pair-sway", from: 0.5, to: 5.0, ...NEAR_BODY},   // they begin to sway at 0.5 s
   crossHer: {clip: "zuri-cross", from: 0.35, to: 5.1},
   crossHim: {clip: "his-cross", from: 0.6, to: 4.7},
-  soloHer: {clip: "eva-solo", from: 0.6, to: 6.3},   // she stands still before it, and after it the clip's edge cuts her skirt
+  soloHer: {clip: "eva-solo", from: 0.6, to: 6.3, edge: 90},   // she stands still before it, and after it the clip's edge cuts her skirt
   soloHim: {clip: "his-solo", from: 0.3, to: 6.5},   // after it he only holds his arms open
   river: {clip: "zuri-river", from: 0.3, to: 5.0},
   wheelHer: {clip: "eva-wheel", from: 0.45, to: 4.9},
