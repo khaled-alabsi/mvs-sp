@@ -53,7 +53,7 @@ const MOVE_DICT = {
 const BED_TIMES = [[AT.verse1 - 4, AT.shoot + 1], [AT.chorus1 - 5, AT.dials + 1], [AT.verse2 - 5, AT.bee + 1], [AT.chorus2 - 5, AT.climb + 1], [AT.solo - 3, AT.above + 1], [AT.last - 5, AT.seeds + 1], [AT.dusk - 4, 999]];
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[7.6, AT.works, "h3-pendulum"], [21.0, AT.verse1, "h3-rain"], [35.2, 38.8, "h3-seedeye"], [43.6, AT.chorus1, "h3-face"], [61.6, 65.0, "h3-shoots"], [67.2, AT.verse2, "h3-clock"], [83.8, AT.name, "h3-bee"], [95.0, 98.2, "h3-hand"], [100.8, 104.4, "h3-pillow"], [121.0, AT.solo, "h3-blossom"], [164.0, AT.dusk, "h3-seeds"]];
+const FILM_LIST = [[7.6, AT.works, "h3-pendulum", {part: [0.02, 0.72], heart: 0.655, colour: [0.62, 0.40, 0.42], light: [1.0, 0.76, 0.60], much: 0.45, spared: 0.8}], [21.0, AT.verse1, "h3-rain"], [35.2, 38.8, "h3-seedeye"], [43.6, AT.chorus1, "h3-face"], [61.6, 65.0, "h3-shoots"], [67.2, AT.verse2, "h3-clock"], [83.8, AT.name, "h3-bee"], [95.0, 98.2, "h3-hand"], [100.8, 104.4, "h3-pillow"], [121.0, AT.solo, "h3-blossom"], [164.0, AT.dusk, "h3-seeds"]];
 
 // The plants that are alive stand in the meadow behind the dial. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
