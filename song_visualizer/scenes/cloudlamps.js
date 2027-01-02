@@ -49,7 +49,7 @@ const MOVE_DICT = {
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   lastHer: {clip: "eva-last", from: 0.3, to: 5.05, edge: 60},
   lastHim: {clip: "him-last", from: 0.4, to: 5.05, edge: 40},
-  wheelHer: {clip: "eva-wheel", from: 0.1, to: 4.9},
+  wheelHer: {clip: "eva-wheel", from: 2.3, to: 5.05},
   wheelHim: {clip: "him-wheel", from: 0.1, to: 4.9},
   outHer: {clip: "eva-out", from: 0.1, to: 4.9},
   outHim: {clip: "him-out", from: 0.1, to: 4.9},
@@ -241,7 +241,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     else if (t < AT.wheel) {
       facts.view = "solo";
       both("solo", [AT.solo, AT.wheel], 3.0, {whole: smooth(AT.solo - 0.1, AT.solo + 1.0, t)}, 1.0);
-    } else if (t < AT.last) { facts.view = "wheel"; both("wheel", [AT.wheel, AT.wheel + 7], 2.6, {mirror: mix(0.8, 0.2, smooth(3, 6, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 2.2, AT.wheel + 3.7, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
+    } else if (t < AT.last) { facts.view = "wheel"; both("wheel", [AT.wheel, AT.wheel + 4], 2.6, {mirror: mix(0.8, 0.2, smooth(3, 6, t - AT.wheel)), whole: 1 - smooth(AT.wheel + 2.2, AT.wheel + 3.7, t)}, 0.5); }      // gone before the camera looks down too steeply: they would look pressed flat
     else if (t < AT.pinks) { facts.view = "last"; both("last", [AT.last, AT.pinks], 2.7); }
     else { facts.view = "out"; both("out", [AT.out, AT.end - 1.5], 2.6, {whole: 1 - smooth(AT.end - 5.4, AT.end - 2.4, t)}, 0.4); }
     if (t < AT.wheel + 3.5 || t >= AT.last) bed.show(t, {eye: camera.position, ...findLights(beatAt(t)), grownAt: findBedGrowth(t, BED_TIMES, countAt), body: 0.95, glow: 0.30 + 0.20 * beatAt(t), dancers: places});

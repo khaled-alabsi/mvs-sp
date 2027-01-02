@@ -7,5 +7,6 @@ export const SCENE_DICT = {
   "eva-near": {"frames": 493, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 20, "size": [768, 768]},
   "him-near": {"frames": 493, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 20, "size": [768, 768]},
   "eva-last": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.764, "foot": 0.028, "feet": [0.029, 0.029, 0.028, 0.027, 0.027, 0.027, 0.029, 0.029, 0.029, 0.028, 0.028]},
-  "him-last": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.782, "foot": 0.019, "feet": [0.019, 0.019, 0.019, 0.019, 0.019, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02]}
+  "him-last": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.782, "foot": 0.019, "feet": [0.019, 0.019, 0.019, 0.019, 0.019, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02]},
+  "eva-wheel": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.748, "foot": 0.028, "feet": [0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028]}
 };

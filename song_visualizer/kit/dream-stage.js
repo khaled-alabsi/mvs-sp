@@ -201,7 +201,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     // the second of the clip that was seen so many seconds ago, or null before the move began
     const secondAgo = (ago) => { if (seconds) return t - ago < seconds[0] ? null : findSceneSecond(own, seconds, t - ago); const earlier = beats - (countAt(t) - countAt(t - ago)); return earlier < 0 ? null : findMoveStep(own, earlier).second; };
 
-    return {clip, second: step.second, secondAgo, high, foot, x, z, lift, isTurned, name: own.clip};
+    return {clip, second: step.second, secondAgo, high, foot, x, z, lift, isTurned, whole, name: own.clip};
   }
 
   const countAt = (moment) => { const at = lastBeat(moment), from = pulse[at].t, to = pulse[at + 1]?.t ?? from + 0.7; return at + clamp((moment - from) / Math.max(0.1, to - from)); };
@@ -210,7 +210,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   // Each spark is born at a moment of its own and stays at that place: one that keeps its age instead flies after the hand, and the four moments a picture is made of show it as four dots
   function trailSparks(seen, t, {strength = 1, seconds = 1.5, colour = sparkColour, fall = 0.28} = {}) {
     const track = handDict[seen?.name];
-    if (!track) return;
+    if (!track || seen.whole <= 0) return;          // sparks fade with a dancer who fades, or they hang alone in the empty place
     const wide = seen.high * seen.clip.size[0] / seen.clip.size[1];
     const across = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
     const behind = new THREE.Vector3(seen.x - camera.position.x, 0, seen.z - camera.position.z).normalize().multiplyScalar(0.12);      // behind her, or they lie as dots on her dress
@@ -229,7 +229,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
       const up = water + (y - foot) * seen.high + seen.lift + (hash(born + 17) - 0.5) * spread - age * age * fall + Math.sin(t * 1.3 + number) * 0.05;
       const twinkle = 0.55 + 0.45 * Math.sin(t * 7 + number * 2.3), tone = 0.83 + 0.33 * hash(number);
       const flown = STILL_SPARKS + (1 - STILL_SPARKS) * smooth(0.002, 0.02, jump);          // a hand that holds still would pile all its sparks into one glaring spot
-      motes.add(seen.x + across.x * out + behind.x, up, seen.z + across.z * out + behind.z, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * twinkle * flown);
+      motes.add(seen.x + across.x * out + behind.x, up, seen.z + across.z * out + behind.z, -(0.035 + 0.05 * hash(number + 23)), colour[0], Math.min(1, colour[1] * tone), colour[2], (1 - age / seconds) * strength * seen.whole * twinkle * flown);
     }
   }
 
