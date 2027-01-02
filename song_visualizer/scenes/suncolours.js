@@ -61,7 +61,7 @@ const MOVE_DICT = {
 const BED_TIMES = [[AT.verse1 - 5, AT.baobab + 2], [AT.chorus2 - 5, AT.breath + 2], [AT.solo - 4, AT.wheel + 2.5], [AT.last - 6, 999]];
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[17.6, AT.verse1, "h3-ink"], [29.0, AT.sunrise, "h3-hisface"], [38.8, 42.6, "h3-twosuns"], [62.0, AT.chorus1, "h3-hyacinth", {heart: 0.68}], [77.7, AT.verse3, "h3-herface"], [98.8, AT.chorus2, "h3-blossom"], [106.0, 109.6, "h3-colourreed"], [158.2, 161.6, "h3-glowseeds"], [164.7, AT.out, "h3-hands"]];
+const FILM_LIST = [[17.6, AT.verse1, "h3-ink"], [29.0, AT.sunrise, "h3-hisface", {colour: [0.72, 0.30, 0.26], light: [1.0, 0.50, 0.38], much: 0.45}], [38.8, 42.6, "h3-twosuns"], [62.0, AT.chorus1, "h3-hyacinth", {heart: 0.68}], [77.7, AT.verse3, "h3-herface"], [98.8, AT.chorus2, "h3-blossom"], [106.0, 109.6, "h3-colourreed"], [158.2, 161.6, "h3-glowseeds"], [164.7, AT.out, "h3-hands"]];
 
 // The plants that are alive stand on cushions in the river, the red one on his side and the golden one on hers. `aside` is how far from the middle, first in a wide picture, then in a tall one
 const LIVING_LIST = [
