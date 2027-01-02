@@ -222,7 +222,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
     facts.isDancing = true;
     if (!(t > AT.above + 1.5 && t < AT.last) && t < AT.rise + 3) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
-    const dance = (move, seconds, own = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...own}, t), t, {strength});
+    const dance = (move, seconds, own = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...own}, t), t, {strength});
     let places;
     if (t < AT.pines) { facts.view = "wake"; dance("wake", [AT.verse1, AT.pines], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.gentian) { facts.view = "turn"; dance("turn", [AT.chorus1, AT.gentian]); }

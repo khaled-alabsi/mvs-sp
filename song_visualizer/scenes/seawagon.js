@@ -234,7 +234,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     facts.isDancing = true;
     if (t < AT.above || t >= AT.last) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat, and the spiral of the train lies there
     let places;
-    const dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...more}, t), t, {strength});
+    const dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...more}, t), t, {strength});
     const both = (his, hers, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); places = [{x: -aside, z: -0.4}, {x: aside, z: 0.4}]; dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places}); dance(HIM, his, seconds, {x: -aside, z: -0.4, ...more}, strength); dance(HER, hers, seconds, {x: aside, z: 0.4, isTurned: true, ...more}, strength); };
     // the seconds are those in which the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.roof) { facts.view = "him"; dance(HIM, "rails", [AT.verse1, AT.roof], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }

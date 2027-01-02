@@ -10,7 +10,8 @@ const RINGS = 7, SPARKS = 420;
 const FILM_EDGE = 0.45;                   // seconds in which a close view comes and goes
 const KEPT_FILM_SHEETS = 5;               // on the card: two close views that dissolve into each other show at most four sheets at once
 const KEPT_DANCE_SHEETS = 3;              // of each dancer: the picture seen, the next one and the one before
-const WIDEST_JUMP = 0.12;               // of her height, in an eighth of a second: no hand is faster
+const AFTER_DANCERS = 3.5;               // the drawing order of all outlines: dancers have 3, the flowers before them 3.6
+const WIDEST_JUMP = 0.12;              // of her height, in an eighth of a second: no hand is faster
 const STILL_SPARKS = 0.10;              // how bright the sparks of a hand that holds still are, beside those of one that flies
 
 // The slow beat, every second measured one: its hits, the last hit before a moment, how strongly it still sounds, and the count of beats with its fraction
@@ -172,10 +173,12 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     group.position.y = water;
     scene.add(group);
     const own = buildDancer(group, {keptSheets: KEPT_DANCE_SHEETS}), standing = group.children.find((mesh) => mesh.renderOrder !== 1), mirrored = group.children.find((mesh) => mesh.renderOrder === 1);
-    // her outline in the depth of the picture, so that no spark and no flower behind her shines through her
-    const outline = new THREE.Mesh(standing.geometry, new THREE.ShaderMaterial({uniforms: standing.material.uniforms, vertexShader: standing.material.vertexShader, side: THREE.DoubleSide, colorWrite: false,
+    // her outline in the depth of the picture, so that no spark and no flower behind her shines through her. `transparent` lets it come after all dancers: written before them it cuts off
+    // the hand of a dancer in front wherever that hand reaches behind the flat picture of the other one
+    const outline = new THREE.Mesh(standing.geometry, new THREE.ShaderMaterial({uniforms: standing.material.uniforms, vertexShader: standing.material.vertexShader, side: THREE.DoubleSide, colorWrite: false, transparent: true,
       fragmentShader: standing.material.fragmentShader.replace(/}\s*$/, "  if (seen.a < 0.6 || whole < 0.6) discard; }")}));
     outline.frustumCulled = false;
+    outline.renderOrder = AFTER_DANCERS;
     standing.add(outline);
 
     return {...own, group, standing, outline, mirrored};
@@ -188,7 +191,8 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
   const findSceneSecond = ({from, to}, [start, end], moment) => from + (to - from) * clamp((countAt(moment) - countAt(start)) / (countAt(end) - countAt(start)));
 
   // `scene`: [from, to], the seconds of the song in which the move plays once. Without it `beats`, the slow beats since the move began, loops the move, which the check refuses
-  // when it starts again or runs backwards before the picture changes. What it returns goes to trailSparks
+  // when it starts again or runs backwards before the picture changes. What it returns goes to trailSparks.
+  // `order` only for a dancer who shall not be drawn by her distance: of dancers with the same order the nearer one covers the farther one
   function showDancer(number, {move, scene: seconds = null, beats = 0, x = middle.x, z = middle.z, lift = 0, metres = tall, body = 1, glow = 1, isTurned = false, mirror = 0.8, whole = 1, order = 3}, t) {
     const own = moveDict[move], clip = dances[own.clip], dancer = dancerList[number], beat = beatAt(t);
     if (!clip) { globalThis.watchMissingClip?.(own.clip); dancer.hide(); return null; }       // left out while it is not filmed yet; check_dancer_places.mjs names it
@@ -196,7 +200,6 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     dancer.show({clip, ...step, isOnce: true, name: own.clip, edge: own.edge, x, z, lift, high, foot, isTurned, isSoft: true, body, rim: rim * glow, isRimMild: true, mirror, whole, seed: t, eye: camera.position, ...lights(beat, t)});
     dancer.mirrored.material.depthTest = isGroundOpen;          // the ground under the water would hide her mirror image, unless the world leaves it open there
     dancer.standing.renderOrder = order;
-    dancer.outline.renderOrder = order + 0.01;
 
     // the second of the clip that was seen so many seconds ago, or null before the move began
     const secondAgo = (ago) => { if (seconds) return t - ago < seconds[0] ? null : findSceneSecond(own, seconds, t - ago); const earlier = beats - (countAt(t) - countAt(t - ago)); return earlier < 0 ? null : findMoveStep(own, earlier).second; };

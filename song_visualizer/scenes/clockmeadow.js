@@ -238,7 +238,7 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     facts.isDancing = true;
     if (!(t > AT.above + 1.5 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     // `seconds`: from when to when the dance plays once. A dance that is longer than its scene goes on till the picture changes
-    const dance = (move, seconds, more = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...more}, t), t, {strength});
+    const dance = (move, seconds, more = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...more}, t), t, {strength});
     let places;
     if (t < AT.shoot) { facts.view = "dial"; dance("dial", [AT.verse1, AT.shoot], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.dials) { facts.view = "near"; dance("near", [AT.chorus1, AT.dials], {}, 0.4); }

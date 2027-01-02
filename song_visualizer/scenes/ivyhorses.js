@@ -258,7 +258,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
     facts.isDancing = true;
     if (!(t > AT.above + 0.8 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     let places;
-    const dance = (move, seconds, own = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...own}, t), t, {strength});
+    const dance = (move, seconds, own = {}, strength = 0.8, number = 0) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...own}, t), t, {strength});
     // Each chorus is longer than one dance can fill: behind its first close view another dance begins
     const TURNED = 56.5, LIFTED = 116.8;
     if (t < AT.holly) { facts.view = "field"; dance("field", [AT.verse1, AT.holly], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }

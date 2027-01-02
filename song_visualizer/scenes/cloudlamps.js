@@ -71,7 +71,7 @@ const LIVING_LIST = [
 ];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
-const BEFORE = 0.6;          // in a scene of two she stands this far before the middle and he behind it: nearly level, the one in front would change while the camera passes, and her arm would jump over him
+const BEFORE = 0.6;         // in a scene of two she stands this far before the middle and he behind it: nearly level, the one in front would change while the camera passes, and her arm would jump over him
 
 // The parts that belong to the lamps, the clouds and the plants: nobody dances in them
 const DRAWN_LIST = [["lamp", 0, AT.holly], ["holly", AT.holly, AT.verse1], ["sweep", AT.sweep, AT.chorus1], ["cross", AT.cross, AT.verse2], ["pine", AT.pine, AT.name], ["name", AT.name, AT.chorus2], ["bells", AT.bells, AT.dark], ["dark", AT.dark, AT.solo], ["pinks", AT.pinks, AT.out]];
@@ -232,7 +232,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     if (covers > 0.985 || drawn || study === "land") return;
     facts.isDancing = true;
     if (!(t > AT.wheel + 2 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
-    const GOLD = [1.0, 0.74, 0.34], SILVER = [0.66, 0.86, 1.0], dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...more}, t), t, {strength, colour: number === HIM ? SILVER : GOLD});
+    const GOLD = [1.0, 0.74, 0.34], SILVER = [0.66, 0.86, 1.0], dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...more}, t), t, {strength, colour: number === HIM ? SILVER : GOLD});
     // both stand side by side, she on the side of the gold lamp; `apart` is half the way between them
     let places;
     const both = (theirs, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.80 : 1); places = [{x: aside, z: -BEFORE}, {x: -aside, z: BEFORE}]; dreamStage.answerWater(t, {strength: t >= AT.wheel + 3 && t < AT.last ? 0.2 : 0.7, places}); dance(HIM, `${theirs}Him`, seconds, {x: aside, z: -BEFORE, isTurned: true, ...more}, strength); dance(HER, `${theirs}Her`, seconds, {x: -aside, z: BEFORE, ...more}, strength); };
