@@ -45,7 +45,7 @@ const MOVE_DICT = {
   pourHer: {clip: "eva-pour", from: 0.45, to: 5.1},              // one slow turn: it begins with her arm opening and ends with her smile
   pourHim: {clip: "him-pour", from: 0.1, to: 4.3},               // from 4.4 s on his left sleeve turns into stripes
   pair: {clip: "pair-near", from: 0.1, to: 4.9, ...NEAR_BODY},
-  crossHer: {clip: "zuri-cross", from: 0.1, to: 4.9},
+  crossHer: {clip: "zuri-cross", from: 0.35, to: 5.1},
   crossHim: {clip: "his-cross", from: 0.1, to: 4.9},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
