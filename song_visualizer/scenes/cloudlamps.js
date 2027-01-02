@@ -51,7 +51,7 @@ const MOVE_DICT = {
   lastHim: {clip: "him-last", from: 0.4, to: 5.05, edge: 40},
   wheelHer: {clip: "eva-wheel", from: 2.3, to: 5.05},
   wheelHim: {clip: "him-wheel", from: 0.1, to: 4.9},
-  outHer: {clip: "eva-out", from: 0.1, to: 4.9},
+  outHer: {clip: "eva-out", from: 0.6, to: 5.05},
   outHim: {clip: "him-out", from: 0.1, to: 4.9},
 };
 
