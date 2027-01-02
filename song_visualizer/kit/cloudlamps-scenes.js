@@ -13,5 +13,6 @@ export const SCENE_DICT = {
   "him-wheel": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.788, "foot": 0.019, "feet": [0.019, 0.019, 0.019, 0.019, 0.019, 0.019, 0.02, 0.02, 0.02, 0.02, 0.02]},
   "him-out": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.797, "foot": 0.018, "feet": [0.02, 0.019, 0.019, 0.018, 0.018, 0.018, 0.018, 0.018, 0.018, 0.019, 0.019]},
   "h3-herface": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-key": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
+  "h3-key": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-glass": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
 };
