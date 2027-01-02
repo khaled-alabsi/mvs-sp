@@ -24,5 +24,6 @@ export const SCENE_DICT = {
   "h3-twosuns": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-colourreed": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-glowseeds": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-alone-red": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.84, "foot": 0.044, "feet": [0.045, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.045, 0.044, 0.044]}
+  "h3-alone-red": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.84, "foot": 0.044, "feet": [0.045, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.045, 0.044, 0.044]},
+  "h3-alone-gold": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.871, "foot": 0.044, "feet": [0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044, 0.044]}
 };
