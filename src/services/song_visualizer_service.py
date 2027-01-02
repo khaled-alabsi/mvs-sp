@@ -91,6 +91,8 @@ EFFECT_LIST = (("ship", "a spaceship battle"),                # the scenes of `v
                                "poppy red dance in a bed of glowing flowers; an ear of wheat with two calm eyes and a blue thistle with one stand behind them"),
                ("suncolours", "a slow dancing video, a river between a red sun and a golden one whose colours meet in the water, while a woman and a man dance in a bed of glowing flowers "
                               "until the river shines by itself at night; a red and a golden felt flower with one calm eye each stand behind them"),
+               ("cloudlamps", "a slow dancing video, two lighthouses on cliffs over a sea of clouds, one with a golden and one with a silver light, while a woman and a man dance in a bed "
+                              "of glowing flowers between them until their two lights meet; a golden and a silver plant with one calm eye each stand behind them"),
                ("embergarden", "a night garden whose flowers are made of embers grows with the song; in loud parts a river winds through the air, "
                                "the view dives from flower into flower or a great tree drops fruit of light"),
                ("saltecho", "a salt flat under water with a huge plate whose sand draws the sound; in loud parts a wave rolls over the flat, "
