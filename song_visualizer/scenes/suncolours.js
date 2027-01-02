@@ -46,7 +46,7 @@ const MOVE_DICT = {
   pourHim: {clip: "him-pour", from: 0.1, to: 4.3},               // from 4.4 s on his left sleeve turns into stripes
   pair: {clip: "pair-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   crossHer: {clip: "zuri-cross", from: 0.35, to: 5.1},
-  crossHim: {clip: "his-cross", from: 0.1, to: 4.9},
+  crossHim: {clip: "his-cross", from: 0.6, to: 4.7},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   river: {clip: "zuri-river", from: 0.1, to: 4.9},
@@ -254,7 +254,7 @@ export async function buildSuncolours({renderer, song, study = null}) {
     else if (t < AT.meet) { facts.view = "gold"; dance(HER, "gold", [AT.verse2, AT.meet], {}, 0.4); }
     else if (t < AT.verse3) { facts.view = "chorus"; both("pourHim", "pourHer", [AT.chorus1, 78.5], 3.4); }
     else if (t < AT.baobab) { facts.view = "pair"; dance(HER, "pair", [AT.verse3, AT.baobab], {}, 0.3); }
-    else if (t < AT.breath) { facts.view = "closer"; both("crossHim", "crossHer", [AT.chorus2, AT.breath], 2.5); }
+    else if (t < AT.breath) { facts.view = "closer"; both("crossHim", "crossHer", [AT.chorus2, AT.breath], 3.1); }
     else if (t < AT.wheel) {
       facts.view = "solo";
       both("soloHim", "soloHer", [AT.solo, AT.wheel], 3.0, {}, 1.0);
