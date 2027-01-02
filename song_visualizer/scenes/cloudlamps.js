@@ -130,8 +130,10 @@ export async function buildCloudlamps({renderer, song, study = null}) {
   const onRim = (round, far) => { const x = Math.cos(round) * far, z = Math.sin(round) * far, wet = poolAt(x, z); return wet < 0.35 || far > ROCK + 0.2 ? null : {x, z, y: 0.24 + 0.05 * smooth(0.4, 1.4, wet)}; };
   const hollyList = addPatch(17, 1000, 0.95, (number) => { const at = onRim(mix(2.42, 3.32, hash(number)), mix(14.5, 17.1, hash(number + 1))); return at && {...at, size: 2.5 + 1.1 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.holly - 9 + 9 * hash(number + 4)}; });
   const pinkList = addPatch(64, 3000, 0.80, (number) => { const side = hash(number + 8) < 0.62, at = onRim(side ? mix(0.05, 0.85, hash(number)) : mix(0.85, 6.2, hash(number)), mix(14.5, 17.1, hash(number + 1))); return at && {...at, size: 1.4 + 0.6 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.last - 2 + 9 * hash(number + 4)}; });
+  // his hill round the pine: bare grass would fill a third of that part
+  const hillList = addPatch(150, 20000, 0.9, (number) => { const x = 2 + 34 * hash(number), z = -8 - 22 * hash(number + 1), y = cliffAt(-x, z); return y < 0.6 || Math.hypot(x - PINE.x, z - PINE.z) < 1.6 ? null : {x, z, y, size: 1.5 + 0.9 * hash(number + 2), turn: 6.28 * hash(number + 3), way: AT.pine - 8 + 11 * hash(number + 4)}; });
   const bellList = addPatch(26, 5000, 0.85, (number) => { const x = 5.5 + 10.5 * hash(number), z = -18.5 - 9.0 * hash(number + 1), y = cliffAt(-x, z); return y < 0.6 || Math.hypot(x - PINE.x, z - PINE.z) < 3 ? null : {x, z, y, size: 5.2 + 2.0 * hash(number + 2), turn: 1.2 * (hash(number + 3) - 0.5) + 0.4, way: AT.bells - 12 + 11 * hash(number + 4)}; });
-  const plantList = [["holly", hollyList], ["pink", pinkList], ["foxglove", bellList]].map(([kind, list]) => ({kind, ...buildFlowers(air, kind, list, plantLight), pitchList: list.map(({seed}) => seed)}));
+  const plantList = [["holly", hollyList], ["pink", pinkList], ["pink", hillList, true], ["foxglove", bellList, true]].map(([kind, list, isOnHisCliff = false]) => ({kind, isOnHisCliff, ...buildFlowers(air, kind, list, plantLight), pitchList: list.map(({seed}) => seed)}));
   const pine = buildPine(air, plantLight, {...PINE, y: cliffAt(-PINE.x, PINE.z) - 0.2, high: 17});
   scene.add(buildSky(air), ...buildRock(air), ...hers, ...his, ...lampA.meshList, ...lampB.meshList, ...beams.meshList, ...ring.meshList, ...plantList.flatMap(({meshList}) => meshList), ...pine.meshList, motes.points);
 
@@ -200,7 +202,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
 
     const isHis = set === "his";
     plantLight.bloom.value = t;
-    plantList.forEach(({kind, meshList, setLevels, pitchList}) => { const isSeen = kind === "foxglove" ? isHis : kind === "holly" ? !isHis : t > AT.last - 3; for (const mesh of meshList) mesh.visible = isSeen; if (isSeen) setLevels(pitchList.map((pitch) => song.bandAt(t, pitch))); });
+    plantList.forEach(({kind, isOnHisCliff, meshList, setLevels, pitchList}) => { const isSeen = isOnHisCliff ? isHis : kind === "holly" ? !isHis : t > AT.last - 3; for (const mesh of meshList) mesh.visible = isSeen; if (isSeen) setLevels(pitchList.map((pitch) => song.bandAt(t, pitch))); });
     for (const mesh of pine.meshList) mesh.visible = isHis;
     pine.setLevels(pine.spotList.map(({seed}) => song.bandAt(t, seed)));
     const paneList = Array.from({length: 64}, (_, number) => clamp(song.bandAt(t, number / 63) * 1.1));
