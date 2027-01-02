@@ -54,7 +54,7 @@ const MOVE_DICT = {
   wheelHim: {clip: "him-wheel", from: 0.8, to: 4.95},            // he begins to move at 0.8 s
   lastHim: {clip: "him-last", from: 0.2, to: 4.8},                // he bends to the river, whose light falls on him, and lays his hand on his heart
   outHer: {clip: "eva-out", from: 0.35, to: 4.95},
-  outHim: {clip: "him-out", from: 0.1, to: 4.9},
+  outHim: {clip: "him-out", from: 0.6, to: 4.95},
 };
 
 // The bed of flowers in which both dance: from when to when it stands
