@@ -6,7 +6,6 @@ export const SCENE_DICT = {
   "eva-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
   "him-solo": {"frames": 408, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 15, "size": [576, 1024], "tall": 0.607, "foot": 0.103, "feet": [0.106, 0.104, 0.104, 0.104, 0.104, 0.104, 0.116, 0.113, 0.106, 0.106, 0.116, 0.109, 0.107, 0.092, 0.091, 0.091, 0.086]},
   "h3-hyacinth": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-ink": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-blossom": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "him-last": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.686, "foot": 0.045, "feet": [0.045, 0.045, 0.045, 0.045, 0.034, 0.029, 0.043, 0.045, 0.045, 0.045, 0.045]},
   "zuri-cross": {"frames": 247, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 16, "size": [832, 1024], "tall": 0.772, "foot": 0.025, "feet": [0.025, 0.025, 0.025, 0.025, 0.024, 0.024, 0.025, 0.025, 0.025, 0.024, 0.024]},
@@ -18,5 +17,6 @@ export const SCENE_DICT = {
   "him-out": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.688, "foot": 0.045, "feet": [0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045]},
   "pair-sway": {"frames": 493, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 20, "size": [768, 768]},
   "his-open": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.647, "foot": 0.049, "feet": [0.049, 0.049, 0.049, 0.049, 0.049, 0.051, 0.051, 0.052, 0.052, 0.052, 0.052]},
-  "h3-hisface": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
+  "h3-hisface": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-inkdusk": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
 };
