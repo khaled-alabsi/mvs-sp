@@ -46,7 +46,7 @@ const MOVE_DICT = {
   pourHim: {clip: "him-pour", from: 0.1, to: 4.3},               // from 4.4 s on his left sleeve turns into stripes
   pair: {clip: "pair-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   crossHer: {clip: "zuri-cross", from: 0.1, to: 4.9},
-  crossHim: {clip: "him-cross", from: 0.1, to: 4.9},
+  crossHim: {clip: "his-cross", from: 0.1, to: 4.9},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   river: {clip: "eva-river", from: 0.1, to: 4.9},
