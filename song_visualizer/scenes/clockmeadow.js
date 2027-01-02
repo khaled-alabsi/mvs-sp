@@ -148,7 +148,7 @@ export async function buildClockmeadow({renderer, song, study = null}) {
     reach: 13.4, tall: TALL, isGroundOpen: true, ringColours: [[0.50, 0.38, 0.18], [0.24, 0.36, 0.20]], seamColour: [1.0, 0.86, 0.55], sparkColour: [1.0, 0.84, 0.46], rim: 0.45, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: meadowAt}));
 
-  const bed = buildFlowerBed(scene, await loadBed("clockmeadow", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 23, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3});
+  const bed = buildFlowerBed(scene, await loadBed("clockmeadow", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 23, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3, living});
 
   // The light on her and on the living plants: the low sun behind them lights one edge, the meadow the other, and the sky lights from above
   function findLights(beat) {

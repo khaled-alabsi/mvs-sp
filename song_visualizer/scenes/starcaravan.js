@@ -134,7 +134,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 11.8, tall: 7.5, isGroundOpen: true, ringColours: [[0.40, 0.30, 0.18], [0.20, 0.28, 0.52]], seamColour: [1.0, 0.76, 0.48], sparkColour: [0.72, 0.84, 1.0], rim: 0.55, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: heightAt}));
-  const bed = buildFlowerBed(scene, await loadBed("starcaravan", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 37, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3});
+  const bed = buildFlowerBed(scene, await loadBed("starcaravan", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 37, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3, living});
   let facts = {};
 
   // The light on the dancers and on the living plants: the lamp at the well warms his side, the camels of stars cool the other one, and the sky lights from above

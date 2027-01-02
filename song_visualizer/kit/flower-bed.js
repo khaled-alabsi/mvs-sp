@@ -80,9 +80,9 @@ const FRAGMENT = `uniform sampler2D picture; uniform vec3 leftLight, rightLight,
   }`;
 
 // `bed`: from loadBed, `spotList`: from layBed, `time`: the world's uniform. `behind` and `before`: the drawing orders of the plants behind and before the dancer, who has 3.
-// `mirror`: how strong their image in the ground is, `mirrorOrder` when it is drawn.
+// `mirror`: how strong their image in the ground is, `mirrorOrder` when it is drawn. `living`: from buildLivingPlants, whose heads stay free too.
 // Returns {show(t, {eye, left, right, top, grownAt, ...}), hide(), count}. `grownAt(number, wait)` says how far each has grown, 0 to 1
-export function buildFlowerBed(parent, bed, spotList, {time, middle = {x: 0, z: 0}, behind = 2.2, before = 3.6, mirror = 0.3, mirrorOrder = 1} = {}) {
+export function buildFlowerBed(parent, bed, spotList, {time, middle = {x: 0, z: 0}, behind = 2.2, before = 3.6, mirror = 0.3, mirrorOrder = 1, living = null} = {}) {
   const shape = new THREE.PlaneGeometry(1, 1, 1, ROWS).translate(0, 0.5, 0);
   const plantList = spotList.map((spot) => {
     const {picture, size, stem} = bed[spot.kind], wide = spot.high * size[0] / size[1], foot = spot.isTurned ? 1 - stem : stem;
@@ -105,11 +105,11 @@ export function buildFlowerBed(parent, bed, spotList, {time, middle = {x: 0, z: 
     // `body`: how bright the plants are, `glow`: how much their petals shine by themselves, `air`: [colour, density] takes far plants into the air of the place.
     // `dancers`: where each dancer stands, when there is more than the one in the middle: no plant stands before any of them
     show(t, {eye, left, right, top, grownAt, body = 1, glow = 0.3, air = null, dancers = [middle]}) {
-      const toX = eye.x - middle.x, toZ = eye.z - middle.z, far = Math.hypot(toX, toZ);
+      const toX = eye.x - middle.x, toZ = eye.z - middle.z, far = Math.hypot(toX, toZ), freeList = [...dancers, ...living?.findHeads(t) ?? []];
       const seenList = plantList.map((plant, number) => {
         const {x, z} = plant.spot;
         // one that has little room fades at nearly its own size: a tiny one among large ones looks lost
-        const room = Math.min(...dancers.map((place) => findRoom(plant.spot, eye, place)));
+        const room = Math.min(...freeList.map((place) => findRoom(plant.spot, eye, place)));
         return {...plant, room, grown: clamp(grownAt(number, plant.spot.wait)) * mix(0.7, 1, room), along: ((x - middle.x) * toX + (z - middle.z) * toZ) / far, own: Math.hypot(eye.x - x, eye.z - z)};
       }).toSorted((one, two) => two.own - one.own);
       seenList.forEach(({spot, foot, meshList, room, grown, along, own}, place) => meshList.forEach((mesh, image) => {

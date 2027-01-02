@@ -134,7 +134,7 @@ export async function buildIvyhorses({renderer, song, study = null}) {
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 13.5, tall: 7.5, isGroundOpen: true, ringColours: [[0.44, 0.30, 0.16], [0.20, 0.28, 0.46]], seamColour: [1.0, 0.76, 0.48], sparkColour: [1.0, 0.80, 0.52], rim: 0.5, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.15}));
-  const bed = buildFlowerBed(scene, await loadBed("ivyhorses", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 41, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3});
+  const bed = buildFlowerBed(scene, await loadBed("ivyhorses", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 41, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3, living});
   let facts = {};
 
   // The light on the dancer and on the living plants: the ring of bulbs warms them from both sides and from above, the sky lights the rest

@@ -63,14 +63,15 @@ const FILM_LIST = [[8.6, AT.holly, "h3-lens", {heart: 0.66, colour: [0.66, 0.26,
 
 // The plants that are alive stand at the back of the rock like two small lighthouses, a golden one on her side and a silver one on his. In his part only his is there.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
-const GOLDEN = {clip: "h3-alone-gold", aside: [-11.4, -6.8], z: -11.5, high: 14, long: 8, phase: 0.2, mirror: 0.45};
+const GOLDEN = {clip: "h3-alone-gold", aside: [-11.4, -6.8], z: -11.5, high: 17, long: 8, phase: 0.2, mirror: 0.45};
 const LIVING_LIST = [
   {...GOLDEN, comes: 25.0, goes: AT.verse2 - 1},
-  {...GOLDEN, comes: AT.solo - 3.5, moved: [{from: AT.solo, to: AT.wheel + 2, aside: [-11.4, -12.9]}, {from: AT.last, to: AT.pinks, aside: [-11.4, -8.4]}]},
-  {clip: "h3-alone-silver", aside: [11.4, 6.8], z: -11.5, high: 14, long: 9, phase: 0.7, comes: AT.verse2 + 0.6, mirror: 0.45, moved: [{from: AT.solo, to: AT.wheel + 2, aside: [11.4, 12.4]}, {from: AT.last, to: AT.pinks, aside: [11.4, 9.0]}]},
+  {...GOLDEN, comes: AT.solo - 3.5, moved: [{from: AT.solo, to: AT.wheel + 2, aside: [-11.4, -12.9]}, {from: AT.last, to: AT.pinks, aside: [-11.4, -10.4]}]},
+  {clip: "h3-alone-silver", aside: [11.4, 6.8], z: -11.5, high: 17, long: 9, phase: 0.7, comes: AT.verse2 + 0.6, mirror: 0.45, moved: [{from: AT.solo, to: AT.wheel + 2, aside: [11.4, 12.4]}, {from: AT.last, to: AT.pinks, aside: [11.4, 9.0]}]},
 ];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
+const BEFORE = 0.6;          // in a scene of two she stands this far before the middle and he behind it: nearly level, the one in front would change while the camera passes, and her arm would jump over him
 
 // The parts that belong to the lamps, the clouds and the plants: nobody dances in them
 const DRAWN_LIST = [["lamp", 0, AT.holly], ["holly", AT.holly, AT.verse1], ["sweep", AT.sweep, AT.chorus1], ["cross", AT.cross, AT.verse2], ["pine", AT.pine, AT.name], ["name", AT.name, AT.chorus2], ["bells", AT.bells, AT.dark], ["dark", AT.dark, AT.solo], ["pinks", AT.pinks, AT.out]];
@@ -141,7 +142,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     reach: 12.6, tall: TALL, isGroundOpen: true, ringColours: [[0.62, 0.46, 0.26], [0.26, 0.36, 0.52]], seamColour: [1.0, 0.80, 0.50], sparkColour: [1.0, 0.78, 0.42], rim: 0.5, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.3}));
 
-  const bed = buildFlowerBed(scene, await loadBed("cloudlamps", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 20, livingList: LIVING_LIST}), {time: air.time, mirror: 0.35});
+  const bed = buildFlowerBed(scene, await loadBed("cloudlamps", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 20, livingList: LIVING_LIST}), {time: air.time, mirror: 0.35, living});
 
   // The light on the dancers and on the living plants: the gold lamp from the left, the silver one from the right, and the sky from above
   function findLights(beat) {
@@ -234,7 +235,7 @@ export async function buildCloudlamps({renderer, song, study = null}) {
     const GOLD = [1.0, 0.74, 0.34], SILVER = [0.66, 0.86, 1.0], dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, order: 3 + number * 0.1, ...more}, t), t, {strength, colour: number === HIM ? SILVER : GOLD});
     // both stand side by side, she on the side of the gold lamp; `apart` is half the way between them
     let places;
-    const both = (theirs, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.80 : 1); places = [{x: aside, z: -0.4}, {x: -aside, z: 0.4}]; dreamStage.answerWater(t, {strength: t >= AT.wheel + 3 && t < AT.last ? 0.2 : 0.7, places}); dance(HIM, `${theirs}Him`, seconds, {x: aside, z: -0.4, isTurned: true, ...more}, strength); dance(HER, `${theirs}Her`, seconds, {x: -aside, z: 0.4, ...more}, strength); };
+    const both = (theirs, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.80 : 1); places = [{x: aside, z: -BEFORE}, {x: -aside, z: BEFORE}]; dreamStage.answerWater(t, {strength: t >= AT.wheel + 3 && t < AT.last ? 0.2 : 0.7, places}); dance(HIM, `${theirs}Him`, seconds, {x: aside, z: -BEFORE, isTurned: true, ...more}, strength); dance(HER, `${theirs}Her`, seconds, {x: -aside, z: BEFORE, ...more}, strength); };
     // the seconds are those in which the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.sweep) { facts.view = "her"; dance(HER, "lampHer", [AT.verse1, AT.sweep], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.cross) { facts.view = "herNear"; dance(HER, "nearHer", [AT.chorus1, AT.cross], {}, 0.4); }

@@ -21,7 +21,7 @@ export function findPlantSecond({from = 0.1, to = 4.8, long = 7, phase = 0, open
 // `water`: the height of a pool before the plants. No part of a clip goes below it, or its lowest strip would be seen again through the water before the bank
 export function placeLivingPlants(plantList, {isTall, groundAt, water = -Infinity}) {
   const findPlace = ({high, foot = FOOT}, aside, z) => { const x = aside[isTall ? 1 : 0], y = groundAt(x, z) - SUNK; return {x, y, foot: Math.max(0, Math.min(foot, (y - water) / high))}; };
-  return plantList.map(({aside, z, moved = [], ...plant}) => ({...plant, ...findPlace(plant, aside, z), z, moved: moved.map(({from, to, aside: other}) => ({from, to, ...findPlace(plant, other, z)}))}));
+  return plantList.map(({aside, z, moved = [], ...plant}) => ({...plant, ...findPlace(plant, aside, z), z, isHeadKept: !isTall, moved: moved.map(({from, to, aside: other}) => ({from, to, ...findPlace(plant, other, z)}))}));
 }
 
 // The spot at the time `t`, with the place it takes for the shot that runs then
@@ -38,7 +38,8 @@ export function findHeadPlaces(spotList, t, {room = 1.3, head = 0.5} = {}) {
 
 // `dances`: from loadDances. `spotList`: [{clip, x, y, z, high, foot, from, to, long, phase, opens, isTurned, comes, goes, body, mirror}]: `mirror` is how strong its image in the water is, `clip` is the name of the filmed plant, `high` how
 // high the whole frame of its clip stands in the world, `foot` the share of the frame below its ground. It grows out of the ground at the second `comes` and sinks back at `goes`.
-// Returns {show(t, {eye, left, right, top, body}), hide()}. The furthest one is drawn first, since they all are soft at their edges
+// Returns {show(t, {eye, left, right, top, body}), hide(), findHeads(t)}. The furthest one is drawn first, since they all are soft at their edges.
+// `findHeads` is for the flower bed, which keeps its plants from before these heads in a wide picture (`isHeadKept`); in a tall one there is too little room beside the dancer
 export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
   for (const {clip} of spotList) if (!dances[clip]) globalThis.watchMissingClip?.(clip);         // left out while it is not filmed yet; check_dancer_places.mjs names it
   const plantList = spotList.filter(({clip}) => dances[clip]).map((spot) => ({spot, picture: buildDancer(parent, {order})}));
@@ -46,6 +47,7 @@ export function buildLivingPlants(parent, dances, spotList, {order = 2} = {}) {
   return {
     count: plantList.length,
     hide() { for (const {picture} of plantList) picture.hide(); },
+    findHeads: (t) => findHeadPlaces(spotList.filter(({isHeadKept}) => isHeadKept), t),
     show(t, {eye, left, right, top, body = 1, rim = 0.5}) {
       // for check_dancer_places.mjs, which names a plant that stands behind the dancer, also one that is not filmed yet
       if (globalThis.watchPlants) globalThis.watchPlants(eye, spotList.filter(({comes = -1, goes = NEVER}) => t > comes + 2 && t < goes - 1).map((spot) => { const {clip, x, z, high} = findSpot(spot, t); return {clip, x, z, high}; }));

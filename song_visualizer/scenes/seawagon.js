@@ -146,7 +146,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: () => 0.15}));
   let facts = {};
 
-  const bed = buildFlowerBed(scene, await loadBed("seawagon", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 26, livingList: LIVING_LIST}), {time: air.time, mirror: 0.4});
+  const bed = buildFlowerBed(scene, await loadBed("seawagon", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 26, livingList: LIVING_LIST}), {time: air.time, mirror: 0.4, living});
 
   // The light on the dancers and on the living plants: the sun or the moon lights one edge, the lamps of the train the back, and the sky lights from above
   function findLights(beat) {

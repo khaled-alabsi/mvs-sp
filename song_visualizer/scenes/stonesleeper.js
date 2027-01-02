@@ -141,7 +141,7 @@ export async function buildStonesleeper({renderer, song, study = null}) {
   const dreamStage = buildDreamStage({scene, camera, motes, time: air.time, pulse, lastBeat, beatAt}, {dances, moveDict: MOVE_DICT, handDict: HAND_DICT, filmList: FILM_LIST, wideness: size.x / size.y, dancers: DANCERS, water: 0,
     reach: 12.4, tall: TALL, isGroundOpen: true, ringColours: [[0.44, 0.42, 0.30], [0.22, 0.32, 0.36]], seamColour: [0.86, 0.92, 1.0], sparkColour: [1.0, 0.82, 0.46], rim: 0.42, lights: findLights});
   const living = buildLivingPlants(scene, dances, placeLivingPlants(LIVING_LIST, {isTall, groundAt: heightAt}));
-  const bed = buildFlowerBed(scene, await loadBed("stonesleeper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 31, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3});
+  const bed = buildFlowerBed(scene, await loadBed("stonesleeper", BED_DICT), layBed({bedDict: BED_DICT, isTall, seed: 31, livingList: LIVING_LIST}), {time: air.time, mirror: 0.3, living});
   let facts = {};
 
   // The light on the dancers and on the living plants: little of the sun while the mountain's shadow lies on the palm
