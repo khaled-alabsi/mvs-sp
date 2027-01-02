@@ -46,14 +46,15 @@ export function findBedGrowth(t, timeList, countAt) {
 }
 
 // How much of a plant may be seen from `eye`, 0 to 1, while she stands in `middle`: one between the eye and her body is gone. `middle` can also be another thing to keep in
-// sight, such as letters far behind: `room` is how many times as wide as she it is, `above` how high over the ground it begins
-export function findRoom({x, z, high, wide}, eye, {room = 1, above = 0, ...middle} = {x: 0, z: 0}) {
+// sight, such as letters far behind: `room` is how many times as wide as she it is, `above` how high over the ground it begins. `isBent`: her hands go
+// down to the ground, so that no plant may stand before her shins either
+export function findRoom({x, z, high, wide}, eye, {room = 1, above = 0, isBent = false, ...middle} = {x: 0, z: 0}) {
   const toX = eye.x - middle.x, toZ = eye.z - middle.z, far = Math.hypot(toX, toZ), before = ((x - middle.x) * toX + (z - middle.z) * toZ) / far, own = Math.hypot(eye.x - x, eye.z - z);
   const whole = smooth(...NEAREST, own);
   if (before <= 0.3 || whole === 0) return whole;
   const nearer = far / Math.max(0.5, far - before), aside = Math.abs((x - middle.x) * toZ - (z - middle.z) * toX) / far, edge = (aside - wide / 2) * nearer, top = eye.y + (high - eye.y) * nearer;
 
-  return whole * smooth(0.48, 0.64, Math.max(smooth(...BODY, edge / room), 1 - smooth(SHINS[1], SHINS[0], top - above)));
+  return whole * smooth(0.48, 0.64, Math.max(smooth(...BODY, edge / room), isBent ? 0 : 1 - smooth(SHINS[1], SHINS[0], top - above)));
 }
 
 const VERTEX = `uniform float time, lean, seed, grown; varying vec2 vAt; varying float vHigh;
