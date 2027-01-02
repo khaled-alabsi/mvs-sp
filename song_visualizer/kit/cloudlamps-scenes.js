@@ -22,5 +22,6 @@ export const SCENE_DICT = {
   "h3-awake": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-wick": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
   "h3-alone-gold": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248], "tall": 0.858, "foot": 0.05, "feet": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05]},
-  "h3-alone-silver": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]}
+  "h3-alone-silver": {"frames": 247, "fps": 48.0, "columns": 5, "rows": 3, "sheets": 17, "size": [704, 1248]},
+  "eva-solo": {"frames": 383, "fps": 48.0, "columns": 4, "rows": 4, "sheets": 24, "size": [832, 1024], "tall": 0.777, "foot": 0.029, "feet": [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.031, 0.03, 0.027, 0.018, 0.014, 0.014, 0.017, 0.03, 0.03, 0.03]}
 };
