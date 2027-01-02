@@ -53,7 +53,7 @@ const MOVE_DICT = {
   wheelHer: {clip: "eva-wheel", from: 0.45, to: 4.9},
   wheelHim: {clip: "him-wheel", from: 0.8, to: 4.95},            // he begins to move at 0.8 s
   lastHim: {clip: "him-last", from: 0.2, to: 4.8},                // he bends to the river, whose light falls on him, and lays his hand on his heart
-  outHer: {clip: "eva-out", from: 0.1, to: 4.9},
+  outHer: {clip: "eva-out", from: 0.35, to: 4.95},
   outHim: {clip: "him-out", from: 0.1, to: 4.9},
 };
 
