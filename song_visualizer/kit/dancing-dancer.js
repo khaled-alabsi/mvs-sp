@@ -1,6 +1,7 @@
 // A real-looking dancer cut out of a filmed clip, who stands in a 3D place: lit at the edges by its lights, mirrored in its floor, copied as often as wanted, or
 // changed into a trail of light or a body of sparks. The clips come from media-vibe-studio's pack_moving_scenes.py with `cut_out`.
 import * as THREE from "three";
+import {keepOnCard} from "./clip-sheets.js";
 import {clamp} from "./song.js";
 
 async function loadSheet(effect, name, number) {
@@ -12,7 +13,8 @@ async function loadSheet(effect, name, number) {
   return sheet;
 }
 
-// `sceneDict` is what pack_moving_scenes.py wrote: {name: {frames, fps, columns, rows, sheets, size}}. All sheets stay on the card, since a crowd shows them at once
+// `sceneDict` is what pack_moving_scenes.py wrote: {name: {frames, fps, columns, rows, sheets, size}}. All sheets stay on the card, since a crowd shows them at once,
+// unless a dancer is built with `keptSheets`
 export async function loadDances(effect, sceneDict) {
   const entryList = await Promise.all(Object.entries(sceneDict).map(async ([name, scene]) =>
     [name, {...scene, sheetList: await Promise.all(Array.from({length: scene.sheets}, (_, number) => loadSheet(effect, name, number)))}]));
@@ -178,7 +180,9 @@ const FRAGMENT = `
 const BLACK = [0, 0, 0];
 
 // One dancer and her mirror image in the floor at height 0. `order` is the drawing order of the dancer; the mirror image is drawn before the floor, at order 1.
-export function buildDancer(parent, {order = 3} = {}) {
+// `keptSheets`: so many sheets of her clips stay on the card, at least two, the picture seen and the next one. For one dancer in many long clips, which would fill the card
+export function buildDancer(parent, {order = 3, keptSheets = Infinity} = {}) {
+  const recentSheets = [];
   const geometry = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const buildBody = (renderOrder) => {
     const uniforms = {film: {value: null}, nextFilm: {value: null}, cell: {value: new THREE.Vector2()}, nextCell: {value: new THREE.Vector2()}, grid: {value: new THREE.Vector2(1, 1)},
@@ -206,6 +210,7 @@ export function buildDancer(parent, {order = 3} = {}) {
   const layFrame = (uniforms, clip, frame, filmPlace, cellPlace) => {
     const aSheet = clip.columns * clip.rows, inSheet = frame % aSheet;
     uniforms[filmPlace].value = clip.sheetList[Math.floor(frame / aSheet)];
+    keepOnCard(recentSheets, uniforms[filmPlace].value, keptSheets);
     uniforms[cellPlace].value.set(inSheet % clip.columns, Math.floor(inSheet / clip.columns));
   };
 

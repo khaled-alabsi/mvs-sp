@@ -9,7 +9,8 @@ const hash = (number) => { const value = Math.sin(number * 91.345 + 0.137) * 474
 const RINGS = 7, SPARKS = 420;
 const FILM_EDGE = 0.45;                   // seconds in which a close view comes and goes
 const KEPT_FILM_SHEETS = 5;               // on the card: two close views that dissolve into each other show at most four sheets at once
-const WIDEST_JUMP = 0.12;                // of her height, in an eighth of a second: no hand is faster
+const KEPT_DANCE_SHEETS = 3;              // of each dancer: the picture seen, the next one and the one before
+const WIDEST_JUMP = 0.12;               // of her height, in an eighth of a second: no hand is faster
 const STILL_SPARKS = 0.10;              // how bright the sparks of a hand that holds still are, beside those of one that flies
 
 // The slow beat, every second measured one: its hits, the last hit before a moment, how strongly it still sounds, and the count of beats with its fraction
@@ -168,7 +169,7 @@ export function buildDreamStage(place, {dances, moveDict, handDict = {}, filmLis
     const group = new THREE.Group();
     group.position.y = water;
     scene.add(group);
-    const own = buildDancer(group), standing = group.children.find((mesh) => mesh.renderOrder !== 1), mirrored = group.children.find((mesh) => mesh.renderOrder === 1);
+    const own = buildDancer(group, {keptSheets: KEPT_DANCE_SHEETS}), standing = group.children.find((mesh) => mesh.renderOrder !== 1), mirrored = group.children.find((mesh) => mesh.renderOrder === 1);
     // her outline in the depth of the picture, so that no spark and no flower behind her shines through her
     const outline = new THREE.Mesh(standing.geometry, new THREE.ShaderMaterial({uniforms: standing.material.uniforms, vertexShader: standing.material.vertexShader, side: THREE.DoubleSide, colorWrite: false,
       fragmentShader: standing.material.fragmentShader.replace(/}\s*$/, "  if (seen.a < 0.6 || whole < 0.6) discard; }")}));
