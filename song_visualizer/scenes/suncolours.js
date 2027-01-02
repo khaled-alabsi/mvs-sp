@@ -43,7 +43,7 @@ const MOVE_DICT = {
   open: {clip: "him-open", from: 0.1, to: 4.2},                   // from 3.1 to 3.6 s the clip's side cuts his fingers: the close view of his face lies over it
   gold: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her
   pourHer: {clip: "eva-pour", from: 0.45, to: 5.1},              // one slow turn: it begins with her arm opening and ends with her smile
-  pourHim: {clip: "him-pour", from: 0.1, to: 4.9},
+  pourHim: {clip: "him-pour", from: 0.1, to: 4.3},               // from 4.4 s on his left sleeve turns into stripes
   pair: {clip: "pair-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   crossHer: {clip: "zuri-cross", from: 0.1, to: 4.9},
   crossHim: {clip: "him-cross", from: 0.1, to: 4.9},
