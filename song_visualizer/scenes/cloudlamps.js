@@ -43,7 +43,7 @@ const MOOD_LIST = [[0, "ember"], [AT.holly + 3, "ember"], [AT.verse1 + 1, "pearl
 const MOVE_DICT = {
   lampHer: {clip: "eva-lamp", from: 0.45, to: 5.05},
   lampHim: {clip: "him-lamp", from: 0.45, to: 3.7},
-  nearHer: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
+  nearHer: {clip: "eva-near", from: 0.4, to: 4.7, ...NEAR_BODY_WITH_WALL},
   nearHim: {clip: "him-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
