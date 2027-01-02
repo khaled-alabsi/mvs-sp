@@ -67,6 +67,7 @@ const LIVING_LIST = [
 ];
 
 const DANCERS = 2, TALL = 7.5, HIM = 0, HER = 1;
+const BEFORE = 0.6;         // in a scene of two she stands this far before the middle and he behind it: nearly level, the one in front would change while the camera passes
 
 // The parts that belong to the sea, the train and the plants: nobody dances in them
 const DRAWN_LIST = [["water", 0, AT.train], ["train", AT.train, AT.verse1], ["roof", AT.roof, AT.verse2], ["pea", AT.pea, AT.chorus1], ["name", AT.name, AT.verse3], ["mangrove", AT.mangrove, AT.chorus2], ["breath", AT.breath, AT.solo], ["lavender", AT.lavender, AT.out], ["rise", AT.rise, AT.end + 9]];
@@ -88,7 +89,7 @@ const SHOT_LIST = [
   {from: AT.mangrove, eye: [[17, 3.4, 22], [21, 5.0, 16]], aim: [[33, 5.6, 0], [36, 7.8, -1]], fov: 50},
   {from: AT.chorus2, eye: [[4, 4.4, 23], [-3, 3.6, 21]], aim: [[0, 5.6, 0], [0, 5.8, 0]], fov: 50, back: 1.0, backWide: 0.94},
   {from: AT.breath, rides: 1, eye: [[-2.6, 8.8, 13.0], [-1.4, 9.3, 10.6]], aim: [[-1.2, 9.6, 3.8], [-1.2, 9.8, 3.8]], fov: 42},
-  {from: AT.solo, to: AT.above, turn: [-0.42, 0.42], far: [22.5, 19], high: [3.8, 6.2], fov: 52, back: 1.0},
+  {from: AT.solo, to: AT.above, turn: [-0.10, 0.42], far: [22.5, 19], high: [3.8, 6.2], fov: 52, back: 1.0},      // from farther round on his side he would be the nearer one at first
   {from: AT.above},
   {from: AT.last, eye: [[-4.5, 3.4, 25], [3.5, 4.2, 23]], aim: [[0, 5.8, 0], [0, 6.2, -2]], fov: 52, back: 1.0, backWide: 0.92},
   {from: AT.lavender, eye: [[-15.5, 3.4, 13.0], [-18.6, 2.9, 10.4]], aim: [[-25.5, 1.9, 3.4], [-26.2, 1.9, 3.2]], fov: 42, isAimSharp: true, focus: [-5.4, -5.4], much: 0.026},
@@ -235,7 +236,7 @@ export async function buildSeawagon({renderer, song, study = null}) {
     if (t < AT.above || t >= AT.last) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat, and the spiral of the train lies there
     let places;
     const dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...more}, t), t, {strength});
-    const both = (his, hers, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); places = [{x: -aside, z: -0.4}, {x: aside, z: 0.4}]; dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places}); dance(HIM, his, seconds, {x: -aside, z: -0.4, ...more}, strength); dance(HER, hers, seconds, {x: aside, z: 0.4, isTurned: true, ...more}, strength); };
+    const both = (his, hers, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); places = [{x: -aside, z: -BEFORE}, {x: aside, z: BEFORE}]; dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places}); dance(HIM, his, seconds, {x: -aside, z: -BEFORE, ...more}, strength); dance(HER, hers, seconds, {x: aside, z: BEFORE, isTurned: true, ...more}, strength); };
     // the seconds are those in which the dance plays once. A dance that is longer than its scene goes on till the picture changes
     if (t < AT.roof) { facts.view = "him"; dance(HIM, "rails", [AT.verse1, AT.roof], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.pea) { facts.view = "her"; dance(HER, "herNear", [AT.verse2, AT.pea], {}, 0.4); }

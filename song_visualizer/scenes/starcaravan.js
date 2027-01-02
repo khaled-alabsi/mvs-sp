@@ -71,6 +71,7 @@ const LIVING_LIST = [
     moved: [{from: AT.chorus1, to: AT.name, aside: [10.9, 9.7]}, {from: AT.last, to: AT.sky, aside: [9.9, 10.9]}]},
 ];
 const DANCERS = 2, HIM = 0, HER = 1;
+const BEFORE = 0.6;         // in a scene of two she stands this far before the middle and he behind it: nearly level, the one in front would change while the camera passes
 
 // The parts that belong to the desert, the caravan and the plants: nobody dances in them
 const DRAWN_LIST = [["bells", 0, AT.ridge], ["ridge", AT.ridge, AT.verse1], ["palms", AT.palms, AT.verse2], ["rose", AT.rose, AT.chorus1], ["name", AT.name, AT.verse3], ["aloe", AT.aloe, AT.breath], ["breath", AT.breath, AT.near2], ["queen", AT.queen, AT.solo], ["sky", AT.sky, AT.out]];
@@ -244,7 +245,7 @@ export async function buildStarcaravan({renderer, song, study = null}) {
     if (!(t > AT.above + 0.8 && t < AT.last)) living.show(t, {eye: camera.position, ...findLights(beatAt(t)), body: 1, rim: 0.4});          // from above they would look flat
     let places;
     const dance = (number, move, seconds, more = {}, strength = 0.8) => dreamStage.trailSparks(dreamStage.showDancer(number, {move, scene: seconds, ...more}, t), t, {strength});
-    const both = (his, hers, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); places = [{x: -aside, z: -0.4}, {x: aside, z: 0.4}]; dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places}); dance(HIM, his, seconds, {x: -aside, z: -0.4, ...more}, strength); dance(HER, hers, seconds, {x: aside, z: 0.4, isTurned: true, ...more}, strength); };
+    const both = (his, hers, seconds, apart, more = {}, strength = 0.8) => { const aside = apart * (isTall ? 0.78 : 1); places = [{x: -aside, z: -BEFORE}, {x: aside, z: BEFORE}]; dreamStage.answerWater(t, {strength: t >= AT.above && t < AT.last ? 0.25 : 0.8, places}); dance(HIM, his, seconds, {x: -aside, z: -BEFORE, ...more}, strength); dance(HER, hers, seconds, {x: aside, z: BEFORE, isTurned: true, ...more}, strength); };
     if (t < AT.palms) { facts.view = "him"; dance(HIM, "well", [AT.verse1, AT.palms], {whole: smooth(AT.verse1 - 0.1, AT.verse1 + 1.4, t)}); }
     else if (t < AT.rose) { facts.view = "her"; dance(HER, "silk", [AT.verse2, AT.rose], {whole: smooth(AT.verse2 - 0.1, AT.verse2 + 1.2, t)}); }
     else if (t < AT.name) { facts.view = "chorus"; both("leadHim", "leadHer", [AT.chorus1, AT.name], 3.0); }
