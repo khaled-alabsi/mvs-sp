@@ -1,6 +1,6 @@
 // Written by media-vibe-studio's scripts/song-videos/pack_moving_scenes.py: the film's moving scenes, and how their frames lie in the sheets
 export const SCENE_DICT = {
-  "him-open": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.688, "foot": 0.068, "feet": [0.126, 0.117, 0.116, 0.114, 0.084, 0.081, 0.077, 0.067, 0.057, 0.056, 0.044]},
+  "him-open": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.643, "foot": 0.088, "feet": [0.088, 0.088, 0.086, 0.084, 0.084, 0.092, 0.093, 0.096, 0.104, 0.111, 0.111]},
   "him-pour": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.688, "foot": 0.068, "feet": [0.126, 0.117, 0.116, 0.114, 0.084, 0.081, 0.077, 0.067, 0.057, 0.056, 0.044]},
   "him-cross": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.688, "foot": 0.068, "feet": [0.126, 0.117, 0.116, 0.114, 0.084, 0.081, 0.077, 0.067, 0.057, 0.056, 0.044]},
   "eva-pour": {"frames": 247, "fps": 48.0, "columns": 7, "rows": 4, "sheets": 9, "size": [576, 1024], "tall": 0.554, "foot": 0.082, "feet": [0.098, 0.098, 0.098, 0.098, 0.104, 0.082, 0.082, 0.082, 0.078, 0.078, 0.079]},

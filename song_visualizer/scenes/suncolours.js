@@ -40,7 +40,7 @@ const MOOD_LIST = [[0, "dawn"], [2.0, "dawn"], [AT.papyrus, "red"], [AT.sunrise 
 
 // The moves: the seconds of a clip in which one begins and ends, and how many beats it lasts
 const MOVE_DICT = {
-  open: {clip: "him-open", from: 0.1, to: 4.9},
+  open: {clip: "him-open", from: 0.1, to: 4.2},                   // from 3.1 to 3.6 s the clip's side cuts his fingers: the close view of his face lies over it
   gold: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   pourHer: {clip: "eva-pour", from: 0.45, to: 5.1},              // one slow turn: it begins with her arm opening and ends with her smile
   pourHim: {clip: "him-pour", from: 0.1, to: 4.9},
