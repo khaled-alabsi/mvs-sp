@@ -41,7 +41,7 @@ const MOOD_LIST = [[0, "ember"], [AT.holly + 3, "ember"], [AT.verse1 + 1, "pearl
 
 // The moves: the seconds of a clip in which one begins and ends. Each plays once, forwards, in its scene
 const MOVE_DICT = {
-  lampHer: {clip: "eva-lamp", from: 0.1, to: 4.9},
+  lampHer: {clip: "eva-lamp", from: 0.45, to: 5.05},
   lampHim: {clip: "him-lamp", from: 0.1, to: 4.9},
   nearHer: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   nearHim: {clip: "him-near", from: 0.1, to: 4.9, ...NEAR_BODY},
@@ -59,7 +59,7 @@ const MOVE_DICT = {
 const BED_TIMES = [[AT.verse1 - 4, AT.sweep + 1], [AT.chorus1 - 5, AT.cross + 1], [AT.verse2 - 5, AT.bells + 1], [AT.solo - 3, AT.wheel + 1.5], [AT.last - 5, 999]];
 
 // The filmed close views: from, to, and the clip. Each dissolves in and out like smoke
-const FILM_LIST = [[8.6, AT.holly, "h3-lens", {heart: 0.66, colour: [0.66, 0.26, 0.34], light: [1.0, 0.52, 0.40], much: 0.9, spared: 0.9}], [20.6, AT.verse1, "h3-bee"], [44.1, AT.chorus1, "h3-herface"], [66.8, AT.verse2, "h3-key"], [72.4, AT.pine, "h3-twolamps"], [AT.glass, 84.0, "h3-glass"], [96.4, 99.6, "h3-wick"], [101.4, AT.bells, "h3-hisface"], [113.6, AT.dark, "h3-bell"], [123.6, AT.solo + 0.2, "h3-awake"], [164.7, AT.out, "h3-hands"]];
+const FILM_LIST = [[8.6, AT.holly, "h3-lens", {heart: 0.66, colour: [0.66, 0.26, 0.34], light: [1.0, 0.52, 0.40], much: 0.9, spared: 0.9}], [20.6, AT.verse1, "h3-bee", {heart: 0.67, colour: [0.44, 0.28, 0.62], light: [0.92, 0.62, 0.88], much: 0.5, spared: 0.9}], [44.1, AT.chorus1, "h3-herface"], [66.8, AT.verse2, "h3-key"], [72.4, AT.pine, "h3-twolamps"], [AT.glass, 84.0, "h3-glass"], [96.4, 99.6, "h3-wick"], [101.4, AT.bells, "h3-hisface"], [113.6, AT.dark, "h3-bell"], [123.6, AT.solo + 0.2, "h3-awake"], [164.7, AT.out, "h3-hands"]];
 
 // The plants that are alive stand at the back of the rock like two small lighthouses, a golden one on her side and a silver one on his. In his part only his is there.
 // `aside` is how far from the middle, first in a wide picture, then in a tall one
