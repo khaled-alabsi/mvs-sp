@@ -18,5 +18,7 @@ export const SCENE_DICT = {
   "pair-sway": {"frames": 493, "fps": 96.0, "columns": 5, "rows": 5, "sheets": 20, "size": [768, 768]},
   "his-open": {"frames": 493, "fps": 96.0, "columns": 4, "rows": 4, "sheets": 31, "size": [832, 1024], "tall": 0.647, "foot": 0.049, "feet": [0.049, 0.049, 0.049, 0.049, 0.049, 0.051, 0.051, 0.052, 0.052, 0.052, 0.052]},
   "h3-hisface": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
-  "h3-inkdusk": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
+  "h3-inkdusk": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-herface": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]},
+  "h3-handsnight": {"frames": 124, "fps": 24.0, "columns": 2, "rows": 3, "sheets": 21, "size": [1872, 1056]}
 };
