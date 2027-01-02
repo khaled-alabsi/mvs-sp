@@ -49,7 +49,7 @@ const MOVE_DICT = {
   crossHim: {clip: "his-cross", from: 0.6, to: 4.7},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
-  river: {clip: "zuri-river", from: 0.1, to: 4.9},
+  river: {clip: "zuri-river", from: 0.3, to: 5.0},
   wheelHer: {clip: "eva-wheel", from: 0.1, to: 4.9},
   wheelHim: {clip: "him-wheel", from: 0.1, to: 4.9},
   lastHim: {clip: "him-last", from: 0.2, to: 4.8},                // he bends to the river, whose light falls on him, and lays his hand on his heart
