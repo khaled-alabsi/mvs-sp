@@ -50,8 +50,8 @@ const MOVE_DICT = {
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
   river: {clip: "zuri-river", from: 0.3, to: 5.0},
-  wheelHer: {clip: "eva-wheel", from: 0.1, to: 4.9},
-  wheelHim: {clip: "him-wheel", from: 0.1, to: 4.9},
+  wheelHer: {clip: "eva-wheel", from: 0.45, to: 4.9},
+  wheelHim: {clip: "him-wheel", from: 0.8, to: 4.95},            // he begins to move at 0.8 s
   lastHim: {clip: "him-last", from: 0.2, to: 4.8},                // he bends to the river, whose light falls on him, and lays his hand on his heart
   outHer: {clip: "eva-out", from: 0.1, to: 4.9},
   outHim: {clip: "him-out", from: 0.1, to: 4.9},
@@ -173,12 +173,13 @@ export async function buildSuncolours({renderer, song, study = null}) {
   let facts = {};
 
   // ---------- the camera ----------
+  const findWheelWay = (t) => 0.40 - clamp((t - AT.wheel) / (AT.birds - AT.wheel)) * 0.9;          // the angle from which it looks at both while the ribbons wind round them
   function findCamera(t) {
     const place = SHOT_LIST.findLastIndex(({from}) => t >= from), shot = SHOT_LIST[place], to = shot.to ?? SHOT_LIST[place + 1]?.from ?? song.seconds, share = clamp((t - shot.from) / (to - shot.from)), soft = mix(share, smooth(0, 1, share), 0.5);
     const back = isTall ? shot.back ?? 1 : shot.backWide ?? (shot.back ? shot.back - 0.10 : 1);
     if (shot.from === AT.wheel) {
       // the ribbons wind round both, then the eye rises until the river is one flower
-      const up = smooth(0.30, 0.72, share), way = 0.40 - share * 0.9, far = mix(20, 5, up) * (isTall ? 1.1 : 1), high = mix(5.8, 52, up);
+      const up = smooth(0.30, 0.72, share), way = findWheelWay(t), far = mix(20, 5, up) * (isTall ? 1.1 : 1), high = mix(5.8, 52, up);
       return {eye: V(Math.sin(way) * far, high, Math.cos(way) * far), aim: V(0, mix(5.6, 0, up), 0), fov: 52};
     }
     if (shot.near) return {...findNearView(soft, {isTall, turn: shot.near}), shot, soft};
@@ -211,7 +212,7 @@ export async function buildSuncolours({renderer, song, study = null}) {
     air.glow.value = Math.max(air.glow.value, 0.75 * smooth(AT.drop, AT.drop + 2.6, t) * (1 - smooth(AT.solo + 1, AT.solo + 4, t)));
     air.named.value = smooth(AT.meet + 0.3, AT.meet + 1.8, t) * (1 - smooth(AT.raft + 0.2, AT.raft + 0.6, t));
     air.bloomed.value = smooth(AT.wheel + 3.5, AT.wheel + 6.5, t) * (1 - smooth(AT.birds - 0.1, AT.birds, t));
-    ribbons.set({risen: 1.1 * smooth(AT.wheel - 3.5, AT.wheel + 2.5, t) * (1 - smooth(AT.wheel + 4.5, AT.wheel + 7.5, t)), turn: t * 0.55, wide: 6.4});
+    ribbons.set({risen: 1.1 * smooth(AT.wheel - 3.5, AT.wheel + 2.5, t) * (1 - smooth(AT.wheel + 4.5, AT.wheel + 7.5, t)), towards: findWheelWay(t), wide: 6.4});
     plantLight.bloom.value = t;
     plantList.forEach(({setLevels, pitchList}) => setLevels(pitchList.map((pitch) => song.bandAt(t, pitch))));
     baobab.setLevels(baobab.spotList.map(({seed}) => song.bandAt(t, seed)));

@@ -6,7 +6,6 @@ import {NOISE} from "./windowmeadow-land.js";
 
 export {NOISE};
 const NAME = {x: 0, z: -14, wide: 25, deep: 26};        // where the artist's name lies in the water, drawn by the golden colour
-const TAU = Math.PI * 2;
 const soft = (low, high, value) => { const share = Math.min(1, Math.max(0, (value - low) / (high - low))); return share * share * (3 - 2 * share); };
 
 // ---------- the river ----------
@@ -243,7 +242,8 @@ export function buildStones(air, spotList) {
   return {meshList: [...stoneList, shine], setLevels(list) { levels.set(list); geometry.attributes.aLevel.needsUpdate = true; }};
 }
 
-// Two ribbons of coloured water that rise out of the river and wind round the middle. `set({risen, turn, wide})`: how much of them has come out, from 0 to 1, their turn, their distance
+// Two ribbons of coloured water that rise out of the river side by side and wind round the middle. `set({risen, towards, wide})`: how much of them has come out, from 0 to 1, the
+// angle at which the camera stands, their distance. Seen from there they pass before the middle only near the water and over the heads, and behind it at the height of the faces
 export function buildRibbons(air) {
   const ROWS = 260, COLS = 18, spot = [], list = [];
   for (const number of [0, 1]) { const start = spot.length / 3; for (let row = 0; row <= ROWS; row += 1) for (let col = 0; col <= COLS; col += 1) spot.push(row / ROWS, col / COLS * 2 - 1, number); for (let row = 0; row < ROWS; row += 1) for (let col = 0; col < COLS; col += 1) { const at = start + row * (COLS + 1) + col; list.push(at, at + 1, at + COLS + 1, at + 1, at + COLS + 2, at + COLS + 1); } }
@@ -253,12 +253,12 @@ export function buildRibbons(air) {
   const meshList = [1, -1].map((flip) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({uniforms: {...air, ...own, flip: {value: flip}}, side: THREE.DoubleSide,
       vertexShader: `${NOISE} uniform float flip, risen, turn, wide, time; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vNumber;
-        vec3 lineAt(float u, float number) { float way = number * 3.14159 + u * 8.2 + turn, far = wide * (1.25 - 0.55 * u + 0.12 * sin(u * 9.0 + time)); return vec3(cos(way) * far, -0.3 + 11.5 * u - 0.6 * sin(u * 12.0 - time * 1.2) * u, -sin(way) * far); }
-        vec3 placeAt(float u, float a, float number) { vec3 one = lineAt(u, number), ahead = normalize(lineAt(u + 0.004, number) - one), side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0))), up_ = cross(side, ahead); float end = smoothstep(risen, risen - 0.10, u) * smoothstep(-0.01, 0.03, u), thick = (0.50 + 0.20 * sin(u * 31.0 - time * 2.6 + number * 2.0) + 0.10 * sin(u * 67.0 - time * 4.1)) * sqrt(max(end, 0.0)); return one + (side * cos(a) * 0.55 + up_ * sin(a)) * thick * (1.0 + 0.10 * sin(a * 5.0 + u * 60.0 - time * 3.0)); }
-        void main() { float u = position.x, a = position.y * 3.14159, number = position.z; vec3 p = placeAt(u, a, number), n = cross(placeAt(u, a + 0.05, number) - p, placeAt(u + 0.002, a, number) - p); n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, 1.0, 0.0); if (u > risen) p = vec3(0.0, -900.0, 0.0); vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(u, a); vNumber = number; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+        vec3 lineAt(float u, float number) { float way = number * 0.9 + u * 8.2 + turn, far = wide * (1.25 - 0.55 * u + 0.12 * sin(u * 9.0 + time)); return vec3(cos(way) * far, -0.3 + 11.5 * u - 0.6 * sin(u * 12.0 - time * 1.2) * u, -sin(way) * far); }
+        vec3 placeAt(float u, float a, float number) { vec3 one = lineAt(u, number), ahead = normalize(lineAt(u + 0.004, number) - one), side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0))), up_ = cross(side, ahead); float end = (1.0 - smoothstep(risen - 0.34, risen, u)) * smoothstep(-0.01, 0.03, u), thick = (0.27 + 0.06 * sin(u * 31.0 - time * 2.6 + number * 2.0) + 0.03 * sin(u * 67.0 - time * 4.1)) * end; return one + (side * cos(a) * 0.55 + up_ * sin(a)) * thick * (1.0 + 0.10 * sin(a * 5.0 + u * 60.0 - time * 3.0)); }
+        void main() { float u = min(position.x, risen), a = position.y * 3.14159, number = position.z; vec3 p = placeAt(u, a, number), n = cross(placeAt(u, a + 0.05, number) - p, placeAt(u + 0.002, a, number) - p); n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, 1.0, 0.0); vWorld = p * vec3(1.0, flip, 1.0); vNormal_ = n * vec3(1.0, flip, 1.0); vAt = vec2(u, a); vNumber = number; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
       fragmentShader: `${NOISE} ${AIR} ${THROUGH_FLOOR} uniform float flip; varying vec3 vWorld, vNormal_; varying vec2 vAt; varying float vNumber;
         void main() {
-          if (vWorld.y * flip < 0.0 || (flip < 0.0 && !isInFloor(vWorld))) discard; vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; float edge = pow(1.0 - max(dot(n, view), 0.0), 2.2), stream = pow(1.0 - abs(2.0 * noise2(vec2(vAt.y * 2.0, vAt.x * 60.0 - time * 3.0)) - 1.0), 3.0);
+          if (vWorld.y * flip < 0.0 || (flip < 0.0 && !isInFloor(vWorld))) discard; vec3 view = normalize(cameraPosition - vWorld), n = normalize(vNormal_); if (dot(n, view) < 0.0) n = -n; float edge = pow(1.0 - max(dot(n, view), 0.0), 2.2), stream = pow(1.0 - abs(2.0 * noise2(vec2(vAt.y * 3.0, vAt.x * 16.0 - time * 1.4)) - 1.0), 3.0);
           // clear water of one colour: the world bent in it, a bright rim, and light of its own that runs up it
           vec3 ink = mix(vec3(1.0, 0.36, 0.12), vec3(1.0, 0.78, 0.26), vNumber), bent = refract(-view, n, 0.80), back = reflect(-view, n), colour = airAt(vec3(bent.x, abs(bent.y) + 0.05, bent.z), 0.5) * ink * 0.75 + ink * (0.16 + 0.55 * stream) * (0.35 + 0.9 * glow) + airAt(vec3(back.x, abs(back.y), back.z), 0.8) * edge * 0.8;
           colour += (colA * pow(max(dot(back, wayA), 0.0), 90.0) + colB * pow(max(dot(back, wayB), 0.0), 90.0)) * 1.6; gl_FragColor = vec4(intoAir(colour, vWorld), 1.0);
@@ -269,5 +269,5 @@ export function buildRibbons(air) {
     return mesh;
   });
 
-  return {meshList, set({risen, turn = 0, wide = 5}) { own.risen.value = risen; own.turn.value = turn % TAU; own.wide.value = wide; for (const mesh of meshList) mesh.visible = risen > 0.001; }};
+  return {meshList, set({risen, towards = 0, wide = 5}) { own.risen.value = risen; own.turn.value = towards - Math.PI / 2 - 1.64; own.wide.value = wide; for (const mesh of meshList) mesh.visible = risen > 0.001; }};
 }
