@@ -9,7 +9,7 @@ import {buildFlowers} from "../kit/cloudlamps-plants.js";
 import {SCENE_DICT} from "../kit/cloudlamps-scenes.js";
 import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, NEAR_BODY_WITH_WALL, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {BED_DICT} from "../kit/cloudlamps-bed.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
@@ -43,7 +43,7 @@ const MOOD_LIST = [[0, "ember"], [AT.holly + 3, "ember"], [AT.verse1 + 1, "pearl
 const MOVE_DICT = {
   lampHer: {clip: "eva-lamp", from: 0.1, to: 4.9},
   lampHim: {clip: "him-lamp", from: 0.1, to: 4.9},
-  nearHer: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  nearHer: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   nearHim: {clip: "him-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},

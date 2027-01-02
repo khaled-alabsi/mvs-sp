@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY_WITH_WALL, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {FLOOR, RIM, buildAir, buildSky} from "../kit/ivyhorses-air.js";
@@ -44,7 +44,7 @@ const MOOD_LIST = [[0, "green"], [AT.verse1 + 4, "green"], [AT.holly, "gold"], [
 // The moves: the seconds of a clip in which one begins and ends. Each plays once in its scene, forwards
 const MOVE_DICT = {
   field: {clip: "eva-field", from: 0.1, to: 4.9},
-  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   turn: {clip: "eva-turn", from: 0.1, to: 4.9},
   lead: {clip: "eva-lead", from: 0.1, to: 4.9},
   lift: {clip: "eva-lift", from: 0.1, to: 4.9},

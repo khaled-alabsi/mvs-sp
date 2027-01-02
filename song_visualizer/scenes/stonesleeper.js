@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, NEAR_BODY_WITH_WALL, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
@@ -42,7 +42,7 @@ const MOVE_DICT = {
   wake: {clip: "eva-wake", from: 0.1, to: 4.9},
   near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   turn: {clip: "eva-turn", from: 0.1, to: 4.9},
-  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   solo: {clip: "eva-solo", from: 0.1, to: 8.2},
   roll: {clip: "eva-roll", from: 0.1, to: 4.9},
   breathe: {clip: "eva-breathe", from: 0.1, to: 4.9},

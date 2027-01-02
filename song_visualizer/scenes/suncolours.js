@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY, NEAR_BODY_WITH_WALL, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
 import {buildLivingPlants, placeLivingPlants} from "../kit/living-plants.js";
@@ -41,7 +41,7 @@ const MOOD_LIST = [[0, "dawn"], [2.0, "dawn"], [AT.papyrus, "red"], [AT.sunrise 
 // The moves: the seconds of a clip in which one begins and ends, and how many beats it lasts
 const MOVE_DICT = {
   open: {clip: "his-open", from: 0.35, to: 5.0},
-  gold: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY, high: 5.7, foot: NEAR_BODY.foot * NEAR_BODY.high / 5.7, edge: 40},   // filmed with more wall round her
+  gold: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   pourHer: {clip: "eva-pour", from: 0.45, to: 5.1},              // one slow turn: it begins with her arm opening and ends with her smile
   pourHim: {clip: "him-pour", from: 0.1, to: 4.3},               // from 4.4 s on his left sleeve turns into stripes
   pair: {clip: "pair-sway", from: 0.5, to: 5.0, ...NEAR_BODY},   // they begin to sway at 0.5 s

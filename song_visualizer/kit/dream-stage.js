@@ -58,6 +58,8 @@ const FILM_SHADER = {
 // runs through the shot. `edge`: over so many points of the clip a scarf that leaves it goes over into air
 const HIPS = 3.75, NEAR_FOV = 40;
 export const NEAR_BODY = {high: 5.2, foot: -HIPS / 5.2, edge: 120};
+// The same for a near dance filmed with more wall round her, as every one without a guide is (add_wall_round_dancer.py)
+export const NEAR_BODY_WITH_WALL = {high: 5.7, foot: -HIPS / 5.7, edge: 40};
 export function findNearView(share, {isTall, turn = [0.12, -0.12], close = 1, tallWider = 1.45}) {
   const frame = (isTall ? 7.2 : 4.8) * close * (1 - 0.06 * share), far = frame / 2 / Math.tan(NEAR_FOV / 2 * Math.PI / 180), way = turn[0] + (turn[1] - turn[0]) * share, middle = HIPS + 0.32 + frame / 2;
   return {eye: new THREE.Vector3(Math.sin(way) * far, middle - 0.3, Math.cos(way) * far), aim: new THREE.Vector3(0, middle, 0), fov: isTall ? NEAR_FOV / tallWider : NEAR_FOV};

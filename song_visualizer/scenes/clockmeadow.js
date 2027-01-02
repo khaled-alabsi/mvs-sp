@@ -10,7 +10,7 @@ import {buildApple} from "../kit/clockmeadow-tree.js";
 import {buildFallenDial, buildPendulum, buildSeeds, buildStandingHand, buildWheel} from "../kit/clockmeadow-wheels.js";
 import {comeNear} from "../kit/dance-distance.js";
 import {loadDances} from "../kit/dancing-dancer.js";
-import {NEAR_BODY, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
+import {NEAR_BODY_WITH_WALL, buildDreamStage, buildSlowBeat, findLens, findNearView} from "../kit/dream-stage.js";
 import {buildMotes} from "../kit/embergarden-light.js";
 import {BED_DICT} from "../kit/clockmeadow-bed.js";
 import {buildFlowerBed, findBedGrowth, layBed, loadBed} from "../kit/flower-bed.js";
@@ -39,9 +39,9 @@ const MOOD_LIST = [[0, "brass"], [AT.shoot - 0.1, "brass"], [AT.shoot, "noon"], 
 // The moves: the seconds of a clip in which one begins and ends. Each plays once, forwards, in its scene
 const MOVE_DICT = {
   dial: {clip: "eva-dial", from: 0.1, to: 4.9},
-  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY},
+  near: {clip: "eva-near", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   turn: {clip: "eva-turn", from: 0.1, to: 4.9},
-  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY},
+  look: {clip: "eva-look", from: 0.1, to: 4.9, ...NEAR_BODY_WITH_WALL},
   solo: {clip: "eva-solo", from: 0.1, to: 8.2},
   last: {clip: "eva-last", from: 0.1, to: 4.9},
   tick: {clip: "eva-tick", from: 0.1, to: 4.9},
