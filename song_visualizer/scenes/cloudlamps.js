@@ -47,7 +47,7 @@ const MOVE_DICT = {
   nearHim: {clip: "him-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   soloHer: {clip: "eva-solo", from: 0.1, to: 8.2},
   soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
-  lastHer: {clip: "eva-last", from: 0.1, to: 4.9},
+  lastHer: {clip: "eva-last", from: 0.3, to: 5.05, edge: 60},
   lastHim: {clip: "him-last", from: 0.1, to: 4.9},
   wheelHer: {clip: "eva-wheel", from: 0.1, to: 4.9},
   wheelHim: {clip: "him-wheel", from: 0.1, to: 4.9},
