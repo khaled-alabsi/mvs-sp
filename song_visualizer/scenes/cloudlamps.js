@@ -46,7 +46,7 @@ const MOVE_DICT = {
   nearHer: {clip: "eva-near", from: 0.4, to: 4.7, ...NEAR_BODY_WITH_WALL},
   nearHim: {clip: "him-near", from: 0.1, to: 4.9, ...NEAR_BODY},
   soloHer: {clip: "eva-solo", from: 0.7, to: 7.95},
-  soloHim: {clip: "him-solo", from: 0.1, to: 8.2},
+  soloHim: {clip: "him-solo", from: 0.6, to: 7.95},
   lastHer: {clip: "eva-last", from: 0.3, to: 5.05, edge: 60},
   lastHim: {clip: "him-last", from: 0.4, to: 5.05, edge: 40},
   wheelHer: {clip: "eva-wheel", from: 2.3, to: 5.05},
@@ -92,7 +92,7 @@ const SHOT_LIST = [
   {from: AT.chorus2, near: [0.26, 0.02], much: 0.020},
   {from: AT.bells, eye: [[5.4, 6.0, -9.0], [7.6, 6.6, -12.4]], aim: [[10.6, 5.2, -22], [11.4, 5.8, -23]], fov: 42, isAimSharp: true, focus: [-3.0, -3.0], much: 0.028},
   {from: AT.dark, eye: [[0, 6.0, 26], [0, 7.0, 22]], aim: [[0, 14, -80], [0, 15, -80]], fov: 52},
-  {from: AT.solo, to: AT.wheel, turn: [0.42, -0.42], far: [22, 18.5], high: [4.4, 6.0], fov: 52, back: 1.0},
+  {from: AT.solo, to: AT.wheel, turn: [0.10, -0.42], far: [22, 18.5], high: [4.4, 6.0], fov: 52, back: 1.0},      // from farther round on his side he would be the nearer one at first
   {from: AT.wheel},
   {from: AT.last, eye: [[4.5, 3.6, 24], [-3.5, 4.6, 22]], aim: [[0, 6.0, 0], [0, 6.2, -2]], fov: 52, back: 1.02, backWide: 0.94},
   {from: AT.pinks, eye: [[5.0, 2.6, 13.0], [6.4, 2.8, 12.0]], aim: [[13.6, 1.5, 5.6], [14.0, 1.6, 5.0]], aimTall: [[14.8, 1.8, 7.6], [15.2, 2.0, 7.4]], fov: 40, isAimSharp: true, focus: [-6.2, -7.1], much: 0.026},
